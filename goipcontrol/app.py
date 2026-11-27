@@ -18,6 +18,7 @@ from portal.openapi import contract
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
 from . import network_api
 from .sim_lab import binding_status as sim_binding_status
+from .simbank import card_slot_status
 from .remote_lease import control as remote_control
 from .settings import Settings
 
@@ -25,6 +26,7 @@ from .settings import Settings
 MAX_BODY = 1_000_000
 REMOTE_CONTROL = re.compile(r'/api/v1/remotes/([^/]+)/(lease|revoke)')
 SIM_LAB_STATUS = re.compile(r'/api/v1/bindings/([^/]+)/sim-lab')
+SIMBANK_SLOT_STATUS = re.compile(r'/api/v1/slots/([^/]+)/card')
 STATIC = Path(portal.__file__).resolve().parent
 JSON_HEADERS = {'Content-Language': 'en', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
 STATIC_HEADERS = {
@@ -103,6 +105,8 @@ def serve_api(settings, request, data, remote_lab=None):
         query = {key: values[-1] for key, values in parse_qs(request.url.query).items()}
         if match := SIM_LAB_STATUS.fullmatch(path):
             return response(sim_binding_status(db, user, match[1]))
+        if match := SIMBANK_SLOT_STATUS.fullmatch(path):
+            return response(card_slot_status(db, user, match[1]))
         if network_api.handles(path):
             network_path = path.removeprefix(network_api.ROOT)
             if method == 'POST':

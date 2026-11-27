@@ -1,0 +1,85 @@
+from hashlib import sha256
+import json
+import unittest
+
+from goipcore.card_transport import ATR, T0Command, response_apdu, short_apdu
+from tools.sim_startup_capture import summarize
+
+
+class CardTransportTests(unittest.TestCase):
+    def test_atr_interface_historical_and_check_byte(self):
+        for value, protocols in (('3b00', {0}), ('3b021122', {0}), ('3b1011', {0}), ('3b800181', {1})):
+            with self.subTest(value=value):
+                raw = bytes.fromhex(value)
+                self.assertEqual(ATR.parse(raw), ATR(raw, frozenset(protocols)))
+                for split in range(1, len(raw)):
+                    with self.assertRaises(ValueError):
+                        ATR.parse(raw[:split])
+        for value in ('3f00', '3b800180', '3b0211', '3b009000'):
+            with self.assertRaises(ValueError):
+                ATR.parse(bytes.fromhex(value))
+
+    def test_t0_write_header_and_body_at_every_boundary(self):
+        select = bytes.fromhex('a0a40000026f07')
+        for split in range(len(select) + 1):
+            with self.subTest(split=split):
+                exchange = T0Command('write')
+                first = exchange.feed(select[:split])
+                self.assertEqual(first, b'\xa4' if split >= 5 else b'')
+                if split < len(select):
+                    with self.assertRaisesRegex(ValueError, 'incomplete'):
+                        exchange.apdu()
+                self.assertEqual(first + exchange.feed(select[split:]), b'\xa4')
+                self.assertEqual(exchange.apdu(), select)
+                self.assertEqual(exchange.response(b'\x9f\x0f'), b'\x9f\x0f')
+
+    def test_t0_read_short_le_zero_and_status_only(self):
+        read = T0Command('read')
+        packet = bytes.fromhex('00b0000000')
+        self.assertEqual(read.feed(packet), b'')
+        self.assertEqual(read.apdu(), packet)
+        self.assertEqual(read.response(b'\x6a\x82'), b'\x6a\x82')
+        block = bytes(256) + b'\x90\x00'
+        self.assertEqual(read.response(block), b'\xb0' + block)
+        with self.assertRaisesRegex(ValueError, 'full block'):
+            read.response(b'\x00\x90\x00')
+        status = T0Command('status')
+        status.feed(bytes.fromhex('0020000000'))
+        self.assertEqual(status.apdu(), bytes.fromhex('00200000'))
+        self.assertEqual(status.response(b'\x90\x00'), b'\x90\x00')
+
+    def test_tpdu_extra_bytes_and_unsupported_extended_apdu(self):
+        command = T0Command('write')
+        with self.assertRaisesRegex(ValueError, 'one TPDU'):
+            command.feed(bytes.fromhex('a0a40000026f0700'))
+        with self.assertRaisesRegex(ValueError, 'new T=0'):
+            command.feed(b'')
+        for value in ('00a40000000002aabb', '00a4000002aa'):
+            with self.assertRaises(ValueError):
+                short_apdu(bytes.fromhex(value))
+        self.assertEqual(short_apdu(bytes.fromhex('00a40000026f0700')), bytes.fromhex('00a40000026f0700'))
+        for status in (b'', b'\x60\x00', b'\x00\x00'):
+            with self.assertRaises(ValueError):
+                response_apdu(status)
+
+    def test_startup_capture_records_fids_and_status_without_payloads(self):
+        records = [
+            {'ms': 0, 'leg': 'modem_host', 'kind': 'reset'},
+            {'ms': 20, 'leg': 'bank_card', 'kind': 'atr', 'hex': '3b021122'},
+            {'ms': 21, 'leg': 'modem_host', 'kind': 'command', 'hex': 'a0a40000026f3c', 'exchange': 1},
+            {'ms': 22, 'leg': 'modem_host', 'kind': 'response', 'hex': '9f0f', 'exchange': 1},
+            {'ms': 23, 'leg': 'scheduler', 'kind': 'command', 'hex': '00a40804043f002fe2', 'exchange': 2},
+            {'ms': 24, 'leg': 'bank_card', 'kind': 'command', 'hex': '00a4040004deadbeef', 'exchange': 3},
+            {'ms': 25, 'leg': 'bank_card', 'kind': 'response', 'hex': '112233449000', 'exchange': 3},
+        ]
+        raw = [json.dumps(event).encode() + b'\n' for event in records]
+        result = summarize(raw, {'source': 'synthetic'})
+        self.assertEqual(result['trace_sha256'], sha256(b''.join(raw)).hexdigest())
+        self.assertEqual(result['events'][2]['fid'], '6F3C')
+        self.assertEqual(result['events'][4]['path'], ['3F00', '2FE2'])
+        self.assertEqual(result['events'][5]['selection'], 'application')
+        self.assertEqual(result['events'][6]['status'], '9000')
+        for value in ('3b021122', 'deadbeef', '11223344', 'a0a40000026f3c', '"hex"'):
+            self.assertNotIn(value, json.dumps(result))
+        with self.assertRaisesRegex(ValueError, 'line 2'):
+            summarize(raw[:1] + [b'{"hex":"deadbeef"}'], {})

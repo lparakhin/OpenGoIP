@@ -1,6 +1,6 @@
 # Portal API
 
-The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 68 paths and 92 operations. [Machine-readable contract](openapi.json)
+The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 69 paths and 93 operations. [Machine-readable contract](openapi.json)
 
 ## Basic address
 
@@ -15,6 +15,8 @@ The explicit [RADMIN lab](RADMIN_LAB_EN.md) configuration enables lease issue, i
 The [network guide](NETWORK_ROAMING_EN.md) describes the observation, operator registry, policy, summary, CSV, and event endpoints.
 
 `GET /api/v1/bindings/{id}/sim-lab` returns the synthetic controller phase within the binding scope. After dispatch, it includes the manager echo flag and local card and exchange epochs. [SIM controller lab](SIM_CONTROL_LAB_EN.md)
+
+`GET /api/v1/slots/{id}/card` returns scoped synthetic observations for card presence, power, and identification. Current observations include the source epoch and timestamp. [SIMbank lab](SIMBANK_LAB_EN.md)
 
 ## Entry and change
 

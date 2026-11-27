@@ -95,8 +95,8 @@
     },
     {
       "path": "docs/API_EN.md",
-      "bytes": 4448,
-      "sha256": "866f96f4794912e1dd9888499c22c45718be38f49ddb990dd94b6b4634e0b124"
+      "bytes": 4657,
+      "sha256": "f40c5fa52d7a24039bf91ae132dec1fb8ab0c5c20a7e85d9540c5bbb4facf52f"
     },
     {
       "path": "docs/APPLICATION_CONTRACTS_EN.md",
@@ -145,8 +145,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 1594,
-      "sha256": "1f7a3c1381e22f27ad9d171fa7b509d644046e654bee5233b44bbe7290a320d1"
+      "bytes": 1749,
+      "sha256": "75a93f6b8763c543ffa305c0c8a7283586c433953e5e472a1b2ddd0cce0aaa37"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -205,8 +205,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 12243,
-      "sha256": "d1a800822d4c2c8337aeb164ef2226b8b68c8ddec56deffff981a6c692ae740c"
+      "bytes": 12533,
+      "sha256": "72f5b9862245301abc3885670cfd10a4040feb64c9279e7f275eb91a95a17a7e"
     },
     {
       "path": "docs/INVENTORY_AND_JOBS_EN.md",
@@ -304,6 +304,11 @@
       "sha256": "7b09dc0d6e74c4efb1a6d9fdb7ca41b05414e03316e3802d899fb3b133b86ae6"
     },
     {
+      "path": "docs/SIMBANK_LAB_EN.md",
+      "bytes": 4479,
+      "sha256": "2e574a4358c1d6939b397c06ff91fe7dd0faecf099e6d82ebc642a50ea82a11e"
+    },
+    {
       "path": "docs/SIM_COMMAND_CONTRACTS_EN.md",
       "bytes": 14317,
       "sha256": "9c943c8bf35010ddef6e4ac24d7374ce20adae0566fc139e10ce6c0e577c4d39"
@@ -317,6 +322,11 @@
       "path": "docs/SIM_OVERVIEW_BALANCE_ACTIVITY_REQUIREMENTS_EN.md",
       "bytes": 22088,
       "sha256": "598a9126600adbc5309994464abbc1b46f37187581cd25f0972fbb0b364f976a"
+    },
+    {
+      "path": "docs/SIM_STARTUP_EVIDENCE_EN.md",
+      "bytes": 8410,
+      "sha256": "847330a1e41f37c86774969134ebd43e797fa007c104cdce18b7036251ccb1f9"
     },
     {
       "path": "docs/SMS_USSD_LAB_EN.md",
@@ -390,8 +400,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 365028,
-      "sha256": "1fe77b765554e8f5d0f962be824ba324bbea7ee8639c34df19d5ceefb17ad281"
+      "bytes": 369529,
+      "sha256": "cbbba3f002e1b028e6c58d490641e0fbf1b3104289e8bb4431b64266a4085e56"
     },
     {
       "path": "docs/php_inventory.json",
@@ -474,6 +484,11 @@
       "sha256": "98c6113b6124f6cf6947bc10893953c641f15a6e9f83893d74989d78d74ec804"
     },
     {
+      "path": "docs/stage_reports/08_RESULT_EN.md",
+      "bytes": 3996,
+      "sha256": "6f078411c552bc9ed63941a4ea88c6b98c94c33f850c0d71eacfd5ffea6bd4e3"
+    },
+    {
       "path": "docs/summary_dashboard_references.json",
       "bytes": 447,
       "sha256": "3a2064d1c8fa3c6c6cfe6dbec45810580491950f8f41fc28af2dfb7af4b41550"
@@ -500,13 +515,13 @@
     },
     {
       "path": "goipcontrol/app.py",
-      "bytes": 7717,
-      "sha256": "3aa402d6938f039a0437aa37c41d9723e6615ef31ab8634cc5d9b063715f44d4"
+      "bytes": 7942,
+      "sha256": "d19b7c6eccac8ab0ca29ee1e85b2899616ec9342207c358dc85f7a9377497346"
     },
     {
       "path": "goipcontrol/database.py",
-      "bytes": 3303,
-      "sha256": "2f4e77a5c9207b140b8da0c2c1742f4824492d8aab5ed8d1eb2961642f461630"
+      "bytes": 3344,
+      "sha256": "1770f33dec8c263a311e48145368336b56b237e2200f60541f7e7619ec9e0ac1"
     },
     {
       "path": "goipcontrol/jobs.py",
@@ -554,6 +569,11 @@
       "sha256": "12248bd733c88cce40c70f9a60b6dcf686cba36db1bb567def4857631b65aac5"
     },
     {
+      "path": "goipcontrol/migrations/008_simbank_lab.sql",
+      "bytes": 1417,
+      "sha256": "32d4d51965e70ec5439d25b95716740ed3065c6ba87aa4f1731b9dc4cb3285de"
+    },
+    {
       "path": "goipcontrol/network_api.py",
       "bytes": 15348,
       "sha256": "dfb3b46b6aa39601eed272ff5c2b246a7268fdb00f523686a105bf89b4814c03"
@@ -585,8 +605,13 @@
     },
     {
       "path": "goipcontrol/sim_lab.py",
-      "bytes": 29323,
-      "sha256": "c468fea0834faa0b60654c9d72eca9962e1e7fa77d8ea6687bd3f69297e49815"
+      "bytes": 30012,
+      "sha256": "281ce8d1e8ab807b4d9bdbcf8970d793acf72789a40f53358fea74efb0c1402d"
+    },
+    {
+      "path": "goipcontrol/simbank.py",
+      "bytes": 14794,
+      "sha256": "c7a67991a29e2751629d8caa38582851dde7b616ce651a0c8ff4879caab19a13"
     },
     {
       "path": "goipcontrol/sms_lab.py",
@@ -602,6 +627,11 @@
       "path": "goipcore/__init__.py",
       "bytes": 78,
       "sha256": "01a1b8b781b84673db1dd2e276ddddcbc07a7454e30f01d9acfda0e13aa8e172"
+    },
+    {
+      "path": "goipcore/card_transport.py",
+      "bytes": 4085,
+      "sha256": "0e5be7d3257966d9c88029ef774a25759ee7a8371cb7abb36c29838739accde8"
     },
     {
       "path": "goipcore/network.py",
@@ -705,8 +735,8 @@
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 18699,
-      "sha256": "fd16c7c03ac20cdeae4e313504324c1af8b598360f0ea9ff62bf50cb6efaa0a6"
+      "bytes": 19493,
+      "sha256": "5ee24eca5edbb9c65383c7f1decf7e94aeeef820efc6bc0a57179aebad298442"
     },
     {
       "path": "portal/permissions.py",
@@ -130294,6 +130324,11 @@
       "sha256": "4310b49263b338ba1cb40f36ca562c2cd6f314dd3f9814b12817ca209a9c8251"
     },
     {
+      "path": "tests/test_card_transport.py",
+      "bytes": 4580,
+      "sha256": "22175d3609bc4811b55123dba6e24d370fa9cad991abfc07a265a0c1ab463246"
+    },
+    {
       "path": "tests/test_core.py",
       "bytes": 7379,
       "sha256": "f5e7027d4ee1c9224607a1ed8168025084dc6ab495483bb151d5f6e552c10a4c"
@@ -130355,8 +130390,13 @@
     },
     {
       "path": "tests_postgres/test_sim_control.py",
-      "bytes": 20200,
-      "sha256": "96f281e46b7456bcd1a3d727d266612d314e35689a9f70975ae1c729cb893f24"
+      "bytes": 20231,
+      "sha256": "f73b6df92a5e5e1ae3fffbcbbbb2f991fb01b1fee253469bab074e81a0b83212"
+    },
+    {
+      "path": "tests_postgres/test_simbank.py",
+      "bytes": 13759,
+      "sha256": "e5a93a7f52afb762009958211e6fdfc9620b822b54bed4f5ae48829fa48fc643"
     },
     {
       "path": "tests_postgres/test_sms_worker.py",
@@ -130477,6 +130517,11 @@
       "path": "tools/repository_manifest.py",
       "bytes": 1002,
       "sha256": "a16ffcd8f746689adc2bfd5285df690d2492ff01296abef27827c7e4ae08dfbd"
+    },
+    {
+      "path": "tools/sim_startup_capture.py",
+      "bytes": 3625,
+      "sha256": "5a4f257df08c8d74fccd67b8cf1310b7fc23c314456bb6a43e8e08df6a216fd9"
     },
     {
       "path": "tools/smoke_english_ui.mjs",

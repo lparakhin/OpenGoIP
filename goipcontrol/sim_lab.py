@@ -1,4 +1,5 @@
 """Synthetic Scheduler controller with durable session and route fences."""
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from goipcore import sim_transport as wire
@@ -199,6 +200,14 @@ class SimLab:
             raise ValueError('Ambiguous SIM namespace or manager channel')
         self.manager_id = manager_id
         self.manager_group = manager_group
+
+    @contextmanager
+    def route_transaction(self, db=None):
+        if db is not None:
+            yield db
+            return
+        with Connection(self.settings) as connection, connection.write_transaction():
+            yield connection
 
     def manager_presence(self, channel_id, peer, raw):
         """Use startup or keepalive from the configured, trusted fixture channel."""
@@ -500,8 +509,8 @@ class SimLab:
             _, frame, destination = result
             return self.outbound(destination, frame.relay(destination.wire_id))
 
-    def reset(self, stamp, source, normalized):
-        with Connection(self.settings) as db, db.write_transaction():
+    def reset(self, stamp, source, normalized, *, db=None):
+        with self.route_transaction(db) as db:
             result = self.signed_route(db, stamp, source, normalized, 50)
             if result is None:
                 return None
@@ -520,17 +529,30 @@ class SimLab:
             return None
 
     def atr(self, stamp, source, normalized):
-        """The fixture supplies the ATR classification. This stage handles opaque bytes."""
-        with Connection(self.settings) as db, db.write_transaction():
-            result = self.signed_route(db, stamp, source, normalized, 0)
-            if result is None or source.role != wire.BANK or result[0]['phase'] != 'reset_pending':
-                return None
-            _, frame, module = result
-            db.execute("UPDATE sim_lab_runs SET phase='ready' WHERE job_id=?", (stamp.job_id,))
-            return self.outbound(module, frame.relay(module.wire_id))
+        replies = self.atr_frames(stamp, source, (normalized,))
+        return replies[0] if replies else None
 
-    def begin_exchange(self, stamp):
-        with Connection(self.settings) as db, db.write_transaction():
+    def atr_frames(self, stamp, source, frames, *, db=None):
+        """Relay all fragments of a classified ATR and commit readiness once."""
+        if not frames or source.role != wire.BANK:
+            return None
+        with self.route_transaction(db) as db:
+            replies = []
+            seen = set()
+            for normalized in frames:
+                result = self.signed_route(db, stamp, source, normalized, 0)
+                if result is None or result[0]['phase'] != 'reset_pending':
+                    return None
+                _, frame, module = result
+                if frame.sequence in seen:
+                    return None
+                seen.add(frame.sequence)
+                replies.append(self.outbound(module, frame.relay(module.wire_id)))
+            db.execute("UPDATE sim_lab_runs SET phase='ready' WHERE job_id=?", (stamp.job_id,))
+            return tuple(replies)
+
+    def begin_exchange(self, stamp, *, db=None):
+        with self.route_transaction(db) as db:
             run, _ = self.active_route(db, stamp)
             if run is None or run['phase'] != 'ready':
                 return None
@@ -538,8 +560,8 @@ class SimLab:
                                 'WHERE job_id=? RETURNING *', (stamp.job_id,)).fetchone()
             return route_stamp(result)
 
-    def fragment(self, stamp, source, normalized):
-        with Connection(self.settings) as db, db.write_transaction():
+    def fragment(self, stamp, source, normalized, *, db=None):
+        with self.route_transaction(db) as db:
             result = self.signed_route(db, stamp, source, normalized, 0)
             if result is None or result[0]['phase'] != 'exchanging':
                 return None
@@ -553,9 +575,9 @@ class SimLab:
                 return None
             return self.outbound(destination, frame.relay(destination.wire_id))
 
-    def finish_exchange(self, stamp, *, known):
+    def finish_exchange(self, stamp, *, known, db=None):
         """End a provider-classified exchange. A data frame alone does not end it."""
-        with Connection(self.settings) as db, db.write_transaction():
+        with self.route_transaction(db) as db:
             run, _ = self.active_route(db, stamp)
             if run is None or (run['phase'] != 'exchanging' and (known or run['phase'] != 'reset_pending')):
                 return False

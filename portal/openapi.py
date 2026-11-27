@@ -183,6 +183,17 @@ operation('get','/api/v1/bindings/{id}/sim-lab','Inspect the synthetic SIM bindi
 paths['/api/v1/bindings/{id}/sim-lab']['get']['responses']['200']['content']['application/json']['schema'] = {
     '$ref': '#/components/schemas/SIMLabStatus',
 }
+schemas['SIMBankSlotState'] = request({
+    'slot_id': string(), 'synthetic': {'const': True}, 'identified': {'type': 'boolean'},
+    'presence': {'type': 'string', 'enum': ['present', 'absent', 'unknown']},
+    'power': {'type': 'string', 'enum': ['on', 'off', 'unknown']},
+    'source_epoch': {'type': 'integer', 'minimum': 1}, 'observed_at': {'type': 'string', 'format': 'date-time'},
+}, ('slot_id', 'synthetic', 'identified', 'presence', 'power'))
+operation('get','/api/v1/slots/{id}/card','Inspect synthetic card presence and power',
+          description='Returns scoped slot evidence from the current synthetic bank session.')
+paths['/api/v1/slots/{id}/card']['get']['responses']['200']['content']['application/json']['schema'] = {
+    '$ref': '#/components/schemas/SIMBankSlotState',
+}
 
 def contract(*, postgres=False):
     document = deepcopy(BASELINE)

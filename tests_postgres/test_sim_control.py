@@ -9,7 +9,7 @@ from goipcore import sim_transport as wire
 from test_foundation import PostgresCase
 
 
-class SimControlTests(PostgresCase):
+class SimFixture(PostgresCase):
     def setUp(self):
         super().setUp()
         migrate(self.settings)
@@ -92,6 +92,8 @@ class SimControlTests(PostgresCase):
         self.assertEqual(normalized, raw[:4] + target.wire_id.to_bytes(4, 'little') + raw[8:])
         self.assertEqual(wire.SignedFrame.decode(normalized).source_role, source.role)
 
+
+class SimControlTests(SimFixture):
     def test_manager_confirmation_peer_types_and_card_exchange_are_independent(self):
         binding = self.binding()
         binding_id, job = binding['id'], binding['job_id']

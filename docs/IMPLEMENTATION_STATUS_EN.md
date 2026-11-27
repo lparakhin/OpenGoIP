@@ -16,6 +16,8 @@ Stage 06 added profile-specific network observations, operator resolution, and d
 
 Stage 07 added independent manager and native SIM sessions, synthetic binding reconciliation, and UDP and encrypted TCP framing. See the [SIM lab guide](SIM_CONTROL_LAB_EN.md) and [stage report](stage_reports/07_RESULT_EN.md). The live SIM data path and hardware acceptance remain pending.
 
+Stage 08 added SIMbank slot evidence, exclusive card leases, and native and T=0 card transport in the offline lab. The startup evidence matrix gives the bench procedures for unresolved modem behavior. [SIMbank lab guide](SIMBANK_LAB_EN.md) · [Stage report](stage_reports/08_RESULT_EN.md)
+
 # English edition0.18
 
 Portal text, API/core messages, CLI messages, documentation, and development prompts now use English. The current code is still the stdlib/SQLite prototype. This language change does not complete production stages or hardware admission. See ENGLISH_EDITION_DELIVERY_EN.md and english_validation.json.

@@ -26,6 +26,7 @@ MIGRATIONS = (
     Migration(5, '005_remote_lab.sql'),
     Migration(6, '006_network_observations.sql'),
     Migration(7, '007_sim_control_lab.sql'),
+    Migration(8, '008_simbank_lab.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

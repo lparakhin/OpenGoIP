@@ -12,6 +12,7 @@ The development repository supports FastAPI with PostgreSQL and the legacy stdli
 | 05 | RADMIN codec, reverse-web isolation, and scoped session revocation verified in the offline lab. [Stage 05 report](stage_reports/05_RESULT_EN.md) |
 | 06 | Network observations, operator resolution, and roaming verified in the PostgreSQL offline lab and portal. [Stage 06 report](stage_reports/06_RESULT_EN.md) |
 | 07 | Manager and native SIM sessions, binding reconciliation, and UDP and encrypted TCP framing verified in the PostgreSQL offline lab. [Stage 07 report](stage_reports/07_RESULT_EN.md) |
-| 08–15 | Pending |
+| 08 | SIMbank slot evidence, exclusive card leases, and native and T=0 card transport verified in the offline lab. [Stage 08 report](stage_reports/08_RESULT_EN.md) |
+| 09–15 | Pending |
 
-Next stage is [08 SIMbank and card transport](../prompts/08_simbank_bridge.md).
+Next stage is [09 PC/SC provider and agent](../prompts/09_pcsc.md).
