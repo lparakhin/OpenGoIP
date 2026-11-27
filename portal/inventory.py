@@ -41,6 +41,8 @@ def sim_assignment(db, ident, body):
     values = {**sim, **body}
     group = foreign(db, values, 'group_id', 'groups', optional=True)
     source = foreign(db, values, 'source_id', 'sim_sources', optional=True)
+    if db.execute('SELECT sim_id FROM softsim_profiles WHERE sim_id=? OR source_id=?', (ident, source)).fetchone():
+        raise APIError(409, 'Manage this SIM and its source in SoftSIM')
     if sim['slot_id'] is not None:
         bank = row(db, 'slots', sim['slot_id'])['device_id']
         if source is not None and source != bank:
@@ -124,6 +126,8 @@ def update_inventory(db, user, kind, ident, body):
     elif kind == 'sim_sources' and body and body.keys() <= {'name', 'enabled', 'site_id'}:
         if item['device_id'] is not None:
             raise APIError(409, 'Change a device-backed SIM source through its device')
+        if 'enabled' in body and db.execute('SELECT sim_id FROM softsim_profiles WHERE source_id=?', (ident,)).fetchone():
+            raise APIError(409, 'Manage this source through its SoftSIM profile')
         if 'enabled' in body and not isinstance(body['enabled'], bool):
             raise APIError(422, 'Select whether the SIM source is enabled')
         name = text(values, 'name', required=True)

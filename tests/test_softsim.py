@@ -1,0 +1,127 @@
+"""Public 3GPP vectors and synthetic virtual card exchanges."""
+import unittest
+
+from goipcore.milenage import Milenage, operator_variant, xor
+from goipcore.softsim import GSM_TEMPLATE, USIM_TEMPLATE, CardEngine, Selection, imsi_file
+
+
+KEY = bytes.fromhex('465b5ce8b199b49faa5f0a2ee238a6bc')
+OP = bytes.fromhex('cdc202d5123e20f62b6d676ac72cb318')
+OPC = bytes.fromhex('cd63cb71954a9f4e48a5994e37a02baf')
+RAND = bytes.fromhex('23553cbe9637a89d218ae64dae47bf35')
+SQN = bytes.fromhex('ff9bb4d0b607')
+AMF = bytes.fromhex('b9b9')
+MAC_A = bytes.fromhex('4a9ffac354dfafb3')
+MAC_S = bytes.fromhex('01cfaf9ec4e871e9')
+RES = bytes.fromhex('a54211d5e3ba50bf')
+CK = bytes.fromhex('b40ba9a3c58b2a05bbf0d987b21bf8cb')
+IK = bytes.fromhex('f769bcd751044604127672711c6d3441')
+AK = bytes.fromhex('aa689c648370')
+AK_STAR = bytes.fromhex('451e8beca43b')
+GSM_RESULT = bytes.fromhex('46f8416aeae4be823af9a08b')
+AKA_RESPONSE = b'\xdb\x08' + RES + b'\x10' + CK + b'\x10' + IK
+AUTN = xor(SQN, AK) + AMF + MAC_A
+WATERMARK = int.from_bytes(SQN, 'big')
+AUTH_COMMAND = b'\x00\x88\x00\x81\x22\x10' + RAND + b'\x10' + AUTN
+
+
+class MilenageTests(unittest.TestCase):
+    def test_35208_set_one_and_gsm_conversion(self):
+        self.assertEqual(operator_variant(KEY, OP), OPC)
+        crypto = Milenage(KEY, OPC, RAND)
+        self.assertEqual(crypto.mac(SQN, AMF), (MAC_A, MAC_S))
+        self.assertEqual(crypto.response(), (RES, CK, IK, AK, AK_STAR))
+        self.assertEqual(crypto.gsm(), GSM_RESULT)
+        for key, opc, rand in ((KEY[:-1], OPC, RAND), (KEY, OPC[:-1], RAND), (KEY, OPC, b'')):
+            with self.assertRaises(ValueError):
+                Milenage(key, opc, rand)
+
+    def test_bad_mac_and_sqn_boundary_with_verified_auts_shape(self):
+        crypto = Milenage(KEY, OPC, RAND)
+        self.assertEqual(crypto.usim(AUTN, WATERMARK - 2, 2), (AKA_RESPONSE, WATERMARK))
+        self.assertEqual(crypto.usim(AUTN[:-1] + b'\x00', WATERMARK - 1, 7), (None, None))
+        for last, window in ((WATERMARK, 8), (WATERMARK + 1, 8), (WATERMARK - 2, 1)):
+            with self.subTest(last=last, window=window):
+                response, advanced = crypto.usim(AUTN, last, window)
+                self.assertIsNone(advanced)
+                self.assertEqual(response[:2], b'\xdc\x0e')
+                unmasked = xor(response[2:8], AK_STAR)
+                self.assertEqual(unmasked, last.to_bytes(6, 'big'))
+                self.assertEqual(response[8:], crypto.mac(unmasked, b'\0\0')[1])
+
+
+class MemoryCard:
+    def __init__(self):
+        self.files = {}
+        self.last = WATERMARK - 1
+
+    def contents(self, entry):
+        return self.files.get(entry.key, imsi_file('001010123456789') if entry.identity == 'imsi' else entry.data)
+
+    def write(self, entry, value):
+        self.files[entry.key] = value
+
+    def keys(self):
+        return KEY, OPC
+
+    def sqn(self):
+        return self.last
+
+    def advance(self, previous, accepted):
+        assert previous == self.last
+        self.last = accepted
+
+
+class CardEngineTests(unittest.TestCase):
+    def run_card(self, template):
+        engine, selection, storage = CardEngine(template), Selection(), MemoryCard()
+        return (lambda command: engine.transmit(selection, storage, bytes.fromhex(command) if isinstance(command, str) else command)), storage
+
+    def test_gsm_directory_read_update_records_and_auth(self):
+        tx, state = self.run_card(GSM_TEMPLATE)
+        self.assertEqual(tx('a0b0000009'), b'\x94\x00')
+        self.assertEqual(tx('a0a40000027f20'), b'\x9f\x16')
+        self.assertEqual(tx('a0c0000000'), b'\x6c\x16')
+        self.assertEqual(tx('a0c0000016')[4:7], bytes.fromhex('7f2002'))
+        self.assertEqual(tx('a0a40000026f07'), b'\x9f\x0f')
+        self.assertEqual(tx('a0b0000009'), bytes.fromhex('0809101010325476989000'))
+        self.assertEqual(tx('a0d600000100'), b'\x98\x04')
+        self.assertEqual(tx('a0b0000802'), b'\x94\x02')
+        self.assertEqual(tx(bytes.fromhex('a088000010') + RAND), b'\x9f\x0c')
+        self.assertEqual(tx('a0c000000c'), GSM_RESULT + b'\x90\x00')
+        self.assertEqual(tx('a0a40000027f10'), b'\x9f\x16')
+        self.assertEqual(tx('a0a40000026f3c'), b'\x9f\x0f')
+        record = b'\x01' + b'\xf5' * 175
+        self.assertEqual(tx('a0b20104b0'), b'\x00' + b'\xff' * 175 + b'\x90\x00')
+        self.assertEqual(tx(bytes.fromhex('a0dc0104b0') + record), b'\x90\x00')
+        self.assertEqual(tx('a0b20104b0'), record + b'\x90\x00')
+        self.assertEqual(tx('a0b20304b0'), b'\x94\x02')
+        self.assertEqual(tx('a0200000'), b'\x6d\x00')
+        self.assertEqual(tx('00b0000001'), b'\x6e\x00')
+        self.assertEqual(tx('a0dc010405aa'), b'\x67\x00')
+        self.assertEqual(state.last, WATERMARK - 1)
+
+    def test_usim_aid_fcp_status_and_aka_fail_closed(self):
+        tx, state = self.run_card(USIM_TEMPLATE)
+        self.assertEqual(tx(AUTH_COMMAND), b'\x69\x85')
+        self.assertEqual(tx('00a4000c022f00'), b'\x90\x00')
+        self.assertEqual(tx('00b2010420')[:11], bytes.fromhex('61094f07a0000000871002'))
+        self.assertEqual(tx('00a40000027fff'), b'\x6a\x82')
+        response = tx('00a4040407a0000000871002')
+        self.assertEqual(response[0], 0x61)
+        fcp = tx(bytes([0, 0xc0, 0, 0, response[1]]))
+        self.assertEqual(fcp[0], 0x62)
+        self.assertIn(bytes.fromhex('8407a0000000871002'), fcp)
+        self.assertEqual(tx(bytes([0x80, 0xf2, 0, 0, response[1]])), fcp)
+        self.assertEqual(tx('00a4080c047fff6f7b'), b'\x90\x00')
+        self.assertEqual(tx('00d6000203010203'), b'\x90\x00')
+        self.assertEqual(tx('00b0000203'), b'\x01\x02\x03\x90\x00')
+        self.assertEqual(tx(AUTH_COMMAND[:-1] + b'\x00'), b'\x98\x62')
+        self.assertEqual(tx(AUTH_COMMAND + b'\x01'), b'\x67\x00')
+        self.assertEqual(state.last, WATERMARK - 1)
+        self.assertEqual(tx(AUTH_COMMAND), b'\x61\x2c')
+        self.assertEqual(state.last, WATERMARK)
+        self.assertEqual(tx('00c000002c'), AKA_RESPONSE + b'\x90\x00')
+        self.assertEqual(tx(AUTH_COMMAND), b'\x61\x10')
+        self.assertEqual(tx('00c0000010')[:2], b'\xdc\x0e')
+        self.assertEqual(tx('00c0000010'), b'\x69\x85')

@@ -8,6 +8,10 @@ from typing import Protocol
 MAX_ATR = 33
 
 
+class CardSessionError(RuntimeError):
+    pass
+
+
 class CardProvider(Protocol):
     def reset(self) -> bytes: ...
 

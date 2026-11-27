@@ -2,7 +2,7 @@
 from contextlib import contextmanager
 from threading import Lock
 
-from .card_transport import ATR, CardProvider, T0Command, response_apdu, short_apdu
+from .card_transport import ATR, CardProvider, CardSessionError, T0Command, response_apdu, short_apdu
 from .pcsc import PcscError
 
 
@@ -51,7 +51,7 @@ class GoIPSimBridge:
             self._command = None
             try:
                 return command.response(self._transmit(raw))
-            except (ValueError, PcscError):
+            except (ValueError, CardSessionError):
                 self.ready = False
                 raise
 
@@ -67,6 +67,6 @@ class GoIPSimBridge:
         data = short_apdu(apdu)
         try:
             return response_apdu(self.provider.transmit(data))
-        except (ValueError, PcscError):
+        except (ValueError, CardSessionError):
             self.ready = False
             raise

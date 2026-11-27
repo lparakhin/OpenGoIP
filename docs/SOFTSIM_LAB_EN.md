@@ -1,0 +1,53 @@
+# SoftSIM card engine lab
+
+SoftSIM is an offline `software_sim` provider. The lab uses the same card transport contract as the PC/SC provider. It shares the portal SIM inventory, desired binding, gateway profile, and job service. A new SoftSIM is disabled and its hardware admission is `not_admitted`.
+
+## Profiles and commands
+
+| Template revision 1 | Supported behavior |
+|---|---|
+| `gsm-milenage-v1` | GSM SIM filesystem, CLA `A0`, `9Fxx` response staging, and GSM-MILENAGE. `RUN GSM ALGORITHM` accepts a 16-byte RAND. `GET RESPONSE` returns 4-byte SRES and 8-byte Kc. The GSM profile has no SQN state. |
+| `usim-aka-v1` | USIM application selection by AID, file control parameters, and `61xx` response staging. `AUTHENTICATE` accepts the 3G context with RAND and AUTN. It validates MAC-A and SQN. `GET RESPONSE` returns the AKA result or AUTS. |
+
+Both templates use direct-convention T=0 and the generated ATR `3B00`. They support short APDUs, basic-channel selection, `GET RESPONSE`, `STATUS`, transparent reads and writes, and absolute record reads and writes for the files that allow them. The card returns status words for an unknown file or command, a wrong offset or length, and an update to a read-only file. The template implements no PIN, logical channels, secure messaging, proactive SIM Toolkit, extended APDUs, or T=1. The bridge uses the explicit `synthetic-t0` profile until device admission establishes the actual modem behavior.
+
+## Initial files and evidence
+
+These files are the initial laboratory image. A complete minimum image for a baseband requires the corresponding synchronized startup traces. [SIM startup evidence matrix](SIM_STARTUP_EVIDENCE_EN.md)
+
+| Path | Files and evidence |
+|---|---|
+| MF | EF_ICCID `2FE2`. The SMBT32 discovery table and reader establish a bank-side identity read. [Bank file table](../research/implementation_spec/evidence/smb_card_file_table.json) |
+| DF_GSM | EF_IMSI `6F07`, EF_AD `6FAD`, EF_ACC `6F78`, EF_FPLMN `6F7B`, EF_LOCI `6F7E`, EF_Kc `6F20`, EF_PLMNsel `6F30`, and EF_SST `6F38`. The bank discovery table establishes only the IMSI read here. EF_AD stores the explicit MNC length. EF_SST advertises local SMS storage. [Card minimum and evidence](SOFTSIM_CARD_MINIMUM_EN.md) |
+| DF_TELECOM | EF_SMS `6F3C` holds two writable records. GHSFVT and GST firmware can intercept some related modem operations locally. A Scheduler capture can therefore show an incomplete startup sequence. [GHSFVT patterns](../research/implementation_spec/evidence/v0_13/g1_local_select_patterns.json) |
+| MF and ADF_USIM | EF_DIR `2F00` advertises AID `A0000000871002`. ADF_USIM contains the identity and location files in the template, EF_Keys `6F08`, EF_UST `6F38`, EF_PLMNwAcT `6F60`, and EF_PSLOCI `6F73`. These are standardized candidate files. EF_UST enables no optional services. [USIM candidate files](SOFTSIM_CARD_MINIMUM_EN.md#6-proposed-initial-set-of-files) |
+
+The initial image uses unused PLMN entries and an invalid location state. `UPDATE BINARY` and `UPDATE RECORD` preserve the exact mutable file bytes. Reset and rebind preserve these files. Cell identity and serving network remain separate observations. The bridge preserves card bytes and leaves the gateway's local conversions to its firmware. [Native transport behavior](NATIVE_SIM_PROTOCOL_SPEC_EN.md)
+
+## Provision a laboratory card
+
+1. Apply the PostgreSQL migrations. Give the portal and offline worker the same separate 256-bit hexadecimal `GOIP_SOFTSIM_WRAPPING_KEY`. Supply the key through the deployment secret store and retain it separately from the database backup.
+2. In the HTTPS portal, open **SoftSIM**, then select **Add SoftSIM**. Enter a group, template, synthetic IMSI and ICCID, MCC, MNC, Ki, and OPc. For USIM, enter the 48-bit initial SQN as the last accepted value. GSM does not use that field. IMSI, ICCID, Ki, OPc, and the initial SQN are write-only inputs.
+3. Enable the card for the offline lab. Open **SIM bindings** to select the virtual card and a scoped synthetic gateway line. The assignment creates a normal binding job.
+4. In the offline harness, select the job with `SoftSimLab.queue_job`. Claim it, then open the provider with the claimed attempt. Use the stage 09 bridge in `synthetic-t0` mode. `reset` returns the ATR. Each complete APDU runs under the current lease and binding generation. [Integration example](../tests_postgres/test_softsim_integration.py)
+5. To replace Ki or OPc, disable the profile first. Submit both new values with the current profile revision. This creates a new encrypted credential revision. Re-enable the profile and explicitly acquire a new card session before using it again. The replacement preserves the same IMSI, EF data, and SQN watermark.
+
+The portal uses scoped metadata on `GET /api/v1/software-sims` and `GET /api/v1/software-sims/{id}`. It uses separate HTTPS writes for creation, actions, and credential replacement. The browser clears password inputs at submission. AES-GCM protects IMSI, ICCID, Ki, OPc, and mutable file bytes in PostgreSQL. HKDF separates the encryption, IMSI uniqueness, and idempotency keys. A keyed request fingerprint and a metadata response are the only SoftSIM values in the idempotency record. [OpenAPI contract](openapi.json)
+
+## Recovery and anti-replay
+
+The lab grants one active session per card and line. Each session fixes the binding generation, profile revision, and credential version. Reset clears file selection, pending response, and the duplicate exchange cache. A duplicate request ID with the same APDU can use a cached response only in the current card epoch and active lease. The cache has a fixed size. An evicted ID is stale.
+
+The USIM profile uses one monotonic SQN watermark and a forward window of `2^20`. Bad MAC-A returns `9862`. A valid MAC-A outside the window returns AUTS using the current watermark and AMF `0000`. Only a successful fresh AKA advances the watermark. A database transaction commits the update before the provider releases the response. Failure before commit leaves the old watermark. A lost response after commit cannot make that SQN fresh again.
+
+After a worker failure, wait for the lease to expire or explicitly end it, then acquire a new lease and reset. Recovery does not replay an unknown APDU. This lab policy uses no SEQ/IND arrays. Restore of an older database image requires reconciliation of the SQN and credential revision before a future live admission. A database snapshot by itself cannot establish the current network-side SQN.
+
+## Verify offline and on the bench
+
+```bash
+uv sync --locked
+uv run --locked python tools/check_dev.py
+bash tools/test_postgres.sh --ui
+```
+
+The crypto tests use 3GPP TS 35.208 test set 1 and the GSM-MILENAGE conversion. The PostgreSQL tests use a synthetic identity and verify encrypted storage, write-only metadata, duplicate exchanges, rollback, restart, rebind, and rotation. Gateway inclusion requires separate GST, GHSFVT, and GS evidence for each modem and transport profile. Network-side subscription and actual GSM registration remain outside the offline result. [MILENAGE standard](https://www.etsi.org/deliver/etsi_ts/135200_135299/135206/19.00.00_60/ts_135206v190000p.pdf) · [GSM-MILENAGE standard](https://www.etsi.org/deliver/etsi_ts/155200_155299/155205/19.00.00_60/ts_155205v190000p.pdf)

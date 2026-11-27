@@ -5,8 +5,10 @@ from dataclasses import dataclass
 import sys
 from threading import Lock
 
+from .card_transport import CardSessionError
 
-class PcscError(RuntimeError):
+
+class PcscError(CardSessionError):
     def __init__(self, outcome):
         super().__init__(outcome)
         self.outcome = outcome

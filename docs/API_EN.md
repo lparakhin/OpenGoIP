@@ -1,6 +1,6 @@
 # Portal API
 
-The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 71 paths and 95 operations. [Machine-readable contract](openapi.json)
+The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 76 paths and 101 operations. [Machine-readable contract](openapi.json)
 
 ## Basic address
 
@@ -19,6 +19,8 @@ The [network guide](NETWORK_ROAMING_EN.md) describes the observation, operator r
 `GET /api/v1/slots/{id}/card` returns scoped synthetic observations for card presence, power, and identification. Current observations include the source epoch and timestamp. [SIMbank lab](SIMBANK_LAB_EN.md)
 
 `GET /api/v1/pcsc-agents` and `GET /api/v1/pcsc-readers` return enrollment and reader metadata in group scope. The broker and agent use a separate TLS connection for card operations. [PC/SC lab](PCSC_AGENT_LAB_EN.md)
+
+SoftSIM metadata is available at `GET /api/v1/software-sims`, `GET /api/v1/software-sims/{id}`, and `GET /api/v1/virtual-card-templates`. The administrator uses HTTPS to create a disabled profile, enable or disable it, and replace write-only credentials at the expected revision. [SoftSIM lab](SOFTSIM_LAB_EN.md)
 
 ## Entry and change
 

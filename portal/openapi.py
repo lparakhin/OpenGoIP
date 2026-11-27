@@ -214,6 +214,65 @@ for route, summary, schema in (
         'items': {'type': 'array', 'items': {'$ref': f'#/components/schemas/{schema}'}},
     }, ('items',))
 
+softsim_template = {'type': 'string', 'enum': ['gsm-milenage-v1', 'usim-aka-v1']}
+softsim_version = {'type': 'integer', 'minimum': 1}
+softsim_credential = {'type': 'string', 'pattern': '^[0-9a-fA-F]{32}$', 'writeOnly': True}
+softsim_access = 'Administrator only. Use HTTPS.'
+schemas['SoftSIMCreate'] = request({
+    'label': string(), 'group_id': refid(), 'template': softsim_template,
+    'imsi': {'type': 'string', 'pattern': '^[0-9]{5,15}$', 'writeOnly': True},
+    'iccid': {'type': 'string', 'pattern': '^[0-9]{18,20}$', 'writeOnly': True},
+    'mcc': {'type': 'string', 'pattern': '^[0-9]{3}$'}, 'mnc': {'type': 'string', 'pattern': '^[0-9]{2,3}$'},
+    'ki': softsim_credential, 'opc': softsim_credential,
+    'initial_sqn': {'type': 'string', 'pattern': '^[0-9a-fA-F]{12}$', 'writeOnly': True},
+}, ('label', 'group_id', 'template', 'imsi', 'iccid', 'mcc', 'mnc', 'ki', 'opc'))
+schemas['SoftSIMCreate']['allOf'] = [{
+    'if': {'properties': {'template': {'const': 'usim-aka-v1'}}},
+    'then': {'required': ['initial_sqn']}, 'else': {'not': {'required': ['initial_sqn']}},
+}]
+schemas['SoftSIMCredentials'] = request({'expected_revision': softsim_version, 'ki': softsim_credential,
+                                         'opc': softsim_credential}, ('expected_revision', 'ki', 'opc'))
+schemas['SoftSIMWriteResult'] = request({'id': string(), 'revision': softsim_version}, ('id', 'revision'))
+schemas['SoftSIMAction'] = request({'expected_revision': softsim_version,
+                                    'action': {'type': 'string', 'enum': ['enable', 'disable']}},
+                                   ('expected_revision', 'action'))
+softsim_card_fields = {
+    'id': string(), 'source_id': string(), 'label': string(), 'group_id': string(), 'template': softsim_template,
+    'mnc_length': {'type': 'integer', 'enum': [2, 3]}, 'algorithm': {'type': 'string', 'enum': ['gsm-milenage', 'milenage-aka']},
+    'revision': softsim_version, 'credential_version': softsim_version, 'credentials_set': {'const': True},
+    'created_at': {'type': 'string', 'format': 'date-time'}, 'enabled': {'type': 'boolean'}, 'admission': {'const': 'not_admitted'},
+}
+schemas['SoftSIMProfile'] = request(softsim_card_fields, tuple(softsim_card_fields))
+schemas['VirtualCardTemplate'] = request({
+    'id': softsim_template, 'revision': softsim_version, 'algorithm': softsim_card_fields['algorithm'],
+    'atr': string(), 'transport': {'const': 'T=0'}, 'admission': {'const': 'not_admitted'},
+}, ('id', 'revision', 'algorithm', 'atr', 'transport', 'admission'))
+operation('get', '/api/v1/software-sims', 'List SoftSIM profiles', params=[
+    {'name': name, 'in': 'query', 'schema': cursor_field} for name in ('limit','offset')
+])
+operation('post', '/api/v1/software-sims', 'Create a disabled SoftSIM profile', 'SoftSIMCreate', description=softsim_access)
+operation('get', '/api/v1/software-sims/{id}', 'Read SoftSIM profile metadata')
+operation('post', '/api/v1/software-sims/{id}/credentials', 'Replace write-only SoftSIM credentials', 'SoftSIMCredentials',
+          description=softsim_access + ' Disable the profile before replacing credentials.')
+operation('post', '/api/v1/software-sims/{id}/actions', 'Enable or disable the SoftSIM lab profile', 'SoftSIMAction',
+          description=softsim_access)
+operation('get', '/api/v1/virtual-card-templates', 'List virtual card templates and admission status')
+for route in ('/api/v1/software-sims', '/api/v1/software-sims/{id}/credentials', '/api/v1/software-sims/{id}/actions'):
+    paths[route]['post']['responses']['200']['content']['application/json']['schema'] = {
+        '$ref': '#/components/schemas/SoftSIMWriteResult',
+    }
+for route, compact in (
+    ('/api/v1/software-sims', request({
+        'items': {'type': 'array', 'items': {'$ref': '#/components/schemas/SoftSIMProfile'}},
+        'total': cursor_field, 'limit': cursor_field, 'offset': cursor_field,
+    }, ('items','total','limit','offset'))),
+    ('/api/v1/software-sims/{id}', {'$ref': '#/components/schemas/SoftSIMProfile'}),
+    ('/api/v1/virtual-card-templates', request({
+        'items': {'type': 'array', 'items': {'$ref': '#/components/schemas/VirtualCardTemplate'}},
+    }, ('items',))),
+):
+    paths[route]['get']['responses']['200']['content']['application/json']['schema'] = compact
+
 def contract(*, postgres=False):
     document = deepcopy(BASELINE)
     if postgres:

@@ -1,0 +1,254 @@
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+import psycopg
+from pydantic import SecretStr
+
+from goipcontrol.app import create_app
+from goipcontrol.database import Connection, migrate
+from goipcontrol.jobs import QueueError
+from goipcontrol.softsim_lab import CardState, SoftSimError, SoftSimLab
+from goipcontrol.softsim_secrets import SoftSimVault, VaultError
+from goipcore.pcsc_bridge import GoIPSimBridge
+from tests.test_softsim import AUTH_COMMAND, AKA_RESPONSE, KEY, OPC, WATERMARK
+
+from test_foundation import PostgresCase
+from test_sim_control import SimFixture
+
+
+WRAPPING = SecretStr('7f' * 32)
+SELECT_USIM = bytes.fromhex('00a4040c07a0000000871002')
+SELECT_FPLMN = bytes.fromhex('00a4000c026f7b')
+READ_FPLMN = bytes.fromhex('00b0000003')
+UPDATE_FPLMN = bytes.fromhex('00d6000003030201')
+
+
+class SoftSimTests(SimFixture):
+    def setUp(self):
+        super().setUp()
+        self.settings = self.settings.model_copy(update={'softsim_wrapping_key': WRAPPING})
+        self.app = create_app(self.settings)
+        self.http = self.client()
+        self.addCleanup(self.http.close)
+        self.csrf = self.login(self.http)
+        self.lab = SoftSimLab(self.settings)
+
+    def payload(self, template='usim-aka-v1'):
+        card = {'label': 'Offline virtual card', 'group_id': self.group, 'template': template,
+                'imsi': '001010123456789', 'iccid': '89010000000000000001', 'mcc': '001', 'mnc': '01',
+                'ki': KEY.hex(), 'opc': OPC.hex()}
+        if template == 'usim-aka-v1':
+            card['initial_sqn'] = f'{WATERMARK - 1:012x}'
+        return card
+
+    def activate(self, sim, revision=1):
+        return self.post(f'software-sims/{sim}/actions', {'action': 'enable', 'expected_revision': revision})
+
+    def bind(self, sim, line=None):
+        binding = self.post('bindings', {'line_id': line or self.line, 'sim_id': sim}, status=202)
+        self.lab.queue_job(binding['job_id'])
+        self.assertIsNone(self.lab.queue.claim('generic'))
+        return binding, self.lab.claim(binding['job_id'])
+
+    def auth_row(self, sim):
+        with Connection(self.settings) as db:
+            return db.execute('SELECT last_sqn,state_version FROM softsim_auth_state WHERE sim_id=?', (sim,)).fetchone()
+
+    def test_write_only_metadata_scope_vault_and_idempotency(self):
+        payload = self.payload()
+        headers = {**self.csrf, 'Idempotency-Key': 'create-virtual-sim'}
+        path = '/api/v1/software-sims'
+        original = self.http.post(path, json=payload, headers=headers)
+        self.assertEqual(original.status_code, 200, original.text)
+        result = original.json()
+        sim = result['id']
+        self.assertEqual(result, {'id': sim, 'revision': 1})
+        self.assertEqual(self.http.post(path, json=payload, headers=headers).json(), result)
+        diff = {**payload, 'ki': 'b1' * 16}
+        self.assertEqual(self.http.post(path, json=diff, headers=headers).status_code, 409)
+        self.post('software-sims', payload, status=409)
+        self.post('software-sims', {**payload, 'opc': 'fixture-invalid-sensitive-value'}, status=422)
+        self.post('software-sims', {**payload, 'mnc': '11'}, status=422)
+        self.post('software-sims', {**payload, 'template': 'gsm-milenage-v1'}, status=422)
+        self.assertEqual(self.http.get(path + '/' + sim).json()['admission'], 'not_admitted')
+        self.assertFalse(self.http.get(path + '/' + sim).json()['enabled'])
+        self.assertEqual(self.http.get('/api/v1/sims/' + sim).json()['imsi'], '')
+        self.assertEqual(self.http.get('/api/v1/sims/' + sim).json()['iccid'], '')
+        self.post(f'sims/{sim}/actions', {'action': 'enable'}, status=409)
+        source = self.http.get(path + '/' + sim).json()['source_id']
+        changed = self.http.patch('/api/v1/sim-sources/' + source, json={'enabled': False}, headers=headers)
+        self.assertEqual(changed.status_code, 409)
+        self.assertEqual(self.http.get('/api/v1/virtual-card-templates').json()['items'][1]['algorithm'], 'milenage-aka')
+
+        with Connection(self.settings) as db:
+            spool = db.execute('SELECT * FROM softsim_credentials WHERE sim_id=?', (sim,)).fetchone()
+            saved = db.execute('SELECT fingerprint,response FROM idempotency WHERE idem=?', ('create-virtual-sim',)).fetchone()
+            register = db.execute('SELECT imsi_tag FROM softsim_profiles WHERE sim_id=?', (sim,)).fetchone()
+            self.assertNotEqual(register['imsi_tag'], hashlib.sha256(payload['imsi'].encode()).digest())
+            self.assertNotEqual(saved['fingerprint'], hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest())
+            self.assertEqual(json.loads(saved['response']), result)
+            for raw in (KEY, OPC, *(payload[k].encode() for k in ('ki', 'opc', 'imsi', 'iccid'))):
+                self.assertNotIn(raw, spool['ciphertext'])
+            with self.assertRaises(VaultError):
+                SoftSimVault(self.settings).unseal(sim, 'credentials/2', spool)
+
+        for suffix in ('software-sims', f'software-sims/{sim}', 'export', 'audit'):
+            response = self.http.get('/api/v1/' + suffix)
+            self.assertEqual(response.status_code, 200)
+            for field in ('ki', 'opc', 'imsi', 'iccid', 'initial_sqn'):
+                self.assertNotIn(payload[field], response.text)
+        operator = self.seed_user('other', 'operator')
+        with self.client() as other:
+            csrf = self.login(other, 'other')
+            self.assertEqual(other.get(path).json()['total'], 0)
+            self.assertEqual(other.get(path + '/' + sim).status_code, 404)
+            self.post(f'groups/{self.group}/memberships', {'user_id': operator, 'action': 'grant'})
+            self.assertEqual(other.get(path).json()['total'], 1)
+            self.assertEqual(other.post(path, json=payload, headers={**csrf, 'Idempotency-Key': 'denied'}).status_code, 403)
+        insecure_settings = self.settings.model_copy(update={'secure_cookie': False})
+        with TestClient(create_app(insecure_settings), base_url='http://portal.test') as insecure:
+            login = insecure.post('/api/v1/login', json={'username': 'admin', 'password': 'Local-Test-Password!'})
+            self.assertEqual(login.status_code, 200, login.text)
+            headers = {'X-CSRF-Token': login.json()['csrf'], 'Idempotency-Key': 'http'}
+            self.assertEqual(insecure.post(path, json=payload, headers=headers).status_code, 403)
+
+    def test_bridge_durable_ef_and_sqn_after_response_loss_and_rebind(self):
+        sim = self.post('software-sims', self.payload())['id']
+        self.activate(sim)
+        binding, attempt = self.bind(sim)
+        job = binding['job_id']
+
+        def reserve(_):
+            try:
+                return self.lab.open(job, attempt=attempt)
+            except QueueError:
+                return None
+
+        with ThreadPoolExecutor(max_workers=4) as workers:
+            card, = [card for card in workers.map(reserve, range(4)) if card is not None]
+        bridge = GoIPSimBridge(card, profile='synthetic-t0')
+        self.assertEqual(bridge.reset(), b'\x3b\x00')
+        command = bridge.command('write')
+        self.assertEqual(command.feed(SELECT_USIM[:3]), b'')
+        self.assertEqual(command.feed(SELECT_USIM[3:8]), b'\xa4')
+        self.assertEqual(command.feed(SELECT_USIM[8:]), b'')
+        self.assertEqual(bridge.exchange(command), b'\x90\x00')
+        self.assertEqual(bridge.transmit(SELECT_FPLMN), b'\x90\x00')
+        self.assertEqual(bridge.transmit(UPDATE_FPLMN), b'\x90\x00')
+        self.assertEqual(bridge.transmit(READ_FPLMN), bytes.fromhex('0302019000'))
+        self.assertEqual(card.exchange(card.epoch, 50, AUTH_COMMAND), b'\x61\x2c')
+        self.assertEqual(card.exchange(card.epoch, 50, AUTH_COMMAND), b'\x61\x2c')
+        self.assertEqual(self.auth_row(sim), {'last_sqn': WATERMARK, 'state_version': 1})
+        with Connection(self.settings) as db, self.assertRaises(psycopg.IntegrityError):
+            db.execute('UPDATE softsim_auth_state SET last_sqn=last_sqn-1,state_version=state_version+1 WHERE sim_id=?', (sim,))
+        with self.assertRaisesRegex(SoftSimError, 'stale'):
+            card.exchange(card.epoch, 50, AUTH_COMMAND[:-1])
+        with Connection(self.settings) as db:
+            stored = db.execute('SELECT ciphertext FROM softsim_files WHERE sim_id=?', (sim,)).fetchone()
+            self.assertNotEqual(stored['ciphertext'], bytes.fromhex('030201') + b'\xff' * 9)
+            db.execute("UPDATE softsim_sessions SET expires_at=clock_timestamp()-INTERVAL '1 second' WHERE fence=?",
+                       (card.grant.fence,))
+        restarted = SoftSimLab(self.settings)
+        replacement = restarted.open(job)
+        self.assertGreater(replacement.grant.fence, card.grant.fence)
+        self.assertEqual(replacement.reset(), b'\x3b\x00')
+        with self.assertRaisesRegex(SoftSimError, 'stale'):
+            card.exchange(card.epoch, 50, AUTH_COMMAND)
+        self.assertEqual(replacement.transmit(bytes.fromhex('00c000002c')), b'\x69\x85')
+        self.assertEqual(replacement.transmit(SELECT_USIM), b'\x90\x00')
+        self.assertEqual(replacement.transmit(AUTH_COMMAND), b'\x61\x10')
+        self.assertEqual(replacement.transmit(bytes.fromhex('00c0000010'))[:2], b'\xdc\x0e')
+        self.assertEqual(self.auth_row(sim), {'last_sqn': WATERMARK, 'state_version': 1})
+
+        released = self.post(f"bindings/{binding['id']}/actions", {'action': 'release', 'expected_generation': 1}, status=202)
+        with self.assertRaisesRegex(SoftSimError, 'stale'):
+            replacement.transmit(READ_FPLMN)
+        self.lab.queue_job(released['job_id'])
+        self.lab.release(self.lab.claim(released['job_id']))
+        self.assertEqual(self.http.get(f"/api/v1/bindings/{binding['id']}").json()['observed_state'], 'unknown')
+        device_id = self.http.get(f'/api/v1/lines/{self.line}').json()['device_id']
+        gateway = self.http.get(f'/api/v1/devices/{device_id}').json()
+        second = self.post('devices', {'name': 'Another lab gateway', 'kind': 'gateway', 'capacity': 1,
+                                       **{k: gateway[k] for k in ('model', 'firmware', 'profile_id', 'group_id')}})['id']
+        other_line = self.http.get('/api/v1/lines', params={'device_id': second}).json()['items'][0]['id']
+        rebind, new_attempt = self.bind(sim, other_line)
+        transferred = self.lab.open(rebind['job_id'], attempt=new_attempt)
+        transferred.reset()
+        transferred.transmit(SELECT_USIM)
+        transferred.transmit(SELECT_FPLMN)
+        self.assertEqual(transferred.transmit(READ_FPLMN), bytes.fromhex('0302019000'))
+        self.assertEqual(self.auth_row(sim)['last_sqn'], WATERMARK)
+
+    def test_interrupted_auth_transaction_then_rotation_fences_old_session(self):
+        sim = self.post('software-sims', self.payload())['id']
+        self.activate(sim)
+        binding, attempt = self.bind(sim)
+        card = self.lab.open(binding['job_id'], attempt=attempt)
+        card.reset()
+        card.transmit(SELECT_USIM)
+        advance = CardState.advance
+
+        def fail_after_write(state, previous, accepted):
+            advance(state, previous, accepted)
+            raise psycopg.OperationalError('simulated transaction abort before commit')
+
+        with patch.object(CardState, 'advance', fail_after_write):
+            with self.assertRaisesRegex(SoftSimError, 'unknown'):
+                card.transmit(AUTH_COMMAND)
+        self.assertEqual(self.auth_row(sim), {'last_sqn': WATERMARK - 1, 'state_version': 0})
+        with self.assertRaisesRegex(SoftSimError, 'stale'):
+            card.transmit(AUTH_COMMAND)
+        card.reset()
+        card.transmit(SELECT_USIM)
+        self.assertEqual(card.transmit(AUTH_COMMAND), b'\x61\x2c')
+        self.assertEqual(card.transmit(bytes.fromhex('00c000002c')), AKA_RESPONSE + b'\x90\x00')
+        self.post(f'software-sims/{sim}/credentials', {'expected_revision': 2, 'ki': '01' * 16, 'opc': '02' * 16}, status=409)
+        self.post(f'software-sims/{sim}/actions', {'action': 'disable', 'expected_revision': 2})
+        self.post(f'software-sims/{sim}/credentials', {'expected_revision': 3, 'ki': '01' * 16, 'opc': '02' * 16})
+        with self.assertRaisesRegex(SoftSimError, 'stale'):
+            card.reset()
+        self.assertEqual(self.auth_row(sim), {'last_sqn': WATERMARK, 'state_version': 1})
+        release = self.post(f"bindings/{binding['id']}/actions", {'action': 'release', 'expected_generation': 1}, status=202)
+        self.lab.queue_job(release['job_id'])
+        self.lab.release(self.lab.claim(release['job_id']))
+        self.assertEqual(self.http.get(f"/api/v1/bindings/{binding['id']}").json()['desired_state'], 'released')
+
+    def test_gsm_inventory_has_no_sqn_and_vault_failure_stops_provisioning(self):
+        gsm = self.post('software-sims', self.payload('gsm-milenage-v1'))['id']
+        self.assertIsNone(self.auth_row(gsm))
+        self.assertEqual(self.http.get(f'/api/v1/software-sims/{gsm}').json()['algorithm'], 'gsm-milenage')
+        missing = self.settings.model_copy(update={'softsim_wrapping_key': None})
+        with TestClient(create_app(missing), base_url='https://portal.test') as client:
+            csrf = self.login(client)
+            self.assertEqual(client.get('/api/v1/software-sims').status_code, 200)
+            failure = client.post('/api/v1/software-sims', json=self.payload(), headers={**csrf, 'Idempotency-Key': 'no-vault'})
+            self.assertEqual(failure.status_code, 503)
+            self.assertNotIn(KEY.hex(), failure.text)
+        wrong = self.settings.model_copy(update={'softsim_wrapping_key': SecretStr('fe' * 32)})
+        with TestClient(create_app(wrong), base_url='https://portal.test') as client:
+            csrf = self.login(client)
+            failure = client.post('/api/v1/software-sims', json=self.payload(), headers={**csrf, 'Idempotency-Key': 'wrong-vault'})
+            self.assertEqual(failure.status_code, 503)
+
+
+class SoftSimMigrationTests(PostgresCase):
+    def test_migration_from_pcsc_preserves_reader_and_bank_records(self):
+        migrate(self.settings, target=9)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO groups (id,name,created_at) VALUES('group','Lab','old')")
+            db.execute("INSERT INTO devices (id,name,kind,capacity,created_at) VALUES('bank','Bank','simbank',1,'old')")
+            db.execute("INSERT INTO slots (id,device_id,ordinal) VALUES('slot','bank',1)")
+            db.execute("INSERT INTO sims (id,label,slot_id,created_at) VALUES('sim','Bank identity','slot','old')")
+            db.execute("INSERT INTO sim_sources (id,name,kind,group_id,created_at) VALUES('reader','Reader','pcsc_reader','group','old')")
+            db.execute("INSERT INTO pcsc_agents (id,group_id,certificate_hash) VALUES('agent','group','old-fingerprint')")
+            db.execute("INSERT INTO pcsc_readers (agent_id,id,source_id) VALUES('agent','reader','reader')")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute("SELECT source_id,slot_id FROM sims WHERE id='sim'").fetchone(),
+                             {'source_id': 'bank', 'slot_id': 'slot'})
+            self.assertEqual(db.execute("SELECT agent_id,source_id FROM pcsc_readers WHERE id='reader'").fetchone(),
+                             {'agent_id': 'agent', 'source_id': 'reader'})
+            self.assertIsNone(db.execute('SELECT sim_id FROM softsim_profiles').fetchone())

@@ -1,0 +1,294 @@
+"""Versioned SIM and USIM filesystem and short T=0 APDU profiles."""
+from dataclasses import dataclass, field
+
+from .card_transport import short_apdu
+from .milenage import Milenage
+
+
+MF = (0x3F00,)
+GSM = MF + (0x7F20,)
+TELECOM = MF + (0x7F10,)
+USIM = MF + (0x7FFF,)
+USIM_AID = bytes.fromhex('A0000000871002')
+ATR = b'\x3b\x00'
+SQN_WINDOW = 1 << 20
+OK = b'\x90\x00'
+
+
+def bcd(digits):
+    if len(digits) % 2:
+        digits += 'F'
+    return bytes.fromhex(''.join(digits[index + 1] + digits[index] for index in range(0, len(digits), 2)))
+
+
+def imsi_file(imsi):
+    body = bcd(('9' if len(imsi) % 2 else '1') + imsi)
+    return (bytes([len(body)]) + body).ljust(9, b'\xff')
+
+
+def tlv(tag, value):
+    return bytes([tag, len(value)]) + value
+
+
+@dataclass(frozen=True)
+class File:
+    path: tuple[int, ...]
+    name: str
+    data: bytes | None = None
+    identity: str = ''
+    writable: bool = False
+    record: int = 0
+
+    @property
+    def directory(self):
+        return self.data is None
+
+    @property
+    def key(self):
+        return '/'.join(f'{fid:04X}' for fid in self.path)
+
+
+@dataclass(frozen=True)
+class Template:
+    id: str
+    algorithm: str
+    application: tuple[int, ...]
+    files: tuple[File, ...]
+
+    def locate(self, path):
+        return next((entry for entry in self.files if entry.path == path), None)
+
+    def metadata(self):
+        return {'id': self.id, 'revision': 1, 'algorithm': self.algorithm, 'atr': ATR.hex().upper(),
+                'transport': 'T=0', 'admission': 'not_admitted'}
+
+
+def identity_files(parent):
+    return (
+        File(parent + (0x6F07,), 'EF_IMSI', bytes(9), identity='imsi'),
+        File(parent + (0x6FAD,), 'EF_AD', bytes(4), identity='mnc'),
+        File(parent + (0x6F78,), 'EF_ACC', b'\x00\x01'),
+        File(parent + (0x6F7B,), 'EF_FPLMN', b'\xff' * 12, writable=True),
+        File(parent + (0x6F7E,), 'EF_LOCI', b'\xff' * 10 + b'\x01', writable=True),
+    )
+
+
+COMMON = (File(MF, 'MF'), File(MF + (0x2FE2,), 'EF_ICCID', bytes(10), identity='iccid'))
+GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
+    File(GSM, 'DF_GSM'), File(TELECOM, 'DF_TELECOM'), *identity_files(GSM),
+    File(GSM + (0x6F20,), 'EF_Kc', b'\xff' * 8 + b'\x07', writable=True),
+    File(GSM + (0x6F30,), 'EF_PLMNsel', b'\xff' * 24, writable=True),
+    File(GSM + (0x6F38,), 'EF_SST', b'\xc0' + bytes(7)),
+    File(TELECOM + (0x6F3C,), 'EF_SMS', (b'\x00' + b'\xff' * 175) * 2, writable=True, record=176),
+))
+USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
+    File(MF + (0x2F00,), 'EF_DIR', tlv(0x61, tlv(0x4F, USIM_AID)).ljust(32, b'\xff'), record=32),
+    File(USIM, 'ADF_USIM'), *identity_files(USIM),
+    File(USIM + (0x6F08,), 'EF_Keys', b'\x07' + b'\xff' * 32, writable=True),
+    File(USIM + (0x6F38,), 'EF_UST', bytes(16)),
+    File(USIM + (0x6F60,), 'EF_PLMNwAcT', b'\xff\xff\xff\x00\x00' * 8, writable=True),
+    File(USIM + (0x6F73,), 'EF_PSLOCI', b'\xff' * 13 + b'\x01', writable=True),
+))
+TEMPLATES = {template.id: template for template in (GSM_TEMPLATE, USIM_TEMPLATE)}
+
+
+@dataclass(frozen=True, repr=False)
+class APDU:
+    cla: int
+    ins: int
+    p1: int
+    p2: int
+    body: bytes
+    le: int | None
+
+    @classmethod
+    def decode(cls, raw):
+        raw = short_apdu(raw)
+        cla, ins, p1, p2 = raw[:4]
+        if len(raw) == 4:
+            return cls(cla, ins, p1, p2, b'', None)
+        if len(raw) == 5:
+            return cls(cla, ins, p1, p2, b'', raw[4] or 256)
+        end = 5 + raw[4]
+        return cls(cla, ins, p1, p2, raw[5:end], (raw[end] or 256) if len(raw) > end else None)
+
+
+@dataclass
+class Selection:
+    current: tuple[int, ...] = MF
+    pending: bytes = field(default=b'', repr=False)
+
+
+class CardEngine:
+    def __init__(self, template):
+        self.template = template
+        self.gsm = template.application == GSM
+
+    def transmit(self, selection, state, raw):
+        try:
+            command = APDU.decode(raw)
+        except ValueError:
+            selection.pending = b''
+            return b'\x67\x00'
+        if command.ins != 0xC0:
+            selection.pending = b''
+        if command.cla != (0xA0 if self.gsm else 0) and not (
+            not self.gsm and command.cla == 0x80 and command.ins == 0xF2
+        ):
+            return b'\x6e\x00'
+        if command.ins == 0xA4:
+            return self.select(selection, command)
+        if command.ins == 0xC0:
+            return self.get_response(selection, command)
+        current = self.template.locate(selection.current)
+        if command.ins == 0xF2:
+            if command.p1 or command.p2:
+                return b'\x6a\x86'
+            return self.output(command, self.describe(current if current.directory else self.template.locate(current.path[:-1])))
+        if command.ins == 0x88:
+            return self.authenticate(selection, state, current, command)
+        if command.ins in (0xB0, 0xD6, 0xB2, 0xDC):
+            return self.file_exchange(state, current, command)
+        return b'\x6d\x00'
+
+    def select(self, selection, command):
+        if command.p2 not in ((0,) if self.gsm else (0, 4, 12)):
+            return b'\x6a\x86'
+        cwd = selection.current
+        if not self.template.locate(cwd).directory:
+            cwd = cwd[:-1]
+        if command.p1 == 0:
+            if len(command.body) != 2:
+                return b'\x67\x00'
+            fid = int.from_bytes(command.body, 'big')
+            if fid == MF[0]:
+                path = MF
+            elif fid == cwd[-1]:
+                path = cwd
+            elif cwd != MF and (target := self.template.locate(cwd[:-1] + (fid,))) and target.directory:
+                path = target.path
+            else:
+                path = cwd + (fid,)
+            if path == USIM and cwd != USIM:
+                return b'\x6a\x82'
+        elif not self.gsm and command.p1 == 4 and command.body:
+            path = USIM if command.body == USIM_AID else ()
+        elif not self.gsm and command.p1 in (8, 9):
+            if not command.body or len(command.body) % 2:
+                return b'\x67\x00'
+            segments = tuple(int.from_bytes(command.body[i:i + 2], 'big') for i in range(0, len(command.body), 2))
+            if command.p1 == 8 and segments[:1] == MF:
+                segments = segments[1:]
+            path = (MF if command.p1 == 8 else cwd) + segments
+            if path[:2] == USIM and cwd[:2] != USIM:
+                return b'\x6a\x82'
+        else:
+            return b'\x6a\x86'
+        target = self.template.locate(path)
+        if not target:
+            return b'\x94\x04' if self.gsm else b'\x6a\x82'
+        selection.current = path
+        if command.p2 == 12:
+            return OK
+        return self.stage(selection, self.describe(target))
+
+    def describe(self, entry):
+        fid = entry.path[-1].to_bytes(2, 'big')
+        size = len(entry.data or b'').to_bytes(2, 'big')
+        if self.gsm:
+            if entry.directory:
+                children = [item for item in self.template.files if item.path[:-1] == entry.path]
+                directories = sum(child.directory for child in children)
+                return (b'\0\0' + size + fid + bytes([1 if entry.path == MF else 2]) + bytes(5)
+                        + bytes([9, 0x80, directories, len(children) - directories]) + bytes(6))
+            access = 0x00 if entry.writable else 0x0F
+            return b'\0\0' + size + fid + bytes([4, 0, access, 0xFF, 0xFF, 1, 2, bool(entry.record), entry.record])
+        if entry.directory:
+            value = tlv(0x82, b'\x38\x21') + tlv(0x83, fid) + tlv(0x8A, b'\x05')
+            if entry.path == USIM:
+                value += tlv(0x84, USIM_AID)
+        else:
+            descriptor = b'\x41\x21'
+            if entry.record:
+                descriptor = b'\x42\x21' + entry.record.to_bytes(2, 'big') + bytes([len(entry.data) // entry.record])
+            access = b'\x03\x00' if entry.writable else b'\x01\x00'
+            value = tlv(0x82, descriptor) + tlv(0x83, fid) + tlv(0x80, size) + tlv(0x8A, b'\x05') + tlv(0x8C, access)
+        return tlv(0x62, value)
+
+    def stage(self, selection, data):
+        selection.pending = data
+        return bytes([0x9F if self.gsm else 0x61, len(data)])
+
+    def get_response(self, selection, command):
+        if command.p1 or command.p2:
+            return b'\x6a\x86'
+        if not selection.pending:
+            return b'\x94\x00' if self.gsm else b'\x69\x85'
+        outcome = self.output(command, selection.pending)
+        if outcome.endswith(OK):
+            selection.pending = b''
+        return outcome
+
+    @staticmethod
+    def output(command, data):
+        if command.body or command.le is None:
+            return b'\x67\x00'
+        if command.le != len(data):
+            return bytes([0x6C, len(data) % 256])
+        return data + OK
+
+    def file_exchange(self, state, entry, command):
+        if entry.directory:
+            return b'\x94\x00' if self.gsm else b'\x69\x86'
+        record = command.ins in (0xB2, 0xDC)
+        if record != bool(entry.record):
+            return b'\x94\x08' if self.gsm else b'\x69\x81'
+        writing = command.ins in (0xD6, 0xDC)
+        if writing and not entry.writable:
+            return b'\x98\x04' if self.gsm else b'\x69\x82'
+        if (writing and (not command.body or command.le is not None)) or (
+            not writing and (command.body or command.le is None)
+        ):
+            return b'\x67\x00'
+        length = len(command.body) if writing else command.le
+        if record:
+            if command.p2 != 4 or not command.p1:
+                return b'\x6a\x86'
+            offset = (command.p1 - 1) * entry.record
+            if length != entry.record:
+                return bytes([0x6C, entry.record])
+        else:
+            if command.p1 & 0x80:
+                return b'\x6a\x86'
+            offset = (command.p1 << 8) | command.p2
+        if offset + length > len(entry.data):
+            return b'\x94\x02' if self.gsm else (b'\x6a\x83' if record else b'\x6b\x00')
+        data = state.contents(entry)
+        if writing:
+            state.write(entry, data[:offset] + command.body + data[offset + length:])
+            return OK
+        return data[offset:offset + length] + OK
+
+    def authenticate(self, selection, state, current, command):
+        if current.path[:2] != self.template.application:
+            return b'\x98\x08' if self.gsm else b'\x69\x85'
+        if (command.p1, command.p2) != (0, 0 if self.gsm else 0x81):
+            return b'\x6a\x86'
+        if command.le not in (None, 256):
+            return b'\x67\x00'
+        if self.gsm and len(command.body) != 16:
+            return b'\x67\x00'
+        if not self.gsm and (len(command.body) != 34 or command.body[0] != 16 or command.body[17] != 16):
+            return b'\x67\x00'
+        key, opc = state.keys()
+        rand = command.body if self.gsm else command.body[1:17]
+        algorithm = Milenage(key, opc, rand)
+        if self.gsm:
+            return self.stage(selection, algorithm.gsm())
+        last = state.sqn()
+        response, advanced = algorithm.usim(command.body[18:], last, SQN_WINDOW)
+        if response is None:
+            return b'\x98\x62'
+        if advanced is not None:
+            state.advance(last, advanced)
+        return self.stage(selection, response)

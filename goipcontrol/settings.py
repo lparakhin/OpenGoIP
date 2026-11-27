@@ -1,3 +1,5 @@
+import re
+
 from psycopg import ProgrammingError
 from psycopg.conninfo import conninfo_to_dict
 from pydantic import SecretStr, field_validator
@@ -9,6 +11,14 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     secure_cookie: bool = True
+    softsim_wrapping_key: SecretStr | None = None
+
+    @field_validator('softsim_wrapping_key')
+    @classmethod
+    def validate_softsim_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not re.fullmatch('[0-9a-fA-F]{64}', value.get_secret_value()):
+            raise ValueError('SoftSIM requires a separate 256-bit wrapping key in hexadecimal')
+        return value
 
     @field_validator('database_url')
     @classmethod

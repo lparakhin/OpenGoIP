@@ -167,6 +167,9 @@ def action(db,user,kind,ident,body):
     elif kind in ('devices','sims','users') and operation in ('enable','disable'):
         if user['role']!='admin':raise APIError(403,'Administrator permissions are required')
         if kind=='users' and ident==user['id']:raise APIError(409,'You cannot disable your current account')
+        if kind=='sims' and getattr(db,'group_scopes',False) and db.execute(
+            'SELECT sim_id FROM softsim_profiles WHERE sim_id=?',(ident,)
+        ).fetchone():raise APIError(409,'Manage this SIM in SoftSIM')
         db.execute(f'UPDATE {kind} SET enabled=? WHERE id=?',(int(operation=='enable'),ident));result={'id':ident}
     elif kind=='devices' and operation in ('reboot','config_backup'):
         result={'job_id':job(db,user,'device.'+operation,ident,{})}

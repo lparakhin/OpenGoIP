@@ -1,0 +1,29 @@
+# Stage 10 result
+
+SoftSIM is complete for the offline stage. The lab uses synthetic identities and published crypto test vectors. Virtual cards use the same T=0 bridge and binding service as the earlier laboratory providers. [SoftSIM lab guide](../SOFTSIM_LAB_EN.md)
+
+## Requirements and evidence
+
+| Requirements | Implementation and verification |
+|---|---|
+| SSIM-01/07/08/22, SSIM-T02/04 | MILENAGE f1, f1*, f2, f3, f4, f5, and f5* match 3GPP TS 35.208 test set 1. The GSM conversion checks SRES and Kc. The USIM tests cover AUTN validation, fresh and rejected SQN, and AUTS. AES uses the `cryptography` library. [Algorithm](../../goipcore/milenage.py) · [Vectors](../../tests/test_softsim.py) |
+| SSIM-11–14, SSIM-T03 | The GSM SIM and USIM templates implement direct T=0, SELECT, STATUS, GET RESPONSE, authentication, transparent EFs, and record operations. The tests cover file access and failure status words. The candidate image uses the SMBT32 identity file table and the GHSFVT local-selection findings. Complete baseband startup evidence remains open. [Card engine](../../goipcore/softsim.py) · [Initial image and evidence](../SOFTSIM_LAB_EN.md#initial-files-and-evidence) |
+| SSIM-09/10/15–17, SSIM-T04–06/10 | PostgreSQL stores the monotonic SQN and encrypted mutable EFs. The provider uses one lease per card and line. It validates generation and revision before and after APDU processing. Tests cover competing workers, failure before commit, loss after commit, duplicate request IDs, reset, worker restart, and transfer to a different synthetic gateway line. [Provider](../../goipcontrol/softsim_lab.py) · [Integration cases](../../tests_postgres/test_softsim_integration.py) |
+| SSIM-04–06/18–21/23, SSIM-T01/11/12 | The scoped portal and API use HTTPS for provisioning and write-only input. AES-GCM protects credentials and mutable file contents. A keyed confirmation rejects a mismatched wrapping key. Credential rotation requires a disabled profile and preserves the SQN. The API tests cover scoped metadata, write denial, idempotency, export, and encrypted storage. [Vault](../../goipcontrol/softsim_secrets.py) · [API](../../goipcontrol/softsim_api.py) · [Migration](../../goipcontrol/migrations/010_softsim.sql) · [Portal](../../portal/app.js) |
+
+## Commands and results
+
+| Command | Result |
+|---|---|
+| `python3 tools/check_dev.py` with the locked `.venv` on `PATH` | 117 application and codec tests, 60 reference tests, and JavaScript syntax passed. |
+| `bash tools/test_postgres.sh --ui` | 53 PostgreSQL tests passed, including the 009 upgrade. The FastAPI DOM tests covered 21 sections and 15 dialogs, including password input clearing and the HTTPS gate. |
+| `npm ci --cache /tmp/opengoip-stage10-npm-cache --no-audit --no-fund`, then `npm run test:ui` | The locked dependencies installed. The SQLite DOM checks covered 20 sections and 14 dialogs. |
+| `python3 tools/build_openapi.py` | Runtime and published OpenAPI agree on 76 paths and 101 operations. |
+| `uv build --out-dir /tmp/opengoip-stage10-dist` | The source archive and wheel built. |
+| `python3 tools/repository_manifest.py`, then `python3 tools/repository_checks.py --verify-manifest` | The repository composition and hashes passed. |
+
+## Remaining work
+
+The implementation uses the single-watermark USIM policy and direct-convention T=0 templates. Device-specific ATR/PPS, other AKA policies, PIN and logical channels, and any extra EFs required by a real baseband need separate verification or implementation. Live dispatch and network registration on GST, GHSFVT, and GS remain gated by hardware admission. Older database snapshots require administrative reconciliation before live admission. [Native SIM behavior](../NATIVE_SIM_PROTOCOL_SPEC_EN.md) · [Startup capture plan](../SIM_STARTUP_EVIDENCE_EN.md)
+
+Stage 11 adds balance and scheduled activity. [Stage 11 prompt](../../prompts/11_balance_activity.md)

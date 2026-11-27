@@ -20,6 +20,8 @@ Stage 08 added SIMbank slot evidence, exclusive card leases, and native and T=0 
 
 Stage 09 added a Windows and Linux PC/SC agent, mutual TLS enrollment, fenced reader leases, and an explicit T=0 bridge. The tests use a mock reader and an actual loopback TLS connection. Reader, driver, and gateway hardware admission remains pending. [PC/SC lab guide](PCSC_AGENT_LAB_EN.md) · [Stage report](stage_reports/09_RESULT_EN.md)
 
+Stage 10 added the SoftSIM filesystem and T=0 provider, GSM-MILENAGE and USIM AKA, encrypted credentials and mutable files, and persistent SQN. The portal uses write-only HTTPS provisioning. Hardware admission remains pending. [SoftSIM lab guide](SOFTSIM_LAB_EN.md) · [Stage report](stage_reports/10_RESULT_EN.md)
+
 # English edition0.18
 
 Portal text, API/core messages, CLI messages, documentation, and development prompts now use English. The current code is still the stdlib/SQLite prototype. This language change does not complete production stages or hardware admission. See ENGLISH_EDITION_DELIVERY_EN.md and english_validation.json.

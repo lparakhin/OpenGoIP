@@ -80,10 +80,12 @@ def plan_snapshot(db, job):
         if sim_id is not None:
             sim = row(db, 'sims', sim_id, actor)
             source_id, slot_id = sim['source_id'], sim['slot_id']
-            if not sim['enabled']:
+            if job['kind'] != 'sim.unbind' and not sim['enabled']:
                 raise QueueError('The assigned SIM is disabled')
-            if source_id and not row(db, 'sim_sources', source_id, actor)['enabled']:
-                raise QueueError('The SIM source is disabled')
+            if source_id:
+                source = row(db, 'sim_sources', source_id, actor)
+                if job['kind'] != 'sim.unbind' and not source['enabled']:
+                    raise QueueError('The SIM source is disabled')
     except APIError as error:
         raise QueueError('The job target is unavailable to its actor') from error
     except (TypeError, ValueError) as error:
@@ -143,7 +145,7 @@ def start_attempt(db, lease):
 
 
 def execution_mode(mode):
-    if mode not in ('simulation', 'sms_lab', 'sim_lab', 'pcsc_lab'):
+    if mode not in ('simulation', 'sms_lab', 'sim_lab', 'pcsc_lab', 'softsim_lab'):
         raise QueueError('Select a synthetic execution mode')
     return mode
 
@@ -167,16 +169,17 @@ class JobQueue:
                 raise QueueError('Only a job waiting for an adapter can enter simulation')
             if mode == 'sms_lab' and job['kind'] not in ('sms.send', 'ussd.start'):
                 raise QueueError('The native lab accepts SMS and USSD jobs')
-            if mode in ('sim_lab', 'pcsc_lab') and job['kind'] not in ('sim.bind', 'sim.unbind'):
+            if mode in ('sim_lab', 'pcsc_lab', 'softsim_lab') and job['kind'] not in ('sim.bind', 'sim.unbind'):
                 raise QueueError('The SIM lab accepts bind and release jobs')
             snapshot = plan_snapshot(db, job)
             if mode == 'sim_lab' and snapshot[PLAN_FIELDS.index('slot_id')] is None:
                 raise QueueError('The SIM lab requires an inventory bank slot')
-            if mode == 'pcsc_lab':
+            source_kind = {'pcsc_lab': 'pcsc_reader', 'softsim_lab': 'software_sim'}.get(mode)
+            if source_kind:
                 source_id = snapshot[PLAN_FIELDS.index('source_id')]
                 source = row(db, 'sim_sources', source_id) if source_id else None
-                if source is None or source['kind'] != 'pcsc_reader':
-                    raise QueueError('The PC/SC lab requires an inventory reader source')
+                if source is None or source['kind'] != source_kind:
+                    raise QueueError(f'The lab requires an inventory source of type {source_kind}')
             fields = ','.join(('job_id', *PLAN_FIELDS, 'execution_mode'))
             placeholders = ','.join('?' for _ in range(len(snapshot) + 2))
             db.execute(f'INSERT INTO job_plans ({fields}) VALUES({placeholders})', (job_id, *snapshot, mode))
