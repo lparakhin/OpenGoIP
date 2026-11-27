@@ -42,7 +42,7 @@ def plan_snapshot(db, job):
         raise QueueError('The job kind has no worker contract')
     try:
         subject = row(db, target, job['target_id'], actor)
-        line_id = subject.get('line_id')
+        line_id = subject['id'] if target == 'lines' else subject.get('line_id')
         device_id = subject['id'] if target == 'devices' else subject.get('device_id')
         if line_id is not None:
             device_id = row(db, 'lines', line_id, actor)['device_id']
@@ -145,7 +145,7 @@ def start_attempt(db, lease):
 
 
 def execution_mode(mode):
-    if mode not in ('simulation', 'sms_lab', 'sim_lab', 'pcsc_lab', 'softsim_lab'):
+    if mode not in ('simulation', 'sms_lab', 'sim_lab', 'pcsc_lab', 'softsim_lab', 'activity_call_lab'):
         raise QueueError('Select a synthetic execution mode')
     return mode
 
@@ -156,34 +156,40 @@ def require_generic_simulation(db, job_id):
         raise QueueError('The job requires its protocol worker')
 
 
+def queue_in_transaction(db, job_id, mode):
+    execution_mode(mode)
+    job = db.execute('SELECT * FROM jobs WHERE id=?', (job_id,)).fetchone()
+    if job is None or job['status'] != 'waiting_adapter':
+        raise QueueError('Only a job waiting for an adapter can enter simulation')
+    allowed = {
+        'sms_lab': ('sms.send', 'ussd.start'), 'activity_call_lab': ('activity.call',),
+        **dict.fromkeys(('sim_lab', 'pcsc_lab', 'softsim_lab'), ('sim.bind', 'sim.unbind')),
+    }
+    if mode in allowed and job['kind'] not in allowed[mode]:
+        raise QueueError('The job does not match the selected lab worker')
+    snapshot = plan_snapshot(db, job)
+    if mode == 'sim_lab' and snapshot[PLAN_FIELDS.index('slot_id')] is None:
+        raise QueueError('The SIM lab requires an inventory bank slot')
+    source_kind = {'pcsc_lab': 'pcsc_reader', 'softsim_lab': 'software_sim'}.get(mode)
+    if source_kind:
+        source_id = snapshot[PLAN_FIELDS.index('source_id')]
+        source = row(db, 'sim_sources', source_id) if source_id else None
+        if source is None or source['kind'] != source_kind:
+            raise QueueError(f'The lab requires an inventory source of type {source_kind}')
+    fields = ','.join(('job_id', *PLAN_FIELDS, 'execution_mode'))
+    placeholders = ','.join('?' for _ in range(len(snapshot) + 2))
+    db.execute(f'INSERT INTO job_plans ({fields}) VALUES({placeholders})', (job_id, *snapshot, mode))
+    change_status(db, job_id, 'queued', 'Queued for synthetic execution')
+
+
 class JobQueue:
     def __init__(self, settings: Settings):
         self.settings = settings
 
     def queue_simulation(self, job_id: str, *, mode='simulation'):
-        execution_mode(mode)
         with Connection(self.settings) as db, db.write_transaction():
             require_current_schema(db)
-            job = db.execute('SELECT * FROM jobs WHERE id=?', (job_id,)).fetchone()
-            if job is None or job['status'] != 'waiting_adapter':
-                raise QueueError('Only a job waiting for an adapter can enter simulation')
-            if mode == 'sms_lab' and job['kind'] not in ('sms.send', 'ussd.start'):
-                raise QueueError('The native lab accepts SMS and USSD jobs')
-            if mode in ('sim_lab', 'pcsc_lab', 'softsim_lab') and job['kind'] not in ('sim.bind', 'sim.unbind'):
-                raise QueueError('The SIM lab accepts bind and release jobs')
-            snapshot = plan_snapshot(db, job)
-            if mode == 'sim_lab' and snapshot[PLAN_FIELDS.index('slot_id')] is None:
-                raise QueueError('The SIM lab requires an inventory bank slot')
-            source_kind = {'pcsc_lab': 'pcsc_reader', 'softsim_lab': 'software_sim'}.get(mode)
-            if source_kind:
-                source_id = snapshot[PLAN_FIELDS.index('source_id')]
-                source = row(db, 'sim_sources', source_id) if source_id else None
-                if source is None or source['kind'] != source_kind:
-                    raise QueueError(f'The lab requires an inventory source of type {source_kind}')
-            fields = ','.join(('job_id', *PLAN_FIELDS, 'execution_mode'))
-            placeholders = ','.join('?' for _ in range(len(snapshot) + 2))
-            db.execute(f'INSERT INTO job_plans ({fields}) VALUES({placeholders})', (job_id, *snapshot, mode))
-            change_status(db, job_id, 'queued', 'Queued for synthetic execution')
+            queue_in_transaction(db, job_id, mode)
 
     def claim(self, worker_id: str, seconds: int = 30, *, job_id: str | None = None, mode='simulation') -> Lease | None:
         execution_mode(mode)
@@ -196,7 +202,13 @@ class JobQueue:
                 "SELECT jobs.id, plan.device_id FROM jobs JOIN job_plans plan ON plan.job_id=jobs.id "
                 f"WHERE jobs.status='queued' AND plan.execution_mode=? {restriction} "
                 "AND NOT EXISTS (SELECT 1 FROM job_attempts a WHERE a.device_id=plan.device_id "
-                "AND a.phase IN ('claimed','dispatching')) ORDER BY jobs._row_order LIMIT 1",
+                "AND a.phase IN ('claimed','dispatching')) "
+                'AND NOT EXISTS (SELECT 1 FROM activity_calls c JOIN lines l ON l.id=c.line_id WHERE c.closed_at IS NULL '
+                'AND (c.line_id=plan.line_id OR (plan.line_id IS NULL AND l.device_id=plan.device_id))) '
+                'AND NOT EXISTS (SELECT 1 FROM activity_attachments t JOIN activity_runs r ON r.id=t.run_id '
+                'WHERE t.line_id=plan.line_id AND t.ended_at IS NULL AND jobs.id IS DISTINCT FROM t.attach_job '
+                'AND jobs.id IS DISTINCT FROM t.release_job AND jobs.id IS DISTINCT FROM r.job_id) '
+                'ORDER BY jobs._row_order LIMIT 1',
                 (mode, job_id) if job_id is not None else (mode,),
             ).fetchone()
             if queued is None:

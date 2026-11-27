@@ -1,6 +1,6 @@
 # Portal API
 
-The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 76 paths and 101 operations. [Machine-readable contract](openapi.json)
+The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 93 paths and 123 operations. [Machine-readable contract](openapi.json)
 
 ## Basic address
 
@@ -21,6 +21,10 @@ The [network guide](NETWORK_ROAMING_EN.md) describes the observation, operator r
 `GET /api/v1/pcsc-agents` and `GET /api/v1/pcsc-readers` return enrollment and reader metadata in group scope. The broker and agent use a separate TLS connection for card operations. [PC/SC lab](PCSC_AGENT_LAB_EN.md)
 
 SoftSIM metadata is available at `GET /api/v1/software-sims`, `GET /api/v1/software-sims/{id}`, and `GET /api/v1/virtual-card-templates`. The administrator uses HTTPS to create a disabled profile, enable or disable it, and replace write-only credentials at the expected revision. [SoftSIM lab](SOFTSIM_LAB_EN.md)
+
+`GET /api/v1/sims/summary` returns independent registration, balance, and activity states with filtered counts and pagination. `GET /api/v1/sims/summary/export` returns the filtered CSV. `GET /api/v1/sims/{id}/balances` and `GET /api/v1/sims/{id}/activity` return history. An operator can request a balance query at `POST /api/v1/sims/{id}/balance-queries`. An administrator can publish a profile at `POST /api/v1/balance-profiles` or set an expiring manual override at `POST /api/v1/sims/{id}/balance-override`. [Subscription lab guide](SUBSCRIPTION_ACTIVITY_LAB_EN.md)
+
+`/api/v1/sim-activity-policies` supports policy creation and reading. An administrator can edit, preview at an expected revision, enable, pause, run, or retire a policy. Retirement uses `DELETE` with the `expected_revision` JSON field and keeps the run ledger. Use the CSRF token and idempotency key for writes. `GET /api/v1/sim-activity-runs` returns scoped runs, and `GET /api/v1/subscription/events` returns redacted events. [Machine-readable contract](openapi.json)
 
 ## Entry and change
 

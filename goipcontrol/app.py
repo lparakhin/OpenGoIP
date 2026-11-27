@@ -16,7 +16,7 @@ from portal.api import APIError, dispatch
 from portal.openapi import contract
 
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
-from . import network_api, softsim_api
+from . import network_api, softsim_api, subscription_api
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
@@ -90,20 +90,29 @@ def serve_api(settings, request, data, remote_lab=None):
         user = auth.session(db, request.headers.get('cookie', ''))
         if path == '/api/v1/me':
             return response(auth.current_user(user))
-        if method in ('POST', 'PATCH'):
+        if method in ('POST', 'PATCH', 'DELETE'):
             auth.check_csrf(user, request.headers.get('x-csrf-token', ''))
             auth.check_origin(origin, host)
         if path == '/api/v1/logout':
             auth.sign_out(db, user)
             cookie = auth.session_cookie('', settings.secure_cookie, expire=True)
             return response({'ok': True}, headers={'Set-Cookie': cookie})
-        body = parse_body(request, data) if method in ('POST', 'PATCH') else None
+        body = parse_body(request, data) if method in ('POST', 'PATCH', 'DELETE') else None
         if match := REMOTE_CONTROL.fullmatch(path):
             if remote_lab is None or request.scope['scheme'] != 'https' or host != remote_lab.portal_host:
                 raise APIError(503, 'The offline remote web broker is unavailable')
             return response(remote_control(db, remote_lab, user, match[1], method, match[2], body,
                                            request.headers.get('idempotency-key')))
         query = {key: values[-1] for key, values in parse_qs(request.url.query).items()}
+        if subscription_api.handles(path):
+            if method in ('POST','PATCH','DELETE'):
+                return response(subscription_api.write(db,user,path,method,body,request.headers.get('idempotency-key')))
+            value = subscription_api.read(db,user,path,query)
+            if isinstance(value,bytes):
+                return Response(value,media_type='text/csv',headers={
+                    **JSON_HEADERS, 'Content-Disposition':'attachment; filename="sim-summary.csv"',
+                })
+            return response(value)
         if softsim_api.known_route(path):
             if method == 'POST':
                 return response(softsim_api.write(db, settings, user, path, body,
@@ -164,7 +173,7 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
 
     async def api(request: Request):
         try:
-            has_body = request.method in ('POST', 'PATCH') and request.scope['path'] != '/api/v1/logout'
+            has_body = request.method in ('POST', 'PATCH', 'DELETE') and request.scope['path'] != '/api/v1/logout'
             data = await bounded_body(request) if has_body else b''
             return await run_in_threadpool(serve_api, settings, request, data, remote_lab)
         except APIError as error:

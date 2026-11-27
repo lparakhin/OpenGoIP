@@ -22,6 +22,8 @@ Stage 09 added a Windows and Linux PC/SC agent, mutual TLS enrollment, fenced re
 
 Stage 10 added the SoftSIM filesystem and T=0 provider, GSM-MILENAGE and USIM AKA, encrypted credentials and mutable files, and persistent SQN. The portal uses write-only HTTPS provisioning. Hardware admission remains pending. [SoftSIM lab guide](SOFTSIM_LAB_EN.md) · [Stage report](stage_reports/10_RESULT_EN.md)
 
+Stage 11 added SIM Summary, correlated USSD and SMS balance observations, recurring activity policies, and typed call control in the PostgreSQL offline lab. The planner uses fresh network observations and the existing job services. Hardware call admission and carrier validation remain pending. [Subscription lab guide](SUBSCRIPTION_ACTIVITY_LAB_EN.md) · [Stage report](stage_reports/11_RESULT_EN.md)
+
 # English edition0.18
 
 Portal text, API/core messages, CLI messages, documentation, and development prompts now use English. The current code is still the stdlib/SQLite prototype. This language change does not complete production stages or hardware admission. See ENGLISH_EDITION_DELIVERY_EN.md and english_validation.json.

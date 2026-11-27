@@ -2,6 +2,7 @@
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let me=null, csrf='', cache={}, offset=0, search='', requestSerial=0;
 let softsimTemplates=[], softsimRows=[];
+let simSummaryFilters={};
 const statusNames={unknown:'Unknown',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',queued:'Queued',claimed:'Claimed',dispatching:'Executing simulation',simulated:'Simulation complete',bound:'Bound',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
 const labels={name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'Phone number',operator:'Operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
 const specs={
@@ -11,6 +12,7 @@ const specs={
  lines:{title:'GoIP lines',desc:'Physical lines. GSM-registration is separate from the server connection.',table:'lines',icon:'lines',cols:['device_id','ordinal','wire_id','gsm_state','signal']},
  slots:{title:'SIM Bank slots',desc:'Physical location and observed card presence.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
  sims:{title:'SIM cards',desc:'SIM identifiers, operators, phone numbers, and history.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','phone','operator','enabled']},
+ 'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
  softsim:{title:'SoftSIM',desc:'Virtual SIM and USIM profiles.',icon:'sim'},
  bindings:{title:'SIM bindings',desc:'Requested assignment, observed binding, and binding version.',table:'bindings',create:'Assign SIM',icon:'link',cols:['sim_id','line_id','desired_state','observed_state','generation']},
  groups:{title:'Groups',desc:'Shared groups for devices, SIM and contacts.',table:'groups',create:'Create group',icon:'grid',cols:['name','description']},
@@ -43,10 +45,10 @@ async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...op
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6500);}
 function date(value){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(value));}catch{return value;}}
 function badge(value){let cls=['online','sent','delivered','running'].includes(value)?'good':['waiting_adapter','queued','claimed','dispatching','release_requested'].includes(value)?'warn':['failed','offline'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
-function route(){const key=location.hash.slice(1).split('?')[0];return key==='softsim'&&!softsimTemplates.length?'dashboard':key||'dashboard';}
+function route(){const key=location.hash.slice(1).split('?')[0];return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
 function editable(collection){return me&&me.role!=='viewer'&&(!['devices','sims','groups','configs','schedules','contacts','templates','webhooks','users'].includes(collection)||me.role==='admin');}
 function showLogin(){$('#workspace').hidden=true;$('#login').hidden=false;me=null;csrf='';softsimTemplates=[];softsimRows=[];}
-function navigation(){const groups=[['',['dashboard']],['DEVICES',['gateways','banks','lines','slots','sims','softsim','bindings','groups']],['OPERATIONS',['messages','ussd','remotes','configs','schedules','contacts','templates','jobs']],['PLATFORM',['server','webhooks','users','audit']]];$('#nav').innerHTML=groups.map(([label,items])=>(label?`<div class="nav-section">${label}</div>`:'')+items.filter(k=>(k!=='users'||me.role==='admin')&&(k!=='softsim'||softsimTemplates.length)).map(k=>`<a href="#${k}" class="${route()===k?'active':''}">${icon(specs[k].icon)}${specs[k].title}</a>`).join('')).join('');$('#current-user').textContent=me.username+' · '+({admin:'Administrator',operator:'Operator',viewer:'Viewer'}[me.role]);}
+function navigation(){const groups=[['',['dashboard']],['DEVICES',['gateways','banks','lines','slots','sims','sim-summary','softsim','bindings','groups']],['OPERATIONS',['messages','ussd','remotes','configs','schedules','contacts','templates','jobs']],['PLATFORM',['server','webhooks','users','audit']]];$('#nav').innerHTML=groups.map(([label,items])=>(label?`<div class="nav-section">${label}</div>`:'')+items.filter(k=>(k!=='users'||me.role==='admin')&&(!['softsim','sim-summary'].includes(k)||softsimTemplates.length)).map(k=>`<a href="#${k}" class="${route()===k?'active':''}">${icon(specs[k].icon)}${specs[k].title}</a>`).join('')).join('');$('#current-user').textContent=me.username+' · '+({admin:'Administrator',operator:'Operator',viewer:'Viewer'}[me.role]);}
 async function loadFeatures(){
   try { softsimTemplates=(await api('virtual-card-templates')).items; }
   catch(error){ if(error.status===401)throw error; softsimTemplates=[]; }
@@ -56,7 +58,7 @@ function entityName(kind,id){if(!id)return '—';const x=cache[kind]?.[id];if(!x
 function cell(key,value){if(key.endsWith('_at')||key==='last_seen')return date(value);if(key==='enabled')return `<span class="badge ${value?'good':''}">${value?'Yes':'No'}</span>`;if(['status','transport_state','gsm_state','presence','desired_state','observed_state','delivery_state','direction'].includes(key))return badge(value);const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[key];if(ref)return esc(entityName(ref,value));return esc(value??'—');}
 const notice=()=>`<div class="notice"><span>◉</span><div><strong>Development mode.</strong> Inventory and jobs are stored on this server. Device adapters are not connected. No commands are sent to gateways. Device status is not simulated.</div></div>`;
 function pageHead(s){return `<div class="page-head"><div><span class="eyebrow teal">GOIP CONTROL</span><h1>${s.title}</h1><p>${s.desc}</p></div><div class="head-actions"><button data-action="refresh">Refresh</button>${s.create&&editable(s.table)?`<button class="primary" data-action="create">＋ ${s.create}</button>`:''}</div></div>`;}
-async function load(){if(!me)return;const ticket=++requestSerial;const key=route(),s=specs[key]||specs.dashboard;navigation();$('#breadcrumb').textContent=s.title;$('#content').innerHTML='<div class="loading">Loading data...</div>';try{await lookups();if(ticket!==requestSerial)return;if(key==='dashboard')await dashboard(s);else if(key==='server')await serverPage(s);else if(key==='softsim')await softsimPage(s,ticket);else await listPage(s,ticket);$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';}catch(e){$('#content').innerHTML=pageHead(s)+`<div class="notice">${esc(e.message)}</div>`;}}
+async function load(){if(!me)return;const ticket=++requestSerial;const key=route(),s=specs[key]||specs.dashboard;navigation();$('#breadcrumb').textContent=s.title;$('#content').innerHTML='<div class="loading">Loading data...</div>';try{await lookups();if(ticket!==requestSerial)return;if(key==='dashboard')await dashboard(s);else if(key==='server')await serverPage(s);else if(key==='softsim')await softsimPage(s,ticket);else if(key==='sim-summary')await subscriptionPage(s,ticket);else await listPage(s,ticket);$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';}catch(e){$('#content').innerHTML=pageHead(s)+`<div class="notice">${esc(e.message)}</div>`;}}
 async function dashboard(s){const d=await api('dashboard');const cards=[['Devices',d.counts.devices,'Online: '+d.counts.online,'device'],['GoIP lines',d.counts.lines,'Physical lines in the inventory','lines'],['SIM cards',d.counts.sims,'SIM cards are counted separately from slots','sim'],['Jobs',d.counts.jobs,'Operations with a complete history','clock']];$('#content').innerHTML=pageHead(s)+notice()+`<div class="kpis">${cards.map(([label,value,note,i])=>`<div class="kpi"><span class="kpi-label">${label}</span><div class="kpi-icon">${icon(i)}</div><div class="kpi-value">${value}</div><span class="kpi-note">${note}</span></div>`).join('')}</div><div class="grid-two"><section class="panel"><div class="panel-title"><h2>Recent activity</h2><a href="#audit">View all activity →</a></div>${d.recent_audit.length?`<div class="timeline">${d.recent_audit.map(e=>`<div class="event"><span class="dot"></span><div><p>${esc(e.action)} <span class="muted">· ${esc(e.actor)}</span></p><small>${date(e.created_at)} · ${esc(e.entity_id.slice(0,12))}</small></div></div>`).join('')}</div>`:'<div class="empty"><h3>Activity will appear here</h3><p>Add devices to start platform setup.</p></div>'}</section><section class="panel"><div class="panel-title"><h2>Platform components</h2></div><div class="module-row"><div>Portal and API<small>Accounts, inventory, and audit log</small></div>${badge('running')}</div>${['SIM / Remote SIM','SMS / USSD','Remote web-access'].map(x=>`<div class="module-row"><div>${x}<small>Waiting for adapter connection</small></div>${badge('waiting_adapter')}</div>`).join('')}<div class="module-row"><div>Voice / Relay<small>Next phase</small></div><span class="badge">Phase 2</span></div></section></div><section class="panel"><div class="panel-title"><h2>Getting started</h2><small>Recommended order</small></div><div class="module-row"><div>01 · Add gateways and SIM Bank<small>Physical lines and slots are created automatically.</small></div><a href="#gateways">Devices →</a></div><div class="module-row"><div>02 · Specify cards and Wire ID lines<small>Use actual identifiers from a verified profile.</small></div><a href="#sims">SIM cards →</a></div><div class="module-row"><div>03 · Connect verified adapters<small>Jobs remain queued until a device worker is available.</small></div><a href="#jobs">Job queue →</a></div></section>`;}
 const networkFilters={domain:'CS',roaming:'',site_id:'',home_plmn:'',serving_plmn:''};
 let networkRequest=0;
@@ -165,6 +167,129 @@ function rowActions(s,r){if(me.role==='viewer')return '';let result='';if(s.tabl
 function selectOptions(kind,current){if(kind==='kind')return [['gateway','GoIP gateway'],['simbank','SIM Bank']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');if(kind==='role')return [['viewer','Viewer'],['operator','Operator'],['admin','Administrator']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');return '<option value="">Select...</option>'+Object.values(cache[kind]||{}).map(x=>`<option value="${x.id}" ${current===x.id?'selected':''}>${esc(entityName(kind,x.id))}</option>`).join('');}
 function field([name,type='text',required=false,value='']){if(name==='kind')value=route()==='banks'?'simbank':'gateway';const isSelect=['kind','role','groups','sims','lines','slots','devices'].includes(type);return `<label>${esc(labels[name]||name)}${required?' *':''}${isSelect?`<select name="${name}" ${required?'required':''}>${selectOptions(type,value)}</select>`:type==='textarea'?`<textarea name="${name}" ${required?'required':''}>${esc(value)}</textarea>`:`<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='number'?'min="1" max="525600"':''} ${type==='password'?'autocomplete="new-password" minlength="12"':''}>`}</label>${name==='secret_ref'?'<div class="field-hint">Enter only a reference to the secret store. Do not enter a device password.</div>':''}${name==='capacity'?'<div class="field-hint">Physical lines or slots will be created. This count does not change device capabilities.</div>':''}`;}
 function modal(title,body){$('#modal-content').innerHTML=`<div class="modal-head"><h2>${esc(title)}</h2><button class="quiet" data-close aria-label="Close">✕</button></div><div class="modal-body">${body}</div>`;$('#modal').showModal();}
+function subscriptionLabel(value){const text=String(value||'unknown').replaceAll('_',' ');return text.charAt(0).toUpperCase()+text.slice(1);}
+function subscriptionBadge(value){
+  const kind=['registered_home','registered_roaming','healthy','succeeded','skipped_covered'].includes(value)?'good':
+    ['denied','critical','failed','overdue','blocked'].includes(value)?'bad':
+    ['low','searching','due','queued','awaiting_result','deferred_busy','deferred_capacity','waiting_registration'].includes(value)?'warn':'';
+  return `<span class="badge ${kind}">${esc(subscriptionLabel(value))}</span>`;
+}
+function summarySearch(params){return new URLSearchParams(Object.entries(params).filter(([,value])=>value));}
+async function subscriptionPage(spec,ticket){
+  const search=summarySearch(simSummaryFilters);
+  const data=await api(`sims/summary?${search}&offset=${offset}&limit=50`);
+  if(ticket!==requestSerial)return;
+  const choice=(name,values)=>`<select name="${name}"><option value="">All</option>${values.map(value=>`<option value="${value}" ${simSummaryFilters[name]===value?'selected':''}>${esc(subscriptionLabel(value))}</option>`).join('')}</select>`;
+  const rows=data.items.map(sim=>{
+    const main=sim.balance.current?.wallets.find(wallet=>wallet.kind==='main');
+    const financial=sim.balance.health==='unknown'?sim.balance.state:sim.balance.health;
+    const roaming=sim.network.roaming_badge==='current'?'<span class="network-r" title="Current roaming observation">R</span>':'';
+    const identity=[sim.imsi_suffix?`IMSI ••••${esc(sim.imsi_suffix)}`:'',sim.iccid_suffix?`ICCID ••••${esc(sim.iccid_suffix)}`:''].filter(Boolean).join(' · ');
+    return `<tr><td><button data-subscription="sim" data-id="${esc(sim.id)}">${esc(sim.label)}</button>${identity?`<small>${identity}</small>`:''}</td>
+      <td>${esc(subscriptionLabel(sim.source))}${sim.network.gateway?`<small> · ${esc(sim.network.gateway)}</small>`:''}</td>
+      <td>${subscriptionBadge(sim.network.registration_state)} ${roaming}<small>${sim.network.observed_at?date(sim.network.observed_at):''}</small></td>
+      <td>${subscriptionBadge(financial)} ${main?`<strong>${esc(main.amount)} ${esc(main.unit)}</strong>`:'—'}</td>
+      <td>${subscriptionBadge(sim.activity.state)}</td><td>${subscriptionBadge(sim.overall)}</td></tr>`;
+  }).join('');
+  const counts=[['Total SIM cards',data.counts.total],['Registered',data.counts.registered],['Searching',data.counts.searching],['Denied',data.counts.denied],
+    ['Unknown or stale',data.counts.unknown_or_stale],['Unbound',data.counts.unbound],['Low balance',data.counts.low_balance],
+    ['Critical balance',data.counts.critical_balance],['Missing balance',data.counts.missing_balance],['Activity due',data.counts.due],
+    ['Activity overdue',data.counts.overdue],['Waiting for capacity',data.counts.deferred_capacity],['Activity disabled',data.counts.disabled_activity]];
+  $('#content').innerHTML=pageHead(spec)+`<div class="kpis">${counts.map(([label,value])=>`<div class="kpi"><span class="kpi-label">${label}</span><div class="kpi-value">${value}</div></div>`).join('')}</div>
+    <section class="panel"><div class="panel-title"><button data-subscription="policies">Activity policies</button><a href="/api/v1/sims/summary/export?${esc(search)}" download>Download CSV</a></div>
+    <form id="subscription-filters" class="settings-form">
+    <label>SIM label<input name="q" value="${esc(simSummaryFilters.q||'')}"></label>
+    <label>Source${choice('source',['dbl_sim_bank','pcsc_reader','software_sim','gateway_local'])}</label>
+    <label>Roaming${choice('roaming',['home','roaming','unknown','conflict'])}</label>
+    <label>Registration${choice('network',['registered_home','registered_roaming','searching','denied','unbound','not_observed'])}</label>
+    <label>Balance${choice('balance',['recognized','unparsed','no_query','no_response','not_configured','stale','deferred','unsupported'])}</label>
+    <label>Balance health${choice('balance_health',['healthy','low','critical','unknown'])}</label>
+    <label>Activity${choice('activity',['healthy','unknown','overdue','deferred_capacity','disabled'])}</label>
+    <div><button type="submit">Apply filters</button></div></form>
+    ${rows?`<div class="table-wrap"><table><thead><tr><th>SIM</th><th>Source and gateway</th><th>Registration</th><th>Balance</th><th>Activity</th><th>Overall</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><h3>No SIM records match the filters</h3></div>'}
+    <div class="pager"><span>${data.total?offset+1:0}–${Math.min(offset+data.items.length,data.total)} of ${data.total}</span><button data-page="prev" ${offset===0?'disabled':''}>Previous</button><button data-page="next" ${offset+50>=data.total?'disabled':''}>Next</button></div></section>`;
+}
+async function showSubscription(id){
+  const [balances,activity]=await Promise.all([api(`sims/${id}/balances`),api(`sims/${id}/activity`)]);
+  const main=balances.current?.wallets.map(wallet=>`<li>${esc(subscriptionLabel(wallet.kind))} · ${esc(wallet.amount)} ${esc(wallet.unit)}</li>`).join('');
+  const actionRows=Object.entries(activity.actions).map(([kind,value])=>`<div class="module-row"><div>${esc(subscriptionLabel(kind))}<small>Last confirmed ${date(value.last_success)} · Next due ${date(value.next_due)}</small></div>${subscriptionBadge(value.state)}</div>`).join('');
+  const history=activity.history.slice(0,10).map(run=>`<div class="module-row"><div>${date(run.occurrence)} · ${esc(subscriptionLabel(run.kind))}<small>${esc(subscriptionLabel(run.reason))}</small></div>${subscriptionBadge(run.state)}</div>`).join('');
+  modal(entityName('sims',id),`<h3>Balance observation</h3>${subscriptionBadge(balances.state)}
+    ${main?`<ul>${main}</ul><small>${date(balances.current.observed_at||balances.current.received_at)} · ${esc(subscriptionLabel(balances.current.method))} · ${esc(subscriptionLabel(balances.current.confidence))}</small>`:''}
+    ${me.role!=='viewer'?`<form id="subscription-query" data-id="${esc(id)}"><label>Query method<select name="method"><option value="ussd">USSD</option><option value="sms">SMS</option></select></label><button type="submit">Request balance</button><p id="form-error" class="error" role="alert"></p></form>`:''}
+    <h3>Activity</h3>${actionRows||'<p>No activity policy</p>'}${history?`<h3>Recent runs</h3>${history}`:''}`);
+}
+async function showPolicies(){
+  const policies=await api('sim-activity-policies?limit=100');
+  const rows=policies.items.map(policy=>`<div class="module-row"><div>${esc(policy.name)}<small>${esc(subscriptionLabel(policy.scope))} · Revision ${policy.revision} · ${policy.enabled?'Enabled':'Paused'}</small></div>
+    <div class="row-actions"><button data-subscription="preview" data-id="${esc(policy.id)}">Preview</button>
+    ${me.role==='admin'?`<button data-subscription="edit" data-id="${esc(policy.id)}">Edit</button>
+    <button data-subscription="${policy.enabled?'pause':'enable'}" data-id="${esc(policy.id)}" data-revision="${policy.revision}">${policy.enabled?'Pause':'Enable'}</button>
+    ${policy.enabled?`<button data-subscription="run" data-id="${esc(policy.id)}" data-revision="${policy.revision}">Run now</button>`:''}`:''}</div></div>`).join('');
+  modal('Activity policies',`${rows||'<p>No activity policies</p>'}${me.role==='admin'?'<div class="modal-actions"><button data-subscription="add" class="primary">Add policy</button></div>':''}`);
+}
+function subscriptionEditor(record){
+  const initial=record?.spec||{actions:{sms:{mode:'interval',seconds:86400,timezone:'Europe/Moscow',destination:'',qualify:'submitted',text:''}}};
+  modal(record?'Edit activity policy':'Add activity policy',`<form id="subscription-policy" data-id="${esc(record?.id||'')}" data-revision="${record?.revision||0}">
+    <label>Name<input name="name" required value="${esc(record?.name||'')}"></label>
+    ${record?'':'<label>Scope<select name="scope"><option value="all">All SIM cards</option><option value="group">Group</option><option value="sim">SIM</option></select></label><label data-scope hidden>Scope member<select name="subject"><option value="">Select scope member</option></select></label>'}
+    <label>Policy settings<textarea name="spec" rows="12" required>${esc(JSON.stringify(initial,null,2))}</textarea></label>
+    <p class="field-hint">Use an IANA timezone and an E.164 destination for each action. A new or edited policy is paused.</p><p id="form-error" class="error" role="alert"></p>
+    <div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary" type="submit">Save</button></div></form>`);
+}
+document.addEventListener('change',event=>{
+  const form=event.target.closest('#subscription-policy');
+  if(!form||event.target.name!=='scope')return;
+  form.querySelector('[data-scope]').hidden=event.target.value==='all';
+  form.elements.subject.innerHTML=event.target.value==='all'?'<option value="">All SIM cards</option>':
+    selectOptions(event.target.value==='group'?'groups':'sims','');
+});
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-subscription]');
+  if(!button)return;
+  const {subscription:action,id,revision}=button.dataset;
+  try{
+    if(action==='sim')return await showSubscription(id);
+    if(action==='policies')return await showPolicies();
+    if(action==='add')return subscriptionEditor();
+    if(action==='edit')return subscriptionEditor(await api(`sim-activity-policies/${id}`));
+    if(action==='preview'){
+      const data=await api(`sim-activity-policies/${id}/preview`);
+      modal('Policy coverage',`<p>${data.total} SIM records · ${data.line_pool_size} configured lines</p><ul>${data.items.map(item=>`<li>${esc(item.label)} · ${esc(subscriptionLabel(item.state))}</li>`).join('')}</ul>`);
+      return;
+    }
+    button.disabled=true;
+    const result=await api(`sim-activity-policies/${id}/${action}`,{method:'POST',body:JSON.stringify({expected_revision:Number(revision)})});
+    if(action==='run')toast(`${result.run_ids.length} activity runs recorded.`);
+    await showPolicies();
+  }catch(error){toast(error.message);button.disabled=false;}
+});
+document.addEventListener('submit',async event=>{
+  const form=event.target;
+  if(!form.id.startsWith('subscription-'))return;
+  event.preventDefault();
+  const data=Object.fromEntries(new FormData(form));
+  if(form.id==='subscription-filters'){
+    simSummaryFilters=data;offset=0;await load();return;
+  }
+  const button=form.querySelector('[type=submit]');
+  button.disabled=true;
+  try{
+    if(form.id==='subscription-query'){
+      const result=await api(`sims/${form.dataset.id}/balance-queries`,{method:'POST',body:JSON.stringify(data)});
+      toast(subscriptionLabel(result.reason));
+      await showSubscription(form.dataset.id);
+    }else{
+      const spec=JSON.parse(data.spec);
+      const id=form.dataset.id;
+      const body=id?{name:data.name,spec,expected_revision:Number(form.dataset.revision)}
+        :{name:data.name,spec,scope:data.scope,subject:data.scope==='all'?'':data.subject};
+      await api(`sim-activity-policies${id?'/'+id:''}`,{method:id?'PATCH':'POST',body:JSON.stringify(body)});
+      await showPolicies();
+    }
+  }catch(error){form.querySelector('#form-error').textContent=error.message;}
+  finally{button.disabled=false;}
+});
 async function softsimPage(spec,ticket){
   const page=await api(`software-sims?offset=${offset}&limit=50`);
   if(ticket!==requestSerial)return;
@@ -244,7 +369,7 @@ function createForm(){const s=specs[route()];modal(s.create,`<form id="entity-fo
 function detail(id){const s=specs[route()],r=currentRows.find(x=>x.id===id);if(!r)return;modal(r.name||r.label||s.title,`<div class="detail-grid">${Object.entries(r).filter(([k])=>!['text','redacted_text','password'].includes(k)).map(([k,v])=>`<div><small>${esc(labels[k]||captions[k]||k)}</small><p>${cell(k,v)}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='devices'?`<p><a href="#${r.kind==='gateway'?'lines':'slots'}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Device adapters','Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.action==='refresh'){await load();return;}if(button.dataset.action==='create'){createForm();return;}if(button.dataset.detail){detail(button.dataset.detail);await showNetworkDetail(button.dataset.detail);return;}if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
-document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.id==='softsim-form')return;if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.id==='entity-form'){const s=specs[route()];for(const [key,type] of fields[s.table])if(type==='number')data[key]=Number(data[key]);await api(s.table,{method:'POST',body:JSON.stringify(data)});$('#modal').close();toast('Saved. Device jobs are waiting for an adapter.');await load();}else if(form.id==='settings-form'){await api('settings',{method:'PATCH',body:JSON.stringify(data)});toast('Settings saved.');}else if(form.id==='wire-form'){await api('lines/'+form.dataset.id,{method:'PATCH',body:JSON.stringify(data)});$('#modal').close();await load();}else if(form.id==='action-form'){await api(specs[route()].table+'/'+form.dataset.id+'/actions',{method:'POST',body:JSON.stringify({action:form.dataset.op,expected_generation:Number(form.dataset.generation)})});$('#modal').close();await load();toast('Action recorded.');}else if(form.id==='bulk-form'){const results=[];for(const id of form.dataset.ids.split(',')){try{const r=await api('devices/'+id+'/actions',{method:'POST',body:JSON.stringify({action:'reboot'})});results.push(entityName('devices',id)+': job '+r.job_id.slice(0,10));}catch(error){results.push(entityName('devices',id)+': '+error.message);}}$('#bulk-results').innerHTML='<pre class="detail-text">'+esc(results.join('\n'))+'</pre>';if(submit)submit.hidden=true;}}catch(error){const target=form.querySelector('#form-error')||$('#login-error');if(target)target.textContent=error.message;else toast(error.message);}finally{if(submit)submit.disabled=false;}});
+document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.id==='softsim-form'||form.id.startsWith('subscription-'))return;if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.id==='entity-form'){const s=specs[route()];for(const [key,type] of fields[s.table])if(type==='number')data[key]=Number(data[key]);await api(s.table,{method:'POST',body:JSON.stringify(data)});$('#modal').close();toast('Saved. Device jobs are waiting for an adapter.');await load();}else if(form.id==='settings-form'){await api('settings',{method:'PATCH',body:JSON.stringify(data)});toast('Settings saved.');}else if(form.id==='wire-form'){await api('lines/'+form.dataset.id,{method:'PATCH',body:JSON.stringify(data)});$('#modal').close();await load();}else if(form.id==='action-form'){await api(specs[route()].table+'/'+form.dataset.id+'/actions',{method:'POST',body:JSON.stringify({action:form.dataset.op,expected_generation:Number(form.dataset.generation)})});$('#modal').close();await load();toast('Action recorded.');}else if(form.id==='bulk-form'){const results=[];for(const id of form.dataset.ids.split(',')){try{const r=await api('devices/'+id+'/actions',{method:'POST',body:JSON.stringify({action:'reboot'})});results.push(entityName('devices',id)+': job '+r.job_id.slice(0,10));}catch(error){results.push(entityName('devices',id)+': '+error.message);}}$('#bulk-results').innerHTML='<pre class="detail-text">'+esc(results.join('\n'))+'</pre>';if(submit)submit.hidden=true;}}catch(error){const target=form.querySelector('#form-error')||$('#login-error');if(target)target.textContent=error.message;else toast(error.message);}finally{if(submit)submit.disabled=false;}});
 document.addEventListener('input',e=>{if(e.target.id==='search'){search=e.target.value;offset=0;clearTimeout(window.searchTimer);window.searchTimer=setTimeout(async()=>{await listPage(specs[route()]);const input=$('#search');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}},300);}});
 document.addEventListener('change',e=>{if(e.target.id==='select-all')document.querySelectorAll('.row-select').forEach(x=>x.checked=e.target.checked);});
 $('#mobile-menu').onclick=()=>$('.sidebar').classList.toggle('open');

@@ -68,16 +68,29 @@ try {
   assert.equal(document.querySelector('#login-error').textContent, 'Invalid username or password');
   form.elements.password.value = fixture.password;
   form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 21 : 20), 'navigation');
+  await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 22 : 20), 'navigation');
   const routes = [...document.querySelectorAll('#nav a')].map(a => [a.getAttribute('href'), a.textContent]);
   let dialogs = 0;
   let network = false;
   let softsim = false;
+  let simSummary = false;
   for (const [hash, title] of routes) {
     window.location.hash = hash;
     await waitFor(() => document.querySelector('#content h1')?.textContent === title &&
       !document.querySelector('#content .loading'), hash);
     english(document.querySelector('#content').textContent, hash);
+    if (hash === '#sim-summary') {
+      await waitFor(() => document.querySelector('#subscription-filters'), 'SIM summary filters');
+      assert.ok(document.querySelector('a[href^="/api/v1/sims/summary/export"]'));
+      document.querySelector('[data-subscription="policies"]').click();
+      await waitFor(() => document.querySelector('[data-subscription="add"]'), 'Activity policies');
+      document.querySelector('[data-subscription="add"]').click();
+      await waitFor(() => document.querySelector('#subscription-policy textarea'), 'Activity policy editor');
+      english(document.querySelector('#modal').textContent, 'activity policy editor');
+      document.querySelector('#modal [data-close]').click();
+      dialogs++;
+      simSummary = true;
+    }
     if (hash === '#softsim') {
       await waitFor(() => document.querySelector('[data-softsim="create"]'), 'SoftSIM catalog');
       document.querySelector('[data-softsim="create"]').click();
@@ -120,7 +133,7 @@ try {
     }
   }
   assert.deepEqual(failures, []);
-  process.stdout.write(JSON.stringify({ sections: routes.length, dialogs, network, softsim,
+  process.stdout.write(JSON.stringify({ sections: routes.length, dialogs, network, softsim, simSummary,
     login_error: 'English', html_language: 'en', content_language: 'en',
     check_type: 'DOM integration; not a visual browser/layout test' }) + '\n');
 } finally {

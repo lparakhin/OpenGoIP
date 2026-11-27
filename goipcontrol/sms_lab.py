@@ -6,7 +6,7 @@ import json
 from goipcore import sms_wire as wire
 from goipcore import telemetry
 
-from . import network_store
+from . import activity, balance, network_store
 from .database import Connection
 from .jobs import Lease, QueueError, active_attempt, change_status, close_attempt, snapshot_matches, start_attempt
 
@@ -113,13 +113,13 @@ def register(db, admission, peer, observation):
     return True
 
 
-def record_event(db, epoch, event):
+def record_event(db, epoch, event, context_stamp=None):
     row = db.execute(
-        'INSERT INTO sms_lab_events (epoch,kind,sequence,fingerprint,collision,metadata,text) '
-        'VALUES(?,?,?,?,EXISTS (SELECT 1 FROM sms_lab_events WHERE epoch=? AND kind=? AND sequence=?),?::jsonb,?) '
+        'INSERT INTO sms_lab_events (epoch,kind,sequence,fingerprint,collision,metadata,text,subscription_context) '
+        'VALUES(?,?,?,?,EXISTS (SELECT 1 FROM sms_lab_events WHERE epoch=? AND kind=? AND sequence=?),?::jsonb,?,?) '
         'ON CONFLICT (epoch,kind,sequence,fingerprint) DO NOTHING RETURNING id',
         (epoch, event.kind, event.sequence, event.fingerprint, epoch, event.kind, event.sequence,
-         json.dumps(event.metadata, ensure_ascii=False), event.text),
+         json.dumps(event.metadata, ensure_ascii=False), event.text, context_stamp),
     ).fetchone()
     if row is not None:
         db.execute('INSERT INTO sms_lab_outbox (observation_id,kind) VALUES(?,?)', (row['id'], event.kind))
@@ -226,9 +226,17 @@ def sms_reply(db, run, reply, admission):
     if reply.kind == 'SEND' and phase in ('announce', 'authenticate'):
         # Commit the point of possible submission before the packet can leave the worker.
         active_attempt(db, lease, ('dispatching',))
+        request = balance.by_job(db, lease.job_id)
+        scheduled = activity.job_run(db, lease.job_id)
+        now = network_store.clock(db)
+        if not balance.dispatch(db, request, run['epoch'], now) or not activity.dispatch(db, scheduled, run['epoch'], now, charge=True):
+            outcome = 'unknown' if scheduled and scheduled['dispatched_at'] else 'failed'
+            db.execute('UPDATE sms_lab_parts SET phase=? WHERE native_id=?', (outcome, native))
+            finish(db, lease, outcome)
+            return ()
         db.execute("UPDATE sms_lab_parts SET phase='await_result',send_at=clock_timestamp() WHERE native_id=?", (native,))
         touch(db, lease.job_id, profile)
-        return (wire.submit(native, RECIPIENT_ID, part['destination']),)
+        return (wire.submit(native, RECIPIENT_ID, part['destination'], service=bool(request)),)
     if reply.recipient_id is not None and reply.recipient_id != RECIPIENT_ID:
         return ()
     if reply.kind == 'OK' and phase == 'await_result':
@@ -253,8 +261,23 @@ def ussd_reply(db, run, reply, admission):
     step = db.execute('SELECT native_id,phase FROM sms_lab_ussd_steps WHERE job_id=? ORDER BY native_id DESC LIMIT 1',
                       (run['job_id'],)).fetchone()
     if step is None or step['native_id'] != reply.request_id:
-        return
+        return ()
     lease, phase = lease_for(run), step['phase']
+    request = balance.by_job(db, lease.job_id)
+    if request and phase == 'waiting' and reply.kind == 'USSD':
+        now = network_store.clock(db)
+        menu = request['spec'].get('menu', [])
+        index = request['menu_index']
+        db.execute("UPDATE sms_lab_ussd_steps SET phase='answered',response=? WHERE native_id=?", (reply.text, step['native_id']))
+        if index < len(menu) and reply.text.strip() == menu[index]['prompt']:
+            if balance.dispatch(db, request, run['epoch'], now):
+                db.execute('UPDATE balance_requests SET menu_index=menu_index+1 WHERE id=?', (request['id'],))
+                return (send_ussd_step(db, lease.job_id, admission, menu[index]['reply']),)
+            finish(db, lease, 'unknown')
+        else:
+            balance.consume_ussd(db, request, run['epoch'], step['native_id'], reply.text if index == len(menu) else '', now)
+            finish(db, lease, 'responded')
+        return ()
     if phase == 'waiting' and reply.kind == 'USSD':
         marker = admission.profile.menu_prefix
         interactive = marker is not None and reply.text.startswith(marker)
@@ -268,9 +291,12 @@ def ussd_reply(db, run, reply, admission):
         status = 'failed' if phase == 'waiting' else 'unknown'
         db.execute('UPDATE sms_lab_ussd_steps SET phase=? WHERE native_id=?', (status, reply.request_id))
         finish(db, lease, status)
+        if request:
+            balance.change(db, request, status, 'ussd_error')
     elif phase == 'closing' and reply.kind == 'USSDEXIT':
         db.execute("UPDATE sms_lab_ussd_steps SET phase='closed' WHERE native_id=?", (reply.request_id,))
         finish(db, lease, 'closed')
+    return ()
 
 
 class SmsLedger:
@@ -295,7 +321,7 @@ class SmsLedger:
             if run['kind'] == 'sms.send' and reply.kind not in USSD_REPLIES:
                 return sms_reply(db, run, reply, admission)
             if run['kind'] == 'ussd.start' and reply.kind in USSD_REPLIES:
-                ussd_reply(db, run, reply, admission)
+                return ussd_reply(db, run, reply, admission)
             return ()
 
     def event(self, peer, event):
@@ -317,8 +343,12 @@ class SmsLedger:
                     network_store.record(db, context, epoch, observation, seconds=admission.profile.keepalive_seconds,
                                          sequence=event.sequence)
                 return (wire.acknowledge(event),)
-            if record_event(db, epoch, event) and event.kind == 'DELIVER':
+            context = network_store.line_context(db, admission.line_id)
+            inserted = record_event(db, epoch, event, context['stamp'] if context else None)
+            if inserted and event.kind == 'DELIVER':
                 delivery(db, epoch, event.metadata['sms_no'], event.metadata['num'], admission.profile)
+            if inserted and event.kind == 'RECEIVE':
+                balance.consume_sms(db, admission.line_id, epoch, inserted['id'])
             return (wire.acknowledge(event),)
 
     def network_ticket(self, peer):
@@ -356,11 +386,19 @@ class SmsLedger:
                 raise QueueError('The native lab requires a current session and a matching job plan')
             if not start_attempt(db, lease):
                 return ()
+            request = balance.by_job(db, lease.job_id)
+            scheduled = activity.job_run(db, lease.job_id)
+            now = network_store.clock(db)
+            if not balance.dispatch(db, request, session['epoch'], now) or not activity.dispatch(db, scheduled, session['epoch'], now):
+                close_attempt(db, lease.attempt_id, 'failed')
+                change_status(db, lease.job_id, 'failed', 'Subscription dispatch was fenced before transmission')
+                return ()
             db.execute(
                 'INSERT INTO sms_lab_runs (job_id,attempt_id,epoch,kind,state,deadline) '
                 "VALUES(?,?,?,?,'active',clock_timestamp())",
                 (lease.job_id, lease.attempt_id, session['epoch'], plan['kind']),
             )
+            balance.begin(db, request, now)
             if plan['kind'] == 'ussd.start':
                 request = db.execute('SELECT command FROM ussd WHERE id=?', (plan['target_id'],)).fetchone()
                 try:
@@ -370,8 +408,13 @@ class SmsLedger:
                     return ()
             message = db.execute('SELECT text,recipient FROM messages WHERE id=?', (plan['target_id'],)).fetchone()
             try:
-                wire.phone(message['recipient'])
+                if request:
+                    wire.submit(1, RECIPIENT_ID, message['recipient'], service=True)
+                else:
+                    wire.phone(message['recipient'])
                 parts = wire.segments(message['text'], admission.profile)
+                if scheduled and len(parts) > scheduled['spec'].get('max_segments', 1):
+                    raise ValueError('Activity segment quota exceeded')
             except ValueError:
                 finish(db, lease, 'failed')
                 return ()

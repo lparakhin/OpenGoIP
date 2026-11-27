@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from portal.db import add_user, uid
 
+from .activity import Scheduler
 from .database import Connection, SchemaError, migrate, require_current_schema
 from .jobs import JobQueue, QueueError
 from .legacy_import import LegacyImportError, import_sqlite
@@ -26,6 +27,7 @@ def main():
     enqueue = commands.add_parser('queue-simulation', help='Select a pending job for synthetic execution')
     enqueue.add_argument('job_id')
     commands.add_parser('run-simulation', help='Recover expired attempts and execute one synthetic job')
+    commands.add_parser('subscription-tick', help='Plan due balance and activity jobs without transmitting')
     args = parser.parse_args()
     try:
         settings = Settings()
@@ -43,6 +45,10 @@ def main():
         elif args.command == 'queue-simulation':
             JobQueue(settings).queue_simulation(args.job_id)
             print('Job queued for synthetic execution.')
+        elif args.command == 'subscription-tick':
+            with Connection(settings) as db:
+                require_current_schema(db)
+            print(json.dumps({'created': len(Scheduler(settings).tick())}))
         else:
             queue = JobQueue(settings)
             recovered = queue.recover()

@@ -27,17 +27,21 @@ def line_context(db, line_id):
         'SELECT l.id AS line_id,l.ordinal,d.id AS device_id,d.name AS gateway,d.enabled,d.profile_id, '
         'd.site_id, gs.name AS site,gs.country AS site_country,gs.timezone AS site_timezone, '
         'b.id AS binding_id,b.generation AS binding_generation,b.desired_state,b.observed_state, '
+        '(at.run_id IS NOT NULL) AS synthetic_binding, '
         's.id AS sim_id,s.label AS sim_alias,s.imsi,s.iccid,s.group_id AS sim_group,s.source_id,s.slot_id, '
         'ps.country AS provider_country,src.enabled AS source_enabled '
         'FROM lines l JOIN devices d ON d.id=l.device_id LEFT JOIN sites gs ON gs.id=d.site_id '
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
-        "LEFT JOIN sims s ON s.id=b.sim_id AND s.enabled=1 AND b.desired_state='bound' AND b.observed_state='bound' "
+        'LEFT JOIN activity_attachments at ON at.binding_id=b.id AND at.generation=b.generation '
+        'AND at.ready AND at.ended_at IS NULL AND at.release_job IS NULL '
+        "LEFT JOIN sims s ON s.id=b.sim_id AND s.enabled=1 AND b.desired_state='bound' "
+        "AND (b.observed_state='bound' OR at.run_id IS NOT NULL) "
         'LEFT JOIN sim_sources src ON src.id=s.source_id LEFT JOIN sites ps ON ps.id=src.site_id WHERE l.id=?',
         (line_id,),
     ).fetchone()
     if result is not None:
         result['stamp'] = fingerprint([result[key] for key in (
-            'profile_id', 'binding_id', 'binding_generation', 'desired_state', 'observed_state',
+            'profile_id', 'binding_id', 'binding_generation', 'desired_state', 'observed_state', 'synthetic_binding',
             'sim_id', 'imsi', 'iccid', 'source_id', 'slot_id', 'source_enabled',
         )])
     return result

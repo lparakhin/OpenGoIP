@@ -40,7 +40,7 @@ def operation(method,path,summary,body=None,read='object',public=False,descripti
     responses={'200':{'description':'Success','content':{'application/json':{'schema':{'$ref':'#/components/schemas/ListResult'} if read=='list' else {'type':'object'}}}},**errors}
     op={'summary':summary,'description':description,'responses':responses,'security':[] if public else [{'SessionCookie':[]}],'parameters':list(params)}
     if '{id}' in path:op['parameters'].append({'name':'id','in':'path','required':True,'schema':{'type':'string'}})
-    if method in ('post','patch'):
+    if method in ('post','patch','delete'):
         if not public:op['parameters'].append({'name':'X-CSRF-Token','in':'header','required':True,'schema':{'type':'string'}})
         if path not in ('/api/v1/login','/api/v1/logout'):op['parameters'].append({'name':'Idempotency-Key','in':'header','required':True,'schema':{'type':'string','minLength':1,'maxLength':200}})
         op['requestBody']={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/'+body} if isinstance(body,str) else body or {'type':'object'}}}}
@@ -272,6 +272,49 @@ for route, compact in (
     }, ('items',))),
 ):
     paths[route]['get']['responses']['200']['content']['application/json']['schema'] = compact
+
+subscription_revision = {'type':'integer','minimum':1}
+subscription_query = {'type':'string','enum':['ussd','sms']}
+schemas['BalanceQuery'] = request({'method':subscription_query},('method',))
+schemas['BalanceProfileRevision'] = request({'code':string(limit=48),'expected_revision':{'type':'integer','minimum':0},
+    'spec':{'type':'object','required':['plmn','method','separator','wallets','ttl_seconds','response_seconds','provenance'],
+            'description':'Versioned operator profile. Each wallet has a literal label, symbol, kind, and unit.'}},
+    ('code','expected_revision','spec'))
+schemas['BalanceOverride'] = request({'currency':{'type':'string','pattern':'^[A-Z]{3}$'},'amount':string(limit=24),
+    'seconds':{'type':'integer','minimum':60,'maximum':604800}},('currency','amount','seconds'))
+schemas['ActivityPolicyCreate'] = request({'name':string(),'scope':{'type':'string','enum':['sim','group','all']},
+    'subject':{'type':'string','description':'SIM or group ID. Use an empty value for the all scope.'}, 'spec':{'type':'object',
+    'required':['actions'],'description':'Independent SMS and call settings, line pool, exclusions, and qualification.'}},
+    ('name','scope','subject','spec'))
+schemas['ActivityPolicyUpdate'] = request({'expected_revision':subscription_revision,'name':string(),
+    'spec':{'type':'object','required':['actions']}},('expected_revision','name','spec'))
+schemas['ActivityPolicyAction'] = request({'expected_revision':subscription_revision},('expected_revision',))
+SIM_SUMMARY_FILTERS = [{'name':name,'in':'query','schema':{'type':'string'}} for name in (
+    'q','group_id','source_id','source','site_id','gateway_id','home','serving','line_id','roaming','network','freshness','balance','balance_health','activity','policy_id',
+)]
+operation('get','/api/v1/sims/summary','Read the independent SIM status components',params=SIM_SUMMARY_FILTERS+[
+    {'name':name,'in':'query','schema':cursor_field} for name in ('limit','offset')])
+operation('get','/api/v1/sims/summary/export','Export scoped SIM status as CSV',params=SIM_SUMMARY_FILTERS)
+paths['/api/v1/sims/summary/export']['get']['responses']['200']['content']={'text/csv':{'schema':{'type':'string'}}}
+operation('get','/api/v1/balance-profiles','List administrator balance profiles',description='Admin only.')
+operation('post','/api/v1/balance-profiles','Publish an operator balance profile','BalanceProfileRevision',description='Admin only.')
+operation('get','/api/v1/sims/{id}/balances','Read SIM balance metadata and history')
+operation('post','/api/v1/sims/{id}/balance-queries','Request a correlated balance query','BalanceQuery')
+operation('post','/api/v1/sims/{id}/balance-override','Record a separate manual override','BalanceOverride',description='Admin only.')
+operation('get','/api/v1/sims/{id}/activity','Read a SIM activity timeline and effective policy')
+operation('get','/api/v1/sim-activity-policies','List scoped scheduled activity policies')
+operation('post','/api/v1/sim-activity-policies','Create a disabled activity policy','ActivityPolicyCreate',description='Admin only.')
+operation('get','/api/v1/sim-activity-policies/{id}','Read activity policy metadata')
+operation('patch','/api/v1/sim-activity-policies/{id}','Update and pause the activity policy','ActivityPolicyUpdate',description='Admin only.')
+operation('delete','/api/v1/sim-activity-policies/{id}','Retire the activity policy and preserve its history','ActivityPolicyAction',description='Admin only.')
+operation('get','/api/v1/sim-activity-policies/{id}/preview','Preview the scoped SIM coverage')
+operation('post','/api/v1/sim-activity-policies/{id}/preview','Preview the expected policy revision','ActivityPolicyAction',description='Admin only.')
+for name in ('enable','pause','run'):
+    operation('post',f'/api/v1/sim-activity-policies/{{id}}/{name}',f'{name.capitalize()} scheduled activity','ActivityPolicyAction',description='Admin only.')
+operation('get','/api/v1/sim-activity-runs','List scoped scheduled activity runs')
+operation('get','/api/v1/sim-activity-runs/{id}','Read the activity run and outcome')
+operation('post','/api/v1/sim-activity-runs/{id}/cancel','Request cancellation of an owned call',request({}),description='Admin only.')
+operation('get','/api/v1/subscription/events','List scoped subscription outbox events',params=[{'name':'after','in':'query','schema':cursor_field}])
 
 def contract(*, postgres=False):
     document = deepcopy(BASELINE)

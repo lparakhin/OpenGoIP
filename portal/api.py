@@ -148,6 +148,13 @@ def action(db,user,kind,ident,body):
     if user['role']=='viewer':raise APIError(403,'Insufficient permissions')
     target=row(db,kind,ident,user);operation=body.get('action')
     if kind=='bindings' and operation=='release':
+        if getattr(db,'group_scopes',False) and db.execute(
+            'SELECT run_id FROM activity_calls WHERE line_id=? AND closed_at IS NULL',(target['line_id'],)
+        ).fetchone():raise APIError(409,'Reconcile the owned activity call before releasing this line')
+        if getattr(db,'group_scopes',False) and db.execute(
+            'SELECT a.run_id FROM activity_attachments a JOIN activity_runs r ON r.id=a.run_id '
+            'WHERE a.binding_id=? AND a.ended_at IS NULL AND r.completed_at IS NULL',(ident,)
+        ).fetchone():raise APIError(409,'The scheduled activity still owns this temporary binding')
         if target['generation']!=body.get('expected_generation'):raise APIError(409,'The binding version has changed')
         if target['desired_state']!='bound':raise APIError(409,'Release has already been requested')
         db.execute("UPDATE bindings SET desired_state='release_requested',generation=generation+1 WHERE id=?",(ident,))

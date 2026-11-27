@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import Future, TimeoutError
 from hashlib import sha256
+import logging
 from pathlib import Path
 import socket
 import ssl
@@ -18,6 +19,9 @@ from portal.resources import APIError
 from .jobs import JobQueue, QueueError
 from .pcsc_store import PcscStore
 from .settings import Settings
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 class Peer:
@@ -140,7 +144,14 @@ class Broker:
                 with self._lock:
                     if self._peers.get(agent) is peer:
                         del self._peers[agent]
-                self.store.disconnect(agent, peer.epoch)
+                try:
+                    self.store.disconnect(agent, peer.epoch)
+                except psycopg.OperationalError:
+                    # The epoch remains fenced by the peer map. Retry the idempotent status write once.
+                    try:
+                        self.store.disconnect(agent, peer.epoch)
+                    except psycopg.OperationalError:
+                        LOGGER.warning('PC/SC disconnect status will expire after its heartbeat timeout')
 
     def node(self, grant):
         with self._lock:

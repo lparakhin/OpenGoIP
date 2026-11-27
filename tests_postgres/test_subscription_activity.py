@@ -1,0 +1,310 @@
+import asyncio
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+from pydantic import SecretStr
+
+from goipcontrol.activity import Scheduler
+from goipcontrol.activity_call import CallLab, Hangup
+from goipcontrol.database import Connection, migrate
+from goipcontrol.sms_worker import Datagram, OfflineSmsWorker
+from goipcontrol.softsim_api import create as create_softsim, change as change_softsim
+from goipcontrol.softsim_lab import SoftSimLab
+from goipcontrol.softsim_secrets import SoftSimVault
+from goipcore.sms_wire import Profile
+from tests.test_subscription import PROFILE
+from tests.test_softsim import KEY, OPC
+
+from test_foundation import PostgresCase
+from test_network_observations import NetworkFixture
+
+
+SMS = {'mode':'interval','seconds':60,'timezone':'Europe/Moscow','destination':'+12025550123',
+       'qualify':'delivered','text':'Synthetic activity','grace':900,'backoff':5}
+CALL = {'mode':'interval','seconds':120,'timezone':'Europe/Moscow','destination':'+12025550124',
+        'qualify':'connected','grace':900,'setup_seconds':10,'connected_seconds':3}
+
+
+class SubscriptionTests(NetworkFixture):
+    def setUp(self):
+        super().setUp()
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_profiles SET capabilities='[\"sms.send\",\"ussd.start\",\"activity.call\",\"sim.bind\",\"sim.unbind\"]'::jsonb")
+        self.admission = replace(self.admission, profile=Profile('subscription-test', delivery_states=((0,'delivered'),)))
+        self.worker = OfflineSmsWorker(self.settings,self.admission,'subscription-fixture')
+        self.scheduler = Scheduler(self.settings)
+
+    def sql(self, command, args=()):
+        with Connection(self.settings) as db:
+            result = db.execute(command,args)
+            return result.fetchall() if result.description else None
+
+    async def connect(self, peer='peer-1', serving='25002', registration=1):
+        ticket = await self.register(self.worker,peer)
+        await self.observe(self.worker,ticket,f'+COPS: 0,2,"{serving}",7')
+        await self.observe(self.worker,ticket,f'+CREG: 1,{registration}')
+        return ticket
+
+    async def send(self, data, peer='peer-1'):
+        return await self.worker.receive(Datagram(peer,data.encode() if isinstance(data,str) else data))
+
+    async def reply(self, sequence, sender, message, peer='peer-1'):
+        return await self.send(f"RECEIVE:{sequence};id:{self.line['wire_id']};password:fixture-key;srcnum:{sender};msg:{message}",peer)
+
+    def policy(self, actions, *, scope='sim', subject=None, extras=None):
+        spec = {'actions':actions,**(extras or {})}
+        policy = self.post('sim-activity-policies',{'name':'Fixture activity','scope':scope,
+                           'subject':subject if subject is not None else self.sim, 'spec':spec})
+        self.assertFalse(policy['enabled'])
+        return self.post(f"sim-activity-policies/{policy['id']}/enable",{'expected_revision':1})
+
+    def plan(self, policy, idem=None):
+        result = self.post(f"sim-activity-policies/{policy['id']}/run",{'expected_revision':policy['revision']},key=idem)
+        self.scheduler.tick()
+        return result['run_ids']
+
+    def run_view(self, run):
+        return self.read(f'/api/v1/sim-activity-runs/{run}')
+
+    def test_ussd_balance_menu_freshness_and_roaming_applicability(self):
+        async def execute():
+            await self.connect()
+            spec={**PROFILE, 'menu':[{'prompt':'MENU balance','reply':'1'}]}
+            self.post('balance-profiles',{'code':'fixture-ussd','expected_revision':0,'spec':spec})
+            path=f'sims/{self.sim}/balance-queries'
+            initial=self.post(path,{'method':'ussd'},key='first-ussd')
+            self.assertEqual(self.post(path,{'method':'ussd'},key='first-ussd'),initial)
+            lease=await self.worker.claim(initial['job_id'])
+            command,=await self.worker.begin(lease,'peer-1')
+            native=int(command.split()[1])
+            self.assertEqual(await self.send(f'USSD {native} MENU balance'),(b'USSD 2 fixture-key 1',))
+            await self.send('USSD 2 Main: 1,25 ₽; Bonus: 12,30 ₽; Data: 4 MB')
+            value=self.read(f'/api/v1/sims/{self.sim}/balances')
+            self.assertEqual((value['health'],value['current']['wallets'][0]['amount']),('critical','1.25'))
+            summary=self.read('/api/v1/sims/summary')['items'][0]
+            self.assertEqual((summary['network']['registration_state'],summary['overall']),('registered_home','critical'))
+            self.assertEqual((summary['imsi_suffix'], summary['iccid_suffix']), ('6789', '4567'))
+            self.assertNotIn('250020123456789',str(summary))
+            second=self.post(path,{'method':'ussd'})
+            second_lease=await self.worker.claim(second['job_id'])
+            packet,=await self.worker.begin(second_lease,'peer-1')
+            await self.send(f'USSD {packet.split()[1].decode()} MENU unexpected')
+            latest=self.read(f'/api/v1/sims/{self.sim}/balances')
+            self.assertEqual(latest['state'],'unparsed')
+            self.assertEqual(latest['last_known']['received_at'],value['last_known']['received_at'])
+            ticket=await self.worker.network_ticket('peer-1')
+            self.post(f'groups/{self.group}/roaming-policy',{'mode':'allowed'})
+            await self.observe(self.worker,ticket,'+COPS: 0,2,"25099",7')
+            await self.observe(self.worker,ticket,'+CREG: 1,5')
+            refused=self.post(path,{'method':'ussd'})
+            self.assertEqual((refused['status'],refused['reason'],refused['job_id']),
+                             ('deferred','balance_profile_not_valid_on_serving_plmn',None))
+            self.assertEqual(self.read(f'/api/v1/sims/{self.sim}/balances')['last_known']['wallets'][0]['amount'],'1.25')
+            self.assertNotIn('MENU unexpected',self.read(f'/api/v1/sims/{self.sim}/balances').__repr__())
+        asyncio.run(execute())
+
+    def test_policy_preview_and_retirement_preserve_the_run(self):
+        policy=self.policy({'sms':SMS})
+        path=f"sim-activity-policies/{policy['id']}"
+        preview=self.post(f'{path}/preview',{'expected_revision':policy['revision']})
+        self.assertEqual(preview['items'][0]['sim_id'],self.sim)
+        self.post(f'{path}/preview',{'expected_revision':1},status=409)
+        run,=self.plan(policy)
+        live_path='/api/v1/'+path
+        headers={**self.csrf,'Idempotency-Key':'retire-policy'}
+        body={'expected_revision':policy['revision']}
+        self.assertEqual(self.portal.request('DELETE',live_path,json=body).status_code,403)
+        first=self.portal.request('DELETE',live_path,json=body,headers=headers)
+        self.assertEqual(first.status_code,200,first.text)
+        self.assertTrue(first.json()['retired'])
+        self.assertEqual(self.portal.request('DELETE',live_path,json=body,headers=headers).json(),first.json())
+        self.assertEqual(self.portal.get(live_path).status_code,404)
+        self.assertEqual(self.run_view(run)['policy_id'],policy['id'])
+        self.assertNotEqual(self.policy({'sms':SMS})['id'],policy['id'])
+
+    def test_sms_balance_reply_is_not_reassigned_after_sim_swap(self):
+        async def query(sim, peer, reference):
+            result=self.post(f'sims/{sim}/balance-queries',{'method':'sms'})
+            lease=await self.worker.claim(result['job_id'])
+            packet,=await self.worker.begin(lease,peer)
+            native=packet.split()[1].decode()
+            self.assertEqual(await self.send(f'SEND {native}',peer),(f'SEND {native} 1 1234\n'.encode(),))
+            await self.send(f'OK {native} 1 {reference}',peer)
+            return self.sql('SELECT token FROM balance_requests WHERE id=?',(result['id'],))[0]['token']
+
+        async def execute():
+            await self.connect()
+            spec={**PROFILE,'method':'sms','destination':'1234','sender':'carrier','text':'Balance {token}','token':True}
+            del spec['command']
+            self.post('balance-profiles',{'code':'fixture-sms','expected_revision':0,'spec':spec})
+            old=await query(self.sim,'peer-1',30)
+            other=self.post('sims',{'label':'Replacement SIM','imsi':'250020777777777','group_id':self.group})['id']
+            self.post(f'sims/{other}/network-config',{'evidence':{'mnc_length':2,'source':'fixture'}})
+            self.sql("UPDATE bindings SET desired_state='released',generation=generation+1 WHERE id=?",(self.binding,))
+            binding=self.post('bindings',{'sim_id':other,'line_id':self.line['id']},status=202)['id']
+            self.sql("UPDATE bindings SET observed_state='bound' WHERE id=?",(binding,))
+            await self.connect('peer-2')
+            new=await query(other,'peer-2',31)
+            self.assertNotEqual(new,old)
+            self.assertEqual(await self.reply(20,'carrier',f'Main: 900,00 ₽ {old}','peer-2'),(b'RECEIVE 20 OK',))
+            self.assertIsNone(self.read(f'/api/v1/sims/{other}/balances')['current'])
+            await self.reply(21,'wrong',f'Main: 900,00 ₽ {new}','peer-2')
+            self.assertIsNone(self.read(f'/api/v1/sims/{other}/balances')['current'])
+            await self.reply(22,'carrier',f'Main: 15,00 ₽ {new}','peer-2')
+            self.assertEqual(self.read(f'/api/v1/sims/{other}/balances')['current']['wallets'][0]['amount'],'15.00')
+            self.assertIsNone(self.read(f'/api/v1/sims/{self.sim}/balances')['current'])
+            self.assertEqual(len(self.sql("SELECT id FROM sms_lab_events WHERE kind='RECEIVE'")),3)
+        asyncio.run(execute())
+
+    def test_untagged_reply_cannot_cross_a_changed_card_context(self):
+        async def query(peer):
+            result=self.post(f'sims/{self.sim}/balance-queries',{'method':'sms'})
+            self.assertEqual(result['status'],'queued',result)
+            lease=await self.worker.claim(result['job_id'])
+            self.assertIsNotNone(lease)
+            packet,=await self.worker.begin(lease,peer)
+            native=packet.split()[1].decode()
+            await self.send(f'SEND {native}',peer)
+            await self.send(f'OK {native} 1 42',peer)
+
+        async def execute():
+            await self.connect()
+            spec={**PROFILE,'method':'sms','destination':'1234','sender':'carrier','text':'Balance'}
+            del spec['command']
+            self.post('balance-profiles',{'code':'fixture-untagged','expected_revision':0,'spec':spec})
+            await query('peer-1')
+            await self.reply(30,'carrier','Main: 15,00 ₽')
+            path=f'/api/v1/sims/{self.sim}/balances'
+            self.assertEqual(self.read(path)['current']['wallets'][0]['amount'],'15.00')
+            self.sql("UPDATE sims SET iccid='8912345678901234568' WHERE id=?", (self.sim,))
+            self.post(f'sims/{self.sim}/network-config',{'evidence':{'mnc_length':2,'source':'replacement fixture'}})
+            await self.connect('peer-2')
+            await query('peer-2')
+            self.assertEqual(await self.reply(31,'carrier','Main: 15,00 ₽','peer-2'),(b'RECEIVE 31 OK',))
+            self.assertIsNone(self.read(path)['current'])
+        asyncio.run(execute())
+
+    def test_dispatch_revalidation_quota_unknown_and_delivery_are_distinct(self):
+        async def execute():
+            ticket=await self.connect()
+            policy=self.policy({'sms':{**SMS,'per_sim':1}})
+            run,=self.plan(policy,idem='same-occurrence')
+            self.assertEqual(self.plan(policy,idem='same-occurrence'),[run])
+            details=self.run_view(run)
+            lease=await self.worker.claim(details['job_id'])
+            msg,=await self.worker.begin(lease,'peer-1')
+            await self.observe(self.worker,ticket,'+COPS: 0,2,"25099",7')
+            native=msg.split()[1].decode()
+            self.assertEqual(await self.send(f'SEND {native}'),())
+            self.assertEqual(self.run_view(run)['state'],'blocked')
+
+            second,=self.plan(policy)
+            lease=await self.worker.claim(self.run_view(second)['job_id'])
+            msg,=await self.worker.begin(lease,'peer-1')
+            native=msg.split()[1].decode()
+            self.assertEqual(await self.send(f'SEND {native}'),(f'SEND {native} 1 {SMS["destination"]}\n'.encode(),))
+            await self.send(f'OK {native} 1 44')
+            self.scheduler.tick()
+            self.assertEqual(self.run_view(second)['state'],'awaiting_result')
+            self.scheduler.tick(datetime.now(UTC)+timedelta(seconds=1000))
+            self.assertEqual(self.run_view(second)['state'],'unknown')
+            self.assertEqual(await self.send(f'SEND {native}'),())
+            self.assertEqual(self.run_view(second)['state'],'unknown')
+            # Expire future fixture occurrences before testing a new authorization on the same calendar day.
+            self.sql("UPDATE activity_runs SET completed_at=clock_timestamp() WHERE id NOT IN (?,?)", (run,second))
+            third,=self.plan(policy)
+            lease=await self.worker.claim(self.run_view(third)['job_id'])
+            msg,=await self.worker.begin(lease,'peer-1')
+            self.assertEqual(await self.send('SEND '+msg.split()[1].decode()),())
+            self.assertEqual(self.run_view(third)['reason'],'quota_per_sim')
+        asyncio.run(execute())
+
+    def test_call_watchdog_restarts_without_dial_and_holds_uncertain_line(self):
+        asyncio.run(self.connect())
+        policy=self.policy({'call':CALL})
+        run,=self.plan(policy)
+        calls=CallLab(self.settings)
+        dial=calls.begin(calls.claim(self.run_view(run)['job_id']))
+        self.assertEqual(dial.destination,CALL['destination'])
+        self.assertTrue(calls.observe(dial.reference,dial.line_id,dial.epoch,'accepted'))
+        self.assertTrue(calls.observe(dial.reference,dial.line_id,dial.epoch,'ringing'))
+        self.assertEqual(self.run_view(run)['state'],'awaiting_result')
+        self.assertFalse(calls.observe('outside-call',dial.line_id,dial.epoch,'connected'))
+        self.assertTrue(calls.observe(dial.reference,dial.line_id,dial.epoch,'connected'))
+        restart=CallLab(self.settings)
+        future=datetime.now(UTC)+timedelta(seconds=4)
+        self.assertEqual(restart.watchdog(future),[Hangup(dial.reference,dial.line_id,dial.epoch)])
+        self.assertEqual(restart.watchdog(future),[])
+        self.assertTrue(restart.observe(dial.reference,dial.line_id,dial.epoch,'ended',now=future))
+        self.assertEqual(self.run_view(run)['state'],'succeeded')
+
+        unresolved,=self.plan(policy)
+        ref=calls.begin(calls.claim(self.run_view(unresolved)['job_id']))
+        self.assertTrue(calls.observe(ref.reference,ref.line_id,ref.epoch,'accepted'))
+        self.assertEqual(restart.watchdog(datetime.now(UTC)+timedelta(seconds=12)),[])
+        self.assertEqual(self.run_view(unresolved)['state'],'unknown')
+        self.post(f'bindings/{self.binding}/actions',{'action':'release','expected_generation':1},status=409)
+        self.assertTrue(calls.observe(ref.reference,ref.line_id,ref.epoch,'absent'))
+        self.assertEqual(self.run_view(unresolved)['state'],'unknown')
+
+    def test_temporary_softsim_binding_fair_capacity_and_release(self):
+        self.sql("UPDATE bindings SET desired_state='released' WHERE id=?", (self.binding,))
+        settings=self.settings.model_copy(update={'softsim_wrapping_key':SecretStr('64'*32)})
+        vault=SoftSimVault(settings)
+        cards=[]
+        with Connection(settings) as db,db.write_transaction():
+            owner=db.execute("SELECT id,role,username FROM users WHERE username='admin'").fetchone()
+            for index in ('1','2'):
+                card=create_softsim(db,owner,vault,{'label':'Temp '+index,'group_id':self.group,'template':'gsm-milenage-v1',
+                    'imsi':'00101012345678'+index,'iccid':'8901000000000000000'+index,'mcc':'001','mnc':'01','ki':KEY.hex(),'opc':OPC.hex()})
+                change_softsim(db,owner,vault,card['id'],'actions',{'action':'enable','expected_revision':1})
+                cards.append(card['id'])
+        policy=self.policy({'sms':{**SMS,'qualify':'submitted'}},scope='group',subject=self.group,
+                           extras={'line_pool':[self.line['id']],'exclude':[self.sim]})
+        tied=self.plan(policy)
+        self.assertEqual(len(tied),2)
+        self.assertEqual({self.run_view(run)['state'] for run in tied},{'waiting_binding','deferred_capacity'})
+        hold,=self.sql('SELECT * FROM activity_attachments')
+        self.assertFalse(self.scheduler.attachment_ready(hold['run_id'],hold['binding_id']))
+        provider=SoftSimLab(settings)
+        card=provider.open(hold['attach_job'],attempt=provider.claim(hold['attach_job']))
+        self.assertEqual(card.reset(),b'\x3b\x00')
+        self.assertTrue(self.scheduler.attachment_ready(hold['run_id'],hold['binding_id']))
+
+        async def execute():
+            await self.connect()
+            self.scheduler.tick()
+            run=self.run_view(hold['run_id'])
+            self.assertEqual(run['state'],'queued')
+            lease=await self.worker.claim(run['job_id'])
+            msg,=await self.worker.begin(lease,'peer-1')
+            native=msg.split()[1].decode()
+            await self.send(f'SEND {native}')
+            await self.send(f'OK {native} 1 90')
+        asyncio.run(execute())
+        self.scheduler.tick()
+        current,=self.sql('SELECT release_job FROM activity_attachments')
+        self.assertIsNotNone(current['release_job'])
+        provider.release(provider.claim(current['release_job']))
+        self.scheduler.tick(datetime.now(UTC)+timedelta(seconds=6))
+        active,=self.sql('SELECT sim_id FROM activity_attachments WHERE ended_at IS NULL')
+        self.assertNotEqual(active['sim_id'],hold['sim_id'])
+        self.assertIn(active['sim_id'],cards)
+
+
+class SubscriptionMigrationTests(PostgresCase):
+    def test_schema_ten_sms_inbox_remains_uncorrelated(self):
+        migrate(self.settings,target=10)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('d','Legacy','gateway',1,'old')")
+            db.execute("INSERT INTO lines(id,device_id,ordinal,wire_id) VALUES('l','d',1,'wire')")
+            db.execute("INSERT INTO sms_lab_sessions(line_id,peer,credential_version,profile_name,identity_stamp,observation) "
+                       "VALUES('l','old',1,'fixture','old','{}')")
+            db.execute("INSERT INTO sms_lab_events(epoch,kind,sequence,fingerprint,collision,metadata,text) "
+                       "VALUES(1,'RECEIVE',1,'old',false,'{}','Historical message')")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT text,subscription_context FROM sms_lab_events').fetchone(),
+                             {'text':'Historical message','subscription_context':None})
+            self.assertIsNone(db.execute('SELECT id FROM balance_observations').fetchone())

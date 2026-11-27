@@ -29,6 +29,7 @@ MIGRATIONS = (
     Migration(8, '008_simbank_lab.sql'),
     Migration(9, '009_pcsc_agent.sql'),
     Migration(10, '010_softsim.sql'),
+    Migration(11, '011_subscription_activity.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

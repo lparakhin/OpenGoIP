@@ -27,7 +27,7 @@ class NetworkMigrationTests(PostgresCase):
             self.assertEqual(session,{'peer':'old-peer','network_valid_until':None})
 
 
-class NetworkObservationTests(PostgresCase):
+class NetworkFixture(PostgresCase):
     def setUp(self):
         super().setUp()
         migrate(self.settings)
@@ -83,6 +83,8 @@ class NetworkObservationTests(PostgresCase):
         return await worker.observe_modem(ticket,payload,profile=EC25,form=form,
                                           observed_at=when or datetime.now(timezone.utc))
 
+
+class NetworkObservationTests(NetworkFixture):
     def test_confirmed_roaming_domains_and_sources_survive_independent_locations(self):
         async def exercise():
             worker=OfflineSmsWorker(self.settings,self.admission,'network-test')

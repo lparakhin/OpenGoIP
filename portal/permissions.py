@@ -8,6 +8,7 @@ JOB_TARGETS = {
     'remote.open': 'remotes',
     'device.reboot': 'devices',
     'device.config_backup': 'devices',
+    'activity.call': 'lines',
 }
 
 GROUP_FIELDS = {

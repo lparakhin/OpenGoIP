@@ -222,8 +222,9 @@ def password(request_id: int, key: bytes) -> bytes:
     return b'PASSWORD ' + number(request_id) + b' ' + token(key) + b'\n'
 
 
-def submit(request_id: int, recipient_id: int, destination: str) -> bytes:
-    return b'SEND ' + number(request_id) + b' ' + number(recipient_id) + b' ' + phone(destination).encode('ascii') + b'\n'
+def submit(request_id: int, recipient_id: int, destination: str, *, service=False) -> bytes:
+    target = destination if service and re.fullmatch(r'[0-9]{2,8}', destination) else phone(destination)
+    return b'SEND ' + number(request_id) + b' ' + number(recipient_id) + b' ' + target.encode('ascii') + b'\n'
 
 
 def done(request_id: int) -> bytes:

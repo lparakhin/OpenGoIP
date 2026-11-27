@@ -22,7 +22,7 @@ Publish a registry revision with `POST /api/v1/network/operator-registry`. Suppl
 
 Use `POST /api/v1/sims/{id}/network-config` to set subscription evidence or a SIM policy. MNC length requires a source. The resolver keeps both MNC widths when the evidence is ambiguous. Candidate allocation, verified home PLMN, and MVNO brand have separate results. The resolver reports a conflict when multiple matching MVNO rules have the highest priority.
 
-Use `POST /api/v1/groups/{id}/roaming-policy` to set a group policy. A SIM policy has priority over its group policy. The policy controls whether the application may proceed under that registration. The confirmed registration status remains separate. Scheduled activity dispatch is a later stage.
+Use `POST /api/v1/groups/{id}/roaming-policy` to set a group policy. A SIM policy has priority over its group policy. The policy controls whether the application may proceed under that registration. The confirmed registration status remains separate. The subscription lab checks that policy again before dispatch. [Subscription lab guide](SUBSCRIPTION_ACTIVITY_LAB_EN.md)
 
 ## Read network state
 
