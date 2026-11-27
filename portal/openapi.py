@@ -194,6 +194,25 @@ operation('get','/api/v1/slots/{id}/card','Inspect synthetic card presence and p
 paths['/api/v1/slots/{id}/card']['get']['responses']['200']['content']['application/json']['schema'] = {
     '$ref': '#/components/schemas/SIMBankSlotState',
 }
+schemas['PcscAgentStatus'] = request({
+    'id': string(), 'group_id': string(), 'os': {'type': ['string', 'null'], 'enum': ['windows', 'linux', None]},
+    'connection_epoch': {'type': 'integer', 'minimum': 0}, 'last_seen': {'type': ['string', 'null'], 'format': 'date-time'},
+    'connected': {'type': 'boolean'}, 'revoked': {'type': 'boolean'},
+}, ('id', 'group_id', 'os', 'connection_epoch', 'last_seen', 'connected', 'revoked'))
+schemas['PcscReaderStatus'] = request({
+    'id': string(), 'agent_id': string(), 'source_id': string(), 'card_epoch': {'type': 'integer', 'minimum': 0},
+    'state': {'type': 'string', 'enum': ['unknown', 'unavailable', 'needs_approval', 'empty', 'present']},
+    'identified': {'type': 'boolean'},
+}, ('id', 'agent_id', 'source_id', 'card_epoch', 'state', 'identified'))
+for route, summary, schema in (
+    ('pcsc-agents', 'List enrolled PC/SC agents in scope', 'PcscAgentStatus'),
+    ('pcsc-readers', 'List configured PC/SC readers in scope', 'PcscReaderStatus'),
+):
+    path = '/api/v1/' + route
+    operation('get', path, summary, description='Returns metadata for inventory and laboratory verification.')
+    paths[path]['get']['responses']['200']['content']['application/json']['schema'] = request({
+        'items': {'type': 'array', 'items': {'$ref': f'#/components/schemas/{schema}'}},
+    }, ('items',))
 
 def contract(*, postgres=False):
     document = deepcopy(BASELINE)

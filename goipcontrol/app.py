@@ -17,6 +17,7 @@ from portal.openapi import contract
 
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
 from . import network_api
+from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
 from .remote_lease import control as remote_control
@@ -107,6 +108,8 @@ def serve_api(settings, request, data, remote_lab=None):
             return response(sim_binding_status(db, user, match[1]))
         if match := SIMBANK_SLOT_STATUS.fullmatch(path):
             return response(card_slot_status(db, user, match[1]))
+        if path in ('/api/v1/pcsc-agents', '/api/v1/pcsc-readers'):
+            return response(pcsc_metadata(db, user, path.removeprefix('/api/v1/')))
         if network_api.handles(path):
             network_path = path.removeprefix(network_api.ROOT)
             if method == 'POST':

@@ -13,6 +13,7 @@ The development repository supports FastAPI with PostgreSQL and the legacy stdli
 | 06 | Network observations, operator resolution, and roaming verified in the PostgreSQL offline lab and portal. [Stage 06 report](stage_reports/06_RESULT_EN.md) |
 | 07 | Manager and native SIM sessions, binding reconciliation, and UDP and encrypted TCP framing verified in the PostgreSQL offline lab. [Stage 07 report](stage_reports/07_RESULT_EN.md) |
 | 08 | SIMbank slot evidence, exclusive card leases, and native and T=0 card transport verified in the offline lab. [Stage 08 report](stage_reports/08_RESULT_EN.md) |
-| 09–15 | Pending |
+| 09 | PC/SC agent, mutually authenticated registration, reader ownership, and T=0 bridge verified with a mock driver and PostgreSQL. [Stage 09 report](stage_reports/09_RESULT_EN.md) |
+| 10–15 | Pending |
 
-Next stage is [09 PC/SC provider and agent](../prompts/09_pcsc.md).
+Next stage is [10 SoftSIM card engine](../prompts/10_softsim.md).

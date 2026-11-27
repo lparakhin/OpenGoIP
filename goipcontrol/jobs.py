@@ -143,7 +143,7 @@ def start_attempt(db, lease):
 
 
 def execution_mode(mode):
-    if mode not in ('simulation', 'sms_lab', 'sim_lab'):
+    if mode not in ('simulation', 'sms_lab', 'sim_lab', 'pcsc_lab'):
         raise QueueError('Select a synthetic execution mode')
     return mode
 
@@ -167,11 +167,16 @@ class JobQueue:
                 raise QueueError('Only a job waiting for an adapter can enter simulation')
             if mode == 'sms_lab' and job['kind'] not in ('sms.send', 'ussd.start'):
                 raise QueueError('The native lab accepts SMS and USSD jobs')
-            if mode == 'sim_lab' and job['kind'] not in ('sim.bind', 'sim.unbind'):
+            if mode in ('sim_lab', 'pcsc_lab') and job['kind'] not in ('sim.bind', 'sim.unbind'):
                 raise QueueError('The SIM lab accepts bind and release jobs')
             snapshot = plan_snapshot(db, job)
             if mode == 'sim_lab' and snapshot[PLAN_FIELDS.index('slot_id')] is None:
                 raise QueueError('The SIM lab requires an inventory bank slot')
+            if mode == 'pcsc_lab':
+                source_id = snapshot[PLAN_FIELDS.index('source_id')]
+                source = row(db, 'sim_sources', source_id) if source_id else None
+                if source is None or source['kind'] != 'pcsc_reader':
+                    raise QueueError('The PC/SC lab requires an inventory reader source')
             fields = ','.join(('job_id', *PLAN_FIELDS, 'execution_mode'))
             placeholders = ','.join('?' for _ in range(len(snapshot) + 2))
             db.execute(f'INSERT INTO job_plans ({fields}) VALUES({placeholders})', (job_id, *snapshot, mode))

@@ -18,6 +18,8 @@ Stage 07 added independent manager and native SIM sessions, synthetic binding re
 
 Stage 08 added SIMbank slot evidence, exclusive card leases, and native and T=0 card transport in the offline lab. The startup evidence matrix gives the bench procedures for unresolved modem behavior. [SIMbank lab guide](SIMBANK_LAB_EN.md) · [Stage report](stage_reports/08_RESULT_EN.md)
 
+Stage 09 added a Windows and Linux PC/SC agent, mutual TLS enrollment, fenced reader leases, and an explicit T=0 bridge. The tests use a mock reader and an actual loopback TLS connection. Reader, driver, and gateway hardware admission remains pending. [PC/SC lab guide](PCSC_AGENT_LAB_EN.md) · [Stage report](stage_reports/09_RESULT_EN.md)
+
 # English edition0.18
 
 Portal text, API/core messages, CLI messages, documentation, and development prompts now use English. The current code is still the stdlib/SQLite prototype. This language change does not complete production stages or hardware admission. See ENGLISH_EDITION_DELIVERY_EN.md and english_validation.json.

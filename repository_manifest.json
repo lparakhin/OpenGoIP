@@ -95,8 +95,8 @@
     },
     {
       "path": "docs/API_EN.md",
-      "bytes": 4657,
-      "sha256": "f40c5fa52d7a24039bf91ae132dec1fb8ab0c5c20a7e85d9540c5bbb4facf52f"
+      "bytes": 4875,
+      "sha256": "387b1caa59b38d761ef5a47c9a7270869d3797d86613f86fbd24b0f6b5b0f091"
     },
     {
       "path": "docs/APPLICATION_CONTRACTS_EN.md",
@@ -145,8 +145,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 1749,
-      "sha256": "75a93f6b8763c543ffa305c0c8a7283586c433953e5e472a1b2ddd0cce0aaa37"
+      "bytes": 1932,
+      "sha256": "3dd90605a66e942c2240886cbb549bddf47c3d880546d2bec2ad007b00813fd1"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -205,8 +205,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 12533,
-      "sha256": "72f5b9862245301abc3885670cfd10a4040feb64c9279e7f275eb91a95a17a7e"
+      "bytes": 12875,
+      "sha256": "b7e3ff5b4376ba85516cbf5c09a89b2c36a09648fc5f9178657a8098931de15c"
     },
     {
       "path": "docs/INVENTORY_AND_JOBS_EN.md",
@@ -242,6 +242,11 @@
       "path": "docs/ORIGINAL_PHP_REVIEW_EN.md",
       "bytes": 6031,
       "sha256": "3bff93471d0e1f45f540552976a73161f3544b4b2760531c2833de518296c70c"
+    },
+    {
+      "path": "docs/PCSC_AGENT_LAB_EN.md",
+      "bytes": 8342,
+      "sha256": "e1698d43eb6091c0f567f3281a773cf7a5306a07f4f19aeab39cc731ac5bdba2"
     },
     {
       "path": "docs/PCSC_SIM_SOURCE_REQUIREMENTS_EN.md",
@@ -400,8 +405,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 369529,
-      "sha256": "cbbba3f002e1b028e6c58d490641e0fbf1b3104289e8bb4431b64266a4085e56"
+      "bytes": 378814,
+      "sha256": "56a14254c96fce94ea8a03d44b31d505b2730227b9c8a5e1813a4c93abe54ae0"
     },
     {
       "path": "docs/php_inventory.json",
@@ -489,6 +494,11 @@
       "sha256": "6f078411c552bc9ed63941a4ea88c6b98c94c33f850c0d71eacfd5ffea6bd4e3"
     },
     {
+      "path": "docs/stage_reports/09_RESULT_EN.md",
+      "bytes": 4479,
+      "sha256": "e4a5cb42addc3c56e40cd1631dcfca37678137f5cd08d083e49dc9f9675524f2"
+    },
+    {
       "path": "docs/summary_dashboard_references.json",
       "bytes": 447,
       "sha256": "3a2064d1c8fa3c6c6cfe6dbec45810580491950f8f41fc28af2dfb7af4b41550"
@@ -515,18 +525,18 @@
     },
     {
       "path": "goipcontrol/app.py",
-      "bytes": 7942,
-      "sha256": "d19b7c6eccac8ab0ca29ee1e85b2899616ec9342207c358dc85f7a9377497346"
+      "bytes": 8144,
+      "sha256": "6ca98ca8234e44e77adda54620facd3867e7ff6747c5426ea4445b6cfec978b9"
     },
     {
       "path": "goipcontrol/database.py",
-      "bytes": 3344,
-      "sha256": "1770f33dec8c263a311e48145368336b56b237e2200f60541f7e7619ec9e0ac1"
+      "bytes": 3384,
+      "sha256": "f36656f908bc67776a7db3f46cba17499af8628dbbbea5063117c66534b52c1b"
     },
     {
       "path": "goipcontrol/jobs.py",
-      "bytes": 12033,
-      "sha256": "6b8f176158755c1d04312c7134d470ee4f35232e99fdd9c44d4b64557ad4665e"
+      "bytes": 12405,
+      "sha256": "ec88d9ed012ad2b3c08e8a7928b4368ae9159663824f67de9bb4cdef6c100265"
     },
     {
       "path": "goipcontrol/legacy_import.py",
@@ -574,6 +584,11 @@
       "sha256": "32d4d51965e70ec5439d25b95716740ed3065c6ba87aa4f1731b9dc4cb3285de"
     },
     {
+      "path": "goipcontrol/migrations/009_pcsc_agent.sql",
+      "bytes": 1714,
+      "sha256": "d2ab5d236de7757de3534f8e06feded2487849576d5f6955d62f1e5c08d30f16"
+    },
+    {
       "path": "goipcontrol/network_api.py",
       "bytes": 15348,
       "sha256": "dfb3b46b6aa39601eed272ff5c2b246a7268fdb00f523686a105bf89b4814c03"
@@ -582,6 +597,16 @@
       "path": "goipcontrol/network_store.py",
       "bytes": 10993,
       "sha256": "5037482318657570419036697424f75f7ef19ae6652ab9ac47c5c827b33fd193"
+    },
+    {
+      "path": "goipcontrol/pcsc_service.py",
+      "bytes": 12364,
+      "sha256": "dfacf3994664e83ee0a7f477efa27c1dd163221ab3bc2b24f4869b98e257977b"
+    },
+    {
+      "path": "goipcontrol/pcsc_store.py",
+      "bytes": 14398,
+      "sha256": "b00d55021b0a98947401ad04c133cc9dd049e7e4e0a948a8a8eb8e59858e39d8"
     },
     {
       "path": "goipcontrol/remote_http.py",
@@ -642,6 +667,31 @@
       "path": "goipcore/operators.py",
       "bytes": 3545,
       "sha256": "8661e265d114af62dbf93aed18e74936a045997d816d14f62e4db2f1a0de1b98"
+    },
+    {
+      "path": "goipcore/pcsc.py",
+      "bytes": 7454,
+      "sha256": "b4d8a932a79ffe182ce30f79ea88fd019215ef886f3f21e9f23f3badae827752"
+    },
+    {
+      "path": "goipcore/pcsc_agent.py",
+      "bytes": 6122,
+      "sha256": "63942186b837cc74dae3ed370d70fc69d56b6e01beb2e3708d4bb4b45403e4a0"
+    },
+    {
+      "path": "goipcore/pcsc_bridge.py",
+      "bytes": 2304,
+      "sha256": "ec446497c41296bce483fa3b74d12a18270229e0203a259c07e8369a1feedbab"
+    },
+    {
+      "path": "goipcore/pcsc_session.py",
+      "bytes": 9271,
+      "sha256": "70399b379070e957d581e00e121c01fde227b4c819dc4b77000b6af46d255299"
+    },
+    {
+      "path": "goipcore/pcsc_wire.py",
+      "bytes": 4744,
+      "sha256": "368c9e85b3360b69605160145221a3100dbc6fdf5c4f9675670e2075b7c44265"
     },
     {
       "path": "goipcore/remote.py",
@@ -735,8 +785,8 @@
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 19493,
-      "sha256": "5ee24eca5edbb9c65383c7f1decf7e94aeeef820efc6bc0a57179aebad298442"
+      "bytes": 20843,
+      "sha256": "3a82622de48bfb163b41dc12332624d0da4828f35a5a6d8e7dde477a78b04ad9"
     },
     {
       "path": "portal/permissions.py",
@@ -130344,6 +130394,11 @@
       "sha256": "fb395800d8c8e44b80b3ca4532238f326c5c78f7eedb3889c45db6d967291180"
     },
     {
+      "path": "tests/test_pcsc_agent.py",
+      "bytes": 9058,
+      "sha256": "08906bc5e25ca190ff9f0460df9d00e7f2a4bfd5aa5bf853527e20f1e95535ac"
+    },
+    {
       "path": "tests/test_portal.py",
       "bytes": 9923,
       "sha256": "d1569879cac045a1b0b33f0c7891e4c05cfc28f4b5656040b076176b2f7371b2"
@@ -130382,6 +130437,11 @@
       "path": "tests_postgres/test_network_observations.py",
       "bytes": 14335,
       "sha256": "412ef88d959f6dbfa0f730f5be66c34ec821817025a6f2594400790c3d7cd0aa"
+    },
+    {
+      "path": "tests_postgres/test_pcsc_integration.py",
+      "bytes": 13117,
+      "sha256": "1eccfd9d71c5f9f4b798580e353ea3c82c66771c4c8d57091a4d633b7909521f"
     },
     {
       "path": "tests_postgres/test_remote_lab.py",
