@@ -47,3 +47,9 @@ The PostgreSQL integration tests verify a domestic short code, both welcome SMS 
 | `python3 tools/build_openapi.py` | Runtime and published OpenAPI agree on 97 paths and 128 operations. |
 
 The initial home sources to check are the official support pages for MTS Russia and MTN South Africa. The cloud environment denied requests to both sites during this check. The directory has no preloaded home entries. [Home source list](../FREE_CALL_NUMBERS_EN.md#home-operator-sources-to-verify)
+
+## Manual roaming entries
+
+ACT-23 and ACT-T18 add manual roaming entries to the same directory and API. The scheduler matches the home and serving PLMNs and the SIM identity when the entry has a SIM scope. It can select a manual entry with no welcome SMS. The test also retires a selected entry before dial and verifies that the queued call stops. The 012 upgrade preserves home entries and welcome SMS evidence. [Migration](../../goipcontrol/migrations/013_manual_roaming_call_numbers.sql) · [Integration tests](../../tests_postgres/test_subscription_activity.py)
+
+The application and reference suites passed 122 and 60 tests. PostgreSQL passed 65 tests. The DOM checks covered 22 sections and 18 dialogs on FastAPI and 20 sections and 14 dialogs on SQLite. The OpenAPI contract contains 97 paths and 128 operations. [OpenAPI contract](../openapi.json)

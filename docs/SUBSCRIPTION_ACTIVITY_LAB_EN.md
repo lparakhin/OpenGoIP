@@ -1,6 +1,6 @@
 # SIM balance and scheduled activity lab
 
-Use the FastAPI entry point and PostgreSQL schema 12. The local fixtures use synthetic SIM identities, gateway sessions, balance responses, SMS acknowledgments, and call progress. [PostgreSQL development guide](POSTGRESQL_DEVELOPMENT_EN.md) · [Integration fixtures](../tests_postgres/test_subscription_activity.py)
+Use the FastAPI entry point and PostgreSQL schema 13. The local fixtures use synthetic SIM identities, gateway sessions, balance responses, SMS acknowledgments, and call progress. [PostgreSQL development guide](POSTGRESQL_DEVELOPMENT_EN.md) · [Integration fixtures](../tests_postgres/test_subscription_activity.py)
 
 ## Read the SIM status
 

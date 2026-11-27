@@ -12,7 +12,17 @@ Scheduled calls use the free call directory. The scheduler reads fresh CS regist
 
 The short code and international number are separate entries. A lower priority value takes precedence. The optional `destination` in an existing call policy gives preference to a matching approved number in the selected network. The application does not convert a domestic code to an international number.
 
-## Review a roaming number
+## Add a roaming number by hand
+
+1. Open **Free call numbers** and select **Add roaming number**.
+2. Enter the home PLMN, the serving PLMN, and the international number with a leading `+`. Enter the MVNO operator ID when the terms apply to that brand.
+3. Select a SIM if the terms apply only to that SIM. Leave the field empty if the terms cover all eligible SIMs on these networks.
+4. Enter the conditions that make the call free. You can also include the source page.
+5. Select **Add number**. The administrator's save approves the entry. The scheduler can use the entry without a welcome SMS.
+
+The scheduler first checks the optional policy preference among eligible numbers. It then considers SIM scope, source, and priority in that order. A SIM-specific entry takes precedence over a network-wide entry. Within the same scope, a manual entry takes precedence over a number from a welcome SMS. The API accepts a validity period of up to 365 days for manual entries.
+
+## Review an optional welcome SMS number
 
 The worker extracts numbers only from supported English and Russian phrases that describe free voice calls in a welcome SMS. The current gateway session must have fresh roaming registration and a known serving PLMN when the message arrives. The protected inbox retains the original SMS. The catalog candidate keeps the source reference and expires 30 days after receipt.
 

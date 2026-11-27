@@ -240,30 +240,35 @@ function subscriptionEditor(record){
 async function showFreeNumbers(offset=0){
   const list=await api(`free-call-destinations?limit=25&offset=${offset}`);
   const rows=list.items.map(item=>`<div class="module-row"><div><strong>${esc(item.dial)}</strong>
-    <small>Home ${esc(item.home_plmn)}${item.serving_plmn?` · Roaming on ${esc(item.serving_plmn)}`:''}${item.brand?` · ${esc(item.brand)}`:''}</small></div>
+    <small>Home ${esc(item.home_plmn)}${item.serving_plmn?` · Roaming on ${esc(item.serving_plmn)}`:''}${item.brand?` · ${esc(item.brand)}`:''}
+    ${item.sim_id?` · ${esc(entityName('sims',item.sim_id))}`:''}${item.source==='welcome_sms'?' · Welcome SMS':''}</small></div>
     <div class="row-actions">${subscriptionBadge(item.state)}<button data-subscription="free-detail" data-id="${esc(item.id)}">Review source</button></div></div>`).join('');
-  modal('Free call numbers',`<div class="modal-actions"><button class="primary" data-subscription="free-add">Add home number</button></div>
+  modal('Free call numbers',`<div class="modal-actions"><button data-subscription="free-add">Add home number</button>
+    <button data-subscription="free-add-roaming">Add roaming number</button></div>
     ${rows||'<p>No free call numbers are available.</p>'}
     ${list.total>25?`<div class="pager"><span>${offset+1}–${offset+list.items.length} of ${list.total}</span>
       <button data-subscription="free-numbers" data-offset="${Math.max(0,offset-25)}" ${offset===0?'disabled':''}>Previous</button>
       <button data-subscription="free-numbers" data-offset="${offset+25}" ${offset+25>=list.total?'disabled':''}>Next</button></div>`:''}`);
 }
-function editHomeFreeNumber(){
-  modal('Add home free call number',`<form id="subscription-free-home" class="settings-form">
+function editFreeNumber(roaming){
+  modal(roaming?'Add roaming free call number':'Add home free call number',`<form id="subscription-free-${roaming?'roaming':'home'}" class="settings-form">
     <label>Home PLMN<input name="home_plmn" pattern="[0-9]{5,6}" inputmode="numeric" required></label>
+    ${roaming?'<label>Serving PLMN<input name="serving_plmn" pattern="[0-9]{5,6}" inputmode="numeric" required></label>':''}
     <label>MVNO operator ID<input name="brand" maxlength="64"></label>
-    <label>Dial number<input name="dial" maxlength="16" required></label>
-    <label>Official operator page<input name="source_url" type="url" maxlength="1024" required></label>
+    ${roaming?`<label>SIM (optional)<select name="sim_id">${selectOptions('sims','')}</select><small>Leave empty to apply to all eligible SIMs on these networks.</small></label>`:''}
+    <label>${roaming?'International number with +':'Dial number'}<input type="tel" name="dial" maxlength="16" required></label>
+    <label>${roaming?'Source page (optional)':'Official operator page'}<input name="source_url" type="url" maxlength="1024" ${roaming?'':'required'}></label>
     <label>Free call conditions for these subscribers<textarea name="source_note" maxlength="500" required></textarea></label>
     <p id="form-error" class="error" role="alert"></p><div class="modal-actions"><button type="button" data-subscription="free-numbers">Back</button>
     <button class="primary" type="submit">Add number</button></div></form>`);
 }
 async function showFreeNumber(id){
   const item=await api(`free-call-destinations/${id}`);
-  const context=item.serving_plmn?`SIM ${entityName('sims',item.sim_id)} · Roaming on ${item.serving_plmn}`:`Home PLMN ${item.home_plmn}`;
+  const context=[`Home PLMN ${item.home_plmn}`];
+  if(item.serving_plmn)context.push(`Roaming on ${item.serving_plmn}`,item.sim_id?`SIM ${entityName('sims',item.sim_id)}`:'All eligible SIMs');
   const evidence=item.welcome_sms?`<p>Welcome SMS sender ${esc(item.welcome_sms.sender)}</p><p class="welcome-sms-text">${esc(item.welcome_sms.text)}</p>`:
-    `<p>${esc(item.source_note)}</p><p><a href="${esc(item.source_url)}" target="_blank" rel="noopener noreferrer">Official operator page</a></p>`;
-  modal(`Free call number ${item.dial}`,`<p>${esc(context)} · ${subscriptionBadge(item.state)}</p>
+    `<p>${esc(item.source_note)}</p>${item.source_url?`<p><a href="${esc(item.source_url)}" target="_blank" rel="noopener noreferrer">Source page</a></p>`:''}`;
+  modal(`Free call number ${item.dial}`,`<p>${esc(context.join(' · '))} · ${subscriptionBadge(item.state)}</p>
     ${evidence}<p>Recorded ${date(item.observed_at)} · Valid until ${date(item.expires_at)}</p>
     ${item.state==='pending_review'?'<p>Confirm that the operator offers this call free of charge to this SIM on the recorded network.</p>':''}
     <div class="modal-actions"><button data-subscription="free-numbers">Back</button>
@@ -285,7 +290,7 @@ document.addEventListener('click',async event=>{
     if(action==='sim')return await showSubscription(id);
     if(action==='policies')return await showPolicies();
     if(action==='free-numbers')return await showFreeNumbers(Number(button.dataset.offset||0));
-    if(action==='free-add')return editHomeFreeNumber();
+    if(action==='free-add'||action==='free-add-roaming')return editFreeNumber(action==='free-add-roaming');
     if(action==='free-detail')return await showFreeNumber(id);
     if(action==='free-approve'||action==='free-retire'){
       button.disabled=true;
@@ -320,7 +325,11 @@ document.addEventListener('submit',async event=>{
       const result=await api(`sims/${form.dataset.id}/balance-queries`,{method:'POST',body:JSON.stringify(data)});
       toast(subscriptionLabel(result.reason));
       await showSubscription(form.dataset.id);
-    }else if(form.id==='subscription-free-home'){
+    }else if(['subscription-free-home','subscription-free-roaming'].includes(form.id)){
+      if(form.id==='subscription-free-roaming'){
+        if(!data.sim_id)delete data.sim_id;
+        if(!data.source_url)delete data.source_url;
+      }
       await api('free-call-destinations',{method:'POST',body:JSON.stringify(data)});
       await showFreeNumbers();
     }else{

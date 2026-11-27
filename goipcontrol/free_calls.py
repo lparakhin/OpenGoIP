@@ -58,14 +58,15 @@ def select(db, sim, context, projection, now, preferred=None):
         parameters = operator
         missing = 'free_call_home_number_missing'
     elif context['roaming'] == 'roaming':
-        scope = 'serving_plmn=? AND sim_id=? AND identity=?'
+        scope = 'serving_plmn=? AND (sim_id IS NULL OR (sim_id=? AND identity=?))'
         parameters = (*operator,context['serving_plmn'],sim['id'],sim_identity(sim))
         missing = 'free_call_roaming_number_missing_or_unapproved'
     else:
         return None, 'free_call_network_unconfirmed'
     found = db.execute('SELECT id,dial FROM free_call_destinations WHERE home_plmn=? AND brand=? AND ' + scope +
                        ' AND approved_at<=? AND retired_at IS NULL AND expires_at>? '
-                       'ORDER BY (dial=?) DESC NULLS LAST,priority,observed_at DESC,dial,id LIMIT 1',
+                       'ORDER BY (dial=?) DESC,(sim_id IS NOT NULL) DESC,(sms_event_id IS NULL) DESC, '
+                       'priority,observed_at DESC,dial,id LIMIT 1',
                        (*parameters,now,now,preferred or '')).fetchone()
     return found, None if found else missing
 
@@ -80,6 +81,7 @@ def entry(db, ident):
 def public(record, now):
     data = {key:record[key] for key in ('id','home_plmn','brand','serving_plmn','dial','priority','source_url','source_note',
             'sms_event_id','sim_id','observed_at','expires_at','approved_by','approved_at','retired_at')}
+    data['source'] = 'welcome_sms' if record['sms_event_id'] else 'manual'
     data['state'] = ('retired' if record['retired_at'] else 'expired' if record['expires_at']<=now else
                      'approved' if record['approved_at'] else 'pending_review')
     return serial(data)
@@ -95,26 +97,45 @@ def details(db, ident, now):
     return result
 
 
-def add_home(db, user, body, now):
-    fields(body, ('home_plmn','dial','source_url','source_note'), ('brand','priority','valid_days'))
-    plmn = string(body['home_plmn'],6)
+def plmn_code(value):
+    plmn = string(value,6)
     if not re.fullmatch('[0-9]{5,6}',plmn):
-        raise ValueError('Use a five or six digit home PLMN')
-    source_url = string(body['source_url'],1024)
-    source = urlsplit(source_url)
+        raise ValueError('Use a five or six digit PLMN')
+    return plmn
+
+
+def source_page(value):
+    url = string(value,1024)
+    source = urlsplit(url)
     if (source.scheme != 'https' or not source.hostname or '.' not in source.hostname
-            or source.username or source.password or '\\' in source_url or any(c.isspace() for c in source_url)):
+            or source.username or source.password or '\\' in url or any(c.isspace() for c in url)):
         raise ValueError('Use the HTTPS address of the official operator page')
-    dial = destination(body['dial'],service=True)
-    brand = string(body['brand'],64) if body.get('brand') != '' and 'brand' in body else ''
+    return url
+
+
+def add(db, user, body, now):
+    required = ('home_plmn','dial','source_note')
+    optional = ('brand','priority','valid_days')
+    roaming = 'serving_plmn' in body
+    if roaming:
+        fields(body, required + ('serving_plmn',), optional + ('source_url','sim_id'))
+    else:
+        fields(body, required + ('source_url',), optional)
+    home_plmn = plmn_code(body['home_plmn'])
+    serving_plmn = plmn_code(body['serving_plmn']) if roaming else None
+    sim = row(db,'sims',string(body['sim_id'],64),user) if 'sim_id' in body else None
+    url = source_page(body['source_url']) if 'source_url' in body else None
+    dial = destination(body['dial'],service=not roaming)
+    brand = string(body['brand'],64) if body.get('brand','') != '' else ''
     priority = integer(body.get('priority',100),0,1000)
     note = string(body['source_note'],500)
     until = now + timedelta(days=integer(body.get('valid_days',365),1,365))
     ident = uid()
-    record = db.execute('INSERT INTO free_call_destinations (id,home_plmn,brand,dial,priority,source_url,source_note,observed_at, '
-                        'expires_at,approved_by,approved_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING *',
-                        (ident,plmn,brand,dial,priority,source_url,note,now,until,user['id'],now)).fetchone()
-    audit(db,user,'activity.free_call.home_added',ident)
+    record = db.execute('INSERT INTO free_call_destinations (id,home_plmn,brand,serving_plmn,dial,priority,source_url,source_note, '
+                        'sim_id,identity,observed_at,expires_at,approved_by,approved_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *',
+                        (ident,home_plmn,brand,serving_plmn,dial,priority,url,note,sim['id'] if sim else None,
+                         sim_identity(sim) if sim else None,now,until,user['id'],now)).fetchone()
+    audit(db,user,'activity.free_call.roaming_added' if roaming else 'activity.free_call.home_added',ident)
     return public(record,now)
 
 

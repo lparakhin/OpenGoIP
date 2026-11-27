@@ -26,7 +26,9 @@ SoftSIM metadata is available at `GET /api/v1/software-sims`, `GET /api/v1/softw
 
 `/api/v1/sim-activity-policies` supports policy creation and reading. An administrator can edit, preview at an expected revision, enable, pause, run, or retire a policy. Retirement uses `DELETE` with the `expected_revision` JSON field and keeps the run ledger. Use the CSRF token and idempotency key for writes. `GET /api/v1/sim-activity-runs` returns scoped runs, and `GET /api/v1/subscription/events` returns redacted events. [Machine-readable contract](openapi.json)
 
-Administrators use `/api/v1/free-call-destinations` to read the free call directory and add a home number with its official source. `GET /api/v1/free-call-destinations/{id}` gives access to the source evidence. `POST /api/v1/free-call-destinations/{id}/approve` approves a welcome SMS candidate. `POST /api/v1/free-call-destinations/{id}/retire` removes a number from selection. Both operations keep the audit record and take an empty JSON object. [Free call directory](FREE_CALL_NUMBERS_EN.md)
+Administrators use `/api/v1/free-call-destinations` to read the directory and add free call numbers. For a home entry, supply the official source page. For a manual roaming entry, supply `home_plmn`, `serving_plmn`, an international `dial` number, and a `source_note` with the free call conditions. `sim_id` and `source_url` are optional for roaming entries. The server approves a manual entry on creation.
+
+`GET /api/v1/free-call-destinations/{id}` gives access to the source evidence. `POST /api/v1/free-call-destinations/{id}/approve` approves a welcome SMS candidate. `POST /api/v1/free-call-destinations/{id}/retire` removes a number from selection. Both operations keep the audit record and take an empty JSON object. [Free call directory](FREE_CALL_NUMBERS_EN.md)
 
 ## Entry and change
 

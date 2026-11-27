@@ -298,6 +298,14 @@ schemas['HomeFreeCallNumber'] = request({
     'priority':{'type':'integer','minimum':0,'maximum':1000,'default':100},
     'valid_days':{'type':'integer','minimum':1,'maximum':365,'default':365},
 },('home_plmn','dial','source_url','source_note'))
+schemas['RoamingFreeCallNumber'] = request({
+    **schemas['HomeFreeCallNumber']['properties'],
+    'serving_plmn':string(limit=6,pattern='^[0-9]{5,6}$'),
+    'dial':string('International number.',limit=16,pattern=r'^\+[1-9][0-9]{2,14}$'),
+    'sim_id':string('Optional SIM inventory ID. Omit to apply to the network scope.',limit=64),
+},('home_plmn','serving_plmn','dial','source_note'))
+for name in ('HomeFreeCallNumber','RoamingFreeCallNumber'):
+    schemas[name]['additionalProperties'] = False
 SIM_SUMMARY_FILTERS = [{'name':name,'in':'query','schema':{'type':'string'}} for name in (
     'q','group_id','source_id','source','site_id','gateway_id','home','serving','line_id','roaming','network','freshness','balance','balance_health','activity','policy_id',
 )]
@@ -324,10 +332,12 @@ operation('get','/api/v1/sim-activity-runs','List scoped scheduled activity runs
 operation('get','/api/v1/sim-activity-runs/{id}','Read the activity run and outcome')
 operation('post','/api/v1/sim-activity-runs/{id}/cancel','Request cancellation of an owned call',request({}),description='Admin only.')
 operation('get','/api/v1/subscription/events','List scoped subscription outbox events',params=[{'name':'after','in':'query','schema':cursor_field}])
-operation('get','/api/v1/free-call-destinations','List home numbers and roaming candidates',read='list',description='Admin only.',
+operation('get','/api/v1/free-call-destinations','List home and roaming numbers and welcome SMS candidates',read='list',description='Admin only.',
           params=[{'name':key,'in':'query','schema':{'type':'string'}} for key in ('home_plmn','serving_plmn','state')]+
           [{'name':key,'in':'query','schema':cursor_field} for key in ('offset','limit')])
-operation('post','/api/v1/free-call-destinations','Add a sourced home free call number','HomeFreeCallNumber',description='Admin only.')
+operation('post','/api/v1/free-call-destinations','Add a home or roaming free call number',
+          {'oneOf':[{'$ref':'#/components/schemas/'+name} for name in ('HomeFreeCallNumber','RoamingFreeCallNumber')]},
+          description='Admin only. A manually added number is approved on creation.')
 operation('get','/api/v1/free-call-destinations/{id}','Read free call evidence',description='Admin only. Includes the source welcome SMS when available.')
 operation('post','/api/v1/free-call-destinations/{id}/approve','Approve a welcome SMS number',request({}),description='Admin only.')
 operation('post','/api/v1/free-call-destinations/{id}/retire','Retire a free call number',request({}),description='Admin only.')

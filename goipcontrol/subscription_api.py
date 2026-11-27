@@ -296,7 +296,7 @@ def mutate(db,user,tail,method,body,now):
         return balance.override(db,user,sim,body['currency'],string(body['amount'],24),integer(body['seconds'],60,604800),now)
     require_admin(user)
     if tail=='free-call-destinations':
-        return free_calls.add_home(db,user,body,now)
+        return free_calls.add(db,user,body,now)
     if match := CALL_NUMBER.fullmatch(tail):
         return free_calls.change(db,user,match[1],match[2],body,now)
     if tail=='balance-profiles':

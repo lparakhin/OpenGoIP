@@ -319,6 +319,42 @@ class SubscriptionTests(NetworkFixture):
             self.assertEqual(self.run_view(fenced)['state'],'blocked')
         asyncio.run(execute())
 
+    def test_manual_roaming_number_uses_network_and_optional_sim_scope_without_sms(self):
+        asyncio.run(self.connect(serving='25099',registration=5))
+        self.post(f'groups/{self.group}/roaming-policy',{'mode':'allowed'})
+        path='free-call-destinations'
+        entry={'home_plmn':'25002','serving_plmn':'25099','dial':'+12025550127','source_note':'Synthetic free call terms'}
+        self.post(path,{**entry,'dial':'0890'},status=422)
+        self.post(path,{**entry,'serving_plmn':'25098'})
+        policy=self.policy({'call':{key:value for key,value in CALL.items() if key!='destination'}})
+        run,=self.plan(policy)
+        self.assertIsNone(self.run_view(run)['job_id'])
+
+        network=self.post(path,entry,key='manual-roaming-network')
+        self.assertEqual(self.post(path,entry,key='manual-roaming-network'),network)
+        self.post(path,entry,status=409)
+        self.assertEqual((network['state'],network['source'],network['sms_event_id']),('approved','manual',None))
+        self.assertNotIn('welcome_sms',self.read(f"/api/v1/{path}/{network['id']}"))
+
+        self.sql('UPDATE activity_runs SET next_try=clock_timestamp() WHERE id=?',(run,))
+        self.scheduler.tick()
+        calls=CallLab(self.settings)
+        dial=calls.begin(calls.claim(self.run_view(run)['job_id']))
+        self.assertEqual(dial.destination,network['dial'])
+        self.assertTrue(calls.observe(dial.reference,dial.line_id,dial.epoch,'busy'))
+
+        other=self.post('sims',{'label':'Other roaming SIM','group_id':self.group})['id']
+        self.post(path,{**entry,'sim_id':other,'dial':'+12025550128','priority':0})
+        specific=self.post(path,{**entry,'sim_id':self.sim,'dial':'+12025550129'})
+        run,=self.plan(policy)
+        work=self.run_view(run)
+        self.assertEqual(work['call_destination_id'],specific['id'])
+        lease=calls.claim(work['job_id'])
+        self.post(f"{path}/{specific['id']}/retire",{})
+        self.assertIsNone(calls.begin(lease))
+        self.assertEqual(self.run_view(run)['reason'],'free_call_destination_changed')
+        self.assertEqual(self.sql("SELECT id FROM sms_lab_events WHERE kind='RECEIVE'"),[])
+
     def test_temporary_softsim_binding_fair_capacity_and_release(self):
         self.sql("UPDATE bindings SET desired_state='released' WHERE id=?", (self.binding,))
         settings=self.settings.model_copy(update={'softsim_wrapping_key':SecretStr('64'*32)})
@@ -365,6 +401,29 @@ class SubscriptionTests(NetworkFixture):
 
 
 class SubscriptionMigrationTests(PostgresCase):
+    def test_schema_twelve_preserves_home_and_welcome_sms_entries(self):
+        migrate(self.settings,target=12)
+        admin=self.seed_user()
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('s','Legacy SIM','fixture')")
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('d','Legacy','gateway',1,'fixture')")
+            db.execute("INSERT INTO lines(id,device_id,ordinal,wire_id) VALUES('l','d',1,'legacy-wire')")
+            epoch=db.execute("INSERT INTO sms_lab_sessions(line_id,peer,credential_version,profile_name,identity_stamp,observation) "
+                             "VALUES('l','legacy',1,'fixture','fixture','{}') RETURNING epoch").fetchone()['epoch']
+            sms=db.execute("INSERT INTO sms_lab_events(epoch,kind,sequence,fingerprint,collision,metadata,text) "
+                           "VALUES(?,'RECEIVE',1,'fixture',false,'{}','Legacy welcome SMS') RETURNING id",(epoch,)).fetchone()['id']
+            db.execute("INSERT INTO free_call_destinations(id,home_plmn,dial,priority,source_url,source_note,observed_at,expires_at,"
+                       "approved_by,approved_at) VALUES('home','25002','0890',1,'https://operator.example','Fixture',now(),now()+interval '1 day',?,now())",
+                       (admin,))
+            db.execute("INSERT INTO free_call_destinations(id,home_plmn,serving_plmn,dial,priority,sms_event_id,sim_id,identity,"
+                       "observed_at,expires_at) VALUES('welcome','25002','25099','+12025550127',0,?,'s','legacy',now(),now()+interval '1 day')",
+                       (sms,))
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            rows=db.execute('SELECT id,dial,sms_event_id,approved_by FROM free_call_destinations ORDER BY id').fetchall()
+            self.assertEqual(rows,[{'id':'home','dial':'0890','sms_event_id':None,'approved_by':admin},
+                                   {'id':'welcome','dial':'+12025550127','sms_event_id':sms,'approved_by':None}])
+
     def test_schema_eleven_preserves_old_call_runs_without_approving_the_number(self):
         migrate(self.settings,target=11)
         admin=self.seed_user()

@@ -15,7 +15,7 @@ The development repository supports FastAPI with PostgreSQL and the legacy stdli
 | 08 | SIMbank slot evidence, exclusive card leases, and native and T=0 card transport verified in the offline lab. [Stage 08 report](stage_reports/08_RESULT_EN.md) |
 | 09 | PC/SC agent, mutually authenticated registration, reader ownership, and T=0 bridge verified with a mock driver and PostgreSQL. [Stage 09 report](stage_reports/09_RESULT_EN.md) |
 | 10 | SoftSIM filesystem, GSM-MILENAGE, USIM AKA, encrypted writes, and durable anti-replay state verified in the offline bridge. [Stage 10 report](stage_reports/10_RESULT_EN.md) |
-| 11 | SIM Summary, correlated balance queries, and scheduled SMS and controlled calls verified in the PostgreSQL lab. The free call directory selects home and reviewed roaming numbers. [Stage 11 report](stage_reports/11_RESULT_EN.md) · [Free call directory](FREE_CALL_NUMBERS_EN.md) |
+| 11 | SIM Summary, correlated balance queries, and scheduled SMS and controlled calls verified in the PostgreSQL lab. The free call directory supports manual home and roaming entries and optional welcome SMS numbers. [Stage 11 report](stage_reports/11_RESULT_EN.md) · [Free call directory](FREE_CALL_NUMBERS_EN.md) |
 | 12–15 | Pending |
 
 Next stage is [12 Portal and Summary dashboard](../prompts/12_portal_summary.md).

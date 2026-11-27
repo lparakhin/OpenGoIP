@@ -96,6 +96,20 @@ try {
       english(document.querySelector('#modal').textContent, 'home free call entry');
       document.querySelector('#modal [data-close]').click();
       dialogs++;
+      document.querySelector('[data-subscription="free-numbers"]').click();
+      await waitFor(() => document.querySelector('[data-subscription="free-add-roaming"]'), 'Roaming free call directory');
+      document.querySelector('[data-subscription="free-add-roaming"]').click();
+      const roamingNumber = document.querySelector('#subscription-free-roaming');
+      assert.ok(roamingNumber);
+      english(roamingNumber.textContent, 'roaming free call entry');
+      roamingNumber.elements.home_plmn.value = '00101';
+      roamingNumber.elements.serving_plmn.value = '00102';
+      roamingNumber.elements.dial.value = '+12025550129';
+      roamingNumber.elements.source_note.value = 'Synthetic roaming fixture';
+      roamingNumber.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+      await waitFor(() => document.querySelector('#modal').textContent.includes('+12025550129'), 'Saved roaming free call number');
+      document.querySelector('#modal [data-close]').click();
+      dialogs++;
       simSummary = true;
     }
     if (hash === '#softsim') {
