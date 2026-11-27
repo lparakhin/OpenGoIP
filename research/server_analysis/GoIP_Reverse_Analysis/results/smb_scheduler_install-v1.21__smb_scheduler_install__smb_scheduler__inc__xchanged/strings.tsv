@@ -1,0 +1,1107 @@
+address	value
+08048134	/lib/ld-linux.so.2
+080488a5	libmysqlclient.so.14
+080488ba	mysql_store_result
+080488cd	mysql_fetch_row
+080488dd	mysql_affected_rows
+080488f1	mysql_init
+080488fc	mysql_options
+0804890a	mysql_close
+08048916	mysql_num_rows
+08048925	mysql_errno
+08048931	mysql_real_query
+08048942	mysql_error
+0804894e	_fini
+08048954	mysql_free_result
+08048966	mysql_query
+08048972	mysql_real_connect
+08048985	_Jv_RegisterClasses
+08048999	__gmon_start__
+080489a8	libc.so.6
+080489b2	_IO_stdin_used
+080489c1	socket
+080489c8	strcpy
+080489cf	htonl
+080489d5	htons
+080489db	sprintf
+080489e3	srand
+080489e9	fopen
+080489ef	strncmp
+080489f7	inet_aton
+08048a01	perror
+08048a08	inet_ntop
+08048a12	strncpy
+08048a1a	signal
+08048a21	puts
+08048a26	unlink
+08048a2d	listen
+08048a34	realloc
+08048a3c	fsync
+08048a42	abort
+08048a48	getpid
+08048a4f	strdup
+08048a56	gmtime
+08048a5d	strtok
+08048a64	strtol
+08048a6b	mmap
+08048a70	feof
+08048a75	fgets
+08048a7b	calloc
+08048a82	setitimer
+08048a8c	memset
+08048a93	strstr
+08048a9a	__errno_location
+08048aab	bind
+08048ab0	read
+08048ab5	getsockopt
+08048ac0	vsnprintf
+08048aca	poll
+08048acf	ctime
+08048ad5	memcpy
+08048adc	fclose
+08048ae3	setsockopt
+08048aee	malloc
+08048af5	strcat
+08048afc	strcasecmp
+08048b07	getenv
+08048b0e	__ctype_b_loc
+08048b1c	sscanf
+08048b23	recvfrom
+08048b2c	stderr
+08048b33	ioctl
+08048b39	system
+08048b40	munmap
+08048b47	gethostbyname
+08048b55	readlink
+08048b5e	sendmsg
+08048b66	gethostname
+08048b72	fwrite
+08048b79	gettimeofday
+08048b86	atoi
+08048b8b	atol
+08048b90	localtime
+08048b9a	strchr
+08048ba1	fprintf
+08048ba9	getsockname
+08048bb5	sendto
+08048bbc	sleep
+08048bc2	mtrace
+08048bc9	strcmp
+08048bd0	recvmsg
+08048bd8	strerror
+08048be1	__libc_start_main
+08048bf3	setenv
+08048bfa	random
+08048c01	ntohs
+08048c07	free
+08048c0c	__environ
+08048c16	__cxa_atexit
+08048c23	__fxstat
+08048c2c	_edata
+08048c33	__bss_start
+08048c3f	_end
+08048c44	./lib/
+08048c4b	libmysqlclient_14
+08048c5d	GLIBC_2.1
+08048c67	GLIBC_2.3
+08048c71	GLIBC_2.1.3
+08048c7d	GLIBC_2.0
+0805aec0	delete_human_line_by_name
+0805aeda	line name:%d
+0805aee7	auto_dial.c
+0805aef3	line name:%d, %d
+0805af04	auto_dial
+0805af10	line:%d, num:%s, idle;%d, timeout:%d
+0805af38	update dev_line set last_auto_dial_time=now() where line_name='%d'
+0805af7c	insert into logs set line_name='%d', log='auto dial:%s duration:%d'
+0805afc0	human_line_timeout
+0805afd3	check_auto_dial
+0805afe6	call 
+0805aff1	CHANGE LINE
+0805affd	CLINE FAIL
+0805b00a	get_period_setting
+0805b01d	time_zone:%d\n
+0805b02b	%d:%d-%d:%d
+0805b037	%d:%d-%d:%d\n
+0805b044	end %d-%d\n
+0805b04f	end time:%d
+0805b05b	start_mode
+0805b068	select dial_num,period_min,period_max,talk_time_min,talk_time_max,period_type,period_setting from auto_simulation where id='%d'
+0805b0e8	select line_name,call_state,gsm_status from device_line where id in (select line_id from human_ref where auto_simulation_id='%d')
+0805b16a	human_line_timeout
+0805b17d	num:%s
+0805b18c	insert human line id:%d, idle:%d, time:%d, talk:%d, num:%s
+0805b1c7	%d, %d
+0805b1d0	update auto_simulation set last_time=now(), next_time=from_unixtime(%d) where id='%d'
+0805b228	insert into logs set log='Behavior(%s) start %d min'
+0805b25d	human_check
+0805b26c	select id, UNIX_TIMESTAMP(next_time),name,period_type,period_max,period_setting from auto_simulation where disable!='1'
+0805b2e4	start_mode
+0805b2f0	add auto dial plan , id=%d, next_time=%d
+0805b319	human_init
+0805b324	month_reset_check
+0805b338	select sim_name from sim  where month_limit_time>0 and if(`month_last_reset_time`<if(day(curdate())< (`month_reset_day`), date_add(date_add(curdate(), interval - day(curdate()) + (`month_reset_day`) day), interval - 1 month), date_add(curdate(), interval - day(curdate()) +(`month_reset_day`) day)), 1, 0) 
+0805b46c	insert into logs set sim_name='%d', log='auto reset month remain'
+0805b4b0	update sim set month_remain_time=if(month_limit_time=-1, -1, month_limit_time*60), month_last_reset_time=now() where month_limit_time>0 and if(`month_last_reset_time`<if(day(curdate())< (`month_reset_day`), date_add(date_add(curdate(), interval - day(curdate()) + (`month_reset_day`) day), interval - 1 month), date_add(curdate(), interval - day(curdate()) +(`month_reset_day`) day)), 1, 0) 
+0805b638	SELECT 86410-UNIX_TIMESTAMP(NOW())+UNIX_TIMESTAMP(DATE(NOW()))
+0805b677	month next time:%d
+0805b68a	auto_reset_remain.c
+0805b69e	month_reset_check
+0805b6b0	select 4 as type,sim_name,dev_disable,month_remain_time from sim where day(month_last_reset_time)=day(curdate())
+0805b724	select auto_reset_remain,auto_reset_remain_s from sim where sim_name='%d'
+0805b76e	do_auto_reset_remain
+0805b784	insert into logs set sim_name='%d', log='SIM will reset remain after %d seconds'
+0805b7d8	sendto_cli
+0805b7e3	sendlen:%d
+0805b7ee	bottom.c
+0805b7f7	sendto error:%m
+0805b808	update system set bottom_alive=0 
+0805b82a	recheck_init
+0805b837	sendto_from_row
+0805b847	imei mode:%d, %s
+0805b858	%015s
+0805b85e	imei:%015s \n
+0805b86b	remain_sms:%d
+0805b879	imsi imei:%015s \n
+0805b88b	id:%d\n
+0805b892	SIM_LOGOUT_DISABLE id:%d\n
+0805b8ac	cycle
+0805b8b2	daily
+0805b8b8	*****, gid=%d, sch_type=%d, sch:%s
+0805b8db	plan to bind, sid:%d, mid:%d
+0805b8f8	(%d) len=%d %s\n
+0805b908	sendto_init
+0805b914	select 1 as type,sim_name,sim_team_id,password,0,imei,remain_time,time_unit,imei_mode,no_ring_limit,no_answer_limit,short_call_limit,short_time,imsi,last_imei,remain_sms from sim left join sim_bank on sim.bank_name=sim_bank.name order by sim_name
+0805ba0c	select 4 as type,sim_name,dev_disable,month_remain_time from sim order by sim_name
+0805ba60	select 2 as type,line_name,goip_team_id,password,zone,0,0 from device_line left join rm_device on device_line.goip_name = rm_device.name order by line_name
+0805bafc	select 5 as type,line_name,dev_disable from device_line order by line_name
+0805bb48	select 3 as type,group_id,r_interval,s_interval,type as sch_type,period_chaos,period_fixed,period_daily from scheduler,sim_team where sim_team.scheduler_id=scheduler.id order by sim_team_id
+0805bc08	select 6 as type,sim_name,plan_line_name from sim where sim_team_id='0' order by sim_name
+0805bc64	select 7 as type,sim_name,period_limit,count_limit_no_connect from sim order by sim_name
+0805bce4	update sim set remain_time=time_limit where sim_name='%d'
+0805bd20	insert into logs set sim_name='%d', log='auto reset remain_time'
+0805bd64	select 1 as type,sim_name,sim_team_id,password,0,imei,remain_time,time_unit,imei_mode,no_ring_limit,no_answer_limit,short_call_limit,short_time,imsi,last_imei,remain_sms from sim left join sim_bank on sim.bank_name=sim_bank.name where sim_name='%d' limit 1
+0805be68	select 4 as type,sim_name,dev_disable,month_remain_time from sim where sim_name='%d'
+0805bec0	select dev_disable,count_limit from sim where sim_name='%d'
+0805befc	update sim set count_remain=count_limit,no_connected_remain=no_connected_limit,dev_disable=if(count_limit>0 or count_limit=-1, 0, dev_disable) where sim_name='%d'
+0805bfa0	insert into logs set sim_name='%d', log='auto reset remain count'
+0805bfe4	insert into logs set sim_name='%d', log='auto enable'
+0805c01c	update sim set remain_sms=limit_sms where sim_name='%d'
+0805c054	insert into logs set sim_name='%d', log='auto reset remain sms'
+0805c094	call_done_auto_disable_check
+0805c0b4	select auto_disable_low_asr,auto_disable_asr_number,auto_disable_asr_threshold,auto_disable_low_acd,auto_disable_acd_number,auto_disable_acd_threshold from system
+0805c158	select duration from call_record where dir=0 and duration>=0 and sim_name='%d' and imsi=(select imsi from call_record where dir=0 and duration>=0 and sim_name='%d'order by id desc limit 1) order by id desc limit %d
+0805c230	asr:%f, asr_limit:%d count:%d, asr_c:%d
+0805c258	update sim set dev_disable=1 where sim_name='%d'
+0805c28c	insert into logs set team_id='0', sim_name='%d', line_name='%d',log='ASR of last %d calls is %.1f%% lower than %d%%, auto enable', type=9
+0805c318	select duration from call_record where dir=0 and duration>0 and sim_name='%d' and imsi=(select imsi from call_record where dir=0 and duration>=0 and sim_name='%d' order by id desc limit 1) order by id desc limit %d
+0805c3f0	acd:%ds, acd_limit:%ds count:%d, acd_c:%d
+0805c41c	insert into logs set team_id='0', sim_name='%d', line_name='%d',log='ASD of last %d calls is %dS less than %dS, auto enable', type=9
+0805c4a7	Bupdate sim set imei='%s' where sim_name='%d'
+0805c4d8	select 1 as type,sim_name,sim_team_id,password,0,imei,remain_time,time_unit,imei_mode,no_ring_limit,no_answer_limit,short_call_limit,short_time,imsi,last_imei,remain_sms from sim left join sim_bank on sim.bank_name=sim_bank.name where sim_name='%d'
+0805c5d4	select line_name from sim where sim_name='%d' and imei_mode=4
+0805c614	select id, imei from imei_db where imsi='%s' order by id desc limit 1
+0805c65c	update imei_db set imsi='%s',sim_name='%d', used_time=now() where id='%d'
+0805c6a8	insert into logs set sim_name='%d',line_name='%d',log='old IMSI:%s, IMEI:%s'
+0805c6f8	update imei_db set imsi='%s',sim_name='%d', used_time=now(),used=used+1 where id='%d'
+0805c750	insert into logs set sim_name='%d',line_name='%d',log='new IMSI:%s, IMEI:%s'
+0805c79d	No find imei from database
+0805c7b8	insert into logs set sim_name='%d',log='%s'
+0805c7e4	select id from sim where sim_name='%d' and imei_mode=4
+0805c81c	insert into logs set sim_name='%d',log='new IMSI:%s, IMEI:%s'
+0805c85a	handle_bottom_msg
+0805c86c	action:%d %d
+0805c87c	update system set bottom_alive=1
+0805c8a0	update sim set line_name='0' where line_name='%d'
+0805c8d4	update sim set line_name='%d' where sim_name='%d'
+0805c908	select count_limit_no_connect from sim where sim_name='%d'
+0805c944	set call_count_no_connect, sid:%d, call_count_no_connect:%d
+0805c980	send ack: %m
+0805c990	update sim set sim_login='%d' where sim_name='%d'
+0805c9c4	update sim set line_name='0' where sim_name='%d'
+0805c9f8	update device_line set line_status='%d' where line_name='%d'
+0805ca38	update device_line set gsm_status='0' where line_name='%d'
+0805ca74	select gsm_status from device_line where line_name='%d' and gsm_status='%d'
+0805cac0	insert into logs (team_id, sim_name, line_name,log, type) select goip_team_id,sim_name,sim.line_name,'GSM LOGUT from LOGIN',8 from sim left join device_line on sim.line_name=device_line.line_name where sim.line_name='%d'
+0805cba0	update sim set logout_time='%d' where line_name='%d'
+0805cbd8	update device_line set gsm_status='%d' where line_name='%d'
+0805cc14	sid:%d no_ring_remain='%d',no_answer_remain='%d',short_call_remain='%d'
+0805cc5c	select remain_time,month_remain_time,period_time_remain,period_count_remain from sim where sim_name='%d' and (remain_time!='%d' or period_time_remain !='%d' or period_count_remain!='%d')
+0805cd18	insert into logs set sim_name='%d', log='remain_t %s to %d, period_t %s to %d, period_c %s to %d'
+0805cd7c	update sim set remain_time='%d',period_time_remain='%d',period_count_remain='%d' where sim_name='%d'
+0805cde4	select 4 as type,sim_name,dev_disable,month_remain_time,count_remain,no_connected_remain,count_limit from sim where sim_name='%d'
+0805ce68	sid:%d remain_sms='%d',period_remain_sms='%d'
+0805ce98	select remain_sms from sim where sim_name='%d' and remain_sms!='%d'
+0805cedc	insert into logs set sim_name='%d', log='remain_sms %s to %d'
+0805cf1c	update sim set remain_sms='%d',period_remain_sms='%d' where sim_name='%d'
+0805cf66	call done
+0805cf70	dup call done!!! sim id:%d, goip id:%d
+0805cf9b	call 
+0805cfa1	DISCNT CAUSE
+0805cfb0	insert into logs set team_id='%d', sim_name='%d', line_name='%d',log='%s'
+0805cffa	channel bind
+0805d008	update sim set line_name='%d',logout_time='%d',s_no_connect_call_c=0 where sim_name='%d'
+0805d061	channel unbind
+0805d070	update sim set line_name='0' where sim_name='%d' or line_name='%d'
+0805d0b3	GoIP Disable SIM
+0805d0c4	insert into logs set team_id='%d', sim_name='%d', line_name='%d',log='GoIP Disable SIM'
+0805d11c	chgroup
+0805d124	select sim_team_id from sim_team where sim_team_name='%s'
+0805d160	update sim set sim_team_id='%s' where sim_name='%d'
+0805d194	scheduler start
+0805d1a4	update sim_team set status='working' where sim_team_id='%d'
+0805d1e0	scheduler start crycle mode
+0805d1fc	update sim_team set next_time=CONCAT('scheduler start time:', now()) where sim_team_id='%d'
+0805d258	scheduler sleep
+0805d268	update sim_team set status='sleep' where sim_team_id='%d'
+0805d2a4	update sim_team set next_time=CONCAT('scheduler sleep time:', now()) where sim_team_id='%d'
+0805d300	smb_scheduler start
+0805d314	schedule
+0805d31d	next schedule
+0805d32c	update sim_team set next_time='%s' where sim_team_id='%d'
+0805d368	update device_line set csq='%d' where line_name='%d'
+0805d39d	operator
+0805d3a8	update device_line set oper='%s' where line_name='%d'
+0805d3de	SIM sleep
+0805d3e8	update sim set sleep='%s' where sim_name='%d'
+0805d416	MODULE sleep
+0805d424	update device_line set sleep='%s' where line_name='%d'
+0805d460	update sim set iccid='%s' where sim_name='%d'
+0805d48e	GSM NUM
+0805d496	s_id:%d, m_id:%d, gsm num:%s
+0805d4b4	IMNUM
+0805d4bb	IMNUMCF
+0805d4c4	update sim set simnum='%s' where sim_name='%d'
+0805d4f3	SIMDisable
+0805d4fe	call DIALING
+0805d50c	insert into call_record (line_name,sim_name,number,imei,imsi,iccid) select '%d','%d','%s',last_imei,imsi,iccid from sim where sim_name='%d' limit 1
+0805d5a0	insert into call_record (line_name,number) value ('%d', '%s')
+0805d5de	SELECT LAST_INSERT_ID()
+0805d5f8	update device_line set call_state='%s',last_call_record_id='%d' where line_name='%d'
+0805d650	update sim set call_state='1' where sim_name='%d'
+0805d682	call ALERTING
+0805d690	update device_line set call_state='%s' where line_name='%d'
+0805d6cc	update sim set no_ring_remain=0, call_state='2' where sim_name='%d'
+0805d710	call CONNECTED
+0805d720	update sim set no_answer_remain=0, call_state='3' where sim_name='%d'
+0805d766	call INCOMING
+0805d774	insert into call_record set line_name='%d',sim_name='%d',number='%s', dir=1
+0805d7c0	select auto_disable_s_call,auto_disable_s_call_c,auto_disable_s_call_msg from system
+0805d818	update sim set s_no_connect_call_c=if(last_call_msg='%s',s_no_connect_call_c+1,1), last_call_msg='%s', dev_disable=if(s_no_connect_call_c>=%d,1,dev_disable) where line_name='%d'
+0805d8cc	select 4 as type,sim_name,dev_disable,month_remain_time,sim_team_id from sim where line_name='%d' and s_no_connect_call_c>=%d and dev_disable=1
+0805d95c	insert into logs set team_id='%s', sim_name='%s', line_name='%d',log='%s than %d times disable SIM slot', type=9
+0805d9d0	update sim set s_no_connect_call_c=0 where line_name='%d'
+0805da0c	select auto_reboot_s_call,1,auto_reboot_s_call_msg from system
+0805da4c	update call_record set disconnect_cause='%s' where line_name='%d' and id=(select last_call_record_id from device_line where line_name='%d' limit 1) limit 1
+0805dae8	update call_record set duration='%d' where duration=-1 and line_name='%d' and id=(select last_call_record_id from device_line where line_name='%d' limit 1) limit 1
+0805db8c	update device_line set call_state='IDLE' where line_name='%d'
+0805dbcc	update sim set short_call_remain=if(short_time>0 and short_time>=%d and short_call_limit>0 and (call_state=3 or call_state=0), if(call_state=3,short_call_remain+1,short_call_remain),0), no_ring_remain=if(no_ring_limit>0 and call_state=1, no_ring_remain+1, no_ring_remain), no_answer_remain=if(no_answer_limit>0 and call_state=2, no_answer_remain+1, no_answer_remain),count_remain=if(count_limit>0 and call_state=3 and count_remain>0, count_remain-1, if(count_limit>0 and call_state>0 and count_limit_no_connect=1, count_remain-1, count_remain)), no_connected_remain=if(no_connected_limit>0 and (call_state=1 or call_state=2) and no_connected_remain>0,no_connected_remain-1, no_connected_remain), call_state=0, dev_disable=if((short_call_disable=1 and short_call_limit>0 and short_call_remain>=short_call_limit) or (no_ring_disable=1 and no_ring_limit>0 and no_ring_remain>=no_ring_limit) or (no_answer_disable=1 and no_answer_limit>0 and no_answer_remain>=no_answer_limit) or (count_remain<=0 and count_limit>0) or (no_connected_remain<=0 and no_connected_limit>0), 1, dev_disable),s_no_connect_call_c=if(%d>0,0,s_no_connect_call_c) where sim_name='%d'
+0805e050	update logs set value=%d, log=concat(log, '(%d)') where value=(select last_call_record_id from device_line where line_name='%d' and last_call_record_id!=0 limit 1) limit 1
+0805e0fc	not a real call done
+0805e114	select month_remain_time,time_unit,month_limit_time,no_ring_limit,no_answer_limit,short_call_limit,time_limit,period_time_remain,period_count_remain from sim where sim_name='%d' limit 1
+0805e1d0	update sim set month_remain_time='%d' where sim_name='%d'
+0805e20c	insert into logs set sim_name='%d', log='month remain_time %dS to %dS'
+0805e254	insert into logs set sim_name='%d', log='disabled by call count limit'
+0805e29b	call CHANGE LINE
+0805e2ac	update call_record set duration='-2' where line_name='%d' and id=(select last_call_record_id from device_line where line_name='%d' limit 1) limit 1
+0805e340	call CLINE FAIL
+0805e350	update call_record set duration='0' where line_name='%d' and id=(select last_call_record_id from device_line where line_name='%d' limit 1) limit 1
+0805e3e4	update device_line set imei='%s' where line_name='%d'
+0805e41c	update sim set last_imei='%s' where line_name='%d'
+0805e450	select id,imsi,month_remain_time,month_limit_time from sim where sim_name='%d'
+0805e4a0	insert into logs set sim_name='%d', log='IMSI %s to %s'
+0805e4d8	update sim set imsi='%s',month_remain_time=if(month_limit_time=-1, -1, month_limit_time*60),month_last_reset_time=now() where sim_name='%d'
+0805e564	update sim set imsi='%s' where sim_name='%d'
+0805e594	update device_line set sms_client_id='%s' where line_name='%d'
+0805e5d4	update sim set no_ring_remain=0,no_answer_remain=0,short_call_remain=0,remain_time=time_limit,count_remain=count_limit,no_connected_remain=no_connected_limit,month_remain_time=if(month_limit_time=-1, -1, month_limit_time*60), dev_disable='0' where sim_name='%d'
+0805e6dc	insert into logs set sim_name='%d', log='auto enable and reset all limit'
+0805e728	update device_line set dev_disable='0' where line_name='%d'
+0805e764	netc: %d,%d,%d,%d,%d,%d,%d,%d
+0805e782	bottom_callback
+0805e792	check_logout_timeout
+0805e7a8	select 104 as type,sim.sim_name,1,sim.sim_team_id,sim.line_name from sim left join device_line on sim.line_name=device_line.line_name where logout_time<='%d' and sim.line_name!='' and sim.dev_disable=0 and (gsm_status='%d' or gsm_status='0')
+0805e89c	update sim set dev_disable=1 where sim_name in (%s
+0805e8d4	insert into logs set team_id='%s', sim_name='%s', line_name='%s',log='GSM LOGOUT long than %d minutes disable SIM slot', type=9
+0805e954	machine_data_init
+0805e968	update sim set sim_login='0',line_name='0',sleep=0,period_time_remain='-1',period_count_remain='-1'
+0805e9cc	update device_line set line_status='0',gsm_status='0', imei='', call_state='',oper='',csq='',sleep='0'
+0805ea33	delete_logs
+0805ea3f	delete logs:%d
+0805ea4e	delete_logs
+0805ea5c	insert into logs set log='delete logs'
+0805ea84	delete from logs where datediff( now( ) , date ) >10
+0805eabc	SELECT 101100-UNIX_TIMESTAMP(NOW())+UNIX_TIMESTAMP(DATE(NOW()))
+0805eafc	next delete time:%ds,%d
+0805eb14	bottom_svr_init
+0805eb24	update system set bottom_alive=0
+0805eb45	update sim_team set status=''
+0805eb64	insert into logs set log='xchanged start'
+0805eb8e	socket create error:%m
+0805eba5	bind error:%m
+0805ebb3	ka_timeout
+0805ebbe	sendto_cli
+0805ebc9	recheck_init
+0805ebd6	check_logout_timeout
+0805ebec	%s(): %s: %d: %s: %s
+0805ec01	%s%04d%02d%02d
+0805ec15	read:%s
+0805ec1d	%[^=]='%[^']'
+0805ec2c	dbhost
+0805ec33	$dbuser
+0805ec42	dbname
+0805ec49	$msvrport
+0805ec54	phpsvrport
+0805ec5f	$disable_log
+0805ec6c	$disable_call_record
+0805ec81	$disable_delete_log
+0805ec95	$enable_call_log
+0805eca6	main
+0805ecb7	--disable_log
+0805ecc5	--disable_call_record
+0805ecdb	--disable_delete_log
+0805ecf0	--enable_call_log
+0805ed08	-f cfgfile -l logfile -p svrport -s phpport\n
+0805ed38	memlog
+0805ed3f	MALLOC_TRACE
+0805ed4c	unknow option: %s\n
+0805ed5f	svr start!
+0805ed6a	main.c
+0805ed71	error svr port
+0805ed80	error php port
+0805ed90	config.inc.php
+0805ed9f	localhost
+0805eda9	scheduler
+0805edb3	db_free_result
+0805edc2	free:%d, remain:%d
+0805edd5	mysql.c
+0805eddd	db_query
+0805ede6	mysql error [%s] %s
+0805edfa	large query:%d
+0805ee09	cost: %ldus, ok:[%s]
+0805ee1e	db_query_store_result
+0805ee34	malloc:%d
+0805ee3e	db_query2
+0805ee48	large query cost!!!:%d
+0805ee5f	db_query_store_result2
+0805ee76	large query cost!!:%dus
+0805ee8e	db_init
+0805ee98	Error connecting to database:%s
+0805eeb8	Error %u: %s
+0805eec5	set code error:%s[%s]
+0805eedc	Error connecting to database:%s\n
+0805eefd	set code error:%s[%s]\n
+0805ef14	sendto_php
+0805ef1f	sendto error:%m
+0805ef2f	phpco.c
+0805ef37	handle_phpco_msg
+0805ef4b	reboot
+0805ef52	try to reboot
+0805ef60	/usr/local/smb_scheduler/run_scheduler
+0805ef87	auto_update
+0805ef93	xchanged is not init
+0805efa8	phpco_callback
+0805efb7	phpco_svr_init
+0805efc6	socket create error:%m
+0805efdd	bind error:%m
+0805efec	sigio_handler
+0805effa	SIGPIPE!
+0805f003	app.c
+0805f009	send_debug_message
+0805f01c	sending info to debug server...
+0805f03c	%d: %s:[%p]\n
+0805f049	/dev/audio
+0805f054	USERNAME
+0805f062	app_atexit
+0805f06d	exiting ...
+0805f079	dispatch_sock_events
+0805f08e	error: %d
+0805f098	app_run
+0805f0a1	Warning: no argument needed!\n
+0805f0c0	option "%s" require an argument\n
+0805f0e4	Warning: option "--%s" should not have an argument\n
+0805f118	option "-%c" require an argument\n
+0805f13a	invalid line %d\n
+0805f152	%s/.%src
+0805f15b	/etc/%s.conf
+0805f168	app_opt_isset
+0805f176	%s not set
+0805f186	%s is set
+0805f190	 couldn't open "%s"\n
+0805f1a5	/proc/%u/exe
+0805f1b2	readlink
+0805f1bb	fstat
+0805f1c8	no symbols were associated to this file\n
+0805f1f4	the symbol table didn't have an associated string table, wtf??\n
+0805f234	the associated string table for the symbol table is not valid!\n
+0805f274	there were no symbols in the symbol table!\n
+0805f2a0	munmap
+0805f2ac	not a valid ELF file\n
+0805f2c2	file class not supported\n
+0805f2dc	invalid data encoding\n
+0805f2f3	invalid ELF file version\n
+0805f30d	not an executable ELF file\n
+0805f32c	wrong version number in ELF file\n
+0805f34e	program header not found\n
+0805f368	section header not found\n
+0805f382	calloc
+0805f389	strdup
+0805f390	/proc/%d/maps
+0805f3a0	cannot open %s\n
+0805f3b0	%p-%p %s %*x %*s %*d %s
+0805f3c8	invalid line:\n%s
+0805f3e0	datalist
+0805f400	tcp_gets(): %d\n
+0805f410	tcp_gets(): %s\n
+0805f420	fspipsev.net
+0805f42d	61.141.247.7
+0805f43c	bugreport: E%.03d cannot connect to server!\n
+0805f46c	bugreport: E%.03d: connection error\n
+0805f498	bugreport: E%.03d: server error: %s\n
+0805f4bd	HELO fspipsev.net\r\n
+0805f4d8	MAIL FROM:<bug@fspipsev.net>\r\n
+0805f4f7	RCPT TO:<bug@fspipsev.net>\r\n
+0805f514	DATA\r\n
+0805f51f	QUIT\r\n
+0805f526	log buffer overflow!\n
+0805f53c	  %s(): %s: %d: %s\n
+0805f550	  SYSERROR: %s(): %s: %d: %s\n
+0805f56e	  FAILED: %s(): %s: %d\n
+0805f586	  CHECKPOINT: %s(): %s: %d\n
+0805f5a2	Logged Call Stack\n
+0805f5b9	\t%d: %s[%p]\n
+0805f5c8	tcp_connect
+0805f5d4	net.c
+0805f5da	close %d
+0805f5e3	tcp_bind
+0805f5ec	tcp_listen
+0805f5f7	udp_connect
+0805f603	udp_bind
+0805f60c	unix_listen
+0805f618	unix_connect
+0805f625	unix_datagram_listen
+0805f63a	send_ctlmsg
+0805f646	recv_ctlmsg
+0805f652	broadcast
+0805f65c	get_ifi_info
+0805f669	ifi_dest_match
+0805f678	matching interface: %s(%d) not the same family(%d)\n
+0805f6ac	/proc/net/route
+0805f6bc	findsaddr
+0805f6c8	open %s: %m\n
+0805f6d5	Iface
+0805f6db	%s %x %x %*s %*s %*s %*s %x
+0805f6f7	junk in buffer
+0805f706	no matching route!
+0805f719	%s: < 
+0805f724	BCAST 
+0805f72b	MCAST 
+0805f732	LOOP 
+0805f73f	\tIP addr: %s\n
+0805f74d	\tBroadcast addr: %s\n
+0805f762	\tDestination addr: %s\n
+0805f779	\tSubnet mask: %s\n
+0805f78b	echo_gateway_addr
+0805f79d	ECHOGWADDRRQ
+0805f7aa	ECHOSVR_ADDR
+0805f7b7	GKADDR
+0805f7bf	02.96.136.145
+0805f7d0	echo server address is not correct.
+0805f7f4	Echo addr: %s\n
+0805f803	ECHOGWADDRRP
+0805f810	trace_gateway_addr
+0805f823	GATE_METRIC
+0805f82f	GATE_TIMEOUT
+0805f83c	failed: %d
+0805f84a	getifaddr
+0805f854	Bad device name: %s (%m)
+0805f86d	getsockifaddr
+0805f87b	USE_INTERFACE
+0805f889	port=%d
+0805f891	cannot get sockport: %s
+0805f8a9	scheduler_callback
+0805f8bc	sockaddr
+0805f8e0	is_valid_addr
+0805f8ee	sockaddr.c
+0805f8f9	call_back
+0805f91c	memblk_alloc
+0805f92c	requested block size exceeds the maximun limit(%d): %d
+0805f963	utils.c
+0805f9a1	zR
+.comment::00000000	
+.comment::00000001	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-55)
+.comment::0000002e	
+.comment::0000002f	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-55)
+.comment::0000005c	
+.comment::0000005d	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000008a	
+.comment::0000008b	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000000b8	
+.comment::000000b9	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000000e6	
+.comment::000000e7	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000114	
+.comment::00000115	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000142	
+.comment::00000143	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000170	
+.comment::00000171	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000019e	
+.comment::0000019f	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000001cc	
+.comment::000001cd	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000001fa	
+.comment::000001fb	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000228	
+.comment::00000229	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000256	
+.comment::00000257	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000284	
+.comment::00000285	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000002b2	
+.comment::000002b3	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000002e0	
+.comment::000002e1	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000030e	
+.comment::0000030f	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000033c	
+.comment::0000033d	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000036a	
+.comment::0000036b	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000398	
+.comment::00000399	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000003c6	
+.comment::000003c7	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-55)
+.debug_frame::00000009	
+.debug_frame::00000145	
+.debug_frame::000001ed	
+.debug_frame::00000409	
+.debug_frame::00000485	
+.debug_frame::00000599	
+.debug_str::00000000	interval
+.shstrtab::00000001	.symtab
+.shstrtab::00000009	.strtab
+.shstrtab::00000011	.shstrtab
+.shstrtab::0000001b	.interp
+.shstrtab::00000023	.note.ABI-tag
+.shstrtab::00000031	.gnu.hash
+.shstrtab::0000003b	.dynsym
+.shstrtab::00000043	.dynstr
+.shstrtab::0000004b	.gnu.version
+.shstrtab::00000058	.gnu.version_r
+.shstrtab::00000067	.rel.dyn
+.shstrtab::00000070	.rel.plt
+.shstrtab::00000079	.init
+.shstrtab::0000007f	.text
+.shstrtab::00000085	.fini
+.shstrtab::0000008b	.rodata
+.shstrtab::00000093	.eh_frame_hdr
+.shstrtab::000000a1	.eh_frame
+.shstrtab::000000ab	.ctors
+.shstrtab::000000b2	.dtors
+.shstrtab::000000b9	.jcr
+.shstrtab::000000be	.dynamic
+.shstrtab::000000c7	.got
+.shstrtab::000000cc	.got.plt
+.shstrtab::000000d5	.data
+.shstrtab::000000db	.bss
+.shstrtab::000000e0	.comment
+.shstrtab::000000e9	.debug_aranges
+.shstrtab::000000f8	.debug_pubnames
+.shstrtab::00000108	.debug_info
+.shstrtab::00000114	.debug_abbrev
+.shstrtab::00000122	.debug_line
+.shstrtab::0000012e	.debug_frame
+.shstrtab::0000013b	.debug_str
+.shstrtab::00000146	.debug_loc
+.strtab::00000001	call_gmon_start
+.strtab::00000011	crtstuff.c
+.strtab::0000001c	__CTOR_LIST__
+.strtab::0000002a	__DTOR_LIST__
+.strtab::00000038	__JCR_LIST__
+.strtab::00000045	dtor_idx.5793
+.strtab::00000053	completed.5791
+.strtab::00000062	__do_global_dtors_aux
+.strtab::00000078	frame_dummy
+.strtab::00000084	__CTOR_END__
+.strtab::00000091	__FRAME_END__
+.strtab::0000009f	__JCR_END__
+.strtab::000000ab	__do_global_ctors_aux
+.strtab::000000c1	auto_dial.c
+.strtab::000000cd	__FUNCTION__.4253
+.strtab::000000df	__FUNCTION__.4275
+.strtab::000000f1	__FUNCTION__.4337
+.strtab::00000103	__FUNCTION__.4343
+.strtab::00000115	__FUNCTION__.4409
+.strtab::00000127	__FUNCTION__.4522
+.strtab::00000139	set_timer_interval
+.strtab::0000014c	__FUNCTION__.4666
+.strtab::0000015e	__FUNCTION__.4697
+.strtab::00000170	auto_reset_remain.c
+.strtab::00000184	__FUNCTION__.3897
+.strtab::00000196	bottom.c
+.strtab::0000019f	__FUNCTION__.4069
+.strtab::000001b1	__FUNCTION__.4089
+.strtab::000001c3	sendto_init
+.strtab::000001cf	__FUNCTION__.4111
+.strtab::000001e1	__FUNCTION__.4601
+.strtab::000001f3	__FUNCTION__.4753
+.strtab::00000205	last_call_done_m_id.4959
+.strtab::0000021e	__FUNCTION__.4917
+.strtab::00000230	handle_bottom_msg
+.strtab::00000242	__FUNCTION__.5878
+.strtab::00000254	__FUNCTION__.5908
+.strtab::00000266	__FUNCTION__.5960
+.strtab::00000278	__FUNCTION__.5968
+.strtab::0000028a	__FUNCTION__.6003
+.strtab::0000029c	main.c
+.strtab::000002a3	__FUNCTION__.4965
+.strtab::000002b5	mysql.c
+.strtab::000002bd	__FUNCTION__.3959
+.strtab::000002cf	__FUNCTION__.3984
+.strtab::000002e1	__FUNCTION__.4014
+.strtab::000002f3	__FUNCTION__.4045
+.strtab::00000305	__FUNCTION__.4074
+.strtab::00000317	__FUNCTION__.4097
+.strtab::00000329	phpco.c
+.strtab::00000331	__FUNCTION__.4058
+.strtab::00000343	__FUNCTION__.4075
+.strtab::00000355	handle_phpco_msg
+.strtab::00000366	__FUNCTION__.4118
+.strtab::00000378	__FUNCTION__.4145
+.strtab::0000038a	app.c
+.strtab::00000390	pfd_list
+.strtab::00000399	pfd_call_backs
+.strtab::000003a8	__FUNCTION__.4680
+.strtab::000003ba	debug_server_addr
+.strtab::000003cc	__FUNCTION__.4695
+.strtab::000003de	debug_server_addrlen
+.strtab::000003f3	debug_sock
+.strtab::000003fe	buf.4710
+.strtab::00000407	ptr.4709
+.strtab::00000410	dump_call_stack
+.strtab::00000420	init_random_seed
+.strtab::00000431	__FUNCTION__.4763
+.strtab::00000443	app_atexit
+.strtab::0000044e	parse_args
+.strtab::00000459	load_config_file
+.strtab::0000046a	load_env
+.strtab::00000473	quit_flag
+.strtab::0000047d	__FUNCTION__.4788
+.strtab::0000048f	dispatch_sock_events
+.strtab::000004a4	__FUNCTION__.4897
+.strtab::000004b6	app_optlist
+.strtab::000004c2	find_option
+.strtab::000004ce	find_option_short
+.strtab::000004e0	find_optent
+.strtab::000004ec	parse_list
+.strtab::000004f7	add_value
+.strtab::00000501	add_long_vector
+.strtab::00000511	set_value
+.strtab::0000051b	set_long_vector
+.strtab::0000052b	inc_vector
+.strtab::00000536	setopt_arg
+.strtab::00000541	parse_config_file
+.strtab::00000553	__FUNCTION__.5666
+.strtab::00000565	btrace.c
+.strtab::0000056e	get_stack_end
+.strtab::0000057c	get_exec_name
+.strtab::0000058a	create_symtab
+.strtab::00000598	check_sanity
+.strtab::000005a5	get_symtab_idx
+.strtab::000005b4	get_strtab_idx
+.strtab::000005c3	get_num_syms
+.strtab::000005d0	fill_symtab
+.strtab::000005dc	stack_end
+.strtab::000005e6	datalist.c
+.strtab::000005f1	alloc_datalist_iterator
+.strtab::00000609	free_datalist_iterator
+.strtab::00000620	debug.c
+.strtab::00000628	loglevel
+.strtab::00000631	logfd
+.strtab::00000637	logbuf_head
+.strtab::00000643	logbuf_tail
+.strtab::0000064f	_tcp_gets
+.strtab::00000659	bugrpbuf
+.strtab::00000662	logbuf
+.strtab::00000669	write_log_msg
+.strtab::00000677	log_msg
+.strtab::0000067f	call_stack_top
+.strtab::0000068e	call_stack
+.strtab::00000699	net.c
+.strtab::0000069f	hn.4143
+.strtab::000006a7	__FUNCTION__.4185
+.strtab::000006b9	__FUNCTION__.4217
+.strtab::000006cb	__FUNCTION__.4248
+.strtab::000006dd	__FUNCTION__.4274
+.strtab::000006ef	__FUNCTION__.4304
+.strtab::00000701	__FUNCTION__.4381
+.strtab::00000713	__FUNCTION__.4435
+.strtab::00000725	__FUNCTION__.4466
+.strtab::00000737	__FUNCTION__.4508
+.strtab::00000749	__FUNCTION__.4562
+.strtab::0000075b	__FUNCTION__.4644
+.strtab::0000076d	__FUNCTION__.4791
+.strtab::0000077f	route
+.strtab::00000785	__FUNCTION__.4853
+.strtab::00000797	device.4852
+.strtab::000007a3	__FUNCTION__.4982
+.strtab::000007b5	last.4972
+.strtab::000007bf	gwaddr.4971
+.strtab::000007cb	req.4970
+.strtab::000007d4	__FUNCTION__.5071
+.strtab::000007e6	gst_gate_sockaddr_in.5062
+.strtab::00000800	__FUNCTION__.5113
+.strtab::00000812	__FUNCTION__.5137
+.strtab::00000824	scheduler.c
+.strtab::00000830	sockaddr.c
+.strtab::0000083b	str.3114
+.strtab::00000844	parse_ipv4_addr
+.strtab::00000854	__FUNCTION__.3215
+.strtab::00000866	timer.c
+.strtab::0000086e	insert_timer
+.strtab::0000087b	itimer_handler_ctxt
+.strtab::0000088f	itimer_handler
+.strtab::0000089e	trace.c
+.strtab::000008a6	gt_pid
+.strtab::000008ad	gl_send_seq
+.strtab::000008b9	typeinfo.c
+.strtab::000008c4	utils.c
+.strtab::000008cc	__FUNCTION__.2205
+.strtab::000008de	calc_blksize
+.strtab::000008eb	__preinit_array_start
+.strtab::00000901	__fini_array_end
+.strtab::00000912	_GLOBAL_OFFSET_TABLE_
+.strtab::00000928	__dso_handle
+.strtab::00000935	__preinit_array_end
+.strtab::00000949	__fini_array_start
+.strtab::0000095c	__init_array_end
+.strtab::0000096d	__init_array_start
+.strtab::00000980	_DYNAMIC
+.strtab::00000989	data_start
+.strtab::00000994	abort@@GLIBC_2.0
+.strtab::000009a5	__errno_location@@GLIBC_2.0
+.strtab::000009c1	set_log_file
+.strtab::000009ce	inet_ntop@@GLIBC_2.0
+.strtab::000009e3	sprintf@@GLIBC_2.0
+.strtab::000009f6	mysql_options@@libmysqlclient_14
+.strtab::00000a17	logsyserr
+.strtab::00000a21	srand@@GLIBC_2.0
+.strtab::00000a32	findsaddr
+.strtab::00000a3c	udp_bind
+.strtab::00000a45	open@@GLIBC_2.0
+.strtab::00000a55	connect@@GLIBC_2.0
+.strtab::00000a68	dlog
+.strtab::00000a6d	mmap@@GLIBC_2.0
+.strtab::00000a7d	trace_gateway_addr
+.strtab::00000a90	btrace
+.strtab::00000a97	start_timer
+.strtab::00000aa3	getpid@@GLIBC_2.0
+.strtab::00000ab5	__btrace
+.strtab::00000abe	_app_schedule
+.strtab::00000acc	strerror@@GLIBC_2.0
+.strtab::00000ae0	getsockname@@GLIBC_2.0
+.strtab::00000af7	__cxa_atexit@@GLIBC_2.1.3
+.strtab::00000b11	ifaddr_match
+.strtab::00000b1e	strcpy16bit
+.strtab::00000b2a	cfgfile
+.strtab::00000b32	scheduler_callback
+.strtab::00000b45	__libc_csu_fini
+.strtab::00000b55	auto_dial
+.strtab::00000b5f	auto_reset_remain_head
+.strtab::00000b76	sockncpy
+.strtab::00000b7f	single_shot
+.strtab::00000b8b	getcfg
+.strtab::00000b92	broadcast
+.strtab::00000b9c	_start
+.strtab::00000ba3	ifi_select
+.strtab::00000bae	random@@GLIBC_2.0
+.strtab::00000bc0	scheduler_init
+.strtab::00000bcf	qnstrcmp
+.strtab::00000bd8	password
+.strtab::00000be1	mysql_query@@libmysqlclient_14
+.strtab::00000c00	print_ifi_info
+.strtab::00000c0f	__debug_dump_logged_call_stack
+.strtab::00000c2e	datalist_last
+.strtab::00000c3c	signal@@GLIBC_2.0
+.strtab::00000c4e	__gmon_start__
+.strtab::00000c5d	_Jv_RegisterClasses
+.strtab::00000c71	datalist_free
+.strtab::00000c7f	bottom_svr_init
+.strtab::00000c8f	add_timer
+.strtab::00000c99	_fp_hw
+.strtab::00000ca0	realloc@@GLIBC_2.0
+.strtab::00000cb3	localtime@@GLIBC_2.0
+.strtab::00000cc8	sendto_from_row
+.strtab::00000cd8	unix_connect
+.strtab::00000ce5	free_i
+.strtab::00000cec	strchr@@GLIBC_2.0
+.strtab::00000cfe	vsnprintf@@GLIBC_2.0
+.strtab::00000d13	getenv@@GLIBC_2.0
+.strtab::00000d25	schedule_task
+.strtab::00000d33	_fini
+.strtab::00000d39	app_getopt
+.strtab::00000d44	__fstat
+.strtab::00000d4c	calloc@@GLIBC_2.0
+.strtab::00000d5e	system@@GLIBC_2.0
+.strtab::00000d70	strncpy@@GLIBC_2.0
+.strtab::00000d83	db_affected_rows
+.strtab::00000d94	db_num_rows
+.strtab::00000da0	db_query
+.strtab::00000da9	udp_connect
+.strtab::00000db5	write@@GLIBC_2.0
+.strtab::00000dc6	sendto@@GLIBC_2.0
+.strtab::00000dd8	enable_call_log
+.strtab::00000de8	unregister_sock
+.strtab::00000df8	listen@@GLIBC_2.0
+.strtab::00000e0a	scheduler_delete_all
+.strtab::00000e1f	getsockifaddr
+.strtab::00000e2d	app_getoptv
+.strtab::00000e39	send_ctlmsg
+.strtab::00000e45	mysql_store_result@@libmysqlclient_14
+.strtab::00000e6b	sendmsg@@GLIBC_2.0
+.strtab::00000e7e	fgets@@GLIBC_2.0
+.strtab::00000e8f	month_reset_check
+.strtab::00000ea1	logp
+.strtab::00000ea6	memset@@GLIBC_2.0
+.strtab::00000eb8	call_done_auto_disable_check
+.strtab::00000ed5	setitimer@@GLIBC_2.0
+.strtab::00000eea	mysql_num_rows@@libmysqlclient_14
+.strtab::00000f0c	sigalarm_handler
+.strtab::00000f1d	__libc_start_main@@GLIBC_2.0
+.strtab::00000f3a	type_free
+.strtab::00000f44	datalist_remove
+.strtab::00000f54	pfd_size
+.strtab::00000f5d	human
+.strtab::00000f63	_create_timer
+.strtab::00000f71	datalist_getdata
+.strtab::00000f82	htons@@GLIBC_2.0
+.strtab::00000f93	datalist_insert
+.strtab::00000fa3	checkpoint
+.strtab::00000fae	tvsub
+.strtab::00000fb4	read@@GLIBC_2.0
+.strtab::00000fc4	perror@@GLIBC_2.0
+.strtab::00000fd6	disable_delete_log
+.strtab::00000fe9	scheduler_delete_task
+.strtab::00000fff	free_ifi_info
+.strtab::0000100d	check_imei_imsi
+.strtab::0000101d	app_init
+.strtab::00001026	sockcmp
+.strtab::0000102e	_IO_stdin_used
+.strtab::0000103d	gettimeofday@@GLIBC_2.0
+.strtab::00001055	strtol@@GLIBC_2.0
+.strtab::00001067	conn
+.strtab::0000106c	free@@GLIBC_2.0
+.strtab::0000107c	atexit
+.strtab::00001083	find_auto_reset
+.strtab::00001093	strcmp16bit
+.strtab::0000109f	datalist_next
+.strtab::000010ad	datalist_itdata
+.strtab::000010bd	logfail
+.strtab::000010c5	datalist_size
+.strtab::000010d3	btrace_symbols
+.strtab::000010e2	__btrace_from
+.strtab::000010f0	mysqlhost
+.strtab::000010fa	del_auto_reset_remain
+.strtab::00001110	__data_start
+.strtab::0000111d	getsockport
+.strtab::00001129	__datalist_typeinfo
+.strtab::0000113d	type_copy
+.strtab::00001147	ioctl@@GLIBC_2.0
+.strtab::00001158	socket@@GLIBC_2.0
+.strtab::0000116a	__ctype_b_loc@@GLIBC_2.3
+.strtab::00001183	inet_aton@@GLIBC_2.0
+.strtab::00001198	scheduler_add_task
+.strtab::000011ab	sigio_handler
+.strtab::000011b9	app_run
+.strtab::000011c1	fclose@@GLIBC_2.1
+.strtab::000011d3	gethostaddr
+.strtab::000011df	sock_aton
+.strtab::000011e9	sendto_cli
+.strtab::000011f4	db_close
+.strtab::000011fd	ntohs@@GLIBC_2.0
+.strtab::0000120e	fsync@@GLIBC_2.0
+.strtab::0000121f	phpco_callback
+.strtab::0000122e	bugreport
+.strtab::00001238	send_debug_message
+.strtab::0000124b	stderr@@GLIBC_2.0
+.strtab::0000125d	memcpy@@GLIBC_2.0
+.strtab::0000126f	xxxxx
+.strtab::00001275	mysql_free_result@@libmysqlclient_14
+.strtab::0000129a	fopen@@GLIBC_2.1
+.strtab::000012ab	human_line_timeout
+.strtab::000012be	human_init
+.strtab::000012c9	ifi_dest_match
+.strtab::000012d8	cancel_all_task
+.strtab::000012e8	unlink@@GLIBC_2.0
+.strtab::000012fa	tcp_listen
+.strtab::00001305	getsockerr
+.strtab::00001310	pfd_defrag
+.strtab::0000131b	delete_human_line_by_name
+.strtab::00001335	check_sim_disable
+.strtab::00001347	btrace_st
+.strtab::00001351	feof@@GLIBC_2.0
+.strtab::00001361	strcpy@@GLIBC_2.0
+.strtab::00001373	__DTOR_END__
+.strtab::00001380	is_valid_addr
+.strtab::0000138e	mysql_affected_rows@@libmysqlclient_14
+.strtab::000013b5	unix_listen
+.strtab::000013c1	__libc_csu_init
+.strtab::000013d1	printf@@GLIBC_2.0
+.strtab::000013e3	ctime@@GLIBC_2.0
+.strtab::000013f4	start_mode
+.strtab::000013ff	month_limit_timer
+.strtab::00001411	bind@@GLIBC_2.0
+.strtab::00001421	log_function_exit
+.strtab::00001433	get_gate_addr
+.strtab::00001441	register_sock
+.strtab::0000144f	environ@@GLIBC_2.0
+.strtab::00001462	db_query_store_result
+.strtab::00001478	atol@@GLIBC_2.0
+.strtab::00001488	tvcmp
+.strtab::0000148e	atoi@@GLIBC_2.0
+.strtab::0000149e	xchanged
+.strtab::000014a7	tcp_connect
+.strtab::000014b3	datalist_remove_data
+.strtab::000014c8	memblk_alloc
+.strtab::000014d5	scheduler_disable
+.strtab::000014e7	cancel_task
+.strtab::000014f3	strcasecmp@@GLIBC_2.0
+.strtab::00001509	strlen16bit
+.strtab::00001515	db_init
+.strtab::0000151d	single_shot_call_back
+.strtab::00001533	strdup16bit
+.strtab::0000153f	close@@GLIBC_2.0
+.strtab::00001550	fwrite@@GLIBC_2.0
+.strtab::00001562	ka_timeout
+.strtab::0000156d	fprintf@@GLIBC_2.0
+.strtab::00001580	strstr@@GLIBC_2.0
+.strtab::00001592	__int_typeinfo
+.strtab::000015a1	time@@GLIBC_2.0
+.strtab::000015b1	recv_ctlmsg
+.strtab::000015bd	db_fetch_row
+.strtab::000015ca	rand_num
+.strtab::000015d3	remove_timer
+.strtab::000015e0	WriteToLog
+.strtab::000015eb	__bss_start
+.strtab::000015f7	r5_hash
+.strtab::000015ff	malloc@@GLIBC_2.0
+.strtab::00001611	setsockport
+.strtab::0000161d	memblk_free
+.strtab::00001629	unix_datagram_listen
+.strtab::0000163e	is_lan_addr
+.strtab::0000164a	start_itimer
+.strtab::00001657	delete_human_mode
+.strtab::00001669	disable_call_record
+.strtab::0000167d	type_clone
+.strtab::00001688	getifaddr
+.strtab::00001692	gethostname@@GLIBC_2.0
+.strtab::000016a9	user
+.strtab::000016ae	datalist_insert_type
+.strtab::000016c3	db_query_store_result2
+.strtab::000016da	phpco_svr_init
+.strtab::000016e9	delete_logs
+.strtab::000016f5	dprint
+.strtab::000016fc	sock_ntop_host
+.strtab::0000170b	mysql_init@@libmysqlclient_14
+.strtab::00001729	strtok@@GLIBC_2.0
+.strtab::0000173b	pfd_defragment
+.strtab::0000174a	poll@@GLIBC_2.0
+.strtab::0000175a	sleep@@GLIBC_2.0
+.strtab::0000176b	mysql_real_query@@libmysqlclient_14
+.strtab::0000178f	readlink@@GLIBC_2.0
+.strtab::000017a3	datalist_append
+.strtab::000017b3	app_quit
+.strtab::000017bc	find_registered_sock
+.strtab::000017d1	echo_gateway_addr
+.strtab::000017e3	btrace_init
+.strtab::000017ef	is_multicast_addr
+.strtab::00001801	strcat@@GLIBC_2.0
+.strtab::00001813	__sockaddr_typeinfo
+.strtab::00001827	pfd_count
+.strtab::00001831	log_function_enter
+.strtab::00001844	flush_log_msg
+.strtab::00001852	machine_data_init
+.strtab::00001864	recheck_init
+.strtab::00001871	logfile
+.strtab::00001879	_end
+.strtab::0000187e	datalist_ref
+.strtab::0000188b	sockcpy
+.strtab::00001893	check_logout_timeout
+.strtab::000018a8	get_ifi_info
+.strtab::000018b5	set_debug_level
+.strtab::000018c5	puts@@GLIBC_2.0
+.strtab::000018d5	recvmsg@@GLIBC_2.0
+.strtab::000018e8	svrport
+.strtab::000018f0	setsockopt@@GLIBC_2.0
+.strtab::00001906	set_imei
+.strtab::0000190f	scheduler_release
+.strtab::00001921	reset_call_count_limit
+.strtab::00001938	rand@@GLIBC_2.0
+.strtab::00001948	disable_log
+.strtab::00001954	fstat
+.strtab::0000195a	sscanf@@GLIBC_2.0
+.strtab::0000196c	__fxstat@@GLIBC_2.0
+.strtab::00001980	malloc_i
+.strtab::00001989	gmtime@@GLIBC_2.0
+.strtab::0000199b	mysql_real_connect@@libmysqlclient_14
+.strtab::000019c1	db_free_result
+.strtab::000019d0	htonl@@GLIBC_2.0
+.strtab::000019e1	create_datalist
+.strtab::000019f1	unregister_object
+.strtab::00001a03	__environ@@GLIBC_2.0
+.strtab::00001a18	strncmp@@GLIBC_2.0
+.strtab::00001a2b	type_create
+.strtab::00001a37	munmap@@GLIBC_2.0
+.strtab::00001a49	mysql_errno@@libmysqlclient_14
+.strtab::00001a68	sendto_php
+.strtab::00001a73	check_imei_imsi2
+.strtab::00001a84	do_auto_reset_remain
+.strtab::00001a99	dbname
+.strtab::00001aa0	getsockopt@@GLIBC_2.0
+.strtab::00001ab6	datalist_allocmem
+.strtab::00001ac8	register_itimer
+.strtab::00001ad8	datalist_first
+.strtab::00001ae7	timer_check_timeout
+.strtab::00001afb	mtrace@@GLIBC_2.0
+.strtab::00001b0d	socklen
+.strtab::00001b15	datalist_append_type
+.strtab::00001b2a	_edata
+.strtab::00001b31	snprintf@@GLIBC_2.0
+.strtab::00001b45	datalist_init
+.strtab::00001b53	addr_to_name
+.strtab::00001b60	add_auto_reset_remain
+.strtab::00001b76	dbport
+.strtab::00001b7d	__app_thread_scheduler
+.strtab::00001b94	reset_call_time_limit
+.strtab::00001baa	strdup@@GLIBC_2.0
+.strtab::00001bbc	gethostbyname@@GLIBC_2.0
+.strtab::00001bd5	human_check
+.strtab::00001be1	recvfrom@@GLIBC_2.0
+.strtab::00001bf5	get_period_setting
+.strtab::00001c08	reset_sms_limit
+.strtab::00001c18	strcmp@@GLIBC_2.0
+.strtab::00001c2a	scheduler_enable
+.strtab::00001c3b	mysql_error@@libmysqlclient_14
+.strtab::00001c5a	get_hostname
+.strtab::00001c67	setenv@@GLIBC_2.0
+.strtab::00001c79	exit@@GLIBC_2.0
+.strtab::00001c89	detect_gateway_addr
+.strtab::00001c9d	mysql_fetch_row@@libmysqlclient_14
+.strtab::00001cc0	destroy_timer
+.strtab::00001cce	wait_socket
+.strtab::00001cda	datalist_copy
+.strtab::00001ce8	check_auto_dial
+.strtab::00001cf8	conn2
+.strtab::00001cfe	strto16bit
+.strtab::00001d09	tcp_bind
+.strtab::00001d12	phpport
+.strtab::00001d1a	app_opt_isset
+.strtab::00001d28	__i686.get_pc_thunk.bx
+.strtab::00001d3f	mysql_close@@libmysqlclient_14
+.strtab::00001d5e	main
+.strtab::00001d63	timer_list
+.strtab::00001d6e	_init
+.strtab::00001d74	bottom_callback
+.strtab::00001d84	db_query2
+.strtab::00001d8e	stop_timer
+.strtab::00001d99	stop_itimer

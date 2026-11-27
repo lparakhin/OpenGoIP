@@ -1,0 +1,1112 @@
+<%if $(httpd.requestMethod='POST')>
+
+<%if $(s1_p='on')>
+<%if $(S1_P!='1')>
+<%set S1_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 1, 1>
+<%endif>
+<%else>
+<%if $(S1_P!='0')>
+<%set S1_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 1, 0>
+<%endif>
+<%endif>
+<%if $(s2_p='on')>
+<%if $(S2_P!='1')>
+<%set S2_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 2, 1>
+<%endif>
+<%else>
+<%if $(S2_P!='0')>
+<%set S2_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 2, 0>
+<%endif>
+<%endif>
+<%if $(s3_p='on')>
+<%if $(S3_P!='1')>
+<%set S3_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 3, 1>
+<%endif>
+<%else>
+<%if $(S3_P!='0')>
+<%set S3_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 3, 0>
+<%endif>
+<%endif>
+<%if $(s4_p='on')>
+<%if $(S4_P!='1')>
+<%set S4_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 4, 1>
+<%endif>
+<%else>
+<%if $(S4_P!='0')>
+<%set S4_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 4, 0>
+<%endif>
+<%endif>
+<%if $(s5_p='on')>
+<%if $(S5_P!='1')>
+<%set S5_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 5, 1>
+<%endif>
+<%else>
+<%if $(S5_P!='0')>
+<%set S5_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 5, 0>
+<%endif>
+<%endif>
+<%if $(s6_p='on')>
+<%if $(S6_P!='1')>
+<%set S6_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 6, 1>
+<%endif>
+<%else>
+<%if $(S6_P!='0')>
+<%set S6_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 6, 0>
+<%endif>
+<%endif>
+<%if $(s7_p='on')>
+<%if $(S7_P!='1')>
+<%set S7_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 7, 1>
+<%endif>
+<%else>
+<%if $(S7_P!='0')>
+<%set S7_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 7, 0>
+<%endif>
+<%endif>
+<%if $(s8_p='on')>
+<%if $(S8_P!='1')>
+<%set S8_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 8, 1>
+<%endif>
+<%else>
+<%if $(S8_P!='0')>
+<%set S8_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 8, 0>
+<%endif>
+<%endif>
+<%if $(s9_p='on')>
+<%if $(S9_P!='1')>
+<%set S9_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 9, 1>
+<%endif>
+<%else>
+<%if $(S9_P!='0')>
+<%set S9_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 9, 0>
+<%endif>
+<%endif>
+<%if $(s10_p='on')>
+<%if $(S10_P!='1')>
+<%set S10_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 10, 1>
+<%endif>
+<%else>
+<%if $(S10_P!='0')>
+<%set S10_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 10, 0>
+<%endif>
+<%endif>
+<%if $(s11_p='on')>
+<%if $(S11_P!='1')>
+<%set S11_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 11, 1>
+<%endif>
+<%else>
+<%if $(S11_P!='0')>
+<%set S11_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 11, 0>
+<%endif>
+<%endif>
+<%if $(s12_p='on')>
+<%if $(S12_P!='1')>
+<%set S12_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 12, 1>
+<%endif>
+<%else>
+<%if $(S12_P!='0')>
+<%set S12_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 12, 0>
+<%endif>
+<%endif>
+<%if $(s13_p='on')>
+<%if $(S13_P!='1')>
+<%set S13_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 13, 1>
+<%endif>
+<%else>
+<%if $(S13_P!='0')>
+<%set S13_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 13, 0>
+<%endif>
+<%endif>
+<%if $(s14_p='on')>
+<%if $(S14_P!='1')>
+<%set S14_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 14, 1>
+<%endif>
+<%else>
+<%if $(S14_P!='0')>
+<%set S14_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 14, 0>
+<%endif>
+<%endif>
+<%if $(s15_p='on')>
+<%if $(S15_P!='1')>
+<%set S15_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 15, 1>
+<%endif>
+<%else>
+<%if $(S15_P!='0')>
+<%set S15_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 15, 0>
+<%endif>
+<%endif>
+<%if $(s16_p='on')>
+<%if $(S16_P!='1')>
+<%set S16_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 16, 1>
+<%endif>
+<%else>
+<%if $(S16_P!='0')>
+<%set S16_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 16, 0>
+<%endif>
+<%endif>
+<%if $(s17_p='on')>
+<%if $(S17_P!='1')>
+<%set S17_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 17, 1>
+<%endif>
+<%else>
+<%if $(S17_P!='0')>
+<%set S17_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 17, 0>
+<%endif>
+<%endif>
+<%if $(s18_p='on')>
+<%if $(S18_P!='1')>
+<%set S18_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 18, 1>
+<%endif>
+<%else>
+<%if $(S18_P!='0')>
+<%set S18_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 18, 0>
+<%endif>
+<%endif>
+<%if $(s19_p='on')>
+<%if $(S19_P!='1')>
+<%set S19_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 19, 1>
+<%endif>
+<%else>
+<%if $(S19_P!='0')>
+<%set S19_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 19, 0>
+<%endif>
+<%endif>
+<%if $(s20_p='on')>
+<%if $(S20_P!='1')>
+<%set S20_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 20, 1>
+<%endif>
+<%else>
+<%if $(S20_P!='0')>
+<%set S20_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 20, 0>
+<%endif>
+<%endif>
+<%if $(s21_p='on')>
+<%if $(S21_P!='1')>
+<%set S21_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 21, 1>
+<%endif>
+<%else>
+<%if $(S21_P!='0')>
+<%set S21_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 21, 0>
+<%endif>
+<%endif>
+<%if $(s22_p='on')>
+<%if $(S22_P!='1')>
+<%set S22_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 22, 1>
+<%endif>
+<%else>
+<%if $(S22_P!='0')>
+<%set S22_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 22, 0>
+<%endif>
+<%endif>
+<%if $(s23_p='on')>
+<%if $(S23_P!='1')>
+<%set S23_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 23, 1>
+<%endif>
+<%else>
+<%if $(S23_P!='0')>
+<%set S23_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 23, 0>
+<%endif>
+<%endif>
+<%if $(s24_p='on')>
+<%if $(S24_P!='1')>
+<%set S24_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 24, 1>
+<%endif>
+<%else>
+<%if $(S24_P!='0')>
+<%set S24_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 24, 0>
+<%endif>
+<%endif>
+<%if $(s25_p='on')>
+<%if $(S25_P!='1')>
+<%set S25_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 25, 1>
+<%endif>
+<%else>
+<%if $(S25_P!='0')>
+<%set S25_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 25, 0>
+<%endif>
+<%endif>
+<%if $(s26_p='on')>
+<%if $(S26_P!='1')>
+<%set S26_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 26, 1>
+<%endif>
+<%else>
+<%if $(S26_P!='0')>
+<%set S26_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 26, 0>
+<%endif>
+<%endif>
+<%if $(s27_p='on')>
+<%if $(S27_P!='1')>
+<%set S27_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 27, 1>
+<%endif>
+<%else>
+<%if $(S27_P!='0')>
+<%set S27_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 27, 0>
+<%endif>
+<%endif>
+<%if $(s28_p='on')>
+<%if $(S28_P!='1')>
+<%set S28_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 28, 1>
+<%endif>
+<%else>
+<%if $(S28_P!='0')>
+<%set S28_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 28, 0>
+<%endif>
+<%endif>
+<%if $(s29_p='on')>
+<%if $(S29_P!='1')>
+<%set S29_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 29, 1>
+<%endif>
+<%else>
+<%if $(S29_P!='0')>
+<%set S29_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 29, 0>
+<%endif>
+<%endif>
+<%if $(s30_p='on')>
+<%if $(S30_P!='1')>
+<%set S30_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 30, 1>
+<%endif>
+<%else>
+<%if $(S30_P!='0')>
+<%set S30_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 30, 0>
+<%endif>
+<%endif>
+<%if $(s31_p='on')>
+<%if $(S31_P!='1')>
+<%set S31_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 31, 1>
+<%endif>
+<%else>
+<%if $(S31_P!='0')>
+<%set S31_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 31, 0>
+<%endif>
+<%endif>
+<%if $(s32_p='on')>
+<%if $(S32_P!='1')>
+<%set S32_P:='1'>
+<%call system.exec: /httpd_bin/SIMCTL, 32, 1>
+<%endif>
+<%else>
+<%if $(S32_P!='0')>
+<%set S32_P:='0'>
+<%call system.exec: /httpd_bin/SIMCTL, 32, 0>
+<%endif>
+<%endif>
+<%endif>
+
+
+<style>
+    .checkTable {
+        background-color:#999999;
+    }
+
+    .checkTable tr td {
+        text-align:center;
+        background-color:#ffffff;
+        font-weight:bold;
+        font-size:12px;
+        width:70px;
+    }
+
+    .checkTable tr td label{
+        display:block;
+        padding:6px 3px;
+        background-color:#F8F8F8;
+        color:#003366;
+    }
+    .checkTable tr td label:hover{
+        cursor:pointer;
+    }
+    .checkClass {
+        position: absolute;
+        z-index: -1;
+        margin-top:-15px;
+        margin-left:-7px;
+    }
+
+
+    .checkline label {
+        color:#6699CC;
+        background-color:#ffffff;
+        display:block;
+        height: 87.6px;
+    }
+
+    .checkline {
+        background-color:#00CCFF;
+        width:10px;
+        color:#990000;
+    }
+
+
+    .checkline label:hover {
+        color:#0066CC;
+    }
+
+    .checkcolumn label:hover {
+        color:#0066CC;
+    }
+
+    .checkall label {
+        color:#0066CC;
+        background-color:#ffffff;
+    }
+
+    .checkall label:hover {
+        color:#003366;
+    }
+
+    .choose {
+        padding:5px;
+        margin:2px auto;
+        text-align:center;
+        width:20%;
+    }
+    .choose ul {
+        list-style:none
+    }
+
+    .choose ul li {
+        border:1px #999999 solid;
+        padding:5px;
+        background-color:#FFFFFF;
+        width:50px;
+    }
+
+    .choose ul li label {
+        display:block;
+    }
+
+    .choose ul li label:hover {
+        cursor:pointer;
+    }
+
+    #radioOpen {
+        position:absolute;
+        z-index:-5;
+        margin-left:-10px;
+        margin-top:-10px;
+    }
+
+    #radioClose {
+        position:absolute;
+        z-index:-1;
+        margin-left:-15px;
+        margin-top:-10px;
+    }
+
+</style>
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+<script lang="javascript">
+
+function getElementText(elem)
+{
+	var str="";
+	if(elem.childNodes.length > 0){
+		if(elem.childNodes.length > 1){
+			str=elem.childNodes[1].nodeValue
+		}
+		else {
+			str=elem.firstChild.nodeValue
+		}
+	}
+	str.replace(/&lt;/,"<");
+	str.replace(/&amp;/,"&");
+	return str
+}
+
+function getElementText2(myajax, elemName)
+{
+	var str="";
+	elem=myajax.responseXML.getElementsByTagName(elemName);
+	if(!elem.length) return str;
+	if(elem[0].childNodes.length > 0){
+		if(elem[0].childNodes.length > 1){
+			str=elem[0].childNodes[1].nodeValue
+		}
+		else {
+			str=elem[0].firstChild.nodeValue
+		}
+	}
+	str.replace(/&lt;/,"<");
+	str.replace(/&amp;/,"&");
+	return str
+}
+function gen_status1(myajax, str, line)
+{
+    var syscfg;
+    var pagecfg;
+
+    pagecfg=document.getElementById(str+line);
+    var pagePra = pagecfg.parentNode;
+    if(pagecfg ){
+        syscfg=myajax.responseXML.getElementsByTagName(str+line);
+        if (getElementText(syscfg[0]) == 1) {
+            pagecfg.checked = true;
+            pagePra.style.background = "#ffffff";
+            pagePra.firstChild.style.background = "#F8F8F8";
+            pagePra.firstChild.title="Click to power off this slot";
+
+        } else {
+            pagecfg.checked = false;
+            pagePra.style.background = "#ffffff";
+            pagePra.firstChild.style.background = "#FF0000";
+            pagePra.firstChild.title="Click to power on this slot";
+        }
+    }
+
+}
+
+
+function gen_status2(myajax, str, line, nbsp_flag)
+{
+    var syscfg;
+    var pagecfg;
+    if(line==0) pagecfg=document.getElementById(str);
+    else pagecfg=document.getElementById("l"+line+str);
+    if(pagecfg){
+        if(line==0) syscfg=myajax.responseXML.getElementsByTagName(str);
+        else syscfg=myajax.responseXML.getElementsByTagName("l"+line+str);
+        if(syscfg.length && nbsp_flag) pagecfg.innerHTML="&nbsp;"+getElementText(syscfg[0]);
+        else if(syscfg.length && !nbsp_flag) pagecfg.innerHTML=getElementText(syscfg[0]);
+        else pagecfg.innerHTML="&nbsp;";
+    }
+}
+function gen_status(myajax, line)
+{
+	var str, tmp;
+	pagecfg=document.getElementById("l"+line+"_b");
+	if(pagecfg){
+		str="S:"+getElementText2(myajax, "s"+line+"_status");
+		str+="<br>B:"+getElementText2(myajax, "l"+line+"_b");
+		str+=" G:"+getElementText2(myajax, "s"+line+"_gsm");
+		str+="<br>T:"+getElementText2(myajax, "s"+line+"_ctime");
+		str+=" C:"+getElementText2(myajax, "s"+line+"_ccount");
+		pagecfg.innerHTML=str;
+		str="SIM "+line;
+		str+="\nStatus:"+getElementText2(myajax, "s"+line+"_status");
+		str+="\nBind Line:"+getElementText2(myajax, "l"+line+"_b");
+		str+="\nBind Time Remain:"+getElementText2(myajax, "s"+line+"_bind_rt");
+		str+="\nGSM Register:"+getElementText2(myajax, "s"+line+"_gsm");
+		str+="\nCall Time:"+getElementText2(myajax, "s"+line+"_ctime");
+		//if(getElementText2(myajax, "ctime_l"))
+		//str+="/"+getElementText2(myajax, "ctime_l");
+		str+="\nCall Count:"+getElementText2(myajax, "s"+line+"_ccount");
+		//if(getElementText2(myajax, "ccount_l"))
+		//str+="/"+getElementText2(myajax, "s"+line+"_ccount_l");
+
+		str+="\nACD:"+getElementText2(myajax, "s"+line+"_acd")+"(S)";
+		//if(getElementText2(myajax, "acd_low_l"))
+		//str+="/"+getElementText2(myajax, "acd_low_l")+"(S)";
+		str+="\nASR:"+getElementText2(myajax, "s"+line+"_asr")+"%";
+		//if(getElementText2(myajax, "asr_low_l"))
+		//str+="/"+getElementText2(myajax, "asr_low_l")+"%";
+		str+="\nConsecutive Unconnected Call:"+getElementText2(myajax, "s"+line+"_noanswer_con");
+		//if(getElementText2(myajax, "noanswer_con_l"))
+		//str+="/"+getElementText2(myajax, "noanswer_con_l");
+		str+="\nConsecutive No-Ringback Call:"+getElementText2(myajax, "s"+line+"_noring_con");
+		//if(getElementText2(myajax, "noring_con_l"))
+		//str+="/"+getElementText2(myajax, "noring_con_l");
+		str+="\nConsecutive NO-Answer Call:"+getElementText2(myajax, "s"+line+"_noconnect_con");
+		//if(getElementText2(myajax, "noconnect_con_l"))
+		//str+="/"+getElementText2(myajax, "noconnect_con_l");
+		str+="\nConsecutive Short Call:"+getElementText2(myajax, "s"+line+"_shortcall_con");
+		//if(getElementText2(myajax, "short_con_l"))
+		//str+="/"+getElementText2(myajax, "short_con_l");
+        str+="\nBalance:"+getElementText2(myajax, "s"+line+"_bal");
+        //if(getElementText2(myajax, "bal_low_l"))
+        //str+="/"+getElementText2(myajax, "bal_low_l");
+        str+="\nBalance Time:"+getElementText2(myajax, "s"+line+"_bal_t");
+		str+="\nSIM Number:"+getElementText2(myajax, "s"+line+"_num");
+		str+="\nIMEI:"+getElementText2(myajax, "s"+line+"_imei");
+		str+="\nICCID:"+getElementText2(myajax, "s"+line+"_iccid");
+		str+="\nIMSI:"+getElementText2(myajax, "s"+line+"_imsi");
+		
+		pagecfg.title=str;
+	}
+}
+
+function gen_title(myajax, line)
+{
+	var str="SIM "+line, title_str="", tmp;
+	pagecfg=document.getElementById("l"+line+"_ol");
+	if(pagecfg){
+		tmp=getElementText2(myajax, "s"+line+"_p");
+		if(tmp==0) {
+			str='<font color="#FF0000">SIM '+line+' D</font>';
+			title_str="SIM "+line+" POWER DOWN";
+		}
+		else{
+			tmp=getElementText2(myajax, "l"+line+"_ol");
+			if(tmp!='1') {
+				str='<font color="#999999">SIM '+line+'</font>';
+				title_str="SIM "+line+" NOTINSERTED";
+			}
+			else {
+				tmp=getElementText2(myajax, "s"+line+"_status");
+				if(tmp=="DISABLE")  {
+					str='<font color="#FF0000">SIM '+line+'</font>';
+					title_str="SIM "+line+"\nDisable:"+getElementText2(myajax, "s"+line+"_disable_msg");
+					title_str+="\nTime:"+getElementText2(myajax, "s"+line+"_disable_t");
+				}
+				else if(tmp=="WARNING")  {
+					str='<font color="#FF8000">SIM '+line+'</font>';
+					title_str="SIM "+line+"\nWarning:"+getElementText2(myajax, "s"+line+"_warning_msg");
+					title_str+="\nTime:"+getElementText2(myajax, "s"+line+"_warning_t");
+				
+				}
+				else if(tmp=="RUNNING")  {
+					str='<font color="#5bff64">SIM '+line+'</font>';
+					title_str+="SIM "+line+"\nBind Time:"+getElementText2(myajax, "s"+line+"_bind_t");
+					title_str+="\nBind Time Remain:"+getElementText2(myajax, "s"+line+"_bind_rt");
+				}else if(tmp=="SLEEP"){
+					title_str+="SIM "+line+"\nSleep MSG:"+getElementText2(myajax, "s"+line+"_sleep_msg");
+					title_str+="\nSleep Time:"+getElementText2(myajax, "s"+line+"_sleep_t");
+				}else{
+				    str='<font color="blue">SIM '+line+'</font>';
+				    title_str+="SIM "+line+"\nSim Detected";
+                }
+			}
+		}
+		pagecfg.innerHTML=str;
+		pagecfg.title=title_str;
+	}
+}
+
+</script>
+
+
+
+<table height="100%" cellSpacing="0" cellPadding="0" width="100%" height="100%" border="0">
+<tr>  
+<td width="828" vAlign="top" bgColor="#ffffff">
+<form id="lmb_form" method="post" action="smb_status.html">
+<div style="padding:5px">
+
+<table border="0" cellpadding="0" cellspacing="0" width="1200">
+
+        <tr>
+         <td colspan="2" class="title2" height="20" >Running Status</td>
+        </tr>
+        <%if $(SMB_MODE='cli')>
+        <tr>
+            <td height="10" class="title1" id="remote_sim_enable">As Client</td>
+        </tr>
+        <%elif $(SMB_MODE='sche_local')>
+        <tr>
+            <td height="10" class="title1" id="remote_sim_enable">Local SIM Data Relay</td>
+        </tr>
+        <%else>
+        <tr>
+            <td height="10" class="title1" id="remote_sim_enable">As Server<br>1.  To install / remove a SIM cards, power off the slots desired first.  Red color means that the power to the slot is off. <br>
+                2.  After a SIM card is installed, make sure the power to the slow is turned back on.  When the red color is turn off, the power to the slot is on.
+            </td>
+        </tr>
+        <%endif>
+        <tr>
+         <td colspan="2">
+
+         <div id="m_status" class="visable">
+          <table class="checkTable" border="1" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr align="center" style="background-color:#F8F8F8">
+            <%if $(S1_P='0')>
+            <td title="off"><label id="l1_ol" style="background-color:#FF0000" for="check1">$(S1_OL='1'?'SIM 1':'<font color="#999999">SIM 1</font>')</label><input class="checkClass" id="check1" name="s1_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l1_ol" for="check1">$(S1_OL='1'?'SIM 1':'<font color="#999999">SIM 1</font>')</label><input class="checkClass" id="check1" name="s1_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S2_P='0')>
+            <td title="off"><label id="l2_ol" style="background-color:#FF0000" for="check2">$(S2_OL='1'?'SIM 2':'<font color="#999999">SIM 2</font>')</label><input class="checkClass" id="check2" name="s2_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l2_ol" for="check2">$(S2_OL='1'?'SIM 2':'<font color="#999999">SIM 2</font>')</label><input class="checkClass" id="check2" name="s2_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S3_P='0')>
+            <td title="off"><label id="l3_ol" style="background-color:#FF0000" for="check3">$(S3_OL='1'?'SIM 3':'<font color="#999999">SIM 3</font>')</label><input class="checkClass" id="check3" name="s3_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l3_ol" for="check3">$(S3_OL='1'?'SIM 3':'<font color="#999999">SIM 3</font>')</label><input class="checkClass" id="check3" name="s3_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S4_P='0')>
+            <td title="off"><label id="l4_ol" style="background-color:#FF0000" for="check4">$(S4_OL='1'?'SIM 4':'<font color="#999999">SIM 4</font>')</label><input class="checkClass" id="check4" name="s4_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l4_ol" for="check4">$(S4_OL='1'?'SIM 4':'<font color="#999999">SIM 4</font>')</label><input class="checkClass" id="check4" name="s4_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <!--<td rowspan="2" style="width:20px; background-color:#F8F8F8" class="checkline"><label title="Power off this row" for="checkline1"></label><input class="checkClass" id="checkline1" name="sline1_p" type="checkbox" onclick="changeLine(this,1)" checked="checked" /></td>-->
+
+            <%if $(S5_P='0')>
+            <td title="off"><label id="l5_ol" style="background-color:#FF0000" for="check5">$(S5_OL='1'?'SIM 5':'<font color="#999999">SIM 5</font>')</label><input class="checkClass" id="check5" name="s5_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l5_ol" for="check5">$(S5_OL='1'?'SIM 5':'<font color="#999999">SIM 5</font>')</label><input class="checkClass" id="check5" name="s5_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S6_P='0')>
+            <td title="off"><label id="l6_ol" style="background-color:#FF0000" for="check6">$(S6_OL='1'?'SIM 6':'<font color="#999999">SIM 6</font>')</label><input class="checkClass" id="check6" name="s6_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l6_ol" for="check6">$(S6_OL='1'?'SIM 6':'<font color="#999999">SIM 6</font>')</label><input class="checkClass" id="check6" name="s6_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S7_P='0')>
+            <td title="off"><label id="l7_ol" style="background-color:#FF0000" for="check7">$(S7_OL='1'?'SIM 7':'<font color="#999999">SIM 7</font>')</label><input class="checkClass" id="check7" name="s7_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l7_ol" for="check7">$(S7_OL='1'?'SIM 7':'<font color="#999999">SIM 7</font>')</label><input class="checkClass" id="check7" name="s7_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S8_P='0')>
+            <td title="off"><label id="l8_ol" style="background-color:#FF0000" for="check8">$(S8_OL='1'?'SIM 8':'<font color="#999999">SIM 8</font>')</label><input class="checkClass" id="check8" name="s8_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l8_ol" for="check8">$(S8_OL='1'?'SIM 8':'<font color="#999999">SIM 8</font>')</label><input class="checkClass" id="check8" name="s8_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <td rowspan="2" style="width:20px; background-color:#F8F8F8" class="checkline"><label title="Power off this row" for="checkline1"></label><input class="checkClass" id="checkline1" name="sline1_p" type="checkbox" onclick="changeLine(this,1)" checked="checked" /></td>
+		</tr>
+		
+		<tr align="center">
+                <td height="20" class="text" id="l1_b">S:<br>B: G:<br>T: C:</td>
+                <td height="20" class="text" id="l2_b">S:<br>B: G:<br>T: C:</td>
+                <td height="20" class="text" id="l3_b">S:<br>B: G:<br>T: C:</td>
+                <td height="20" class="text" id="l4_b">S:<br>B: G:<br>T: C:</td>
+                <td height="20" class="text" id="l5_b">S:<br>B: G:<br>T: C:</td>
+                <td height="20" class="text" id="l6_b">S:<br>B: G:<br>T: C:</td>
+                <td height="20" class="text" id="l7_b">S:<br>B: G:<br>T: C:</td>
+                <td height="20" class="text" id="l8_b">S:<br>B: G:<br>T: C:</td>
+		</tr>
+		<tr><td colspan="16" style="height:5px"></td></tr>
+		
+		<tr align="center" style="background-color:#F8F8F8">
+            <%if $(S9_P='0')>
+            <td title="off"><label id="l9_ol" style="background-color:#FF0000" for="check9">$(S9_OL='1'?'SIM 9':'<font color="#999999">SIM 9</font>')</label><input class="checkClass" id="check9" name="s9_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l9_ol" for="check9">$(S9_OL='1'?'SIM 9':'<font color="#999999">SIM 9</font>')</label><input class="checkClass" id="check9" name="s9_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S10_P='0')>
+            <td title="off"><label id="l10_ol" style="background-color:#FF0000" for="check10">$(S10_OL='1'?'SIM 10':'<font color="#999999">SIM 10</font>')</label><input class="checkClass" id="check10" name="s10_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l10_ol" for="check10">$(S10_OL='1'?'SIM 10':'<font color="#999999">SIM 10</font>')</label><input class="checkClass" id="check10" name="s10_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S11_P='0')>
+            <td title="off"><label id="l11_ol" style="background-color:#FF0000" for="check11">$(S11_OL='1'?'SIM 11':'<font color="#999999">SIM 11</font>')</label><input class="checkClass" id="check11" name="s11_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l11_ol" for="check11">$(S11_OL='1'?'SIM 11':'<font color="#999999">SIM 11</font>')</label><input class="checkClass" id="check11" name="s11_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S12_P='0')>
+            <td title="off"><label id="l12_ol" style="background-color:#FF0000" for="check12">$(S12_OL='1'?'SIM 12':'<font color="#999999">SIM 12</font>')</label><input class="checkClass" id="check12" name="s12_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l12_ol" for="check12">$(S12_OL='1'?'SIM 12':'<font color="#999999">SIM 12</font>')</label><input class="checkClass" id="check12" name="s12_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <!--<td rowspan="2" style="width:20px; background-color:#F8F8F8" class="checkline"><label title="Power off this row" for="checkline3"></label><input class="checkClass" id="checkline3" name="sline3_p" type="checkbox" onclick="changeLine(this,9)" checked="checked" /></td>-->
+
+            <%if $(S13_P='0')>
+            <td title="off"><label id="l13_ol" style="background-color:#FF0000" for="check13">$(S13_OL='1'?'SIM 13':'<font color="#999999">SIM 13</font>')</label><input class="checkClass" id="check13" name="s13_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l13_ol" for="check13">$(S13_OL='1'?'SIM 13':'<font color="#999999">SIM 13</font>')</label><input class="checkClass" id="check13" name="s13_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S14_P='0')>
+            <td title="off"><label id="l14_ol" style="background-color:#FF0000" for="check14">$(S14_OL='1'?'SIM 14':'<font color="#999999">SIM 14</font>')</label><input class="checkClass" id="check14" name="s14_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l14_ol" for="check14">$(S14_OL='1'?'SIM 14':'<font color="#999999">SIM 14</font>')</label><input class="checkClass" id="check14" name="s14_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S15_P='0')>
+            <td title="off"><label id="l15_ol" style="background-color:#FF0000" for="check15">$(S15_OL='1'?'SIM 15':'<font color="#999999">SIM 15</font>')</label><input class="checkClass" id="check15" name="s15_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l15_ol" for="check15">$(S15_OL='1'?'SIM 15':'<font color="#999999">SIM 15</font>')</label><input class="checkClass" id="check15" name="s15_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S16_P='0')>
+            <td title="off"><label id="l16_ol" style="background-color:#FF0000" for="check16">$(S16_OL='1'?'SIM 16':'<font color="#999999">SIM 16</font>')</label><input class="checkClass" id="check16" name="s16_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l16_ol" for="check16">$(S16_OL='1'?'SIM 16':'<font color="#999999">SIM 16</font>')</label><input class="checkClass" id="check16" name="s16_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+            <td rowspan="2" style="width:20px" class="checkline"><label title="Power off this row" for="checkline2"></label><input class="checkClass" id="checkline2" name="sline2_p" type="checkbox" onclick="changeLine(this,9)" checked="checked" /></td>
+
+		</tr>
+		
+		<tr align="center">
+              <td height="20" class="text" id="l9_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l10_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l11_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l12_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l13_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l14_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l15_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l16_b">S:<br>B: G:<br>T: C:</td>
+
+
+		</tr>
+		<tr><td colspan="16" style="height:5px"></td></tr>
+
+		
+		<tr align="center" style="background-color:#F8F8F8">
+            <%if $(S17_P='0')>
+            <td title="off"><label id="l17_ol" style="background-color:#FF0000" for="check17">$(S17_OL='1'?'SIM 17':'<font color="#999999">SIM 17</font>')</label><input class="checkClass" id="check17" name="s17_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l17_ol" for="check17">$(S17_OL='1'?'SIM 17':'<font color="#999999">SIM 17</font>')</label><input class="checkClass" id="check17" name="s17_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S18_P='0')>
+            <td title="off"><label id="l18_ol" style="background-color:#FF0000" for="check18">$(S18_OL='1'?'SIM 18':'<font color="#999999">SIM 18</font>')</label><input class="checkClass" id="check18" name="s18_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l18_ol" for="check18">$(S18_OL='1'?'SIM 18':'<font color="#999999">SIM 18</font>')</label><input class="checkClass" id="check18" name="s18_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S19_P='0')>
+            <td title="off"><label id="l19_ol" style="background-color:#FF0000" for="check19">$(S19_OL='1'?'SIM 19':'<font color="#999999">SIM 19</font>')</label><input class="checkClass" id="check19" name="s19_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l19_ol" for="check19">$(S19_OL='1'?'SIM 19':'<font color="#999999">SIM 19</font>')</label><input class="checkClass" id="check19" name="s19_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S20_P='0')>
+            <td title="off"><label id="l20_ol" style="background-color:#FF0000" for="check20">$(S20_OL='1'?'SIM 20':'<font color="#999999">SIM 20</font>')</label><input class="checkClass" id="check20" name="s20_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l20_ol" for="check20">$(S20_OL='1'?'SIM 20':'<font color="#999999">SIM 20</font>')</label><input class="checkClass" id="check20" name="s20_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <!--<td rowspan="2" style="width:20px; background-color:#F8F8F8" class="checkline"><label title="Power off this row" for="checkline5"></label><input class="checkClass" id="checkline5" name="sline5_p" type="checkbox" onclick="changeLine(this,17)" checked="checked" /></td>-->
+
+            <%if $(S21_P='0')>
+            <td title="off"><label id="l21_ol" style="background-color:#FF0000" for="check21">$(S21_OL='1'?'SIM 21':'<font color="#999999">SIM 21</font>')</label><input class="checkClass" id="check21" name="s21_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l21_ol" for="check21">$(S21_OL='1'?'SIM 21':'<font color="#999999">SIM 21</font>')</label><input class="checkClass" id="check21" name="s21_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S22_P='0')>
+            <td title="off"><label id="l22_ol" style="background-color:#FF0000" for="check22">$(S22_OL='1'?'SIM 22':'<font color="#999999">SIM 22</font>')</label><input class="checkClass" id="check22" name="s22_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l22_ol" for="check22">$(S22_OL='1'?'SIM 22':'<font color="#999999">SIM 22</font>')</label><input class="checkClass" id="check22" name="s22_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S23_P='0')>
+            <td title="off"><label id="l23_ol" style="background-color:#FF0000" for="check23">$(S23_OL='1'?'SIM 23':'<font color="#999999">SIM 23</font>')</label><input class="checkClass" id="check23" name="s23_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l23_ol" for="check23">$(S23_OL='1'?'SIM 23':'<font color="#999999">SIM 23</font>')</label><input class="checkClass" id="check23" name="s23_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S24_P='0')>
+            <td title="off"><label id="l24_ol" style="background-color:#FF0000" for="check24">$(S24_OL='1'?'SIM 24':'<font color="#999999">SIM 24</font>')</label><input class="checkClass" id="check24" name="s24_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l24_ol" for="check24">$(S24_OL='1'?'SIM 24':'<font color="#999999">SIM 24</font>')</label><input class="checkClass" id="check24" name="s24_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <td rowspan="2" style="width:20px" class="checkline"><label title="Power off this row" for="checkline3"></label><input class="checkClass" id="checkline3" name="sline3_p" type="checkbox" onclick="changeLine(this,17)" checked="checked" /></td>
+
+        </tr>
+		
+		<tr align="center">
+              <td height="20" class="text" id="l17_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l18_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l19_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l20_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l21_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l22_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l23_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l24_b">S:<br>B: G:<br>T: C:</td>
+		</tr>
+		<tr><td colspan="16" style="height:5px"></td></tr>
+		
+		<tr align="center" style="background-color:#F8F8F8">
+            <%if $(S25_P='0')>
+            <td title="off"><label id="l25_ol" style="background-color:#FF0000" for="check25">$(S25_OL='1'?'SIM 25':'<font color="#999999">SIM 25</font>')</label><input class="checkClass" id="check25" name="s25_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l25_ol" for="check25">$(S25_OL='1'?'SIM 25':'<font color="#999999">SIM 25</font>')</label><input class="checkClass" id="check25" name="s25_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S26_P='0')>
+            <td title="off"><label id="l26_ol" style="background-color:#FF0000" for="check26">$(S26_OL='1'?'SIM 26':'<font color="#999999">SIM 26</font>')</label><input class="checkClass" id="check26" name="s26_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l26_ol" for="check26">$(S26_OL='1'?'SIM 26':'<font color="#999999">SIM 26</font>')</label><input class="checkClass" id="check26" name="s26_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S27_P='0')>
+            <td title="off"><label id="l27_ol" style="background-color:#FF0000" for="check27">$(S27_OL='1'?'SIM 27':'<font color="#999999">SIM 27</font>')</label><input class="checkClass" id="check27" name="s27_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l27_ol" for="check27">$(S27_OL='1'?'SIM 27':'<font color="#999999">SIM 27</font>')</label><input class="checkClass" id="check27" name="s27_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S28_P='0')>
+            <td title="off"><label id="l28_ol" style="background-color:#FF0000" for="check28">$(S28_OL='1'?'SIM 28':'<font color="#999999">SIM 28</font>')</label><input class="checkClass" id="check28" name="s28_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l28_ol" for="check28">$(S28_OL='1'?'SIM 28':'<font color="#999999">SIM 28</font>')</label><input class="checkClass" id="check28" name="s28_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <!--<td rowspan="2" style="width:20px; background-color:#F8F8F8" class="checkline"><label title="Power off this row" for="checkline7"></label><input class="checkClass" id="checkline7" name="sline7_p" type="checkbox" onclick="changeLine(this,25)" checked="checked" /></td>-->
+
+
+            <%if $(S29_P='0')>
+            <td title="off"><label id="l29_ol" style="background-color:#FF0000" for="check29">$(S29_OL='1'?'SIM 29':'<font color="#999999">SIM 29</font>')</label><input class="checkClass" id="check29" name="s29_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l29_ol" for="check29">$(S29_OL='1'?'SIM 29':'<font color="#999999">SIM 29</font>')</label><input class="checkClass" id="check29" name="s29_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S30_P='0')>
+            <td title="off"><label id="l30_ol" style="background-color:#FF0000" for="check30">$(S30_OL='1'?'SIM 30':'<font color="#999999">SIM 30</font>')</label><input class="checkClass" id="check30" name="s30_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l30_ol" for="check30">$(S30_OL='1'?'SIM 30':'<font color="#999999">SIM 30</font>')</label><input class="checkClass" id="check30" name="s30_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S31_P='0')>
+            <td title="off"><label id="l31_ol" style="background-color:#FF0000" for="check31">$(S31_OL='1'?'SIM 31':'<font color="#999999">SIM 31</font>')</label><input class="checkClass" id="check31" name="s31_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l31_ol" for="check31">$(S31_OL='1'?'SIM 31':'<font color="#999999">SIM 31</font>')</label><input class="checkClass" id="check31" name="s31_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <%if $(S32_P='0')>
+            <td title="off"><label id="l32_ol" style="background-color:#FF0000" for="check32">$(S32_OL='1'?'SIM 32':'<font color="#999999">SIM 32</font>')</label><input class="checkClass" id="check32" name="s32_p" type="checkbox" onClick="changeSingle(this)" /></td>
+            <%else>
+            <td><label id="l32_ol" for="check32">$(S32_OL='1'?'SIM 32':'<font color="#999999">SIM 32</font>')</label><input class="checkClass" id="check32" name="s32_p" type="checkbox" onClick="changeSingle(this)" checked="checked" /></td>
+            <%endif>
+
+            <td rowspan="2" style="width:20px; background-color:#F8F8F8" class="checkline"><label title="Power off this row" for="checkline4"></label><input class="checkClass" id="checkline4" name="sline4_p" type="checkbox" onclick="changeLine(this,25)" checked="checked" /></td>
+
+        </tr>
+		
+		<tr align="center">
+              <td height="20" class="text" id="l25_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l26_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l27_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l28_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l29_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l30_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l31_b">S:<br>B: G:<br>T: C:</td>
+              <td height="20" class="text" id="l32_b">S:<br>B: G:<br>T: C:</td>
+		</tr>
+
+			
+	</table>
+     <div style="text-align:left; padding-left:20px; margin-top:20px">
+         <input type="button" value="Check All" id="allButton" onClick="return changeAll()" /><input class="checkClass" style="margin-left:-20px; margin-top:5px" id="checkall" name="checkall" type="checkbox" />
+         <!--<input type="submit" value="submit" id="subButton" />-->
+         <input type="submit" value="submit" id="subButton" />
+         <!--<input type="submit" value="Enable+Reset" id="Reset" name="Reset"/>-->
+     </div>
+     <div>
+         <p>
+             The color of SIM field means:<br>
+             &nbsp&nbsp&nbsp&nbsp<span style="color:grey;">Gray</span>: SIM not detected<br>
+             &nbsp&nbsp&nbsp&nbsp<span style="color: blue;">Blue</span>: SIM Detected<br>
+             &nbsp&nbsp&nbsp&nbsp<span style="color: green;">Green</span>: SIM is working with GoIP channel<br>
+             &nbsp&nbsp&nbsp&nbsp<span style="color: red;">Red</span>: SIM slot Power down<br>
+             &nbsp&nbsp&nbsp&nbsp<span style="color: orange;">Orange</span>: Warning
+         </p>
+     </div>
+	</div>
+	</td>
+	</tr>
+	</table>
+
+</div>	
+</form>
+<%if $(httpd.requestMethod='POST') >
+<%call syscfg.save>
+<%endif>
+</td>
+</tr>
+</table>
+
+
+
+<!--<script lang="javascript">-->
+
+//function set_status_sim(myajax)
+//{
+//	var i;
+//	for(i=1;i<=32;i++){
+//		gen_title(myajax, i);
+//		gen_status(myajax, i);
+//	}
+//}
+
+<!--//</script>-->
+
+
+
+<script lang="javascript">
+
+
+
+
+    function changeSingle(box) {
+        var boxPar = box.parentNode;
+        if (box.checked) {
+            boxPar.style.background = "#ffffff";
+            boxPar.firstChild.style.background = "#F8F8F8";
+            boxPar.firstChild.title="Click to power off this slot";
+        }
+        else {
+            boxPar.style.background = "#ffffff";
+            boxPar.firstChild.style.background = "#FF0000";
+            boxPar.firstChild.title="Click to power on this slot";
+        }
+
+    }
+
+    function changeLine(lineBox,line) {
+        if (lineBox.checked) {
+            for (i=line; i<line+8; i++) {
+                var singleBox = document.getElementById("check"+i);
+                var singlePar = singleBox.parentNode;
+                singleBox.checked = true;
+                singlePar.style.background = "#ffffff";
+                singlePar.firstChild.style.background = "#F8F8F8";
+                singlePar.firstChild.title="Click to power off this slot";
+            }
+            lineBox.parentNode.firstChild.title="Click to power off this row";
+        }
+        else {
+            for (i=line; i<line+8; i++) {
+                var singleBox = document.getElementById("check"+i);
+                var singlePar = singleBox.parentNode;
+                singleBox.checked = false;
+                singlePar.style.background = "#ffffff";
+                singlePar.firstChild.style.background = "#FF0000";
+                singlePar.firstChild.title="Click to power on this slot";
+            }
+            lineBox.parentNode.firstChild.title="Click to power on this row";
+        }
+    }
+
+    function changeAll() {
+        var allBox = document.getElementById("checkall");
+        if (allBox.checked) {
+            allBox.checked = false;
+            for (i=1; i<33; i++) {
+                var singleBox = document.getElementById("check"+i);
+                var singlePar = singleBox.parentNode;
+                singleBox.checked = true;
+                singlePar.style.background = "#ffffff";
+                singlePar.firstChild.style.background = "#F8F8F8";
+                singlePar.firstChild.title="Click to power off this slot";
+            }
+        }
+        else {
+            allBox.checked = true;
+            for (i=1; i<33; i++) {
+                var singleBox = document.getElementById("check"+i);
+                var singlePar = singleBox.parentNode;
+                singleBox.checked = false;
+                singlePar.style.background = "#ffffff";
+                singlePar.firstChild.style.background = "#FF0000";
+                singlePar.firstChild.title="Click to power on this slot";
+            }
+        }
+    }
+
+
+    function set_status_power(myajax)
+    {
+        var i;
+        for(i=1;i<=32;i++){
+            gen_status1(myajax, "check", i);
+            gen_status2(myajax, "_b", i, 0);
+            gen_status2(myajax, "_ol", i, 0);
+            gen_title(myajax, i);
+            gen_status(myajax, i);
+        }
+    }
+
+
+
+    function set_status()
+    {
+        var myajax=ajaxpack.ajaxobj;
+        if (myajax.readyState == 4){ //if request of file completed
+            if (myajax.status==200){
+                set_status_power(myajax)
+            }
+            setTimeout("get_status()",5000);
+        }
+
+    }
+
+
+//    function get_status1()
+//    {
+//        ajaxpack.postAjaxRequest("power_status.xml", "type=$(type)", set_status1, "text/xml")
+//    }
+//
+//    get_status1();
+//    function set_status()
+//    {
+//        var myajax=ajaxpack.ajaxobj;
+//        if (myajax.readyState == 4){ //if request of file completed
+//            if (myajax.status==200){
+//                set_status_sim(myajax)
+//            }
+//            setTimeout('get_status()', 5000)
+//        }
+//    }
+    function get_status()
+    {
+        ajaxpack.postAjaxRequest("sim_status.xml", "type=$(type)", set_status, "text/xml")
+    }
+    get_status();
+
+
+</script>

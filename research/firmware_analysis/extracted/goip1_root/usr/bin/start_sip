@@ -1,0 +1,189 @@
+#!/bin/sh
+
+if [ "${VENID}" = pak ]
+then
+ setsyscfg SIP_AUTH_ID="doodle-${SN}"
+ setsyscfg SIP_PHONE_NUMBER="doodle-${SN}"
+fi
+
+setsyscfg ENDPOINT_TYPE=SIP
+
+#if [ "${VPN_ENABLE}" = "1" ]
+
+if [ "${SIP_RANDOM_LC_PORT}" = "1"  -o "${PPTP_ENABLE}" = "1" ]
+then
+        sleep 2
+        if ifconfig pptp0; then
+        setsyscfg VPN_STATUS=Connected
+        else
+        setsyscfg VPN_STATUS=Disconnect
+        fi
+        if [ "${SIP_CONFIG_MODE}" != "TRUNK_GW_MODE" ]
+        then
+
+                [  "${CLI_PORT}" = "" ] && CLI_PORT=5060
+                if [ "${CLI_PORT}" -le 6060 ]
+                then
+                        CLI_PORT=`expr ${CLI_PORT} + 1`
+                else
+                        CLI_PORT=5060
+                fi
+                setsyscfg CLI_PORT=${CLI_PORT}
+        fi
+fi
+
+[ "${DDNS_ENABLE}" = "1" ] && sleep 5
+
+if [ "${SIP_CRYPT}" = "ET263" ]
+then
+	setsyscfg SIP_REG_MODE="1"
+	setsyscfg SIP_EXP_MODE="1"
+	setsyscfg SIP_LINK_TEST="1"
+else
+	setsyscfg SIP_REG_MODE="0"
+	setsyscfg SIP_EXP_MODE=""
+	setsyscfg SIP_LINK_TEST="0"
+fi
+
+sip_crypt=""
+if [ "${SIP_CRYPT}" != "NONE" ]
+then
+	[ "${SIP_CRYPT}" = "RC4" -a -n "${SIP_RC4_KEY}" ] && sip_crypt="--rc4-crypt --rc4-key ${SIP_RC4_KEY}"
+	[ "${SIP_CRYPT}" = "FAST" ] && sip_crypt="--fast-crypt"
+	[ "${SIP_CRYPT}" = "VOS" ] && sip_crypt="--vos-crypt"
+	[ "${SIP_CRYPT}" = "AVS" ] && sip_crypt="--avs-crypt"
+	[ "${SIP_CRYPT}" = "N2C" ] && sip_crypt="--n2c-crypt"
+	[ "${SIP_CRYPT}" = "ECM" ] && sip_crypt="--ecm-crypt"
+	[ "${SIP_CRYPT}" = "ET263" -a -n "${SIP_ET263_CRYPT_DEP}" ] && sip_crypt="--et263-crypt --et263-crypt-type ${SIP_ET263_CRYPT_TYPE} --et263-crypt-dep ${SIP_ET263_CRYPT_DEP}"
+fi
+
+if [ "${SIP_QOS}" = "DIFFSERV" ]; then
+	sip_tos=${SIP_DIFFSERV}
+elif [ "${SIP_QOS}" = "IPTOS" ]; then
+	sip_tos=${SIP_TOS}
+fi
+
+[ -n "$sip_tos" ] && sip_tos="--tos $sip_tos"
+
+if [ "${SIP_NAT_TRAVERSAL}" = "STUN" ]
+then 
+	nat_params="-x ${SIP_STUN_SERVER}"
+elif [ "${SIP_NAT_TRAVERSAL}" = "RELAY" ]
+then
+	nat_params="--relay-server ${SIP_RELAY_SERVER}"
+	[ -n "${SIP_RELAY_SERVER1}" ] && nat_params="$nat_params,${SIP_RELAY_SERVER1}"
+	[ -n "${SIP_RELAY_SERVER2}" ] && nat_params="$nat_params,${SIP_RELAY_SERVER2}"
+	[ -n "${SIP_RELAY_SERVER3}" ] && nat_params="$nat_params,${SIP_RELAY_SERVER3}"
+	[ -n "${SIP_RELAY_SERVER4}" ] && nat_params="$nat_params,${SIP_RELAY_SERVER4}"
+	nat_params="$nat_params --relay-port ${SIP_RELAY_PORT} --relay-bind-ext1 --relay-user ${SIP_RELAY_USER} --relay-passwd ${SIP_RELAY_PASSWD}"
+	[ "${SIP_RELAY_ENCRYPT}" = 1 ] && nat_params="$nat_params --relay-encrypt"
+fi
+
+if [ -n "${VENID}" ]
+then
+	venid=${VENID}
+	[ "${VENID}" = "et" -o "${VENID}" = "et263" ] && venid="HYBERTONE"	
+	SIP_PARAMS="--agent $venid"
+fi
+
+SIP_PARAMS="$SIP_PARAMS --nowait"
+
+[ "${SIP_NO_ALIVE}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --noalive"
+
+[ -n "${PACKETIZE_PERIOD}" ] && SIP_PARAMS="$SIP_PARAMS --ptime ${PACKETIZE_PERIOD}"
+
+[ -n "${DTMF_PAYLOAD_TYPE}" ] && SIP_PARAMS="$SIP_PARAMS --dtmf  ${DTMF_PAYLOAD_TYPE}"
+
+[ -n "${SIP_OUTBAND_DTMF_TYPE}" -a "${INBAND_DTMF}" != "1" ] && SIP_PARAMS="$SIP_PARAMS --obddtmf ${SIP_OUTBAND_DTMF_TYPE}"
+
+[ -n "${SIP_OPERATION_MODE}" ] && SIP_PARAMS="$SIP_PARAMS --mode ${SIP_OPERATION_MODE}"
+
+[ -n "${SIP_FAIL_RETRY_INTERVAL}" ] && SIP_PARAMS="$SIP_PARAMS --rereg-inval ${SIP_FAIL_RETRY_INTERVAL}"
+
+[ "${SIP_ROUTE_FIELD_DISABLE}" = "1" ] && SIP_PARAMS="$SIP_PARAMS -r 1"
+
+[ "${POUND_KEY_AS_DIGIT}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --pkey"
+
+[ "${SIP_VIRTUAL_RB_TONE}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --vrb"
+
+[ -n "${SIP_MWI}" ] && SIP_PARAMS="$SIP_PARAMS --mwi ${SIP_MWI}"
+
+[ -n "${SIP_REG_MODE}" ] && SIP_PARAMS="$SIP_PARAMS --reg-mode ${SIP_REG_MODE}"
+
+[ -n "${SIP_EXP_MODE}" ] && SIP_PARAMS="$SIP_PARAMS --exp-mode ${SIP_EXP_MODE}"
+
+[ "${SIP_LINK_TEST}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --link-test"
+
+[ -n "${SIP_CID_FW_MODE}" -a "${SIP_CID_FW_MODE}" != "3" ] && SIP_PARAMS="$SIP_PARAMS --cid-fw-mode ${SIP_CID_FW_MODE}"
+
+#[ "${SIP_183}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --early-media"
+
+[ "${SIP_183}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --early-media 2"
+
+[ "${SIP_183}" = "2" ] && SIP_PARAMS="$SIP_PARAMS --early-media 1"
+
+[ -n "${SIP_INV_AUTH}" ] && SIP_PARAMS="$SIP_PARAMS --inv-auth ${SIP_INV_AUTH}"
+
+[ "${SIP_AS_PROXY}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --proxy-mode"
+
+[ "${SIP_AS_PROXY}" = "1" -a -n "${SIP_PROXY_PASSWD}" ] && SIP_PARAMS="$SIP_PARAMS --proxy-passwd ${SIP_PROXY_PASSWD}"
+
+[ "${SIP_PREFIX_DEL}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --prefix-del 1"
+
+[ "${SIP_PREFIX_DIALLER_CMP}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --dialler-cmp 1"
+
+[ "${SIP_RSP_MODE}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --sip-rsp-mode 1"
+
+[ "${SIP_CALLEE_MODE}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --callee-mode 1"
+
+[ "${SIP_SMS_RTN}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --sms-tonum"
+
+if [ "${SIP_CONFIG_MODE}" = "TRUNK_GW_MODE" ]
+then
+	SIP_PARAMS="$SIP_PARAMS --trunk-gw ${SIP_TRUNK_GW1},${SIP_TRUNK_GW2},${SIP_TRUNK_GW3}"
+
+	[ -n "${SIP_TRUNK_GW1}" ] && SIP_PARAMS="$SIP_PARAMS --proxy ${SIP_TRUNK_GW1}"
+
+	[ -z "${SIP_TRUNK_GW1}" -a -n "${SIP_TRUNK_GW2}" ] && SIP_PARAMS="$SIP_PARAMS --proxy ${SIP_TRUNK_GW2}"
+
+	[ -z "${SIP_TRUNK_GW1}" -a -z "${SIP_TRUNK_GW2}" -a -n "${SIP_TRUNK_GW3}" ] && SIP_PARAMS="$SIP_PARAMS --proxy ${SIP_TRUNK_GW3}"
+
+	[ -n "${SIP_TRUNK_NUMBER}" ] && SIP_PARAMS="$SIP_PARAMS -u ${SIP_TRUNK_NUMBER}"
+
+	[ -n "${SIP_TRUNK_REGISTER_EXPIRED}" ] && SIP_PARAMS="$SIP_PARAMS  -e  ${SIP_TRUNK_REGISTER_EXPIRED}"
+
+	[ -n "${SIP_LOCAL_PORT}" ] && SIP_PARAMS="$SIP_PARAMS  --lport  ${SIP_LOCAL_PORT}"
+
+	[ -n "${SIP_TRUNK_AUTH_ID}" -a -n "${SIP_TRUNK_AUTH_PASSWD}" ] && SIP_PARAMS="$SIP_PARAMS -l ${SIP_TRUNK_AUTH_ID} -p ${SIP_TRUNK_AUTH_PASSWD}"
+
+	echo TRUNKSTART > /etc/ipin
+	exec /usr/bin/sipcli  --line-prefix 1 --gateway 1 $SIP_PARAMS $sip_tos $nat_params $sip_crypt
+elif [ "${SIP_CONFIG_MODE}" = "SINGLE_MODE" ]
+then
+	SIP_PARAMS="$SIP_PARAMS --gateway 1"
+	[ "${SIP_SMODE_USE_BSVR}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --backup_svr"
+	i=0
+	j=10
+	while [ "$i" -lt "${TELPORT}" ]
+	do
+		eval "setsyscfg SIP_CONTACT${i}_DISABLE=1"
+		eval "setsyscfg SIP_CONTACT${j}_DISABLE=1"
+		eval "setsyscfg SIP_LINE${i}_GROUP=0"
+		i=`expr $i + 1`
+		j=`expr $i + 10`
+	done
+	setsyscfg SIP_GROUP_NUM=1
+	setsyscfg SIP_CONTACT8_GROUP=0
+	setsyscfg SIP_CONTACT8_DISABLE=0
+	setsyscfg SIP_CONTACT9_GROUP=0
+	[ "${SIP_SMODE_USE_BSVR}" = "0" ] && setsyscfg SIP_CONTACT9_DISABLE=1
+	[ "${SIP_SMODE_USE_BSVR}" = "1" ] && setsyscfg SIP_CONTACT9_DISABLE=0 		
+	[ "${SIP_RANDOM_LC_PORT}" = "1" ] && SIP_PARAMS="$SIP_PARAMS --random-port ${CLI_PORT}"	
+	[ -n "${WAN_ADDR}" ] && SIP_PARAMS="$SIP_PARAMS --wan-addr ${WAN_ADDR} --nat-fw"
+
+	syscfgctl apply
+	echo IPPSTART > /etc/ipin
+	exec /usr/bin/sipcli  --line-prefix 1 --syscfg $SIP_PARAMS $sip_tos $nat_params $sip_crypt 
+fi
+
+

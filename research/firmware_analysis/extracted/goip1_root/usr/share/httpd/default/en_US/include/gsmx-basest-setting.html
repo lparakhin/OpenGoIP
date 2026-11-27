@@ -1,0 +1,1191 @@
+<%if $(httpd.requestMethod='POST')>
+  <%if $(TELPORT -ge 1)>
+  <%set LINE1_GSM_BST:=$(l1_gsm_bst)>
+  <%if $(LINE1_GSM_BST='FIXED')>
+  <%set LINE1_GSM_BST_CODE:=$(l1_gsm_bst_code)>
+  <%endif>
+  <%if $(LINE1_GSM_BST='POLL')>
+  <%set LINE1_MAX_POLL_BST:=$(line1_max_poll_bst)>
+  <%set LINE1_BST_SW_INT:=$(line1_bst_sw_int)>
+  <%set LINE1_PDX:=$(line1_pdx)>
+  <%set LINE1_PFX:=$(line1_pfx)>
+  <%set LINE1_BST_LIST:=$(line1_bst_list)>
+  <%set LINE1_BST_LIST_M:=$(line1_bst_list_m)>
+  <%endif>
+  <%endif>
+  <%if $(TELPORT -ge 2)>
+  <%set LINE2_GSM_BST:=$(l2_gsm_bst)>
+  <%if $(LINE2_GSM_BST='FIXED')>
+  <%set LINE2_GSM_BST_CODE:=$(l2_gsm_bst_code)>
+  <%endif>
+  <%if $(LINE2_GSM_BST='POLL')>
+  <%set LINE2_MAX_POLL_BST:=$(line2_max_poll_bst)>
+  <%set LINE2_BST_SW_INT:=$(line2_bst_sw_int)>
+  <%set LINE2_PDX:=$(line2_pdx)>
+  <%set LINE2_PFX:=$(line2_pfx)>
+  <%set LINE2_BST_LIST:=$(line2_bst_list)>
+  <%set LINE2_BST_LIST_M:=$(line2_bst_list_m)>
+  <%endif>
+  <%endif>
+  <%if $(TELPORT -ge 3)>
+  <%set LINE3_GSM_BST:=$(l3_gsm_bst)>
+  <%if $(LINE3_GSM_BST='FIXED')>
+  <%set LINE3_GSM_BST_CODE:=$(l3_gsm_bst_code)>
+  <%endif>
+  <%if $(LINE3_GSM_BST='POLL')>
+  <%set LINE3_MAX_POLL_BST:=$(line3_max_poll_bst)>
+  <%set LINE3_BST_SW_INT:=$(line3_bst_sw_int)>
+  <%set LINE3_PDX:=$(line3_pdx)>
+  <%set LINE3_PFX:=$(line3_pfx)>
+  <%set LINE3_BST_LIST:=$(line3_bst_list)>
+  <%set LINE3_BST_LIST_M:=$(line3_bst_list_m)>
+  <%endif>
+  <%endif>
+  <%if $(TELPORT -ge 4)>
+  <%set LINE4_GSM_BST:=$(l4_gsm_bst)>
+  <%if $(LINE4_GSM_BST='FIXED')>
+  <%set LINE4_GSM_BST_CODE:=$(l4_gsm_bst_code)>
+  <%endif>
+  <%if $(LINE4_GSM_BST='POLL')>
+  <%set LINE4_MAX_POLL_BST:=$(line4_max_poll_bst)>
+  <%set LINE4_BST_SW_INT:=$(line4_bst_sw_int)>
+  <%set LINE4_PDX:=$(line4_pdx)>
+  <%set LINE4_PFX:=$(line4_pfx)>
+  <%set LINE4_BST_LIST:=$(line4_bst_list)>
+  <%set LINE4_BST_LIST_M:=$(line4_bst_list_m)>
+  <%endif>
+  <%endif>
+  <%if $(TELPORT -ge 5)>
+  <%set LINE5_GSM_BST:=$(l5_gsm_bst)>
+  <%if $(LINE5_GSM_BST='FIXED')>
+  <%set LINE5_GSM_BST_CODE:=$(l5_gsm_bst_code)>
+  <%endif>
+  <%if $(LINE5_GSM_BST='POLL')>
+  <%set LINE5_MAX_POLL_BST:=$(line5_max_poll_bst)>
+  <%set LINE5_BST_SW_INT:=$(line5_bst_sw_int)>
+  <%set LINE5_PDX:=$(line5_pdx)>
+  <%set LINE5_PFX:=$(line5_pfx)>
+  <%set LINE5_BST_LIST:=$(line5_bst_list)>
+  <%set LINE5_BST_LIST_M:=$(line5_bst_list_m)>
+  <%endif>
+  <%endif>
+  <%if $(TELPORT -ge 6)>
+  <%set LINE6_GSM_BST:=$(l6_gsm_bst)>
+  <%if $(LINE6_GSM_BST='FIXED')>
+  <%set LINE6_GSM_BST_CODE:=$(l6_gsm_bst_code)>
+  <%endif>
+  <%if $(LINE6_GSM_BST='POLL')>
+  <%set LINE6_MAX_POLL_BST:=$(line6_max_poll_bst)>
+  <%set LINE6_BST_SW_INT:=$(line6_bst_sw_int)>
+  <%set LINE6_PDX:=$(line6_pdx)>
+  <%set LINE6_PFX:=$(line6_pfx)>
+  <%set LINE6_BST_LIST:=$(line6_bst_list)>
+  <%set LINE6_BST_LIST_M:=$(line6_bst_list_m)>
+  <%endif>
+  <%endif>
+  <%if $(TELPORT -ge 7)>
+  <%set LINE7_GSM_BST:=$(l7_gsm_bst)>
+  <%if $(LINE7_GSM_BST='FIXED')>
+  <%set LINE7_GSM_BST_CODE:=$(l7_gsm_bst_code)>
+  <%endif>
+  <%if $(LINE7_GSM_BST='POLL')>
+  <%set LINE7_MAX_POLL_BST:=$(line7_max_poll_bst)>
+  <%set LINE7_BST_SW_INT:=$(line7_bst_sw_int)>
+  <%set LINE7_PDX:=$(line7_pdx)>
+  <%set LINE7_PFX:=$(line7_pfx)>
+  <%set LINE7_BST_LIST:=$(line7_bst_list)>
+  <%set LINE7_BST_LIST_M:=$(line7_bst_list_m)>
+  <%endif>
+  <%endif>
+  <%if $(TELPORT -ge 8)>
+  <%set LINE8_GSM_BST:=$(l8_gsm_bst)>
+  <%if $(LINE8_GSM_BST='FIXED')>
+  <%set LINE8_GSM_BST_CODE:=$(l8_gsm_bst_code)>
+  <%endif>
+  <%if $(LINE8_GSM_BST='POLL')>
+  <%set LINE8_MAX_POLL_BST:=$(line8_max_poll_bst)>
+  <%set LINE8_BST_SW_INT:=$(line8_bst_sw_int)>
+  <%set LINE8_PDX:=$(line8_pdx)>
+  <%set LINE8_PFX:=$(line8_pfx)>
+  <%set LINE8_BST_LIST:=$(line8_bst_list)>
+  <%set LINE8_BST_LIST_M:=$(line8_bst_list_m)>
+  <%endif>
+  <%endif>
+  <%call system.exec: /httpd_bin/echocmd, CFGBST>
+<%endif>	
+
+<%if $(httpd.requestMethod='GET')>
+  <%if $(line=1) && $(get_list=1)>
+    <%call system.exec: /httpd_bin/echocmd, GSM_BSTLST_GET1>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_bst_setting&line=1>
+  <%endif>
+  <%if $(line=2) && $(get_list=1)>
+    <%call system.exec: /httpd_bin/echocmd, GSM_BSTLST_GET2>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_bst_setting&line=2>
+  <%endif>
+  <%if $(line=3) && $(get_list=1)>
+    <%call system.exec: /httpd_bin/echocmd, GSM_BSTLST_GET3>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_bst_setting&line=3>
+  <%endif>
+  <%if $(line=4) && $(get_list=1)>
+    <%call system.exec: /httpd_bin/echocmd, GSM_BSTLST_GET4>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_bst_setting&line=4>
+  <%endif>
+  <%if $(line=5) && $(get_list=1)>
+    <%call system.exec: /httpd_bin/echocmd, GSM_BSTLST_GET5>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_bst_setting&line=5>
+  <%endif>
+  <%if $(line=6) && $(get_list=1)>
+    <%call system.exec: /httpd_bin/echocmd, GSM_BSTLST_GET6>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_bst_setting&line=6>
+  <%endif>
+  <%if $(line=7) && $(get_list=1)>
+    <%call system.exec: /httpd_bin/echocmd, GSM_BSTLST_GET7>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_bst_setting&line=7>
+  <%endif>
+  <%if $(line=8) && $(get_list=1)>
+    <%call system.exec: /httpd_bin/echocmd, GSM_BSTLST_GET8>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_bst_setting&line=8>
+  <%endif>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >GSM Base Station</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="gsm_bst_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td colspan="2">
+
+             <div id="gsm_bst_conf" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td class="text">
+                  <input type=radio name="gsm_bst_conf_tab" value="line1_gsm_bst_conf" onclick="toggle2('gsm_bst_conf_tab', 8, 0)" checked>CH1&nbsp;
+                 </td>
+                </tr>
+                <tr>
+                 <td>
+
+  <%if $(TELPORT -ge 1)>
+                  <div id="gsm_bst_conf_tab_0_div" class="visable">
+
+                 <div id="l1_gsm_bst_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Base Station Selection</td>
+                     <td width="160" class="text">
+  <select name="l1_gsm_bst" id="l1_gsm_bst_select" class="select" onchange="toggle_selected('l1_gsm_bst', 'hide')">
+     <option value="AUTO" $(LINE1_GSM_BST='AUTO'?'selected':'')>Auto</option>
+     <option value="POLL" $(LINE1_GSM_BST='POLL'?'selected':'')>Poll</option>
+     <option value="FIXED" $(LINE1_GSM_BST='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l1_gsm_bst_FIXED_div" class="$(LINE1_GSM_BST='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">BCCH Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l1_gsm_bst_code" id="l1_gsm_bst_code" value="$(LINE1_GSM_BST_CODE)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l1_gsm_bst_POLL_div" class="$(LINE1_GSM_BST='POLL'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">Maximum Polling Channels</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_max_poll_bst" id="line1_max_poll_bst" value="$(LINE1_MAX_POLL_BST)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1" title="Format:xx-xx\nFor example 30-100 means 30 to 100 minutes">Channel Switching Interval (m)(?)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_bst_sw_int" id="line1_bst_sw_int" value="$(LINE1_BST_SW_INT)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Call Count(s)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_pdx" id="line1_pdx" value="$(LINE1_PDX)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Failed Call Count(s)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_pfx" id="line1_pfx" value="$(LINE1_PFX)" class="edit">
+                             </td>
+                            </tr>
+
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black List Auth.</td>
+                             <td width="160" class="text">
+                                <select name="line1_bst_list_m" id="line1_bst_list_m_select" class="select" onchange="toggle_selected('line1_bst_list_m', 'hide')">
+                                <option value="0" $(LINE1_BST_LIST_M='0'?'selected':'')>Disable</option>
+                                <option value="1" $(LINE1_BST_LIST_M='1'?'selected':'')>Whitelist</option>
+                                <option value="2" $(LINE1_BST_LIST_M='2'?'selected':'')>Blacklist</option>
+                                </select>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black Lists</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_bst_list" id="line1_bst_list" value="$(LINE1_BST_LIST)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Available BCCH IDs</td>
+                     <td width="160" class="text">$(LINE1_GSM_BST_LIST)</td>
+                    </tr>
+                    <tr>
+                     <td width="150" height="25" class="title1"></td>
+                     <td><input type="button" name="gsm1_bstlist_request" class="button" value="Get List" onclick="window.location.href='include/gsmx-basest-setting.html?get_list=1&line=1'"></td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+  <%endif>
+  <%if $(TELPORT -ge 2)>
+                  <div id="gsm_bst_conf_tab_1_div" class="invisible">
+
+                 <div id="l2_gsm_bst_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Base Station Selection</td>
+                     <td width="160" class="text">
+  <select name="l2_gsm_bst" id="l2_gsm_bst_select" class="select" onchange="toggle_selected('l2_gsm_bst', 'hide')">
+     <option value="AUTO" $(LINE2_GSM_BST='AUTO'?'selected':'')>Auto</option>
+     <option value="POLL" $(LINE2_GSM_BST='POLL'?'selected':'')>Poll</option>
+     <option value="FIXED" $(LINE2_GSM_BST='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l2_gsm_bst_FIXED_div" class="$(LINE2_GSM_BST='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">BCCH Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l2_gsm_bst_code" id="l2_gsm_bst_code" value="$(LINE2_GSM_BST_CODE)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l2_gsm_bst_POLL_div" class="$(LINE2_GSM_BST='POLL'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">Maximum Polling Channels</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line2_max_poll_bst" id="line2_max_poll_bst" value="$(LINE2_MAX_POLL_BST)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1" title="Format:xx-xx\nFor example 30-100 means 30 to 100 minutes">Channel Switching Interval (m)(?)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line2_bst_sw_int" id="line2_bst_sw_int" value="$(LINE2_BST_SW_INT)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line2_pdx" id="line2_pdx" value="$(LINE2_PDX)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Failed Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line2_pfx" id="line2_pfx" value="$(LINE2_PFX)" class="edit">
+                             </td>
+                            </tr>
+
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black List Auth.</td>
+                             <td width="160" class="text">
+                                <select name="line2_bst_list_m" id="line2_bst_list_m_select" class="select" onchange="toggle_selected('line2_bst_list_m', 'hide')">
+                                <option value="0" $(LINE2_BST_LIST_M='0'?'selected':'')>Disable</option>
+                                <option value="1" $(LINE2_BST_LIST_M='1'?'selected':'')>Whitelist</option>
+                                <option value="2" $(LINE2_BST_LIST_M='2'?'selected':'')>Blacklist</option>
+                                </select>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black Lists</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line2_bst_list" id="line2_bst_list" value="$(LINE2_BST_LIST)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Available BCCH IDs</td>
+                     <td width="160" class="text">$(LINE2_GSM_BST_LIST)</td>
+                    </tr>
+                    <tr>
+                     <td width="150" height="25" class="title1"></td>
+                     <td><input type="button" name="gsm2_bstlist_request" class="button" value="Get List" onclick="window.location.href='include/gsmx-basest-setting.html?get_list=1&line=2'"></td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+  <%endif>
+  <%if $(TELPORT -ge 3)>
+                  <div id="gsm_bst_conf_tab_2_div" class="invisible">
+
+                 <div id="l3_gsm_bst_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Base Station Selection</td>
+                     <td width="160" class="text">
+  <select name="l3_gsm_bst" id="l3_gsm_bst_select" class="select" onchange="toggle_selected('l3_gsm_bst', 'hide')">
+     <option value="AUTO" $(LINE3_GSM_BST='AUTO'?'selected':'')>Auto</option>
+     <option value="POLL" $(LINE3_GSM_BST='POLL'?'selected':'')>Poll</option>
+     <option value="FIXED" $(LINE3_GSM_BST='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l3_gsm_bst_FIXED_div" class="$(LINE3_GSM_BST='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">BCCH Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l3_gsm_bst_code" id="l3_gsm_bst_code" value="$(LINE3_GSM_BST_CODE)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l3_gsm_bst_POLL_div" class="$(LINE3_GSM_BST='POLL'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">Maximum Polling Channels</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line3_max_poll_bst" id="line3_max_poll_bst" value="$(LINE3_MAX_POLL_BST)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1" title="Format:xx-xx\nFor example 30-100 means 30 to 100 minutes">Channel Switching Interval (m)(?)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line3_bst_sw_int" id="line3_bst_sw_int" value="$(LINE3_BST_SW_INT)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line3_pdx" id="line3_pdx" value="$(LINE3_PDX)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Failed Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line3_pfx" id="line3_pfx" value="$(LINE3_PFX)" class="edit">
+                             </td>
+                            </tr>
+
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black List Auth.</td>
+                             <td width="160" class="text">
+                                <select name="line3_bst_list_m" id="line3_bst_list_m_select" class="select" onchange="toggle_selected('line3_bst_list_m', 'hide')">
+                                <option value="0" $(LINE3_BST_LIST_M='0'?'selected':'')>Disable</option>
+                                <option value="1" $(LINE3_BST_LIST_M='1'?'selected':'')>Whitelist</option>
+                                <option value="2" $(LINE3_BST_LIST_M='2'?'selected':'')>Blacklist</option>
+                                </select>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black Lists</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line3_bst_list" id="line3_bst_list" value="$(LINE3_BST_LIST)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Available BCCH IDs</td>
+                     <td width="160" class="text">$(LINE3_GSM_BST_LIST)</td>
+                    </tr>
+                    <tr>
+                     <td width="150" height="25" class="title1"></td>
+                     <td><input type="button" name="gsm3_bstlist_request" class="button" value="Get List" onclick="window.location.href='include/gsmx-basest-setting.html?get_list=1&line=3'"></td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+  <%endif>
+  <%if $(TELPORT -ge 4)>
+                  <div id="gsm_bst_conf_tab_3_div" class="invisible">
+
+                 <div id="l4_gsm_bst_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Base Station Selection</td>
+                     <td width="160" class="text">
+  <select name="l4_gsm_bst" id="l4_gsm_bst_select" class="select" onchange="toggle_selected('l4_gsm_bst', 'hide')">
+     <option value="AUTO" $(LINE4_GSM_BST='AUTO'?'selected':'')>Auto</option>
+     <option value="POLL" $(LINE4_GSM_BST='POLL'?'selected':'')>Poll</option>
+     <option value="FIXED" $(LINE4_GSM_BST='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l4_gsm_bst_FIXED_div" class="$(LINE4_GSM_BST='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">BCCH Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l4_gsm_bst_code" id="l4_gsm_bst_code" value="$(LINE4_GSM_BST_CODE)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l4_gsm_bst_POLL_div" class="$(LINE4_GSM_BST='POLL'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">Maximum Polling Channels</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line4_max_poll_bst" id="line4_max_poll_bst" value="$(LINE4_MAX_POLL_BST)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1" title="Format:xx-xx\nFor example 30-100 means 30 to 100 minutes">Channel Switching Interval (m)(?)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line4_bst_sw_int" id="line4_bst_sw_int" value="$(LINE4_BST_SW_INT)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line4_pdx" id="line4_pdx" value="$(LINE4_PDX)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Failed Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line4_pfx" id="line4_pfx" value="$(LINE4_PFX)" class="edit">
+                             </td>
+                            </tr>
+
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black List Auth.</td>
+                             <td width="160" class="text">
+                                <select name="line4_bst_list_m" id="line4_bst_list_m_select" class="select" onchange="toggle_selected('line4_bst_list_m', 'hide')">
+                                <option value="0" $(LINE4_BST_LIST_M='0'?'selected':'')>Disable</option>
+                                <option value="1" $(LINE4_BST_LIST_M='1'?'selected':'')>Whitelist</option>
+                                <option value="2" $(LINE4_BST_LIST_M='2'?'selected':'')>Blacklist</option>
+                                </select>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black Lists</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line4_bst_list" id="line4_bst_list" value="$(LINE4_BST_LIST)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Available BCCH IDs</td>
+                     <td width="160" class="text">$(LINE4_GSM_BST_LIST)</td>
+                    </tr>
+                    <tr>
+                     <td width="150" height="25" class="title1"></td>
+                     <td><input type="button" name="gsm4_bstlist_request" class="button" value="Get List" onclick="window.location.href='include/gsmx-basest-setting.html?get_list=1&line=4'"></td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+  <%endif>
+  <%if $(TELPORT -ge 5)>
+                  <div id="gsm_bst_conf_tab_4_div" class="invisible">
+
+                 <div id="l5_gsm_bst_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Base Station Selection</td>
+                     <td width="160" class="text">
+  <select name="l5_gsm_bst" id="l5_gsm_bst_select" class="select" onchange="toggle_selected('l5_gsm_bst', 'hide')">
+     <option value="AUTO" $(LINE5_GSM_BST='AUTO'?'selected':'')>Auto</option>
+     <option value="POLL" $(LINE5_GSM_BST='POLL'?'selected':'')>Poll</option>
+     <option value="FIXED" $(LINE5_GSM_BST='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l5_gsm_bst_FIXED_div" class="$(LINE5_GSM_BST='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">BCCH Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l5_gsm_bst_code" id="l5_gsm_bst_code" value="$(LINE5_GSM_BST_CODE)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l5_gsm_bst_POLL_div" class="$(LINE5_GSM_BST='POLL'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">Maximum Polling Channels</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line5_max_poll_bst" id="line5_max_poll_bst" value="$(LINE5_MAX_POLL_BST)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1" title="Format:xx-xx\nFor example 30-100 means 30 to 100 minutes">Channel Switching Interval (m)(?)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line5_bst_sw_int" id="line5_bst_sw_int" value="$(LINE5_BST_SW_INT)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line5_pdx" id="line5_pdx" value="$(LINE5_PDX)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Failed Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line5_pfx" id="line5_pfx" value="$(LINE5_PFX)" class="edit">
+                             </td>
+                            </tr>
+
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black List Auth.</td>
+                             <td width="160" class="text">
+                                <select name="line5_bst_list_m" id="line5_bst_list_m_select" class="select" onchange="toggle_selected('line5_bst_list_m', 'hide')">
+                                <option value="0" $(LINE5_BST_LIST_M='0'?'selected':'')>Disable</option>
+                                <option value="1" $(LINE5_BST_LIST_M='1'?'selected':'')>Whitelist</option>
+                                <option value="2" $(LINE5_BST_LIST_M='2'?'selected':'')>Blacklist</option>
+                                </select>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black Lists</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line5_bst_list" id="line5_bst_list" value="$(LINE5_BST_LIST)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Available BCCH IDs</td>
+                     <td width="160" class="text">$(LINE5_GSM_BST_LIST)</td>
+                    </tr>
+                    <tr>
+                     <td width="150" height="25" class="title1"></td>
+                     <td><input type="button" name="gsm5_bstlist_request" class="button" value="Get List" onclick="window.location.href='include/gsmx-basest-setting.html?get_list=1&line=5'"></td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+  <%endif>
+  <%if $(TELPORT -ge 6)>
+                  <div id="gsm_bst_conf_tab_5_div" class="invisible">
+
+                 <div id="l6_gsm_bst_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Base Station Selection</td>
+                     <td width="160" class="text">
+  <select name="l6_gsm_bst" id="l6_gsm_bst_select" class="select" onchange="toggle_selected('l6_gsm_bst', 'hide')">
+     <option value="AUTO" $(LINE6_GSM_BST='AUTO'?'selected':'')>Auto</option>
+     <option value="POLL" $(LINE6_GSM_BST='POLL'?'selected':'')>Poll</option>
+     <option value="FIXED" $(LINE6_GSM_BST='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l6_gsm_bst_FIXED_div" class="$(LINE6_GSM_BST='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">BCCH Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l6_gsm_bst_code" id="l6_gsm_bst_code" value="$(LINE6_GSM_BST_CODE)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l6_gsm_bst_POLL_div" class="$(LINE6_GSM_BST='POLL'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">Maximum Polling Channels</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line6_max_poll_bst" id="line6_max_poll_bst" value="$(LINE6_MAX_POLL_BST)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1" title="Format:xx-xx\nFor example 30-100 means 30 to 100 minutes">Channel Switching Interval (m)(?)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line6_bst_sw_int" id="line6_bst_sw_int" value="$(LINE6_BST_SW_INT)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line6_pdx" id="line6_pdx" value="$(LINE6_PDX)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Failed Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line6_pfx" id="line6_pfx" value="$(LINE6_PFX)" class="edit">
+                             </td>
+                            </tr>
+
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black List Auth.</td>
+                             <td width="160" class="text">
+                                <select name="line6_bst_list_m" id="line6_bst_list_m_select" class="select" onchange="toggle_selected('line6_bst_list_m', 'hide')">
+                                <option value="0" $(LINE6_BST_LIST_M='0'?'selected':'')>Disable</option>
+                                <option value="1" $(LINE6_BST_LIST_M='1'?'selected':'')>Whitelist</option>
+                                <option value="2" $(LINE6_BST_LIST_M='2'?'selected':'')>Blacklist</option>
+                                </select>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black Lists</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line6_bst_list" id="line6_bst_list" value="$(LINE6_BST_LIST)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Available BCCH IDs</td>
+                     <td width="160" class="text">$(LINE6_GSM_BST_LIST)</td>
+                    </tr>
+                    <tr>
+                     <td width="150" height="25" class="title1"></td>
+                     <td><input type="button" name="gsm6_bstlist_request" class="button" value="Get List" onclick="window.location.href='include/gsmx-basest-setting.html?get_list=1&line=6'"></td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+  <%endif>
+  <%if $(TELPORT -ge 7)>
+                  <div id="gsm_bst_conf_tab_6_div" class="invisible">
+
+                 <div id="l7_gsm_bst_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Base Station Selection</td>
+                     <td width="160" class="text">
+  <select name="l7_gsm_bst" id="l7_gsm_bst_select" class="select" onchange="toggle_selected('l7_gsm_bst', 'hide')">
+     <option value="AUTO" $(LINE7_GSM_BST='AUTO'?'selected':'')>Auto</option>
+     <option value="POLL" $(LINE7_GSM_BST='POLL'?'selected':'')>Poll</option>
+     <option value="FIXED" $(LINE7_GSM_BST='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l7_gsm_bst_FIXED_div" class="$(LINE7_GSM_BST='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">BCCH Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l7_gsm_bst_code" id="l7_gsm_bst_code" value="$(LINE7_GSM_BST_CODE)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l7_gsm_bst_POLL_div" class="$(LINE7_GSM_BST='POLL'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">Maximum Polling Channels</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line7_max_poll_bst" id="line7_max_poll_bst" value="$(LINE7_MAX_POLL_BST)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1" title="Format:xx-xx\nFor example 30-100 means 30 to 100 minutes">Channel Switching Interval (m)(?)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line7_bst_sw_int" id="line7_bst_sw_int" value="$(LINE7_BST_SW_INT)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line7_pdx" id="line7_pdx" value="$(LINE7_PDX)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Failed Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line7_pfx" id="line7_pfx" value="$(LINE7_PFX)" class="edit">
+                             </td>
+                            </tr>
+
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black List Auth.</td>
+                             <td width="160" class="text">
+                                <select name="line7_bst_list_m" id="line7_bst_list_m_select" class="select" onchange="toggle_selected('line7_bst_list_m', 'hide')">
+                                <option value="0" $(LINE7_BST_LIST_M='0'?'selected':'')>Disable</option>
+                                <option value="1" $(LINE7_BST_LIST_M='1'?'selected':'')>Whitelist</option>
+                                <option value="2" $(LINE7_BST_LIST_M='2'?'selected':'')>Blacklist</option>
+                                </select>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black Lists</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line7_bst_list" id="line7_bst_list" value="$(LINE7_BST_LIST)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Available BCCH IDs</td>
+                     <td width="160" class="text">$(LINE7_GSM_BST_LIST)</td>
+                    </tr>
+                    <tr>
+                     <td width="150" height="25" class="title1"></td>
+                     <td><input type="button" name="gsm7_bstlist_request" class="button" value="Get List" onclick="window.location.href='include/gsmx-basest-setting.html?get_list=1&line=7'"></td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+  <%endif>
+  <%if $(TELPORT -ge 8)>
+                  <div id="gsm_bst_conf_tab_7_div" class="invisible">
+
+                 <div id="l8_gsm_bst_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Base Station Selection</td>
+                     <td width="160" class="text">
+  <select name="l8_gsm_bst" id="l8_gsm_bst_select" class="select" onchange="toggle_selected('l8_gsm_bst', 'hide')">
+     <option value="AUTO" $(LINE8_GSM_BST='AUTO'?'selected':'')>Auto</option>
+     <option value="POLL" $(LINE8_GSM_BST='POLL'?'selected':'')>Poll</option>
+     <option value="FIXED" $(LINE8_GSM_BST='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l8_gsm_bst_FIXED_div" class="$(LINE8_GSM_BST='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">BCCH Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l8_gsm_bst_code" id="l8_gsm_bst_code" value="$(LINE8_GSM_BST_CODE)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l8_gsm_bst_POLL_div" class="$(LINE8_GSM_BST='POLL'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="150" height="25" class="title1">Maximum Polling Channels</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line8_max_poll_bst" id="line8_max_poll_bst" value="$(LINE8_MAX_POLL_BST)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1" title="Format:xx-xx\nFor example 30-100 means 30 to 100 minutes">Channel Switching Interval (m)(?)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line8_bst_sw_int" id="line8_bst_sw_int" value="$(LINE8_BST_SW_INT)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line8_pdx" id="line8_pdx" value="$(LINE8_PDX)" class="edit">
+                             </td>
+                            </tr>
+                            <tr>
+                             <td width="150" height="25" class="title1">Channel Switching Every Failed Call Count</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line8_pfx" id="line8_pfx" value="$(LINE8_PFX)" class="edit">
+                             </td>
+                            </tr>
+
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black List Auth.</td>
+                             <td width="160" class="text">
+                                <select name="line8_bst_list_m" id="line8_bst_list_m_select" class="select" onchange="toggle_selected('line8_bst_list_m', 'hide')">
+                                <option value="0" $(LINE8_BST_LIST_M='0'?'selected':'')>Disable</option>
+                                <option value="1" $(LINE8_BST_LIST_M='1'?'selected':'')>Whitelist</option>
+                                <option value="2" $(LINE8_BST_LIST_M='2'?'selected':'')>Blacklist</option>
+                                </select>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="150" height="25" class="title1">White/Black Lists</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line8_bst_list" id="line8_bst_list" value="$(LINE8_BST_LIST)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="150" height="25" class="title1">Available BCCH IDs</td>
+                     <td width="160" class="text">$(LINE8_GSM_BST_LIST)</td>
+                    </tr>
+                    <tr>
+                     <td width="150" height="25" class="title1"></td>
+                     <td><input type="button" name="gsm8_bstlist_request" class="button" value="Get List" onclick="window.location.href='include/gsmx-basest-setting.html?get_list=1&line=8'"></td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+  <%endif>
+
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+
+          </table>
+             </td>
+            </tr>
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

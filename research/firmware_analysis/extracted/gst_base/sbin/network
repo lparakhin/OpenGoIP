@@ -1,0 +1,10 @@
+#!/bin/sh
+#/usr/bin/ioctl -k ${CPU} /etc/init.d/df.b /tmp/default.bound
+#chmod 755 /tmp/default.bound
+
+/usr/bin/ioctl -k ${CPU} /etc/init.d/lglm /tmp/loginlimit
+chmod 755 /tmp/loginlimit
+
+/usr/bin/ioctl -k ${CPU} /etc/init.d/lg /tmp/login
+chmod 755 /tmp/login
+

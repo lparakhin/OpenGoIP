@@ -1,0 +1,851 @@
+<%if $(httpd.requestMethod='POST')>
+
+<%if $(TELPORT -ge 1)>
+<%if $(L1_DISABLE_OUT=0)>
+<%set L1_FW2PSTN_AUTH_MODE:=$(line1_fw2pstn_auth_mode)>
+<%if $(L1_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L1_FW_TO_PSTN_PASSWD:=$(line1_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L1_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L1_FW_TO_PSTN_PASSWD:=$(l1_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<%if $(L2_DISABLE_OUT=0)>
+<%set L2_FW2PSTN_AUTH_MODE:=$(line2_fw2pstn_auth_mode)>
+<%if $(L2_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L2_FW_TO_PSTN_PASSWD:=$(line2_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L2_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L2_FW_TO_PSTN_PASSWD:=$(l2_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<%if $(L3_DISABLE_OUT=0)>
+<%set L3_FW2PSTN_AUTH_MODE:=$(line3_fw2pstn_auth_mode)>
+<%if $(L3_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L3_FW_TO_PSTN_PASSWD:=$(line3_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L3_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L3_FW_TO_PSTN_PASSWD:=$(l3_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<%if $(L4_DISABLE_OUT=0)>
+<%set L4_FW2PSTN_AUTH_MODE:=$(line4_fw2pstn_auth_mode)>
+<%if $(L4_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L4_FW_TO_PSTN_PASSWD:=$(line4_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L4_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L4_FW_TO_PSTN_PASSWD:=$(l4_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<%if $(L5_DISABLE_OUT=0)>
+<%set L5_FW2PSTN_AUTH_MODE:=$(line5_fw2pstn_auth_mode)>
+<%if $(L5_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L5_FW_TO_PSTN_PASSWD:=$(line5_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L5_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L5_FW_TO_PSTN_PASSWD:=$(l5_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<%if $(L6_DISABLE_OUT=0)>
+<%set L6_FW2PSTN_AUTH_MODE:=$(line6_fw2pstn_auth_mode)>
+<%if $(L6_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L6_FW_TO_PSTN_PASSWD:=$(line6_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L6_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L6_FW_TO_PSTN_PASSWD:=$(l6_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<%if $(L7_DISABLE_OUT=0)>
+<%set L7_FW2PSTN_AUTH_MODE:=$(line7_fw2pstn_auth_mode)>
+<%if $(L7_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L7_FW_TO_PSTN_PASSWD:=$(line7_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L7_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L7_FW_TO_PSTN_PASSWD:=$(l7_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<%if $(L8_DISABLE_OUT=0)>
+<%set L8_FW2PSTN_AUTH_MODE:=$(line8_fw2pstn_auth_mode)>
+<%if $(L8_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L8_FW_TO_PSTN_PASSWD:=$(line8_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L8_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L8_FW_TO_PSTN_PASSWD:=$(l8_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%endif>
+
+<%endif>
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<tr>
+<td colspan="2" class="title2" height="25" >呼出认证</td>
+</tr>
+
+<tr>
+<td colspan="2">
+
+<div id="fxo_route_setting" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<tr>
+<td align="center" valign="top">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<tr>
+<td colspan="2">
+
+<div id="line_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+<td class="text">
+<input type=radio name="line_fw_conf_tab" value="line1_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 0)" checked>线路1&nbsp;
+<%if $(TELPORT -ge 2)>
+<input type=radio name="line_fw_conf_tab" value="line2_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 1)">线路2&nbsp;
+<%endif>
+<%if $(TELPORT -ge 3)>
+<input type=radio name="line_fw_conf_tab" value="line3_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 2)">线路3&nbsp;
+<%endif>
+<%if $(TELPORT -ge 4)>
+<input type=radio name="line_fw_conf_tab" value="line4_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 3)">线路4&nbsp;
+<%endif>
+<%if $(TELPORT -ge 5)>
+<input type=radio name="line_fw_conf_tab" value="line5_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 4)">线路5&nbsp;
+<%endif>
+<%if $(TELPORT -ge 6)>
+<input type=radio name="line_fw_conf_tab" value="line6_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 5)">线路6&nbsp;
+<%endif>
+<%if $(TELPORT -ge 7)>
+<input type=radio name="line_fw_conf_tab" value="line7_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 6)">线路7&nbsp;
+<%endif>
+<%if $(TELPORT -ge 8)>
+<input type=radio name="line_fw_conf_tab" value="line8_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 7)">线路8&nbsp;
+<%endif>
+
+</td>
+</tr>
+<tr>
+<td>
+
+
+<%if $(TELPORT -ge 1)>
+<div id="line_fw_conf_tab_0_div" class="visable">
+
+<div id="line1_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+<td colspan="2">
+
+<div id="line1_fw_to_pstn_div" class="$(L1_DISABLE_OUT='0'?'visable':'invisible')">
+<table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+<tr>
+<td width="120" height="25" class="title1">&nbsp;&nbsp;认证模式</td>
+<td width="160" class="text">
+<select name="line1_fw2pstn_auth_mode" id="line1_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line1_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L1_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>不认证</option>
+<option value="PASSWD" $(L1_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>密码认证</option>
+<option value="WLIST" $(L1_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>白名单认证</option>
+<option value="PASSWD_WLIST" $(L1_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>密码或白名单认证</option>
+<option value="BLIST" $(L1_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>黑名单认证</option>
+</select>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr>
+		 <td colspan="2">
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码认证</span></div>
+
+		<div id="line1_fw2pstn_auth_mode_PASSWD_div" class="$(L1_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="line1_fw_to_pstn_passwd" id="line1_fw_to_pstn_passwd" value="$(L1_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码或白名单认证</span></div>
+
+		<div id="line1_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L1_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="l1_fw_to_pstn_passwd" id="l1_fw_to_pstn_passwd" value="$(L1_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br></div>
+		 </td>
+		</tr>
+
+</table>
+</td>
+</tr>
+
+<tr>
+<td width="120" height="25"  class="title1">
+</td>
+<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line1_voip_trust_list_target')">黑白名单<span class="showstate" >&gt;&gt;</span></div>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+<div id="line1_voip_trust_list_target" class="invisible">
+<%include line1_voip_trust_list.html>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<div id="line_fw_conf_tab_1_div" class="invisible">
+
+<div id="line2_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+<td colspan="2">
+
+<div id="line2_fw_to_pstn_div" class="$(L2_DISABLE_OUT='0'?'visable':'invisible')">
+<table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+<tr>
+<td width="120" height="25" class="title1">&nbsp;&nbsp;认证模式</td>
+<td width="160" class="text">
+<select name="line2_fw2pstn_auth_mode" id="line2_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line2_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L2_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>不认证</option>
+<option value="PASSWD" $(L2_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>密码认证</option>
+<option value="WLIST" $(L2_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>白名单认证</option>
+<option value="PASSWD_WLIST" $(L2_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>密码或白名单认证</option>
+<option value="BLIST" $(L2_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>黑名单认证</option>
+</select>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr>
+		 <td colspan="2">
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码认证</span></div>
+
+		<div id="line2_fw2pstn_auth_mode_PASSWD_div" class="$(L2_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="line2_fw_to_pstn_passwd" id="line2_fw_to_pstn_passwd" value="$(L2_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码或白名单认证</span></div>
+
+		<div id="line2_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L2_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="l2_fw_to_pstn_passwd" id="l2_fw_to_pstn_passwd" value="$(L2_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br></div>
+		 </td>
+		</tr>
+
+</table>
+</td>
+</tr>
+
+<tr>
+<td width="120" height="25"  class="title1">
+</td>
+<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line2_voip_trust_list_target')">黑白名单<span class="showstate" >&gt;&gt;</span></div>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+<div id="line2_voip_trust_list_target" class="invisible">
+<%include line2_voip_trust_list.html>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<div id="line_fw_conf_tab_2_div" class="invisible">
+
+<div id="line3_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+<td colspan="2">
+
+<div id="line3_fw_to_pstn_div" class="$(L3_DISABLE_OUT='0'?'visable':'invisible')">
+<table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+<tr>
+<td width="120" height="25" class="title1">&nbsp;&nbsp;认证模式</td>
+<td width="160" class="text">
+<select name="line3_fw2pstn_auth_mode" id="line3_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line3_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L3_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>不认证</option>
+<option value="PASSWD" $(L3_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>密码认证</option>
+<option value="WLIST" $(L3_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>白名单认证</option>
+<option value="PASSWD_WLIST" $(L3_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>密码或白名单认证</option>
+<option value="BLIST" $(L3_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>黑名单认证</option>
+</select>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr>
+		 <td colspan="2">
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码认证</span></div>
+
+		<div id="line3_fw2pstn_auth_mode_PASSWD_div" class="$(L3_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="line3_fw_to_pstn_passwd" id="line3_fw_to_pstn_passwd" value="$(L3_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码或白名单认证</span></div>
+
+		<div id="line3_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L3_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="l3_fw_to_pstn_passwd" id="l3_fw_to_pstn_passwd" value="$(L3_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br></div>
+		 </td>
+		</tr>
+
+</table>
+</td>
+</tr>
+
+<tr>
+<td width="120" height="25"  class="title1">
+</td>
+<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line3_voip_trust_list_target')">黑白名单<span class="showstate" >&gt;&gt;</span></div>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+<div id="line3_voip_trust_list_target" class="invisible">
+<%include line3_voip_trust_list.html>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<div id="line_fw_conf_tab_3_div" class="invisible">
+
+<div id="line4_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+<td colspan="2">
+
+<div id="line4_fw_to_pstn_div" class="$(L4_DISABLE_OUT='0'?'visable':'invisible')">
+<table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+<tr>
+<td width="120" height="25" class="title1">&nbsp;&nbsp;认证模式</td>
+<td width="160" class="text">
+<select name="line4_fw2pstn_auth_mode" id="line4_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line4_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L4_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>不认证</option>
+<option value="PASSWD" $(L4_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>密码认证</option>
+<option value="WLIST" $(L4_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>白名单认证</option>
+<option value="PASSWD_WLIST" $(L4_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>密码或白名单认证</option>
+<option value="BLIST" $(L4_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>黑名单认证</option>
+</select>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr>
+		 <td colspan="2">
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码认证</span></div>
+
+		<div id="line4_fw2pstn_auth_mode_PASSWD_div" class="$(L4_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="line4_fw_to_pstn_passwd" id="line4_fw_to_pstn_passwd" value="$(L4_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码或白名单认证</span></div>
+
+		<div id="line4_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L4_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="l4_fw_to_pstn_passwd" id="l4_fw_to_pstn_passwd" value="$(L4_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br></div>
+		 </td>
+		</tr>
+
+</table>
+</td>
+</tr>
+
+<tr>
+<td width="120" height="25"  class="title1">
+</td>
+<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line4_voip_trust_list_target')">黑白名单<span class="showstate" >&gt;&gt;</span></div>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+<div id="line4_voip_trust_list_target" class="invisible">
+<%include line4_voip_trust_list.html>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<div id="line_fw_conf_tab_4_div" class="invisible">
+
+<div id="line5_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+<td colspan="2">
+
+<div id="line5_fw_to_pstn_div" class="$(L5_DISABLE_OUT='0'?'visable':'invisible')">
+<table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+<tr>
+<td width="120" height="25" class="title1">&nbsp;&nbsp;认证模式</td>
+<td width="160" class="text">
+<select name="line5_fw2pstn_auth_mode" id="line5_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line5_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L5_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>不认证</option>
+<option value="PASSWD" $(L5_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>密码认证</option>
+<option value="WLIST" $(L5_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>白名单认证</option>
+<option value="PASSWD_WLIST" $(L5_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>密码或白名单认证</option>
+<option value="BLIST" $(L5_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>黑名单认证</option>
+</select>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr>
+		 <td colspan="2">
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码认证</span></div>
+
+		<div id="line5_fw2pstn_auth_mode_PASSWD_div" class="$(L5_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="line5_fw_to_pstn_passwd" id="line5_fw_to_pstn_passwd" value="$(L5_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码或白名单认证</span></div>
+
+		<div id="line5_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L5_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="l5_fw_to_pstn_passwd" id="l5_fw_to_pstn_passwd" value="$(L5_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br></div>
+		 </td>
+		</tr>
+
+</table>
+</td>
+</tr>
+
+<tr>
+<td width="120" height="25"  class="title1">
+</td>
+<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line5_voip_trust_list_target')">黑白名单<span class="showstate" >&gt;&gt;</span></div>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+<div id="line5_voip_trust_list_target" class="invisible">
+<%include line5_voip_trust_list.html>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<div id="line_fw_conf_tab_5_div" class="invisible">
+
+<div id="line6_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+<td colspan="2">
+
+<div id="line6_fw_to_pstn_div" class="$(L6_DISABLE_OUT='0'?'visable':'invisible')">
+<table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+<tr>
+<td width="120" height="25" class="title1">&nbsp;&nbsp;认证模式</td>
+<td width="160" class="text">
+<select name="line6_fw2pstn_auth_mode" id="line6_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line6_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L6_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>不认证</option>
+<option value="PASSWD" $(L6_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>密码认证</option>
+<option value="WLIST" $(L6_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>白名单认证</option>
+<option value="PASSWD_WLIST" $(L6_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>密码或白名单认证</option>
+<option value="BLIST" $(L6_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>黑名单认证</option>
+</select>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr>
+		 <td colspan="2">
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码认证</span></div>
+
+		<div id="line6_fw2pstn_auth_mode_PASSWD_div" class="$(L6_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="line6_fw_to_pstn_passwd" id="line6_fw_to_pstn_passwd" value="$(L6_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码或白名单认证</span></div>
+
+		<div id="line6_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L6_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="l6_fw_to_pstn_passwd" id="l6_fw_to_pstn_passwd" value="$(L6_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br></div>
+		 </td>
+		</tr>
+
+</table>
+</td>
+</tr>
+
+<tr>
+<td width="120" height="25"  class="title1">
+</td>
+<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line6_voip_trust_list_target')">黑白名单<span class="showstate" >&gt;&gt;</span></div>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+<div id="line6_voip_trust_list_target" class="invisible">
+<%include line6_voip_trust_list.html>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<div id="line_fw_conf_tab_6_div" class="invisible">
+
+<div id="line7_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+<td colspan="2">
+
+<div id="line7_fw_to_pstn_div" class="$(L7_DISABLE_OUT='0'?'visable':'invisible')">
+<table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+<tr>
+<td width="120" height="25" class="title1">&nbsp;&nbsp;认证模式</td>
+<td width="160" class="text">
+<select name="line7_fw2pstn_auth_mode" id="line7_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line7_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L7_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>不认证</option>
+<option value="PASSWD" $(L7_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>密码认证</option>
+<option value="WLIST" $(L7_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>白名单认证</option>
+<option value="PASSWD_WLIST" $(L7_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>密码或白名单认证</option>
+<option value="BLIST" $(L7_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>黑名单认证</option>
+</select>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr>
+		 <td colspan="2">
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码认证</span></div>
+
+		<div id="line7_fw2pstn_auth_mode_PASSWD_div" class="$(L7_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="line7_fw_to_pstn_passwd" id="line7_fw_to_pstn_passwd" value="$(L7_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码或白名单认证</span></div>
+
+		<div id="line7_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L7_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="l7_fw_to_pstn_passwd" id="l7_fw_to_pstn_passwd" value="$(L7_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br></div>
+		 </td>
+		</tr>
+
+</table>
+</td>
+</tr>
+
+<tr>
+<td width="120" height="25"  class="title1">
+</td>
+<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line7_voip_trust_list_target')">黑白名单<span class="showstate" >&gt;&gt;</span></div>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+<div id="line7_voip_trust_list_target" class="invisible">
+<%include line7_voip_trust_list.html>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<div id="line_fw_conf_tab_7_div" class="invisible">
+
+<div id="line8_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+<td colspan="2">
+
+<div id="line8_fw_to_pstn_div" class="$(L8_DISABLE_OUT='0'?'visable':'invisible')">
+<table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+<tr>
+<td width="120" height="25" class="title1">&nbsp;&nbsp;认证模式</td>
+<td width="160" class="text">
+<select name="line8_fw2pstn_auth_mode" id="line8_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line8_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L8_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>不认证</option>
+<option value="PASSWD" $(L8_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>密码认证</option>
+<option value="WLIST" $(L8_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>白名单认证</option>
+<option value="PASSWD_WLIST" $(L8_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>密码或白名单认证</option>
+<option value="BLIST" $(L8_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>黑名单认证</option>
+</select>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr>
+		 <td colspan="2">
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码认证</span></div>
+
+		<div id="line8_fw2pstn_auth_mode_PASSWD_div" class="$(L8_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="line8_fw_to_pstn_passwd" id="line8_fw_to_pstn_passwd" value="$(L8_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br><span class="stitle">认证模式 - 密码或白名单认证</span></div>
+
+		<div id="line8_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L8_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+						<tr>
+						 <td width="120" height="25" class="title1">认证密码</td>
+						 <td width="160" class="text">
+						  <input type="password" name="l8_fw_to_pstn_passwd" id="l8_fw_to_pstn_passwd" value="$(L8_FW_TO_PSTN_PASSWD)" class="edit">
+						 </td>
+						</tr>
+
+		  </table>
+		</div>
+		   <div class="invisible"><br></div>
+		 </td>
+		</tr>
+
+</table>
+</td>
+</tr>
+
+<tr>
+<td width="120" height="25"  class="title1">
+</td>
+<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line8_voip_trust_list_target')">黑白名单<span class="showstate" >&gt;&gt;</span></div>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+<div id="line8_voip_trust_list_target" class="invisible">
+<%include line8_voip_trust_list.html>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+<%endif>
+
+</td>
+</tr>
+
+</table>
+</div>
+
+</td>
+</tr>
+
+
+</table>
+</td>
+</table></div>
+</td>
+</tr>
+
+</table>

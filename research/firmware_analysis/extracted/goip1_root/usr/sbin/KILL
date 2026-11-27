@@ -1,0 +1,5 @@
+#!/bin/sh
+[ "$1" = "httpd" ] && killall httpd
+[ "$1" = "sipcli" ] && killall sipcli
+[ "$1" = "mg" ] && killall mg
+[ "$1" = "ata" ] && killall ata

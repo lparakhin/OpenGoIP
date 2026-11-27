@@ -1,0 +1,252 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set GPRS_DISABLE:=$(gprs_disable='on'?'0':'1')>
+<%if $(ENDPOINT_TYPE='SIP')>
+  <%set EXPIRY_M:=$(expiry_m='on'?'1':'0')>
+<%endif>
+<%endif>
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >SIM卡设置</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="sim_setting" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">GPRS注册</td>
+             <td width="160" class="text">
+              <input type="radio" name="gprs_disable" value="on" id="gprs_enable" $(GPRS_DISABLE!='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="gprs_disable" value="off" id="gprs_disable" $(GPRS_DISABLE='1'?'checked':'')><span>禁用</span>
+             </td>
+            </tr>
+
+        <%if $(ENDPOINT_TYPE='SIP')>
+            <tr>
+             <td width="180" height="25" class="title1">限制时间用完SIP保持注册</td>
+             <td width="160" class="text">
+              <input type="radio" name="expiry_m" value="on" id="expiry_m_enable" $(EXPIRY_M='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="expiry_m" value="off" id="expiry_m_disable" $(EXPIRY_M!='1'?'checked':'')><span>禁用</span>           
+             </td>
+            </tr>
+        <%endif>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="line_sim_conf" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td class="text">
+                  <input type=radio name="line_sim_conf_tab" value="line1_sim_conf" onclick="toggle2('line_sim_conf_tab', $(TELPORT), 0)" checked>线路1&nbsp;
+                  <%if $(TELPORT -ge 2)>
+                  <input type=radio name="line_sim_conf_tab" value="line2_sim_conf" onclick="toggle2('line_sim_conf_tab', $(TELPORT), 1)">线路2&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 3)>
+                  <input type=radio name="line_sim_conf_tab" value="line3_sim_conf" onclick="toggle2('line_sim_conf_tab', $(TELPORT), 2)">线路3&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 4)>
+                  <input type=radio name="line_sim_conf_tab" value="line4_sim_conf" onclick="toggle2('line_sim_conf_tab', $(TELPORT), 3)">线路4&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 5)>
+                  <input type=radio name="line_sim_conf_tab" value="line5_sim_conf" onclick="toggle2('line_sim_conf_tab', $(TELPORT), 4)">线路5&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 6)>
+                  <input type=radio name="line_sim_conf_tab" value="line6_sim_conf" onclick="toggle2('line_sim_conf_tab', $(TELPORT), 5)">线路6&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 7)>
+                  <input type=radio name="line_sim_conf_tab" value="line7_sim_conf" onclick="toggle2('line_sim_conf_tab', $(TELPORT), 6)">线路7&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 8)>
+                  <input type=radio name="line_sim_conf_tab" value="line8_sim_conf" onclick="toggle2('line_sim_conf_tab', $(TELPORT), 7)">线路8&nbsp;
+                  <%endif>
+                 </td>
+                </tr>
+                <tr>
+                 <td>
+                  <div id="line_sim_conf_tab_0_div" class="visable">
+
+                 <div id="line1_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line1_sim_settings_target" class="visible">
+   <%include line1_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%if $(TELPORT -ge 2)>
+                  <div id="line_sim_conf_tab_1_div" class="invisible">
+
+                 <div id="line2_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line2_sim_settings_target" class="visible">
+   <%include line2_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 3)>
+                  <div id="line_sim_conf_tab_2_div" class="invisible">
+
+                 <div id="line3_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line3_sim_settings_target" class="visible">
+   <%include line3_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 4)>
+                  <div id="line_sim_conf_tab_3_div" class="invisible">
+
+                 <div id="line4_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line4_sim_settings_target" class="visible">
+   <%include line4_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 5)>
+                  <div id="line_sim_conf_tab_4_div" class="invisible">
+
+                 <div id="line5_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line5_sim_settings_target" class="visible">
+   <%include line5_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 6)>
+                  <div id="line_sim_conf_tab_5_div" class="invisible">
+
+                 <div id="line6_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line6_sim_settings_target" class="visible">
+   <%include line6_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 7)>
+                  <div id="line_sim_conf_tab_6_div" class="invisible">
+
+                 <div id="line7_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line7_sim_settings_target" class="visible">
+   <%include line7_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 8)>
+                  <div id="line_sim_conf_tab_7_div" class="invisible">
+
+                 <div id="line8_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line8_sim_settings_target" class="visible">
+   <%include line8_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+
+          </table>
+		  	</tr>
+		   </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+
+<script lang="javascript" src="/script/addconfig.js"></script>
+<script lang="javascript">
+function auto_cfg()
+{
+
+	if(!confirm("自动配置其他线路:\nSIM卡资费汇报识别号参数为前一路加1。\nSIM卡电话号码和IMEI参数不变动。\n其他参数与第一路相同。")) return;
+	auto_config("line", "_sim_exp", $(TELPORT), 0);
+	auto_config("line", "_sim_call_limit", $(TELPORT), 0);
+	auto_config("line", "_exp_drop", $(TELPORT), 0, 1);
+	auto_config("line", "_sim_exp_unit", $(TELPORT), 0);
+	auto_config("line", "_sim_strp_num", $(TELPORT), 0);
+	auto_config("line", "_sim_strp_time", $(TELPORT), 0);
+	auto_config("line", "_sim_id", $(TELPORT), 1);
+	auto_config("line", "_gsm_pin", $(TELPORT), 0);
+	auto_config("line", "_gsm_pin2", $(TELPORT), 0);
+	auto_config("line", "_gsm_caller_anonymous", $(TELPORT), 0, 1);
+}
+</script>

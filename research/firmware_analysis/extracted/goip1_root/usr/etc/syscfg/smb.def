@@ -1,0 +1,7 @@
+SMB_SVR string
+SMB_ID integer
+SMB_KEY string
+SMB_RC4_KEY string
+RMSIM_ENABLE bool
+SMB_NET_TYPE integer
+SMB_RMSIM bool

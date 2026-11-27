@@ -1,0 +1,86 @@
+<%if $(httpd.requestMethod='POST')>
+<%call system.exec: /httpd_bin/dial_test, $(call_time), $(call_count), $(telnum)>
+<%endif>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>dial_test</title>
+    <style type="text/css">
+        body{
+            /*background: #cccccc;*/
+            width:600px;
+            margin:0 0 0 0;
+            font-size:14px;
+            font-weight: bold;
+            color: #003366;
+        }
+        #dial h2 {
+            font-size: 20px;
+            font-weight: bold;
+            font-family: helvetica,arial;
+            color: #cccccc;
+            background-color: #003366;
+            padding: 6px;
+        }
+        #dial dl textarea{
+            width: 400px;
+            height: 120px;
+        }
+        #dial dl dd {
+            padding: 4px 0;
+        }
+        input.text{
+            background-color: #dde2e3;
+            width: 60px;
+        }
+        #submit {
+            background-color: inherit;
+            cursor: pointer;
+        }
+        #submit:hover {
+            color: blue;
+            text-decoration: underline;
+        }
+    </style>
+    <script type="text/javascript">
+//        var a = '  abc  ';
+//        var b = 'ccc';
+//        var c = a.replace(/^\s+|\s+$/g,"")+b;
+//        alert(c);
+        function check_func() {
+            var telnum = document.getElementById('telnum');
+            var call_time = document.getElementById('call_time');
+            var call_count = document.getElementById('call_count');
+            if(telnum.value == ''){
+                alert("电话号码不能为空！");
+                return false;
+            }
+            if(call_time.value == ''){
+                alert('呼叫时长不能为空！');
+                return false;
+            }
+            if(call_count.value == ''){
+                alert('通话次数不能为空！');
+                return false;
+            }
+            telnum.value = telnum.value.replace(/[\r\n\s]/g,'');
+            return true
+        }
+    </script>
+</head>
+<body>
+    <div id="dial">
+        <h2>Dial Test</h2>
+        <form method="post" action="" onsubmit="return check_func()">
+            <dl>
+            <dd>呼叫号码：</dd>
+	    <dd><textarea id="telnum" name="telnum"></textarea></dd>
+            <dd>通话时长：<input type="text" id="call_time" name="call_time" class="text"> 秒</dd>
+            <dd>通话次数：<input type="text" id="call_count" name="call_count" class="text"> 次</dd>
+            <dd><input type="submit" id="submit" value="提交"></dd>
+            </dl>
+        </form>
+    </div>
+</body>
+</html>

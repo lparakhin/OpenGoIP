@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "DOSMS$1,$2" > /etc/ipin

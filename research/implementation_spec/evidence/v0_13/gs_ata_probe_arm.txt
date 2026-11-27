@@ -1,0 +1,182 @@
+# Raw pre-link GS opcodes; branch relocations are not resolved. Literal words may appear in selected spans.
+# range 0003d340..0003d3f0
+0003d340: push     {r4, r5, r6, r7, lr}
+0003d344: mov      r2, #0x200
+0003d348: mov      r4, r0
+0003d34c: mov      r7, r1
+0003d350: mov      r1, #0
+0003d354: sub      sp, sp, #0x210
+0003d358: add      r6, sp, #0x10
+0003d35c: mov      r0, r6
+0003d360: bl       #0x3d360
+0003d364: ldr      r0, [r4, #0x5ac]
+0003d368: cmp      r0, #0
+0003d36c: beq      #0x6a734
+0003d370: ldr      r4, [r0, #0x154]
+0003d374: cmp      r4, #0
+0003d378: beq      #0x6a740
+0003d37c: ldr      r3, [r4, #0x64]
+0003d380: tst      r3, #1
+0003d384: beq      #0x6a74c
+0003d388: ldr      r5, [r4, #0x464]
+0003d38c: cmp      r5, #0
+0003d390: bne      #0x6a758
+0003d394: ldr      ip, [r4, #0x45c]
+0003d398: subs     r3, ip, #0
+0003d39c: ldr      r2, [pc, #0x4c]
+0003d3a0: mov      r0, r6
+0003d3a4: mov      r1, #0x200
+0003d3a8: beq      #0x6a770
+0003d3ac: ldr      ip, [r4, #0x460]
+0003d3b0: str      ip, [sp]
+0003d3b4: add      ip, ip, #1
+0003d3b8: str      ip, [r4, #0x460]
+0003d3bc: ldr      ip, [r4, #0x10]
+0003d3c0: str      ip, [sp, #4]
+0003d3c4: ldr      ip, [r4, #0xc]
+0003d3c8: str      r7, [sp, #0xc]
+0003d3cc: str      ip, [sp, #8]
+0003d3d0: bl       #0x3d3d0
+0003d3d4: mov      r1, r6
+0003d3d8: mov      r2, r0
+0003d3dc: mov      r3, r5
+0003d3e0: mov      r0, r4
+0003d3e4: bl       #0x3d3e4
+0003d3e8: add      sp, sp, #0x210
+0003d3ec: pop      {r4, r5, r6, r7, pc}
+# range 00043634..0004375c
+00043634: push     {r4, r5, r6, lr}
+00043638: mov      r5, r0
+0004363c: ldr      r3, [r0, #0xc]
+00043640: cmp      r3, #0
+00043644: sub      r3, r3, #1
+00043648: sub      sp, sp, #0xc
+0004364c: str      r3, [r0, #0xc]
+00043650: ldr      r4, [r0, #0x20]
+00043654: blt      #0x76d34
+00043658: ldr      r6, [pc, #0xfc]
+0004365c: ldr      r3, [r6]
+00043660: cmp      r3, #0
+00043664: beq      #0x76cdc
+00043668: ldr      r3, [pc, #0xf0]
+0004366c: str      r3, [sp]
+00043670: mov      r0, #4
+00043674: ldr      r3, [r4]
+00043678: ldr      ip, [r3, #0x2ac]
+0004367c: ldr      lr, [r5, #4]
+00043680: add      ip, ip, #1
+00043684: ldr      r1, [pc, #0xd8]
+00043688: ldr      r2, [pc, #0xd8]
+0004368c: ldr      r3, [pc, #0xd8]
+00043690: stmib    sp, {ip, lr}
+00043694: bl       #0x43694
+00043698: add      ip, r4, #0x20
+0004369c: ldr      r2, [r5, #8]
+000436a0: ldr      r0, [r4, #4]
+000436a4: ldr      r1, [r5, #4]
+000436a8: mov      r3, #0x40
+000436ac: str      ip, [sp]
+000436b0: mov      ip, #0x10
+000436b4: str      ip, [sp, #4]
+000436b8: bl       #0x436b8
+000436bc: cmp      r0, #0
+000436c0: bge      #0x76df4
+000436c4: ldr      r3, [r6]
+000436c8: cmp      r3, #0
+000436cc: beq      #0x76e00
+000436d0: bl       #0x436d0
+000436d4: ldr      r0, [r0]
+000436d8: bl       #0x436d8
+000436dc: ldr      ip, [pc, #0x8c]
+000436e0: mov      lr, r0
+000436e4: ldr      r1, [pc, #0x78]
+000436e8: mov      r0, #4
+000436ec: ldr      r2, [pc, #0x74]
+000436f0: ldr      r3, [pc, #0x7c]
+000436f4: stm      sp, {ip, lr}
+000436f8: bl       #0x436f8
+000436fc: b        #0x76e30
+00043700: ldr      r3, [r0, #0x10]
+00043704: cmp      r3, #1
+00043708: ldr      r2, [r0, #0x14]
+0004370c: bne      #0x76e10
+00043710: ldr      r3, [r4]
+00043714: mov      r1, r4
+00043718: ldr      r0, [r3, #0x5ac]
+0004371c: bl       #0x4371c
+00043720: b        #0x76e38
+00043724: cmp      r2, #0
+00043728: ldrne    r3, [r4]
+0004372c: movne    r1, r4
+00043730: ldrne    r0, [r3, #0x5ac]
+00043734: blne     #0x43734
+00043738: mov      r2, #0
+0004373c: str      r2, [r4, #0x458]
+00043740: mov      r0, r4
+00043744: ldr      r1, [r5]
+00043748: add      sp, sp, #0xc
+0004374c: pop      {r4, r5, r6, lr}
+00043750: b        #0x76c4c
+00043754: add      sp, sp, #0xc
+00043758: pop      {r4, r5, r6, pc}
+# range 00043778..00043868
+00043778: push     {r4, r5, r6, r7, r8, lr}
+0004377c: mov      r5, r0
+00043780: mov      r6, r1
+00043784: mov      r0, #1
+00043788: mov      r1, #0x24
+0004378c: mov      r8, r3
+00043790: mov      r7, r2
+00043794: sub      sp, sp, #4
+00043798: bl       #0x43798
+0004379c: mov      r4, r0
+000437a0: cmp      r4, #0
+000437a4: mov      r0, #1
+000437a8: ldr      r1, [pc, #0xb8]
+000437ac: ldr      r2, [pc, #0xb8]
+000437b0: ldr      r3, [pc, #0xb8]
+000437b4: beq      #0x76f80
+000437b8: ldr      r3, [r5, #0x44]
+000437bc: mov      r0, r6
+000437c0: str      r3, [r4]
+000437c4: bl       #0x437c4
+000437c8: mov      ip, r0
+000437cc: cmp      ip, #0
+000437d0: mov      r0, #1
+000437d4: mov      r1, r4
+000437d8: ldr      r2, [pc, #0x8c]
+000437dc: ldr      r3, [pc, #0x90]
+000437e0: str      ip, [r4, #4]
+000437e4: bne      #0x76fc4
+000437e8: ldr      r1, [pc, #0x78]
+000437ec: ldr      ip, [pc, #0x84]
+000437f0: str      ip, [sp]
+000437f4: bl       #0x437f4
+000437f8: add      sp, sp, #4
+000437fc: pop      {r4, r5, r6, r7, r8, pc}
+00043800: ldr      r2, [pc, #0x74]
+00043804: ldr      r0, [pc, #0x74]
+00043808: str      r7, [r4, #8]
+0004380c: str      r8, [r4, #0xc]
+00043810: str      r5, [r4, #0x20]
+00043814: bl       #0x43814
+00043818: mov      ip, r0
+0004381c: cmp      r0, #0
+00043820: ldr      r2, [pc, #0x44]
+00043824: ldr      r3, [pc, #0x58]
+00043828: mov      r0, #1
+0004382c: ldr      r1, [pc, #0x34]
+00043830: str      ip, [r4, #0x18]
+00043834: ldreq    ip, [pc, #0x3c]
+00043838: streq    ip, [sp]
+0004383c: bleq     #0x4383c
+00043840: ldr      r0, [r4, #0x18]
+00043844: mov      r1, #0
+00043848: bl       #0x43848
+0004384c: ldr      r3, [r5, #0x58]
+00043850: mov      r0, r4
+00043854: str      r4, [r5, #0x58]
+00043858: str      r3, [r4, #0x1c]
+0004385c: add      sp, sp, #4
+00043860: pop      {r4, r5, r6, r7, r8, lr}
+00043864: b        #0x76e78

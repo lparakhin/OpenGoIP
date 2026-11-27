@@ -1,0 +1,1662 @@
+{
+  "DAT_00014b10": {
+    "target": "000177b0",
+    "text": "/tmp/mdb.str"
+  },
+  "DAT_00014b18": {
+    "target": "00017770",
+    "text": "%s:%s:%d: SYSTEM ERROR: %m\n"
+  },
+  "DAT_00014b1c": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_00014b20": {
+    "target": "000176a8",
+    "text": "mdb_connect"
+  },
+  "DAT_000152a0": {
+    "target": "000177f1",
+    "text": "%s c %s %d\n"
+  },
+  "DAT_000152ac": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_000152b0": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_000152b4": {
+    "target": "000176fc",
+    "text": "mdb_getRecordNoByIndex"
+  },
+  "DAT_000146f8": {
+    "target": "000175b8",
+    "text": "%s getRecord data: %s"
+  },
+  "DAT_0000c3d8": {
+    "target": "00016287",
+    "text": "%s:%d"
+  },
+  "DAT_0000bf74": {
+    "target": "00016187",
+    "text": "cannot init module: %s\n"
+  },
+  "DAT_0000dd9c": {
+    "target": "00016202",
+    "text": "%s/%s"
+  },
+  "DAT_0001345c": {
+    "target": "00017150",
+    "text": "requestMethod"
+  },
+  "DAT_00013468": {
+    "target": "0001715e",
+    "text": "contentLength"
+  },
+  "DAT_00013478": {
+    "target": "00017144",
+    "text": "contentType"
+  },
+  "DAT_0001347c": {
+    "target": "0001716c",
+    "text": "host"
+  },
+  "DAT_00013480": {
+    "target": "00017171",
+    "text": "userAgent"
+  },
+  "DAT_00013484": {
+    "target": "0001717b",
+    "text": "requestPath"
+  },
+  "DAT_00013488": {
+    "target": "00017187",
+    "text": "authUser"
+  },
+  "DAT_0001348c": {
+    "target": "00017190",
+    "text": "authPassword"
+  },
+  "DAT_00013490": {
+    "target": "0001719d",
+    "text": "clientAddr"
+  },
+  "DAT_00013494": {
+    "target": "000171a8",
+    "text": "charset"
+  },
+  "DAT_00013498": {
+    "target": "00015d38",
+    "text": "LANG"
+  },
+  "DAT_0001349c": {
+    "target": "00018350",
+    "text": "iso-8859-1"
+  },
+  "DAT_000134a0": {
+    "target": "000171b0",
+    "text": "/usr/share/locale/%s/HTTP_CHARSET"
+  },
+  "DAT_000134ac": {
+    "target": "000171d2",
+    "text": "zh_CN"
+  },
+  "DAT_000134b0": {
+    "target": "000171d8",
+    "text": "gb2312"
+  },
+  "DAT_000134b4": {
+    "target": "000171df",
+    "text": "zh_TW"
+  },
+  "DAT_000134b8": {
+    "target": "000171e5",
+    "text": "big5"
+  },
+  "DAT_000134bc": {
+    "target": "000171ea",
+    "text": "iso-8859-1"
+  },
+  "DAT_000104ec": {
+    "target": "00016e08",
+    "text": "getLower: %s\n"
+  },
+  "DAT_000104f4": {
+    "target": "00016dfd",
+    "text": "write: %s\n"
+  },
+  "DAT_0000d220": {
+    "target": "000164bd",
+    "text": "GET"
+  },
+  "DAT_0000d22c": {
+    "target": "000164c1",
+    "text": "POST"
+  },
+  "DAT_0000d228": {
+    "target": "000164c6",
+    "text": "Invalid method '%d'"
+  },
+  "DAT_0000cedc": {
+    "target": "00016483",
+    "text": "%list"
+  },
+  "DAT_0000cee8": {
+    "target": "00016474",
+    "text": "!OK"
+  },
+  "DAT_0000caa4": {
+    "target": "00016410",
+    "text": ".syscfg-client-%d"
+  },
+  "DAT_0000caac": {
+    "target": "00016422",
+    "text": "unix_bind(): %s\n"
+  },
+  "DAT_0000cab0": {
+    "target": "00016433",
+    "text": "unix bind socket %s error\n"
+  },
+  "DAT_0000cab8": {
+    "target": "0001644e",
+    "text": "sendto error\n"
+  },
+  "DAT_000149c8": {
+    "target": "00017770",
+    "text": "%s:%s:%d: SYSTEM ERROR: %m\n"
+  },
+  "DAT_000149cc": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_000149d0": {
+    "target": "0001768c",
+    "text": "receive_ndata"
+  },
+  "DAT_0000c108": {
+    "target": "0001619f",
+    "text": "type"
+  },
+  "DAT_0000c10c": {
+    "target": "000161a4",
+    "text": "static"
+  },
+  "DAT_0000c110": {
+    "target": "000161ab",
+    "text": "dynamic"
+  },
+  "DAT_0000c114": {
+    "target": "000161b3",
+    "text": "localonly"
+  },
+  "DAT_0000c118": {
+    "target": "000161bd",
+    "text": "yes"
+  },
+  "DAT_000108d0": {
+    "target": "00016e65",
+    "text": "gettime"
+  },
+  "DAT_000108d8": {
+    "target": "00016e6d",
+    "text": "%G:%j:%H:%M:%S:"
+  },
+  "DAT_0000f838": {
+    "target": "00016ce8",
+    "text": "403 Permission Denied\n"
+  },
+  "DAT_0000f844": {
+    "target": "00016cff",
+    "text": "<HTML><HEAD><TITLE>403 Permission Denied</TITLE></HEAD>\n"
+  },
+  "DAT_0000f848": {
+    "target": "00016d38",
+    "text": "<BODY><H1>Access to the request URL was denied!</H1>\n"
+  },
+  "DAT_0000c1f4": {
+    "target": "000161c4",
+    "text": "127.0.0.1"
+  },
+  "DAT_00009fe0": {
+    "target": "00015d12",
+    "text": "%s:%s():%d: cannot set syscfg: %s=%s\n"
+  },
+  "DAT_00009fd8": {
+    "target": "00015ce8",
+    "text": "csp.c"
+  },
+  "DAT_00009fdc": {
+    "target": "00015c74",
+    "text": "csp_setvar"
+  },
+  "DAT_00009fe4": {
+    "target": "00015d38",
+    "text": "LANG"
+  },
+  "DAT_00009fd4": {
+    "target": "00015cee",
+    "text": "%s:%s():%d: can not find module: %s"
+  },
+  "DAT_0000a990": {
+    "target": "00015de2",
+    "text": "%s:%d: ')' missing!\n"
+  },
+  "DAT_0000a994": {
+    "target": "00015df7",
+    "text": "%s:%d: invalid expr!\n"
+  },
+  "DAT_0000a998": {
+    "target": "00015e0d",
+    "text": "%s:%d: '>' missing!\n"
+  },
+  "DAT_0000a9a0": {
+    "target": "00015e22",
+    "text": "%s:%d: process control tag failed!\n"
+  },
+  "DAT_0000e114": {
+    "target": "000165ba",
+    "text": "Set-Cookie: %s=%s; path=/;"
+  },
+  "DAT_0001407c": {
+    "target": "00016c07",
+    "text": "GMT"
+  },
+  "DAT_000148b4": {
+    "target": "00017770",
+    "text": "%s:%s:%d: SYSTEM ERROR: %m\n"
+  },
+  "DAT_000148b8": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_000148bc": {
+    "target": "0001767c",
+    "text": "receive_data"
+  },
+  "DAT_00010864": {
+    "target": "00016e5c",
+    "text": "DBL"
+  },
+  "DAT_00010868": {
+    "target": "00016e60",
+    "text": "%02x"
+  },
+  "DAT_0000e474": {
+    "target": "000165d5",
+    "text": "401 Please Authenticate"
+  },
+  "DAT_0000e478": {
+    "target": "000165ed",
+    "text": "WWW-Authenticate: Basic realm=\"%s\"\n"
+  },
+  "DAT_0000e9a0": {
+    "target": "000166a9",
+    "text": "Invalid IP address format"
+  },
+  "DAT_0000e9a4": {
+    "target": "000166c3",
+    "text": "Invalid acl action"
+  },
+  "DAT_0000e99c": {
+    "target": "00016515",
+    "text": "error"
+  },
+  "DAT_0000f610": {
+    "target": "00016c3f",
+    "text": "304 Not Modified\n"
+  },
+  "DAT_00014248": {
+    "target": "0001758c",
+    "text": "%02d:%02d:%02d"
+  },
+  "DAT_00014250": {
+    "target": "0001759b",
+    "text": "%s():%d: unknown type\n"
+  },
+  "DAT_00014254": {
+    "target": "000174f0",
+    "text": "setVar"
+  },
+  "DAT_00014238": {
+    "target": "0001757a",
+    "text": "TIME_FORMAT"
+  },
+  "DAT_00012f54": {
+    "target": "00017087",
+    "text": "read() error: %m\n"
+  },
+  "DAT_00012f58": {
+    "target": "00017099",
+    "text": "send() error: %m\n"
+  },
+  "DAT_00012f4c": {
+    "target": "0001706e",
+    "text": "cannot open file %s: %m\n"
+  },
+  "DAT_0000cbac": {
+    "target": "0001645c",
+    "text": "?%s"
+  },
+  "DAT_0000e66c": {
+    "target": "0001663d",
+    "text": ".gif"
+  },
+  "DAT_0000e670": {
+    "target": "00016642",
+    "text": "image/gif"
+  },
+  "DAT_0000e674": {
+    "target": "0001664c",
+    "text": ".jpg"
+  },
+  "DAT_0000e678": {
+    "target": "00016651",
+    "text": "image/jpeg"
+  },
+  "DAT_0000e67c": {
+    "target": "0001665c",
+    "text": ".xbm"
+  },
+  "DAT_0000e680": {
+    "target": "00016661",
+    "text": "image/xbm"
+  },
+  "DAT_0000e684": {
+    "target": "0001666b",
+    "text": ".png"
+  },
+  "DAT_0000e688": {
+    "target": "00016670",
+    "text": "image/png"
+  },
+  "DAT_0000e68c": {
+    "target": "0001667a",
+    "text": ".css"
+  },
+  "DAT_0000e690": {
+    "target": "0001667f",
+    "text": "text/css"
+  },
+  "DAT_0000e694": {
+    "target": "00016688",
+    "text": "text/"
+  },
+  "DAT_0000c308": {
+    "target": "000161e2",
+    "text": "303 See Other\n"
+  },
+  "DAT_0000c30c": {
+    "target": "000161f1",
+    "text": "Location: http://%s/%s"
+  },
+  "DAT_0000c310": {
+    "target": "00016208",
+    "text": "<HTML>\n<HEAD>\n"
+  },
+  "DAT_0000c314": {
+    "target": "00016217",
+    "text": "<META HTTP-EQUIV=\"refresh\" CONTENT=\"0; URL=http://%s/%s\">\n"
+  },
+  "DAT_0000c318": {
+    "target": "00016d2f",
+    "text": "</HEAD>\n"
+  },
+  "DAT_0000c31c": {
+    "target": "00016252",
+    "text": "<BODY><a href=\"http://%s/%s\n\">Click here</a></BODY>\n"
+  },
+  "DAT_0000c320": {
+    "target": "00016cdf",
+    "text": "</HTML>\n"
+  },
+  "DAT_00012ffc": {
+    "target": "000161e2",
+    "text": "303 See Other\n"
+  },
+  "DAT_00013000": {
+    "target": "000170ab",
+    "text": "Location: %s"
+  },
+  "DAT_00013004": {
+    "target": "00016208",
+    "text": "<HTML>\n<HEAD>\n"
+  },
+  "DAT_00013008": {
+    "target": "000170b8",
+    "text": "<META HTTP-EQUIV=\"refresh\" CONTENT=\"0; URL=%s\">\n"
+  },
+  "DAT_0001300c": {
+    "target": "00016d2f",
+    "text": "</HEAD>\n"
+  },
+  "DAT_00013010": {
+    "target": "000170e9",
+    "text": "<BODY><a href=\"%s\">Click here</a></BODY>\n"
+  },
+  "DAT_00013014": {
+    "target": "00016cdf",
+    "text": "</HTML>\n"
+  },
+  "DAT_000145a4": {
+    "target": "00017520",
+    "text": "%s:%d %d:%d\n"
+  },
+  "DAT_000145a8": {
+    "target": "0001750c",
+    "text": "getAllRecordByIndex"
+  },
+  "DAT_000145b8": {
+    "target": "000175b8",
+    "text": "%s getRecord data: %s"
+  },
+  "DAT_000145b4": {
+    "target": "00017526",
+    "text": "%d:%d\n"
+  },
+  "DAT_00014d3c": {
+    "target": "000177c6",
+    "text": "%s a "
+  },
+  "DAT_00014d44": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_00014d4c": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_00014d50": {
+    "target": "000176c0",
+    "text": "mdb_add"
+  },
+  "DAT_00012c00": {
+    "target": "00017013",
+    "text": "cannot open/create file %s: %m\n"
+  },
+  "DAT_00012c04": {
+    "target": "00017033",
+    "text": "get boundary failed!\n"
+  },
+  "DAT_00012c08": {
+    "target": "00017049",
+    "text": "get part failed!\n"
+  },
+  "DAT_00012c0c": {
+    "target": "0001705b",
+    "text": "write() error: %m\n"
+  },
+  "DAT_00009cf4": {
+    "target": "00015cc3",
+    "text": "%s:%s():%d: can not find module: %s\n"
+  },
+  "DAT_00009cf8": {
+    "target": "00015ce8",
+    "text": "csp.c"
+  },
+  "DAT_00009cfc": {
+    "target": "00015c68",
+    "text": "csp_getvar"
+  },
+  "DAT_0000c22c": {
+    "target": "000161c4",
+    "text": "127.0.0.1"
+  },
+  "DAT_00012114": {
+    "target": "00016ebc",
+    "text": "setcfg %s=%s\n"
+  },
+  "DAT_0000c1bc": {
+    "target": "00015d38",
+    "text": "LANG"
+  },
+  "DAT_000156ac": {
+    "target": "00017815",
+    "text": "%s A %s\n"
+  },
+  "DAT_000156bc": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_000156c4": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_000156c8": {
+    "target": "00017744",
+    "text": "mdb_getAllRecordByIndex2"
+  },
+  "DAT_00014c1c": {
+    "target": "000177bd",
+    "text": "%s c %s\n"
+  },
+  "DAT_00014c24": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_00014c2c": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_00014c30": {
+    "target": "000176b4",
+    "text": "mdb_create"
+  },
+  "DAT_00014c28": {
+    "target": "00017770",
+    "text": "%s:%s:%d: SYSTEM ERROR: %m\n"
+  },
+  "DAT_00015050": {
+    "target": "000177de",
+    "text": "%s s %s %s\n"
+  },
+  "DAT_00015058": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_00015060": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_00015064": {
+    "target": "000176e0",
+    "text": "mdb_search"
+  },
+  "DAT_0000f26c": {
+    "target": "00016bf7",
+    "text": "%a, %d %b %Y %T GMT"
+  },
+  "DAT_0000fa08": {
+    "target": "0001663d",
+    "text": ".gif"
+  },
+  "DAT_0000fa0c": {
+    "target": "00016642",
+    "text": "image/gif"
+  },
+  "DAT_0000fa10": {
+    "target": "0001664c",
+    "text": ".jpg"
+  },
+  "DAT_0000fa14": {
+    "target": "00016651",
+    "text": "image/jpeg"
+  },
+  "DAT_0000fa18": {
+    "target": "0001665c",
+    "text": ".xbm"
+  },
+  "DAT_0000fa1c": {
+    "target": "00016661",
+    "text": "image/xbm"
+  },
+  "DAT_0000fa20": {
+    "target": "0001666b",
+    "text": ".png"
+  },
+  "DAT_0000fa24": {
+    "target": "00016670",
+    "text": "image/png"
+  },
+  "DAT_0000fa28": {
+    "target": "0001667a",
+    "text": ".css"
+  },
+  "DAT_0000fa2c": {
+    "target": "0001667f",
+    "text": "text/css"
+  },
+  "DAT_0000fa30": {
+    "target": "00016d6e",
+    "text": ".htm"
+  },
+  "DAT_0000fa38": {
+    "target": "000164da",
+    "text": "text/html"
+  },
+  "DAT_0000fa34": {
+    "target": "000162dc",
+    "text": ".html"
+  },
+  "DAT_0000fa3c": {
+    "target": "00016d73",
+    "text": ".txt"
+  },
+  "DAT_0000fa40": {
+    "target": "00016d78",
+    "text": "text/plain"
+  },
+  "DAT_0000fa44": {
+    "target": "00016d83",
+    "text": "application/octet-stream"
+  },
+  "DAT_00009bb4": {
+    "target": "00015cab",
+    "text": "Cache-Control: no-cache"
+  },
+  "DAT_00014a6c": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_00014a68": {
+    "target": "00017770",
+    "text": "%s:%s:%d: SYSTEM ERROR: %m\n"
+  },
+  "DAT_00014a70": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_00014a74": {
+    "target": "0001769c",
+    "text": "receive_ack"
+  },
+  "DAT_00013aa4": {
+    "target": "00016e68",
+    "text": "time"
+  },
+  "DAT_00013aa8": {
+    "target": "000174b9",
+    "text": "%08lx"
+  },
+  "DAT_0000b99c": {
+    "target": "00015e46",
+    "text": "%s:%s():%d: invalid tag name: %s"
+  },
+  "DAT_0000ba5c": {
+    "target": "00015ce8",
+    "text": "csp.c"
+  },
+  "DAT_0000ba60": {
+    "target": "00015c80",
+    "text": "process_ctrl_tag"
+  },
+  "DAT_0000b9a4": {
+    "target": "00015e67",
+    "text": "%s:%s():%d: trailing charator: %c"
+  },
+  "DAT_0000b9ac": {
+    "target": "00015e89",
+    "text": "to many nested control"
+  },
+  "DAT_0000b9b0": {
+    "target": "00015ea0",
+    "text": "elif"
+  },
+  "DAT_0000b9b4": {
+    "target": "00015ea5",
+    "text": "elif not match"
+  },
+  "DAT_0000b9b8": {
+    "target": "00015eb4",
+    "text": "else"
+  },
+  "DAT_0000b9bc": {
+    "target": "00015eb9",
+    "text": "else not match"
+  },
+  "DAT_0000b9c0": {
+    "target": "00015ec8",
+    "text": "endif"
+  },
+  "DAT_0000b9c4": {
+    "target": "00015ece",
+    "text": "endif not match"
+  },
+  "DAT_0000b9c8": {
+    "target": "00015ede",
+    "text": "for"
+  },
+  "DAT_0000b9cc": {
+    "target": "00015ee2",
+    "text": "too many nested control"
+  },
+  "DAT_0000b9d0": {
+    "target": "00015efa",
+    "text": "too many local varialbe"
+  },
+  "DAT_0000b9d4": {
+    "target": "00015f12",
+    "text": "= expected!"
+  },
+  "DAT_0000b9dc": {
+    "target": "00015f29",
+    "text": "%s:%s():%d: invalid for statement: %s\n"
+  },
+  "DAT_0000b9f8": {
+    "target": "00015f1e",
+    "text": ") missing!"
+  },
+  "DAT_0000b9e4": {
+    "target": "00015f53",
+    "text": "'to' expected"
+  },
+  "DAT_0000b9f0": {
+    "target": "00015f87",
+    "text": "%s:%s():%d: invalid to statement: %s\n"
+  },
+  "DAT_0000b9e8": {
+    "target": "00015f61",
+    "text": "'to' must follow a numeric expression"
+  },
+  "DAT_0000b9f4": {
+    "target": "00015fad",
+    "text": "step"
+  },
+  "DAT_0000ba04": {
+    "target": "00015fda",
+    "text": "%s:%s():%d: invalid step statement: %s\n"
+  },
+  "DAT_0000b9fc": {
+    "target": "00015fb2",
+    "text": "'step' must follow a numeric expression"
+  },
+  "DAT_0000ba0c": {
+    "target": "00016002",
+    "text": "done"
+  },
+  "DAT_0000ba10": {
+    "target": "00016007",
+    "text": "local"
+  },
+  "DAT_0000ba18": {
+    "target": "0001600d",
+    "text": "local variable \"%.32s\" already exist\n"
+  },
+  "DAT_0000ba1c": {
+    "target": "00016033",
+    "text": "too many local varialbe\n"
+  },
+  "DAT_0000ba20": {
+    "target": "0001604c",
+    "text": "gain"
+  },
+  "DAT_0000ba28": {
+    "target": "00016051",
+    "text": "%s(): %d\n"
+  },
+  "DAT_0000ba3c": {
+    "target": "0001606e",
+    "text": "':=' required"
+  },
+  "DAT_0000ba38": {
+    "target": "0001605b",
+    "text": "eval_expr failed!\n"
+  },
+  "DAT_0000ba30": {
+    "target": "000164b0",
+    "text": "set"
+  },
+  "DAT_0000ba34": {
+    "target": "0001607c",
+    "text": "cannot get ident!\n"
+  },
+  "DAT_0000ba40": {
+    "target": "0001608f",
+    "text": "call"
+  },
+  "DAT_0000ba64": {
+    "target": "0001610b",
+    "text": "include"
+  },
+  "DAT_0000ba68": {
+    "target": "00016202",
+    "text": "%s/%s"
+  },
+  "DAT_0000ba6c": {
+    "target": "00016113",
+    "text": "output"
+  },
+  "DAT_0000ba70": {
+    "target": "0001611a",
+    "text": "disable"
+  },
+  "DAT_0000ba74": {
+    "target": "00016122",
+    "text": "enable"
+  },
+  "DAT_0000ba78": {
+    "target": "00016129",
+    "text": "html-safe"
+  },
+  "DAT_0000ba7c": {
+    "target": "00016133",
+    "text": "xml-safe"
+  },
+  "DAT_0000ba84": {
+    "target": "0001613c",
+    "text": "url-encoded"
+  },
+  "DAT_0000ba8c": {
+    "target": "00016148",
+    "text": "none"
+  },
+  "DAT_0000ba90": {
+    "target": "0001614d",
+    "text": "exit"
+  },
+  "DAT_0000ba94": {
+    "target": "00016152",
+    "text": "trace"
+  },
+  "DAT_0000ba9c": {
+    "target": "00016158",
+    "text": "trace: "
+  },
+  "DAT_0000baa0": {
+    "target": "00016160",
+    "text": "missing ')'\n"
+  },
+  "DAT_0000baa8": {
+    "target": "0001616d",
+    "text": "unkown control tag: \"%s\"\n"
+  },
+  "DAT_0000ba50": {
+    "target": "000160c3",
+    "text": "%s:%s():%d: no module name: %s"
+  },
+  "DAT_0000ba4c": {
+    "target": "00015c94",
+    "text": "csp_call_method"
+  },
+  "DAT_0000ba48": {
+    "target": "00016094",
+    "text": "%s:%s():%d: no method name \"%s\" in module \"%s\""
+  },
+  "DAT_0000ba58": {
+    "target": "000160e2",
+    "text": "%s:%s():%d: function call %s.%s failed!\n"
+  },
+  "DAT_0000ce00": {
+    "target": "00016478",
+    "text": "wait %s=%s"
+  },
+  "DAT_0000ce08": {
+    "target": "00016474",
+    "text": "!OK"
+  },
+  "DAT_00013d34": {
+    "target": "00017547",
+    "text": "%s getRecordNo: %d"
+  },
+  "DAT_0000fa94": {
+    "target": "00016202",
+    "text": "%s/%s"
+  },
+  "DAT_0000d038": {
+    "target": "0001648e",
+    "text": "%%apply"
+  },
+  "DAT_0000d044": {
+    "target": "00016496",
+    "text": "write failed!\n"
+  },
+  "DAT_0000d048": {
+    "target": "00016474",
+    "text": "!OK"
+  },
+  "DAT_0001319c": {
+    "target": "0001713e",
+    "text": "Login"
+  },
+  "DAT_0000d120": {
+    "target": "000164ac",
+    "text": "%%reset"
+  },
+  "DAT_0000d12c": {
+    "target": "00016496",
+    "text": "write failed!\n"
+  },
+  "DAT_0000d130": {
+    "target": "00016474",
+    "text": "!OK"
+  },
+  "DAT_0000eb70": {
+    "target": "00016b90",
+    "text": "%s:%s:%d %s \n"
+  },
+  "DAT_0000eb74": {
+    "target": "00016b9e",
+    "text": "protocol.c"
+  },
+  "DAT_0000eb78": {
+    "target": "00016720",
+    "text": "_httpd_net_read"
+  },
+  "DAT_000138a8": {
+    "target": "00017355",
+    "text": "/httpd_bin/"
+  },
+  "DAT_000138b0": {
+    "target": "00017361",
+    "text": "exec:"
+  },
+  "DAT_000138b4": {
+    "target": "000175ca",
+    "text": " %s"
+  },
+  "DAT_000138b8": {
+    "target": "00017367",
+    "text": "cannot fork child process: %m\n"
+  },
+  "DAT_000138bc": {
+    "target": "00017386",
+    "text": "cannot execute %s: %m\n"
+  },
+  "DAT_000138c0": {
+    "target": "0001739d",
+    "text": "error while waiting child process: %m\n"
+  },
+  "DAT_000126f8": {
+    "target": "00016f46",
+    "text": "_httpd_net_read() error: contentRemain=%d\n"
+  },
+  "DAT_00012700": {
+    "target": "00016f71",
+    "text": "_httpd_net_read() error: %d\n"
+  },
+  "DAT_0000da6c": {
+    "target": "000164da",
+    "text": "text/html"
+  },
+  "DAT_0000da70": {
+    "target": "000164e4",
+    "text": "200 OK\n"
+  },
+  "DAT_0000da84": {
+    "target": "000164bd",
+    "text": "GET"
+  },
+  "DAT_0000da88": {
+    "target": "000164c1",
+    "text": "POST"
+  },
+  "DAT_0000da8c": {
+    "target": "000164ec",
+    "text": "\n<B>ERROR : Method Not Implemented</B>\n\n"
+  },
+  "DAT_0000da90": {
+    "target": "00016515",
+    "text": "error"
+  },
+  "DAT_0000da94": {
+    "target": "0001651b",
+    "text": "Invalid method received"
+  },
+  "DAT_0000da9c": {
+    "target": "00016533",
+    "text": "Cookie: "
+  },
+  "DAT_0000daa0": {
+    "target": "0001653c",
+    "text": "Authorization: "
+  },
+  "DAT_0000daa4": {
+    "target": "0001654c",
+    "text": "Basic "
+  },
+  "DAT_0000daac": {
+    "target": "00016553",
+    "text": "Host: "
+  },
+  "DAT_0000dab0": {
+    "target": "0001655a",
+    "text": "Referer: "
+  },
+  "DAT_0000dab4": {
+    "target": "00016564",
+    "text": "If-Modified-Since: "
+  },
+  "DAT_0000dab8": {
+    "target": "00016578",
+    "text": "Content-Type: "
+  },
+  "DAT_0000dabc": {
+    "target": "00016587",
+    "text": "Content-Length: "
+  },
+  "DAT_0000dac4": {
+    "target": "00016598",
+    "text": "application/x-www-form-urlencoded"
+  },
+  "DAT_0000ea60": {
+    "target": "00016515",
+    "text": "error"
+  },
+  "DAT_0000ea68": {
+    "target": "0001670a",
+    "text": "Access denied by ACL"
+  },
+  "DAT_0000ea64": {
+    "target": "000166d6",
+    "text": "IP Address must be more specific than network block"
+  },
+  "DAT_0000e7e4": {
+    "target": "0001668e",
+    "text": "Invalid request path '%s'\n"
+  },
+  "DAT_00010224": {
+    "target": "00016dd8",
+    "text": "/httpd/"
+  },
+  "DAT_00010228": {
+    "target": "00016de0",
+    "text": "/tmp/"
+  },
+  "DAT_0001022c": {
+    "target": "00016de6",
+    "text": "/httpd2/"
+  },
+  "DAT_00015170": {
+    "target": "000177ea",
+    "text": "%s n \n"
+  },
+  "DAT_0001517c": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_00015184": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_00015188": {
+    "target": "000176ec",
+    "text": "mdb_getRecordNo"
+  },
+  "DAT_00014360": {
+    "target": "000175b2",
+    "text": "%s:%d:%s getRecord data: %s"
+  },
+  "DAT_00014364": {
+    "target": "000174f8",
+    "text": "getRecordFromMemory"
+  },
+  "DAT_00013df0": {
+    "target": "0001755a",
+    "text": "%s search resutl: idxno = %d"
+  },
+  "DAT_0000f7c0": {
+    "target": "00016c51",
+    "text": "File does not exist: %s"
+  },
+  "DAT_0000f7c4": {
+    "target": "00016515",
+    "text": "error"
+  },
+  "DAT_0000f7c8": {
+    "target": "00016c69",
+    "text": "404 Not Found\n"
+  },
+  "DAT_0000f7d0": {
+    "target": "00016c78",
+    "text": "<HTML><HEAD><TITLE>404 Not Found</TITLE></HEAD>\n"
+  },
+  "DAT_0000f7d4": {
+    "target": "00016ca9",
+    "text": "<BODY><H1>The request URL was not found!</H1>\n"
+  },
+  "DAT_0000f7d8": {
+    "target": "00016cd8",
+    "text": "</BODY></HTML>\n"
+  },
+  "DAT_00014820": {
+    "target": "000175ce",
+    "text": "%s getRecord data: %s\n"
+  },
+  "DAT_00013128": {
+    "target": "000161e2",
+    "text": "303 See Other\n"
+  },
+  "DAT_0001312c": {
+    "target": "00017113",
+    "text": "Location: http://%s"
+  },
+  "DAT_00013134": {
+    "target": "00017127",
+    "text": "relative redirect: %s\n"
+  },
+  "DAT_00013138": {
+    "target": "00016208",
+    "text": "<HTML>\n<HEAD>\n"
+  },
+  "DAT_0001313c": {
+    "target": "000170b8",
+    "text": "<META HTTP-EQUIV=\"refresh\" CONTENT=\"0; URL=%s\">\n"
+  },
+  "DAT_00013140": {
+    "target": "00016d2f",
+    "text": "</HEAD>\n"
+  },
+  "DAT_00013144": {
+    "target": "000170e9",
+    "text": "<BODY><a href=\"%s\">Click here</a></BODY>\n"
+  },
+  "DAT_00013148": {
+    "target": "00016cdf",
+    "text": "</HTML>\n"
+  },
+  "DAT_0000de5c": {
+    "target": "00016202",
+    "text": "%s/%s"
+  },
+  "DAT_00013a54": {
+    "target": "00017442",
+    "text": "/dev/mtdblock/5"
+  },
+  "DAT_00013a5c": {
+    "target": "00017452",
+    "text": "cannot open /dev/mtdblock/5: %m\n"
+  },
+  "DAT_00013a60": {
+    "target": "00017473",
+    "text": "/dev/mtdblock/5 device error: %m\n"
+  },
+  "DAT_00013a64": {
+    "target": "00017495",
+    "text": "cannot zero out /dev/mtdblock/5: %m"
+  },
+  "DAT_0000c5fc": {
+    "target": "0001628d",
+    "text": "%s%s"
+  },
+  "DAT_0000c604": {
+    "target": "00016292",
+    "text": "/httpd.conf"
+  },
+  "DAT_0000c60c": {
+    "target": "0001629e",
+    "text": " can't open: %s\n"
+  },
+  "DAT_0000c61c": {
+    "target": "000162c4",
+    "text": "add directory: %s\n"
+  },
+  "DAT_0000c614": {
+    "target": "000162af",
+    "text": "add C directory: %s\n"
+  },
+  "DAT_0000cd78": {
+    "target": "0001647d",
+    "text": "%s=%s"
+  },
+  "DAT_0000cd88": {
+    "target": "00016474",
+    "text": "!OK"
+  },
+  "DAT_0000cd84": {
+    "target": "00016460",
+    "text": "syscfg write error\n"
+  },
+  "DAT_00012cf4": {
+    "target": "00017033",
+    "text": "get boundary failed!\n"
+  },
+  "DAT_00012cfc": {
+    "target": "00017013",
+    "text": "cannot open/create file %s: %m\n"
+  },
+  "DAT_00012d00": {
+    "target": "0001705b",
+    "text": "write() error: %m\n"
+  },
+  "DAT_0001244c": {
+    "target": "00016ed8",
+    "text": "/flash/SMS%d"
+  },
+  "DAT_00012454": {
+    "target": "00016ee5",
+    "text": "L%d_SMS%d"
+  },
+  "DAT_00012458": {
+    "target": "00016eef",
+    "text": "/flash/SMSO%d"
+  },
+  "DAT_0001245c": {
+    "target": "00016efd",
+    "text": "L%d_SMSO%d"
+  },
+  "DAT_0000c8c0": {
+    "target": "000162d7",
+    "text": "index.html"
+  },
+  "DAT_0000c8cc": {
+    "target": "000162e4",
+    "text": "h:p:r:i:c:"
+  },
+  "DAT_0000c8e0": {
+    "target": "00016340",
+    "text": "csp init failed!\n"
+  },
+  "DAT_0000c8f0": {
+    "target": "00015d38",
+    "text": "LANG"
+  },
+  "DAT_0000c900": {
+    "target": "00016382",
+    "text": "False Alarm ... \n"
+  },
+  "DAT_0000c904": {
+    "target": "00016394",
+    "text": "Error ... \n"
+  },
+  "DAT_0000c8f4": {
+    "target": "0001636e",
+    "text": "Can't create server"
+  },
+  "DAT_0000c8e8": {
+    "target": "00016352",
+    "text": "web base dir not exist: %s\n"
+  },
+  "DAT_0000c8d4": {
+    "target": "000162ef",
+    "text": "usage: [-h <host IP>] [ -p <port >] [-r <document root>]\n"
+  },
+  "DAT_0000c8d8": {
+    "target": "00016329",
+    "text": "\nLibHTTPD version %s\n\n"
+  },
+  "DAT_0000c8dc": {
+    "target": "00018258",
+    "text": "1.3"
+  },
+  "DAT_0000f028": {
+    "target": "00016720",
+    "text": "_httpd_net_read"
+  },
+  "DAT_000125ec": {
+    "target": "00016f28",
+    "text": "multipart/form-data"
+  },
+  "DAT_000125f0": {
+    "target": "00016f3c",
+    "text": "boundary="
+  },
+  "DAT_00013bc0": {
+    "target": "00017520",
+    "text": "%s:%d %d:%d\n"
+  },
+  "DAT_00013bc4": {
+    "target": "000174d4",
+    "text": "getAllRecordByIndexToMemory"
+  },
+  "DAT_00014e1c": {
+    "target": "000177cc",
+    "text": "%s d %d\n"
+  },
+  "DAT_00014e28": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_00014e2c": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_00014e30": {
+    "target": "000176c8",
+    "text": "mdb_delete"
+  },
+  "DAT_000131dc": {
+    "target": "00017144",
+    "text": "contentType"
+  },
+  "DAT_0000cfcc": {
+    "target": "00016460",
+    "text": "syscfg write error\n"
+  },
+  "DAT_0000cfd0": {
+    "target": "00016474",
+    "text": "!OK"
+  },
+  "DAT_0000cfd4": {
+    "target": "00016489",
+    "text": "!ERR"
+  },
+  "DAT_0000cc3c": {
+    "target": "0001645c",
+    "text": "?%s"
+  },
+  "DAT_0000cccc": {
+    "target": "0001647d",
+    "text": "%s=%s"
+  },
+  "DAT_0000ccd8": {
+    "target": "00016460",
+    "text": "syscfg write error\n"
+  },
+  "DAT_0000ccdc": {
+    "target": "00016474",
+    "text": "!OK"
+  },
+  "DAT_0000eeb8": {
+    "target": "00016bab",
+    "text": "%d/%b/%Y:%T %Z"
+  },
+  "DAT_00013c94": {
+    "target": "0001752d",
+    "text": "%s getRecordNoByIndex: %d"
+  },
+  "DAT_0000a6c0": {
+    "target": "00015d3d",
+    "text": "/dev/vpdspctl%d"
+  },
+  "DAT_0000a6c8": {
+    "target": "00015d4d",
+    "text": "open dsp %s: %m\n"
+  },
+  "DAT_0000a6cc": {
+    "target": "00015d5e",
+    "text": "CGC"
+  },
+  "DAT_0000a6d4": {
+    "target": "00015d62",
+    "text": "invalid gain control value: %s\n"
+  },
+  "DAT_0000a6d8": {
+    "target": "00015d82",
+    "text": "cannot set calibration gain control: %.02x: %m\n"
+  },
+  "DAT_0000a6dc": {
+    "target": "00015db2",
+    "text": "AFEGC"
+  },
+  "DAT_0000a6e4": {
+    "target": "00015ddc",
+    "text": "VGC"
+  },
+  "DAT_0000a6ec": {
+    "target": "00015db8",
+    "text": "cannot set gain control: %.02x: %m\n"
+  },
+  "DAT_000157d0": {
+    "target": "0001781e",
+    "text": "%s r %d\n"
+  },
+  "DAT_000157dc": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_000157e0": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_000157e4": {
+    "target": "00017760",
+    "text": "mdb_getRecord"
+  },
+  "DAT_0000d0ac": {
+    "target": "000164a5",
+    "text": "%%save"
+  },
+  "DAT_0000d0b8": {
+    "target": "00016496",
+    "text": "write failed!\n"
+  },
+  "DAT_0000d0bc": {
+    "target": "00016474",
+    "text": "!OK"
+  },
+  "DAT_00014f24": {
+    "target": "000177d5",
+    "text": "%s u %d "
+  },
+  "DAT_00014f30": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_00014f34": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_00014f38": {
+    "target": "000176d4",
+    "text": "mdb_update"
+  },
+  "DAT_0000f21c": {
+    "target": "00016bf1",
+    "text": "_dot_"
+  },
+  "DAT_000105d8": {
+    "target": "00016e16",
+    "text": "LC_ALL"
+  },
+  "DAT_000105dc": {
+    "target": "00016e1d",
+    "text": "LC_COLLATE"
+  },
+  "DAT_000105e0": {
+    "target": "00016e28",
+    "text": "LC_CTYPE"
+  },
+  "DAT_000105e4": {
+    "target": "00016e31",
+    "text": "LC_MESSAGES"
+  },
+  "DAT_000105e8": {
+    "target": "00016e3d",
+    "text": "LC_MONETARY"
+  },
+  "DAT_000105ec": {
+    "target": "00016e49",
+    "text": "LC_NUMERIC"
+  },
+  "DAT_000105f0": {
+    "target": "00016e54",
+    "text": "LC_TIME"
+  },
+  "DAT_000153c8": {
+    "target": "000177fd",
+    "text": "%s g %s %d\n"
+  },
+  "DAT_000153d4": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_000153dc": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_000153e0": {
+    "target": "00017714",
+    "text": "mdb_getRecordByIndex"
+  },
+  "DAT_0000f444": {
+    "target": "00016c0b",
+    "text": "HTTP/1.0 "
+  },
+  "DAT_0000f448": {
+    "target": "00016c15",
+    "text": "Date: "
+  },
+  "DAT_0000f450": {
+    "target": "00016c1c",
+    "text": "Connection: close\n"
+  },
+  "DAT_0000f454": {
+    "target": "00016578",
+    "text": "Content-Type: "
+  },
+  "DAT_0000f458": {
+    "target": "00016587",
+    "text": "Content-Length: "
+  },
+  "DAT_0000f460": {
+    "target": "00016c2f",
+    "text": "Last-Modified: "
+  },
+  "DAT_0000d194": {
+    "target": "000164b4",
+    "text": "%%reload"
+  },
+  "DAT_0000d1a0": {
+    "target": "00016496",
+    "text": "write failed!\n"
+  },
+  "DAT_0000d1a4": {
+    "target": "00016474",
+    "text": "!OK"
+  },
+  "DAT_0000e418": {
+    "target": "000165d5",
+    "text": "401 Please Authenticate"
+  },
+  "DAT_0000e41c": {
+    "target": "000165ed",
+    "text": "WWW-Authenticate: Basic realm=\"%s\"\n"
+  },
+  "DAT_00012a9c": {
+    "target": "00016fec",
+    "text": "net read failed!\n"
+  },
+  "DAT_00012aa0": {
+    "target": "00016ffe",
+    "text": "net read failed #2!\n"
+  },
+  "DAT_000100a8": {
+    "target": "00016dad",
+    "text": "%s.hta"
+  },
+  "DAT_000100b8": {
+    "target": "00016db4",
+    "text": "bad index!\n"
+  },
+  "DAT_000100c0": {
+    "target": "00016dc0",
+    "text": "%s not found in archive"
+  },
+  "DAT_000136b8": {
+    "target": "00017295",
+    "text": "UPGRD_STAGE"
+  },
+  "DAT_000136bc": {
+    "target": "000172b1",
+    "text": "ERRORSTOP"
+  },
+  "DAT_000136c0": {
+    "target": "000172bb",
+    "text": "STARTING"
+  },
+  "DAT_000136c8": {
+    "target": "000172c4",
+    "text": "UPGRD_ERROR"
+  },
+  "DAT_000136cc": {
+    "target": "000172d0",
+    "text": "/dev/null"
+  },
+  "DAT_000136d0": {
+    "target": "000172fe",
+    "text": "update"
+  },
+  "DAT_000136d8": {
+    "target": "000172da",
+    "text": "about to execute!\n"
+  },
+  "DAT_000136dc": {
+    "target": "000172ed",
+    "text": "/tmp/update"
+  },
+  "DAT_000136e0": {
+    "target": "000172f9",
+    "text": "/bin/update"
+  },
+  "DAT_000136e4": {
+    "target": "00017305",
+    "text": "cannot exec/bin/update: %m\n"
+  },
+  "DAT_000136e8": {
+    "target": "00017321",
+    "text": "start upgrade return\n"
+  },
+  "DAT_0001554c": {
+    "target": "00017809",
+    "text": "%s G %s %d\n"
+  },
+  "DAT_00015558": {
+    "target": "00017795",
+    "text": "%s:%s:%d: FUNCTION FAILED\n"
+  },
+  "DAT_0001555c": {
+    "target": "0001778c",
+    "text": "mdbcli.c"
+  },
+  "DAT_00015560": {
+    "target": "0001772c",
+    "text": "mdb_getAllRecordByIndex"
+  },
+  "DAT_0000ef50": {
+    "target": "00016bba",
+    "text": "%a %b %d %T %Y"
+  },
+  "DAT_0000ef58": {
+    "target": "00016be3",
+    "text": "[%s] [%s] %s\n"
+  },
+  "DAT_0000ef54": {
+    "target": "00016bc9",
+    "text": "[%s] [%s] [client %s] %s\n"
+  },
+  "DAT_00012864": {
+    "target": "00016f8e",
+    "text": "readline failed!\n"
+  },
+  "DAT_00012868": {
+    "target": "00016578",
+    "text": "Content-Type: "
+  },
+  "DAT_0001286c": {
+    "target": "00016fa0",
+    "text": "Content-Transfer-Encoding: "
+  },
+  "DAT_00012870": {
+    "target": "00016fbc",
+    "text": "Content-Disposition: "
+  },
+  "DAT_00012874": {
+    "target": "00016fd2",
+    "text": "name="
+  },
+  "DAT_00012878": {
+    "target": "00016fd8",
+    "text": "readline failed 2!\n"
+  },
+  "DAT_00013950": {
+    "target": "000173c4",
+    "text": "/var/respawnd"
+  },
+  "DAT_00013958": {
+    "target": "000173d2",
+    "text": "killall watchdog\n"
+  },
+  "DAT_00013960": {
+    "target": "000173e4",
+    "text": "cannot write to /var/respawnd: %m\n"
+  },
+  "DAT_00013964": {
+    "target": "00017407",
+    "text": "/tmp/svcctl"
+  },
+  "DAT_00013968": {
+    "target": "00017413",
+    "text": "start reboot\n"
+  },
+  "DAT_0001396c": {
+    "target": "00017421",
+    "text": "cannot write to /tmp/svcctl: %m\n"
+  },
+  "DAT_0001041c": {
+    "target": "00016def",
+    "text": "getUpper: %s\n"
+  },
+  "DAT_00010424": {
+    "target": "00016dfd",
+    "text": "write: %s\n"
+  },
+  "DAT_00012e54": {
+    "target": "00017033",
+    "text": "get boundary failed!\n"
+  },
+  "DAT_00012e58": {
+    "target": "00017049",
+    "text": "get part failed!\n"
+  }
+}

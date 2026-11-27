@@ -1,0 +1,88 @@
+ELF Header:
+  Magic:   7f 45 4c 46 01 01 01 00 00 00 00 00 00 00 00 00 
+  Class:                             ELF32
+  Data:                              2's complement, little endian
+  Version:                           1 (current)
+  OS/ABI:                            UNIX - System V
+  ABI Version:                       0
+  Type:                              DYN (Shared object file)
+  Machine:                           Intel 80386
+  Version:                           0x1
+  Entry point address:               0xa00
+  Start of program headers:          52 (bytes into file)
+  Start of section headers:          59768 (bytes into file)
+  Flags:                             0x0
+  Size of this header:               52 (bytes)
+  Size of program headers:           32 (bytes)
+  Number of program headers:         5
+  Size of section headers:           40 (bytes)
+  Number of section headers:         35
+  Section header string table index: 32
+
+Section Headers:
+  [Nr] Name              Type            Addr     Off    Size   ES Flg Lk Inf Al
+  [ 0]                   NULL            00000000 000000 000000 00      0   0  0
+  [ 1] .hash             HASH            000000d4 0000d4 00014c 04   A  2   0  4
+  [ 2] .dynsym           DYNSYM          00000220 000220 0002c0 10   A  3  11  4
+  [ 3] .dynstr           STRTAB          000004e0 0004e0 0001c2 00   A  0   0  1
+  [ 4] .gnu.version      VERSYM          000006a2 0006a2 000058 02   A  2   0  2
+  [ 5] .gnu.version_r    VERNEED         000006fc 0006fc 000080 00   A  3   3  4
+  [ 6] .rel.dyn          REL             0000077c 00077c 000040 08   A  2   0  4
+  [ 7] .rel.plt          REL             000007bc 0007bc 0000b0 08   A  2   9  4
+  [ 8] .init             PROGBITS        0000086c 00086c 000017 00  AX  0   0  4
+  [ 9] .plt              PROGBITS        00000884 000884 000170 04  AX  0   0  4
+  [10] .text             PROGBITS        00000a00 000a00 000a44 00  AX  0   0 16
+  [11] .fini             PROGBITS        00001444 001444 00001c 00  AX  0   0  4
+  [12] .rodata           PROGBITS        00001460 001460 00027c 00   A  0   0  4
+  [13] .eh_frame         PROGBITS        000016dc 0016dc 000004 00   A  0   0  4
+  [14] .ctors            PROGBITS        000026e0 0016e0 000008 00  WA  0   0  4
+  [15] .dtors            PROGBITS        000026e8 0016e8 000008 00  WA  0   0  4
+  [16] .jcr              PROGBITS        000026f0 0016f0 000004 00  WA  0   0  4
+  [17] .dynamic          DYNAMIC         000026f4 0016f4 0000d0 08  WA  3   0  4
+  [18] .got              PROGBITS        000027c4 0017c4 000018 04  WA  0   0  4
+  [19] .got.plt          PROGBITS        000027dc 0017dc 000064 04  WA  0   0  4
+  [20] .data             PROGBITS        00002840 001840 000008 00  WA  0   0  4
+  [21] .bss              NOBITS          00002860 001848 004024 00  WA  0   0 32
+  [22] .comment          PROGBITS        00000000 001848 0000b4 00      0   0  1
+  [23] .debug_aranges    PROGBITS        00000000 001900 000078 00      0   0  8
+  [24] .debug_pubnames   PROGBITS        00000000 001978 000050 00      0   0  1
+  [25] .debug_info       PROGBITS        00000000 0019c8 002b78 00      0   0  1
+  [26] .debug_abbrev     PROGBITS        00000000 004540 0002a7 00      0   0  1
+  [27] .debug_line       PROGBITS        00000000 0047e7 000526 00      0   0  1
+  [28] .debug_frame      PROGBITS        00000000 004d10 0000dc 00      0   0  4
+  [29] .debug_str        PROGBITS        00000000 004dec 000109 00      0   0  1
+  [30] .debug_loc        PROGBITS        00000000 004ef5 00011f 00      0   0  1
+  [31] .debug_macinfo    PROGBITS        00000000 005014 00982a 00      0   0  1
+  [32] .shstrtab         STRTAB          00000000 00e83e 000138 00      0   0  1
+  [33] .symtab           SYMTAB          00000000 00eef0 000610 10     34  64  4
+  [34] .strtab           STRTAB          00000000 00f500 0004a9 00      0   0  1
+Key to Flags:
+  W (write), A (alloc), X (execute), M (merge), S (strings), I (info),
+  L (link order), O (extra OS processing required), G (group), T (TLS),
+  C (compressed), x (unknown), o (OS specific), E (exclude),
+  D (mbind), p (processor specific)
+
+Dynamic section at offset 0x16f4 contains 22 entries:
+  Tag        Type                         Name/Value
+ 0x00000001 (NEEDED)                     Shared library: [libpthread.so.0]
+ 0x00000001 (NEEDED)                     Shared library: [libmysqlclient.so.15]
+ 0x00000001 (NEEDED)                     Shared library: [libc.so.6]
+ 0x0000000c (INIT)                       0x86c
+ 0x0000000d (FINI)                       0x1444
+ 0x00000004 (HASH)                       0xd4
+ 0x00000005 (STRTAB)                     0x4e0
+ 0x00000006 (SYMTAB)                     0x220
+ 0x0000000a (STRSZ)                      450 (bytes)
+ 0x0000000b (SYMENT)                     16 (bytes)
+ 0x00000003 (PLTGOT)                     0x27dc
+ 0x00000002 (PLTRELSZ)                   176 (bytes)
+ 0x00000014 (PLTREL)                     REL
+ 0x00000017 (JMPREL)                     0x7bc
+ 0x00000011 (REL)                        0x77c
+ 0x00000012 (RELSZ)                      64 (bytes)
+ 0x00000013 (RELENT)                     8 (bytes)
+ 0x6ffffffe (VERNEED)                    0x6fc
+ 0x6fffffff (VERNEEDNUM)                 3
+ 0x6ffffff0 (VERSYM)                     0x6a2
+ 0x6ffffffa (RELCOUNT)                   2
+ 0x00000000 (NULL)                       0x0

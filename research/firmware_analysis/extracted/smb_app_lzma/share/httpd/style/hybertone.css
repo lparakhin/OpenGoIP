@@ -1,0 +1,23 @@
+.hybertone   { font-size: 30px; font-weight: bold; font-family:tahoma,sans-serif; color: #ff7700 }
+.subtitle    { font-size: 18px; font-weight: bold; font-family:tahoma,sans-serif; color: #dddddd; padding: 8px }
+.title2      { font-size: 14px; font-weight: bold; font-family:tahoma,sans-serif; color: #ff7700; background-color: #444444; padding:6px }
+.title3      { font-size: 14px; font-weight: bold; font-family:tahoma,sans-serif; color: #ff7700; padding:6px }
+.title4      { font-size: 16px; font-weight: bold; font-family:tahoma,sans-serif; color: #ff7700; background-color: #444444; padding:6px }
+.title5      { font-size: 16px; font-weight: bold; font-family:tahoma,sans-serif; color: #ff7700; padding:6px }
+.content     { font-size: 12px; color: #444444; font-family:tahoma,sans-serif }
+.edit        { font-size: 12px; border: 1px solid #444444; width: 140px; font-family:tahoma,sans-serif }
+.wedit        { font-size: 12px; border: 1px solid #444444; width: 310px; font-family:tahoma,sans-serif }
+.select       { font-size: 12px; border: 1px solid #444444; width: 140px; font-family:tahoma,sans-serif }
+.select2     { font-size: 12px; border: 1px solid #444444; width: 80px; font-family:tahoma,sans-serif; left-padding: 5px}
+.button      { font-size: 12px; border: 1px solid #444444; font-family:tahoma,sans-serif; cursor:hand; cursor:pointer }
+.button2     { font-size: 14px; font-weight: bold; font-family:tahoma,sans-serif; color: #ff7700; background-color: #444444; cursor:hand; cursor:pointer; border: 0px; padding: 0px; text-align: left }
+.savebutton  { font-size: 14px; font-weight: bold; font-family:tahoma,sans-serif; color: #ff7700; background-color: #444444; cursor: hand; cursor:pointer
+;border: 0px; padding: 0px; text-align: left}
+.text        { font-size: 12px; color: #444444; font-family:tahoma,sans-serif }
+.title1      { font-size: 12px; font-weight: bold; color: #444444; font-family:tahoma,sans-serif }
+.stitle      { font-size: 12px; font-style: italic; color: #444444; font-family:tahoma,sans-serif }
+.warning     { font-size: 12px; color: #883333; font-family:tahoma,sans-serif }
+a            { text-decoration: none; font-size: 12px; color:#444444; font-family:tahoma,sans-serif }
+a:link       { text-decoration: none; color:#444444 }
+a:hover      { text-decoration: underline; color:#444444 }
+a:active     { text-decoration: none; color: #444444 }               

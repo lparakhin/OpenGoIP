@@ -1,0 +1,27 @@
+#!/bin/sh
+
+setsyscfg SYSCFG1=saved
+setsyscfg SYSCFG2=saved
+setsyscfg SYSCFG3=saved
+setsyscfg SYSCFG4=saved
+setsyscfg SYSCFG5=saved
+setsyscfg SYSCFG6=saved
+setsyscfg SYSCFG7=saved
+setsyscfg SYSCFG8=saved
+setsyscfg SYSCFG9=saved
+setsyscfg SYSCFG10=saved
+setsyscfg SYSCFG11=saved
+setsyscfg SYSCFG12=saved
+setsyscfg SYSCFG13=saved
+setsyscfg SYSCFG14=saved
+setsyscfg SYSCFG15=saved
+setsyscfg SYSCFG16=saved
+setsyscfg SYSCFG17=saved
+setsyscfg SYSCFG18=saved
+setsyscfg SYSCFG19=saved
+syscfgctl save
+rm /flash/syscfg
+getsyscfg > /flash/syscfg
+sync
+sync
+

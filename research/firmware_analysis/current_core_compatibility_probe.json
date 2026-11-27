@@ -1,0 +1,24 @@
+[
+  {
+    "case": "extended_receive",
+    "accepted": true,
+    "fields": [
+      "id",
+      "password",
+      "senttime",
+      "smscnum",
+      "srcnum"
+    ],
+    "text_preserved": true
+  },
+  {
+    "case": "at_event",
+    "accepted": false,
+    "reason": "Неизвестный формат события"
+  },
+  {
+    "case": "negative_receive_seq",
+    "accepted": false,
+    "reason": "Неизвестный формат события"
+  }
+]

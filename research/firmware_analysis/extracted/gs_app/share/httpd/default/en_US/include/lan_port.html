@@ -1,0 +1,33 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set ETH0_HWADDR:=$(eth0_hwaddr)>
+  <%set ETH0_BROADCAST:=$(eth0_broadcast)>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="lan_port_advance" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">Ethernet(MAC) Address</td>
+             <td width="160" class="text">
+              <input type="text" name="eth0_hwaddr" id="eth0_hwaddr" value="$(ETH0_HWADDR)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">IP Broadcast Address</td>
+             <td width="160" class="text">
+              <input type="text" name="eth0_broadcast" id="eth0_broadcast" value="$(ETH0_BROADCAST)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

@@ -1,0 +1,91 @@
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+<script lang="javascript">
+function getElementText(elem)
+{
+	if(elem.childNodes.length > 0){
+		if(elem.childNodes.length > 1){
+			return elem.childNodes[1].nodeValue
+		}
+		else {
+			return elem.firstChild.nodeValue
+		}
+	}
+	return ""
+}
+
+var connectTimeoutTimerId
+
+function set_firmware_version(ver)
+{
+	var verobj;
+
+	verobj = document.getElementById("firmware_version");
+	verobj.innerHTML=ver;
+}
+
+function waitReboot()
+{
+	var myajax=ajaxpack.ajaxobj
+
+		if (myajax.readyState == 4){
+			if(myajax.status==200){ //if request of file completed
+				var stagetags
+				var stage
+
+				stagetags=myajax.responseXML.getElementsByTagName("reboot-key");
+				if(stagetags.length){
+					stage = getElementText(stagetags[0])
+					if(stage == "" ){
+						var versiontag;
+						clearTimeout(connectTimeoutTimerId);
+						toggle2("reboot_state", 2, 1);
+						versiontags=myajax.responseXML.getElementsByTagName("version");
+						if(versiontags.length){
+							version = getElementText(versiontags[0]);
+							set_firmware_version(version)
+						}
+						return
+					}
+				}
+			}
+		}
+}
+
+function tryConnect()
+{
+	ajaxpack.getAjaxRequest("reboot_status.xml", "", waitReboot, "text/xml");
+	connectTimeoutTimerId = setTimeout("tryConnect()", 5000)
+}
+
+setTimeout("tryConnect()", 10000)
+
+</script>
+<table cellspacing="5" cellpadding="0" border="0">
+	<tr>
+		<td colspan="2" height="20"></td>
+	</tr>
+	<tr>
+		<td width="30"></td>
+		<td class="title1">
+			<div id="reboot_state_0_div">
+				<img src="/images/progress.gif" border="0">正在重启, 请稍候...
+			</div>
+			<div id="reboot_state_1_div"class="invisible">
+				<table id="table5" height="100%" cellSpacing="0" cellPadding="0" width="100%" border="0">
+					<tr>
+						<td colspan="2" height="30" class="title1">重启成功!</td>
+					</tr>
+					<tr>
+						<td height="30">
+							<form action="/" method="get">
+								<input type="submit" value="继续" class="button">
+							</form>
+						</td>
+						<td> </td>
+					</tr>
+				</table>
+			</div>
+		</td>
+	</tr>
+</table>
+

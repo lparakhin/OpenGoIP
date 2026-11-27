@@ -1,0 +1,289 @@
+type	size	field_offset	field_name	field_type
+/time.h/__itimer_which	4	0	ITIMER_REAL	enum
+/time.h/__itimer_which	4	1	ITIMER_VIRTUAL	enum
+/time.h/__itimer_which	4	2	ITIMER_PROF	enum
+/resource.h/__rlimit_resource	4	0	RLIMIT_CPU	enum
+/resource.h/__rlimit_resource	4	1	RLIMIT_FSIZE	enum
+/resource.h/__rlimit_resource	4	2	RLIMIT_DATA	enum
+/resource.h/__rlimit_resource	4	3	RLIMIT_STACK	enum
+/resource.h/__rlimit_resource	4	4	RLIMIT_CORE	enum
+/resource.h/__rlimit_resource	4	5	__RLIMIT_RSS	enum
+/resource.h/__rlimit_resource	4	6	__RLIMIT_NPROC	enum
+/resource.h/__rlimit_resource	4	7	RLIMIT_NOFILE	enum
+/resource.h/__rlimit_resource	4	8	__RLIMIT_MEMLOCK	enum
+/resource.h/__rlimit_resource	4	8	__RLIMIT_OFILE	enum
+/resource.h/__rlimit_resource	4	9	RLIMIT_AS	enum
+/resource.h/__rlimit_resource	4	10	__RLIMIT_LOCKS	enum
+/resource.h/__rlimit_resource	4	11	__RLIMIT_SIGPENDING	enum
+/resource.h/__rlimit_resource	4	12	__RLIMIT_MSGQUEUE	enum
+/resource.h/__rlimit_resource	4	13	__RLIMIT_NICE	enum
+/resource.h/__rlimit_resource	4	14	__RLIMIT_RTPRIO	enum
+/resource.h/__rlimit_resource	4	15	__RLIMIT_NLIMITS	enum
+/resource.h/__rlimit_resource	4	16	__RLIM_NLIMITS	enum
+/stdio.h/_IO_FILE	148	0	_flags	int
+/stdio.h/_IO_FILE	148	4	_IO_read_ptr	char *
+/stdio.h/_IO_FILE	148	8	_IO_read_end	char *
+/stdio.h/_IO_FILE	148	12	_IO_read_base	char *
+/stdio.h/_IO_FILE	148	16	_IO_write_base	char *
+/stdio.h/_IO_FILE	148	20	_IO_write_ptr	char *
+/stdio.h/_IO_FILE	148	24	_IO_write_end	char *
+/stdio.h/_IO_FILE	148	28	_IO_buf_base	char *
+/stdio.h/_IO_FILE	148	32	_IO_buf_end	char *
+/stdio.h/_IO_FILE	148	36	_IO_save_base	char *
+/stdio.h/_IO_FILE	148	40	_IO_backup_base	char *
+/stdio.h/_IO_FILE	148	44	_IO_save_end	char *
+/stdio.h/_IO_FILE	148	48	_markers	_IO_marker *
+/stdio.h/_IO_FILE	148	52	_chain	_IO_FILE *
+/stdio.h/_IO_FILE	148	56	_fileno	int
+/stdio.h/_IO_FILE	148	60	_flags2	int
+/stdio.h/_IO_FILE	148	64	_old_offset	__off_t
+/stdio.h/_IO_FILE	148	68	_cur_column	ushort
+/stdio.h/_IO_FILE	148	70	_vtable_offset	char
+/stdio.h/_IO_FILE	148	71	_shortbuf	char[1]
+/stdio.h/_IO_FILE	148	72	_lock	_IO_lock_t *
+/stdio.h/_IO_FILE	148	76	_offset	__off64_t
+/stdio.h/_IO_FILE	148	84	__pad1	void *
+/stdio.h/_IO_FILE	148	88	__pad2	void *
+/stdio.h/_IO_FILE	148	92	__pad3	void *
+/stdio.h/_IO_FILE	148	96	__pad4	void *
+/stdio.h/_IO_FILE	148	100	__pad5	size_t
+/stdio.h/_IO_FILE	148	104	_mode	int
+/stdio.h/_IO_FILE	148	108	_unused2	char[40]
+/libio.h/_IO_marker	12	0	_next	_IO_marker *
+/libio.h/_IO_marker	12	4	_sbuf	_IO_FILE *
+/libio.h/_IO_marker	12	8	_pos	int
+/eh_frame_hdr	4	0	eh_frame_hdr_version	byte
+/eh_frame_hdr	4	1	eh_frame_pointer_encoding	dwfenc
+/eh_frame_hdr	4	2	eh_frame_desc_entry_count_encoding	dwfenc
+/eh_frame_hdr	4	3	eh_frame_table_encoding	dwfenc
+/ELF/Elf32_Dyn_x86	8	0	d_tag	Elf32_DynTag_x86
+/ELF/Elf32_Dyn_x86	8	4	d_val	dword
+/ELF/Elf32_DynTag_x86	4	0	DT_NULL	enum
+/ELF/Elf32_DynTag_x86	4	1	DT_NEEDED	enum
+/ELF/Elf32_DynTag_x86	4	2	DT_PLTRELSZ	enum
+/ELF/Elf32_DynTag_x86	4	3	DT_PLTGOT	enum
+/ELF/Elf32_DynTag_x86	4	4	DT_HASH	enum
+/ELF/Elf32_DynTag_x86	4	5	DT_STRTAB	enum
+/ELF/Elf32_DynTag_x86	4	6	DT_SYMTAB	enum
+/ELF/Elf32_DynTag_x86	4	7	DT_RELA	enum
+/ELF/Elf32_DynTag_x86	4	8	DT_RELASZ	enum
+/ELF/Elf32_DynTag_x86	4	9	DT_RELAENT	enum
+/ELF/Elf32_DynTag_x86	4	10	DT_STRSZ	enum
+/ELF/Elf32_DynTag_x86	4	11	DT_SYMENT	enum
+/ELF/Elf32_DynTag_x86	4	12	DT_INIT	enum
+/ELF/Elf32_DynTag_x86	4	13	DT_FINI	enum
+/ELF/Elf32_DynTag_x86	4	14	DT_SONAME	enum
+/ELF/Elf32_DynTag_x86	4	15	DT_RPATH	enum
+/ELF/Elf32_DynTag_x86	4	16	DT_SYMBOLIC	enum
+/ELF/Elf32_DynTag_x86	4	17	DT_REL	enum
+/ELF/Elf32_DynTag_x86	4	18	DT_RELSZ	enum
+/ELF/Elf32_DynTag_x86	4	19	DT_RELENT	enum
+/ELF/Elf32_DynTag_x86	4	20	DT_PLTREL	enum
+/ELF/Elf32_DynTag_x86	4	21	DT_DEBUG	enum
+/ELF/Elf32_DynTag_x86	4	22	DT_TEXTREL	enum
+/ELF/Elf32_DynTag_x86	4	23	DT_JMPREL	enum
+/ELF/Elf32_DynTag_x86	4	24	DT_BIND_NOW	enum
+/ELF/Elf32_DynTag_x86	4	25	DT_INIT_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	26	DT_FINI_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	27	DT_INIT_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	28	DT_FINI_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	29	DT_RUNPATH	enum
+/ELF/Elf32_DynTag_x86	4	30	DT_FLAGS	enum
+/ELF/Elf32_DynTag_x86	4	32	DT_PREINIT_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	33	DT_PREINIT_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	35	DT_RELRSZ	enum
+/ELF/Elf32_DynTag_x86	4	36	DT_RELR	enum
+/ELF/Elf32_DynTag_x86	4	37	DT_RELRENT	enum
+/ELF/Elf32_DynTag_x86	4	1610612751	DT_ANDROID_REL	enum
+/ELF/Elf32_DynTag_x86	4	1610612752	DT_ANDROID_RELSZ	enum
+/ELF/Elf32_DynTag_x86	4	1610612753	DT_ANDROID_RELA	enum
+/ELF/Elf32_DynTag_x86	4	1610612754	DT_ANDROID_RELASZ	enum
+/ELF/Elf32_DynTag_x86	4	1879040000	DT_ANDROID_RELR	enum
+/ELF/Elf32_DynTag_x86	4	1879040001	DT_ANDROID_RELRSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879040003	DT_ANDROID_RELRENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047669	DT_GNU_PRELINKED	enum
+/ELF/Elf32_DynTag_x86	4	1879047670	DT_GNU_CONFLICTSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047671	DT_GNU_LIBLISTSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047672	DT_CHECKSUM	enum
+/ELF/Elf32_DynTag_x86	4	1879047673	DT_PLTPADSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047674	DT_MOVEENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047675	DT_MOVESZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047676	DT_FEATURE_1	enum
+/ELF/Elf32_DynTag_x86	4	1879047677	DT_POSFLAG_1	enum
+/ELF/Elf32_DynTag_x86	4	1879047678	DT_SYMINSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047679	DT_SYMINENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047924	DT_GNU_XHASH	enum
+/ELF/Elf32_DynTag_x86	4	1879047925	DT_GNU_HASH	enum
+/ELF/Elf32_DynTag_x86	4	1879047926	DT_TLSDESC_PLT	enum
+/ELF/Elf32_DynTag_x86	4	1879047927	DT_TLSDESC_GOT	enum
+/ELF/Elf32_DynTag_x86	4	1879047928	DT_GNU_CONFLICT	enum
+/ELF/Elf32_DynTag_x86	4	1879047929	DT_GNU_LIBLIST	enum
+/ELF/Elf32_DynTag_x86	4	1879047930	DT_CONFIG	enum
+/ELF/Elf32_DynTag_x86	4	1879047931	DT_DEPAUDIT	enum
+/ELF/Elf32_DynTag_x86	4	1879047932	DT_AUDIT	enum
+/ELF/Elf32_DynTag_x86	4	1879047933	DT_PLTPAD	enum
+/ELF/Elf32_DynTag_x86	4	1879047934	DT_MOVETAB	enum
+/ELF/Elf32_DynTag_x86	4	1879047935	DT_SYMINFO	enum
+/ELF/Elf32_DynTag_x86	4	1879048176	DT_VERSYM	enum
+/ELF/Elf32_DynTag_x86	4	1879048185	DT_RELACOUNT	enum
+/ELF/Elf32_DynTag_x86	4	1879048186	DT_RELCOUNT	enum
+/ELF/Elf32_DynTag_x86	4	1879048187	DT_FLAGS_1	enum
+/ELF/Elf32_DynTag_x86	4	1879048188	DT_VERDEF	enum
+/ELF/Elf32_DynTag_x86	4	1879048189	DT_VERDEFNUM	enum
+/ELF/Elf32_DynTag_x86	4	1879048190	DT_VERNEED	enum
+/ELF/Elf32_DynTag_x86	4	1879048191	DT_VERNEEDNUM	enum
+/ELF/Elf32_DynTag_x86	4	2147483645	DT_AUXILIARY	enum
+/ELF/Elf32_DynTag_x86	4	2147483647	DT_FILTER	enum
+/ELF/Elf32_Ehdr	52	0	e_ident_magic_num	byte
+/ELF/Elf32_Ehdr	52	1	e_ident_magic_str	string
+/ELF/Elf32_Ehdr	52	4	e_ident_class	byte
+/ELF/Elf32_Ehdr	52	5	e_ident_data	byte
+/ELF/Elf32_Ehdr	52	6	e_ident_version	byte
+/ELF/Elf32_Ehdr	52	7	e_ident_osabi	byte
+/ELF/Elf32_Ehdr	52	8	e_ident_abiversion	byte
+/ELF/Elf32_Ehdr	52	9	e_ident_pad	byte[7]
+/ELF/Elf32_Ehdr	52	16	e_type	word
+/ELF/Elf32_Ehdr	52	18	e_machine	word
+/ELF/Elf32_Ehdr	52	20	e_version	dword
+/ELF/Elf32_Ehdr	52	24	e_entry	dword
+/ELF/Elf32_Ehdr	52	28	e_phoff	dword
+/ELF/Elf32_Ehdr	52	32	e_shoff	dword
+/ELF/Elf32_Ehdr	52	36	e_flags	dword
+/ELF/Elf32_Ehdr	52	40	e_ehsize	word
+/ELF/Elf32_Ehdr	52	42	e_phentsize	word
+/ELF/Elf32_Ehdr	52	44	e_phnum	word
+/ELF/Elf32_Ehdr	52	46	e_shentsize	word
+/ELF/Elf32_Ehdr	52	48	e_shnum	word
+/ELF/Elf32_Ehdr	52	50	e_shstrndx	word
+/ELF/Elf32_Phdr	32	0	p_type	Elf_ProgramHeaderType_x86
+/ELF/Elf32_Phdr	32	4	p_offset	dword
+/ELF/Elf32_Phdr	32	8	p_vaddr	dword
+/ELF/Elf32_Phdr	32	12	p_paddr	dword
+/ELF/Elf32_Phdr	32	16	p_filesz	dword
+/ELF/Elf32_Phdr	32	20	p_memsz	dword
+/ELF/Elf32_Phdr	32	24	p_flags	dword
+/ELF/Elf32_Phdr	32	28	p_align	dword
+/ELF/Elf32_Rel	8	0	r_offset	dword
+/ELF/Elf32_Rel	8	4	r_info	dword
+/ELF/Elf32_Shdr	40	0	sh_name	dword
+/ELF/Elf32_Shdr	40	4	sh_type	Elf_SectionHeaderType_x86
+/ELF/Elf32_Shdr	40	8	sh_flags	dword
+/ELF/Elf32_Shdr	40	12	sh_addr	dword
+/ELF/Elf32_Shdr	40	16	sh_offset	dword
+/ELF/Elf32_Shdr	40	20	sh_size	dword
+/ELF/Elf32_Shdr	40	24	sh_link	dword
+/ELF/Elf32_Shdr	40	28	sh_info	dword
+/ELF/Elf32_Shdr	40	32	sh_addralign	dword
+/ELF/Elf32_Shdr	40	36	sh_entsize	dword
+/ELF/Elf32_Sym	16	0	st_name	dword
+/ELF/Elf32_Sym	16	4	st_value	dword
+/ELF/Elf32_Sym	16	8	st_size	dword
+/ELF/Elf32_Sym	16	12	st_info	byte
+/ELF/Elf32_Sym	16	13	st_other	byte
+/ELF/Elf32_Sym	16	14	st_shndx	word
+/ELF/Elf_ProgramHeaderType_x86	4	0	PT_NULL	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1	PT_LOAD	enum
+/ELF/Elf_ProgramHeaderType_x86	4	2	PT_DYNAMIC	enum
+/ELF/Elf_ProgramHeaderType_x86	4	3	PT_INTERP	enum
+/ELF/Elf_ProgramHeaderType_x86	4	4	PT_NOTE	enum
+/ELF/Elf_ProgramHeaderType_x86	4	5	PT_SHLIB	enum
+/ELF/Elf_ProgramHeaderType_x86	4	6	PT_PHDR	enum
+/ELF/Elf_ProgramHeaderType_x86	4	7	PT_TLS	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382480	PT_GNU_EH_FRAME	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382481	PT_GNU_STACK	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382482	PT_GNU_RELRO	enum
+/ELF/Elf_SectionHeaderType_x86	4	0	SHT_NULL	enum
+/ELF/Elf_SectionHeaderType_x86	4	1	SHT_PROGBITS	enum
+/ELF/Elf_SectionHeaderType_x86	4	2	SHT_SYMTAB	enum
+/ELF/Elf_SectionHeaderType_x86	4	3	SHT_STRTAB	enum
+/ELF/Elf_SectionHeaderType_x86	4	4	SHT_RELA	enum
+/ELF/Elf_SectionHeaderType_x86	4	5	SHT_HASH	enum
+/ELF/Elf_SectionHeaderType_x86	4	6	SHT_DYNAMIC	enum
+/ELF/Elf_SectionHeaderType_x86	4	7	SHT_NOTE	enum
+/ELF/Elf_SectionHeaderType_x86	4	8	SHT_NOBITS	enum
+/ELF/Elf_SectionHeaderType_x86	4	9	SHT_REL	enum
+/ELF/Elf_SectionHeaderType_x86	4	10	SHT_SHLIB	enum
+/ELF/Elf_SectionHeaderType_x86	4	11	SHT_DYNSYM	enum
+/ELF/Elf_SectionHeaderType_x86	4	14	SHT_INIT_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	15	SHT_FINI_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	16	SHT_PREINIT_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	17	SHT_GROUP	enum
+/ELF/Elf_SectionHeaderType_x86	4	18	SHT_SYMTAB_SHNDX	enum
+/ELF/Elf_SectionHeaderType_x86	4	1610612737	SHT_ANDROID_REL	enum
+/ELF/Elf_SectionHeaderType_x86	4	1610612738	SHT_ANDROID_RELA	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048181	SHT_GNU_ATTRIBUTES	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048182	SHT_GNU_HASH	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048183	SHT_GNU_LIBLIST	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048184	SHT_CHECKSUM	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048186	SHT_SUNW_move	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048187	SHT_SUNW_COMDAT	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048188	SHT_SUNW_syminfo	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048189	SHT_GNU_verdef	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048190	SHT_GNU_verneed	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048191	SHT_GNU_versym	enum
+/fde_table_entry	8	0	initial_loc	dword
+/fde_table_entry	8	4	data_loc	dword
+/bio.h/hostent	20	0	h_name	char *
+/bio.h/hostent	20	4	h_aliases	char * *
+/bio.h/hostent	20	8	h_addrtype	int
+/bio.h/hostent	20	12	h_length	int
+/bio.h/hostent	20	16	h_addr_list	char * *
+/in.h/in_addr	4	0	s_addr	in_addr_t
+/uio.h/iovec	8	0	iov_base	void *
+/uio.h/iovec	8	4	iov_len	size_t
+/time.h/itimerval	16	0	it_interval	timeval
+/time.h/itimerval	16	8	it_value	timeval
+/socket.h/msghdr	28	0	msg_name	void *
+/socket.h/msghdr	28	4	msg_namelen	socklen_t
+/socket.h/msghdr	28	8	msg_iov	iovec *
+/socket.h/msghdr	28	12	msg_iovlen	size_t
+/socket.h/msghdr	28	16	msg_control	void *
+/socket.h/msghdr	28	20	msg_controllen	size_t
+/socket.h/msghdr	28	24	msg_flags	int
+/ELF/NoteAbiTag	32	0	namesz	dword
+/ELF/NoteAbiTag	32	4	descsz	dword
+/ELF/NoteAbiTag	32	8	type	dword
+/ELF/NoteAbiTag	32	12	name	string
+/ELF/NoteAbiTag	32	16	abiType	dword
+/ELF/NoteAbiTag	32	20	requiredKernelVersion	dword[3]
+/poll.h/pollfd	8	0	fd	int
+/poll.h/pollfd	8	4	events	short
+/poll.h/pollfd	8	6	revents	short
+/resource.h/rlimit	8	0	rlim_cur	rlim_t
+/resource.h/rlimit	8	4	rlim_max	rlim_t
+/socket.h/sockaddr	16	0	sa_family	sa_family_t
+/socket.h/sockaddr	16	2	sa_data	char[14]
+/stat.h/stat	88	0	st_dev	__dev_t
+/stat.h/stat	88	8	__pad1	ushort
+/stat.h/stat	88	12	st_ino	__ino_t
+/stat.h/stat	88	16	st_mode	__mode_t
+/stat.h/stat	88	20	st_nlink	__nlink_t
+/stat.h/stat	88	24	st_uid	__uid_t
+/stat.h/stat	88	28	st_gid	__gid_t
+/stat.h/stat	88	32	st_rdev	__dev_t
+/stat.h/stat	88	40	__pad2	ushort
+/stat.h/stat	88	44	st_size	__off_t
+/stat.h/stat	88	48	st_blksize	__blksize_t
+/stat.h/stat	88	52	st_blocks	__blkcnt_t
+/stat.h/stat	88	56	st_atim	timespec
+/stat.h/stat	88	64	st_mtim	timespec
+/stat.h/stat	88	72	st_ctim	timespec
+/stat.h/stat	88	80	__unused4	ulong
+/stat.h/stat	88	84	__unused5	ulong
+/time.h/timespec	8	0	tv_sec	__time_t
+/time.h/timespec	8	4	tv_nsec	long
+/time.h/timeval	8	0	tv_sec	__time_t
+/time.h/timeval	8	4	tv_usec	__suseconds_t
+/time.h/timezone	8	0	tz_minuteswest	int
+/time.h/timezone	8	4	tz_dsttime	int
+/time.h/tm	44	0	tm_sec	int
+/time.h/tm	44	4	tm_min	int
+/time.h/tm	44	8	tm_hour	int
+/time.h/tm	44	12	tm_mday	int
+/time.h/tm	44	16	tm_mon	int
+/time.h/tm	44	20	tm_year	int
+/time.h/tm	44	24	tm_wday	int
+/time.h/tm	44	28	tm_yday	int
+/time.h/tm	44	32	tm_isdst	int
+/time.h/tm	44	36	tm_gmtoff	long
+/time.h/tm	44	40	tm_zone	char *

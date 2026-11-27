@@ -1,0 +1,15 @@
+#!/bin/sh
+
+registry -r syscfg /tmp/syscfg
+
+. /tmp/syscfg
+
+echo SYSCFG_VERSION=$SYSCFG_VERSION
+
+if [ "$SYSCFG_VERSION" != 2 ]
+then
+	dd if=/dev/zero of=/dev/fla5 bs=8192
+	setsyscfg SYSCFG_VERSION=2
+	syscfgctl save
+	sync
+fi

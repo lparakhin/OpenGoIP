@@ -1,0 +1,469 @@
+<%if $(httpd.requestMethod='POST')>
+  <%if $(h_dial_min!=H_DIAL_MIN) || $(h_dial_max!=H_DIAL_MAX) || $(h_dial_ct_min!=H_DIAL_CT_MIN) || $(h_dial_ct_max!=H_DIAL_CT_MAX) || $(h_dial_icd!=H_DIAL_ICD) || $(h_dial_cc_min!=H_DIAL_CC_MIN) || $(h_dial_cc_max!=H_DIAL_CC_MAX)>
+  <%set H_DIAL_MIN:=$(h_dial_min)>
+  <%set H_DIAL_MAX:=$(h_dial_max)>
+  <%set H_DIAL_CT_MIN:=$(h_dial_ct_min)>
+  <%set H_DIAL_CT_MAX:=$(h_dial_ct_Max)>
+  <%set H_DIAL_CC_MIN:=$(h_dial_cc_min)>
+  <%set H_DIAL_CC_MAX:=$(h_dial_cc_max)>
+  <%set H_DIAL_ICD:=$(h_dial_icd)>
+  <%call system.exec: /httpd_bin/echocmd, HUMANSET1>
+  <%endif>
+  <%set H_DIAL_PERIOD:=$(h_dial_period)>
+  <%set H_DIAL_A_MIN:=$(h_dial_a_min)>
+  <%set H_DIAL_A_MAX:=$(h_dial_a_max)>
+  <%set H_DIAL_A_CT_MIN:=$(h_dial_a_ct_min)>
+  <%set H_DIAL_A_CT_MAX:=$(h_dial_a_ct_max)>
+
+  <%if $(h_sms_min!=H_SMS_MIN) || $(h_sms_max!=H_SMS_MAX) || $(h_sms_ct_min!=H_SMS_CT_MIN) || $(h_sms_ct_max!=H_SMS_CT_MAX) || $(h_sms_cc_min!=H_SMS_CC_MIN) || $(h_sms_cc_max!=H_SMS_CC_MAX) || $(h_sms_icd!=H_SMS_ICD)>
+  <%set H_SMS_MIN:=$(h_sms_min)>
+  <%set H_SMS_MAX:=$(h_sms_max)>
+  <%set H_SMS_CT_MIN:=$(h_sms_ct_min)>
+  <%set H_SMS_CT_MAX:=$(h_sms_ct_max)>
+  <%set H_SMS_CC_MIN:=$(h_sms_cc_min)>
+  <%set H_SMS_CC_MAX:=$(h_sms_cc_max)>
+  <%set H_SMS_ICD:=$(h_sms_icd)>
+  <%call system.exec: /httpd_bin/echocmd, HUMANSET2>
+  <%endif>
+  <%set H_SMS_PERIOD:=$(h_sms_period)>
+  <%set H_SMS_MSG1:=$(h_sms_msg1)>
+  <%set H_SMS_MSG2:=$(h_sms_msg2)>
+  <%set H_SMS_MSG3:=$(h_sms_msg3)>
+  <%set H_SMS_MSG4:=$(h_sms_msg4)>
+  <%set H_SMS_MSG5:=$(h_sms_msg5)>
+  <%set H_SMS_MSG6:=$(h_sms_msg6)>
+  <%set H_SMS_MSG7:=$(h_sms_msg7)>
+  <%set H_SMS_MSG8:=$(h_sms_msg8)>
+  <%set H_SMS_MSG9:=$(h_sms_msg9)>
+  <%set H_SMS_MSG10:=$(h_sms_msg10)>
+<%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+  <%if $(h_net_dc_min!=H_NET_DC_MIN) || $(h_net_dc_max!=H_NET_DC_MAX)>
+  <%set H_NET_DC_MIN:=$(h_net_dc_min)>
+  <%set H_NET_DC_MAX:=$(h_net_dc_max)>
+  <%call system.exec: /httpd_bin/echocmd, HUMANSETDC>
+  <%endif>
+  <%if $(gprs_interval!=GPRS_INTERVAL) || $(gprs_interval_max!=GPRS_INTERVAL_MAX)>
+  <%set GPRS_INTERVAL:=$(gprs_interval)>
+  <%set GPRS_INTERVAL_MAX:=$(gprs_interval_max)>
+  <%call system.exec: /httpd_bin/echocmd, HUMANSET3>
+  <%endif>
+  <%set H_NET_PERIOD:=$(h_net_period)>
+  <%set H_NET_CC_MIN:=$(h_net_cc_min)>
+  <%set H_NET_CC_MAX:=$(h_net_cc_max)>
+  <%set GPRS_URL:=$(gprs_url1)>
+  <%set GPRS_URL2:=$(gprs_url2)>
+  <%set GPRS_URL3:=$(gprs_url3)>
+  <%set GPRS_URL4:=$(gprs_url4)>
+  <%set GPRS_URL5:=$(gprs_url5)>
+  <%set GPRS_URL6:=$(gprs_url6)>
+  <%set GPRS_URL7:=$(gprs_url7)>
+  <%set GPRS_URL8:=$(gprs_url8)>
+  <%set GPRS_URL9:=$(gprs_url9)>
+  <%set GPRS_URL10:=$(gprs_url10)>
+<%endif>
+<%endif>
+
+<form action="tools.html?type=human&code=utf8" method="post">
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="1" class="title2" height="25" >互打电话</td>
+         <td class="title2" height="25" align="right"><a href="tools.html?type=human_log&log=dial&code=utf8" target="_blank"><span class="time_text">日志</span></a></td>
+        </tr>
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+
+            <tr>
+
+             <td width="120" height="25" class="title1" colspan="2">触发条件:</td>
+             </td>
+
+            </tr>
+                    <tr>
+
+                     <td width="160" class="title1" colspan="2" height="25">
+                      &nbsp;&nbsp;&nbsp;&nbsp;1.每隔
+                      <input type="text" name="h_dial_min" id="h_dial_min" value="$(H_DIAL_MIN)" class="sedit"> -
+                      <input type="text" name="h_dial_max" id="h_dial_max" value="$(H_DIAL_MAX)" class="sedit">
+                      分钟
+                     </td>
+                    </tr>
+
+                     <td width="160" class="title1" colspan="2" height="25">
+                      &nbsp;&nbsp;&nbsp;&nbsp;2.每隔
+                      <input type="text" name="h_dial_ct_min" id="h_dial_ct_min" value="$(H_DIAL_CT_MIN)" class="sedit"> -
+                      <input type="text" name="h_dial_ct_max" id="h_dial_ct_max" value="$(H_DIAL_CT_MAX)" class="sedit">
+                       分钟呼出通话时长
+                     </td>
+                    </tr>
+
+                     <td width="160" class="title1" colspan="2" height="25">
+                      &nbsp;&nbsp;&nbsp;&nbsp;3.每隔
+                      <input type="text" name="h_dial_cc_min" id="h_dial_cc_min" value="$(H_DIAL_CC_MIN)" class="sedit"> -
+                      <input type="text" name="h_dial_cc_max" id="h_dial_cc_max" value="$(H_DIAL_CC_MAX)" class="sedit">
+                       次呼出电话,
+                      <select name="h_dial_icd" id="h_dial_icd">
+                       <option value="1" $(H_DIAL_ICD='1'?'selected':'')>包含</option>
+                       <option value="0" $(H_DIAL_ICD='0'?'selected':'')>不含</option>
+                      </select>
+                      未接通电话
+                     </td>
+                    </tr>
+
+             <tr>
+             <td width="80" height="25" class="title1" title="hh:mm-hh:mm|hh:mm-hh:mm">运行时段(?)</td>
+             <td width="160" class="text">
+              <input type="text" name="h_dial_period" id="h_dial_period" value="$(H_DIAL_PERIOD)" class="wedit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="40" height="25" class="title1">模拟延时应答(秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="h_dial_a_min" id="h_dial_a_min" value="$(H_DIAL_A_MIN)" class="sedit"> -
+              <input type="text" name="h_dial_a_max" id="h_dial_a_max" value="$(H_DIAL_A_MAX)" class="sedit">
+             </td>
+            </tr>
+                   
+            <tr>
+             <td width="40" height="25" class="title1">模拟通话时长(秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="h_dial_a_ct_min" id="h_dial_a_ct_min" value="$(H_DIAL_A_CT_MIN)" class="sedit"> -
+              <input type="text" name="h_dial_a_ct_max" id="h_dial_a_ct_max" value="$(H_DIAL_A_CT_MAX)" class="sedit">
+             </td>
+            </tr> 
+
+          </table>
+
+         </td>
+        </tr>
+        <tr><td><br></td></tr>
+
+        <tr>
+         <td colspan="1" class="title2" height="25" >互发短信</td>
+         <td class="title2" height="25" align="right"><a href="tools.html?type=human_log&log=sms&code=utf8" target="_blank"><span class="time_text">日志</span></a></td>
+        </tr>
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+
+            <tr>
+             <td width="120" height="25" class="title1" colspan="2">触发条件:</td>
+            </tr>
+                    <tr>
+                     <td width="160" class="title1" colspan="2" height="25">
+                      &nbsp;&nbsp;&nbsp;&nbsp;1.每隔
+                      <input type="text" name="h_sms_min" id="h_sms_min" value="$(H_SMS_MIN)" class="sedit"> -
+                      <input type="text" name="h_sms_max" id="h_sms_max" value="$(H_SMS_MAX)" class="sedit">
+                      分钟
+                     </td>
+                    </tr>
+
+                     <td width="160" class="title1" colspan="2" height="25">
+                      &nbsp;&nbsp;&nbsp;&nbsp;2.每隔
+                      <input type="text" name="h_sms_ct_min" id="h_sms_ct_min" value="$(H_SMS_CT_MIN)" class="sedit"> -
+                      <input type="text" name="h_sms_ct_max" id="h_sms_ct_max" value="$(H_SMS_CT_MAX)" class="sedit">
+                       分钟呼出通话时长
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="160" class="title1" colspan="2" height="25">
+                      &nbsp;&nbsp;&nbsp;&nbsp;3.每隔
+                      <input type="text" name="h_sms_cc_min" id="h_sms_cc_min" value="$(H_SMS_CC_MIN)" class="sedit"> -
+                      <input type="text" name="h_sms_cc_max" id="h_sms_cc_max" value="$(H_SMS_CC_MAX)" class="sedit">
+                       次呼出电话,
+                      <select name="h_sms_icd" id="h_sms_icd">
+                       <option value="1" $(H_SMS_ICD='1'?'selected':'')>包含</option>
+                       <option value="0" $(H_SMS_ICD='0'?'selected':'')>不含</option>
+                      </select>
+                      未接通电话
+                     </td>
+                    </tr>
+
+             <tr>
+             <td width="50" height="25" class="title1" title="hh:mm-hh:mm|hh:mm-hh:mm">运行时段(?)</td>
+             <td width="160" class="text">
+              <input type="text" name="h_sms_period" id="h_sms_period" value="$(H_SMS_PERIOD)" class="wedit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1" colspan="2">短信模板(每次执行将从以下模板中随机选取一个发送):</td>
+            </tr>
+                    <tr>
+                     <td colspan="2">
+                      <table id="h_sms_msg" border="0" cellpadding="0" cellspacing="0" width="100%">
+                       <tr>
+                        <td class="text" width="20">1</td>
+                        <td width="160" class="title">
+                         <input type="text" name="h_sms_msg1" id="h_sms_msg1" value="$(H_SMS_MSG1)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "h_sms_msg")'></td>
+                       </tr>
+                       <tr>
+                        <td class="text" width="20">2</td>
+                        <td width="160" class="title">
+                         <input type="text" name="h_sms_msg2" id="h_sms_msg2" value="$(H_SMS_MSG2)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "h_sms_msg")'></td>
+                       </tr>
+                       <tr>
+                        <td class="text" width="20">3</td>
+                        <td width="160" class="title">
+                         <input type="text" name="h_sms_msg3" id="h_sms_msg3" value="$(H_SMS_MSG3)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "h_sms_msg")'></td>
+                       </tr>
+<%if $(H_SMS_MSG4!='')>
+                       <tr>
+                        <td class="text" width="20">4</td>
+                        <td width="160" class="title">
+                         <input type="text" name="h_sms_msg4" id="h_sms_msg4" value="$(H_SMS_MSG4)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "h_sms_msg")'></td>
+                       </tr>
+<%endif>
+<%if $(H_SMS_MSG5!='')>
+                       <tr>
+                        <td class="text" width="20">5</td>
+                        <td width="160" class="title">
+                         <input type="text" name="h_sms_msg5" id="h_sms_msg5" value="$(H_SMS_MSG5)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "h_sms_msg")'></td>
+                       </tr>
+<%endif>
+<%if $(H_SMS_MSG6!='')>
+                       <tr>
+                        <td class="text" width="20">6</td>
+                        <td width="160" class="title">
+                         <input type="text" name="h_sms_msg6" id="h_sms_msg6" value="$(H_SMS_MSG6)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "h_sms_msg")'></td>
+                       </tr>
+<%endif>
+<%if $(H_SMS_MSG7!='')>
+                       <tr>
+                        <td class="text" width="20">7</td>
+                        <td width="160" class="title">
+                         <input type="text" name="h_sms_msg7" id="h_sms_msg7" value="$(H_SMS_MSG7)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "h_sms_msg")'></td>
+                       </tr>
+<%endif>
+<%if $(H_SMS_MSG8!='')>
+                       <tr>
+                        <td class="text" width="20">8</td>
+                        <td width="160" class="title">
+                         <input type="text" name="h_sms_msg8" id="h_sms_msg8" value="$(H_SMS_MSG8)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "h_sms_msg")'></td>
+                       </tr>
+<%endif>
+<%if $(H_SMS_MSG9!='')>
+                       <tr>
+                        <td class="text" width="20">9</td>
+                        <td width="160" class="title">
+                         <input type="text" name="h_sms_msg9" id="h_sms_msg9" value="$(H_SMS_MSG9)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "h_sms_msg")'></td>
+                       </tr>
+<%endif>
+<%if $(H_SMS_MSG10!='')>
+                       <tr>
+                        <td class="text" width="20">10</td>
+                        <td width="160" class="title">
+                         <input type="text" name="h_sms_msg10" id="h_sms_msg10" value="$(H_SMS_MSG10)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "h_sms_msg")'></td>
+                       </tr>
+<%endif>
+                       <tr>
+                        <td></td>
+                        <td class="text"><input type="button" onclick="insertRowInTable('h_sms_msg');" value="添加" /></td>
+                        <td></td>
+                       </tr>
+                      </table>
+                     </td>
+                    </tr>
+
+          </table>
+         </td>
+        </tr>
+        <tr><td><br></td></tr>
+
+<%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <tr>
+         <td colspan="1" class="title2" height="25" >流量消耗</td>
+         <td class="title2" height="25" align="right">
+          <a href="tools.html?type=gprs" target="_blank"><span class="time_text">测试</span></a> |
+          <a href="tools.html?type=human_log&log=net&code=utf8" target="_blank"><span class="time_text">日志</span></a>
+         </td>
+        </tr>
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                    <tr>
+                     <td width="160" class="title1" colspan="2" height="25">
+                      开始时间(每日)
+                      <input type="text" name="h_net_period" id="h_net_period" value="$(H_NET_PERIOD)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="160" class="title1" colspan="2" height="25">
+                      每SIM卡单日执行
+                      <input type="text" name="h_net_dc_min" id="h_net_dc_min" value="$(H_NET_DC_MIN)" class="sedit"> -
+                      <input type="text" name="h_net_dc_max" id="h_net_dc_max" value="$(H_NET_DC_MAX)" class="sedit"> 次，间隔
+                      <input type="text" name="gprs_interval" id="gprs_interval" value="$(GPRS_INTERVAL)" class="sedit"> -
+                      <input type="text" name="gprs_interval_max" id="gprs_interval_max" value="$(GPRS_INTERVAL_MAX)" class="sedit"> 分钟
+                     </td>
+                    </tr>
+            <tr>
+             <td width="160" height="25" class="title1" colspan="2">网址列表(每次执行将从以下列表中随机选取一个网址):</td>
+            </tr>
+
+                    <tr>
+                     <td colspan="2">
+                      <table id="gprs_url" border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                       <tr>
+                        <td class="text" width="20">1</td>
+                        <td width="160" class="title">
+                         <input type="text" name="gprs_url1" id="gprs_url1" value="$(GPRS_URL)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "gprs_url")'></td>
+                       </tr>
+                       <tr>
+                        <td class="text" width="20">2</td>
+                        <td width="160" class="title">
+                         <input type="text" name="gprs_url2" id="gprs_url2" value="$(GPRS_URL2)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "gprs_url")'></td>
+                       </tr>
+                       <tr>
+                        <td class="text" width="20">3</td>
+                        <td width="160" class="title">
+                         <input type="text" name="gprs_url3" id="gprs_url3" value="$(GPRS_URL3)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "gprs_url")'></td>
+                       </tr>
+<%if $(GPRS_URL4!='')>
+                       <tr>
+                        <td class="text" width="20">4</td>
+                        <td width="160" class="title">
+                         <input type="text" name="gprs_url4" id="gprs_url4" value="$(GPRS_URL4)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "gprs_url")'></td>
+                       </tr>
+<%endif>
+<%if $(GPRS_URL5!='')>
+                       <tr>
+                        <td class="text" width="20">5</td>
+                        <td width="160" class="title">
+                         <input type="text" name="gprs_url5" id="gprs_url5" value="$(GPRS_URL5)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "gprs_url")'></td>
+                       </tr>
+<%endif>
+<%if $(GPRS_URL6!='')>
+                       <tr>
+                        <td class="text" width="20">6</td>
+                        <td width="160" class="title">
+                         <input type="text" name="gprs_url6" id="gprs_url6" value="$(GPRS_URL6)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "gprs_url")'></td>
+                       </tr>
+<%endif>
+<%if $(GPRS_URL7!='')>
+                       <tr>
+                        <td class="text" width="20">7</td>
+                        <td width="160" class="title">
+                         <input type="text" name="gprs_url7" id="gprs_url7" value="$(GPRS_URL7)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "gprs_url")'></td>
+                       </tr>
+<%endif>
+<%if $(GPRS_URL8!='')>
+                       <tr>
+                        <td class="text" width="20">8</td>
+                        <td width="160" class="title">
+                         <input type="text" name="gprs_url8" id="gprs_url8" value="$(GPRS_URL8)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "gprs_url")'></td>
+                       </tr>
+<%endif>
+<%if $(GPRS_URL9!='')>
+                       <tr>
+                        <td class="text" width="20">9</td>
+                        <td width="160" class="title">
+                         <input type="text" name="gprs_url9" id="gprs_url9" value="$(GPRS_URL9)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "gprs_url")'></td>
+                       </tr>
+<%endif>
+<%if $(GPRS_URL10!='')>
+                       <tr>
+                        <td class="text" width="20">10</td>
+                        <td width="160" class="title">
+                         <input type="text" name="gprs_url10" id="gprs_url10" value="$(GPRS_URL10)" class="wedit"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this, "gprs_url")'></td>
+                       </tr>
+<%endif>
+                       <tr>
+                        <td></td>
+                        <td width="160" class="text"><input type="button" onclick="insertRowInTable('gprs_url');" value="添加" /></td>
+                        <td></td>
+                       </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+
+
+          </table>
+         </td>
+        </tr>
+        <tr><td><br></td></tr>
+<%endif>
+
+            <tr>
+             <td width="160" class="text">
+                <input type="submit" name="Save" class="button" value="保存">
+             </td>
+            </tr>
+
+      </table>
+
+</form>
+<script type="text/javascript">
+function check(table_id)
+{
+        var table = document.getElementById(table_id);
+        var num=table.rows.length-1;
+        var i=1;
+        var no, lines;
+        for(i=1;i<=num;i++){
+                no=table.rows[i-1].cells[0].innerHTML;
+                table.rows[i-1].cells[0].innerHTML=i;
+                document.getElementById(table_id+no).name=table_id+i;
+                document.getElementById(table_id+no).id=table_id+i;
+        }
+}
+function deleteRow(r, table_id)
+{
+        var i=r.parentNode.parentNode.rowIndex
+                document.getElementById(table_id).deleteRow(i);
+        check(table_id);
+}
+
+function insertRowInTable(table_id){
+        var table = document.getElementById(table_id);
+        var num=table.rows.length-1;
+	if(num>=10) return; 
+        var newRow = table.insertRow(num);
+        var td;
+        num+=1;
+        td=newRow.insertCell();
+        //td.innerHTML = newRow.rowIndex+1+"";
+        td.innerHTML = num;
+        td.className = "text";
+	td.style.width="20";
+	td=newRow.insertCell(-1);
+	td.style.width="160";
+	td.className = "title";
+        td.innerHTML = "<input type=\"text\" name=\""+table_id+num+"\" id=\""+table_id+num+"\" class=\"wedit\"></td>";
+        newRow.insertCell(-1).innerHTML = "<input type='button' value='删除' onclick='deleteRow(this, \""+table_id+"\")'>";
+        check(table_id);
+}
+check("h_sms_msg");
+check("gprs_url");
+</script>

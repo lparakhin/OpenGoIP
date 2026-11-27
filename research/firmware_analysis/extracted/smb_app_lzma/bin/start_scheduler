@@ -1,0 +1,10 @@
+#!/bin/sh
+
+[ -n "${SN}" ] && setsyscfg SCHE_SMB_KEY=${SN}
+[ -z "$SCHE_SMB_KEY" ] && setsyscfg SCHE_SMB_KEY=1234
+
+[ -n "${SCHE_LC_PORT}" ] && PARAMS="--lcport ${SCHE_LC_PORT}"
+[ -n "${SCHE_LC_TCP_PORT}" ] && PARAMS="$PARAMS --tcpport ${SCHE_LC_TCP_PORT}"
+[ -n "${SMB_RC4_KEY}" ] && PARAMS="--rc4_key ${SMB_RC4_KEY}"
+
+exec /usr/bin/smb_scheduler $PARAMS

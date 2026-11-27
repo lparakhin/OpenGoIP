@@ -1,0 +1,7 @@
+<%include include/upgrade.csp>
+<%local content:=include/upgrd_info_content.html>
+<%local frame:=$('frame.'#VENID#'.html')>
+<%include $(frame)>
+<%if $(vendor_page='')>
+<%include frame.html>
+<%endif>

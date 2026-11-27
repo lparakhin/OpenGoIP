@@ -1,0 +1,33 @@
+#!/bin/sh
+
+if [ "${GSM_MODULE}" = "H330" ] 
+then
+        gpio -p ${GSM1_PW_OFF} -w 0
+        gpio -p ${GSM2_PW_OFF} -w 0
+        gpio -p ${GSM3_PW_OFF} -w 0
+        gpio -p ${GSM4_PW_OFF} -w 0
+        gpio -p ${GSM5_PW_OFF} -w 0
+        gpio -p ${GSM6_PW_OFF} -w 0
+        gpio -p ${GSM7_PW_OFF} -w 0
+        gpio -p ${GSM8_PW_OFF} -w 0
+
+        gpio -p ${GSM1_PW} -w 1
+        gpio -p ${GSM2_PW} -w 1
+        gpio -p ${GSM3_PW} -w 1
+        gpio -p ${GSM4_PW} -w 1
+        gpio -p ${GSM5_PW} -w 1
+        gpio -p ${GSM6_PW} -w 1
+        gpio -p ${GSM7_PW} -w 1
+        gpio -p ${GSM8_PW} -w 1
+	sleep 1
+        gpio -p ${GSM1_PW} -w 0
+        gpio -p ${GSM2_PW} -w 0
+        gpio -p ${GSM3_PW} -w 0
+        gpio -p ${GSM4_PW} -w 0
+        gpio -p ${GSM5_PW} -w 0
+        gpio -p ${GSM6_PW} -w 0
+        gpio -p ${GSM7_PW} -w 0
+        gpio -p ${GSM8_PW} -w 0
+fi
+
+

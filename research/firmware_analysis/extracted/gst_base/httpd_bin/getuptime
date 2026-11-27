@@ -1,0 +1,2 @@
+#!/bin/sh
+setsyscfg UPTIME=$(cat /proc/uptime >/tmp/t & cut -d"." -f1 /tmp/t)

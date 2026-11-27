@@ -1,0 +1,5 @@
+#!/bin/sh
+cp /sbin/up /tmp/up
+/tmp/up $1
+sleep 5
+svcctl start reboot

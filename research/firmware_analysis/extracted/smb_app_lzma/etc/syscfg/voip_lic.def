@@ -1,0 +1,8 @@
+LIC_SERVER string
+LIC_PORT string
+LIC_CLI_ENABLE bool
+LIC_INTERVAL integer
+VOIP_LIC -n bool
+M_REMAIN_TIME integer
+M_LIMIT_TIME integer
+LICDNS -n bool

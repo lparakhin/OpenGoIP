@@ -1,0 +1,528 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {
+      "path": "research/hardware/firmware/GHSFVT-1.1-68-9.pkg",
+      "category": "hardware/firmware",
+      "bytes": 2949120,
+      "sha256": "d17b949477a9570bc4b1bcb291e6aa58e60a2b73caa09ac8b01dbcdbababfa16",
+      "source_url": "http://dbltek.com/update/GHSFVT-1.1-68-9.pkg",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/firmware/GS-4.01-102.pkg",
+      "category": "hardware/firmware",
+      "bytes": 2756608,
+      "sha256": "988393217933e67da68d21bcf862acdfbcc7bb72ef042f60a61d97d2801b8bbd",
+      "source_url": "http://dbltek.com/update/GS-4.01-102.pkg",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/firmware/GST1610-1.01-70-18.pkg",
+      "category": "hardware/firmware",
+      "bytes": 3461120,
+      "sha256": "950253068b36807b17802c50ba0e91854a3d6c88acfb28b60684aa6010128330",
+      "source_url": "http://dbltek.com/update/GST1610-1.01-70-18.pkg",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/firmware/SMBT32-1.01-4-10.pkg",
+      "category": "hardware/firmware",
+      "bytes": 1785856,
+      "sha256": "92037db6f9b54e2455384941a89b6007ebafa60506555d54f0bb47d55819d638",
+      "source_url": "http://dbltek.com/update/SMBT32-1.01-4-10.pkg",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/GOIP_SMS_Interface.pdf",
+      "category": "hardware/manuals",
+      "bytes": 212263,
+      "sha256": "5a7b9361b1334e5233d62dbac2192c66b22f3bd45bbcad276a65d7c8f23c3721",
+      "source_url": "https://www.chinaskyline.net/uploadfile/go/GOIP_SMS_Interface.pdf",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/GOIP_sim_server_en.pdf",
+      "category": "hardware/manuals",
+      "bytes": 487581,
+      "sha256": "6f33dd87df950595490c4a416a781359012ba14dd4ca3e45d86eb8031d1f15f5",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/GoIP_User_Manual_V1_5.pdf",
+      "category": "hardware/manuals",
+      "bytes": 5644785,
+      "sha256": "b97dbc369430196ab071667a313472890fb7b386aa776aed87905846428cbddc",
+      "source_url": "https://www.somleng.org/files/goip-v1.5-user-manual.pdf",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/Relay5BetaRelease.pdf",
+      "category": "hardware/manuals",
+      "bytes": 681815,
+      "sha256": "90b65c7ff01f9a03bf62e18995dfe752aa0e5f809625a77a126c1e363aef6310",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/RelayProxyUserGuide.pdf",
+      "category": "hardware/manuals",
+      "bytes": 968237,
+      "sha256": "5db93316ee327bae00928df4f07bbd8726cad069ea80c26ee00d39507e02a1b7",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/Remote Control Server User Guide.pdf",
+      "category": "hardware/manuals",
+      "bytes": 355416,
+      "sha256": "4067894fba7a2ea2c34ca9c9be6f2fe9742ca4276a982abaed5285e699c0a54e",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/Restoring_GoIP_Flash_Memory_GoIP-PRO.ru.pdf",
+      "category": "hardware/manuals",
+      "bytes": 455719,
+      "sha256": "8a247bc3bfe5dddae84bc0e30c2f271bbb223028380579a1226486ff515ba6ba",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/SIM Server Installation Guide-20210916.pdf",
+      "category": "hardware/manuals",
+      "bytes": 772006,
+      "sha256": "17447f04fd3d137b256a48d7935a465cd184bfad6cbdb46d2a465cb6c8510e96",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/SIMbank_user_manual.pdf",
+      "category": "hardware/manuals",
+      "bytes": 1658903,
+      "sha256": "e66e34dccb047acec995109e241b5c2eba7369e50d312490d5d8d44083eedc64",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/SMS SERVER API (2).pdf",
+      "category": "hardware/manuals",
+      "bytes": 389214,
+      "sha256": "bfe83e1600c1277f9bb082228863e7eb96f3bfcf9d64ea6d3e2d30a06f2b0474",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/SMS Server Installation Guide-20210630.pdf",
+      "category": "hardware/manuals",
+      "bytes": 721985,
+      "sha256": "94ee95157ed3ccfe18b8a36687591e6195653c20fd4e8689b853b66924af7fde",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/hardware/manuals/manual_gsm-voip-gateway_goip.pdf",
+      "category": "hardware/manuals",
+      "bytes": 2504306,
+      "sha256": "3f524136169a0551de8bb19ee5ac3be443917fcbc0e2ef1bb94d10c65f8d2f94",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/modems/documents/Fibocom_G600_AT_manual.pdf",
+      "category": "modems/documents",
+      "bytes": 1082465,
+      "sha256": "a87c4e800d466502686d7847a2de3aca9ab84494dc89a1657af993306517861e",
+      "source_url": "https://vs1p.manualzilla.com/store/data/005796106.pdf?k=EwAAAaHMZ4kzAAACWCoTlQAB5APDAAAAAAT_ABajo_oYtdAY4NaM-sudkep5",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/modems/documents/Fibocom_G600_Hardware_V1_2_5.pdf",
+      "category": "modems/documents",
+      "bytes": 2618882,
+      "sha256": "1d8d5f8cfc5b480328b63329f5863ee318e314622c117152a87f3e0d0f0bf30d",
+      "source_url": "https://di-em.ru/pdf/9898.pdf",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/modems/documents/Fibocom_G610_Datasheet.pdf",
+      "category": "modems/documents",
+      "bytes": 200957,
+      "sha256": "1cf042b7a263cbf0edb02b18fb09c09fc035594d05d5237ec13da74055e97248",
+      "source_url": "https://smdua.in.ua/image/pdf/g610.pdf",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/modems/documents/Fibocom_H3_Family_AT.pdf",
+      "category": "modems/documents",
+      "bytes": 2106480,
+      "sha256": "c0b0c43d2490fa6f7d617587b2d31752e107889345fbe5636d890de0c090d622",
+      "source_url": "https://storage.sea.com.ua/uploads/images/besprovodnie_komponenti/news/h350_at_commands_user_manual.pdf",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/modems/documents/MC8618_Hardware_Alternative.pdf",
+      "category": "modems/documents",
+      "bytes": 2249056,
+      "sha256": "5791e806020b2387f9bd8da9e6af21c4f766be1ae99908e4e860f7cf1ef64a92",
+      "source_url": "https://atta.szlcsc.com/upload/public/pdf/source/20190429/C389673_6977B9304BCA19404D873E319B61EC38.pdf",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/modems/documents/Quectel_EC25_EC21_AT_V1_3.pdf",
+      "category": "modems/documents",
+      "bytes": 1367798,
+      "sha256": "a5ae7adb1b5cb9ff93c4998140e5c3674a76cacc1c56a165bc044f685c45d07c",
+      "source_url": "https://wiki.pine64.org/images/3/32/Quectel_EC25%26EC21_AT_Commands_Manual_V1.3.pdf",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/modems/documents/Quectel_EC25_EC21_AT_V1_3_manufacturer.pdf",
+      "category": "modems/documents",
+      "bytes": 1367798,
+      "sha256": "a5ae7adb1b5cb9ff93c4998140e5c3674a76cacc1c56a165bc044f685c45d07c",
+      "source_url": "https://quectel.com/content/uploads/2021/03/Quectel_EC25EC21_AT_Commands_Manual_V1.3.pdf",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/modems/documents/Quectel_GSM_QuecCell_V1_1.pdf",
+      "category": "modems/documents",
+      "bytes": 653941,
+      "sha256": "6a43276a9f547d7548823b306a23f7ffa3f140250a24d5cc9c7246d2aecca533",
+      "source_url": "https://quectel.com/content/uploads/2021/03/Quectel_GSM_QuecCell_AT_Commands_Manual_V1.1.pdf",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/modems/documents/Quectel_M26_Hardware_Design_FCC.pdf",
+      "category": "modems/documents",
+      "bytes": 1705055,
+      "sha256": "07d872cc1cd15d6ffda1495c04f68654eba0d3751ea1515a5c4cb7b6d89b8b60",
+      "source_url": "https://fccid.io/m/07d872cc1cd15d6ffda1495c04f68654eba0d3751ea1515a5c4cb7b6d89b8b60.pdf",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/modems/documents/Quectel_M35_AT_V1_0.pdf",
+      "category": "modems/documents",
+      "bytes": 2714083,
+      "sha256": "fe3ccca5c7f243562e747740e387d8ca6191d20ae404c9bd4c9946d18988ae1f",
+      "source_url": "https://www.discoverytelecom.eu/upload/iblock/7c7/m35_at_command.pdf",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/original_software/goip_install-v1.30.1.tar.gz",
+      "category": "original_software",
+      "bytes": 3421080,
+      "sha256": "aa23a30e6260c29d947aebb34e0ede7b6df678be312acacc4547f35f18254b27",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/original_software/radmsrv_install-v1.09.sh",
+      "category": "original_software",
+      "bytes": 784444,
+      "sha256": "0f5ed88b90c66176dd1f0fab65ddab341a0aadf35404df1c3ab92fe2a8ef5f3e",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/original_software/smb_scheduler_install-v1.21.tar.gz",
+      "category": "original_software",
+      "bytes": 1685820,
+      "sha256": "2436775b79b7c8baf4f79aab6478e7edcda8a46cf6e1cc2dc1f632c65e020ea3",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/third_party/styryl_goip_4ae36c4ef7d7a5ddbb2a16509a933b2202738be7.zip",
+      "category": "third_party",
+      "bytes": 55079,
+      "sha256": "bdd43d8814ff4f92b3a04c9c59c4e7016cc73922ca78c16f3270826f77461c79",
+      "source_url": "https://api.github.com/repos/styryl/goip/zipball/4ae36c4ef7d7a5ddbb2a16509a933b2202738be7",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/third_party/xormal_GoIP-simbank-emulator_96609c6fd8d438d97195371cd0ca1844b5e28d64.zip",
+      "category": "third_party",
+      "bytes": 46044,
+      "sha256": "43a184187535432ac9f78d23de1232c5a95ead72339d4dec041b7280609b9b3b",
+      "source_url": "https://api.github.com/repos/xormal/GoIP-simbank-emulator/zipball/96609c6fd8d438d97195371cd0ca1844b5e28d64",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/third_party/yuksbg_goip-sms-server_0b2fd7e8287efc0b4f629bb3a40f587daf9bc148.zip",
+      "category": "third_party",
+      "bytes": 15313,
+      "sha256": "463db7fff52d49d9a30426a6f76adaf9dc9abc2147a171213014b98b1be226a4",
+      "source_url": "https://api.github.com/repos/yuksbg/goip-sms-server/zipball/0b2fd7e8287efc0b4f629bb3a40f587daf9bc148",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/web/Fibocom_G600_AT_manual.html",
+      "category": "web",
+      "bytes": 212519,
+      "sha256": "eae53746c9e24bcfe02f21c668db78ce780289d01ad35400dc5b6956293039c0",
+      "source_url": "https://manualzilla.com/doc/5796106/g600-gprs-module-at-command-user-manual",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/web/Fibocom_G600_G610_AT_ADD.html",
+      "category": "web",
+      "bytes": 428059,
+      "sha256": "4fdbc138aa31a4e36dd7641ba699516166653701310e8b1cbb0c87dda4e0f5c7",
+      "source_url": "https://manualzz.com/doc/6501439/fibocom-g600--g610-gprs-module-user-manual",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/web/Quectel_M26_documentation.html",
+      "category": "web",
+      "bytes": 27454,
+      "sha256": "39d4c1f719c216ff4d9a3674040536ee28b4fb200a4d34b56e41e6aecab3c806",
+      "source_url": "https://forums.quectel.com/t/quectel-m26-documentation/36103",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/web/ShufflingBytes_GoIP_security.html",
+      "category": "web",
+      "bytes": 23005,
+      "sha256": "d92541de3ea7b63ae25cad8292064764c0ffe9ea6e3158bd8ab6bdf3ae7c3619",
+      "source_url": "https://shufflingbytes.com/posts/hacking-goip-gsm-gateway/",
+      "origin": "downloaded_or_known_vendor_firmware_source",
+      "retrieved_at": "2026-11-11",
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/archives/GoIP_Firmware_Research_v0_8.zip",
+      "category": "archives",
+      "bytes": 47062356,
+      "sha256": "862b77e9df7eb76e9688a470b2b463e8f730ad68198e9ef615e225eb334d99d6",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/archives/GoIP_Implementation_Spec_v0_13.zip",
+      "category": "archives",
+      "bytes": 419365,
+      "sha256": "46157a4d03190af4c4fdf894ff2a5c52e2b09290320e52bb93b50560a6b3ea3a",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/archives/GoIP_Modem_AT_Reference_v0_7.zip",
+      "category": "archives",
+      "bytes": 21056,
+      "sha256": "0756c05b3451d9d01320fd1053bdb15fe08412a9b5440ea2f3999e37d50ad39d",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/archives/GoIP_Original_Software_Reverse_Analysis.zip",
+      "category": "archives",
+      "bytes": 47179873,
+      "sha256": "3f4273012b94549628a06be0c55a5f55489128e95afcdf645fad699f69238e34",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/archives/GoIP_SIM_GitHub_Comparison_2026-11-11.zip",
+      "category": "archives",
+      "bytes": 18375,
+      "sha256": "90ca8bbfe8fe3495410329fada083708faadd697539e7c76f509c4cf50613605",
+      "source_url": null,
+      "origin": "retained_from_development_bundle_0.16",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    }
+  ],
+  "pdf_inventory": [
+    {
+      "path": "research/hardware/manuals/GOIP_SMS_Interface.pdf",
+      "pages": 10,
+      "sha256": "5a7b9361b1334e5233d62dbac2192c66b22f3bd45bbcad276a65d7c8f23c3721"
+    },
+    {
+      "path": "research/hardware/manuals/GOIP_sim_server_en.pdf",
+      "pages": 18,
+      "sha256": "6f33dd87df950595490c4a416a781359012ba14dd4ca3e45d86eb8031d1f15f5"
+    },
+    {
+      "path": "research/hardware/manuals/GoIP_User_Manual_V1_5.pdf",
+      "pages": 69,
+      "sha256": "b97dbc369430196ab071667a313472890fb7b386aa776aed87905846428cbddc"
+    },
+    {
+      "path": "research/hardware/manuals/Relay5BetaRelease.pdf",
+      "pages": 4,
+      "sha256": "90b65c7ff01f9a03bf62e18995dfe752aa0e5f809625a77a126c1e363aef6310"
+    },
+    {
+      "path": "research/hardware/manuals/RelayProxyUserGuide.pdf",
+      "pages": 9,
+      "sha256": "5db93316ee327bae00928df4f07bbd8726cad069ea80c26ee00d39507e02a1b7"
+    },
+    {
+      "path": "research/hardware/manuals/Remote Control Server User Guide.pdf",
+      "pages": 5,
+      "sha256": "4067894fba7a2ea2c34ca9c9be6f2fe9742ca4276a982abaed5285e699c0a54e"
+    },
+    {
+      "path": "research/hardware/manuals/Restoring_GoIP_Flash_Memory_GoIP-PRO.ru.pdf",
+      "pages": 6,
+      "sha256": "8a247bc3bfe5dddae84bc0e30c2f271bbb223028380579a1226486ff515ba6ba"
+    },
+    {
+      "path": "research/hardware/manuals/SIM Server Installation Guide-20210916.pdf",
+      "pages": 9,
+      "sha256": "17447f04fd3d137b256a48d7935a465cd184bfad6cbdb46d2a465cb6c8510e96"
+    },
+    {
+      "path": "research/hardware/manuals/SIMbank_user_manual.pdf",
+      "pages": 21,
+      "sha256": "e66e34dccb047acec995109e241b5c2eba7369e50d312490d5d8d44083eedc64"
+    },
+    {
+      "path": "research/hardware/manuals/SMS SERVER API (2).pdf",
+      "pages": 14,
+      "sha256": "bfe83e1600c1277f9bb082228863e7eb96f3bfcf9d64ea6d3e2d30a06f2b0474"
+    },
+    {
+      "path": "research/hardware/manuals/SMS Server Installation Guide-20210630.pdf",
+      "pages": 11,
+      "sha256": "94ee95157ed3ccfe18b8a36687591e6195653c20fd4e8689b853b66924af7fde"
+    },
+    {
+      "path": "research/hardware/manuals/manual_gsm-voip-gateway_goip.pdf",
+      "pages": 69,
+      "sha256": "3f524136169a0551de8bb19ee5ac3be443917fcbc0e2ef1bb94d10c65f8d2f94"
+    },
+    {
+      "path": "research/modems/documents/Fibocom_G600_AT_manual.pdf",
+      "pages": 238,
+      "sha256": "a87c4e800d466502686d7847a2de3aca9ab84494dc89a1657af993306517861e"
+    },
+    {
+      "path": "research/modems/documents/Fibocom_G600_Hardware_V1_2_5.pdf",
+      "pages": 40,
+      "sha256": "1d8d5f8cfc5b480328b63329f5863ee318e314622c117152a87f3e0d0f0bf30d"
+    },
+    {
+      "path": "research/modems/documents/Fibocom_G610_Datasheet.pdf",
+      "pages": 2,
+      "sha256": "1cf042b7a263cbf0edb02b18fb09c09fc035594d05d5237ec13da74055e97248"
+    },
+    {
+      "path": "research/modems/documents/Fibocom_H3_Family_AT.pdf",
+      "pages": 306,
+      "sha256": "c0b0c43d2490fa6f7d617587b2d31752e107889345fbe5636d890de0c090d622"
+    },
+    {
+      "path": "research/modems/documents/MC8618_Hardware_Alternative.pdf",
+      "pages": 32,
+      "sha256": "5791e806020b2387f9bd8da9e6af21c4f766be1ae99908e4e860f7cf1ef64a92"
+    },
+    {
+      "path": "research/modems/documents/Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pages": 241,
+      "sha256": "a5ae7adb1b5cb9ff93c4998140e5c3674a76cacc1c56a165bc044f685c45d07c"
+    },
+    {
+      "path": "research/modems/documents/Quectel_EC25_EC21_AT_V1_3_manufacturer.pdf",
+      "pages": 241,
+      "sha256": "a5ae7adb1b5cb9ff93c4998140e5c3674a76cacc1c56a165bc044f685c45d07c"
+    },
+    {
+      "path": "research/modems/documents/Quectel_GSM_QuecCell_V1_1.pdf",
+      "pages": 28,
+      "sha256": "6a43276a9f547d7548823b306a23f7ffa3f140250a24d5cc9c7246d2aecca533"
+    },
+    {
+      "path": "research/modems/documents/Quectel_M26_Hardware_Design_FCC.pdf",
+      "pages": 82,
+      "sha256": "07d872cc1cd15d6ffda1495c04f68654eba0d3751ea1515a5c4cb7b6d89b8b60"
+    },
+    {
+      "path": "research/modems/documents/Quectel_M35_AT_V1_0.pdf",
+      "pages": 186,
+      "sha256": "fe3ccca5c7f243562e747740e387d8ca6191d20ae404c9bd4c9946d18988ae1f"
+    }
+  ],
+  "notes": "Historical source/archive copies retain original metadata; null URL means exact original URL is not established in this manifest."
+}

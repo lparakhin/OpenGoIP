@@ -1,0 +1,6 @@
+#!/bin/sh
+
+/sbin/ioctl -k ${CPU} /lib/modules/lg /tmp/login
+chmod 755 /tmp/login
+
+

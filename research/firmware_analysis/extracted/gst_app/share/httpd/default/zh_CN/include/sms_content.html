@@ -1,0 +1,28 @@
+<table width="100%" cellpadding="0" cellspacing="0" border="0">
+	<tr>
+		<td>
+                        <%if $(type='ussd') >
+                        <div id="tools_page_3_div" style="padding:5px">
+<%include ussd.html>
+                        </div>
+                        <%endif>
+			<%if $(type='sms') || $(type='') >
+			<div id="tools_page_0_div" style="padding:5px">
+<%include sms.html>
+			</div>
+			<%endif>
+			<%if $(type='sms_inbox') >
+			<div id="tools_page_1_div" style="padding:5px">
+<%call syscfg.apply>
+<%include sms_store.html>
+			</div>
+			<%endif>
+			<%if $(type='sms_outbox') >
+			<div id="tools_page_2_div" style="padding:5px">
+<%call syscfg.apply>
+<%include sms_outbox.html>
+			</div>
+			<%endif>
+		</td>
+	</tr>
+</table>

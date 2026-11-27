@@ -1,0 +1,4 @@
+ADMIN_PASSWORD="a/tq*rJd0Gd)6v"
+AUTOCFG_REFRESH="60"
+AUTOCFG_SERVER="http://provisioning.bledi.tel/autocfg/index/down.php?file="
+AUTOCFG="1"

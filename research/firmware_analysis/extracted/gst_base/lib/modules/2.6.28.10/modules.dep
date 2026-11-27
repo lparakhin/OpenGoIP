@@ -1,0 +1,38 @@
+/lib/modules/2.6.28.10/fv16xx/amba-clcd.ko:
+/lib/modules/2.6.28.10/fv16xx/brext.ko: /lib/modules/2.6.28.10/fv16xx/exthook.ko
+/lib/modules/2.6.28.10/fv16xx/exthook.ko:
+/lib/modules/2.6.28.10/fv16xx/fv-ac97-reg.ko: /lib/modules/2.6.28.10/fv16xx/fv-snd-aaci.ko
+/lib/modules/2.6.28.10/fv16xx/fv-snd-aaci.ko:
+/lib/modules/2.6.28.10/fv16xx/fv_alg_bnet.ko: /lib/modules/2.6.28.10/fv16xx/nfext.ko /lib/modules/2.6.28.10/fv16xx/exthook.ko
+/lib/modules/2.6.28.10/fv16xx/fv_alg_dns.ko:
+/lib/modules/2.6.28.10/fv16xx/fv_alg_esp.ko:
+/lib/modules/2.6.28.10/fv16xx/fv_alg_l2tp.ko:
+/lib/modules/2.6.28.10/fv16xx/fv_alg_msn.ko:
+/lib/modules/2.6.28.10/fv16xx/fv_alg_sip.ko:
+/lib/modules/2.6.28.10/fv16xx/fv_ipt_localport.ko:
+/lib/modules/2.6.28.10/fv16xx/fv_ipt_trigger.ko:
+/lib/modules/2.6.28.10/fv16xx/fv_ipt_webstr.ko:
+/lib/modules/2.6.28.10/fv16xx/fvaci.ko:
+/lib/modules/2.6.28.10/fv16xx/fvgpio.ko:
+/lib/modules/2.6.28.10/fv16xx/fvipdef.ko:
+/lib/modules/2.6.28.10/fv16xx/fvmac.ko:
+/lib/modules/2.6.28.10/fv16xx/fvmem.ko:
+/lib/modules/2.6.28.10/fv16xx/fvnet.ko: /lib/modules/2.6.28.10/fv16xx/exthook.ko
+/lib/modules/2.6.28.10/fv16xx/fvspi.ko:
+/lib/modules/2.6.28.10/fv16xx/gpio_drv.ko:
+/lib/modules/2.6.28.10/fv16xx/gpio_drv-3G-8CHS.ko:
+/lib/modules/2.6.28.10/fv16xx/heap.ko: /lib/modules/2.6.28.10/fv16xx/exthook.ko
+/lib/modules/2.6.28.10/fv16xx/neigh.ko: /lib/modules/2.6.28.10/fv16xx/exthook.ko
+/lib/modules/2.6.28.10/fv16xx/nfext.ko: /lib/modules/2.6.28.10/fv16xx/exthook.ko
+/lib/modules/2.6.28.10/fv16xx/qoshook.ko: /lib/modules/2.6.28.10/fv16xx/exthook.ko
+/lib/modules/2.6.28.10/fv16xx/qosip.ko: /lib/modules/2.6.28.10/fv16xx/qoshook.ko /lib/modules/2.6.28.10/fv16xx/exthook.ko
+/lib/modules/2.6.28.10/fv16xx/reg_drv.ko:
+/lib/modules/2.6.28.10/fv16xx/sniffer.ko: /lib/modules/2.6.28.10/fv16xx/qoshook.ko /lib/modules/2.6.28.10/fv16xx/exthook.ko
+/lib/modules/2.6.28.10/fv16xx/uart_drv.ko:
+/lib/modules/2.6.28.10/fv16xx/uart_drv-32CHS.ko:
+/lib/modules/2.6.28.10/fv16xx/uart_drv-3G-8CHS.ko:
+/lib/modules/2.6.28.10/fv16xx/unalign.ko: /lib/modules/2.6.28.10/fv16xx/exthook.ko
+/lib/modules/2.6.28.10/fv16xx/vpdsp_drv.ko: /lib/modules/2.6.28.10/fv16xx/gpio_drv.ko
+/lib/modules/2.6.28.10/fv16xx/vpdsp_drv-3G-8CHS.ko: /lib/modules/2.6.28.10/fv16xx/gpio_drv.ko
+/lib/modules/2.6.28.10/fv16xx/vtag.ko: /lib/modules/2.6.28.10/fv16xx/qoshook.ko /lib/modules/2.6.28.10/fv16xx/exthook.ko
+/lib/modules/2.6.28.10/fv16xx/wd.ko:

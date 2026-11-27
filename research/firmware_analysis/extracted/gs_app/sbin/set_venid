@@ -1,0 +1,4 @@
+#!/bin/sh
+/sbin/hwinfo -r hwinfo /tmp/hwinfo
+echo VENID=$1 >> /tmp/hwinfo
+/sbin/hwinfo -w hwinfo /tmp/hwinfo

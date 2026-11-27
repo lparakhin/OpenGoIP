@@ -1,0 +1,38 @@
+{
+  "revision": "0.11",
+  "status": "proposed_template_not_hardware_proven_minimum",
+  "manual_input": [
+    "IMSI",
+    "authentication_profile",
+    "subscriber_key",
+    "OPc_when_algorithm_requires_it",
+    "mnc_length_from_profile_or_verified_registry"
+  ],
+  "usim_aka_state": [
+    "durable_sqn",
+    "resynchronization_policy"
+  ],
+  "generated_by_template": [
+    "ATR_and_transport",
+    "MF_DF_ADF_and_EFs",
+    "access_conditions",
+    "services",
+    "ICCID_policy",
+    "initial_invalid_location_and_key_contexts"
+  ],
+  "must_implement": [
+    "native_sim_adapter",
+    "TPDU_APDU_stream_bridge",
+    "card_file_engine",
+    "authentication_engine",
+    "persistent_card_state",
+    "single_owner_binding_controller"
+  ],
+  "host_direct_plmn_loci_parser_found": false,
+  "bank_inventory_file_table": [
+    "MF/DF_GSM/6F07",
+    "MF/2FE2"
+  ],
+  "modem_access_through_relay_possible": true,
+  "loci_contains_cellid": false
+}

@@ -1,0 +1,681 @@
+address	value
+08048134	/lib/ld-linux.so.2
+080486b5	libpthread.so.0
+080486c5	_Jv_RegisterClasses
+080486d9	recvfrom
+080486e2	pthread_mutex_unlock
+080486f7	pthread_create
+08048706	sendto
+0804870d	__errno_location
+0804871e	fork
+08048723	connect
+0804872b	send
+08048730	waitpid
+08048738	pthread_mutex_lock
+0804874b	pthread_self
+08048758	read
+0804875d	accept
+08048764	recv
+08048769	fcntl
+0804876f	pthread_mutex_init
+08048782	libdl.so.2
+0804878d	__gmon_start__
+0804879c	dlopen
+080487a3	dlsym
+080487a9	dlclose
+080487b1	dlerror
+080487b9	libc.so.6
+080487c3	_IO_stdin_used
+080487d2	socket
+080487d9	strcpy
+080487e0	exit
+080487e5	htonl
+080487eb	htons
+080487f1	sprintf
+080487f9	fopen
+080487ff	inet_aton
+08048809	pipe
+0804880e	inet_ntoa
+08048818	strncpy
+08048820	signal
+08048827	time
+0804882c	daemon
+08048833	listen
+0804883a	getpid
+08048841	strdup
+08048848	__assert_fail
+08048856	ctime_r
+0804885e	fgets
+08048864	setitimer
+0804886e	memset
+08048875	bind
+0804887a	dup2
+0804887f	vsnprintf
+08048889	poll
+0804888e	stdout
+08048895	memcpy
+0804889c	fclose
+080488a3	strtoul
+080488ab	setsockopt
+080488b6	malloc
+080488bd	sched_setscheduler
+080488d0	getenv
+080488d7	__ctype_b_loc
+080488e5	stderr
+080488ec	ioctl
+080488f2	setrlimit
+080488fc	strncasecmp
+08048908	usleep
+0804890f	fwrite
+08048916	gettimeofday
+08048923	atoi
+08048928	strchr
+0804892f	fprintf
+08048937	getsockname
+08048943	qsort
+08048949	getrlimit
+08048953	strcmp
+0804895a	__libc_start_main
+0804896c	random
+08048973	ntohl
+08048979	ntohs
+0804897f	free
+08048984	GLIBC_2.1
+0804898e	GLIBC_2.0
+08048998	GLIBC_2.3
+080489a2	GLIBC_2.2
+08054e2c	1pass: no password given!\n
+08054e47	1pass
+08054e4d	cannot load auth module: %s\n
+08054e6a	relay_auth_module_init
+08054e84	cannot find relay_auth_module_init(): %s\n
+08054eb0	/proc/sys/fs/file-max
+08054ec8	cannot open /proc/sys/fs/file-max\n
+08054ef0	cannot open /proc/sys/fs/file-max for writing\n
+08054f22	cannot get RLIMIT_NOFILE: %m\n
+08054f40	cannot set RLIMIT_NOFILE to %ld/%ld: %m\n
+08054f70	Relay Server v5.0.5\nThis is free software. There is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n
+08054ff5	total: %d\n
+08055000	\n--- poller info ---\n%s\n
+08055019	debug
+0805501f	empty
+08055028	\nrelay connection: SN: %s TYPE: %d addr: %s:%d\n
+08055058	external port: %d\t
+0805506b	internal port: %d\t
+0805507e	forward left : %d\t
+08055091	forward right : %d\n
+080550a9	current log level: %d\n
+080550c0	start
+080550c6	start time:%s\n
+080550d9	current ttl: %d\n
+080550ef	sched_setscheduler(): %m
+08055108	Signal Pipe!\n
+08055116	main
+08055133	--listen
+08055142	Monintor!\n
+08055150	invalid ip address: %s\n
+08055171	invalid port range: %s\n
+0805518c	--relay_tcp_keepcnt
+080551a0	--relay_tcp_keepidle
+080551b5	--relay_tcp_keepintvl
+080551cb	unknow option: %s\n
+080551de	invalid address: %s\n
+080551f4	cannot set system fd limit to %d\n
+08055216	/dev/null
+08055220	cannot fork(): %m\n
+08055234	relay server process exited, restart...\n
+0805525d	waitpid() error: %m\n
+08055272	auth module %s loaded\n
+08055289	cannot create relay server!\n
+080552a6	relay server %s:%d runing...\n
+080552c4	cannot bind port %d for debug: %m\n
+080552e7	cannot listen!\n
+080552f7	main.c
+08055300	%s:%s():%d:\n\tdo house keeping...\n
+08055324	%s:%s():%d:\n\thouse keeping done!\n\n
+08055348	relay_conn_close
+08055359	relay_conn.c
+08055368	%s:%s():%d:\n\t%.30s: close fd #%d\n
+0805538a	relay_conn_handler
+080553a0	%s:%s():%d:\n\tconnection error\n
+080553c0	%s:%s():%d:\n\tconnection closed\n
+080553e0	%s:%s():%d:\n\tread error %m\n
+080553fc	%s:%s():%d:\n\trelay_conn state error: state=%d event=%d\n
+08055434	set_tcp_options
+08055444	relay_misc.c
+08055454	%s:%s():%d:\n\tset SO_KEEPALIVE option failed: %m\n
+08055488	%s:%s():%d:\n\tset TCP_KEEPCNT option failed: %m\n
+080554b8	%s:%s():%d:\n\tset TCP_KEEPIDLE option failed: %m\n
+080554ec	%s:%s():%d:\n\tset TCP_KEEPINTVL option failed: %m\n
+08055520	relay_keepalive_ack
+08055534	relay_proto.c
+08055544	%s:%s():%d:\n\t%.30s: keepalive ack\n
+08055568	%s:%s():%d:\n\t%.30s: invalid keepalive: %x\n
+08055593	relay_start
+080555a0	%s:%s():%d:\n\tunknown type: %d\n
+080555d8	relay_reply
+080555e4	%s:%s():%d:\n\t%.30s: rely with %s:%d\n
+08055609	relay_process_request
+0805561f	%s:%s():%d: FAILED: %m\n
+08055650	simple_auth_final
+08055664	%s:%s():%d:\n\tget password: %d %s\n
+08055686	%s:%s():%d:\n\tdo auth: %s/%s\n
+080556a4	%s:%s():%d:\n\tauthentication failed!\n
+080556c9	simple_auth_read_user
+080556df	dbl_auth_final
+080556f0	%s:%s():%d:\n\tauthentication failed!\n\n
+08055716	relay_select_auth
+08055728	%s:%s():%d:\n\trconn(#%d) auth id: %02x\n
+08055750	%s:%s():%d:\n\tInit mac0: %s tsm index: %04x tsm(%p)\n
+08055784	relay_do_tcp_connect
+08055799	relay_req.c
+080557a8	%s:%s():%d:\n\tdest ip check failed: %s\n\n
+080557d0	%s:%s():%d: FAILED: %m\n
+080557e8	relay_do_tcp_bind
+080557fa	relay_do_udp_associate
+08055814	%s:%s():%d:\n\tCheck udp port range error\n
+08055840	%s:%s():%d:\n\tBind ext addr: %s:%d succeed\n
+0805586c	%s:%s():%d:\n\tcannot bind %s:%d: %m\n
+08055890	relay_do_udp_bind2
+080558a4	%s:%s():%d:\n\tudp bind ext1: extern addr %s:%d\n
+080558d4	%s:%s():%d:\n\text_sock=%d relay_sock=%d\n
+080558fc	relay_do_udp_over_tcp
+08055920	relay_srv_listener_put
+08055937	relay_srv_listener_put
+0805594e	relay_srv.c
+0805595a	__list_empty(&listener->link)
+08055978	%s:%s():%d:\n\tput listen socket #%d: %s:%d\n
+080559a3	relay_srv_listener_get
+080559ba	%s:%s():%d:\n\tno_listen=%d\n
+080559d5	%s:%s():%d:\n\t%s:%d\n
+080559ec	%s:%s():%d:\n\t  matching %s:%d\n
+08055a0c	%s:%s():%d:\n\tcannot bind %s:%d: %m\n
+08055a30	%s:%s():%d:\n\tgot listen socket #%d: %s:%d\n
+08055a5b	relay_srv_tsm_put
+08055a6d	%s:%s():%d:\n\tCHECKPOINT\n
+08055a86	relay_srv_conn_put
+08055a9c	%s:%s():%d:\n\tTransmitter connection count: %d\n
+08055acb	relay_srv_channel_get
+08055ae1	%s:%s():%d: FAILED: %m\n
+08055af9	relay_srv_channel_put
+08055b0f	relay_tcp_forward
+08055b21	%s:%s():%d:\n\tsend error: %m\n
+08055b3e	%s:%s():%d:\n\tenable read\n
+08055b58	%s:%s():%d:\n\t#%d connection close\n
+08055b7b	%s:%s():%d:\n\trecv error: %m\n
+08055b98	%s:%s():%d:\n\tencrypt\n
+08055bae	relay_do_tcp_forward
+08055bc4	%s:%s():%d:\n\tforward between: %d <-> %d\n
+08055bed	relay_tcp_accept
+08055c00	%s:%s():%d:\n\t%p accept #%d from #%d\n
+08055c25	relay_do_tcp_listen
+08055c39	%s:%s():%d:\n\tlisten %d(%d)\n
+08055c58	relay_udp_forward_left_encrypt
+08055c78	%s:%s():%d:\n\tReceive data from sock %d error\n
+08055ca8	%s:%s():%d:\n\tReceive data from sock %d less than 10\n
+08055ce0	%s:%s():%d:\n\tsendto error: %m\n
+08055d00	relay_udp_forward_right_encrypt
+08055d20	relay_udp_forward2_right_encrypt
+08055d60	relay_udp_forward_over_tcp_left
+08055d80	%s:%s():%d:\n\tinvalid packet len: %d\n
+08055da8	%s:%s():%d:\n\tinvalid packet [3] = %d\n
+08055de0	relay_udp_forward_over_tcp_right
+08055e04	%s:%s():%d:\n\trecvfrom() error: %m\n
+08055e27	%s:%s():%d:\n\tpacket drop: %d\n
+08055e45	udp_conn_check_sendq
+08055e5c	%s:%s():%d:\n\tioctl SIOCOUTQ: %m\n
+08055e7d	relay_do_udp_forward_over_tcp
+08055e9b	%s:%s():%d:\n\tudp over tcp!!!\n
+08055eb9	relay_srv_delconn
+08055ecc	%s:%s():%d:\n\t%p: type=%d fd #%d\n
+08055ef0	relay conn %p already closed!\n
+08055f28	relay_srv_accept_conn
+08055f40	#%d cannot accept new connection: %m\n
+08055f68	%s:%s():%d:\n\tnew relay connection %p #%d from: %s:%d\n
+08055f9e	relay_srv_channel_forward
+08055fb8	%s:%s():%d:\n\t%s:%d: poll error\n
+08055fd8	%s:%s():%d:\n\t%s:%d: receive error\n
+08055ffb	%s:%s():%d:\n\tkeep alive\n
+08056014	%s:%s():%d:\n\t%s:%d: channel map error\n
+0805603c	%s:%s():%d:\n\t%s:%d: packet error\n\n
+0805605f	udp_conn_set_sock_options
+0805607c	%s:%s():%d:\n\tset TCP_NODELAY option failed: %m\n
+080560ac	%s:%s():%d:\n\tset TCP_QUICKACK option failed: %m\n
+080560dd	relay_udp_conn_establish
+080560f8	%s:%s():%d:\n\tinvalid udp over tcp connection: wrong magic\n
+08056134	%s:%s():%d:\n\tinvalid udp over tcp connection: bad channel id\n
+08056174	%s:%s():%d:\n\tudp over tcp connection for channel %lx established\n
+080561b6	relay_udp_conn_accept
+080561cc	#%d cannot accept new udp over tcp connection: %m\n
+08056200	%s:%s():%d:\n\tnew udp over tcp connection #%d from: %s:%d\n
+0805623a	relay_srv_create
+0805624c	%s:%s():%d:\n\tcannot bind address %s:%d: %m\n
+08056278	%s:%s():%d:\n\tcannot bind port %d: %m\n
+0805629e	RELAY_POLLER
+080562ab	epoll
+080562b4	%s:%s():%d:\n\tusing epoll poller!\n
+080562d8	%s:%s():%d:\n\tusing poll poller!\n
+080562fc	%s:%s():%d:\n\trelay server listen socket #%d\n
+08056329	relay_srv_house_keeping
+08056344	%s:%s():%d:\n\tclose listen socket: #%d\n
+0805636b	relay_srv_tsm_get
+08056380	%s:%s():%d:\n\ttsm(%s:%p) count %d\n
+080563a2	relay_tsm_timeout
+080563b4	poll_thread_add
+080563c4	poll_poller.c
+080563d4	%s:%s():%d:\n\twrtie ctl_fd failed: %m\n
+080563fa	poll_poller_event_modify
+08056413	poll_poller_event_del
+08056434	poll_thread_main
+08056448	%s:%s():%d:\n\tpoll thread["%s"] start...\n
+08056471	%s:%s():%d:\n\tpoll error: %m\n
+08056490	%s:%s():%d:\n\t%s: house keeping....\n
+080564b4	%s:%s():%d:\n\tBug pollfd and pollfd data not mactch #%d(%d) %d/%d!!!\n
+080564f9	Hang up
+08056501	Error
+08056508	%s:%s():%d:\n\t#%d fd error: %s\n
+08056528	%s:%s():%d:\n\tpoll thread["%s"]: add #%d fd #%d events=%lx/%d total %d+1\n
+08056571	poller type: poll\n
+08056584	%s: %d[%lu/%lu]\n
+08056595	realtime_%d
+080565a1	normal_%d
+080565ab	idle_%d
+080565b3	call_back
+080565e5	zR
+.comment::00000000	
+.comment::00000001	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-55)
+.comment::0000002e	
+.comment::0000002f	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-55)
+.comment::0000005c	
+.comment::0000005d	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000008a	
+.comment::0000008b	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000000b8	
+.comment::000000b9	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000000e6	
+.comment::000000e7	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000114	
+.comment::00000115	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000142	
+.comment::00000143	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000170	
+.comment::00000171	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000019e	
+.comment::0000019f	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000001cc	
+.comment::000001cd	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000001fa	
+.comment::000001fb	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000228	
+.comment::00000229	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000256	
+.comment::00000257	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000284	
+.comment::00000285	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000002b2	
+.comment::000002b3	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-55)
+.debug_frame::00000009	
+.debug_frame::00000125	
+.debug_frame::000001bd	
+.debug_frame::00000249	
+.debug_frame::00000275	
+.debug_frame::00000439	
+.debug_frame::000004d5	
+.debug_frame::00000a31	
+.debug_frame::00000c25	
+.debug_frame::00000e05	
+.debug_frame::00000e31	
+.debug_str::00000000	builtin_auth_modules
+.shstrtab::00000001	.symtab
+.shstrtab::00000009	.strtab
+.shstrtab::00000011	.shstrtab
+.shstrtab::0000001b	.interp
+.shstrtab::00000023	.note.ABI-tag
+.shstrtab::00000031	.gnu.hash
+.shstrtab::0000003b	.dynsym
+.shstrtab::00000043	.dynstr
+.shstrtab::0000004b	.gnu.version
+.shstrtab::00000058	.gnu.version_r
+.shstrtab::00000067	.rel.dyn
+.shstrtab::00000070	.rel.plt
+.shstrtab::00000079	.init
+.shstrtab::0000007f	.text
+.shstrtab::00000085	.fini
+.shstrtab::0000008b	.rodata
+.shstrtab::00000093	.eh_frame_hdr
+.shstrtab::000000a1	.eh_frame
+.shstrtab::000000ab	.ctors
+.shstrtab::000000b2	.dtors
+.shstrtab::000000b9	.jcr
+.shstrtab::000000be	.dynamic
+.shstrtab::000000c7	.got
+.shstrtab::000000cc	.got.plt
+.shstrtab::000000d5	.data
+.shstrtab::000000db	.bss
+.shstrtab::000000e0	.comment
+.shstrtab::000000e9	.debug_aranges
+.shstrtab::000000f8	.debug_pubnames
+.shstrtab::00000108	.debug_info
+.shstrtab::00000114	.debug_abbrev
+.shstrtab::00000122	.debug_line
+.shstrtab::0000012e	.debug_frame
+.shstrtab::0000013b	.debug_str
+.shstrtab::00000146	.debug_loc
+.shstrtab::00000151	.debug_macinfo
+.strtab::00000001	call_gmon_start
+.strtab::00000011	crtstuff.c
+.strtab::0000001c	__CTOR_LIST__
+.strtab::0000002a	__DTOR_LIST__
+.strtab::00000038	__JCR_LIST__
+.strtab::00000045	dtor_idx.5793
+.strtab::00000053	completed.5791
+.strtab::00000062	__do_global_dtors_aux
+.strtab::00000078	frame_dummy
+.strtab::00000084	__CTOR_END__
+.strtab::00000091	__FRAME_END__
+.strtab::0000009f	__JCR_END__
+.strtab::000000ab	__do_global_ctors_aux
+.strtab::000000c1	main.c
+.strtab::000000c8	poller_info
+.strtab::000000d4	setrtscheduler
+.strtab::000000e3	__FUNCTION__.5280
+.strtab::000000f5	md5.c
+.strtab::000000fb	relay_conn.c
+.strtab::00000108	__FUNCTION__.4014
+.strtab::0000011a	__FUNCTION__.4023
+.strtab::0000012c	poll_event_modify
+.strtab::0000013e	relay_misc.c
+.strtab::0000014b	__FUNCTION__.2637
+.strtab::0000015d	relay_proto.c
+.strtab::0000016b	__FUNCTION__.3983
+.strtab::0000017d	__FUNCTION__.4007
+.strtab::0000018f	__FUNCTION__.4024
+.strtab::000001a1	__FUNCTION__.4068
+.strtab::000001b3	__FUNCTION__.4117
+.strtab::000001c5	__FUNCTION__.4169
+.strtab::000001d7	__FUNCTION__.4196
+.strtab::000001e9	__FUNCTION__.4273
+.strtab::000001fb	relay_req.c
+.strtab::00000207	__FUNCTION__.4147
+.strtab::00000219	__FUNCTION__.4175
+.strtab::0000022b	__FUNCTION__.4199
+.strtab::0000023d	__FUNCTION__.4305
+.strtab::0000024f	__FUNCTION__.4396
+.strtab::00000261	relay_srv.c
+.strtab::0000026d	relay_tsm_send
+.strtab::0000027c	set_timer_interval
+.strtab::0000028f	relay_tsm_timeout
+.strtab::000002a1	__FUNCTION__.4721
+.strtab::000002b3	__PRETTY_FUNCTION__.4720
+.strtab::000002cc	__list_empty
+.strtab::000002d9	__list_add_tail
+.strtab::000002e9	__list_insert
+.strtab::000002f7	__FUNCTION__.4748
+.strtab::00000309	__list_del_init
+.strtab::00000319	__list_jion
+.strtab::00000325	__FUNCTION__.4815
+.strtab::00000337	__list_del
+.strtab::00000342	__FUNCTION__.4826
+.strtab::00000354	__FUNCTION__.4874
+.strtab::00000366	__FUNCTION__.4913
+.strtab::00000378	__FUNCTION__.4934
+.strtab::0000038a	poller_add
+.strtab::00000395	__FUNCTION__.5132
+.strtab::000003a7	poll_event_del
+.strtab::000003b6	__FUNCTION__.5162
+.strtab::000003c8	__FUNCTION__.5183
+.strtab::000003da	__FUNCTION__.5203
+.strtab::000003ec	__FUNCTION__.5270
+.strtab::000003fe	__FUNCTION__.5317
+.strtab::00000410	udp_conn_close
+.strtab::0000041f	__FUNCTION__.5555
+.strtab::00000431	relay_udp_forward_over_tcp_left
+.strtab::00000451	__FUNCTION__.5720
+.strtab::00000463	udp_conn_check_sendq
+.strtab::00000478	__FUNCTION__.5705
+.strtab::0000048a	__FUNCTION__.5817
+.strtab::0000049c	__FUNCTION__.5830
+.strtab::000004ae	__FUNCTION__.5961
+.strtab::000004c0	__list_add
+.strtab::000004cb	__FUNCTION__.5995
+.strtab::000004dd	__FUNCTION__.6091
+.strtab::000004ef	udp_conn_set_sock_options
+.strtab::00000509	__FUNCTION__.6107
+.strtab::0000051b	__FUNCTION__.6183
+.strtab::0000052d	__FUNCTION__.6216
+.strtab::0000053f	__FUNCTION__.6363
+.strtab::00000551	__FUNCTION__.6402
+.strtab::00000563	poll_poller.c
+.strtab::00000571	__FUNCTION__.3943
+.strtab::00000583	poll_thread_add
+.strtab::00000593	poll_poller_get_thread
+.strtab::000005aa	poll_poller_get_event
+.strtab::000005c0	poll_poller_put_event
+.strtab::000005d6	poller_move_event
+.strtab::000005e8	poll_poller_add
+.strtab::000005f8	convert_events
+.strtab::00000607	__FUNCTION__.4062
+.strtab::00000619	poll_poller_event_modify
+.strtab::00000632	__FUNCTION__.4105
+.strtab::00000644	poll_poller_event_del
+.strtab::0000065a	poll_poller_event_ops
+.strtab::00000670	__FUNCTION__.4136
+.strtab::00000682	poll_poller_info
+.strtab::00000693	poll_poller_ops
+.strtab::000006a3	timer.c
+.strtab::000006ab	insert_timer
+.strtab::000006b8	insert_timer_in_timeout_check
+.strtab::000006d6	add_timer_in_timeout_check
+.strtab::000006f1	itimer_handler_ctxt
+.strtab::00000705	itimer_handler
+.strtab::00000714	log.c
+.strtab::0000071a	net_misc.c
+.strtab::00000725	__preinit_array_start
+.strtab::0000073b	__fini_array_end
+.strtab::0000074c	_GLOBAL_OFFSET_TABLE_
+.strtab::00000762	__preinit_array_end
+.strtab::00000776	__fini_array_start
+.strtab::00000789	__init_array_end
+.strtab::0000079a	__init_array_start
+.strtab::000007ad	_DYNAMIC
+.strtab::000007b6	data_start
+.strtab::000007c1	__errno_location@@GLIBC_2.0
+.strtab::000007dd	relay_conn_handler
+.strtab::000007f0	sprintf@@GLIBC_2.0
+.strtab::00000803	open@@GLIBC_2.0
+.strtab::00000813	create_auth_module
+.strtab::00000826	connect@@GLIBC_2.0
+.strtab::00000839	start_timer
+.strtab::00000845	getpid@@GLIBC_2.0
+.strtab::00000857	MD5Init
+.strtab::0000085f	getsockname@@GLIBC_2.0
+.strtab::00000876	daemon@@GLIBC_2.0
+.strtab::00000888	__libc_csu_fini
+.strtab::00000898	relay_srv_tsm_put
+.strtab::000008aa	qsort@@GLIBC_2.0
+.strtab::000008bb	inet_ntoa@@GLIBC_2.0
+.strtab::000008d0	single_shot
+.strtab::000008dc	_start
+.strtab::000008e3	random@@GLIBC_2.0
+.strtab::000008f5	relay_conn_schedule_read
+.strtab::0000090e	signal@@GLIBC_2.0
+.strtab::00000920	poll_thread_create
+.strtab::00000933	MD5
+.strtab::00000937	__gmon_start__
+.strtab::00000946	_Jv_RegisterClasses
+.strtab::0000095a	add_timer
+.strtab::00000964	_fp_hw
+.strtab::0000096b	single_pass_getpasswd
+.strtab::00000981	relay_srv_house_keeping
+.strtab::00000999	relay_do_tcp_connect
+.strtab::000009ae	relay_srv_channel_put
+.strtab::000009c4	strchr@@GLIBC_2.0
+.strtab::000009d6	vsnprintf@@GLIBC_2.0
+.strtab::000009eb	recv@@GLIBC_2.0
+.strtab::000009fb	getenv@@GLIBC_2.0
+.strtab::00000a0d	_fini
+.strtab::00000a13	do_simple_auth
+.strtab::00000a22	strncpy@@GLIBC_2.0
+.strtab::00000a35	MD5Transform
+.strtab::00000a42	write@@GLIBC_2.0
+.strtab::00000a53	sendto@@GLIBC_2.0
+.strtab::00000a65	relay_do_udp_over_tcp
+.strtab::00000a7b	listen@@GLIBC_2.0
+.strtab::00000a8d	relay_conn_close
+.strtab::00000a9e	dlclose@@GLIBC_2.0
+.strtab::00000ab1	relay_select_auth
+.strtab::00000ac3	fgets@@GLIBC_2.0
+.strtab::00000ad4	relay_srv_delconn
+.strtab::00000ae6	sched_setscheduler@@GLIBC_2.0
+.strtab::00000b04	memset@@GLIBC_2.0
+.strtab::00000b16	relay_do_tcp_forward
+.strtab::00000b2b	_log_fd
+.strtab::00000b33	setitimer@@GLIBC_2.0
+.strtab::00000b48	sigalarm_handler
+.strtab::00000b59	__libc_start_main@@GLIBC_2.0
+.strtab::00000b76	_log_level
+.strtab::00000b81	simple_auth_read_passwd
+.strtab::00000b99	relay_srv_conn_get
+.strtab::00000bac	relay_udp_forward_left
+.strtab::00000bc3	_create_timer
+.strtab::00000bd1	ntohl@@GLIBC_2.0
+.strtab::00000be2	htons@@GLIBC_2.0
+.strtab::00000bf3	relay_srv_listener_put
+.strtab::00000c0a	__assert_fail@@GLIBC_2.0
+.strtab::00000c23	MD5Update
+.strtab::00000c2d	sigpipe_handler
+.strtab::00000c3d	dbl_auth_final
+.strtab::00000c4c	single_pass_init
+.strtab::00000c5d	tvsub
+.strtab::00000c63	relay_process_request
+.strtab::00000c79	read@@GLIBC_2.0
+.strtab::00000c89	relay_srv_create
+.strtab::00000c9a	set_tcp_options
+.strtab::00000caa	usleep@@GLIBC_2.0
+.strtab::00000cbc	relay_udp_forward_right_encrypt
+.strtab::00000cdc	relay_srv_tsm_get
+.strtab::00000cee	_IO_stdin_used
+.strtab::00000cfd	gettimeofday@@GLIBC_2.0
+.strtab::00000d15	free@@GLIBC_2.0
+.strtab::00000d25	relay_srv_getpasswd
+.strtab::00000d39	relay_udp_conn_establish
+.strtab::00000d52	__data_start
+.strtab::00000d5f	dlsym@@GLIBC_2.0
+.strtab::00000d70	accept@@GLIBC_2.0
+.strtab::00000d82	ioctl@@GLIBC_2.0
+.strtab::00000d93	socket@@GLIBC_2.0
+.strtab::00000da5	dup2@@GLIBC_2.0
+.strtab::00000db5	getrlimit@@GLIBC_2.2
+.strtab::00000dca	__ctype_b_loc@@GLIBC_2.3
+.strtab::00000de3	inet_aton@@GLIBC_2.0
+.strtab::00000df8	set_system_fd_limit
+.strtab::00000e0c	pthread_mutex_unlock@@GLIBC_2.0
+.strtab::00000e2c	process_user_command
+.strtab::00000e41	fclose@@GLIBC_2.1
+.strtab::00000e53	relay_reply
+.strtab::00000e5f	MD5Final
+.strtab::00000e68	relay_tcp_forward
+.strtab::00000e7a	ntohs@@GLIBC_2.0
+.strtab::00000e8b	relay_do_command
+.strtab::00000e9c	relay_start
+.strtab::00000ea8	stderr@@GLIBC_2.0
+.strtab::00000eba	memcpy@@GLIBC_2.0
+.strtab::00000ecc	relay_udp_forward2_right_encrypt
+.strtab::00000eed	strtoul@@GLIBC_2.0
+.strtab::00000f00	start_time
+.strtab::00000f0b	relay_srv_channel_get
+.strtab::00000f21	fopen@@GLIBC_2.1
+.strtab::00000f32	relay_srv_conn_put
+.strtab::00000f45	relay_tcp_keepintvl
+.strtab::00000f59	relay_srv_check_udp_port_range
+.strtab::00000f78	__dso_handle
+.strtab::00000f85	relay_srv_channel_forward
+.strtab::00000f9f	relay_initiate
+.strtab::00000fae	waitpid@@GLIBC_2.0
+.strtab::00000fc1	relay_do_udp_associate
+.strtab::00000fd8	relay_udp_forward2_right
+.strtab::00000ff1	strcpy@@GLIBC_2.0
+.strtab::00001003	dlopen@@GLIBC_2.1
+.strtab::00001015	__DTOR_END__
+.strtab::00001022	_logger
+.strtab::0000102a	__libc_csu_init
+.strtab::0000103a	relay_udp_forward_left_encrypt
+.strtab::00001059	relay_do_udp_forward2
+.strtab::0000106f	bind@@GLIBC_2.0
+.strtab::0000107f	tvcmp
+.strtab::00001085	atoi@@GLIBC_2.0
+.strtab::00001095	pthread_mutex_init@@GLIBC_2.0
+.strtab::000010b3	relay_keepalive_ack
+.strtab::000010c7	do_dbl_auth
+.strtab::000010d3	single_shot_call_back
+.strtab::000010e9	simple_auth_final
+.strtab::000010fb	close@@GLIBC_2.0
+.strtab::0000110c	fwrite@@GLIBC_2.0
+.strtab::0000111e	relay_do_udp_bind2
+.strtab::00001131	fprintf@@GLIBC_2.0
+.strtab::00001144	time@@GLIBC_2.0
+.strtab::00001154	remove_timer
+.strtab::00001161	relay_srv_init_conn
+.strtab::00001175	relay_srv_set_udp_port_ranges
+.strtab::00001193	__bss_start
+.strtab::0000119f	malloc@@GLIBC_2.0
+.strtab::000011b1	pthread_mutex_lock@@GLIBC_2.0
+.strtab::000011cf	relay_tcp_keepidle
+.strtab::000011e2	start_itimer
+.strtab::000011ef	relay_srv_listener_get
+.strtab::00001206	setrlimit@@GLIBC_2.2
+.strtab::0000121b	poll_thread_main
+.strtab::0000122c	dlerror@@GLIBC_2.0
+.strtab::0000123f	timer_list_lock
+.strtab::0000124f	relay_tcp_keepcnt
+.strtab::00001261	poll@@GLIBC_2.0
+.strtab::00001271	pthread_create@@GLIBC_2.1
+.strtab::0000128b	relay_srv_check_dest_ip
+.strtab::000012a3	relay_tcp_accept
+.strtab::000012b4	strncasecmp@@GLIBC_2.0
+.strtab::000012cb	builtin_auth_modules
+.strtab::000012e0	relay_udp_conn_accept
+.strtab::000012f6	timer_thread_main
+.strtab::00001308	ip_cmp
+.strtab::0000130f	send@@GLIBC_2.0
+.strtab::0000131f	simple_auth_read_user
+.strtab::00001335	_end
+.strtab::0000133a	stdout@@GLIBC_2.0
+.strtab::0000134c	relay_do_udp_forward_over_tcp
+.strtab::0000136a	fork@@GLIBC_2.0
+.strtab::0000137a	setsockopt@@GLIBC_2.0
+.strtab::00001390	relay_do_close
+.strtab::0000139f	pthread_timer_init
+.strtab::000013b2	fcntl@@GLIBC_2.0
+.strtab::000013c3	relay_udp_forward_right
+.strtab::000013db	relay_keepalive
+.strtab::000013eb	htonl@@GLIBC_2.0
+.strtab::000013fc	relay_do_tcp_listen
+.strtab::00001410	relay_do_udp_forward
+.strtab::00001425	setnonblock
+.strtab::00001431	relay_srv_accept_conn
+.strtab::00001447	pipe@@GLIBC_2.0
+.strtab::00001457	relay_conn_schedule_write
+.strtab::00001471	dbl_auth_read_data
+.strtab::00001484	register_itimer
+.strtab::00001494	relay_init
+.strtab::0000149f	timer_check_timeout
+.strtab::000014b3	_edata
+.strtab::000014ba	snprintf@@GLIBC_2.0
+.strtab::000014ce	relay_do_tcp_bind
+.strtab::000014e0	strdup@@GLIBC_2.0
+.strtab::000014f2	recvfrom@@GLIBC_2.0
+.strtab::00001506	debug_port
+.strtab::00001511	strcmp@@GLIBC_2.0
+.strtab::00001523	relay_udp_forward_over_tcp_right
+.strtab::00001544	exit@@GLIBC_2.0
+.strtab::00001554	destroy_timer
+.strtab::00001562	poll_poller_create
+.strtab::00001575	pthread_self@@GLIBC_2.0
+.strtab::0000158d	__i686.get_pc_thunk.bx
+.strtab::000015a4	main
+.strtab::000015a9	timer_list
+.strtab::000015b4	_init
+.strtab::000015ba	stop_timer
+.strtab::000015c5	ctime_r@@GLIBC_2.0
+.strtab::000015d8	stop_itimer

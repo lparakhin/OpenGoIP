@@ -1,0 +1,153 @@
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+<script lang="javascript" src="/script/progress_bar.js"></script>
+<script lang="javascript">
+
+function getElementText(elem)
+{
+	if(elem.childNodes.length > 0){
+		if(elem.childNodes.length > 1){
+			return elem.childNodes[1].nodeValue
+		}
+		else {
+			return elem.firstChild.nodeValue
+		}
+	}
+	return ""
+}
+
+function sms_return(msg, i, ok_flag)
+{
+	stageobj=document.getElementById("send"+i);
+	if(stageobj){
+		if(!ok_flag) stageobj.innerHTML = "线路"+i+"发送失败: "+msg;
+		else stageobj.innerHTML = "线路"+i+"返回: "+msg;
+	}
+}
+
+var trycount = 0
+var sms_key="$(smskey)"
+
+function processGetPost(){
+	var myajax=ajaxpack.ajaxobj,line_min,line_max,i;
+	if (myajax.readyState == 4){ //if request of file completed
+		if (myajax.status==200){ 
+			var errors,error,stagetags,stage,keys,key;
+
+			for(i=1;i<=$(TELPORT);i++){
+				errors=myajax.responseXML.getElementsByTagName("error"+i);
+				if(errors.length){
+					error = getElementText(errors[0])
+				}
+				stagetags=myajax.responseXML.getElementsByTagName("status"+i);
+				if(stagetags.length){
+					stage = getElementText(stagetags[0])
+				}
+				if(error != ""){
+					sms_return(error, i);
+				}
+				else if(stage == "DONE"){
+					sms_return("Send successful!", i, 1);
+				}
+			}
+		}
+		trycount++;
+		for(i=1;i<=$(TELPORT);i++){
+			var stageobj=document.getElementById("send"+i);
+			if(stageobj && stageobj.innerText == "线路"+i+"正在发送...") {
+				if(trycount > 10) sms_return("Can not get response from line", i);
+				else break;
+			}
+		}
+		if(i<=$(TELPORT)) setTimeout('getSmsInfo()', 3000);
+	}
+}
+
+function getSmsInfo()
+{
+	ajaxpack.getAjaxRequest("send_sms_status.xml", "line=$(line)", processGetPost, "text/xml")
+}
+setTimeout('getSmsInfo()', 3000);
+
+</script>
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+         <td colspan="2" class="title2" height="25">发送短信</td>
+        </tr>
+	<tr>
+		<td width="120" height="25" class="title1" align="right">线路</td>
+		<td width="180" class="text">$(line='-1'?' 所有':line)</td>
+	</tr>
+	<tr>
+		<td width="120" height="25" class="title1" align="right">发送号码</td>
+		<td width="180" class="text">$(telnum)</td>
+	</tr>
+	<tr>
+		<td width="120" height="25" class="title1" align="right">发送内容</td>
+		<td width="180" class="text" style="word-break : break-all; ">$(smscontent)</td>
+	</tr>
+
+</table>
+        <table cellSpacing="0" cellPadding="0" width="100%" border="0">
+<%if $(TELPORT -ge 1)>
+<%if $(line1=1) || $(line=1) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send1"><img src="/images/progress.gif" border="0">线路1正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<%if $(line2=1) || $(line=2) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send2"><img src="/images/progress.gif" border="0">线路2正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<%if $(line3=1) || $(line=3) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send3"><img src="/images/progress.gif" border="0">线路3正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<%if $(line4=1) || $(line=4) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send4"><img src="/images/progress.gif" border="0">线路4正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<%if $(line5=1) || $(line=5) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send5"><img src="/images/progress.gif" border="0">线路5正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<%if $(line6=1) || $(line=6) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send6"><img src="/images/progress.gif" border="0">线路6正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<%if $(line7=1) || $(line=7) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send7"><img src="/images/progress.gif" border="0">线路7正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<%if $(line8=1) || $(line=8) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send8"><img src="/images/progress.gif" border="0">线路8正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+                <tr>
+                        <td height="30">
+                                <input type="button" value="返回" class="button" onclick=javascript:window.location='tools.html?type=sms&line=$(line)&code=utf8'>
+                        </td>
+                </tr>
+        </table>
+

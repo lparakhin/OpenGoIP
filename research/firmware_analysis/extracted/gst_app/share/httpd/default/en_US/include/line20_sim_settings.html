@@ -1,0 +1,166 @@
+<%if $(httpd.requestMethod='POST')>
+  <%call system.exec: /httpd_bin/echocmd, SETSIMNUM20 $(line20_gsm_num)>
+  <%if $(line20_sim_exp!=LINE20_SIM_EXP)>
+  <%set LINE20_SIM_EXP:=$(line20_sim_exp)>
+  <%call system.exec: /httpd_bin/echocmd, CFGSIMEXP20>
+  <%endif>
+  <%set L20_EXP_DROP:=$(line20_exp_drop='on'?'1':'0')>
+  <%set LINE20_TALK_T_ADJ:=$(line20_talk_t_adj)>
+  <%if $(line20_sim_call_limit!=L20_SIM_CALL_LIMIT)>
+  <%set L20_SIM_CALL_LIMIT:=$(line20_sim_call_limit)>
+  <%call system.exec: /httpd_bin/echocmd, CFGCLIMIT20>
+  <%endif>
+  <%if $(line20_call_c_limit!=LINE20_CALL_C_LIMIT)>
+  <%set LINE20_CALL_C_LIMIT:=$(line20_call_c_limit)>
+  <%call system.exec: /httpd_bin/echocmd, CFGCCLIMIT20>
+  <%endif>
+  <%set LINE20_CALL_C_LIMIT_NOCNTED:=$(line20_call_c_limit_nocnted='on'?'1':'0')>
+  <%set L20_SIM_EXP_UNIT:=$(line20_sim_exp_unit)>
+  <%set L19_F_C_PF:=$(l20_f_c_pf)>
+  <%set L20_SIM_STRP_NUM:=$(line20_sim_strp_num)>
+  <%set L20_SIM_STRP_TIME:=$(line20_sim_strp_time)>
+  <%set L20_SIM_ID:=$(line20_sim_id)>
+<%if $(GSM_MODULE!='MC8618')>
+<%if $(AREA!='CHN') || $(IMEI_CHANGE!='0')>
+  <%set LINE20_GSM_IMEI:=$(line20_gsm_imei)>
+<%endif>
+<%endif>
+  <%set L20_GSM_PIN:=$(line20_gsm_pin)>
+  <%set L20_GSM_PIN2:=$(line20_gsm_pin2)>
+  <%set L20_CALLER_ANONYMOUS:=$(line20_gsm_caller_anonymous='on'?'1':'0')>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line20_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIM Number (Required by the Hunt Group Mode)</td>
+             <td width="160" class="text">
+             <input type="text" name="line20_gsm_num" id="line20_gsm_num" value="$(L20_GSM_NUMBER)" class="edit">
+             </td>
+            </tr>
+
+<%if $(GSM_MODULE!='MC8618')>
+<%if $(AREA!='CHN') || $(IMEI_CHANGE!='0')>
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_gsm_imei" id="line20_gsm_imei" value="$(LINE20_GSM_IMEI)" class="edit">
+             </td>
+            </tr>
+<%endif>
+<%endif>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Unlock PIN</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_gsm_pin" id="line20_gsm_pin" value="$(L20_GSM_PIN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Unlock PIN2</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_gsm_pin2" id="line20_gsm_pin2" value="$(L20_GSM_PIN2)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Call Count Limit</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_call_c_limit" id="line20_call_c_limit" value="$(LINE20_CALL_C_LIMIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+              <span>&nbsp;&nbsp;&nbsp;include Noconnected Call</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="line20_call_c_limit_nocnted" value="on" id="line20_call_c_limit_nocnted_enable" $(LINE20_CALL_C_LIMIT_NOCNTED='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="line20_call_c_limit_nocnted" value="off" id="line20_call_c_limit_nocnted_disable" $(LINE20_CALL_C_LIMIT_NOCNTED!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Talk Time Limit (m)</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_sim_exp" id="line20_sim_exp" value="$(LINE20_SIM_EXP)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+              <span>&nbsp;&nbsp;&nbsp;Drop Call when Talk Time Limit expires</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="line20_exp_drop" value="on" id="line20_exp_drop_enable" $(L20_EXP_DROP='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="line20_exp_drop" value="off" id="line20_exp_drop_disable" $(L20_EXP_DROP!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Talk Time Limit (m)/Call</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_sim_call_limit" id="line20_sim_call_limit" value="$(L20_SIM_CALL_LIMIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Talk Time Adjust(s)/Call</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_talk_t_adj" id="line20_talk_t_adj" value="$(LINE20_TALK_T_ADJ)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Billing Increment (s)</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_sim_exp_unit" id="line20_sim_exp_unit" value="$(L20_SIM_EXP_UNIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Toll-Free Prefix</td>
+             <td width="160" class="text">
+              <input type="text" name="l20_f_c_pf" id="l20_f_c_pf" value="$(L19_F_C_PF)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert Number</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_sim_strp_num" id="line20_sim_strp_num" value="$(L20_SIM_STRP_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert ID</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_sim_id" id="line20_sim_id" value="$(L20_SIM_ID)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert Trigger (m)</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_sim_strp_time" id="line20_sim_strp_time" value="$(L20_SIM_STRP_TIME)" class="edit">
+             </td>
+            </tr>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+<span>Hide My Number</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line20_gsm_caller_anonymous" value="on" id="line20_gsm_caller_anonymous_enable" disabledbyelement="" onclick="toggle('line20_gsm_caller_anonymous_div', 1)" $(L20_CALLER_ANONYMOUS='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line20_gsm_caller_anonymous" value="off" id="line20_gsm_caller_anonymous_disable" disabledbyelement="" onclick="toggle('line20_gsm_caller_anonymous_div', 0)" $(L20_CALLER_ANONYMOUS!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

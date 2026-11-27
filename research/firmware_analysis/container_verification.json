@@ -1,0 +1,23 @@
+[
+  {
+    "file": "GHSFVT-1.1-68-9.pkg",
+    "descriptor_and_checksum": "passed",
+    "truncation_rejected": true,
+    "corruption_rejected": true,
+    "parts": 2
+  },
+  {
+    "file": "GST1610-1.01-70-18.pkg",
+    "descriptor_and_checksum": "passed",
+    "truncation_rejected": true,
+    "corruption_rejected": true,
+    "parts": 2
+  },
+  {
+    "file": "SMBT32-1.01-4-10.pkg",
+    "descriptor_and_checksum": "passed",
+    "truncation_rejected": true,
+    "corruption_rejected": true,
+    "parts": 2
+  }
+]

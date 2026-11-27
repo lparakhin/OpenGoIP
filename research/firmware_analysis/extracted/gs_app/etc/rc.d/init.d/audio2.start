@@ -1,0 +1,135 @@
+#!/bin/sh
+
+if [ -n "${RSTN2}" ]; then
+	PARAMS="rstn_pin=${RSTN2}"
+else
+	PARAMS="rstn_pin=4"
+fi
+
+if [ -n "${HINT2}" ]; then
+	PARAMS="$PARAMS hint_pin=${HINT2}"
+else
+	PARAMS="$PARAMS hint_pin=5"
+fi
+
+if [ -n "${ACKN2}" ]; then
+	PARAMS="$PARAMS ackn_pin=${ACKN2}"
+else
+	PARAMS="$PARAMS ackn_pin=6"
+fi
+
+if [ -n "${AFE2}" ]; then
+	PARAMS="$PARAMS afe=${AFE2}"
+else 
+	PARAMS="$PARAMS afe=4"
+fi
+
+if [ -n "${SLIC2}" ]; then
+	PARAMS="$PARAMS slic=${SLIC2}"
+else
+	PARAMS="$PARAMS slic=1"
+fi
+
+if [ -n "${BUS_TYPE2}" ]; then
+	PARAMS="$PARAMS bus_type=${BUS_TYPE2}"
+else
+	PARAMS="$PARAMS bus_type=2"
+fi
+
+if [ -n "${BASE_ADDR2}" ]; then
+	PARAMS="$PARAMS base_addr=${BASE_ADDR2}"
+else
+	PARAMS="$PARAMS base_addr=0x20000200"
+fi
+
+[ -n "${VPDSP_JB_MODE}" ] && PARAMS="$PARAMS jb_mode=${VPDSP_JB_MODE}"
+if [ "${VPDSP_JB_MODE}" = "2" ]
+then
+	[ -n "${VPDSP_ADPT_MIN_JITTER}" ] && PARAMS="$PARAMS jb_min=${VPDSP_ADPT_MIN_JITTER}"
+	[ -n "${VPDSP_ADPT_MAX_JITTER}" ] && PARAMS="$PARAMS jb_delay=${VPDSP_ADPT_MAX_JITTER}"
+elif [ "${VPDSP_JB_MODE}" = "1" ]
+then
+	[ -n "${VPDSP_SEQ_MIN_JITTER}" ] && PARAMS="$PARAMS jb_min=${VPDSP_SEQ_MIN_JITTER}"
+	[ -n "${VPDSP_SEQ_MAX_JITTER}" ] && PARAMS="$PARAMS jb_delay=${VPDSP_SEQ_MAX_JITTER}"
+elif [ "${VPDSP_JB_MODE}" = "0" ]
+then
+	[ -n "${VPDSP_MIN_JITTER}" ] && PARAMS="$PARAMS jb_min=${VPDSP_MIN_JITTER}"
+fi
+
+#[ "${TELPORT}" -gt 6 ] && PARAMS="$PARAMS poll_inval=10"
+
+PARAMS="$PARAMS vpdsp_major=141"
+
+echo insmod -x -o vpdsp5 /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS 
+
+insmod -x -o vpdsp5 /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS  && ok=1
+
+[ "$ok" != 1 ] && insmod -x -o vpdsp5 /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS  && ok=1
+[ "$ok" != 1 ] && insmod -x -o vpdsp5 /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS  && ok=1
+[ "$ok" != 1 ] && insmod -x -o vpdsp5 /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS  && ok=1
+[ "$ok" != 1 ] && insmod -x -o vpdsp5 /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS  && ok=1
+if [ "$ok" != 1 ]
+then
+	echo "DSP 2 failure"
+	svcctl start reboot
+	halt insmod vpdsp_drv.o
+fi
+unset ok
+
+gpio -p ${RSTN2} -r
+
+if [ "$err" = 1 ]; then
+	halt
+fi
+
+vpdsptool -d /dev/vpdsp4 -afegc 16e
+vpdsptool -d /dev/vpdsp4 -afegc 2d
+vpdsptool -d /dev/vpdsp4 -cgc 0d
+vpdsptool -d /dev/vpdsp4 -cgc 0e
+
+vpdsptool -d /dev/vpdsp5 -afegc 16e
+vpdsptool -d /dev/vpdsp5 -afegc 2d
+vpdsptool -d /dev/vpdsp5 -cgc 0d
+vpdsptool -d /dev/vpdsp5 -cgc 0e
+
+vpdsptool -d /dev/vpdsp6 -cgc 0e
+vpdsptool -d /dev/vpdsp6 -cgc 0d
+
+vpdsptool -d /dev/vpdsp7 -cgc 0e
+vpdsptool -d /dev/vpdsp7 -cgc 0d
+
+vpdsptool -d /dev/vpdsp4 -ec 0
+vpdsptool -d /dev/vpdsp5 -ec 0
+vpdsptool -d /dev/vpdsp6 -ec 0
+vpdsptool -d /dev/vpdsp7 -ec 0
+
+
+# G.168 programming command
+[ -n "${VPDSP_G168_PARAM}" ] && vpdsptool -cmd 0xa04d,7,0,0,${VPDSP_G168_PARAM} -c /dev/vpdspctl4
+
+vpdsptool -d /dev/vpdsp4 -dtmfdtparam 0xD500,0x0F00,0xF000,0x0A00,0x0F00,0xF000,10,0
+vpdsptool -d /dev/vpdsp5 -dtmfdtparam 0xD500,0x0F00,0xF000,0x0A00,0x0F00,0xF000,10,0
+vpdsptool -d /dev/vpdsp6 -dtmfdtparam 0xD500,0x0F00,0xF000,0x0A00,0x0F00,0xF000,10,0
+vpdsptool -d /dev/vpdsp7 -dtmfdtparam 0xD500,0x0F00,0xF000,0x0A00,0x0F00,0xF000,10,0
+
+vpdsptool -d /dev/vpdsp4 -dtmfparam 100,9,10,9,10
+vpdsptool -d /dev/vpdsp5 -dtmfparam 100,9,10,9,10
+vpdsptool -d /dev/vpdsp6 -dtmfparam 100,9,10,9,10
+vpdsptool -d /dev/vpdsp7 -dtmfparam 100,9,10,9,10
+
+TONE_MODE=${TONE_MODE}
+if [ -z $TONE_MODE ]; then
+	TONE_MODE=US
+fi
+
+if [ "${TONE_MODE}" = "CUSTOM" ]
+then 
+	vpdsptool -d /dev/vpdspctl4 -tonedesc "1,${TONE_DES0}"
+	vpdsptool -d /dev/vpdspctl4 -tonedesc "2,${TONE_DES1}"
+	vpdsptool -d /dev/vpdspctl4 -tonedesc "3,${TONE_DES2}"
+	vpdsptool -d /dev/vpdspctl4 -tonedesc "4,${TONE_DES3}"
+else
+	vpdsptool -d /dev/vpdspctl4 -tonedestxt  /usr/etc/tonedes/tone_${TONE_MODE}
+fi
+
+setsyscfg -a VPDSP_STATE=up

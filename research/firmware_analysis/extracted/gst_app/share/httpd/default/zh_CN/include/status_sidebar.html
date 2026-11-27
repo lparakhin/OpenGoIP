@@ -1,0 +1,46 @@
+<table id="table6" cellSpacing="0" cellPadding="0" width="100%" border="0">
+	<tr>
+		<td colspan="2" align="left" height="15"></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="left" height="40"><div class="title4">×´Ì¬</div></td>
+	</tr>
+        <tr>
+                <td width="20">&nbsp</td>
+                <td align="right" height="40" valign="top">
+                        <table border="0" width="90%" cellspacing="0" cellpadding="0" height="40">
+                         <tr>
+                          <td height="30"><a href="status.html?type=list"><div id="list" class="title3"style="word-break: keep-all;white-space:nowrap">&nbsp&nbsp×ÛºÏ×´Ì¬</div></a></td>
+                         </tr>
+                         <tr>
+                          <td height="30"><a href="status.html?type=base"><div id="base" class="title3">&nbsp&nbsp»ù±¾×´Ì¬</div></a></td>
+                         </tr>
+                         <tr>
+                          <td height="30"><a href="status.html?type=gsm"><div id="gsm" class="title3">&nbsp&nbsp$(GSM_MODULE!='MC8618'?'SIM':'UIM')×´Ì¬</div></a></td>
+                         </tr>
+			<%if $(GSM_MODULE!='MC8618')>
+                         <tr>
+                          <td height="30"><a href="status.html?type=callforward"><div id="callforward" class="title3" style="word-break: keep-all;white-space:nowrap" >&nbsp&nbspSIMºô½Ð×ªÒÆ×´Ì¬</div></a></td>
+                         </tr>
+			<%endif>
+                        </table>
+                </td>
+        </tr>
+	<tr>
+		<td width="20"></td>
+		<td align="left" height="40"><a href="config.html"><div class="title5">ÅäÖÃ</div></a></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td height="40"><a href="tools.html"><div class="title5">¹¤¾ß</div></a></td>
+	</tr>
+</table>
+<script lang="javascript">
+        <%if $(type='') >
+                document.getElementById('list').className="title4";
+        <%else>
+                document.getElementById('$(type)').className="title4";
+        <%endif>
+</script>
+

@@ -1,0 +1,45 @@
+#!/bin/sh
+
+#dmesg -n 1
+
+mkfifo /tmp/.sysinfo
+#sysinfod &
+
+/sbin/svcd >/tmp/.sysinfo 2>/tmp/.sysinfo &
+#sleep 1
+mkfifo /tmp/svcctl
+echo 'start watchdog' > /tmp/svcctl
+
+echo "VLANS=1" > /etc/config/unimac.conf
+echo "VLAN=eth0" >> /etc/config/unimac.conf
+echo "PORTS=0,1" >> /etc/config/unimac.conf
+echo "MAC=00:00:BE:00:12:11" >> /etc/config/unimac.conf
+
+echo "${SN}" > /dev/urandom
+
+if [ -n "${REBOOT_COUNT}" ]
+then
+	count=`expr ${REBOOT_COUNT} + 1`
+	setsyscfg REBOOT_COUNT=$count
+	syscfgctl save
+	unset count
+fi
+
+[ -n "${MODE}" ] && setsyscfg MODEL="${MODE}"
+
+if [ -f /usr/etc/rc.d/rc ]
+then
+	. /usr/etc/rc.d/rc
+	if [ "${APPBOOT}" != "1" ]
+	then
+		. /etc/rc.d/init.d/network.start
+		svcctl start lanport
+		svcctl start pcport
+		/sbin/telnetd &
+	fi
+else
+	. /etc/rc.d/init.d/network.start
+	svcctl start lanport
+	svcctl start pcport
+	/sbin/telnetd &
+fi

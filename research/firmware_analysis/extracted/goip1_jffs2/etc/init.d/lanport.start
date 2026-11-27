@@ -1,0 +1,66 @@
+#!/bin/sh
+
+echo lanport.start....
+
+[ -z "${DEFAULT_IPADDR}" ] && DEFAULT_IPADDR="0.0.0.0"
+
+[ -n "${ETH0_HWADDR}" ] && hwparam="hw ether ${ETH0_HWADDR}"
+ifconfig eth0 $hwparam ${DEFAULT_IPADDR} || fatal "bring up eth0"
+unset hwparam
+
+write -n /etc/ipin "PLUG"
+
+if [ "${ETH1_MODE}" = BRIDGE ]
+then
+	echo setup bridge mode ...
+	brctl addbr br0
+	ifconfig eth0 0.0.0.0 up
+	brctl addif br0 eth0
+	ifconfig eth1 0.0.0.0 up
+	brctl addif br0 eth1
+	ifconfig br0 up
+	sleep 5
+	setsyscfg LAN_PORT_DEV=br0
+elif [ "${VLAN_ENABLE}" = 1 -a -n ${VLAN_ID} ]
+then
+	vconfig set_name_type DEV_PLUS_VID_NO_PAD
+	vconfig add eth0 ${VLAN_ID}
+	[ -n ${VLAN_QOS} ] && vconfig set_egress_map eth0.${VLAN_ID} 0 ${VLAN_QOS}
+	setsyscfg LAN_PORT_DEV=eth0.${VLAN_ID}
+	ifconfig eth0 0.0.0.0
+	ifconfig eth0.${VLAN_ID} ${DEFAULT_IPADDR} up
+else
+	setsyscfg LAN_PORT_DEV=eth0
+fi
+
+if [ "${ETH0_MODE}" = PPPOE -o "${PPPOE_ENABLE}" = 1 ]
+then
+	echo "Dialing PPPOE"
+	#svcctl start pppd 
+	/bin/start_pppd
+	
+	#waitsyscfg LAN_PORT_STATE=up
+	#display "${@ppp0_ip}"
+elif [ "${ETH0_MODE}" = FIXED ]
+then
+	[ -z "${ETH0_IPADDR}" ] && ETH0_IPADDR="192.168.111.251"
+	[ -z "${ETH0_NETMASK}" ] && ETH0_NETMASK=`ipcalc_s -m ${ETH0_IPADDR}`
+	[ -z "${ETH0_BROADCAST}" ] && ETH0_BROADCAST=`ipcalc_s -b ${ETH0_IPADDR} ${ETH0_NETMASK}`
+
+	ifconfig ${LAN_PORT_DEV} ${ETH0_IPADDR} netmask ${ETH0_NETMASK} broadcast ${ETH0_BROADCAST}
+
+	#display `getsyscfg "@${LAN_PORT_DEV}_ip"`
+
+	[ -n "${DEFAULT_ROUTE}" ] && route add default gw ${DEFAULT_ROUTE}
+
+	setsyscfg -a LAN_PORT_STATE=up
+	write -n /etc/ipin NETUP
+else
+	setsyscfg ETH0_MODE=AUTO
+	#display "Obtaining IP address"
+	echo "Obtaining IP address"
+	svcctl start udhcpc
+
+	waitsyscfg LAN_PORT_STATE=up
+	#display `getsyscfg "@${LAN_PORT_DEV}_ip"`
+fi

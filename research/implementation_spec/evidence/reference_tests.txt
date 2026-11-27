@@ -1,0 +1,19 @@
+test_bad_magic_and_failed_state (test_sim_wire_reference.WireTests.test_bad_magic_and_failed_state) ... ok
+test_coalesced_independent_rc4_frames (test_sim_wire_reference.WireTests.test_coalesced_independent_rc4_frames) ... ok
+test_digest_does_not_cover_payload (test_sim_wire_reference.WireTests.test_digest_does_not_cover_payload) ... ok
+test_digest_material (test_sim_wire_reference.WireTests.test_digest_material) ... ok
+test_header_offsets (test_sim_wire_reference.WireTests.test_header_offsets) ... ok
+test_long_key_rejected (test_sim_wire_reference.WireTests.test_long_key_rejected) ... ok
+test_one_byte_at_a_time (test_sim_wire_reference.WireTests.test_one_byte_at_a_time) ... ok
+test_oversize (test_sim_wire_reference.WireTests.test_oversize) ... ok
+test_rc4_published_vector (test_sim_wire_reference.WireTests.test_rc4_published_vector) ... ok
+test_reset_seq_is_id_profile (test_sim_wire_reference.WireTests.test_reset_seq_is_id_profile) ... ok
+test_rewrite_id_preserves_forwarded_digest_but_not_verification (test_sim_wire_reference.WireTests.test_rewrite_id_preserves_forwarded_digest_but_not_verification) ... ok
+test_short_control_frame (test_sim_wire_reference.WireTests.test_short_control_frame) ... ok
+test_split_every_position (test_sim_wire_reference.WireTests.test_split_every_position) ... ok
+test_truncated_eof (test_sim_wire_reference.WireTests.test_truncated_eof) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.013s
+
+OK

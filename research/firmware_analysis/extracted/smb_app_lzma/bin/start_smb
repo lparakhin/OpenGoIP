@@ -1,0 +1,30 @@
+#!/bin/sh
+setsyscfg WD_TIMER=1000
+
+if [ "${PPTP_ENABLE}" = "1" ]
+then
+	sleep 2
+        if ifconfig pptp0; then
+	        setsyscfg VPN_STATUS=Connected
+        else
+	       setsyscfg VPN_STATUS=Disconnect
+        fi
+fi
+
+if [ "${SMB_MODE}" = "svr"  -o "${SMB_MODE}" = "sche_local" ] 
+then
+	PARAMS="-s 127.0.0.1 -l 1"
+	[ -n "${SCHE_LC_PORT}" ] && PARAMS="$PARAMS:${SCHE_LC_PORT} -l 1"
+fi
+
+
+[  "${LC_PORT}" = "" ] && LC_PORT=30000
+if [ "${LC_PORT}" -le 50000 ]
+then
+	LC_PORT=`expr ${LC_PORT} + 1000`
+else
+	LC_PORT=30000
+fi
+setsyscfg LC_PORT=${LC_PORT}
+syscfgctl save
+exec /usr/bin/smb_sim $PARAMS

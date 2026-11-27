@@ -1,0 +1,30 @@
+/* 00010f98 FUN_00010f98 */
+
+int FUN_00010f98(int param_1,int param_2,int param_3,undefined4 param_4)
+
+{
+  undefined4 *puVar1;
+  ssize_t sVar2;
+  int iVar3;
+  
+  puVar1 = DAT_00011024;
+  iVar3 = 0;
+  fprintf((FILE *)*DAT_00011024,DAT_00011028,param_4);
+  if (0 < param_3) {
+    do {
+      sVar2 = read(param_1,(void *)(param_2 + iVar3),1);
+      if (sVar2 != 1) {
+        return -1;
+      }
+      if (*(char *)(param_2 + iVar3) == '\n') {
+        *(undefined1 *)(param_2 + iVar3) = 0;
+        fprintf((FILE *)*puVar1,DAT_0001102c,param_2);
+        return iVar3;
+      }
+      iVar3 = iVar3 + 1;
+    } while (iVar3 < param_3);
+  }
+  return iVar3;
+}
+
+

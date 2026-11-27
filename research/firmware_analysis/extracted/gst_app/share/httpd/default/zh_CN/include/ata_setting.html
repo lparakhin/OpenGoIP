@@ -1,0 +1,2635 @@
+<%if $(httpd.requestMethod='POST')>
+<%set GSM_TRY:=$(gsm_auto_redail='on'?'1':'0')>
+<%set SIP_NUM2L:=$(sip_num2l='on'?'1':'0')>
+<%set GSM_OUTC_NOANS_T:=$(gsm_outc_noans_t)>  
+<%if $(GSM_MODULE!='MC8618')>
+<%set NONE_RB_EXP:=$(none_rb_exp)>
+<%set NONE_RB_ANS_EXP:=$(none_rb_ans_exp)>
+<%endif>
+<%if $(TELPORT -ge 1)>
+<%set L1_DISABLE_OUT:=$(line1_fw_to_pstn='on'?'0':'1')>
+<%if $(L1_DISABLE_OUT=0)>
+<%set L1_FW_NUM_TO_PSTN:=$(line1_fw_num_to_pstn)>
+<%set L1_P_DIGIT_MAP:=$(line1_p_dial_plan)>
+<%set LINE1_P_DPRST:=$(line1_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE1_OUT_INTERVAL:=$(line1_out_interval)>
+<%set LINE1_OUT_INTERVAL2:=$(line1_out_interval2)>
+<%set LINE1_OUTX_S:=$(line1_outx_s)>
+<%set LINE1_O_SLEEP_MODE:=$(line1_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<%set L2_DISABLE_OUT:=$(line2_fw_to_pstn='on'?'0':'1')>
+<%if $(L2_DISABLE_OUT=0)>
+<%set L2_FW_NUM_TO_PSTN:=$(line2_fw_num_to_pstn)>
+<%set L2_P_DIGIT_MAP:=$(line2_p_dial_plan)>
+<%set LINE2_P_DPRST:=$(line2_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE2_OUT_INTERVAL:=$(line2_out_interval)>
+<%set LINE2_OUT_INTERVAL2:=$(line2_out_interval2)>
+<%set LINE2_OUTX_S:=$(line2_outx_s)>
+<%set LINE2_O_SLEEP_MODE:=$(line2_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<%set L3_DISABLE_OUT:=$(line3_fw_to_pstn='on'?'0':'1')>
+<%if $(L3_DISABLE_OUT=0)>
+<%set L3_FW_NUM_TO_PSTN:=$(line3_fw_num_to_pstn)>
+<%set L3_P_DIGIT_MAP:=$(line3_p_dial_plan)>
+<%set LINE3_P_DPRST:=$(line3_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE3_OUT_INTERVAL:=$(line3_out_interval)>
+<%set LINE3_OUT_INTERVAL2:=$(line3_out_interval2)>
+<%set LINE3_OUTX_S:=$(line3_outx_s)>
+<%set LINE3_O_SLEEP_MODE:=$(line3_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<%set L4_DISABLE_OUT:=$(line4_fw_to_pstn='on'?'0':'1')>
+<%if $(L4_DISABLE_OUT=0)>
+<%set L4_FW_NUM_TO_PSTN:=$(line4_fw_num_to_pstn)>
+<%set L4_P_DIGIT_MAP:=$(line4_p_dial_plan)>
+<%set LINE4_P_DPRST:=$(line4_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE4_OUT_INTERVAL:=$(line4_out_interval)>
+<%set LINE4_OUT_INTERVAL2:=$(line4_out_interval2)>
+<%set LINE4_OUTX_S:=$(line4_outx_s)>
+<%set LINE4_O_SLEEP_MODE:=$(line4_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<%set L5_DISABLE_OUT:=$(line5_fw_to_pstn='on'?'0':'1')>
+<%if $(L5_DISABLE_OUT=0)>
+<%set L5_FW_NUM_TO_PSTN:=$(line5_fw_num_to_pstn)>
+<%set L5_P_DIGIT_MAP:=$(line5_p_dial_plan)>
+<%set LINE5_P_DPRST:=$(line5_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE5_OUT_INTERVAL:=$(line5_out_interval)>
+<%set LINE5_OUT_INTERVAL2:=$(line5_out_interval2)>
+<%set LINE5_OUTX_S:=$(line5_outx_s)>
+<%set LINE5_O_SLEEP_MODE:=$(line5_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<%set L6_DISABLE_OUT:=$(line6_fw_to_pstn='on'?'0':'1')>
+<%if $(L6_DISABLE_OUT=0)>
+<%set L6_FW_NUM_TO_PSTN:=$(line6_fw_num_to_pstn)>
+<%set L6_P_DIGIT_MAP:=$(line6_p_dial_plan)>
+<%set LINE6_P_DPRST:=$(line6_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE6_OUT_INTERVAL:=$(line6_out_interval)>
+<%set LINE6_OUT_INTERVAL2:=$(line6_out_interval2)>
+<%set LINE6_OUTX_S:=$(line6_outx_s)>
+<%set LINE6_O_SLEEP_MODE:=$(line6_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<%set L7_DISABLE_OUT:=$(line7_fw_to_pstn='on'?'0':'1')>
+<%if $(L7_DISABLE_OUT=0)>
+<%set L7_FW_NUM_TO_PSTN:=$(line7_fw_num_to_pstn)>
+<%set L7_P_DIGIT_MAP:=$(line7_p_dial_plan)>
+<%set LINE7_P_DPRST:=$(line7_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE7_OUT_INTERVAL:=$(line7_out_interval)>
+<%set LINE7_OUT_INTERVAL2:=$(line7_out_interval2)>
+<%set LINE7_OUTX_S:=$(line7_outx_s)>
+<%set LINE7_O_SLEEP_MODE:=$(line7_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<%set L8_DISABLE_OUT:=$(line8_fw_to_pstn='on'?'0':'1')>
+<%if $(L8_DISABLE_OUT=0)>
+<%set L8_FW_NUM_TO_PSTN:=$(line8_fw_num_to_pstn)>
+<%set L8_P_DIGIT_MAP:=$(line8_p_dial_plan)>
+<%set LINE8_P_DPRST:=$(line8_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE8_OUT_INTERVAL:=$(line8_out_interval)>
+<%set LINE8_OUT_INTERVAL2:=$(line8_out_interval2)>
+<%set LINE8_OUTX_S:=$(line8_outx_s)>
+<%set LINE8_O_SLEEP_MODE:=$(line8_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 9)>
+<%set L9_DISABLE_OUT:=$(line9_fw_to_pstn='on'?'0':'1')>
+<%if $(L9_DISABLE_OUT=0)>
+<%set L9_FW_NUM_TO_PSTN:=$(line9_fw_num_to_pstn)>
+<%set L9_P_DIGIT_MAP:=$(line9_p_dial_plan)>
+<%set LINE9_P_DPRST:=$(line9_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE9_OUT_INTERVAL:=$(line9_out_interval)>
+<%set LINE9_OUT_INTERVAL2:=$(line9_out_interval2)>
+<%set LINE9_OUTX_S:=$(line9_outx_s)>
+<%set LINE9_O_SLEEP_MODE:=$(line9_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 10)>
+<%set L10_DISABLE_OUT:=$(line10_fw_to_pstn='on'?'0':'1')>
+<%if $(L10_DISABLE_OUT=0)>
+<%set L10_FW_NUM_TO_PSTN:=$(line10_fw_num_to_pstn)>
+<%set L10_P_DIGIT_MAP:=$(line10_p_dial_plan)>
+<%set LINE10_P_DPRST:=$(line10_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE10_OUT_INTERVAL:=$(line10_out_interval)>
+<%set LINE10_OUT_INTERVAL2:=$(line10_out_interval2)>
+<%set LINE10_OUTX_S:=$(line10_outx_s)>
+<%set LINE10_O_SLEEP_MODE:=$(line10_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 11)>
+<%set L11_DISABLE_OUT:=$(line11_fw_to_pstn='on'?'0':'1')>
+<%if $(L11_DISABLE_OUT=0)>
+<%set L11_FW_NUM_TO_PSTN:=$(line11_fw_num_to_pstn)>
+<%set L11_P_DIGIT_MAP:=$(line11_p_dial_plan)>
+<%set LINE11_P_DPRST:=$(line11_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE11_OUT_INTERVAL:=$(line11_out_interval)>
+<%set LINE11_OUT_INTERVAL2:=$(line11_out_interval2)>
+<%set LINE11_OUTX_S:=$(line11_outx_s)>
+<%set LINE11_O_SLEEP_MODE:=$(line11_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 12)>
+<%set L12_DISABLE_OUT:=$(line12_fw_to_pstn='on'?'0':'1')>
+<%if $(L12_DISABLE_OUT=0)>
+<%set L12_FW_NUM_TO_PSTN:=$(line12_fw_num_to_pstn)>
+<%set L12_P_DIGIT_MAP:=$(line12_p_dial_plan)>
+<%set LINE12_P_DPRST:=$(line12_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE12_OUT_INTERVAL:=$(line12_out_interval)>
+<%set LINE12_OUT_INTERVAL2:=$(line12_out_interval2)>
+<%set LINE12_OUTX_S:=$(line12_outx_s)>
+<%set LINE12_O_SLEEP_MODE:=$(line12_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 13)>
+<%set L13_DISABLE_OUT:=$(line13_fw_to_pstn='on'?'0':'1')>
+<%if $(L13_DISABLE_OUT=0)>
+<%set L13_FW_NUM_TO_PSTN:=$(line13_fw_num_to_pstn)>
+<%set L13_P_DIGIT_MAP:=$(line13_p_dial_plan)>
+<%set LINE13_P_DPRST:=$(line13_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE13_OUT_INTERVAL:=$(line13_out_interval)>
+<%set LINE13_OUT_INTERVAL2:=$(line13_out_interval2)>
+<%set LINE13_OUTX_S:=$(line13_outx_s)>
+<%set LINE13_O_SLEEP_MODE:=$(line13_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 14)>
+<%set L14_DISABLE_OUT:=$(line14_fw_to_pstn='on'?'0':'1')>
+<%if $(L14_DISABLE_OUT=0)>
+<%set L14_FW_NUM_TO_PSTN:=$(line14_fw_num_to_pstn)>
+<%set L14_P_DIGIT_MAP:=$(line14_p_dial_plan)>
+<%set LINE14_P_DPRST:=$(line14_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE14_OUT_INTERVAL:=$(line14_out_interval)>
+<%set LINE14_OUT_INTERVAL2:=$(line14_out_interval2)>
+<%set LINE14_OUTX_S:=$(line14_outx_s)>
+<%set LINE14_O_SLEEP_MODE:=$(line14_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 15)>
+<%set L15_DISABLE_OUT:=$(line15_fw_to_pstn='on'?'0':'1')>
+<%if $(L15_DISABLE_OUT=0)>
+<%set L15_FW_NUM_TO_PSTN:=$(line15_fw_num_to_pstn)>
+<%set L15_P_DIGIT_MAP:=$(line15_p_dial_plan)>
+<%set LINE15_P_DPRST:=$(line15_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE15_OUT_INTERVAL:=$(line15_out_interval)>
+<%set LINE15_OUT_INTERVAL2:=$(line15_out_interval2)>
+<%set LINE15_OUTX_S:=$(line15_outx_s)>
+<%set LINE15_O_SLEEP_MODE:=$(line15_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 16)>
+<%set L16_DISABLE_OUT:=$(line16_fw_to_pstn='on'?'0':'1')>
+<%if $(L16_DISABLE_OUT=0)>
+<%set L16_FW_NUM_TO_PSTN:=$(line16_fw_num_to_pstn)>
+<%set L16_P_DIGIT_MAP:=$(line16_p_dial_plan)>
+<%set LINE16_P_DPRST:=$(line16_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE16_OUT_INTERVAL:=$(line16_out_interval)>
+<%set LINE16_OUT_INTERVAL2:=$(line16_out_interval2)>
+<%set LINE16_OUTX_S:=$(line16_outx_s)>
+<%set LINE16_O_SLEEP_MODE:=$(line16_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 17)>
+<%set L17_DISABLE_OUT:=$(line17_fw_to_pstn='on'?'0':'1')>
+<%if $(L17_DISABLE_OUT=0)>
+<%set L17_FW_NUM_TO_PSTN:=$(line17_fw_num_to_pstn)>
+<%set L17_P_DIGIT_MAP:=$(line17_p_dial_plan)>
+<%set LINE17_P_DPRST:=$(line17_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE17_OUT_INTERVAL:=$(line17_out_interval)>
+<%set LINE17_OUT_INTERVAL2:=$(line17_out_interval2)>
+<%set LINE17_OUTX_S:=$(line17_outx_s)>
+<%set LINE17_O_SLEEP_MODE:=$(line17_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 18)>
+<%set L18_DISABLE_OUT:=$(line18_fw_to_pstn='on'?'0':'1')>
+<%if $(L18_DISABLE_OUT=0)>
+<%set L18_FW_NUM_TO_PSTN:=$(line18_fw_num_to_pstn)>
+<%set L18_P_DIGIT_MAP:=$(line18_p_dial_plan)>
+<%set LINE18_P_DPRST:=$(line18_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE18_OUT_INTERVAL:=$(line18_out_interval)>
+<%set LINE18_OUT_INTERVAL2:=$(line18_out_interval2)>
+<%set LINE18_OUTX_S:=$(line18_outx_s)>
+<%set LINE18_O_SLEEP_MODE:=$(line18_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 19)>
+<%set L19_DISABLE_OUT:=$(line19_fw_to_pstn='on'?'0':'1')>
+<%if $(L19_DISABLE_OUT=0)>
+<%set L19_FW_NUM_TO_PSTN:=$(line19_fw_num_to_pstn)>
+<%set L19_P_DIGIT_MAP:=$(line19_p_dial_plan)>
+<%set LINE19_P_DPRST:=$(line19_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE19_OUT_INTERVAL:=$(line19_out_interval)>
+<%set LINE19_OUT_INTERVAL2:=$(line19_out_interval2)>
+<%set LINE19_OUTX_S:=$(line19_outx_s)>
+<%set LINE19_O_SLEEP_MODE:=$(line19_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 20)>
+<%set L20_DISABLE_OUT:=$(line20_fw_to_pstn='on'?'0':'1')>
+<%if $(L20_DISABLE_OUT=0)>
+<%set L20_FW_NUM_TO_PSTN:=$(line20_fw_num_to_pstn)>
+<%set L20_P_DIGIT_MAP:=$(line20_p_dial_plan)>
+<%set LINE20_P_DPRST:=$(line20_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE20_OUT_INTERVAL:=$(line20_out_interval)>
+<%set LINE20_OUT_INTERVAL2:=$(line20_out_interval2)>
+<%set LINE20_OUTX_S:=$(line20_outx_s)>
+<%set LINE20_O_SLEEP_MODE:=$(line20_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 21)>
+<%set L21_DISABLE_OUT:=$(line21_fw_to_pstn='on'?'0':'1')>
+<%if $(L21_DISABLE_OUT=0)>
+<%set L21_FW_NUM_TO_PSTN:=$(line21_fw_num_to_pstn)>
+<%set L21_P_DIGIT_MAP:=$(line21_p_dial_plan)>
+<%set LINE21_P_DPRST:=$(line21_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE21_OUT_INTERVAL:=$(line21_out_interval)>
+<%set LINE21_OUT_INTERVAL2:=$(line21_out_interval2)>
+<%set LINE21_OUTX_S:=$(line21_outx_s)>
+<%set LINE21_O_SLEEP_MODE:=$(line21_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 22)>
+<%set L22_DISABLE_OUT:=$(line22_fw_to_pstn='on'?'0':'1')>
+<%if $(L22_DISABLE_OUT=0)>
+<%set L22_FW_NUM_TO_PSTN:=$(line22_fw_num_to_pstn)>
+<%set L22_P_DIGIT_MAP:=$(line22_p_dial_plan)>
+<%set LINE22_P_DPRST:=$(line22_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE22_OUT_INTERVAL:=$(line22_out_interval)>
+<%set LINE22_OUT_INTERVAL2:=$(line22_out_interval2)>
+<%set LINE22_OUTX_S:=$(line22_outx_s)>
+<%set LINE22_O_SLEEP_MODE:=$(line22_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 23)>
+<%set L23_DISABLE_OUT:=$(line23_fw_to_pstn='on'?'0':'1')>
+<%if $(L23_DISABLE_OUT=0)>
+<%set L23_FW_NUM_TO_PSTN:=$(line23_fw_num_to_pstn)>
+<%set L23_P_DIGIT_MAP:=$(line23_p_dial_plan)>
+<%set LINE23_P_DPRST:=$(line23_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE23_OUT_INTERVAL:=$(line23_out_interval)>
+<%set LINE23_OUT_INTERVAL2:=$(line23_out_interval2)>
+<%set LINE23_OUTX_S:=$(line23_outx_s)>
+<%set LINE23_O_SLEEP_MODE:=$(line23_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 24)>
+<%set L24_DISABLE_OUT:=$(line24_fw_to_pstn='on'?'0':'1')>
+<%if $(L24_DISABLE_OUT=0)>
+<%set L24_FW_NUM_TO_PSTN:=$(line24_fw_num_to_pstn)>
+<%set L24_P_DIGIT_MAP:=$(line24_p_dial_plan)>
+<%set LINE24_P_DPRST:=$(line24_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE24_OUT_INTERVAL:=$(line24_out_interval)>
+<%set LINE24_OUT_INTERVAL2:=$(line24_out_interval2)>
+<%set LINE24_OUTX_S:=$(line24_outx_s)>
+<%set LINE24_O_SLEEP_MODE:=$(line24_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 25)>
+<%set L25_DISABLE_OUT:=$(line25_fw_to_pstn='on'?'0':'1')>
+<%if $(L25_DISABLE_OUT=0)>
+<%set L25_FW_NUM_TO_PSTN:=$(line25_fw_num_to_pstn)>
+<%set L25_P_DIGIT_MAP:=$(line25_p_dial_plan)>
+<%set LINE25_P_DPRST:=$(line25_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE25_OUT_INTERVAL:=$(line25_out_interval)>
+<%set LINE25_OUT_INTERVAL2:=$(line25_out_interval2)>
+<%set LINE25_OUTX_S:=$(line25_outx_s)>
+<%set LINE25_O_SLEEP_MODE:=$(line25_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 26)>
+<%set L26_DISABLE_OUT:=$(line26_fw_to_pstn='on'?'0':'1')>
+<%if $(L26_DISABLE_OUT=0)>
+<%set L26_FW_NUM_TO_PSTN:=$(line26_fw_num_to_pstn)>
+<%set L26_P_DIGIT_MAP:=$(line26_p_dial_plan)>
+<%set LINE26_P_DPRST:=$(line26_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE26_OUT_INTERVAL:=$(line26_out_interval)>
+<%set LINE26_OUT_INTERVAL2:=$(line26_out_interval2)>
+<%set LINE26_OUTX_S:=$(line26_outx_s)>
+<%set LINE26_O_SLEEP_MODE:=$(line26_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 27)>
+<%set L27_DISABLE_OUT:=$(line27_fw_to_pstn='on'?'0':'1')>
+<%if $(L27_DISABLE_OUT=0)>
+<%set L27_FW_NUM_TO_PSTN:=$(line27_fw_num_to_pstn)>
+<%set L27_P_DIGIT_MAP:=$(line27_p_dial_plan)>
+<%set LINE27_P_DPRST:=$(line27_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE27_OUT_INTERVAL:=$(line27_out_interval)>
+<%set LINE27_OUT_INTERVAL2:=$(line27_out_interval2)>
+<%set LINE27_OUTX_S:=$(line27_outx_s)>
+<%set LINE27_O_SLEEP_MODE:=$(line27_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 28)>
+<%set L28_DISABLE_OUT:=$(line28_fw_to_pstn='on'?'0':'1')>
+<%if $(L28_DISABLE_OUT=0)>
+<%set L28_FW_NUM_TO_PSTN:=$(line28_fw_num_to_pstn)>
+<%set L28_P_DIGIT_MAP:=$(line28_p_dial_plan)>
+<%set LINE28_P_DPRST:=$(line28_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE28_OUT_INTERVAL:=$(line28_out_interval)>
+<%set LINE28_OUT_INTERVAL2:=$(line28_out_interval2)>
+<%set LINE28_OUTX_S:=$(line28_outx_s)>
+<%set LINE28_O_SLEEP_MODE:=$(line28_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 29)>
+<%set L29_DISABLE_OUT:=$(line29_fw_to_pstn='on'?'0':'1')>
+<%if $(L29_DISABLE_OUT=0)>
+<%set L29_FW_NUM_TO_PSTN:=$(line29_fw_num_to_pstn)>
+<%set L29_P_DIGIT_MAP:=$(line29_p_dial_plan)>
+<%set LINE29_P_DPRST:=$(line29_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE29_OUT_INTERVAL:=$(line29_out_interval)>
+<%set LINE29_OUT_INTERVAL2:=$(line29_out_interval2)>
+<%set LINE29_OUTX_S:=$(line29_outx_s)>
+<%set LINE29_O_SLEEP_MODE:=$(line29_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 30)>
+<%set L30_DISABLE_OUT:=$(line30_fw_to_pstn='on'?'0':'1')>
+<%if $(L30_DISABLE_OUT=0)>
+<%set L30_FW_NUM_TO_PSTN:=$(line30_fw_num_to_pstn)>
+<%set L30_P_DIGIT_MAP:=$(line30_p_dial_plan)>
+<%set LINE30_P_DPRST:=$(line30_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE30_OUT_INTERVAL:=$(line30_out_interval)>
+<%set LINE30_OUT_INTERVAL2:=$(line30_out_interval2)>
+<%set LINE30_OUTX_S:=$(line30_outx_s)>
+<%set LINE30_O_SLEEP_MODE:=$(line30_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 31)>
+<%set L31_DISABLE_OUT:=$(line31_fw_to_pstn='on'?'0':'1')>
+<%if $(L31_DISABLE_OUT=0)>
+<%set L31_FW_NUM_TO_PSTN:=$(line31_fw_num_to_pstn)>
+<%set L31_P_DIGIT_MAP:=$(line31_p_dial_plan)>
+<%set LINE31_P_DPRST:=$(line31_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE31_OUT_INTERVAL:=$(line31_out_interval)>
+<%set LINE31_OUT_INTERVAL2:=$(line31_out_interval2)>
+<%set LINE31_OUTX_S:=$(line31_outx_s)>
+<%set LINE31_O_SLEEP_MODE:=$(line31_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 32)>
+<%set L32_DISABLE_OUT:=$(line32_fw_to_pstn='on'?'0':'1')>
+<%if $(L32_DISABLE_OUT=0)>
+<%set L32_FW_NUM_TO_PSTN:=$(line32_fw_num_to_pstn)>
+<%set L32_P_DIGIT_MAP:=$(line32_p_dial_plan)>
+<%set LINE32_P_DPRST:=$(line32_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE32_OUT_INTERVAL:=$(line32_out_interval)>
+<%set LINE32_OUT_INTERVAL2:=$(line32_out_interval2)>
+<%set LINE32_OUTX_S:=$(line32_outx_s)>
+<%set LINE32_O_SLEEP_MODE:=$(line32_o_sleep_mode)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/echocmd, CFGATAO>
+<%endif>	
+
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<tr>
+ <td colspan="2" class="title2" height="25" >呼出管理</td>
+</tr>
+
+<tr>
+ <td colspan="2">
+
+ <div id="fxo_route_setting" class="visable">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+	<tr>
+	 <td align="center" valign="top">
+	  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<%if $(GSM_MODULE!='EC25')>
+	<tr>
+  <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">$(GSM_MODULE!='MC8618'?'SIM':'UIM')自动重拨</td>
+<td width="160" class="text">
+<input type="radio" name="gsm_auto_redail" value="on" id="gsm_auto_redail" disabledbyelement="" onclick="toggle('gsm_auto_redail_div', 1)" $(GSM_TRY='1'?'checked':'')><span>启用</span>
+<input type="radio" name="gsm_auto_redail" value="off" id="gsm_auto_redail" disabledbyelement="" onclick="toggle('gsm_auto_redail_div', 0)" $(GSM_TRY!='1'?'checked':'')><span>禁用</span>
+</td>
+	</tr>
+		  <%endif>
+	<tr>
+<td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">呼叫记忆</td>
+<td width="160" class="text">
+<input type="radio" name="sip_num2l" value="on" id="sip_num2l_enable" $(SIP_NUM2L='1'?'checked':'')><span>启用</span>
+<input type="radio" name="sip_num2l" value="off" id="sip_num2l_disable" $(SIP_NUM2L!='1'?'checked':'')><span>禁用</span>
+</td>
+	</tr>
+
+        <tr>
+	    <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">呼出超时(秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="gsm_outc_noans_t" id="gsm_outc_noans_t" value="$(GSM_OUTC_NOANS_T)" class="edit">
+             </td>
+        </tr>
+	<%if $(GSM_MODULE!='MC8618') && $(GSM_MODULE!='EC25')>
+        <tr>
+	    <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">无响铃超时(秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="none_rb_exp" id="none_rb_exp" value="$(NONE_RB_EXP)" class="edit">
+             </td>
+        </tr>
+
+        <tr>
+	    <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">响铃超时(秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="none_rb_ans_exp" id="none_rb_ans_exp" value="$(NONE_RB_ANS_EXP)" class="edit">
+             </td>
+        </tr>
+	<%endif>
+	<tr>
+	 <td colspan="2">
+
+	 <div id="line_fw_conf" class="visable">
+	  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+		<tr>
+		 <td class="text"><input type=radio name="line_fw_conf_tab" value="line1_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 0)" checked>线路1&nbsp;</td>
+		  <%if $(TELPORT -ge 2)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line2_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 1)">线路2&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 3)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line3_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 2)">线路3&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 4)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line4_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 3)">线路4&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 5)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line5_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 4)">线路5&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 6)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line6_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 5)">线路6&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 7)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line7_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 6)">线路7&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 8)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line8_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 7)">线路8&nbsp;</td>
+		  <%endif>
+		</tr>
+		<tr>
+		  <%if $(TELPORT -ge 9)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line9_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 8)">线路9&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 10)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line10_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 9)">线路10&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 11)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line11_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 10)">线路11&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 12)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line12_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 11)">线路12&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 13)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line13_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 12)">线路13&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 14)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line14_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 13)">线路14&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 15)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line15_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 14)">线路15&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 16)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line16_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 15)">线路16&nbsp;</td>
+		</tr>
+		<tr>
+		  <%endif>
+		  <%if $(TELPORT -ge 17)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line17_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 16)">线路17&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 18)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line18_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 17)">线路18&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 19)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line19_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 18)">线路19&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 20)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line20_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 19)">线路20&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 21)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line21_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 20)">线路21&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 22)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line22_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 21)">线路22&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 23)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line23_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 22)">线路23&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 24)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line24_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 23)">线路24&nbsp;</td>
+		  <%endif>
+		</tr>
+		<tr>
+		  <%if $(TELPORT -ge 25)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line25_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 24)">线路25&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 26)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line26_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 25)">线路26&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 27)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line27_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 26)">线路27&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 28)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line28_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 27)">线路28&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 29)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line29_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 28)">线路29&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 30)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line30_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 29)">线路30&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 31)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line31_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 30)">线路31&nbsp;</td>
+		  <%endif>
+		  <%if $(TELPORT -ge 32)>
+		<td class="text"><input type=radio name="line_fw_conf_tab" value="line32_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 31)">线路32&nbsp;</td>
+		  <%endif>
+		</tr>
+	  </table>
+	  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+		<tr>
+		 <td>
+
+
+<%if $(TELPORT -ge 1)>
+                  <div id="line_fw_conf_tab_0_div" class="invisible">
+
+                 <div id="line1_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line1_fw_to_pstn" value="on" id="line1_fw_to_pstn_enable" onclick="toggle('line1_fw_to_pstn_div', 1)" $(L1_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line1_fw_to_pstn" value="off" id="line1_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line1_fw_to_pstn_div', 0)" $(L1_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line1_fw_to_pstn_div" class="$(L1_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line1_fw_num_to_pstn" id="line1_fw_num_to_pstn" value="$(L1_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line1_p_dial_plan" id="line1_p_dial_plan" value="$(L1_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line1_p_dial_plan_rst" value="on" id="line1_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line1_p_dial_plan_rst_div', 1)" $(LINE1_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line1_p_dial_plan_rst" value="off" id="line1_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line1_p_dial_plan_rst_div', 0)" $(LINE1_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line1_outx_s" id="line1_outx_s" value="$(LINE1_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line1_out_interval" id="line1_out_interval" value="$(LINE1_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line1_out_interval2" id="line1_out_interval2" value="$(LINE1_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line1_o_sleep_mode" id="line1_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE1_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE1_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                                                <tr>   
+ <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1"></td>
+ <td width="160" class="title1">
+        <input type="button" value="*自动配置其他线路" class="button" onclick="auto_cfg()">
+ </td>
+</tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 2)>
+                  <div id="line_fw_conf_tab_1_div" class="invisible">
+
+                 <div id="line2_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line2_fw_to_pstn" value="on" id="line2_fw_to_pstn_enable" onclick="toggle('line2_fw_to_pstn_div', 1)" $(L2_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line2_fw_to_pstn" value="off" id="line2_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line2_fw_to_pstn_div', 0)" $(L2_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line2_fw_to_pstn_div" class="$(L2_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line2_fw_num_to_pstn" id="line2_fw_num_to_pstn" value="$(L2_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line2_p_dial_plan" id="line2_p_dial_plan" value="$(L2_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line2_p_dial_plan_rst" value="on" id="line2_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line2_p_dial_plan_rst_div', 1)" $(LINE2_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line2_p_dial_plan_rst" value="off" id="line2_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line2_p_dial_plan_rst_div', 0)" $(LINE2_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line2_outx_s" id="line2_outx_s" value="$(LINE2_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line2_out_interval" id="line2_out_interval" value="$(LINE2_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line2_out_interval2" id="line2_out_interval2" value="$(LINE2_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line2_o_sleep_mode" id="line2_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE2_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE2_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 3)>
+                  <div id="line_fw_conf_tab_2_div" class="invisible">
+
+                 <div id="line3_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line3_fw_to_pstn" value="on" id="line3_fw_to_pstn_enable" onclick="toggle('line3_fw_to_pstn_div', 1)" $(L3_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line3_fw_to_pstn" value="off" id="line3_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line3_fw_to_pstn_div', 0)" $(L3_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line3_fw_to_pstn_div" class="$(L3_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line3_fw_num_to_pstn" id="line3_fw_num_to_pstn" value="$(L3_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line3_p_dial_plan" id="line3_p_dial_plan" value="$(L3_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line3_p_dial_plan_rst" value="on" id="line3_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line3_p_dial_plan_rst_div', 1)" $(LINE3_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line3_p_dial_plan_rst" value="off" id="line3_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line3_p_dial_plan_rst_div', 0)" $(LINE3_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line3_outx_s" id="line3_outx_s" value="$(LINE3_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line3_out_interval" id="line3_out_interval" value="$(LINE3_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line3_out_interval2" id="line3_out_interval2" value="$(LINE3_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line3_o_sleep_mode" id="line3_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE3_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE3_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 4)>
+                  <div id="line_fw_conf_tab_3_div" class="invisible">
+
+                 <div id="line4_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line4_fw_to_pstn" value="on" id="line4_fw_to_pstn_enable" onclick="toggle('line4_fw_to_pstn_div', 1)" $(L4_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line4_fw_to_pstn" value="off" id="line4_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line4_fw_to_pstn_div', 0)" $(L4_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line4_fw_to_pstn_div" class="$(L4_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line4_fw_num_to_pstn" id="line4_fw_num_to_pstn" value="$(L4_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line4_p_dial_plan" id="line4_p_dial_plan" value="$(L4_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line4_p_dial_plan_rst" value="on" id="line4_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line4_p_dial_plan_rst_div', 1)" $(LINE4_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line4_p_dial_plan_rst" value="off" id="line4_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line4_p_dial_plan_rst_div', 0)" $(LINE4_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line4_outx_s" id="line4_outx_s" value="$(LINE4_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line4_out_interval" id="line4_out_interval" value="$(LINE4_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line4_out_interval2" id="line4_out_interval2" value="$(LINE4_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line4_o_sleep_mode" id="line4_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE4_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE4_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 5)>
+                  <div id="line_fw_conf_tab_4_div" class="invisible">
+
+                 <div id="line5_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line5_fw_to_pstn" value="on" id="line5_fw_to_pstn_enable" onclick="toggle('line5_fw_to_pstn_div', 1)" $(L5_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line5_fw_to_pstn" value="off" id="line5_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line5_fw_to_pstn_div', 0)" $(L5_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line5_fw_to_pstn_div" class="$(L5_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line5_fw_num_to_pstn" id="line5_fw_num_to_pstn" value="$(L5_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line5_p_dial_plan" id="line5_p_dial_plan" value="$(L5_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line5_p_dial_plan_rst" value="on" id="line5_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line5_p_dial_plan_rst_div', 1)" $(LINE5_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line5_p_dial_plan_rst" value="off" id="line5_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line5_p_dial_plan_rst_div', 0)" $(LINE5_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line5_outx_s" id="line5_outx_s" value="$(LINE5_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line5_out_interval" id="line5_out_interval" value="$(LINE5_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line5_out_interval2" id="line5_out_interval2" value="$(LINE5_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line5_o_sleep_mode" id="line5_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE5_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE5_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 6)>
+                  <div id="line_fw_conf_tab_5_div" class="invisible">
+
+                 <div id="line6_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line6_fw_to_pstn" value="on" id="line6_fw_to_pstn_enable" onclick="toggle('line6_fw_to_pstn_div', 1)" $(L6_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line6_fw_to_pstn" value="off" id="line6_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line6_fw_to_pstn_div', 0)" $(L6_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line6_fw_to_pstn_div" class="$(L6_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line6_fw_num_to_pstn" id="line6_fw_num_to_pstn" value="$(L6_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line6_p_dial_plan" id="line6_p_dial_plan" value="$(L6_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line6_p_dial_plan_rst" value="on" id="line6_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line6_p_dial_plan_rst_div', 1)" $(LINE6_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line6_p_dial_plan_rst" value="off" id="line6_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line6_p_dial_plan_rst_div', 0)" $(LINE6_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line6_outx_s" id="line6_outx_s" value="$(LINE6_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line6_out_interval" id="line6_out_interval" value="$(LINE6_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line6_out_interval2" id="line6_out_interval2" value="$(LINE6_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line6_o_sleep_mode" id="line6_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE6_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE6_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 7)>
+                  <div id="line_fw_conf_tab_6_div" class="invisible">
+
+                 <div id="line7_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line7_fw_to_pstn" value="on" id="line7_fw_to_pstn_enable" onclick="toggle('line7_fw_to_pstn_div', 1)" $(L7_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line7_fw_to_pstn" value="off" id="line7_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line7_fw_to_pstn_div', 0)" $(L7_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line7_fw_to_pstn_div" class="$(L7_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line7_fw_num_to_pstn" id="line7_fw_num_to_pstn" value="$(L7_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line7_p_dial_plan" id="line7_p_dial_plan" value="$(L7_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line7_p_dial_plan_rst" value="on" id="line7_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line7_p_dial_plan_rst_div', 1)" $(LINE7_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line7_p_dial_plan_rst" value="off" id="line7_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line7_p_dial_plan_rst_div', 0)" $(LINE7_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line7_outx_s" id="line7_outx_s" value="$(LINE7_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line7_out_interval" id="line7_out_interval" value="$(LINE7_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line7_out_interval2" id="line7_out_interval2" value="$(LINE7_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line7_o_sleep_mode" id="line7_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE7_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE7_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 8)>
+                  <div id="line_fw_conf_tab_7_div" class="invisible">
+
+                 <div id="line8_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line8_fw_to_pstn" value="on" id="line8_fw_to_pstn_enable" onclick="toggle('line8_fw_to_pstn_div', 1)" $(L8_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line8_fw_to_pstn" value="off" id="line8_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line8_fw_to_pstn_div', 0)" $(L8_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line8_fw_to_pstn_div" class="$(L8_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line8_fw_num_to_pstn" id="line8_fw_num_to_pstn" value="$(L8_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line8_p_dial_plan" id="line8_p_dial_plan" value="$(L8_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line8_p_dial_plan_rst" value="on" id="line8_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line8_p_dial_plan_rst_div', 1)" $(LINE8_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line8_p_dial_plan_rst" value="off" id="line8_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line8_p_dial_plan_rst_div', 0)" $(LINE8_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line8_outx_s" id="line8_outx_s" value="$(LINE8_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line8_out_interval" id="line8_out_interval" value="$(LINE8_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line8_out_interval2" id="line8_out_interval2" value="$(LINE8_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line8_o_sleep_mode" id="line8_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE8_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE8_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 9)>
+                  <div id="line_fw_conf_tab_8_div" class="invisible">
+
+                 <div id="line9_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line9_fw_to_pstn" value="on" id="line9_fw_to_pstn_enable" onclick="toggle('line9_fw_to_pstn_div', 1)" $(L9_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line9_fw_to_pstn" value="off" id="line9_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line9_fw_to_pstn_div', 0)" $(L9_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line9_fw_to_pstn_div" class="$(L9_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line9_fw_num_to_pstn" id="line9_fw_num_to_pstn" value="$(L9_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line9_p_dial_plan" id="line9_p_dial_plan" value="$(L9_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line9_p_dial_plan_rst" value="on" id="line9_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line9_p_dial_plan_rst_div', 1)" $(LINE9_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line9_p_dial_plan_rst" value="off" id="line9_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line9_p_dial_plan_rst_div', 0)" $(LINE9_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line9_outx_s" id="line9_outx_s" value="$(LINE9_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line9_out_interval" id="line9_out_interval" value="$(LINE9_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line9_out_interval2" id="line9_out_interval2" value="$(LINE9_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line9_o_sleep_mode" id="line9_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE9_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE9_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 10)>
+                  <div id="line_fw_conf_tab_9_div" class="invisible">
+
+                 <div id="line10_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line10_fw_to_pstn" value="on" id="line10_fw_to_pstn_enable" onclick="toggle('line10_fw_to_pstn_div', 1)" $(L10_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line10_fw_to_pstn" value="off" id="line10_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line10_fw_to_pstn_div', 0)" $(L10_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line10_fw_to_pstn_div" class="$(L10_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line10_fw_num_to_pstn" id="line10_fw_num_to_pstn" value="$(L10_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line10_p_dial_plan" id="line10_p_dial_plan" value="$(L10_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line10_p_dial_plan_rst" value="on" id="line10_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line10_p_dial_plan_rst_div', 1)" $(LINE10_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line10_p_dial_plan_rst" value="off" id="line10_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line10_p_dial_plan_rst_div', 0)" $(LINE10_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line10_outx_s" id="line10_outx_s" value="$(LINE10_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line10_out_interval" id="line10_out_interval" value="$(LINE10_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line10_out_interval2" id="line10_out_interval2" value="$(LINE10_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line10_o_sleep_mode" id="line10_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE10_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE10_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 11)>
+                  <div id="line_fw_conf_tab_10_div" class="invisible">
+
+                 <div id="line11_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line11_fw_to_pstn" value="on" id="line11_fw_to_pstn_enable" onclick="toggle('line11_fw_to_pstn_div', 1)" $(L11_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line11_fw_to_pstn" value="off" id="line11_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line11_fw_to_pstn_div', 0)" $(L11_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line11_fw_to_pstn_div" class="$(L11_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line11_fw_num_to_pstn" id="line11_fw_num_to_pstn" value="$(L11_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line11_p_dial_plan" id="line11_p_dial_plan" value="$(L11_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line11_p_dial_plan_rst" value="on" id="line11_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line11_p_dial_plan_rst_div', 1)" $(LINE11_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line11_p_dial_plan_rst" value="off" id="line11_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line11_p_dial_plan_rst_div', 0)" $(LINE11_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line11_outx_s" id="line11_outx_s" value="$(LINE11_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line11_out_interval" id="line11_out_interval" value="$(LINE11_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line11_out_interval2" id="line11_out_interval2" value="$(LINE11_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line11_o_sleep_mode" id="line11_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE11_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE11_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 12)>
+                  <div id="line_fw_conf_tab_11_div" class="invisible">
+
+                 <div id="line12_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line12_fw_to_pstn" value="on" id="line12_fw_to_pstn_enable" onclick="toggle('line12_fw_to_pstn_div', 1)" $(L12_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line12_fw_to_pstn" value="off" id="line12_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line12_fw_to_pstn_div', 0)" $(L12_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line12_fw_to_pstn_div" class="$(L12_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line12_fw_num_to_pstn" id="line12_fw_num_to_pstn" value="$(L12_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line12_p_dial_plan" id="line12_p_dial_plan" value="$(L12_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line12_p_dial_plan_rst" value="on" id="line12_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line12_p_dial_plan_rst_div', 1)" $(LINE12_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line12_p_dial_plan_rst" value="off" id="line12_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line12_p_dial_plan_rst_div', 0)" $(LINE12_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line12_outx_s" id="line12_outx_s" value="$(LINE12_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line12_out_interval" id="line12_out_interval" value="$(LINE12_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line12_out_interval2" id="line12_out_interval2" value="$(LINE12_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line12_o_sleep_mode" id="line12_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE12_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE12_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 13)>
+                  <div id="line_fw_conf_tab_12_div" class="invisible">
+
+                 <div id="line13_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line13_fw_to_pstn" value="on" id="line13_fw_to_pstn_enable" onclick="toggle('line13_fw_to_pstn_div', 1)" $(L13_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line13_fw_to_pstn" value="off" id="line13_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line13_fw_to_pstn_div', 0)" $(L13_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line13_fw_to_pstn_div" class="$(L13_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line13_fw_num_to_pstn" id="line13_fw_num_to_pstn" value="$(L13_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line13_p_dial_plan" id="line13_p_dial_plan" value="$(L13_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line13_p_dial_plan_rst" value="on" id="line13_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line13_p_dial_plan_rst_div', 1)" $(LINE13_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line13_p_dial_plan_rst" value="off" id="line13_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line13_p_dial_plan_rst_div', 0)" $(LINE13_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line13_outx_s" id="line13_outx_s" value="$(LINE13_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line13_out_interval" id="line13_out_interval" value="$(LINE13_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line13_out_interval2" id="line13_out_interval2" value="$(LINE13_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line13_o_sleep_mode" id="line13_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE13_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE13_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 14)>
+                  <div id="line_fw_conf_tab_13_div" class="invisible">
+
+                 <div id="line14_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line14_fw_to_pstn" value="on" id="line14_fw_to_pstn_enable" onclick="toggle('line14_fw_to_pstn_div', 1)" $(L14_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line14_fw_to_pstn" value="off" id="line14_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line14_fw_to_pstn_div', 0)" $(L14_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line14_fw_to_pstn_div" class="$(L14_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line14_fw_num_to_pstn" id="line14_fw_num_to_pstn" value="$(L14_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line14_p_dial_plan" id="line14_p_dial_plan" value="$(L14_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line14_p_dial_plan_rst" value="on" id="line14_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line14_p_dial_plan_rst_div', 1)" $(LINE14_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line14_p_dial_plan_rst" value="off" id="line14_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line14_p_dial_plan_rst_div', 0)" $(LINE14_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line14_outx_s" id="line14_outx_s" value="$(LINE14_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line14_out_interval" id="line14_out_interval" value="$(LINE14_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line14_out_interval2" id="line14_out_interval2" value="$(LINE14_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line14_o_sleep_mode" id="line14_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE14_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE14_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 15)>
+                  <div id="line_fw_conf_tab_14_div" class="invisible">
+
+                 <div id="line15_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line15_fw_to_pstn" value="on" id="line15_fw_to_pstn_enable" onclick="toggle('line15_fw_to_pstn_div', 1)" $(L15_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line15_fw_to_pstn" value="off" id="line15_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line15_fw_to_pstn_div', 0)" $(L15_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line15_fw_to_pstn_div" class="$(L15_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line15_fw_num_to_pstn" id="line15_fw_num_to_pstn" value="$(L15_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line15_p_dial_plan" id="line15_p_dial_plan" value="$(L15_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line15_p_dial_plan_rst" value="on" id="line15_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line15_p_dial_plan_rst_div', 1)" $(LINE15_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line15_p_dial_plan_rst" value="off" id="line15_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line15_p_dial_plan_rst_div', 0)" $(LINE15_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line15_outx_s" id="line15_outx_s" value="$(LINE15_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line15_out_interval" id="line15_out_interval" value="$(LINE15_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line15_out_interval2" id="line15_out_interval2" value="$(LINE15_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line15_o_sleep_mode" id="line15_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE15_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE15_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 16)>
+                  <div id="line_fw_conf_tab_15_div" class="invisible">
+
+                 <div id="line16_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line16_fw_to_pstn" value="on" id="line16_fw_to_pstn_enable" onclick="toggle('line16_fw_to_pstn_div', 1)" $(L16_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line16_fw_to_pstn" value="off" id="line16_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line16_fw_to_pstn_div', 0)" $(L16_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line16_fw_to_pstn_div" class="$(L16_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line16_fw_num_to_pstn" id="line16_fw_num_to_pstn" value="$(L16_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line16_p_dial_plan" id="line16_p_dial_plan" value="$(L16_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line16_p_dial_plan_rst" value="on" id="line16_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line16_p_dial_plan_rst_div', 1)" $(LINE16_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line16_p_dial_plan_rst" value="off" id="line16_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line16_p_dial_plan_rst_div', 0)" $(LINE16_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line16_outx_s" id="line16_outx_s" value="$(LINE16_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line16_out_interval" id="line16_out_interval" value="$(LINE16_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line16_out_interval2" id="line16_out_interval2" value="$(LINE16_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line16_o_sleep_mode" id="line16_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE16_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE16_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 17)>
+                  <div id="line_fw_conf_tab_16_div" class="invisible">
+
+                 <div id="line17_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line17_fw_to_pstn" value="on" id="line17_fw_to_pstn_enable" onclick="toggle('line17_fw_to_pstn_div', 1)" $(L17_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line17_fw_to_pstn" value="off" id="line17_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line17_fw_to_pstn_div', 0)" $(L17_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line17_fw_to_pstn_div" class="$(L17_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line17_fw_num_to_pstn" id="line17_fw_num_to_pstn" value="$(L17_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line17_p_dial_plan" id="line17_p_dial_plan" value="$(L17_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line17_p_dial_plan_rst" value="on" id="line17_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line17_p_dial_plan_rst_div', 1)" $(LINE17_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line17_p_dial_plan_rst" value="off" id="line17_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line17_p_dial_plan_rst_div', 0)" $(LINE17_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line17_outx_s" id="line17_outx_s" value="$(LINE17_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line17_out_interval" id="line17_out_interval" value="$(LINE17_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line17_out_interval2" id="line17_out_interval2" value="$(LINE17_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line17_o_sleep_mode" id="line17_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE17_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE17_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 18)>
+                  <div id="line_fw_conf_tab_17_div" class="invisible">
+
+                 <div id="line18_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line18_fw_to_pstn" value="on" id="line18_fw_to_pstn_enable" onclick="toggle('line18_fw_to_pstn_div', 1)" $(L18_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line18_fw_to_pstn" value="off" id="line18_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line18_fw_to_pstn_div', 0)" $(L18_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line18_fw_to_pstn_div" class="$(L18_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line18_fw_num_to_pstn" id="line18_fw_num_to_pstn" value="$(L18_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line18_p_dial_plan" id="line18_p_dial_plan" value="$(L18_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line18_p_dial_plan_rst" value="on" id="line18_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line18_p_dial_plan_rst_div', 1)" $(LINE18_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line18_p_dial_plan_rst" value="off" id="line18_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line18_p_dial_plan_rst_div', 0)" $(LINE18_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line18_outx_s" id="line18_outx_s" value="$(LINE18_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line18_out_interval" id="line18_out_interval" value="$(LINE18_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line18_out_interval2" id="line18_out_interval2" value="$(LINE18_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line18_o_sleep_mode" id="line18_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE18_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE18_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 19)>
+                  <div id="line_fw_conf_tab_18_div" class="invisible">
+
+                 <div id="line19_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line19_fw_to_pstn" value="on" id="line19_fw_to_pstn_enable" onclick="toggle('line19_fw_to_pstn_div', 1)" $(L19_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line19_fw_to_pstn" value="off" id="line19_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line19_fw_to_pstn_div', 0)" $(L19_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line19_fw_to_pstn_div" class="$(L19_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line19_fw_num_to_pstn" id="line19_fw_num_to_pstn" value="$(L19_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line19_p_dial_plan" id="line19_p_dial_plan" value="$(L19_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line19_p_dial_plan_rst" value="on" id="line19_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line19_p_dial_plan_rst_div', 1)" $(LINE19_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line19_p_dial_plan_rst" value="off" id="line19_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line19_p_dial_plan_rst_div', 0)" $(LINE19_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line19_outx_s" id="line19_outx_s" value="$(LINE19_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line19_out_interval" id="line19_out_interval" value="$(LINE19_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line19_out_interval2" id="line19_out_interval2" value="$(LINE19_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line19_o_sleep_mode" id="line19_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE19_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE19_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 20)>
+                  <div id="line_fw_conf_tab_19_div" class="invisible">
+
+                 <div id="line20_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line20_fw_to_pstn" value="on" id="line20_fw_to_pstn_enable" onclick="toggle('line20_fw_to_pstn_div', 1)" $(L20_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line20_fw_to_pstn" value="off" id="line20_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line20_fw_to_pstn_div', 0)" $(L20_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line20_fw_to_pstn_div" class="$(L20_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line20_fw_num_to_pstn" id="line20_fw_num_to_pstn" value="$(L20_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line20_p_dial_plan" id="line20_p_dial_plan" value="$(L20_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line20_p_dial_plan_rst" value="on" id="line20_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line20_p_dial_plan_rst_div', 1)" $(LINE20_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line20_p_dial_plan_rst" value="off" id="line20_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line20_p_dial_plan_rst_div', 0)" $(LINE20_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line20_outx_s" id="line20_outx_s" value="$(LINE20_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line20_out_interval" id="line20_out_interval" value="$(LINE20_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line20_out_interval2" id="line20_out_interval2" value="$(LINE20_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line20_o_sleep_mode" id="line20_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE20_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE20_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 21)>
+                  <div id="line_fw_conf_tab_20_div" class="invisible">
+
+                 <div id="line21_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line21_fw_to_pstn" value="on" id="line21_fw_to_pstn_enable" onclick="toggle('line21_fw_to_pstn_div', 1)" $(L21_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line21_fw_to_pstn" value="off" id="line21_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line21_fw_to_pstn_div', 0)" $(L21_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line21_fw_to_pstn_div" class="$(L21_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line21_fw_num_to_pstn" id="line21_fw_num_to_pstn" value="$(L21_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line21_p_dial_plan" id="line21_p_dial_plan" value="$(L21_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line21_p_dial_plan_rst" value="on" id="line21_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line21_p_dial_plan_rst_div', 1)" $(LINE21_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line21_p_dial_plan_rst" value="off" id="line21_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line21_p_dial_plan_rst_div', 0)" $(LINE21_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line21_outx_s" id="line21_outx_s" value="$(LINE21_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line21_out_interval" id="line21_out_interval" value="$(LINE21_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line21_out_interval2" id="line21_out_interval2" value="$(LINE21_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line21_o_sleep_mode" id="line21_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE21_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE21_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 22)>
+                  <div id="line_fw_conf_tab_21_div" class="invisible">
+
+                 <div id="line22_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line22_fw_to_pstn" value="on" id="line22_fw_to_pstn_enable" onclick="toggle('line22_fw_to_pstn_div', 1)" $(L22_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line22_fw_to_pstn" value="off" id="line22_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line22_fw_to_pstn_div', 0)" $(L22_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line22_fw_to_pstn_div" class="$(L22_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line22_fw_num_to_pstn" id="line22_fw_num_to_pstn" value="$(L22_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line22_p_dial_plan" id="line22_p_dial_plan" value="$(L22_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line22_p_dial_plan_rst" value="on" id="line22_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line22_p_dial_plan_rst_div', 1)" $(LINE22_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line22_p_dial_plan_rst" value="off" id="line22_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line22_p_dial_plan_rst_div', 0)" $(LINE22_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line22_outx_s" id="line22_outx_s" value="$(LINE22_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line22_out_interval" id="line22_out_interval" value="$(LINE22_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line22_out_interval2" id="line22_out_interval2" value="$(LINE22_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line22_o_sleep_mode" id="line22_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE22_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE22_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 23)>
+                  <div id="line_fw_conf_tab_22_div" class="invisible">
+
+                 <div id="line23_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line23_fw_to_pstn" value="on" id="line23_fw_to_pstn_enable" onclick="toggle('line23_fw_to_pstn_div', 1)" $(L23_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line23_fw_to_pstn" value="off" id="line23_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line23_fw_to_pstn_div', 0)" $(L23_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line23_fw_to_pstn_div" class="$(L23_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line23_fw_num_to_pstn" id="line23_fw_num_to_pstn" value="$(L23_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line23_p_dial_plan" id="line23_p_dial_plan" value="$(L23_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line23_p_dial_plan_rst" value="on" id="line23_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line23_p_dial_plan_rst_div', 1)" $(LINE23_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line23_p_dial_plan_rst" value="off" id="line23_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line23_p_dial_plan_rst_div', 0)" $(LINE23_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line23_outx_s" id="line23_outx_s" value="$(LINE23_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line23_out_interval" id="line23_out_interval" value="$(LINE23_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line23_out_interval2" id="line23_out_interval2" value="$(LINE23_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line23_o_sleep_mode" id="line23_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE23_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE23_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 24)>
+                  <div id="line_fw_conf_tab_23_div" class="invisible">
+
+                 <div id="line24_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line24_fw_to_pstn" value="on" id="line24_fw_to_pstn_enable" onclick="toggle('line24_fw_to_pstn_div', 1)" $(L24_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line24_fw_to_pstn" value="off" id="line24_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line24_fw_to_pstn_div', 0)" $(L24_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line24_fw_to_pstn_div" class="$(L24_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line24_fw_num_to_pstn" id="line24_fw_num_to_pstn" value="$(L24_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line24_p_dial_plan" id="line24_p_dial_plan" value="$(L24_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line24_p_dial_plan_rst" value="on" id="line24_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line24_p_dial_plan_rst_div', 1)" $(LINE24_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line24_p_dial_plan_rst" value="off" id="line24_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line24_p_dial_plan_rst_div', 0)" $(LINE24_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line24_outx_s" id="line24_outx_s" value="$(LINE24_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line24_out_interval" id="line24_out_interval" value="$(LINE24_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line24_out_interval2" id="line24_out_interval2" value="$(LINE24_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line24_o_sleep_mode" id="line24_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE24_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE24_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 25)>
+                  <div id="line_fw_conf_tab_24_div" class="invisible">
+
+                 <div id="line25_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line25_fw_to_pstn" value="on" id="line25_fw_to_pstn_enable" onclick="toggle('line25_fw_to_pstn_div', 1)" $(L25_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line25_fw_to_pstn" value="off" id="line25_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line25_fw_to_pstn_div', 0)" $(L25_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line25_fw_to_pstn_div" class="$(L25_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line25_fw_num_to_pstn" id="line25_fw_num_to_pstn" value="$(L25_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line25_p_dial_plan" id="line25_p_dial_plan" value="$(L25_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line25_p_dial_plan_rst" value="on" id="line25_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line25_p_dial_plan_rst_div', 1)" $(LINE25_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line25_p_dial_plan_rst" value="off" id="line25_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line25_p_dial_plan_rst_div', 0)" $(LINE25_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line25_outx_s" id="line25_outx_s" value="$(LINE25_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line25_out_interval" id="line25_out_interval" value="$(LINE25_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line25_out_interval2" id="line25_out_interval2" value="$(LINE25_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line25_o_sleep_mode" id="line25_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE25_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE25_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 26)>
+                  <div id="line_fw_conf_tab_25_div" class="invisible">
+
+                 <div id="line26_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line26_fw_to_pstn" value="on" id="line26_fw_to_pstn_enable" onclick="toggle('line26_fw_to_pstn_div', 1)" $(L26_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line26_fw_to_pstn" value="off" id="line26_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line26_fw_to_pstn_div', 0)" $(L26_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line26_fw_to_pstn_div" class="$(L26_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line26_fw_num_to_pstn" id="line26_fw_num_to_pstn" value="$(L26_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line26_p_dial_plan" id="line26_p_dial_plan" value="$(L26_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line26_p_dial_plan_rst" value="on" id="line26_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line26_p_dial_plan_rst_div', 1)" $(LINE26_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line26_p_dial_plan_rst" value="off" id="line26_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line26_p_dial_plan_rst_div', 0)" $(LINE26_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line26_outx_s" id="line26_outx_s" value="$(LINE26_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line26_out_interval" id="line26_out_interval" value="$(LINE26_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line26_out_interval2" id="line26_out_interval2" value="$(LINE26_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line26_o_sleep_mode" id="line26_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE26_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE26_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 27)>
+                  <div id="line_fw_conf_tab_26_div" class="invisible">
+
+                 <div id="line27_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line27_fw_to_pstn" value="on" id="line27_fw_to_pstn_enable" onclick="toggle('line27_fw_to_pstn_div', 1)" $(L27_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line27_fw_to_pstn" value="off" id="line27_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line27_fw_to_pstn_div', 0)" $(L27_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line27_fw_to_pstn_div" class="$(L27_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line27_fw_num_to_pstn" id="line27_fw_num_to_pstn" value="$(L27_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line27_p_dial_plan" id="line27_p_dial_plan" value="$(L27_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line27_p_dial_plan_rst" value="on" id="line27_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line27_p_dial_plan_rst_div', 1)" $(LINE27_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line27_p_dial_plan_rst" value="off" id="line27_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line27_p_dial_plan_rst_div', 0)" $(LINE27_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line27_outx_s" id="line27_outx_s" value="$(LINE27_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line27_out_interval" id="line27_out_interval" value="$(LINE27_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line27_out_interval2" id="line27_out_interval2" value="$(LINE27_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line27_o_sleep_mode" id="line27_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE27_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE27_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 28)>
+                  <div id="line_fw_conf_tab_27_div" class="invisible">
+
+                 <div id="line28_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line28_fw_to_pstn" value="on" id="line28_fw_to_pstn_enable" onclick="toggle('line28_fw_to_pstn_div', 1)" $(L28_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line28_fw_to_pstn" value="off" id="line28_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line28_fw_to_pstn_div', 0)" $(L28_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line28_fw_to_pstn_div" class="$(L28_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line28_fw_num_to_pstn" id="line28_fw_num_to_pstn" value="$(L28_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line28_p_dial_plan" id="line28_p_dial_plan" value="$(L28_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line28_p_dial_plan_rst" value="on" id="line28_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line28_p_dial_plan_rst_div', 1)" $(LINE28_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line28_p_dial_plan_rst" value="off" id="line28_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line28_p_dial_plan_rst_div', 0)" $(LINE28_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line28_outx_s" id="line28_outx_s" value="$(LINE28_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line28_out_interval" id="line28_out_interval" value="$(LINE28_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line28_out_interval2" id="line28_out_interval2" value="$(LINE28_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line28_o_sleep_mode" id="line28_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE28_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE28_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 29)>
+                  <div id="line_fw_conf_tab_28_div" class="invisible">
+
+                 <div id="line29_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line29_fw_to_pstn" value="on" id="line29_fw_to_pstn_enable" onclick="toggle('line29_fw_to_pstn_div', 1)" $(L29_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line29_fw_to_pstn" value="off" id="line29_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line29_fw_to_pstn_div', 0)" $(L29_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line29_fw_to_pstn_div" class="$(L29_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line29_fw_num_to_pstn" id="line29_fw_num_to_pstn" value="$(L29_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line29_p_dial_plan" id="line29_p_dial_plan" value="$(L29_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line29_p_dial_plan_rst" value="on" id="line29_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line29_p_dial_plan_rst_div', 1)" $(LINE29_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line29_p_dial_plan_rst" value="off" id="line29_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line29_p_dial_plan_rst_div', 0)" $(LINE29_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line29_outx_s" id="line29_outx_s" value="$(LINE29_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line29_out_interval" id="line29_out_interval" value="$(LINE29_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line29_out_interval2" id="line29_out_interval2" value="$(LINE29_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line29_o_sleep_mode" id="line29_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE29_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE29_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 30)>
+                  <div id="line_fw_conf_tab_29_div" class="invisible">
+
+                 <div id="line30_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line30_fw_to_pstn" value="on" id="line30_fw_to_pstn_enable" onclick="toggle('line30_fw_to_pstn_div', 1)" $(L30_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line30_fw_to_pstn" value="off" id="line30_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line30_fw_to_pstn_div', 0)" $(L30_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line30_fw_to_pstn_div" class="$(L30_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line30_fw_num_to_pstn" id="line30_fw_num_to_pstn" value="$(L30_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line30_p_dial_plan" id="line30_p_dial_plan" value="$(L30_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line30_p_dial_plan_rst" value="on" id="line30_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line30_p_dial_plan_rst_div', 1)" $(LINE30_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line30_p_dial_plan_rst" value="off" id="line30_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line30_p_dial_plan_rst_div', 0)" $(LINE30_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line30_outx_s" id="line30_outx_s" value="$(LINE30_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line30_out_interval" id="line30_out_interval" value="$(LINE30_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line30_out_interval2" id="line30_out_interval2" value="$(LINE30_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line30_o_sleep_mode" id="line30_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE30_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE30_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 31)>
+                  <div id="line_fw_conf_tab_30_div" class="invisible">
+
+                 <div id="line31_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line31_fw_to_pstn" value="on" id="line31_fw_to_pstn_enable" onclick="toggle('line31_fw_to_pstn_div', 1)" $(L31_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line31_fw_to_pstn" value="off" id="line31_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line31_fw_to_pstn_div', 0)" $(L31_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line31_fw_to_pstn_div" class="$(L31_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line31_fw_num_to_pstn" id="line31_fw_num_to_pstn" value="$(L31_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line31_p_dial_plan" id="line31_p_dial_plan" value="$(L31_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line31_p_dial_plan_rst" value="on" id="line31_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line31_p_dial_plan_rst_div', 1)" $(LINE31_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line31_p_dial_plan_rst" value="off" id="line31_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line31_p_dial_plan_rst_div', 0)" $(LINE31_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line31_outx_s" id="line31_outx_s" value="$(LINE31_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line31_out_interval" id="line31_out_interval" value="$(LINE31_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line31_out_interval2" id="line31_out_interval2" value="$(LINE31_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line31_o_sleep_mode" id="line31_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE31_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE31_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 32)>
+                  <div id="line_fw_conf_tab_31_div" class="invisible">
+
+                 <div id="line32_fw_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>呼叫PSTN</span>                     </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="line32_fw_to_pstn" value="on" id="line32_fw_to_pstn_enable" onclick="toggle('line32_fw_to_pstn_div', 1)" $(L32_DISABLE_OUT!='1'?'checked':'')><span>启用</span>
+                          <input type="radio" name="line32_fw_to_pstn" value="off" id="line32_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line32_fw_to_pstn_div', 0)" $(L32_DISABLE_OUT='1'?'checked':'')><span>禁用</span>                     </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line32_fw_to_pstn_div" class="$(L32_DISABLE_OUT='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line32_fw_num_to_pstn" id="line32_fw_num_to_pstn" value="$(L32_FW_NUM_TO_PSTN)" class="edit">
+                                 </td>
+                                </tr>
+
+                                <tr>
+                                 <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="line32_p_dial_plan" id="line32_p_dial_plan" value="$(L32_P_DIGIT_MAP)" class="edit">
+                                 </td>
+                                </tr>
+
+                           <tr>
+                                <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                                                <span>&nbsp;&nbsp;&nbsp;严格的拨号规则</span>             </td>
+                                <td width="160" class="text">
+                                                <input type="radio" name="line32_p_dial_plan_rst" value="on" id="line32_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line32_p_dial_plan_rst_div', 1)" $(LINE32_P_DPRST='1'?'checked':'')><span>启用</span>
+          <input type="radio" name="line32_p_dial_plan_rst" value="off" id="line32_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line32_p_dial_plan_rst_div', 0)" $(LINE32_P_DPRST!='1'?'checked':'')><span>禁用</span>             </td>
+                                </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;每隔
+<input type="text" name="line32_outx_s" id="line32_outx_s" value="$(LINE32_OUTX_S)" class="edit1" style="width:30;">次通话休息
+<input type="text" name="line32_out_interval" id="line32_out_interval" value="$(LINE32_OUT_INTERVAL)" class="edit1"  style="width:30;">-<input type="text" name="line32_out_interval2" id="line32_out_interval2" value="$(LINE32_OUT_INTERVAL2)" class="edit1" style="width:30;">
+秒，通话类型:
+  <select name="line32_o_sleep_mode" id="line32_o_sleep_mode_select" class="select" style="width:110;">
+     <option value="0" $(LINE32_O_SLEEP_MODE!='1'?'selected':'')>接通的通话</option>
+     <option value="1" $(LINE32_O_SLEEP_MODE='1'?'selected':'')>任何通话</option>
+  </select>
+</td> </tr>
+
+                          
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+					 
+   </td>
+                </tr>
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+
+
+          </table>
+             </td>
+	</tr>
+</table>
+ </div>
+         </td>
+        </tr>
+
+      </table>
+<script lang="javascript" src="/script/addconfig.js"></script>
+<script lang="javascript">
+function auto_cfg()
+{
+var i;
+if(!confirm("自动配置其他线路:\n所有参数与第一路相同。")) return;
+auto_config("line", "_fw_to_pstn", $(TELPORT), 0, 1, 1);
+auto_config("line", "_fw_num_to_pstn", $(TELPORT), 0);
+auto_config("line", "_p_dial_plan", $(TELPORT), 0);
+auto_config("line", "_p_dial_plan_rst", $(TELPORT), 0, 1);
+auto_config("line", "_fw2pstn_auth_mode", $(TELPORT), 0, 2, 1);
+auto_config("line", "_fw_to_pstn_passwd", $(TELPORT), 0);
+auto_config("l", "_fw_to_pstn_passwd", $(TELPORT), 0);
+auto_config("line", "_out_interval", $(TELPORT), 0);
+auto_config("line", "_out_interval2", $(TELPORT), 0);
+auto_config("line", "_outx_s", $(TELPORT), 0);
+auto_config("line", "_o_sleep_mode", $(TELPORT), 0, 2);
+for(i=1;i<=15;i++) auto_config("l", "_voip_trust_num"+i, $(TELPORT), 0);
+}
+var line_obj = document.getElementsByName("line_fw_conf_tab");
+<%if $(line!='')>
+line_obj[$(line)-1].checked=true;
+toggle2('line_fw_conf_tab', $(TELPORT), $(line)-1);
+<%else>
+line_obj[0].checked=true;
+toggle2('line_fw_conf_tab', $(TELPORT), 0);
+<%endif>
+
+</script>

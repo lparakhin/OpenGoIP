@@ -1,0 +1,259 @@
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+<script lang="javascript" src="/script/progress_bar.js"></script>
+<script lang="javascript">
+
+function getElementText(elem)
+{
+	if(elem.childNodes.length > 0){
+		if(elem.childNodes.length > 1){
+			return elem.childNodes[1].nodeValue
+		}
+		else {
+			return elem.firstChild.nodeValue
+		}
+	}
+	return ""
+}
+
+var upgrade_stage
+var upgrade_percentage
+
+function update_error(msg)
+{
+	var stageobj=document.getElementById("upgrd_error");
+
+	if(stageobj){
+		stageobj.innerHTML = msg;
+	}
+}
+
+function update_stage(stage)
+{
+	var stageobj=document.getElementById("upgrd_stage");
+	if (stage=="NOTSTARTED"){
+		window.location.href="upgrade.html";
+		return
+	}
+
+	if(stage!=""){
+		if(upgrade_stage != stage){
+			if(stageobj){
+				   stageobj.innerHTML = "<font color='#FF0000'size='2'>切勿在升级过程中断电或者重启网关！</font><br><br>";
+                                    if(stage == "DOWNLOADING"){
+					stageobj.innerHTML += "&#x6B63;&#x5728;&#x4E0B;&#x8F7D;..."; 
+                                    }
+                                    
+                                     else if(stage == "WRITING")  {     
+                                               stageobj.innerHTML += "&#x6B63;&#x5728;&#x5199;&#x5165;&#x56FA;&#x4EF6;...";
+                                        }
+                                     else if(stage == "STARTING") {
+                                              stageobj.innerHTML += "&#x51C6;&#x5907;&#x4E2D;..."
+                                        }
+									 else if(stage == "VERIFYING") {
+										 stageobj.innerHTML = "&#x6838;&#x5B9E;&#x4E2D;..."
+                                        }
+
+                                     else {
+                                              stageobj.innerHTML += stage+"..."
+                                   } 
+                                         
+			}
+			upgrade_stage = stage
+		}
+	}
+}
+
+function update_percentage(percent)
+{
+	var upgrd_percent=document.getElementById("upgrd_percent");
+	
+	if(upgrade_percentage != percent){
+		upgrade_percentage = percent;
+		if(upgrd_percent){
+			if(percent==""){
+				upgrd_percent.style.display="none"
+			}
+			else {
+				var upgrd_percent_txt;
+				upgrd_percent.style.display="block";
+				progressBarSetCount('upgrd_percent_bar', percent);
+				upgrd_percent_txt = document.getElementById("upgrd_percent_txt");
+				upgrd_percent_txt.innerHTML=percent + '%';
+			}
+		}
+	}
+}
+
+var connectTimeoutTimerId
+
+function set_firmware_version(ver)
+{
+	var verobj;
+
+	verobj = document.getElementById("firmware_version");
+	verobj.innerHTML=ver;
+}
+
+function waitReboot()
+{
+	var myajax=ajaxpack.ajaxobj
+
+		if (myajax.readyState == 4){
+			if(myajax.status==200){ //if request of file completed
+				var stagetags
+				var stage
+
+				stagetags=myajax.responseXML.getElementsByTagName("stage");
+				if(stagetags.length){
+					stage = getElementText(stagetags[0])
+					if(stage == "NOTSTARTED" ){
+						var versiontag;
+						clearTimeout(connectTimeoutTimerId);
+						toggle2("upgrd_state", 4, 2);
+						versiontags=myajax.responseXML.getElementsByTagName("version");
+						if(versiontags.length){
+							version = getElementText(versiontags[0]);
+							set_firmware_version(version)
+						}
+						return
+					}
+				}
+			}
+		}
+}
+
+function tryConnect()
+{
+	ajaxpack.getAjaxRequest("upgrade_status.xml", "", waitReboot, "text/xml");
+	connectTimeoutTimerId = setTimeout("tryConnect()", 15000)
+}
+
+function processGetPost(){
+	var myajax=ajaxpack.ajaxobj;
+		if (myajax.readyState == 4){ //if request of file completed
+			clearTimeout(connectTimeoutTimerId);
+			if (myajax.status==200){ 
+				var errors
+				var error
+				var stagetags
+				var stage
+				var percentagetags
+				var percentage
+
+				errors=myajax.responseXML.getElementsByTagName("error");
+				if(errors.length){
+					error = getElementText(errors[0])
+				}
+				stagetags=myajax.responseXML.getElementsByTagName("stage");
+				if(stagetags.length){
+					stage = getElementText(stagetags[0])
+				}
+				percentagetags=myajax.responseXML.getElementsByTagName("percentage");
+				if(percentagetags){
+					percentage = getElementText(percentagetags[0])
+				}
+
+				if(error != ""){
+					toggle2("upgrd_state", 4, 3);
+					update_error(error)
+				}
+				else if(stage != "DONE"){
+					update_stage(stage)
+					update_percentage(percentage)
+				}
+				else {
+					toggle2("upgrd_state", 4, 1);
+					connectTimeoutTimerId=setTimeout("tryConnect()", 25000);
+					return
+				}
+			}
+
+			setTimeout('getUpgrdInfo()', 400)
+		}
+}
+
+function getUpgrdInfo()
+{
+	connectTimeoutTimerId=setTimeout('ajaxpack.getAjaxRequest("upgrade_status.xml", "", processGetPost, "text/xml")', 15000)
+	ajaxpack.getAjaxRequest("upgrade_status.xml", "", processGetPost, "text/xml")
+}
+
+getUpgrdInfo()
+
+</script>
+
+<%if $(from='reboot') >
+<div id="upgrd_reboot_div" style="padding:30px">
+        <table cellSpacing="0" cellPadding="0" width="100%" border="0">
+                <tr>
+                        <td height="30" width="120" class="title1">设备正在升级中，稍后重启。</td>
+                        <td class="text"> </td>
+                </tr>
+        </table>
+</div>
+<%endif>
+
+<div id="upgrd_state_0_div" style="padding:30px">
+	<table cellspacing="0" cellpadding="0" border="0">
+		<tr>
+			<td class="title1"><span id="upgrd_stage"><img src="/images/progress.gif" border="0">准备中......</span></td>
+		</tr>
+		<tr>
+			<td class="text">
+				<div id="upgrd_percent" class="invisible">
+					<table cellspacing="5" cellpadding="0" border="0">
+						<tr>
+							<td> <!-- progress bar -->
+							<script language="javascript">
+							createProgressBar('upgrd_percent_bar', '202', '18', 'navy', 'white', '1', 'black');
+							</script>
+							</td>
+							<td class="title1">
+								<span id="upgrd_percent_txt">0%</span>
+							</td>
+						</tr>
+					</table>
+				</div>
+			</td>
+		</tr>
+	</table>
+</div>
+<div id="upgrd_state_1_div" class="invisible" style="padding:30px">
+	<img src="/images/progress.gif" border="0"><span class="title1">正在重启, 请稍候......</span>
+</div>
+<div id="upgrd_state_3_div" class="invisible" style="padding:30px">
+	<table cellSpacing="0" cellPadding="0" width="100%" border="0">
+		<tr>
+			<td height="30" width="120" class="title1">升级失败: </td>
+			<td class="text"> <span id="upgrd_error"> </span></td>
+		</tr>
+		<tr>
+			<td height="30">
+				<form action="reboot.html" method="post">
+					<input type="submit" value="重启" class="button">
+				</form>
+			</td>
+			<td> </td>
+		</tr>
+	</table>
+</div>
+<div id="upgrd_state_2_div"class="invisible" style="padding:30px">
+	<table cellSpacing="0" cellPadding="0" width="100%" border="0">
+		<tr>
+			<td colspan="2" height="30" class="title1">升级成功!</td>
+		</tr>
+		<tr>
+			<td height="30" width="120" class="title1">版本号: </td>
+			<td class="text"> <span id="firmware_version"> </span></td>
+		</tr>
+		<tr>
+			<td height="30">
+				<form action="/" method="get">
+					<input type="submit" value="继续" class="button">
+				</form>
+			</td>
+			<td> </td>
+		</tr>
+	</table>
+</div>
+

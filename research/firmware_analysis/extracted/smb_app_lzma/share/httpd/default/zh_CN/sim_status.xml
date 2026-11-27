@@ -1,0 +1,1718 @@
+<%output disable>
+<%include include/auth.csp>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0" encoding="gb2312"?>
+<status>
+<check1>$(S1_P)</check1>
+<check2>$(S2_P)</check2>
+<check3>$(S3_P)</check3>
+<check4>$(S4_P)</check4>
+<check5>$(S5_P)</check5>
+<check6>$(S6_P)</check6>
+<check7>$(S7_P)</check7>
+<check8>$(S8_P)</check8>
+<check9>$(S9_P)</check9>
+<check10>$(S10_P)</check10>
+<check11>$(S11_P)</check11>
+<check12>$(S12_P)</check12>
+<check13>$(S13_P)</check13>
+<check14>$(S14_P)</check14>
+<check15>$(S15_P)</check15>
+<check16>$(S16_P)</check16>
+<check17>$(S17_P)</check17>
+<check18>$(S18_P)</check18>
+<check19>$(S19_P)</check19>
+<check20>$(S20_P)</check20>
+<check21>$(S21_P)</check21>
+<check22>$(S22_P)</check22>
+<check23>$(S23_P)</check23>
+<check24>$(S24_P)</check24>
+<check25>$(S25_P)</check25>
+<check26>$(S26_P)</check26>
+<check27>$(S27_P)</check27>
+<check28>$(S28_P)</check28>
+<check29>$(S29_P)</check29>
+<check30>$(S30_P)</check30>
+<check31>$(S31_P)</check31>
+<check32>$(S32_P)</check32>
+
+
+<%if $(S1_GSM_R='0')>
+<l1_b>&lt;font color="#FF0000">$(S1_B)&lt;/font></l1_b>
+<%else>
+<l1_b>$(S1_B)</l1_b>
+<%endif>
+
+<%if $(S1_STATUS='DISABLE')>
+<l1_ol>&lt;font color="#FFAF60">SIM 1&lt;/font></l1_ol>
+<%elif $(S1_OL='1')>
+<l1_ol>SIM 1</l1_ol>
+<%else>
+<l1_ol>&lt;font color="#999999">SIM 1&lt;/font></l1_ol>
+<%endif>
+
+<%if $(S2_GSM_R='0')>
+<l2_b>&lt;font color="#FF0000">$(S2_B)&lt;/font></l2_b>
+<%else>
+<l2_b>$(S2_B)</l2_b>
+<%endif>
+
+<%if $(S2_STATUS='DISABLE')>
+<l2_ol>&lt;font color="#FFAF60">SIM 2&lt;/font></l2_ol>
+<%elif $(S2_OL='1')>
+<l2_ol>SIM 2</l2_ol>
+<%else>
+<l2_ol>&lt;font color="#999999">SIM 2&lt;/font></l2_ol>
+<%endif>
+
+<%if $(S3_GSM_R='0')>
+<l3_b>&lt;font color="#FF0000">$(S3_B)&lt;/font></l3_b>
+<%else>
+<l3_b>$(S3_B)</l3_b>
+<%endif>
+
+<%if $(S3_STATUS='DISABLE')>
+<l3_ol>&lt;font color="#FFAF60">SIM 3&lt;/font></l3_ol>
+<%elif $(S3_OL='1')>
+<l3_ol>SIM 3</l3_ol>
+<%else>
+<l3_ol>&lt;font color="#999999">SIM 3&lt;/font></l3_ol>
+<%endif>
+
+<%if $(S4_GSM_R='0')>
+<l4_b>&lt;font color="#FF0000">$(S4_B)&lt;/font></l4_b>
+<%else>
+<l4_b>$(S4_B)</l4_b>
+<%endif>
+
+<%if $(S4_STATUS='DISABLE')>
+<l4_ol>&lt;font color="#FFAF60">SIM 4&lt;/font></l4_ol>
+<%elif $(S4_OL='1')>
+<l4_ol>SIM 4</l4_ol>
+<%else>
+<l4_ol>&lt;font color="#999999">SIM 4&lt;/font></l4_ol>
+<%endif>
+
+<%if $(S5_GSM_R='0')>
+<l5_b>&lt;font color="#FF0000">$(S5_B)&lt;/font></l5_b>
+<%else>
+<l5_b>$(S5_B)</l5_b>
+<%endif>
+
+<%if $(S5_STATUS='DISABLE')>
+<l5_ol>&lt;font color="#FFAF60">SIM 5&lt;/font></l5_ol>
+<%elif $(S5_OL='1')>
+<l5_ol>SIM 5</l5_ol>
+<%else>
+<l5_ol>&lt;font color="#999999">SIM 5&lt;/font></l5_ol>
+<%endif>
+
+<%if $(S6_GSM_R='0')>
+<l6_b>&lt;font color="#FF0000">$(S6_B)&lt;/font></l6_b>
+<%else>
+<l6_b>$(S6_B)</l6_b>
+<%endif>
+
+<%if $(S6_STATUS='DISABLE')>
+<l6_ol>&lt;font color="#FFAF60">SIM 6&lt;/font></l6_ol>
+<%elif $(S6_OL='1')>
+<l6_ol>SIM 6</l6_ol>
+<%else>
+<l6_ol>&lt;font color="#999999">SIM 6&lt;/font></l6_ol>
+<%endif>
+
+<%if $(S7_GSM_R='0')>
+<l7_b>&lt;font color="#FF0000">$(S7_B)&lt;/font></l7_b>
+<%else>
+<l7_b>$(S7_B)</l7_b>
+<%endif>
+
+<%if $(S7_STATUS='DISABLE')>
+<l7_ol>&lt;font color="#FFAF60">SIM 7&lt;/font></l7_ol>
+<%elif $(S7_OL='1')>
+<l7_ol>SIM 7</l7_ol>
+<%else>
+<l7_ol>&lt;font color="#999999">SIM 7&lt;/font></l7_ol>
+<%endif>
+
+<%if $(S8_GSM_R='0')>
+<l8_b>&lt;font color="#FF0000">$(S8_B)&lt;/font></l8_b>
+<%else>
+<l8_b>$(S8_B)</l8_b>
+<%endif>
+
+<%if $(S8_STATUS='DISABLE')>
+<l8_ol>&lt;font color="#FFAF60">SIM 8&lt;/font></l8_ol>
+<%elif $(S8_OL='1')>
+<l8_ol>SIM 8</l8_ol>
+<%else>
+<l8_ol>&lt;font color="#999999">SIM 8&lt;/font></l8_ol>
+<%endif>
+
+<%if $(S9_GSM_R='0')>
+<l9_b>&lt;font color="#FF0000">$(S9_B)&lt;/font></l9_b>
+<%else>
+<l9_b>$(S9_B)</l9_b>
+<%endif>
+
+<%if $(S9_STATUS='DISABLE')>
+<l9_ol>&lt;font color="#FFAF60">SIM 9&lt;/font></l9_ol>
+<%elif $(S9_OL='1')>
+<l9_ol>SIM 9</l9_ol>
+<%else>
+<l9_ol>&lt;font color="#999999">SIM 9&lt;/font></l9_ol>
+<%endif>
+
+<%if $(S10_GSM_R='0')>
+<l10_b>&lt;font color="#FF0000">$(S10_B)&lt;/font></l10_b>
+<%else>
+<l10_b>$(S10_B)</l10_b>
+<%endif>
+
+<%if $(S10_STATUS='DISABLE')>
+<l10_ol>&lt;font color="#FFAF60">SIM 10&lt;/font></l10_ol>
+<%elif $(S10_OL='1')>
+<l10_ol>SIM 10</l10_ol>
+<%else>
+<l10_ol>&lt;font color="#999999">SIM 10&lt;/font></l10_ol>
+<%endif>
+
+<%if $(S11_GSM_R='0')>
+<l11_b>&lt;font color="#FF0000">$(S11_B)&lt;/font></l11_b>
+<%else>
+<l11_b>$(S11_B)</l11_b>
+<%endif>
+
+<%if $(S11_STATUS='DISABLE')>
+<l11_ol>&lt;font color="#FFAF60">SIM 11&lt;/font></l11_ol>
+<%elif $(S11_OL='1')>
+<l11_ol>SIM 11</l11_ol>
+<%else>
+<l11_ol>&lt;font color="#999999">SIM 11&lt;/font></l11_ol>
+<%endif>
+
+<%if $(S12_GSM_R='0')>
+<l12_b>&lt;font color="#FF0000">$(S12_B)&lt;/font></l12_b>
+<%else>
+<l12_b>$(S12_B)</l12_b>
+<%endif>
+
+<%if $(S12_STATUS='DISABLE')>
+<l12_ol>&lt;font color="#FFAF60">SIM 12&lt;/font></l12_ol>
+<%elif $(S12_OL='1')>
+<l12_ol>SIM 12</l12_ol>
+<%else>
+<l12_ol>&lt;font color="#999999">SIM 12&lt;/font></l12_ol>
+<%endif>
+
+<%if $(S13_GSM_R='0')>
+<l13_b>&lt;font color="#FF0000">$(S13_B)&lt;/font></l13_b>
+<%else>
+<l13_b>$(S13_B)</l13_b>
+<%endif>
+
+<%if $(S13_STATUS='DISABLE')>
+<l13_ol>&lt;font color="#FFAF60">SIM 13&lt;/font></l13_ol>
+<%elif $(S13_OL='1')>
+<l13_ol>SIM 13</l13_ol>
+<%else>
+<l13_ol>&lt;font color="#999999">SIM 13&lt;/font></l13_ol>
+<%endif>
+
+<%if $(S14_GSM_R='0')>
+<l14_b>&lt;font color="#FF0000">$(S14_B)&lt;/font></l14_b>
+<%else>
+<l14_b>$(S14_B)</l14_b>
+<%endif>
+
+<%if $(S14_STATUS='DISABLE')>
+<l14_ol>&lt;font color="#FFAF60">SIM 14&lt;/font></l14_ol>
+<%elif $(S14_OL='1')>
+<l14_ol>SIM 14</l14_ol>
+<%else>
+<l14_ol>&lt;font color="#999999">SIM 14&lt;/font></l14_ol>
+<%endif>
+
+<%if $(S15_GSM_R='0')>
+<l15_b>&lt;font color="#FF0000">$(S15_B)&lt;/font></l15_b>
+<%else>
+<l15_b>$(S15_B)</l15_b>
+<%endif>
+
+<%if $(S15_STATUS='DISABLE')>
+<l15_ol>&lt;font color="#FFAF60">SIM 15&lt;/font></l15_ol>
+<%elif $(S15_OL='1')>
+<l15_ol>SIM 15</l15_ol>
+<%else>
+<l15_ol>&lt;font color="#999999">SIM 15&lt;/font></l15_ol>
+<%endif>
+
+<%if $(S16_GSM_R='0')>
+<l16_b>&lt;font color="#FF0000">$(S16_B)&lt;/font></l16_b>
+<%else>
+<l16_b>$(S16_B)</l16_b>
+<%endif>
+
+<%if $(S16_STATUS='DISABLE')>
+<l16_ol>&lt;font color="#FFAF60">SIM 16&lt;/font></l16_ol>
+<%elif $(S16_OL='1')>
+<l16_ol>SIM 16</l16_ol>
+<%else>
+<l16_ol>&lt;font color="#999999">SIM 16&lt;/font></l16_ol>
+<%endif>
+
+<%if $(S17_GSM_R='0')>
+<l17_b>&lt;font color="#FF0000">$(S17_B)&lt;/font></l17_b>
+<%else>
+<l17_b>$(S17_B)</l17_b>
+<%endif>
+
+<%if $(S17_STATUS='DISABLE')>
+<l17_ol>&lt;font color="#FFAF60">SIM 17&lt;/font></l17_ol>
+<%elif $(S17_OL='1')>
+<l17_ol>SIM 17</l17_ol>
+<%else>
+<l17_ol>&lt;font color="#999999">SIM 17&lt;/font></l17_ol>
+<%endif>
+
+<%if $(S18_GSM_R='0')>
+<l18_b>&lt;font color="#FF0000">$(S18_B)&lt;/font></l18_b>
+<%else>
+<l18_b>$(S18_B)</l18_b>
+<%endif>
+
+<%if $(S18_STATUS='DISABLE')>
+<l18_ol>&lt;font color="#FFAF60">SIM 18&lt;/font></l18_ol>
+<%elif $(S18_OL='1')>
+<l18_ol>SIM 18</l18_ol>
+<%else>
+<l18_ol>&lt;font color="#999999">SIM 18&lt;/font></l18_ol>
+<%endif>
+
+<%if $(S19_GSM_R='0')>
+<l19_b>&lt;font color="#FF0000">$(S19_B)&lt;/font></l19_b>
+<%else>
+<l19_b>$(S19_B)</l19_b>
+<%endif>
+
+<%if $(S19_STATUS='DISABLE')>
+<l19_ol>&lt;font color="#FFAF60">SIM 19&lt;/font></l19_ol>
+<%elif $(S19_OL='1')>
+<l19_ol>SIM 19</l19_ol>
+<%else>
+<l19_ol>&lt;font color="#999999">SIM 19&lt;/font></l19_ol>
+<%endif>
+
+<%if $(S20_GSM_R='0')>
+<l20_b>&lt;font color="#FF0000">$(S20_B)&lt;/font></l20_b>
+<%else>
+<l20_b>$(S20_B)</l20_b>
+<%endif>
+
+<%if $(S20_STATUS='DISABLE')>
+<l20_ol>&lt;font color="#FFAF60">SIM 20&lt;/font></l20_ol>
+<%elif $(S20_OL='1')>
+<l20_ol>SIM 20</l20_ol>
+<%else>
+<l20_ol>&lt;font color="#999999">SIM 20&lt;/font></l20_ol>
+<%endif>
+
+<%if $(S21_GSM_R='0')>
+<l21_b>&lt;font color="#FF0000">$(S21_B)&lt;/font></l21_b>
+<%else>
+<l21_b>$(S21_B)</l21_b>
+<%endif>
+
+<%if $(S21_STATUS='DISABLE')>
+<l21_ol>&lt;font color="#FFAF60">SIM 21&lt;/font></l21_ol>
+<%elif $(S21_OL='1')>
+<l21_ol>SIM 21</l21_ol>
+<%else>
+<l21_ol>&lt;font color="#999999">SIM 21&lt;/font></l21_ol>
+<%endif>
+
+<%if $(S22_GSM_R='0')>
+<l22_b>&lt;font color="#FF0000">$(S22_B)&lt;/font></l22_b>
+<%else>
+<l22_b>$(S22_B)</l22_b>
+<%endif>
+
+<%if $(S22_STATUS='DISABLE')>
+<l22_ol>&lt;font color="#FFAF60">SIM 22&lt;/font></l22_ol>
+<%elif $(S22_OL='1')>
+<l22_ol>SIM 22</l22_ol>
+<%else>
+<l22_ol>&lt;font color="#999999">SIM 22&lt;/font></l22_ol>
+<%endif>
+
+<%if $(S23_GSM_R='0')>
+<l23_b>&lt;font color="#FF0000">$(S23_B)&lt;/font></l23_b>
+<%else>
+<l23_b>$(S23_B)</l23_b>
+<%endif>
+
+<%if $(S23_STATUS='DISABLE')>
+<l23_ol>&lt;font color="#FFAF60">SIM 23&lt;/font></l23_ol>
+<%elif $(S23_OL='1')>
+<l23_ol>SIM 23</l23_ol>
+<%else>
+<l23_ol>&lt;font color="#999999">SIM 23&lt;/font></l23_ol>
+<%endif>
+
+<%if $(S24_GSM_R='0')>
+<l24_b>&lt;font color="#FF0000">$(S24_B)&lt;/font></l24_b>
+<%else>
+<l24_b>$(S24_B)</l24_b>
+<%endif>
+
+<%if $(S24_STATUS='DISABLE')>
+<l24_ol>&lt;font color="#FFAF60">SIM 24&lt;/font></l24_ol>
+<%elif $(S24_OL='1')>
+<l24_ol>SIM 24</l24_ol>
+<%else>
+<l24_ol>&lt;font color="#999999">SIM 24&lt;/font></l24_ol>
+<%endif>
+
+<%if $(S25_GSM_R='0')>
+<l25_b>&lt;font color="#FF0000">$(S25_B)&lt;/font></l25_b>
+<%else>
+<l25_b>$(S25_B)</l25_b>
+<%endif>
+
+<%if $(S25_STATUS='DISABLE')>
+<l25_ol>&lt;font color="#FFAF60">SIM 25&lt;/font></l25_ol>
+<%elif $(S25_OL='1')>
+<l25_ol>SIM 25</l25_ol>
+<%else>
+<l25_ol>&lt;font color="#999999">SIM 25&lt;/font></l25_ol>
+<%endif>
+
+<%if $(S26_GSM_R='0')>
+<l26_b>&lt;font color="#FF0000">$(S26_B)&lt;/font></l26_b>
+<%else>
+<l26_b>$(S26_B)</l26_b>
+<%endif>
+
+<%if $(S26_STATUS='DISABLE')>
+<l26_ol>&lt;font color="#FFAF60">SIM 26&lt;/font></l26_ol>
+<%elif $(S26_OL='1')>
+<l26_ol>SIM 26</l26_ol>
+<%else>
+<l26_ol>&lt;font color="#999999">SIM 26&lt;/font></l26_ol>
+<%endif>
+
+<%if $(S27_GSM_R='0')>
+<l27_b>&lt;font color="#FF0000">$(S27_B)&lt;/font></l27_b>
+<%else>
+<l27_b>$(S27_B)</l27_b>
+<%endif>
+
+<%if $(S27_STATUS='DISABLE')>
+<l27_ol>&lt;font color="#FFAF60">SIM 27&lt;/font></l27_ol>
+<%elif $(S27_OL='1')>
+<l27_ol>SIM 27</l27_ol>
+<%else>
+<l27_ol>&lt;font color="#999999">SIM 27&lt;/font></l27_ol>
+<%endif>
+
+<%if $(S28_GSM_R='0')>
+<l28_b>&lt;font color="#FF0000">$(S28_B)&lt;/font></l28_b>
+<%else>
+<l28_b>$(S28_B)</l28_b>
+<%endif>
+
+<%if $(S28_STATUS='DISABLE')>
+<l28_ol>&lt;font color="#FFAF60">SIM 28&lt;/font></l28_ol>
+<%elif $(S28_OL='1')>
+<l28_ol>SIM 28</l28_ol>
+<%else>
+<l28_ol>&lt;font color="#999999">SIM 28&lt;/font></l28_ol>
+<%endif>
+
+<%if $(S29_GSM_R='0')>
+<l29_b>&lt;font color="#FF0000">$(S29_B)&lt;/font></l29_b>
+<%else>
+<l29_b>$(S29_B)</l29_b>
+<%endif>
+
+<%if $(S29_STATUS='DISABLE')>
+<l29_ol>&lt;font color="#FFAF60">SIM 29&lt;/font></l29_ol>
+<%elif $(S29_OL='1')>
+<l29_ol>SIM 29</l29_ol>
+<%else>
+<l29_ol>&lt;font color="#999999">SIM 29&lt;/font></l29_ol>
+<%endif>
+
+<%if $(S30_GSM_R='0')>
+<l30_b>&lt;font color="#FF0000">$(S30_B)&lt;/font></l30_b>
+<%else>
+<l30_b>$(S30_B)</l30_b>
+<%endif>
+
+<%if $(S30_STATUS='DISABLE')>
+<l30_ol>&lt;font color="#FFAF60">SIM 30&lt;/font></l30_ol>
+<%elif $(S30_OL='1')>
+<l30_ol>SIM 30</l30_ol>
+<%else>
+<l30_ol>&lt;font color="#999999">SIM 30&lt;/font></l30_ol>
+<%endif>
+
+<%if $(S31_GSM_R='0')>
+<l31_b>&lt;font color="#FF0000">$(S31_B)&lt;/font></l31_b>
+<%else>
+<l31_b>$(S31_B)</l31_b>
+<%endif>
+
+<%if $(S31_STATUS='DISABLE')>
+<l31_ol>&lt;font color="#FFAF60">SIM 31&lt;/font></l31_ol>
+<%elif $(S31_OL='1')>
+<l31_ol>SIM 31</l31_ol>
+<%else>
+<l31_ol>&lt;font color="#999999">SIM 31&lt;/font></l31_ol>
+<%endif>
+
+<%if $(S32_GSM_R='0')>
+<l32_b>&lt;font color="#FF0000">$(S32_B)&lt;/font></l32_b>
+<%else>
+<l32_b>$(S32_B)</l32_b>
+<%endif>
+
+<%if $(S32_STATUS='DISABLE')>
+<l32_ol>&lt;font color="#FFAF60">SIM 32&lt;/font></l32_ol>
+<%elif $(S32_OL='1')>
+<l32_ol>SIM 32</l32_ol>
+<%else>
+<l32_ol>&lt;font color="#999999">SIM 32&lt;/font></l32_ol>
+<%endif>
+<ctime_l>$(CTIME_L)</ctime_l>
+<ccount_l>$(CCOUNT_L)</ccount_l>
+<noring_con_l>$(NORING_CON_L)</noring_con_l>
+<noanswer_con_l>$(NOANSWER_CON_L)</noanswer_con_l>
+<noconnect_con_l>$(NOCONNECT_CON_L)</noconnect_con_l>
+<short_con_l>$(SHORT_CON_L)</short_con_l>
+<bal_fail_con_l>$(BAL_FAIL_CON_L)</bal_fail_con_l>
+<acd_low_l>$(ACD_LOW_L)</acd_low_l>
+<asr_low_l>$(ASR_LOW_L)</asr_low_l>
+<bal_low_l>$(BAL_LOW_L)</bal_low_l>
+<t_ctime_l>$(T_CTIME_L)</t_ctime_l>
+<t_ccount_l>$(T_CCOUNT_L)</t_ccount_l>
+<t_noanswer_con_l>$(T_NOANSWER_CON_L)</t_noanswer_con_l>
+<t_acd_low_l>$(T_ACD_LOW_L)</t_acd_low_l>
+<t_asr_low_l>$(T_ASR_LOW_L)</t_asr_low_l>
+<s1_p>$(S1_P)</s1_p>
+<l1_b>$(S1_B)</l1_b>
+<l1_ol>$(S1_OL)</l1_ol>
+<s1_bind_t>$(S1_BIND_T)</s1_bind_t>
+<s1_last_reg_t>$(S1_LAST_REG_T)</s1_last_reg_t>
+<%if $(S1_GSM_R='1')>
+<s1_gsm>Y</s1_gsm>
+<%else>
+<s1_gsm>N</s1_gsm>
+<%endif>
+<s1_ctime>$(S1_CTIME)</s1_ctime>
+<s1_ccount>$(S1_CCOUNT)</s1_ccount>
+<s1_bal>$(S1_BAL)</s1_bal>
+<s1_bal_t>$(S1_BAL_T)</s1_bal_t>
+<s1_noring_con>$(S1_NORING_CON)</s1_noring_con>
+<s1_noanswer_con>$(S1_NOANSWER_CON)</s1_noanswer_con>
+<s1_noconnect_con>$(S1_NOCONNECT_CON)</s1_noconnect_con>
+<s1_shortcall_con>$(S1_SHORTCALL_CON)</s1_shortcall_con>
+<s1_bal_fail_con>$(S1_BAL_FAIL_CON)</s1_bal_fail_con>
+<s1_acd>$(S1_ACD)</s1_acd>
+<s1_asr>$(S1_ASR)</s1_asr>
+<s1_warning_msg>$(S1_WARNING_MSG)</s1_warning_msg>
+<s1_warning_t>$(S1_WARNING_T)</s1_warning_t>
+<s1_disable_msg>$(S1_DISABLE_MSG)</s1_disable_msg>
+<s1_disable_t>$(S1_DISABLE_T)</s1_disable_t>
+<s1_status>$(S1_STATUS)</s1_status>
+<s1_sleep_t>$(S1_SLEEP_T)</s1_sleep_t>
+<s1_imei>$(S1_IMEI)</s1_imei>
+<s1_iccid>$(S1_ICCID)</s1_iccid>
+<s1_imsi>$(S1_IMSI)</s1_imsi>
+<s1_bind_rt>$(S1_BIND_RT)</s1_bind_rt>
+<s1_sleep_msg>$(S1_SLEEP_MSG)</s1_sleep_msg>
+<t1_ctime>$(T1_CTIME)</t1_ctime>
+<t1_ccount>$(T1_CCOUNT)</t1_ccount>
+<t1_noanswer_con>$(T1_NOANSWER_CON)</t1_noanswer_con>
+<t1_acd>$(T1_ACD)</t1_acd>
+<t1_asr>$(T1_ASR)</t1_asr>
+<s1_num>$(S1_NUM)</s1_num>
+<s2_p>$(S2_P)</s2_p>
+<l2_b>$(S2_B)</l2_b>
+<l2_ol>$(S2_OL)</l2_ol>
+<s2_bind_t>$(S2_BIND_T)</s2_bind_t>
+<s2_last_reg_t>$(S2_LAST_REG_T)</s2_last_reg_t>
+<%if $(S2_GSM_R='1')>
+<s2_gsm>Y</s2_gsm>
+<%else>
+<s2_gsm>N</s2_gsm>
+<%endif>
+<s2_ctime>$(S2_CTIME)</s2_ctime>
+<s2_ccount>$(S2_CCOUNT)</s2_ccount>
+<s2_bal>$(S2_BAL)</s2_bal>
+<s2_bal_t>$(S2_BAL_T)</s2_bal_t>
+<s2_noring_con>$(S2_NORING_CON)</s2_noring_con>
+<s2_noanswer_con>$(S2_NOANSWER_CON)</s2_noanswer_con>
+<s2_noconnect_con>$(S2_NOCONNECT_CON)</s2_noconnect_con>
+<s2_shortcall_con>$(S2_SHORTCALL_CON)</s2_shortcall_con>
+<s2_bal_fail_con>$(S2_BAL_FAIL_CON)</s2_bal_fail_con>
+<s2_acd>$(S2_ACD)</s2_acd>
+<s2_asr>$(S2_ASR)</s2_asr>
+<s2_warning_msg>$(S2_WARNING_MSG)</s2_warning_msg>
+<s2_warning_t>$(S2_WARNING_T)</s2_warning_t>
+<s2_disable_msg>$(S2_DISABLE_MSG)</s2_disable_msg>
+<s2_disable_t>$(S2_DISABLE_T)</s2_disable_t>
+<s2_status>$(S2_STATUS)</s2_status>
+<s2_sleep_t>$(S2_SLEEP_T)</s2_sleep_t>
+<s2_imei>$(S2_IMEI)</s2_imei>
+<s2_iccid>$(S2_ICCID)</s2_iccid>
+<s2_imsi>$(S2_IMSI)</s2_imsi>
+<s2_bind_rt>$(S2_BIND_RT)</s2_bind_rt>
+<s2_sleep_msg>$(S2_SLEEP_MSG)</s2_sleep_msg>
+<t2_ctime>$(T2_CTIME)</t2_ctime>
+<t2_ccount>$(T2_CCOUNT)</t2_ccount>
+<t2_noanswer_con>$(T2_NOANSWER_CON)</t2_noanswer_con>
+<t2_acd>$(T2_ACD)</t2_acd>
+<t2_asr>$(T2_ASR)</t2_asr>
+<s2_num>$(S2_NUM)</s2_num>
+<s3_p>$(S3_P)</s3_p>
+<l3_b>$(S3_B)</l3_b>
+<l3_ol>$(S3_OL)</l3_ol>
+<s3_bind_t>$(S3_BIND_T)</s3_bind_t>
+<s3_last_reg_t>$(S3_LAST_REG_T)</s3_last_reg_t>
+<%if $(S3_GSM_R='1')>
+<s3_gsm>Y</s3_gsm>
+<%else>
+<s3_gsm>N</s3_gsm>
+<%endif>
+<s3_ctime>$(S3_CTIME)</s3_ctime>
+<s3_ccount>$(S3_CCOUNT)</s3_ccount>
+<s3_bal>$(S3_BAL)</s3_bal>
+<s3_bal_t>$(S3_BAL_T)</s3_bal_t>
+<s3_noring_con>$(S3_NORING_CON)</s3_noring_con>
+<s3_noanswer_con>$(S3_NOANSWER_CON)</s3_noanswer_con>
+<s3_noconnect_con>$(S3_NOCONNECT_CON)</s3_noconnect_con>
+<s3_shortcall_con>$(S3_SHORTCALL_CON)</s3_shortcall_con>
+<s3_bal_fail_con>$(S3_BAL_FAIL_CON)</s3_bal_fail_con>
+<s3_acd>$(S3_ACD)</s3_acd>
+<s3_asr>$(S3_ASR)</s3_asr>
+<s3_warning_msg>$(S3_WARNING_MSG)</s3_warning_msg>
+<s3_warning_t>$(S3_WARNING_T)</s3_warning_t>
+<s3_disable_msg>$(S3_DISABLE_MSG)</s3_disable_msg>
+<s3_disable_t>$(S3_DISABLE_T)</s3_disable_t>
+<s3_status>$(S3_STATUS)</s3_status>
+<s3_sleep_t>$(S3_SLEEP_T)</s3_sleep_t>
+<s3_imei>$(S3_IMEI)</s3_imei>
+<s3_iccid>$(S3_ICCID)</s3_iccid>
+<s3_imsi>$(S3_IMSI)</s3_imsi>
+<s3_bind_rt>$(S3_BIND_RT)</s3_bind_rt>
+<s3_sleep_msg>$(S3_SLEEP_MSG)</s3_sleep_msg>
+<t3_ctime>$(T3_CTIME)</t3_ctime>
+<t3_ccount>$(T3_CCOUNT)</t3_ccount>
+<t3_noanswer_con>$(T3_NOANSWER_CON)</t3_noanswer_con>
+<t3_acd>$(T3_ACD)</t3_acd>
+<t3_asr>$(T3_ASR)</t3_asr>
+<s3_num>$(S3_NUM)</s3_num>
+<s4_p>$(S4_P)</s4_p>
+<l4_b>$(S4_B)</l4_b>
+<l4_ol>$(S4_OL)</l4_ol>
+<s4_bind_t>$(S4_BIND_T)</s4_bind_t>
+<s4_last_reg_t>$(S4_LAST_REG_T)</s4_last_reg_t>
+<%if $(S4_GSM_R='1')>
+<s4_gsm>Y</s4_gsm>
+<%else>
+<s4_gsm>N</s4_gsm>
+<%endif>
+<s4_ctime>$(S4_CTIME)</s4_ctime>
+<s4_ccount>$(S4_CCOUNT)</s4_ccount>
+<s4_bal>$(S4_BAL)</s4_bal>
+<s4_bal_t>$(S4_BAL_T)</s4_bal_t>
+<s4_noring_con>$(S4_NORING_CON)</s4_noring_con>
+<s4_noanswer_con>$(S4_NOANSWER_CON)</s4_noanswer_con>
+<s4_noconnect_con>$(S4_NOCONNECT_CON)</s4_noconnect_con>
+<s4_shortcall_con>$(S4_SHORTCALL_CON)</s4_shortcall_con>
+<s4_bal_fail_con>$(S4_BAL_FAIL_CON)</s4_bal_fail_con>
+<s4_acd>$(S4_ACD)</s4_acd>
+<s4_asr>$(S4_ASR)</s4_asr>
+<s4_warning_msg>$(S4_WARNING_MSG)</s4_warning_msg>
+<s4_warning_t>$(S4_WARNING_T)</s4_warning_t>
+<s4_disable_msg>$(S4_DISABLE_MSG)</s4_disable_msg>
+<s4_disable_t>$(S4_DISABLE_T)</s4_disable_t>
+<s4_status>$(S4_STATUS)</s4_status>
+<s4_sleep_t>$(S4_SLEEP_T)</s4_sleep_t>
+<s4_imei>$(S4_IMEI)</s4_imei>
+<s4_iccid>$(S4_ICCID)</s4_iccid>
+<s4_imsi>$(S4_IMSI)</s4_imsi>
+<s4_bind_rt>$(S4_BIND_RT)</s4_bind_rt>
+<s4_sleep_msg>$(S4_SLEEP_MSG)</s4_sleep_msg>
+<t4_ctime>$(T4_CTIME)</t4_ctime>
+<t4_ccount>$(T4_CCOUNT)</t4_ccount>
+<t4_noanswer_con>$(T4_NOANSWER_CON)</t4_noanswer_con>
+<t4_acd>$(T4_ACD)</t4_acd>
+<t4_asr>$(T4_ASR)</t4_asr>
+<s4_num>$(S4_NUM)</s4_num>
+<s5_p>$(S5_P)</s5_p>
+<l5_b>$(S5_B)</l5_b>
+<l5_ol>$(S5_OL)</l5_ol>
+<s5_bind_t>$(S5_BIND_T)</s5_bind_t>
+<s5_last_reg_t>$(S5_LAST_REG_T)</s5_last_reg_t>
+<%if $(S5_GSM_R='1')>
+<s5_gsm>Y</s5_gsm>
+<%else>
+<s5_gsm>N</s5_gsm>
+<%endif>
+<s5_ctime>$(S5_CTIME)</s5_ctime>
+<s5_ccount>$(S5_CCOUNT)</s5_ccount>
+<s5_bal>$(S5_BAL)</s5_bal>
+<s5_bal_t>$(S5_BAL_T)</s5_bal_t>
+<s5_noring_con>$(S5_NORING_CON)</s5_noring_con>
+<s5_noanswer_con>$(S5_NOANSWER_CON)</s5_noanswer_con>
+<s5_noconnect_con>$(S5_NOCONNECT_CON)</s5_noconnect_con>
+<s5_shortcall_con>$(S5_SHORTCALL_CON)</s5_shortcall_con>
+<s5_bal_fail_con>$(S5_BAL_FAIL_CON)</s5_bal_fail_con>
+<s5_acd>$(S5_ACD)</s5_acd>
+<s5_asr>$(S5_ASR)</s5_asr>
+<s5_warning_msg>$(S5_WARNING_MSG)</s5_warning_msg>
+<s5_warning_t>$(S5_WARNING_T)</s5_warning_t>
+<s5_disable_msg>$(S5_DISABLE_MSG)</s5_disable_msg>
+<s5_disable_t>$(S5_DISABLE_T)</s5_disable_t>
+<s5_status>$(S5_STATUS)</s5_status>
+<s5_sleep_t>$(S5_SLEEP_T)</s5_sleep_t>
+<s5_imei>$(S5_IMEI)</s5_imei>
+<s5_iccid>$(S5_ICCID)</s5_iccid>
+<s5_imsi>$(S5_IMSI)</s5_imsi>
+<s5_bind_rt>$(S5_BIND_RT)</s5_bind_rt>
+<s5_sleep_msg>$(S5_SLEEP_MSG)</s5_sleep_msg>
+<t5_ctime>$(T5_CTIME)</t5_ctime>
+<t5_ccount>$(T5_CCOUNT)</t5_ccount>
+<t5_noanswer_con>$(T5_NOANSWER_CON)</t5_noanswer_con>
+<t5_acd>$(T5_ACD)</t5_acd>
+<t5_asr>$(T5_ASR)</t5_asr>
+<s5_num>$(S5_NUM)</s5_num>
+<s6_p>$(S6_P)</s6_p>
+<l6_b>$(S6_B)</l6_b>
+<l6_ol>$(S6_OL)</l6_ol>
+<s6_bind_t>$(S6_BIND_T)</s6_bind_t>
+<s6_last_reg_t>$(S6_LAST_REG_T)</s6_last_reg_t>
+<%if $(S6_GSM_R='1')>
+<s6_gsm>Y</s6_gsm>
+<%else>
+<s6_gsm>N</s6_gsm>
+<%endif>
+<s6_ctime>$(S6_CTIME)</s6_ctime>
+<s6_ccount>$(S6_CCOUNT)</s6_ccount>
+<s6_bal>$(S6_BAL)</s6_bal>
+<s6_bal_t>$(S6_BAL_T)</s6_bal_t>
+<s6_noring_con>$(S6_NORING_CON)</s6_noring_con>
+<s6_noanswer_con>$(S6_NOANSWER_CON)</s6_noanswer_con>
+<s6_noconnect_con>$(S6_NOCONNECT_CON)</s6_noconnect_con>
+<s6_shortcall_con>$(S6_SHORTCALL_CON)</s6_shortcall_con>
+<s6_bal_fail_con>$(S6_BAL_FAIL_CON)</s6_bal_fail_con>
+<s6_acd>$(S6_ACD)</s6_acd>
+<s6_asr>$(S6_ASR)</s6_asr>
+<s6_warning_msg>$(S6_WARNING_MSG)</s6_warning_msg>
+<s6_warning_t>$(S6_WARNING_T)</s6_warning_t>
+<s6_disable_msg>$(S6_DISABLE_MSG)</s6_disable_msg>
+<s6_disable_t>$(S6_DISABLE_T)</s6_disable_t>
+<s6_status>$(S6_STATUS)</s6_status>
+<s6_sleep_t>$(S6_SLEEP_T)</s6_sleep_t>
+<s6_imei>$(S6_IMEI)</s6_imei>
+<s6_iccid>$(S6_ICCID)</s6_iccid>
+<s6_imsi>$(S6_IMSI)</s6_imsi>
+<s6_bind_rt>$(S6_BIND_RT)</s6_bind_rt>
+<s6_sleep_msg>$(S6_SLEEP_MSG)</s6_sleep_msg>
+<t6_ctime>$(T6_CTIME)</t6_ctime>
+<t6_ccount>$(T6_CCOUNT)</t6_ccount>
+<t6_noanswer_con>$(T6_NOANSWER_CON)</t6_noanswer_con>
+<t6_acd>$(T6_ACD)</t6_acd>
+<t6_asr>$(T6_ASR)</t6_asr>
+<s6_num>$(S6_NUM)</s6_num>
+<s7_p>$(S7_P)</s7_p>
+<l7_b>$(S7_B)</l7_b>
+<l7_ol>$(S7_OL)</l7_ol>
+<s7_bind_t>$(S7_BIND_T)</s7_bind_t>
+<s7_last_reg_t>$(S7_LAST_REG_T)</s7_last_reg_t>
+<%if $(S7_GSM_R='1')>
+<s7_gsm>Y</s7_gsm>
+<%else>
+<s7_gsm>N</s7_gsm>
+<%endif>
+<s7_ctime>$(S7_CTIME)</s7_ctime>
+<s7_ccount>$(S7_CCOUNT)</s7_ccount>
+<s7_bal>$(S7_BAL)</s7_bal>
+<s7_bal_t>$(S7_BAL_T)</s7_bal_t>
+<s7_noring_con>$(S7_NORING_CON)</s7_noring_con>
+<s7_noanswer_con>$(S7_NOANSWER_CON)</s7_noanswer_con>
+<s7_noconnect_con>$(S7_NOCONNECT_CON)</s7_noconnect_con>
+<s7_shortcall_con>$(S7_SHORTCALL_CON)</s7_shortcall_con>
+<s7_bal_fail_con>$(S7_BAL_FAIL_CON)</s7_bal_fail_con>
+<s7_acd>$(S7_ACD)</s7_acd>
+<s7_asr>$(S7_ASR)</s7_asr>
+<s7_warning_msg>$(S7_WARNING_MSG)</s7_warning_msg>
+<s7_warning_t>$(S7_WARNING_T)</s7_warning_t>
+<s7_disable_msg>$(S7_DISABLE_MSG)</s7_disable_msg>
+<s7_disable_t>$(S7_DISABLE_T)</s7_disable_t>
+<s7_status>$(S7_STATUS)</s7_status>
+<s7_sleep_t>$(S7_SLEEP_T)</s7_sleep_t>
+<s7_imei>$(S7_IMEI)</s7_imei>
+<s7_iccid>$(S7_ICCID)</s7_iccid>
+<s7_imsi>$(S7_IMSI)</s7_imsi>
+<s7_bind_rt>$(S7_BIND_RT)</s7_bind_rt>
+<s7_sleep_msg>$(S7_SLEEP_MSG)</s7_sleep_msg>
+<t7_ctime>$(T7_CTIME)</t7_ctime>
+<t7_ccount>$(T7_CCOUNT)</t7_ccount>
+<t7_noanswer_con>$(T7_NOANSWER_CON)</t7_noanswer_con>
+<t7_acd>$(T7_ACD)</t7_acd>
+<t7_asr>$(T7_ASR)</t7_asr>
+<s7_num>$(S7_NUM)</s7_num>
+<s8_p>$(S8_P)</s8_p>
+<l8_b>$(S8_B)</l8_b>
+<l8_ol>$(S8_OL)</l8_ol>
+<s8_bind_t>$(S8_BIND_T)</s8_bind_t>
+<s8_last_reg_t>$(S8_LAST_REG_T)</s8_last_reg_t>
+<%if $(S8_GSM_R='1')>
+<s8_gsm>Y</s8_gsm>
+<%else>
+<s8_gsm>N</s8_gsm>
+<%endif>
+<s8_ctime>$(S8_CTIME)</s8_ctime>
+<s8_ccount>$(S8_CCOUNT)</s8_ccount>
+<s8_bal>$(S8_BAL)</s8_bal>
+<s8_bal_t>$(S8_BAL_T)</s8_bal_t>
+<s8_noring_con>$(S8_NORING_CON)</s8_noring_con>
+<s8_noanswer_con>$(S8_NOANSWER_CON)</s8_noanswer_con>
+<s8_noconnect_con>$(S8_NOCONNECT_CON)</s8_noconnect_con>
+<s8_shortcall_con>$(S8_SHORTCALL_CON)</s8_shortcall_con>
+<s8_bal_fail_con>$(S8_BAL_FAIL_CON)</s8_bal_fail_con>
+<s8_acd>$(S8_ACD)</s8_acd>
+<s8_asr>$(S8_ASR)</s8_asr>
+<s8_warning_msg>$(S8_WARNING_MSG)</s8_warning_msg>
+<s8_warning_t>$(S8_WARNING_T)</s8_warning_t>
+<s8_disable_msg>$(S8_DISABLE_MSG)</s8_disable_msg>
+<s8_disable_t>$(S8_DISABLE_T)</s8_disable_t>
+<s8_status>$(S8_STATUS)</s8_status>
+<s8_sleep_t>$(S8_SLEEP_T)</s8_sleep_t>
+<s8_imei>$(S8_IMEI)</s8_imei>
+<s8_iccid>$(S8_ICCID)</s8_iccid>
+<s8_imsi>$(S8_IMSI)</s8_imsi>
+<s8_bind_rt>$(S8_BIND_RT)</s8_bind_rt>
+<s8_sleep_msg>$(S8_SLEEP_MSG)</s8_sleep_msg>
+<t8_ctime>$(T8_CTIME)</t8_ctime>
+<t8_ccount>$(T8_CCOUNT)</t8_ccount>
+<t8_noanswer_con>$(T8_NOANSWER_CON)</t8_noanswer_con>
+<t8_acd>$(T8_ACD)</t8_acd>
+<t8_asr>$(T8_ASR)</t8_asr>
+<s8_num>$(S8_NUM)</s8_num>
+<s9_p>$(S9_P)</s9_p>
+<l9_b>$(S9_B)</l9_b>
+<l9_ol>$(S9_OL)</l9_ol>
+<s9_bind_t>$(S9_BIND_T)</s9_bind_t>
+<s9_last_reg_t>$(S9_LAST_REG_T)</s9_last_reg_t>
+<%if $(S9_GSM_R='1')>
+<s9_gsm>Y</s9_gsm>
+<%else>
+<s9_gsm>N</s9_gsm>
+<%endif>
+<s9_ctime>$(S9_CTIME)</s9_ctime>
+<s9_ccount>$(S9_CCOUNT)</s9_ccount>
+<s9_bal>$(S9_BAL)</s9_bal>
+<s9_bal_t>$(S9_BAL_T)</s9_bal_t>
+<s9_noring_con>$(S9_NORING_CON)</s9_noring_con>
+<s9_noanswer_con>$(S9_NOANSWER_CON)</s9_noanswer_con>
+<s9_noconnect_con>$(S9_NOCONNECT_CON)</s9_noconnect_con>
+<s9_shortcall_con>$(S9_SHORTCALL_CON)</s9_shortcall_con>
+<s9_bal_fail_con>$(S9_BAL_FAIL_CON)</s9_bal_fail_con>
+<s9_acd>$(S9_ACD)</s9_acd>
+<s9_asr>$(S9_ASR)</s9_asr>
+<s9_warning_msg>$(S9_WARNING_MSG)</s9_warning_msg>
+<s9_warning_t>$(S9_WARNING_T)</s9_warning_t>
+<s9_disable_msg>$(S9_DISABLE_MSG)</s9_disable_msg>
+<s9_disable_t>$(S9_DISABLE_T)</s9_disable_t>
+<s9_status>$(S9_STATUS)</s9_status>
+<s9_sleep_t>$(S9_SLEEP_T)</s9_sleep_t>
+<s9_imei>$(S9_IMEI)</s9_imei>
+<s9_iccid>$(S9_ICCID)</s9_iccid>
+<s9_imsi>$(S9_IMSI)</s9_imsi>
+<s9_bind_rt>$(S9_BIND_RT)</s9_bind_rt>
+<s9_sleep_msg>$(S9_SLEEP_MSG)</s9_sleep_msg>
+<t9_ctime>$(T9_CTIME)</t9_ctime>
+<t9_ccount>$(T9_CCOUNT)</t9_ccount>
+<t9_noanswer_con>$(T9_NOANSWER_CON)</t9_noanswer_con>
+<t9_acd>$(T9_ACD)</t9_acd>
+<t9_asr>$(T9_ASR)</t9_asr>
+<s9_num>$(S9_NUM)</s9_num>
+<s10_p>$(S10_P)</s10_p>
+<l10_b>$(S10_B)</l10_b>
+<l10_ol>$(S10_OL)</l10_ol>
+<s10_bind_t>$(S10_BIND_T)</s10_bind_t>
+<s10_last_reg_t>$(S10_LAST_REG_T)</s10_last_reg_t>
+<%if $(S10_GSM_R='1')>
+<s10_gsm>Y</s10_gsm>
+<%else>
+<s10_gsm>N</s10_gsm>
+<%endif>
+<s10_ctime>$(S10_CTIME)</s10_ctime>
+<s10_ccount>$(S10_CCOUNT)</s10_ccount>
+<s10_bal>$(S10_BAL)</s10_bal>
+<s10_bal_t>$(S10_BAL_T)</s10_bal_t>
+<s10_noring_con>$(S10_NORING_CON)</s10_noring_con>
+<s10_noanswer_con>$(S10_NOANSWER_CON)</s10_noanswer_con>
+<s10_noconnect_con>$(S10_NOCONNECT_CON)</s10_noconnect_con>
+<s10_shortcall_con>$(S10_SHORTCALL_CON)</s10_shortcall_con>
+<s10_bal_fail_con>$(S10_BAL_FAIL_CON)</s10_bal_fail_con>
+<s10_acd>$(S10_ACD)</s10_acd>
+<s10_asr>$(S10_ASR)</s10_asr>
+<s10_warning_msg>$(S10_WARNING_MSG)</s10_warning_msg>
+<s10_warning_t>$(S10_WARNING_T)</s10_warning_t>
+<s10_disable_msg>$(S10_DISABLE_MSG)</s10_disable_msg>
+<s10_disable_t>$(S10_DISABLE_T)</s10_disable_t>
+<s10_status>$(S10_STATUS)</s10_status>
+<s10_sleep_t>$(S10_SLEEP_T)</s10_sleep_t>
+<s10_imei>$(S10_IMEI)</s10_imei>
+<s10_iccid>$(S10_ICCID)</s10_iccid>
+<s10_imsi>$(S10_IMSI)</s10_imsi>
+<s10_bind_rt>$(S10_BIND_RT)</s10_bind_rt>
+<s10_sleep_msg>$(S10_SLEEP_MSG)</s10_sleep_msg>
+<t10_ctime>$(T10_CTIME)</t10_ctime>
+<t10_ccount>$(T10_CCOUNT)</t10_ccount>
+<t10_noanswer_con>$(T10_NOANSWER_CON)</t10_noanswer_con>
+<t10_acd>$(T10_ACD)</t10_acd>
+<t10_asr>$(T10_ASR)</t10_asr>
+<s10_num>$(S10_NUM)</s10_num>
+<s11_p>$(S11_P)</s11_p>
+<l11_b>$(S11_B)</l11_b>
+<l11_ol>$(S11_OL)</l11_ol>
+<s11_bind_t>$(S11_BIND_T)</s11_bind_t>
+<s11_last_reg_t>$(S11_LAST_REG_T)</s11_last_reg_t>
+<%if $(S11_GSM_R='1')>
+<s11_gsm>Y</s11_gsm>
+<%else>
+<s11_gsm>N</s11_gsm>
+<%endif>
+<s11_ctime>$(S11_CTIME)</s11_ctime>
+<s11_ccount>$(S11_CCOUNT)</s11_ccount>
+<s11_bal>$(S11_BAL)</s11_bal>
+<s11_bal_t>$(S11_BAL_T)</s11_bal_t>
+<s11_noring_con>$(S11_NORING_CON)</s11_noring_con>
+<s11_noanswer_con>$(S11_NOANSWER_CON)</s11_noanswer_con>
+<s11_noconnect_con>$(S11_NOCONNECT_CON)</s11_noconnect_con>
+<s11_shortcall_con>$(S11_SHORTCALL_CON)</s11_shortcall_con>
+<s11_bal_fail_con>$(S11_BAL_FAIL_CON)</s11_bal_fail_con>
+<s11_acd>$(S11_ACD)</s11_acd>
+<s11_asr>$(S11_ASR)</s11_asr>
+<s11_warning_msg>$(S11_WARNING_MSG)</s11_warning_msg>
+<s11_warning_t>$(S11_WARNING_T)</s11_warning_t>
+<s11_disable_msg>$(S11_DISABLE_MSG)</s11_disable_msg>
+<s11_disable_t>$(S11_DISABLE_T)</s11_disable_t>
+<s11_status>$(S11_STATUS)</s11_status>
+<s11_sleep_t>$(S11_SLEEP_T)</s11_sleep_t>
+<s11_imei>$(S11_IMEI)</s11_imei>
+<s11_iccid>$(S11_ICCID)</s11_iccid>
+<s11_imsi>$(S11_IMSI)</s11_imsi>
+<s11_bind_rt>$(S11_BIND_RT)</s11_bind_rt>
+<s11_sleep_msg>$(S11_SLEEP_MSG)</s11_sleep_msg>
+<t11_ctime>$(T11_CTIME)</t11_ctime>
+<t11_ccount>$(T11_CCOUNT)</t11_ccount>
+<t11_noanswer_con>$(T11_NOANSWER_CON)</t11_noanswer_con>
+<t11_acd>$(T11_ACD)</t11_acd>
+<t11_asr>$(T11_ASR)</t11_asr>
+<s11_num>$(S11_NUM)</s11_num>
+<s12_p>$(S12_P)</s12_p>
+<l12_b>$(S12_B)</l12_b>
+<l12_ol>$(S12_OL)</l12_ol>
+<s12_bind_t>$(S12_BIND_T)</s12_bind_t>
+<s12_last_reg_t>$(S12_LAST_REG_T)</s12_last_reg_t>
+<%if $(S12_GSM_R='1')>
+<s12_gsm>Y</s12_gsm>
+<%else>
+<s12_gsm>N</s12_gsm>
+<%endif>
+<s12_ctime>$(S12_CTIME)</s12_ctime>
+<s12_ccount>$(S12_CCOUNT)</s12_ccount>
+<s12_bal>$(S12_BAL)</s12_bal>
+<s12_bal_t>$(S12_BAL_T)</s12_bal_t>
+<s12_noring_con>$(S12_NORING_CON)</s12_noring_con>
+<s12_noanswer_con>$(S12_NOANSWER_CON)</s12_noanswer_con>
+<s12_noconnect_con>$(S12_NOCONNECT_CON)</s12_noconnect_con>
+<s12_shortcall_con>$(S12_SHORTCALL_CON)</s12_shortcall_con>
+<s12_bal_fail_con>$(S12_BAL_FAIL_CON)</s12_bal_fail_con>
+<s12_acd>$(S12_ACD)</s12_acd>
+<s12_asr>$(S12_ASR)</s12_asr>
+<s12_warning_msg>$(S12_WARNING_MSG)</s12_warning_msg>
+<s12_warning_t>$(S12_WARNING_T)</s12_warning_t>
+<s12_disable_msg>$(S12_DISABLE_MSG)</s12_disable_msg>
+<s12_disable_t>$(S12_DISABLE_T)</s12_disable_t>
+<s12_status>$(S12_STATUS)</s12_status>
+<s12_sleep_t>$(S12_SLEEP_T)</s12_sleep_t>
+<s12_imei>$(S12_IMEI)</s12_imei>
+<s12_iccid>$(S12_ICCID)</s12_iccid>
+<s12_imsi>$(S12_IMSI)</s12_imsi>
+<s12_bind_rt>$(S12_BIND_RT)</s12_bind_rt>
+<s12_sleep_msg>$(S12_SLEEP_MSG)</s12_sleep_msg>
+<t12_ctime>$(T12_CTIME)</t12_ctime>
+<t12_ccount>$(T12_CCOUNT)</t12_ccount>
+<t12_noanswer_con>$(T12_NOANSWER_CON)</t12_noanswer_con>
+<t12_acd>$(T12_ACD)</t12_acd>
+<t12_asr>$(T12_ASR)</t12_asr>
+<s12_num>$(S12_NUM)</s12_num>
+<s13_p>$(S13_P)</s13_p>
+<l13_b>$(S13_B)</l13_b>
+<l13_ol>$(S13_OL)</l13_ol>
+<s13_bind_t>$(S13_BIND_T)</s13_bind_t>
+<s13_last_reg_t>$(S13_LAST_REG_T)</s13_last_reg_t>
+<%if $(S13_GSM_R='1')>
+<s13_gsm>Y</s13_gsm>
+<%else>
+<s13_gsm>N</s13_gsm>
+<%endif>
+<s13_ctime>$(S13_CTIME)</s13_ctime>
+<s13_ccount>$(S13_CCOUNT)</s13_ccount>
+<s13_bal>$(S13_BAL)</s13_bal>
+<s13_bal_t>$(S13_BAL_T)</s13_bal_t>
+<s13_noring_con>$(S13_NORING_CON)</s13_noring_con>
+<s13_noanswer_con>$(S13_NOANSWER_CON)</s13_noanswer_con>
+<s13_noconnect_con>$(S13_NOCONNECT_CON)</s13_noconnect_con>
+<s13_shortcall_con>$(S13_SHORTCALL_CON)</s13_shortcall_con>
+<s13_bal_fail_con>$(S13_BAL_FAIL_CON)</s13_bal_fail_con>
+<s13_acd>$(S13_ACD)</s13_acd>
+<s13_asr>$(S13_ASR)</s13_asr>
+<s13_warning_msg>$(S13_WARNING_MSG)</s13_warning_msg>
+<s13_warning_t>$(S13_WARNING_T)</s13_warning_t>
+<s13_disable_msg>$(S13_DISABLE_MSG)</s13_disable_msg>
+<s13_disable_t>$(S13_DISABLE_T)</s13_disable_t>
+<s13_status>$(S13_STATUS)</s13_status>
+<s13_sleep_t>$(S13_SLEEP_T)</s13_sleep_t>
+<s13_imei>$(S13_IMEI)</s13_imei>
+<s13_iccid>$(S13_ICCID)</s13_iccid>
+<s13_imsi>$(S13_IMSI)</s13_imsi>
+<s13_bind_rt>$(S13_BIND_RT)</s13_bind_rt>
+<s13_sleep_msg>$(S13_SLEEP_MSG)</s13_sleep_msg>
+<t13_ctime>$(T13_CTIME)</t13_ctime>
+<t13_ccount>$(T13_CCOUNT)</t13_ccount>
+<t13_noanswer_con>$(T13_NOANSWER_CON)</t13_noanswer_con>
+<t13_acd>$(T13_ACD)</t13_acd>
+<t13_asr>$(T13_ASR)</t13_asr>
+<s13_num>$(S13_NUM)</s13_num>
+<s14_p>$(S14_P)</s14_p>
+<l14_b>$(S14_B)</l14_b>
+<l14_ol>$(S14_OL)</l14_ol>
+<s14_bind_t>$(S14_BIND_T)</s14_bind_t>
+<s14_last_reg_t>$(S14_LAST_REG_T)</s14_last_reg_t>
+<%if $(S14_GSM_R='1')>
+<s14_gsm>Y</s14_gsm>
+<%else>
+<s14_gsm>N</s14_gsm>
+<%endif>
+<s14_ctime>$(S14_CTIME)</s14_ctime>
+<s14_ccount>$(S14_CCOUNT)</s14_ccount>
+<s14_bal>$(S14_BAL)</s14_bal>
+<s14_bal_t>$(S14_BAL_T)</s14_bal_t>
+<s14_noring_con>$(S14_NORING_CON)</s14_noring_con>
+<s14_noanswer_con>$(S14_NOANSWER_CON)</s14_noanswer_con>
+<s14_noconnect_con>$(S14_NOCONNECT_CON)</s14_noconnect_con>
+<s14_shortcall_con>$(S14_SHORTCALL_CON)</s14_shortcall_con>
+<s14_bal_fail_con>$(S14_BAL_FAIL_CON)</s14_bal_fail_con>
+<s14_acd>$(S14_ACD)</s14_acd>
+<s14_asr>$(S14_ASR)</s14_asr>
+<s14_warning_msg>$(S14_WARNING_MSG)</s14_warning_msg>
+<s14_warning_t>$(S14_WARNING_T)</s14_warning_t>
+<s14_disable_msg>$(S14_DISABLE_MSG)</s14_disable_msg>
+<s14_disable_t>$(S14_DISABLE_T)</s14_disable_t>
+<s14_status>$(S14_STATUS)</s14_status>
+<s14_sleep_t>$(S14_SLEEP_T)</s14_sleep_t>
+<s14_imei>$(S14_IMEI)</s14_imei>
+<s14_iccid>$(S14_ICCID)</s14_iccid>
+<s14_imsi>$(S14_IMSI)</s14_imsi>
+<s14_bind_rt>$(S14_BIND_RT)</s14_bind_rt>
+<s14_sleep_msg>$(S14_SLEEP_MSG)</s14_sleep_msg>
+<t14_ctime>$(T14_CTIME)</t14_ctime>
+<t14_ccount>$(T14_CCOUNT)</t14_ccount>
+<t14_noanswer_con>$(T14_NOANSWER_CON)</t14_noanswer_con>
+<t14_acd>$(T14_ACD)</t14_acd>
+<t14_asr>$(T14_ASR)</t14_asr>
+<s14_num>$(S14_NUM)</s14_num>
+<s15_p>$(S15_P)</s15_p>
+<l15_b>$(S15_B)</l15_b>
+<l15_ol>$(S15_OL)</l15_ol>
+<s15_bind_t>$(S15_BIND_T)</s15_bind_t>
+<s15_last_reg_t>$(S15_LAST_REG_T)</s15_last_reg_t>
+<%if $(S15_GSM_R='1')>
+<s15_gsm>Y</s15_gsm>
+<%else>
+<s15_gsm>N</s15_gsm>
+<%endif>
+<s15_ctime>$(S15_CTIME)</s15_ctime>
+<s15_ccount>$(S15_CCOUNT)</s15_ccount>
+<s15_bal>$(S15_BAL)</s15_bal>
+<s15_bal_t>$(S15_BAL_T)</s15_bal_t>
+<s15_noring_con>$(S15_NORING_CON)</s15_noring_con>
+<s15_noanswer_con>$(S15_NOANSWER_CON)</s15_noanswer_con>
+<s15_noconnect_con>$(S15_NOCONNECT_CON)</s15_noconnect_con>
+<s15_shortcall_con>$(S15_SHORTCALL_CON)</s15_shortcall_con>
+<s15_bal_fail_con>$(S15_BAL_FAIL_CON)</s15_bal_fail_con>
+<s15_acd>$(S15_ACD)</s15_acd>
+<s15_asr>$(S15_ASR)</s15_asr>
+<s15_warning_msg>$(S15_WARNING_MSG)</s15_warning_msg>
+<s15_warning_t>$(S15_WARNING_T)</s15_warning_t>
+<s15_disable_msg>$(S15_DISABLE_MSG)</s15_disable_msg>
+<s15_disable_t>$(S15_DISABLE_T)</s15_disable_t>
+<s15_status>$(S15_STATUS)</s15_status>
+<s15_sleep_t>$(S15_SLEEP_T)</s15_sleep_t>
+<s15_imei>$(S15_IMEI)</s15_imei>
+<s15_iccid>$(S15_ICCID)</s15_iccid>
+<s15_imsi>$(S15_IMSI)</s15_imsi>
+<s15_bind_rt>$(S15_BIND_RT)</s15_bind_rt>
+<s15_sleep_msg>$(S15_SLEEP_MSG)</s15_sleep_msg>
+<t15_ctime>$(T15_CTIME)</t15_ctime>
+<t15_ccount>$(T15_CCOUNT)</t15_ccount>
+<t15_noanswer_con>$(T15_NOANSWER_CON)</t15_noanswer_con>
+<t15_acd>$(T15_ACD)</t15_acd>
+<t15_asr>$(T15_ASR)</t15_asr>
+<s15_num>$(S15_NUM)</s15_num>
+<s16_p>$(S16_P)</s16_p>
+<l16_b>$(S16_B)</l16_b>
+<l16_ol>$(S16_OL)</l16_ol>
+<s16_bind_t>$(S16_BIND_T)</s16_bind_t>
+<s16_last_reg_t>$(S16_LAST_REG_T)</s16_last_reg_t>
+<%if $(S16_GSM_R='1')>
+<s16_gsm>Y</s16_gsm>
+<%else>
+<s16_gsm>N</s16_gsm>
+<%endif>
+<s16_ctime>$(S16_CTIME)</s16_ctime>
+<s16_ccount>$(S16_CCOUNT)</s16_ccount>
+<s16_bal>$(S16_BAL)</s16_bal>
+<s16_bal_t>$(S16_BAL_T)</s16_bal_t>
+<s16_noring_con>$(S16_NORING_CON)</s16_noring_con>
+<s16_noanswer_con>$(S16_NOANSWER_CON)</s16_noanswer_con>
+<s16_noconnect_con>$(S16_NOCONNECT_CON)</s16_noconnect_con>
+<s16_shortcall_con>$(S16_SHORTCALL_CON)</s16_shortcall_con>
+<s16_bal_fail_con>$(S16_BAL_FAIL_CON)</s16_bal_fail_con>
+<s16_acd>$(S16_ACD)</s16_acd>
+<s16_asr>$(S16_ASR)</s16_asr>
+<s16_warning_msg>$(S16_WARNING_MSG)</s16_warning_msg>
+<s16_warning_t>$(S16_WARNING_T)</s16_warning_t>
+<s16_disable_msg>$(S16_DISABLE_MSG)</s16_disable_msg>
+<s16_disable_t>$(S16_DISABLE_T)</s16_disable_t>
+<s16_status>$(S16_STATUS)</s16_status>
+<s16_sleep_t>$(S16_SLEEP_T)</s16_sleep_t>
+<s16_imei>$(S16_IMEI)</s16_imei>
+<s16_iccid>$(S16_ICCID)</s16_iccid>
+<s16_imsi>$(S16_IMSI)</s16_imsi>
+<s16_bind_rt>$(S16_BIND_RT)</s16_bind_rt>
+<s16_sleep_msg>$(S16_SLEEP_MSG)</s16_sleep_msg>
+<t16_ctime>$(T16_CTIME)</t16_ctime>
+<t16_ccount>$(T16_CCOUNT)</t16_ccount>
+<t16_noanswer_con>$(T16_NOANSWER_CON)</t16_noanswer_con>
+<t16_acd>$(T16_ACD)</t16_acd>
+<t16_asr>$(T16_ASR)</t16_asr>
+<s16_num>$(S16_NUM)</s16_num>
+<s17_p>$(S17_P)</s17_p>
+<l17_b>$(S17_B)</l17_b>
+<l17_ol>$(S17_OL)</l17_ol>
+<s17_bind_t>$(S17_BIND_T)</s17_bind_t>
+<s17_last_reg_t>$(S17_LAST_REG_T)</s17_last_reg_t>
+<%if $(S17_GSM_R='1')>
+<s17_gsm>Y</s17_gsm>
+<%else>
+<s17_gsm>N</s17_gsm>
+<%endif>
+<s17_ctime>$(S17_CTIME)</s17_ctime>
+<s17_ccount>$(S17_CCOUNT)</s17_ccount>
+<s17_bal>$(S17_BAL)</s17_bal>
+<s17_bal_t>$(S17_BAL_T)</s17_bal_t>
+<s17_noring_con>$(S17_NORING_CON)</s17_noring_con>
+<s17_noanswer_con>$(S17_NOANSWER_CON)</s17_noanswer_con>
+<s17_noconnect_con>$(S17_NOCONNECT_CON)</s17_noconnect_con>
+<s17_shortcall_con>$(S17_SHORTCALL_CON)</s17_shortcall_con>
+<s17_bal_fail_con>$(S17_BAL_FAIL_CON)</s17_bal_fail_con>
+<s17_acd>$(S17_ACD)</s17_acd>
+<s17_asr>$(S17_ASR)</s17_asr>
+<s17_warning_msg>$(S17_WARNING_MSG)</s17_warning_msg>
+<s17_warning_t>$(S17_WARNING_T)</s17_warning_t>
+<s17_disable_msg>$(S17_DISABLE_MSG)</s17_disable_msg>
+<s17_disable_t>$(S17_DISABLE_T)</s17_disable_t>
+<s17_status>$(S17_STATUS)</s17_status>
+<s17_sleep_t>$(S17_SLEEP_T)</s17_sleep_t>
+<s17_imei>$(S17_IMEI)</s17_imei>
+<s17_iccid>$(S17_ICCID)</s17_iccid>
+<s17_imsi>$(S17_IMSI)</s17_imsi>
+<s17_bind_rt>$(S17_BIND_RT)</s17_bind_rt>
+<s17_sleep_msg>$(S17_SLEEP_MSG)</s17_sleep_msg>
+<t17_ctime>$(T17_CTIME)</t17_ctime>
+<t17_ccount>$(T17_CCOUNT)</t17_ccount>
+<t17_noanswer_con>$(T17_NOANSWER_CON)</t17_noanswer_con>
+<t17_acd>$(T17_ACD)</t17_acd>
+<t17_asr>$(T17_ASR)</t17_asr>
+<s17_num>$(S17_NUM)</s17_num>
+<s18_p>$(S18_P)</s18_p>
+<l18_b>$(S18_B)</l18_b>
+<l18_ol>$(S18_OL)</l18_ol>
+<s18_bind_t>$(S18_BIND_T)</s18_bind_t>
+<s18_last_reg_t>$(S18_LAST_REG_T)</s18_last_reg_t>
+<%if $(S18_GSM_R='1')>
+<s18_gsm>Y</s18_gsm>
+<%else>
+<s18_gsm>N</s18_gsm>
+<%endif>
+<s18_ctime>$(S18_CTIME)</s18_ctime>
+<s18_ccount>$(S18_CCOUNT)</s18_ccount>
+<s18_bal>$(S18_BAL)</s18_bal>
+<s18_bal_t>$(S18_BAL_T)</s18_bal_t>
+<s18_noring_con>$(S18_NORING_CON)</s18_noring_con>
+<s18_noanswer_con>$(S18_NOANSWER_CON)</s18_noanswer_con>
+<s18_noconnect_con>$(S18_NOCONNECT_CON)</s18_noconnect_con>
+<s18_shortcall_con>$(S18_SHORTCALL_CON)</s18_shortcall_con>
+<s18_bal_fail_con>$(S18_BAL_FAIL_CON)</s18_bal_fail_con>
+<s18_acd>$(S18_ACD)</s18_acd>
+<s18_asr>$(S18_ASR)</s18_asr>
+<s18_warning_msg>$(S18_WARNING_MSG)</s18_warning_msg>
+<s18_warning_t>$(S18_WARNING_T)</s18_warning_t>
+<s18_disable_msg>$(S18_DISABLE_MSG)</s18_disable_msg>
+<s18_disable_t>$(S18_DISABLE_T)</s18_disable_t>
+<s18_status>$(S18_STATUS)</s18_status>
+<s18_sleep_t>$(S18_SLEEP_T)</s18_sleep_t>
+<s18_imei>$(S18_IMEI)</s18_imei>
+<s18_iccid>$(S18_ICCID)</s18_iccid>
+<s18_imsi>$(S18_IMSI)</s18_imsi>
+<s18_bind_rt>$(S18_BIND_RT)</s18_bind_rt>
+<s18_sleep_msg>$(S18_SLEEP_MSG)</s18_sleep_msg>
+<t18_ctime>$(T18_CTIME)</t18_ctime>
+<t18_ccount>$(T18_CCOUNT)</t18_ccount>
+<t18_noanswer_con>$(T18_NOANSWER_CON)</t18_noanswer_con>
+<t18_acd>$(T18_ACD)</t18_acd>
+<t18_asr>$(T18_ASR)</t18_asr>
+<s18_num>$(S18_NUM)</s18_num>
+<s19_p>$(S19_P)</s19_p>
+<l19_b>$(S19_B)</l19_b>
+<l19_ol>$(S19_OL)</l19_ol>
+<s19_bind_t>$(S19_BIND_T)</s19_bind_t>
+<s19_last_reg_t>$(S19_LAST_REG_T)</s19_last_reg_t>
+<%if $(S19_GSM_R='1')>
+<s19_gsm>Y</s19_gsm>
+<%else>
+<s19_gsm>N</s19_gsm>
+<%endif>
+<s19_ctime>$(S19_CTIME)</s19_ctime>
+<s19_ccount>$(S19_CCOUNT)</s19_ccount>
+<s19_bal>$(S19_BAL)</s19_bal>
+<s19_bal_t>$(S19_BAL_T)</s19_bal_t>
+<s19_noring_con>$(S19_NORING_CON)</s19_noring_con>
+<s19_noanswer_con>$(S19_NOANSWER_CON)</s19_noanswer_con>
+<s19_noconnect_con>$(S19_NOCONNECT_CON)</s19_noconnect_con>
+<s19_shortcall_con>$(S19_SHORTCALL_CON)</s19_shortcall_con>
+<s19_bal_fail_con>$(S19_BAL_FAIL_CON)</s19_bal_fail_con>
+<s19_acd>$(S19_ACD)</s19_acd>
+<s19_asr>$(S19_ASR)</s19_asr>
+<s19_warning_msg>$(S19_WARNING_MSG)</s19_warning_msg>
+<s19_warning_t>$(S19_WARNING_T)</s19_warning_t>
+<s19_disable_msg>$(S19_DISABLE_MSG)</s19_disable_msg>
+<s19_disable_t>$(S19_DISABLE_T)</s19_disable_t>
+<s19_status>$(S19_STATUS)</s19_status>
+<s19_sleep_t>$(S19_SLEEP_T)</s19_sleep_t>
+<s19_imei>$(S19_IMEI)</s19_imei>
+<s19_iccid>$(S19_ICCID)</s19_iccid>
+<s19_imsi>$(S19_IMSI)</s19_imsi>
+<s19_bind_rt>$(S19_BIND_RT)</s19_bind_rt>
+<s19_sleep_msg>$(S19_SLEEP_MSG)</s19_sleep_msg>
+<t19_ctime>$(T19_CTIME)</t19_ctime>
+<t19_ccount>$(T19_CCOUNT)</t19_ccount>
+<t19_noanswer_con>$(T19_NOANSWER_CON)</t19_noanswer_con>
+<t19_acd>$(T19_ACD)</t19_acd>
+<t19_asr>$(T19_ASR)</t19_asr>
+<s19_num>$(S19_NUM)</s19_num>
+<s20_p>$(S20_P)</s20_p>
+<l20_b>$(S20_B)</l20_b>
+<l20_ol>$(S20_OL)</l20_ol>
+<s20_bind_t>$(S20_BIND_T)</s20_bind_t>
+<s20_last_reg_t>$(S20_LAST_REG_T)</s20_last_reg_t>
+<%if $(S20_GSM_R='1')>
+<s20_gsm>Y</s20_gsm>
+<%else>
+<s20_gsm>N</s20_gsm>
+<%endif>
+<s20_ctime>$(S20_CTIME)</s20_ctime>
+<s20_ccount>$(S20_CCOUNT)</s20_ccount>
+<s20_bal>$(S20_BAL)</s20_bal>
+<s20_bal_t>$(S20_BAL_T)</s20_bal_t>
+<s20_noring_con>$(S20_NORING_CON)</s20_noring_con>
+<s20_noanswer_con>$(S20_NOANSWER_CON)</s20_noanswer_con>
+<s20_noconnect_con>$(S20_NOCONNECT_CON)</s20_noconnect_con>
+<s20_shortcall_con>$(S20_SHORTCALL_CON)</s20_shortcall_con>
+<s20_bal_fail_con>$(S20_BAL_FAIL_CON)</s20_bal_fail_con>
+<s20_acd>$(S20_ACD)</s20_acd>
+<s20_asr>$(S20_ASR)</s20_asr>
+<s20_warning_msg>$(S20_WARNING_MSG)</s20_warning_msg>
+<s20_warning_t>$(S20_WARNING_T)</s20_warning_t>
+<s20_disable_msg>$(S20_DISABLE_MSG)</s20_disable_msg>
+<s20_disable_t>$(S20_DISABLE_T)</s20_disable_t>
+<s20_status>$(S20_STATUS)</s20_status>
+<s20_sleep_t>$(S20_SLEEP_T)</s20_sleep_t>
+<s20_imei>$(S20_IMEI)</s20_imei>
+<s20_iccid>$(S20_ICCID)</s20_iccid>
+<s20_imsi>$(S20_IMSI)</s20_imsi>
+<s20_bind_rt>$(S20_BIND_RT)</s20_bind_rt>
+<s20_sleep_msg>$(S20_SLEEP_MSG)</s20_sleep_msg>
+<t20_ctime>$(T20_CTIME)</t20_ctime>
+<t20_ccount>$(T20_CCOUNT)</t20_ccount>
+<t20_noanswer_con>$(T20_NOANSWER_CON)</t20_noanswer_con>
+<t20_acd>$(T20_ACD)</t20_acd>
+<t20_asr>$(T20_ASR)</t20_asr>
+<s20_num>$(S20_NUM)</s20_num>
+<s21_p>$(S21_P)</s21_p>
+<l21_b>$(S21_B)</l21_b>
+<l21_ol>$(S21_OL)</l21_ol>
+<s21_bind_t>$(S21_BIND_T)</s21_bind_t>
+<s21_last_reg_t>$(S21_LAST_REG_T)</s21_last_reg_t>
+<%if $(S21_GSM_R='1')>
+<s21_gsm>Y</s21_gsm>
+<%else>
+<s21_gsm>N</s21_gsm>
+<%endif>
+<s21_ctime>$(S21_CTIME)</s21_ctime>
+<s21_ccount>$(S21_CCOUNT)</s21_ccount>
+<s21_bal>$(S21_BAL)</s21_bal>
+<s21_bal_t>$(S21_BAL_T)</s21_bal_t>
+<s21_noring_con>$(S21_NORING_CON)</s21_noring_con>
+<s21_noanswer_con>$(S21_NOANSWER_CON)</s21_noanswer_con>
+<s21_noconnect_con>$(S21_NOCONNECT_CON)</s21_noconnect_con>
+<s21_shortcall_con>$(S21_SHORTCALL_CON)</s21_shortcall_con>
+<s21_bal_fail_con>$(S21_BAL_FAIL_CON)</s21_bal_fail_con>
+<s21_acd>$(S21_ACD)</s21_acd>
+<s21_asr>$(S21_ASR)</s21_asr>
+<s21_warning_msg>$(S21_WARNING_MSG)</s21_warning_msg>
+<s21_warning_t>$(S21_WARNING_T)</s21_warning_t>
+<s21_disable_msg>$(S21_DISABLE_MSG)</s21_disable_msg>
+<s21_disable_t>$(S21_DISABLE_T)</s21_disable_t>
+<s21_status>$(S21_STATUS)</s21_status>
+<s21_sleep_t>$(S21_SLEEP_T)</s21_sleep_t>
+<s21_imei>$(S21_IMEI)</s21_imei>
+<s21_iccid>$(S21_ICCID)</s21_iccid>
+<s21_imsi>$(S21_IMSI)</s21_imsi>
+<s21_bind_rt>$(S21_BIND_RT)</s21_bind_rt>
+<s21_sleep_msg>$(S21_SLEEP_MSG)</s21_sleep_msg>
+<t21_ctime>$(T21_CTIME)</t21_ctime>
+<t21_ccount>$(T21_CCOUNT)</t21_ccount>
+<t21_noanswer_con>$(T21_NOANSWER_CON)</t21_noanswer_con>
+<t21_acd>$(T21_ACD)</t21_acd>
+<t21_asr>$(T21_ASR)</t21_asr>
+<s21_num>$(S21_NUM)</s21_num>
+<s22_p>$(S22_P)</s22_p>
+<l22_b>$(S22_B)</l22_b>
+<l22_ol>$(S22_OL)</l22_ol>
+<s22_bind_t>$(S22_BIND_T)</s22_bind_t>
+<s22_last_reg_t>$(S22_LAST_REG_T)</s22_last_reg_t>
+<%if $(S22_GSM_R='1')>
+<s22_gsm>Y</s22_gsm>
+<%else>
+<s22_gsm>N</s22_gsm>
+<%endif>
+<s22_ctime>$(S22_CTIME)</s22_ctime>
+<s22_ccount>$(S22_CCOUNT)</s22_ccount>
+<s22_bal>$(S22_BAL)</s22_bal>
+<s22_bal_t>$(S22_BAL_T)</s22_bal_t>
+<s22_noring_con>$(S22_NORING_CON)</s22_noring_con>
+<s22_noanswer_con>$(S22_NOANSWER_CON)</s22_noanswer_con>
+<s22_noconnect_con>$(S22_NOCONNECT_CON)</s22_noconnect_con>
+<s22_shortcall_con>$(S22_SHORTCALL_CON)</s22_shortcall_con>
+<s22_bal_fail_con>$(S22_BAL_FAIL_CON)</s22_bal_fail_con>
+<s22_acd>$(S22_ACD)</s22_acd>
+<s22_asr>$(S22_ASR)</s22_asr>
+<s22_warning_msg>$(S22_WARNING_MSG)</s22_warning_msg>
+<s22_warning_t>$(S22_WARNING_T)</s22_warning_t>
+<s22_disable_msg>$(S22_DISABLE_MSG)</s22_disable_msg>
+<s22_disable_t>$(S22_DISABLE_T)</s22_disable_t>
+<s22_status>$(S22_STATUS)</s22_status>
+<s22_sleep_t>$(S22_SLEEP_T)</s22_sleep_t>
+<s22_imei>$(S22_IMEI)</s22_imei>
+<s22_iccid>$(S22_ICCID)</s22_iccid>
+<s22_imsi>$(S22_IMSI)</s22_imsi>
+<s22_bind_rt>$(S22_BIND_RT)</s22_bind_rt>
+<s22_sleep_msg>$(S22_SLEEP_MSG)</s22_sleep_msg>
+<t22_ctime>$(T22_CTIME)</t22_ctime>
+<t22_ccount>$(T22_CCOUNT)</t22_ccount>
+<t22_noanswer_con>$(T22_NOANSWER_CON)</t22_noanswer_con>
+<t22_acd>$(T22_ACD)</t22_acd>
+<t22_asr>$(T22_ASR)</t22_asr>
+<s22_num>$(S22_NUM)</s22_num>
+<s23_p>$(S23_P)</s23_p>
+<l23_b>$(S23_B)</l23_b>
+<l23_ol>$(S23_OL)</l23_ol>
+<s23_bind_t>$(S23_BIND_T)</s23_bind_t>
+<s23_last_reg_t>$(S23_LAST_REG_T)</s23_last_reg_t>
+<%if $(S23_GSM_R='1')>
+<s23_gsm>Y</s23_gsm>
+<%else>
+<s23_gsm>N</s23_gsm>
+<%endif>
+<s23_ctime>$(S23_CTIME)</s23_ctime>
+<s23_ccount>$(S23_CCOUNT)</s23_ccount>
+<s23_bal>$(S23_BAL)</s23_bal>
+<s23_bal_t>$(S23_BAL_T)</s23_bal_t>
+<s23_noring_con>$(S23_NORING_CON)</s23_noring_con>
+<s23_noanswer_con>$(S23_NOANSWER_CON)</s23_noanswer_con>
+<s23_noconnect_con>$(S23_NOCONNECT_CON)</s23_noconnect_con>
+<s23_shortcall_con>$(S23_SHORTCALL_CON)</s23_shortcall_con>
+<s23_bal_fail_con>$(S23_BAL_FAIL_CON)</s23_bal_fail_con>
+<s23_acd>$(S23_ACD)</s23_acd>
+<s23_asr>$(S23_ASR)</s23_asr>
+<s23_warning_msg>$(S23_WARNING_MSG)</s23_warning_msg>
+<s23_warning_t>$(S23_WARNING_T)</s23_warning_t>
+<s23_disable_msg>$(S23_DISABLE_MSG)</s23_disable_msg>
+<s23_disable_t>$(S23_DISABLE_T)</s23_disable_t>
+<s23_status>$(S23_STATUS)</s23_status>
+<s23_sleep_t>$(S23_SLEEP_T)</s23_sleep_t>
+<s23_imei>$(S23_IMEI)</s23_imei>
+<s23_iccid>$(S23_ICCID)</s23_iccid>
+<s23_imsi>$(S23_IMSI)</s23_imsi>
+<s23_bind_rt>$(S23_BIND_RT)</s23_bind_rt>
+<s23_sleep_msg>$(S23_SLEEP_MSG)</s23_sleep_msg>
+<t23_ctime>$(T23_CTIME)</t23_ctime>
+<t23_ccount>$(T23_CCOUNT)</t23_ccount>
+<t23_noanswer_con>$(T23_NOANSWER_CON)</t23_noanswer_con>
+<t23_acd>$(T23_ACD)</t23_acd>
+<t23_asr>$(T23_ASR)</t23_asr>
+<s23_num>$(S23_NUM)</s23_num>
+<s24_p>$(S24_P)</s24_p>
+<l24_b>$(S24_B)</l24_b>
+<l24_ol>$(S24_OL)</l24_ol>
+<s24_bind_t>$(S24_BIND_T)</s24_bind_t>
+<s24_last_reg_t>$(S24_LAST_REG_T)</s24_last_reg_t>
+<%if $(S24_GSM_R='1')>
+<s24_gsm>Y</s24_gsm>
+<%else>
+<s24_gsm>N</s24_gsm>
+<%endif>
+<s24_ctime>$(S24_CTIME)</s24_ctime>
+<s24_ccount>$(S24_CCOUNT)</s24_ccount>
+<s24_bal>$(S24_BAL)</s24_bal>
+<s24_bal_t>$(S24_BAL_T)</s24_bal_t>
+<s24_noring_con>$(S24_NORING_CON)</s24_noring_con>
+<s24_noanswer_con>$(S24_NOANSWER_CON)</s24_noanswer_con>
+<s24_noconnect_con>$(S24_NOCONNECT_CON)</s24_noconnect_con>
+<s24_shortcall_con>$(S24_SHORTCALL_CON)</s24_shortcall_con>
+<s24_bal_fail_con>$(S24_BAL_FAIL_CON)</s24_bal_fail_con>
+<s24_acd>$(S24_ACD)</s24_acd>
+<s24_asr>$(S24_ASR)</s24_asr>
+<s24_warning_msg>$(S24_WARNING_MSG)</s24_warning_msg>
+<s24_warning_t>$(S24_WARNING_T)</s24_warning_t>
+<s24_disable_msg>$(S24_DISABLE_MSG)</s24_disable_msg>
+<s24_disable_t>$(S24_DISABLE_T)</s24_disable_t>
+<s24_status>$(S24_STATUS)</s24_status>
+<s24_sleep_t>$(S24_SLEEP_T)</s24_sleep_t>
+<s24_imei>$(S24_IMEI)</s24_imei>
+<s24_iccid>$(S24_ICCID)</s24_iccid>
+<s24_imsi>$(S24_IMSI)</s24_imsi>
+<s24_bind_rt>$(S24_BIND_RT)</s24_bind_rt>
+<s24_sleep_msg>$(S24_SLEEP_MSG)</s24_sleep_msg>
+<t24_ctime>$(T24_CTIME)</t24_ctime>
+<t24_ccount>$(T24_CCOUNT)</t24_ccount>
+<t24_noanswer_con>$(T24_NOANSWER_CON)</t24_noanswer_con>
+<t24_acd>$(T24_ACD)</t24_acd>
+<t24_asr>$(T24_ASR)</t24_asr>
+<s24_num>$(S24_NUM)</s24_num>
+<s25_p>$(S25_P)</s25_p>
+<l25_b>$(S25_B)</l25_b>
+<l25_ol>$(S25_OL)</l25_ol>
+<s25_bind_t>$(S25_BIND_T)</s25_bind_t>
+<s25_last_reg_t>$(S25_LAST_REG_T)</s25_last_reg_t>
+<%if $(S25_GSM_R='1')>
+<s25_gsm>Y</s25_gsm>
+<%else>
+<s25_gsm>N</s25_gsm>
+<%endif>
+<s25_ctime>$(S25_CTIME)</s25_ctime>
+<s25_ccount>$(S25_CCOUNT)</s25_ccount>
+<s25_bal>$(S25_BAL)</s25_bal>
+<s25_bal_t>$(S25_BAL_T)</s25_bal_t>
+<s25_noring_con>$(S25_NORING_CON)</s25_noring_con>
+<s25_noanswer_con>$(S25_NOANSWER_CON)</s25_noanswer_con>
+<s25_noconnect_con>$(S25_NOCONNECT_CON)</s25_noconnect_con>
+<s25_shortcall_con>$(S25_SHORTCALL_CON)</s25_shortcall_con>
+<s25_bal_fail_con>$(S25_BAL_FAIL_CON)</s25_bal_fail_con>
+<s25_acd>$(S25_ACD)</s25_acd>
+<s25_asr>$(S25_ASR)</s25_asr>
+<s25_warning_msg>$(S25_WARNING_MSG)</s25_warning_msg>
+<s25_warning_t>$(S25_WARNING_T)</s25_warning_t>
+<s25_disable_msg>$(S25_DISABLE_MSG)</s25_disable_msg>
+<s25_disable_t>$(S25_DISABLE_T)</s25_disable_t>
+<s25_status>$(S25_STATUS)</s25_status>
+<s25_sleep_t>$(S25_SLEEP_T)</s25_sleep_t>
+<s25_imei>$(S25_IMEI)</s25_imei>
+<s25_iccid>$(S25_ICCID)</s25_iccid>
+<s25_imsi>$(S25_IMSI)</s25_imsi>
+<s25_bind_rt>$(S25_BIND_RT)</s25_bind_rt>
+<s25_sleep_msg>$(S25_SLEEP_MSG)</s25_sleep_msg>
+<t25_ctime>$(T25_CTIME)</t25_ctime>
+<t25_ccount>$(T25_CCOUNT)</t25_ccount>
+<t25_noanswer_con>$(T25_NOANSWER_CON)</t25_noanswer_con>
+<t25_acd>$(T25_ACD)</t25_acd>
+<t25_asr>$(T25_ASR)</t25_asr>
+<s25_num>$(S25_NUM)</s25_num>
+<s26_p>$(S26_P)</s26_p>
+<l26_b>$(S26_B)</l26_b>
+<l26_ol>$(S26_OL)</l26_ol>
+<s26_bind_t>$(S26_BIND_T)</s26_bind_t>
+<s26_last_reg_t>$(S26_LAST_REG_T)</s26_last_reg_t>
+<%if $(S26_GSM_R='1')>
+<s26_gsm>Y</s26_gsm>
+<%else>
+<s26_gsm>N</s26_gsm>
+<%endif>
+<s26_ctime>$(S26_CTIME)</s26_ctime>
+<s26_ccount>$(S26_CCOUNT)</s26_ccount>
+<s26_bal>$(S26_BAL)</s26_bal>
+<s26_bal_t>$(S26_BAL_T)</s26_bal_t>
+<s26_noring_con>$(S26_NORING_CON)</s26_noring_con>
+<s26_noanswer_con>$(S26_NOANSWER_CON)</s26_noanswer_con>
+<s26_noconnect_con>$(S26_NOCONNECT_CON)</s26_noconnect_con>
+<s26_shortcall_con>$(S26_SHORTCALL_CON)</s26_shortcall_con>
+<s26_bal_fail_con>$(S26_BAL_FAIL_CON)</s26_bal_fail_con>
+<s26_acd>$(S26_ACD)</s26_acd>
+<s26_asr>$(S26_ASR)</s26_asr>
+<s26_warning_msg>$(S26_WARNING_MSG)</s26_warning_msg>
+<s26_warning_t>$(S26_WARNING_T)</s26_warning_t>
+<s26_disable_msg>$(S26_DISABLE_MSG)</s26_disable_msg>
+<s26_disable_t>$(S26_DISABLE_T)</s26_disable_t>
+<s26_status>$(S26_STATUS)</s26_status>
+<s26_sleep_t>$(S26_SLEEP_T)</s26_sleep_t>
+<s26_imei>$(S26_IMEI)</s26_imei>
+<s26_iccid>$(S26_ICCID)</s26_iccid>
+<s26_imsi>$(S26_IMSI)</s26_imsi>
+<s26_bind_rt>$(S26_BIND_RT)</s26_bind_rt>
+<s26_sleep_msg>$(S26_SLEEP_MSG)</s26_sleep_msg>
+<t26_ctime>$(T26_CTIME)</t26_ctime>
+<t26_ccount>$(T26_CCOUNT)</t26_ccount>
+<t26_noanswer_con>$(T26_NOANSWER_CON)</t26_noanswer_con>
+<t26_acd>$(T26_ACD)</t26_acd>
+<t26_asr>$(T26_ASR)</t26_asr>
+<s26_num>$(S26_NUM)</s26_num>
+<s27_p>$(S27_P)</s27_p>
+<l27_b>$(S27_B)</l27_b>
+<l27_ol>$(S27_OL)</l27_ol>
+<s27_bind_t>$(S27_BIND_T)</s27_bind_t>
+<s27_last_reg_t>$(S27_LAST_REG_T)</s27_last_reg_t>
+<%if $(S27_GSM_R='1')>
+<s27_gsm>Y</s27_gsm>
+<%else>
+<s27_gsm>N</s27_gsm>
+<%endif>
+<s27_ctime>$(S27_CTIME)</s27_ctime>
+<s27_ccount>$(S27_CCOUNT)</s27_ccount>
+<s27_bal>$(S27_BAL)</s27_bal>
+<s27_bal_t>$(S27_BAL_T)</s27_bal_t>
+<s27_noring_con>$(S27_NORING_CON)</s27_noring_con>
+<s27_noanswer_con>$(S27_NOANSWER_CON)</s27_noanswer_con>
+<s27_noconnect_con>$(S27_NOCONNECT_CON)</s27_noconnect_con>
+<s27_shortcall_con>$(S27_SHORTCALL_CON)</s27_shortcall_con>
+<s27_bal_fail_con>$(S27_BAL_FAIL_CON)</s27_bal_fail_con>
+<s27_acd>$(S27_ACD)</s27_acd>
+<s27_asr>$(S27_ASR)</s27_asr>
+<s27_warning_msg>$(S27_WARNING_MSG)</s27_warning_msg>
+<s27_warning_t>$(S27_WARNING_T)</s27_warning_t>
+<s27_disable_msg>$(S27_DISABLE_MSG)</s27_disable_msg>
+<s27_disable_t>$(S27_DISABLE_T)</s27_disable_t>
+<s27_status>$(S27_STATUS)</s27_status>
+<s27_sleep_t>$(S27_SLEEP_T)</s27_sleep_t>
+<s27_imei>$(S27_IMEI)</s27_imei>
+<s27_iccid>$(S27_ICCID)</s27_iccid>
+<s27_imsi>$(S27_IMSI)</s27_imsi>
+<s27_bind_rt>$(S27_BIND_RT)</s27_bind_rt>
+<s27_sleep_msg>$(S27_SLEEP_MSG)</s27_sleep_msg>
+<t27_ctime>$(T27_CTIME)</t27_ctime>
+<t27_ccount>$(T27_CCOUNT)</t27_ccount>
+<t27_noanswer_con>$(T27_NOANSWER_CON)</t27_noanswer_con>
+<t27_acd>$(T27_ACD)</t27_acd>
+<t27_asr>$(T27_ASR)</t27_asr>
+<s27_num>$(S27_NUM)</s27_num>
+<s28_p>$(S28_P)</s28_p>
+<l28_b>$(S28_B)</l28_b>
+<l28_ol>$(S28_OL)</l28_ol>
+<s28_bind_t>$(S28_BIND_T)</s28_bind_t>
+<s28_last_reg_t>$(S28_LAST_REG_T)</s28_last_reg_t>
+<%if $(S28_GSM_R='1')>
+<s28_gsm>Y</s28_gsm>
+<%else>
+<s28_gsm>N</s28_gsm>
+<%endif>
+<s28_ctime>$(S28_CTIME)</s28_ctime>
+<s28_ccount>$(S28_CCOUNT)</s28_ccount>
+<s28_bal>$(S28_BAL)</s28_bal>
+<s28_bal_t>$(S28_BAL_T)</s28_bal_t>
+<s28_noring_con>$(S28_NORING_CON)</s28_noring_con>
+<s28_noanswer_con>$(S28_NOANSWER_CON)</s28_noanswer_con>
+<s28_noconnect_con>$(S28_NOCONNECT_CON)</s28_noconnect_con>
+<s28_shortcall_con>$(S28_SHORTCALL_CON)</s28_shortcall_con>
+<s28_bal_fail_con>$(S28_BAL_FAIL_CON)</s28_bal_fail_con>
+<s28_acd>$(S28_ACD)</s28_acd>
+<s28_asr>$(S28_ASR)</s28_asr>
+<s28_warning_msg>$(S28_WARNING_MSG)</s28_warning_msg>
+<s28_warning_t>$(S28_WARNING_T)</s28_warning_t>
+<s28_disable_msg>$(S28_DISABLE_MSG)</s28_disable_msg>
+<s28_disable_t>$(S28_DISABLE_T)</s28_disable_t>
+<s28_status>$(S28_STATUS)</s28_status>
+<s28_sleep_t>$(S28_SLEEP_T)</s28_sleep_t>
+<s28_imei>$(S28_IMEI)</s28_imei>
+<s28_iccid>$(S28_ICCID)</s28_iccid>
+<s28_imsi>$(S28_IMSI)</s28_imsi>
+<s28_bind_rt>$(S28_BIND_RT)</s28_bind_rt>
+<s28_sleep_msg>$(S28_SLEEP_MSG)</s28_sleep_msg>
+<t28_ctime>$(T28_CTIME)</t28_ctime>
+<t28_ccount>$(T28_CCOUNT)</t28_ccount>
+<t28_noanswer_con>$(T28_NOANSWER_CON)</t28_noanswer_con>
+<t28_acd>$(T28_ACD)</t28_acd>
+<t28_asr>$(T28_ASR)</t28_asr>
+<s28_num>$(S28_NUM)</s28_num>
+<s29_p>$(S29_P)</s29_p>
+<l29_b>$(S29_B)</l29_b>
+<l29_ol>$(S29_OL)</l29_ol>
+<s29_bind_t>$(S29_BIND_T)</s29_bind_t>
+<s29_last_reg_t>$(S29_LAST_REG_T)</s29_last_reg_t>
+<%if $(S29_GSM_R='1')>
+<s29_gsm>Y</s29_gsm>
+<%else>
+<s29_gsm>N</s29_gsm>
+<%endif>
+<s29_ctime>$(S29_CTIME)</s29_ctime>
+<s29_ccount>$(S29_CCOUNT)</s29_ccount>
+<s29_bal>$(S29_BAL)</s29_bal>
+<s29_bal_t>$(S29_BAL_T)</s29_bal_t>
+<s29_noring_con>$(S29_NORING_CON)</s29_noring_con>
+<s29_noanswer_con>$(S29_NOANSWER_CON)</s29_noanswer_con>
+<s29_noconnect_con>$(S29_NOCONNECT_CON)</s29_noconnect_con>
+<s29_shortcall_con>$(S29_SHORTCALL_CON)</s29_shortcall_con>
+<s29_bal_fail_con>$(S29_BAL_FAIL_CON)</s29_bal_fail_con>
+<s29_acd>$(S29_ACD)</s29_acd>
+<s29_asr>$(S29_ASR)</s29_asr>
+<s29_warning_msg>$(S29_WARNING_MSG)</s29_warning_msg>
+<s29_warning_t>$(S29_WARNING_T)</s29_warning_t>
+<s29_disable_msg>$(S29_DISABLE_MSG)</s29_disable_msg>
+<s29_disable_t>$(S29_DISABLE_T)</s29_disable_t>
+<s29_status>$(S29_STATUS)</s29_status>
+<s29_sleep_t>$(S29_SLEEP_T)</s29_sleep_t>
+<s29_imei>$(S29_IMEI)</s29_imei>
+<s29_iccid>$(S29_ICCID)</s29_iccid>
+<s29_imsi>$(S29_IMSI)</s29_imsi>
+<s29_bind_rt>$(S29_BIND_RT)</s29_bind_rt>
+<s29_sleep_msg>$(S29_SLEEP_MSG)</s29_sleep_msg>
+<t29_ctime>$(T29_CTIME)</t29_ctime>
+<t29_ccount>$(T29_CCOUNT)</t29_ccount>
+<t29_noanswer_con>$(T29_NOANSWER_CON)</t29_noanswer_con>
+<t29_acd>$(T29_ACD)</t29_acd>
+<t29_asr>$(T29_ASR)</t29_asr>
+<s29_num>$(S29_NUM)</s29_num>
+<s30_p>$(S30_P)</s30_p>
+<l30_b>$(S30_B)</l30_b>
+<l30_ol>$(S30_OL)</l30_ol>
+<s30_bind_t>$(S30_BIND_T)</s30_bind_t>
+<s30_last_reg_t>$(S30_LAST_REG_T)</s30_last_reg_t>
+<%if $(S30_GSM_R='1')>
+<s30_gsm>Y</s30_gsm>
+<%else>
+<s30_gsm>N</s30_gsm>
+<%endif>
+<s30_ctime>$(S30_CTIME)</s30_ctime>
+<s30_ccount>$(S30_CCOUNT)</s30_ccount>
+<s30_bal>$(S30_BAL)</s30_bal>
+<s30_bal_t>$(S30_BAL_T)</s30_bal_t>
+<s30_noring_con>$(S30_NORING_CON)</s30_noring_con>
+<s30_noanswer_con>$(S30_NOANSWER_CON)</s30_noanswer_con>
+<s30_noconnect_con>$(S30_NOCONNECT_CON)</s30_noconnect_con>
+<s30_shortcall_con>$(S30_SHORTCALL_CON)</s30_shortcall_con>
+<s30_bal_fail_con>$(S30_BAL_FAIL_CON)</s30_bal_fail_con>
+<s30_acd>$(S30_ACD)</s30_acd>
+<s30_asr>$(S30_ASR)</s30_asr>
+<s30_warning_msg>$(S30_WARNING_MSG)</s30_warning_msg>
+<s30_warning_t>$(S30_WARNING_T)</s30_warning_t>
+<s30_disable_msg>$(S30_DISABLE_MSG)</s30_disable_msg>
+<s30_disable_t>$(S30_DISABLE_T)</s30_disable_t>
+<s30_status>$(S30_STATUS)</s30_status>
+<s30_sleep_t>$(S30_SLEEP_T)</s30_sleep_t>
+<s30_imei>$(S30_IMEI)</s30_imei>
+<s30_iccid>$(S30_ICCID)</s30_iccid>
+<s30_imsi>$(S30_IMSI)</s30_imsi>
+<s30_bind_rt>$(S30_BIND_RT)</s30_bind_rt>
+<s30_sleep_msg>$(S30_SLEEP_MSG)</s30_sleep_msg>
+<t30_ctime>$(T30_CTIME)</t30_ctime>
+<t30_ccount>$(T30_CCOUNT)</t30_ccount>
+<t30_noanswer_con>$(T30_NOANSWER_CON)</t30_noanswer_con>
+<t30_acd>$(T30_ACD)</t30_acd>
+<t30_asr>$(T30_ASR)</t30_asr>
+<s30_num>$(S30_NUM)</s30_num>
+<s31_p>$(S31_P)</s31_p>
+<l31_b>$(S31_B)</l31_b>
+<l31_ol>$(S31_OL)</l31_ol>
+<s31_bind_t>$(S31_BIND_T)</s31_bind_t>
+<s31_last_reg_t>$(S31_LAST_REG_T)</s31_last_reg_t>
+<%if $(S31_GSM_R='1')>
+<s31_gsm>Y</s31_gsm>
+<%else>
+<s31_gsm>N</s31_gsm>
+<%endif>
+<s31_ctime>$(S31_CTIME)</s31_ctime>
+<s31_ccount>$(S31_CCOUNT)</s31_ccount>
+<s31_bal>$(S31_BAL)</s31_bal>
+<s31_bal_t>$(S31_BAL_T)</s31_bal_t>
+<s31_noring_con>$(S31_NORING_CON)</s31_noring_con>
+<s31_noanswer_con>$(S31_NOANSWER_CON)</s31_noanswer_con>
+<s31_noconnect_con>$(S31_NOCONNECT_CON)</s31_noconnect_con>
+<s31_shortcall_con>$(S31_SHORTCALL_CON)</s31_shortcall_con>
+<s31_bal_fail_con>$(S31_BAL_FAIL_CON)</s31_bal_fail_con>
+<s31_acd>$(S31_ACD)</s31_acd>
+<s31_asr>$(S31_ASR)</s31_asr>
+<s31_warning_msg>$(S31_WARNING_MSG)</s31_warning_msg>
+<s31_warning_t>$(S31_WARNING_T)</s31_warning_t>
+<s31_disable_msg>$(S31_DISABLE_MSG)</s31_disable_msg>
+<s31_disable_t>$(S31_DISABLE_T)</s31_disable_t>
+<s31_status>$(S31_STATUS)</s31_status>
+<s31_sleep_t>$(S31_SLEEP_T)</s31_sleep_t>
+<s31_imei>$(S31_IMEI)</s31_imei>
+<s31_iccid>$(S31_ICCID)</s31_iccid>
+<s31_imsi>$(S31_IMSI)</s31_imsi>
+<s31_bind_rt>$(S31_BIND_RT)</s31_bind_rt>
+<s31_sleep_msg>$(S31_SLEEP_MSG)</s31_sleep_msg>
+<t31_ctime>$(T31_CTIME)</t31_ctime>
+<t31_ccount>$(T31_CCOUNT)</t31_ccount>
+<t31_noanswer_con>$(T31_NOANSWER_CON)</t31_noanswer_con>
+<t31_acd>$(T31_ACD)</t31_acd>
+<t31_asr>$(T31_ASR)</t31_asr>
+<s31_num>$(S31_NUM)</s31_num>
+<s32_p>$(S32_P)</s32_p>
+<l32_b>$(S32_B)</l32_b>
+<l32_ol>$(S32_OL)</l32_ol>
+<s32_bind_t>$(S32_BIND_T)</s32_bind_t>
+<s32_last_reg_t>$(S32_LAST_REG_T)</s32_last_reg_t>
+<%if $(S32_GSM_R='1')>
+<s32_gsm>Y</s32_gsm>
+<%else>
+<s32_gsm>N</s32_gsm>
+<%endif>
+<s32_ctime>$(S32_CTIME)</s32_ctime>
+<s32_ccount>$(S32_CCOUNT)</s32_ccount>
+<s32_bal>$(S32_BAL)</s32_bal>
+<s32_bal_t>$(S32_BAL_T)</s32_bal_t>
+<s32_noring_con>$(S32_NORING_CON)</s32_noring_con>
+<s32_noanswer_con>$(S32_NOANSWER_CON)</s32_noanswer_con>
+<s32_noconnect_con>$(S32_NOCONNECT_CON)</s32_noconnect_con>
+<s32_shortcall_con>$(S32_SHORTCALL_CON)</s32_shortcall_con>
+<s32_bal_fail_con>$(S32_BAL_FAIL_CON)</s32_bal_fail_con>
+<s32_acd>$(S32_ACD)</s32_acd>
+<s32_asr>$(S32_ASR)</s32_asr>
+<s32_warning_msg>$(S32_WARNING_MSG)</s32_warning_msg>
+<s32_warning_t>$(S32_WARNING_T)</s32_warning_t>
+<s32_disable_msg>$(S32_DISABLE_MSG)</s32_disable_msg>
+<s32_disable_t>$(S32_DISABLE_T)</s32_disable_t>
+<s32_status>$(S32_STATUS)</s32_status>
+<s32_sleep_t>$(S32_SLEEP_T)</s32_sleep_t>
+<s32_imei>$(S32_IMEI)</s32_imei>
+<s32_iccid>$(S32_ICCID)</s32_iccid>
+<s32_imsi>$(S32_IMSI)</s32_imsi>
+<s32_bind_rt>$(S32_BIND_RT)</s32_bind_rt>
+<s32_sleep_msg>$(S32_SLEEP_MSG)</s32_sleep_msg>
+<t32_ctime>$(T32_CTIME)</t32_ctime>
+<t32_ccount>$(T32_CCOUNT)</t32_ccount>
+<t32_noanswer_con>$(T32_NOANSWER_CON)</t32_noanswer_con>
+<t32_acd>$(T32_ACD)</t32_acd>
+<t32_asr>$(T32_ASR)</t32_asr>
+<s32_num>$(S32_NUM)</s32_num>
+</status>

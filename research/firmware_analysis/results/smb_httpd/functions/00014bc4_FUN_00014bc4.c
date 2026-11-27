@@ -1,0 +1,25 @@
+/* 00014bc4 FUN_00014bc4 */
+
+undefined4 FUN_00014bc4(undefined4 param_1,int *param_2)
+
+{
+  undefined4 uVar1;
+  char acStack_34 [32];
+  
+  uVar1 = 0xffffffff;
+  if (*param_2 != 0) {
+    uVar1 = FUN_00015dd4(*param_2);
+    if (param_2[1] == 0) {
+      fprintf((FILE *)*DAT_00014c60,DAT_00014c64,*param_2,uVar1);
+    }
+    else {
+      memset(acStack_34,0,0x20);
+      sprintf(acStack_34,DAT_00014c5c,uVar1);
+      FUN_000098cc(param_1,param_2[1],acStack_34);
+    }
+    uVar1 = 0;
+  }
+  return uVar1;
+}
+
+

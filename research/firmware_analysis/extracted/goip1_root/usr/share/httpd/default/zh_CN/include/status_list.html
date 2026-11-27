@@ -1,0 +1,657 @@
+<%if $(DIS_S_RM!=1>
+  <%if $(reset='Remain') || $(reset='剩余时间')>
+    <%if $(line1=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_EXP_RESET1>
+    <%endif>
+    <%if $(line2=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_EXP_RESET2>
+    <%endif>
+    <%if $(line3=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_EXP_RESET3>
+    <%endif>
+    <%if $(line4=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_EXP_RESET4>
+    <%endif>
+    <%if $(line5=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_EXP_RESET5>
+    <%endif>
+    <%if $(line6=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_EXP_RESET6>
+    <%endif>
+    <%if $(line7=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_EXP_RESET7>
+    <%endif>
+    <%if $(line8=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_EXP_RESET8>
+    <%endif>
+    <%call system.exec: /httpd_bin/sleep, 1>
+    <%call syscfg.save>
+    <%call httpd.relativeRedirect: status.html?type=list>
+  <%endif>
+  <%if $(reset='SMS')>
+    <%if $(line1=1)>
+      <%call system.exec: /httpd_bin/echocmd, SMS_RESET1>
+    <%endif>
+    <%if $(line2=1)>
+      <%call system.exec: /httpd_bin/echocmd, SMS_RESET2>
+    <%endif>
+    <%if $(line3=1)>
+      <%call system.exec: /httpd_bin/echocmd, SMS_RESET3>
+    <%endif>
+    <%if $(line4=1)>
+      <%call system.exec: /httpd_bin/echocmd, SMS_RESET4>
+    <%endif>
+    <%if $(line5=1)>
+      <%call system.exec: /httpd_bin/echocmd, SMS_RESET5>
+    <%endif>
+    <%if $(line6=1)>
+      <%call system.exec: /httpd_bin/echocmd, SMS_RESET6>
+    <%endif>
+    <%if $(line7=1)>
+      <%call system.exec: /httpd_bin/echocmd, SMS_RESET7>
+    <%endif>
+    <%if $(line8=1)>
+      <%call system.exec: /httpd_bin/echocmd, SMS_RESET8>
+    <%endif>
+    <%call system.exec: /httpd_bin/sleep, 1>
+    <%call syscfg.save>
+    <%call httpd.relativeRedirect: status.html?type=list>
+  <%endif>
+<%endif>
+  <%if $(reset='ACD&ASR')>
+    <%if $(line1=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_ACD_RESET1>
+    <%endif>
+    <%if $(line2=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_ACD_RESET2>
+    <%endif>
+    <%if $(line3=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_ACD_RESET3>
+    <%endif>
+    <%if $(line4=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_ACD_RESET4>
+    <%endif>
+    <%if $(line5=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_ACD_RESET5>
+    <%endif>
+    <%if $(line6=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_ACD_RESET6>
+    <%endif>
+    <%if $(line7=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_ACD_RESET7>
+    <%endif>
+    <%if $(line8=1)>
+      <%call system.exec: /httpd_bin/echocmd, SIM_ACD_RESET8>
+    <%endif>
+    <%call httpd.relativeRedirect: status.html?type=list>
+  <%endif>
+  <%if $(rst=1)>
+    <%if $(line1=1)>
+      <%call system.exec: /httpd_bin/echocmd, L_LIMIT_RST1>
+    <%endif>
+    <%if $(line2=1)>
+      <%call system.exec: /httpd_bin/echocmd, L_LIMIT_RST2>
+    <%endif>
+    <%if $(line3=1)>
+      <%call system.exec: /httpd_bin/echocmd, L_LIMIT_RST3>
+    <%endif>
+    <%if $(line4=1)>
+      <%call system.exec: /httpd_bin/echocmd, L_LIMIT_RST4>
+    <%endif>
+    <%if $(line5=1)>
+      <%call system.exec: /httpd_bin/echocmd, L_LIMIT_RST5>
+    <%endif>
+    <%if $(line6=1)>
+      <%call system.exec: /httpd_bin/echocmd, L_LIMIT_RST6>
+    <%endif>
+    <%if $(line7=1)>
+      <%call system.exec: /httpd_bin/echocmd, L_LIMIT_RST7>
+    <%endif>
+    <%if $(line8=1)>
+      <%call system.exec: /httpd_bin/echocmd, L_LIMIT_RST8>
+    <%endif>
+    <%call httpd.relativeRedirect: status.html?type=list>
+  <%endif>
+  <%if $(down=1) || $(down=0)>
+    <%if $(line=1)>
+      <%set M1_DOWN:=$(down)>
+    <%endif>
+    <%if $(line=2)>
+      <%set M2_DOWN:=$(down)>
+    <%endif>
+    <%if $(line=3)>
+      <%set M3_DOWN:=$(down)>
+    <%endif>
+    <%if $(line=4)>
+      <%set M4_DOWN:=$(down)>
+    <%endif>
+    <%if $(line=5)>
+      <%set M5_DOWN:=$(down)>
+    <%endif>
+    <%if $(line=6)>
+      <%set M6_DOWN:=$(down)>
+    <%endif>
+    <%if $(line=7)>
+      <%set M7_DOWN:=$(down)>
+    <%endif>
+    <%if $(line=8)>
+      <%set M8_DOWN:=$(down)>
+    <%endif>
+    <%call syscfg.save>
+    <%call system.exec: /httpd_bin/echocmd, MCTL>
+    <%call httpd.relativeRedirect: status.html?type=list>
+  <%endif>
+
+
+          <table border="0" cellpadding="0" cellspacing="0" width="99%">
+
+            <tr>
+             <td colspan="2" class="title2" height="25" >综合状态</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="gsm_info" class="visable">
+			   <table border="1" cellpadding="0" cellspacing="0" width="1084">
+			    <tr>
+				 <td height="25" class="title1" align="center">选择</td>
+				 <td height="25" class="title1" align="center" onclick="document.getElementById('config_form').action='status.html?type=list&rst=1';document.getElementById('config_form').submit();return false"><a href="">线路</a></td>
+				 <td height="25" class="title1" align="center" title="模块启用">启用</td>
+				 <td height="25" class="title1" align="center" title="SIM卡是否插入">SIM</td>
+				 <td height="25" class="title1" align="center" title="GSM注册状态">GSM</td>
+				 <td height="25" class="title1" align="center" title="VoIP注册状态">VOIP</td>
+				 <td height="25" class="title1" align="center" title="VoIP状态">状态</td>
+				 <td height="25" class="title1" align="center" title="短信服务器注册">SMS</td>
+		<%if $(RMSIM_ENABLE=1)>
+				 <td height="25" class="title1" align="center" title="远程SIM服务器注册">SMB</td>
+		<%endif>
+				 <td height="25" class="title1" align="center" title="Average Call Duration">ACD(秒)</td>
+				 <td height="25" class="title1" align="center" title="Average Success Ratio">ASR(%)</td>
+                                 <td height="25" class="title1" align="center" >总通话时长</td>
+		<%if $(DIS_S_RM!=1>
+                                 <td height="25" class="title1" align="center" title="接通次数/呼叫次数">通话次数</td>
+                                 <td height="25" class="title1" align="center" title="CDR开始时间">CDR开始时间</td>
+		<%endif>
+				 <td height="25" class="title1" align="center" title="GSM信号强度(Recevice Signal Strength Indicator)">信号</td>
+				 <td height="25" class="title1" align="center">运营商</td>
+				 <td height="25" class="title1" align="center" title="Broadcast Control Channel">BCCH</td>
+				 <td height="25" class="title1" align="center" title="距离上次通话的时间（分钟）">空闲时间</td>
+		<%if $(DIS_S_RM!=1>
+				 <td height="25" class="title1" align="center" title="限制通话的剩余时间（分钟）">剩余时间</td>
+				 <td height="25" class="title1" align="center" title="限制短信的剩余数量">剩余短信</td>
+		<%endif>
+				 <td height="25" class="title1" align="center">重置</td>
+				</tr>
+
+
+                <%if $(TELPORT -ge 1)>
+                <tr>
+
+                 <td height="25" class="title11" align="center"><input name="line1" id="line1" type='checkbox' value="1"></td>
+                 <td height="25" class="title11" align="center" id="l1_module_status_gsm" title="$(LINE1_WARN)" >$(LINE1_WARN!=''?'<a href="?type=list&rst=1&line1=1"><font color="#FF0000">1</font></a>':'1')</td>
+                 <td height="25" class="title11" align="center" id="l1_module_status" title="$(M1_DOWN='1'?'Click to turn on module':'Click to shut down module')">$(M1_DOWN='1'?'<a href="?type=list&down=0&line=1"><font color="#FF0000">N</font></a>':'<a href="?type=list&down=1&line=1">Y</a>')</td>
+                <%if $(LINE1_GSM_SIM='INSERTED')>
+                 <td height="25" class="text2" align="center" id="l1_gsm_sim">Y</td>
+                <%elif $(LINE1_GSM_SIM='NOT INSERTED')>
+                 <td height="25" class="text2" align="center" id="l1_gsm_sim"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l1_gsm_sim"><font color="#FF0000">$(LINE1_GSM_SIM)</font></td>
+                <%endif>
+                <%if $(LINE1_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l1_gsm_status">Y</td>
+                <%elif $(LINE1_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l1_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l1_gsm_status">&nbsp;$(LINE1_GSM_STATUS)</td>
+                <%endif>
+                    <%if $(STATUS_LINE0='LOGIN')>
+                    <td height="25" class="text" align="center" id="l1_status_line">Y</td>
+                    <%elif $(STATUS_LINE0='LOGOUT') || $(STATUS_LINE0='DOWN')>
+                    <td height="25" class="text" align="center" id="l1_status_line"><span style="color: #FF0000">N</span></td>
+                    <%else>
+                    <td height="25" class="text" align="center" id="l1_status_line"><span style="color: #FF0000">$(STATUS_LINE0)</span></td>
+                    <%endif>
+                 <td height="25" class="text" align="center" id="l1_line_state">&nbsp;$(LINE1_STATE)</td>
+                 <td height="25" class="text" align="center" id="l1_sms_login">&nbsp;$(LINE1_SMS_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%if $(RMSIM_ENABLE=1)>
+                 <td height="25" class="text" align="center" id="l1_smb_login">&nbsp;$(LINE1_SMB_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l1_acd">$(LINE1_ACD)</td>
+                 <td height="25" class="text" align="center" id="l1_asr">$(LINE1_ASR)</td>
+                 <td height="25" class="text" align="center" id="l1_callt">$(LINE1_CALLT)</td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text" align="center" id="l1_callc">$(LINE1_CALLC)</td>
+                 <td height="25" class="text" align="center" id="l1_cdrt">$(LINE1_RCT)</td>
+                <%endif>
+                <%if $(LINE1_GSM_SIGNAL='99') || $(LINE1_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l1_gsm_signal">&nbsp;<font color="#FF0000">$(LINE1_GSM_SIGNAL)</font></td>
+                <%elif $(LINE1_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l1_gsm_signal">&nbsp;<font color="#FF8000">$(LINE1_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l1_gsm_signal">&nbsp;$(LINE1_GSM_SIGNAL)</td>
+                <%endif>
+
+                 <td height="25" class="text2" align="center" id="l1_gsm_cur_oper">&nbsp;$(LINE1_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l1_gsm_cur_bst" title="$(LINE1_LAC)">&nbsp;$(LINE1_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l1_nocall_t">&nbsp;$(LINE1_NOCALL_T)</td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text2" align="center" id="l1_sim_remain">&nbsp;$(LINE1_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE1_SIM_REMAIN_M)</td>
+                 <td height="25" class="text2" align="center" id="l1_sms_count"></td>
+                <%endif>
+                 <td height="25" class="text2" align="center"><%if $(DIS_S_RM!=1><input type="button" name="line1_sim_exp_reset" class="button" value="剩余时间" onclick="window.location.href='status.html?type=list&reset=Remain&line1=1'">&nbsp;<input type="button" name="line1_sms_reset" class="button" value="SMS" onclick="window.location.href='status.html?type=list&reset=SMS&line1=1'">&nbsp;<%endif><input type="button" name="line1_sim_acd_reset" class="button" value="ACD&ASR" onclick="window.location.href='status.html?type=list&reset=ACD%26ASR&line1=1'"></td>
+                </tr>
+                <%endif>
+
+                <%if $(TELPORT -ge 2)>
+                <tr>
+
+                 <td height="25" class="title11" align="center"><input name="line2" id="line2" type='checkbox' value="1"></td>
+                 <td height="25" class="title11" align="center" id="l2_module_status_gsm" title="$(LINE2_WARN)" >$(LINE2_WARN!=''?'<a href="?type=list&rst=1&line2=1"><font color="#FF0000">2</font></a>':'2')</td>
+                 <td height="25" class="title11" align="center" id="l2_module_status" title="$(M2_DOWN='1'?'Click to turn on module':'Click to shut down module')">$(M2_DOWN='1'?'<a href="?type=list&down=0&line=2"><font color="#FF0000">N</font></a>':'<a href="?type=list&down=1&line=2">Y</a>')</td>
+                <%if $(LINE2_GSM_SIM='INSERTED')>
+                 <td height="25" class="text2" align="center" id="l2_gsm_sim">Y</td>
+                <%elif $(LINE2_GSM_SIM='NOT INSERTED')>
+                 <td height="25" class="text2" align="center" id="l2_gsm_sim"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l2_gsm_sim"><font color="#FF0000">$(LINE2_GSM_SIM)</font></td>
+                <%endif>
+                <%if $(LINE2_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l2_gsm_status">Y</td>
+                <%elif $(LINE2_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l2_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l2_gsm_status">&nbsp;$(LINE2_GSM_STATUS)</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l2_status_line">&nbsp;$(STATUS_LINE1='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+                 <td height="25" class="text" align="center" id="l2_line_state">&nbsp;$(LINE2_STATE)</td>
+                 <td height="25" class="text" align="center" id="l2_sms_login">&nbsp;$(LINE2_SMS_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%if $(RMSIM_ENABLE=1)>
+                 <td height="25" class="text" align="center" id="l2_smb_login">&nbsp;$(LINE2_SMB_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l2_acd">$(LINE2_ACD)</td>
+                 <td height="25" class="text" align="center" id="l2_asr">$(LINE2_ASR)</td>
+                 <td height="25" class="text" align="center" id="l2_callt"></td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text" align="center" id="l2_callc">$(LINE2_CALLC)</td>
+                 <td height="25" class="text" align="center" id="l2_cdrt">$(LINE2_RCT)</td>
+                <%endif>
+                <%if $(LINE2_GSM_SIGNAL='99') || $(LINE2_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l2_gsm_signal">&nbsp;<font color="#FF0000">$(LINE2_GSM_SIGNAL)</font></td>
+                <%elif $(LINE2_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l2_gsm_signal">&nbsp;<font color="#FF8000">$(LINE2_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l2_gsm_signal">&nbsp;$(LINE2_GSM_SIGNAL)</td>
+                <%endif>
+
+                 <td height="25" class="text2" align="center" id="l2_gsm_cur_oper">&nbsp;$(LINE2_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l2_gsm_cur_bst" title="$(LINE2_LAC)">&nbsp;$(LINE2_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l2_nocall_t">&nbsp;$(LINE2_NOCALL_T)</td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text2" align="center" id="l2_sim_remain">&nbsp;$(LINE2_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE2_SIM_REMAIN_M)</td>
+                 <td height="25" class="text2" align="center" id="l2_sms_count"></td>
+                <%endif>
+                 <td height="25" class="text2" align="center"><%if $(DIS_S_RM!=1><input type="button" name="line2_sim_exp_reset" class="button" value="剩余时间" onclick="window.location.href='status.html?type=list&reset=Remain&line2=1'">&nbsp;<input type="button" name="line2_sms_reset" class="button" value="SMS" onclick="window.location.href='status.html?type=list&reset=SMS&line2=1'">&nbsp;<%endif><input type="button" name="line2_sim_acd_reset" class="button" value="ACD&ASR" onclick="window.location.href='status.html?type=list&reset=ACD%26ASR&line2=1'"></td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 3)>
+                <tr>
+
+                 <td height="25" class="title11" align="center"><input name="line3" id="line3" type='checkbox' value="1"></td>
+                 <td height="25" class="title11" align="center" id="l3_module_status_gsm" title="$(LINE3_WARN)" >$(LINE3_WARN!=''?'<a href="?type=list&rst=1&line3=1"><font color="#FF0000">3</font></a>':'3')</td>
+                 <td height="25" class="title11" align="center" id="l3_module_status" title="$(M3_DOWN='1'?'Click to turn on module':'Click to shut down module')">$(M3_DOWN='1'?'<a href="?type=list&down=0&line=3"><font color="#FF0000">N</font></a>':'<a href="?type=list&down=1&line=3">Y</a>')</td>
+                <%if $(LINE3_GSM_SIM='INSERTED')>
+                 <td height="25" class="text2" align="center" id="l3_gsm_sim">Y</td>
+                <%elif $(LINE3_GSM_SIM='NOT INSERTED')>
+                 <td height="25" class="text2" align="center" id="l3_gsm_sim"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l3_gsm_sim"><font color="#FF0000">$(LINE3_GSM_SIM)</font></td>
+                <%endif>
+                <%if $(LINE3_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l3_gsm_status">Y</td>
+                <%elif $(LINE3_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l3_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l3_gsm_status">&nbsp;$(LINE3_GSM_STATUS)</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l3_status_line">&nbsp;$(STATUS_LINE2='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+                 <td height="25" class="text" align="center" id="l3_line_state">&nbsp;$(LINE3_STATE)</td>
+                 <td height="25" class="text" align="center" id="l3_sms_login">&nbsp;$(LINE3_SMS_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%if $(RMSIM_ENABLE=1)>
+                 <td height="25" class="text" align="center" id="l3_smb_login">&nbsp;$(LINE3_SMB_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l3_acd">$(LINE3_ACD)</td>
+                 <td height="25" class="text" align="center" id="l3_asr">$(LINE3_ASR)</td>
+                 <td height="25" class="text" align="center" id="l3_callt"></td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text" align="center" id="l3_callc">$(LINE3_CALLC)</td>
+                 <td height="25" class="text" align="center" id="l3_cdrt">$(LINE3_RCT)</td>
+                <%endif>
+                <%if $(LINE3_GSM_SIGNAL='99') || $(LINE3_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l3_gsm_signal">&nbsp;<font color="#FF0000">$(LINE3_GSM_SIGNAL)</font></td>
+                <%elif $(LINE3_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l3_gsm_signal">&nbsp;<font color="#FF8000">$(LINE3_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l3_gsm_signal">&nbsp;$(LINE3_GSM_SIGNAL)</td>
+                <%endif>
+
+                 <td height="25" class="text2" align="center" id="l3_gsm_cur_oper">&nbsp;$(LINE3_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l3_gsm_cur_bst" title="$(LINE3_LAC)">&nbsp;$(LINE3_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l3_nocall_t">&nbsp;$(LINE3_NOCALL_T)</td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text2" align="center" id="l3_sim_remain">&nbsp;$(LINE3_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE3_SIM_REMAIN_M)</td>
+                 <td height="25" class="text2" align="center" id="l3_sms_count"></td>
+                <%endif>
+                 <td height="25" class="text2" align="center"><%if $(DIS_S_RM!=1><input type="button" name="line3_sim_exp_reset" class="button" value="剩余时间" onclick="window.location.href='status.html?type=list&reset=Remain&line3=1'">&nbsp;<input type="button" name="line3_sms_reset" class="button" value="SMS" onclick="window.location.href='status.html?type=list&reset=SMS&line3=1'">&nbsp;<%endif><input type="button" name="line3_sim_acd_reset" class="button" value="ACD&ASR" onclick="window.location.href='status.html?type=list&reset=ACD%26ASR&line3=1'"></td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 4)>
+                <tr>
+
+                 <td height="25" class="title11" align="center"><input name="line4" id="line4" type='checkbox' value="1"></td>
+                 <td height="25" class="title11" align="center" id="l4_module_status_gsm" title="$(LINE4_WARN)" >$(LINE4_WARN!=''?'<a href="?type=list&rst=1&line4=1"><font color="#FF0000">4</font></a>':'4')</td>
+                 <td height="25" class="title11" align="center" id="l4_module_status" title="$(M4_DOWN='1'?'Click to turn on module':'Click to shut down module')">$(M4_DOWN='1'?'<a href="?type=list&down=0&line=4"><font color="#FF0000">N</font></a>':'<a href="?type=list&down=1&line=4">Y</a>')</td>
+                <%if $(LINE4_GSM_SIM='INSERTED')>
+                 <td height="25" class="text2" align="center" id="l4_gsm_sim">Y</td>
+                <%elif $(LINE4_GSM_SIM='NOT INSERTED')>
+                 <td height="25" class="text2" align="center" id="l4_gsm_sim"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l4_gsm_sim"><font color="#FF0000">$(LINE4_GSM_SIM)</font></td>
+                <%endif>
+                <%if $(LINE4_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l4_gsm_status">Y</td>
+                <%elif $(LINE4_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l4_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l4_gsm_status">&nbsp;$(LINE4_GSM_STATUS)</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l4_status_line">&nbsp;$(STATUS_LINE3='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+                 <td height="25" class="text" align="center" id="l4_line_state">&nbsp;$(LINE4_STATE)</td>
+                 <td height="25" class="text" align="center" id="l4_sms_login">&nbsp;$(LINE4_SMS_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%if $(RMSIM_ENABLE=1)>
+                 <td height="25" class="text" align="center" id="l4_smb_login">&nbsp;$(LINE4_SMB_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l4_acd">$(LINE4_ACD)</td>
+                 <td height="25" class="text" align="center" id="l4_asr">$(LINE4_ASR)</td>
+                 <td height="25" class="text" align="center" id="l4_callt"></td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text" align="center" id="l4_callc">$(LINE4_CALLC)</td>
+                 <td height="25" class="text" align="center" id="l4_cdrt">$(LINE4_RCT)</td>
+                <%endif>
+                <%if $(LINE4_GSM_SIGNAL='99') || $(LINE4_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l4_gsm_signal">&nbsp;<font color="#FF0000">$(LINE4_GSM_SIGNAL)</font></td>
+                <%elif $(LINE4_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l4_gsm_signal">&nbsp;<font color="#FF8000">$(LINE4_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l4_gsm_signal">&nbsp;$(LINE4_GSM_SIGNAL)</td>
+                <%endif>
+
+                 <td height="25" class="text2" align="center" id="l4_gsm_cur_oper">&nbsp;$(LINE4_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l4_gsm_cur_bst" title="$(LINE4_LAC)">&nbsp;$(LINE4_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l4_nocall_t">&nbsp;$(LINE4_NOCALL_T)</td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text2" align="center" id="l4_sim_remain">&nbsp;$(LINE4_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE4_SIM_REMAIN_M)</td>
+                 <td height="25" class="text2" align="center" id="l4_sms_count"></td>
+                <%endif>
+                 <td height="25" class="text2" align="center"><%if $(DIS_S_RM!=1><input type="button" name="line4_sim_exp_reset" class="button" value="剩余时间" onclick="window.location.href='status.html?type=list&reset=Remain&line4=1'">&nbsp;<input type="button" name="line4_sms_reset" class="button" value="SMS" onclick="window.location.href='status.html?type=list&reset=SMS&line4=1'">&nbsp;<%endif><input type="button" name="line4_sim_acd_reset" class="button" value="ACD&ASR" onclick="window.location.href='status.html?type=list&reset=ACD%26ASR&line4=1'"></td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 5)>
+                <tr>
+
+                 <td height="25" class="title11" align="center"><input name="line5" id="line5" type='checkbox' value="1"></td>
+                 <td height="25" class="title11" align="center" id="l5_module_status_gsm" title="$(LINE5_WARN)" >$(LINE5_WARN!=''?'<a href="?type=list&rst=1&line5=1"><font color="#FF0000">5</font></a>':'5')</td>
+                 <td height="25" class="title11" align="center" id="l5_module_status" title="$(M5_DOWN='1'?'Click to turn on module':'Click to shut down module')">$(M5_DOWN='1'?'<a href="?type=list&down=0&line=5"><font color="#FF0000">N</font></a>':'<a href="?type=list&down=1&line=5">Y</a>')</td>
+                <%if $(LINE5_GSM_SIM='INSERTED')>
+                 <td height="25" class="text2" align="center" id="l5_gsm_sim">Y</td>
+                <%elif $(LINE5_GSM_SIM='NOT INSERTED')>
+                 <td height="25" class="text2" align="center" id="l5_gsm_sim"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l5_gsm_sim"><font color="#FF0000">$(LINE5_GSM_SIM)</font></td>
+                <%endif>
+                <%if $(LINE5_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l5_gsm_status">Y</td>
+                <%elif $(LINE5_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l5_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l5_gsm_status">&nbsp;$(LINE5_GSM_STATUS)</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l5_status_line">&nbsp;$(STATUS_LINE4='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+                 <td height="25" class="text" align="center" id="l5_line_state">&nbsp;$(LINE5_STATE)</td>
+                 <td height="25" class="text" align="center" id="l5_sms_login">&nbsp;$(LINE5_SMS_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%if $(RMSIM_ENABLE=1)>
+                 <td height="25" class="text" align="center" id="l5_smb_login">&nbsp;$(LINE5_SMB_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l5_acd">$(LINE5_ACD)</td>
+                 <td height="25" class="text" align="center" id="l5_asr">$(LINE5_ASR)</td>
+                 <td height="25" class="text" align="center" id="l5_callt"></td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text" align="center" id="l5_callc">$(LINE5_CALLC)</td>
+                 <td height="25" class="text" align="center" id="l5_cdrt">$(LINE5_RCT)</td>
+                <%endif>
+                <%if $(LINE5_GSM_SIGNAL='99') || $(LINE5_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l5_gsm_signal">&nbsp;<font color="#FF0000">$(LINE5_GSM_SIGNAL)</font></td>
+                <%elif $(LINE5_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l5_gsm_signal">&nbsp;<font color="#FF8000">$(LINE5_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l5_gsm_signal">&nbsp;$(LINE5_GSM_SIGNAL)</td>
+                <%endif>
+
+                 <td height="25" class="text2" align="center" id="l5_gsm_cur_oper">&nbsp;$(LINE5_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l5_gsm_cur_bst" title="$(LINE5_LAC)">&nbsp;$(LINE5_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l5_nocall_t">&nbsp;$(LINE5_NOCALL_T)</td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text2" align="center" id="l5_sim_remain">&nbsp;$(LINE5_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE5_SIM_REMAIN_M)</td>
+                 <td height="25" class="text2" align="center" id="l5_sms_count"></td>
+                <%endif>
+                 <td height="25" class="text2" align="center"><%if $(DIS_S_RM!=1><input type="button" name="line5_sim_exp_reset" class="button" value="剩余时间" onclick="window.location.href='status.html?type=list&reset=Remain&line5=1'">&nbsp;<input type="button" name="line5_sms_reset" class="button" value="SMS" onclick="window.location.href='status.html?type=list&reset=SMS&line5=1'">&nbsp;<%endif><input type="button" name="line5_sim_acd_reset" class="button" value="ACD&ASR" onclick="window.location.href='status.html?type=list&reset=ACD%26ASR&line5=1'"></td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 6)>
+                <tr>
+
+                 <td height="25" class="title11" align="center"><input name="line6" id="line6" type='checkbox' value="1"></td>
+                 <td height="25" class="title11" align="center" id="l6_module_status_gsm" title="$(LINE6_WARN)" >$(LINE6_WARN!=''?'<a href="?type=list&rst=1&line6=1"><font color="#FF0000">6</font></a>':'6')</td>
+                 <td height="25" class="title11" align="center" id="l6_module_status" title="$(M6_DOWN='1'?'Click to turn on module':'Click to shut down module')">$(M6_DOWN='1'?'<a href="?type=list&down=0&line=6"><font color="#FF0000">N</font></a>':'<a href="?type=list&down=1&line=6">Y</a>')</td>
+                <%if $(LINE6_GSM_SIM='INSERTED')>
+                 <td height="25" class="text2" align="center" id="l6_gsm_sim">Y</td>
+                <%elif $(LINE6_GSM_SIM='NOT INSERTED')>
+                 <td height="25" class="text2" align="center" id="l6_gsm_sim"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l6_gsm_sim"><font color="#FF0000">$(LINE6_GSM_SIM)</font></td>
+                <%endif>
+                <%if $(LINE6_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l6_gsm_status">Y</td>
+                <%elif $(LINE6_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l6_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l6_gsm_status">&nbsp;$(LINE6_GSM_STATUS)</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l6_status_line">&nbsp;$(STATUS_LINE5='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+                 <td height="25" class="text" align="center" id="l6_line_state">&nbsp;$(LINE6_STATE)</td>
+                 <td height="25" class="text" align="center" id="l6_sms_login">&nbsp;$(LINE6_SMS_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%if $(RMSIM_ENABLE=1)>
+                 <td height="25" class="text" align="center" id="l6_smb_login">&nbsp;$(LINE6_SMB_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l6_acd">$(LINE6_ACD)</td>
+                 <td height="25" class="text" align="center" id="l6_asr">$(LINE6_ASR)</td>
+                 <td height="25" class="text" align="center" id="l6_callt"></td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text" align="center" id="l6_callc">$(LINE6_CALLC)</td>
+                 <td height="25" class="text" align="center" id="l6_cdrt">$(LINE6_RCT)</td>
+                <%endif>
+                <%if $(LINE6_GSM_SIGNAL='99') || $(LINE6_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l6_gsm_signal">&nbsp;<font color="#FF0000">$(LINE6_GSM_SIGNAL)</font></td>
+                <%elif $(LINE6_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l6_gsm_signal">&nbsp;<font color="#FF8000">$(LINE6_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l6_gsm_signal">&nbsp;$(LINE6_GSM_SIGNAL)</td>
+                <%endif>
+
+                 <td height="25" class="text2" align="center" id="l6_gsm_cur_oper">&nbsp;$(LINE6_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l6_gsm_cur_bst" title="$(LINE6_LAC)">&nbsp;$(LINE6_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l6_nocall_t">&nbsp;$(LINE6_NOCALL_T)</td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text2" align="center" id="l6_sim_remain">&nbsp;$(LINE6_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE6_SIM_REMAIN_M)</td>
+                 <td height="25" class="text2" align="center" id="l6_sms_count"></td>
+                <%endif>
+                 <td height="25" class="text2" align="center"><%if $(DIS_S_RM!=1><input type="button" name="line6_sim_exp_reset" class="button" value="剩余时间" onclick="window.location.href='status.html?type=list&reset=Remain&line6=1'">&nbsp;<input type="button" name="line6_sms_reset" class="button" value="SMS" onclick="window.location.href='status.html?type=list&reset=SMS&line6=1'">&nbsp;<%endif><input type="button" name="line6_sim_acd_reset" class="button" value="ACD&ASR" onclick="window.location.href='status.html?type=list&reset=ACD%26ASR&line6=1'"></td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 7)>
+                <tr>
+
+                 <td height="25" class="title11" align="center"><input name="line7" id="line7" type='checkbox' value="1"></td>
+                 <td height="25" class="title11" align="center" id="l7_module_status_gsm" title="$(LINE7_WARN)" >$(LINE7_WARN!=''?'<a href="?type=list&rst=1&line7=1"><font color="#FF0000">7</font></a>':'7')</td>
+                 <td height="25" class="title11" align="center" id="l7_module_status" title="$(M7_DOWN='1'?'Click to turn on module':'Click to shut down module')">$(M7_DOWN='1'?'<a href="?type=list&down=0&line=7"><font color="#FF0000">N</font></a>':'<a href="?type=list&down=1&line=7">Y</a>')</td>
+                <%if $(LINE7_GSM_SIM='INSERTED')>
+                 <td height="25" class="text2" align="center" id="l7_gsm_sim">Y</td>
+                <%elif $(LINE7_GSM_SIM='NOT INSERTED')>
+                 <td height="25" class="text2" align="center" id="l7_gsm_sim"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l7_gsm_sim"><font color="#FF0000">$(LINE7_GSM_SIM)</font></td>
+                <%endif>
+                <%if $(LINE7_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l7_gsm_status">Y</td>
+                <%elif $(LINE7_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l7_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l7_gsm_status">&nbsp;$(LINE7_GSM_STATUS)</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l7_status_line">&nbsp;$(STATUS_LINE6='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+                 <td height="25" class="text" align="center" id="l7_line_state">&nbsp;$(LINE7_STATE)</td>
+                 <td height="25" class="text" align="center" id="l7_sms_login">&nbsp;$(LINE7_SMS_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%if $(RMSIM_ENABLE=1)>
+                 <td height="25" class="text" align="center" id="l7_smb_login">&nbsp;$(LINE7_SMB_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l7_acd">$(LINE7_ACD)</td>
+                 <td height="25" class="text" align="center" id="l7_asr">$(LINE7_ASR)</td>
+                 <td height="25" class="text" align="center" id="l7_callt"></td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text" align="center" id="l7_callc">$(LINE7_CALLC)</td>
+                 <td height="25" class="text" align="center" id="l7_cdrt">$(LINE7_RCT)</td>
+                <%endif>
+                <%if $(LINE7_GSM_SIGNAL='99') || $(LINE7_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l7_gsm_signal">&nbsp;<font color="#FF0000">$(LINE7_GSM_SIGNAL)</font></td>
+                <%elif $(LINE7_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l7_gsm_signal">&nbsp;<font color="#FF8000">$(LINE7_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l7_gsm_signal">&nbsp;$(LINE7_GSM_SIGNAL)</td>
+                <%endif>
+
+                 <td height="25" class="text2" align="center" id="l7_gsm_cur_oper">&nbsp;$(LINE7_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l7_gsm_cur_bst" title="$(LINE7_LAC)">&nbsp;$(LINE7_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l7_nocall_t">&nbsp;$(LINE7_NOCALL_T)</td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text2" align="center" id="l7_sim_remain">&nbsp;$(LINE7_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE7_SIM_REMAIN_M)</td>
+                 <td height="25" class="text2" align="center" id="l7_sms_count"></td>
+                <%endif>
+                 <td height="25" class="text2" align="center"><%if $(DIS_S_RM!=1><input type="button" name="line7_sim_exp_reset" class="button" value="剩余时间" onclick="window.location.href='status.html?type=list&reset=Remain&line7=1'">&nbsp;<input type="button" name="line7_sms_reset" class="button" value="SMS" onclick="window.location.href='status.html?type=list&reset=SMS&line7=1'">&nbsp;<%endif><input type="button" name="line7_sim_acd_reset" class="button" value="ACD&ASR" onclick="window.location.href='status.html?type=list&reset=ACD%26ASR&line7=1'"></td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 8)>
+                <tr>
+
+                 <td height="25" class="title11" align="center"><input name="line8" id="line8" type='checkbox' value="1"></td>
+                 <td height="25" class="title11" align="center" id="l8_module_status_gsm" title="$(LINE8_WARN)" >$(LINE8_WARN!=''?'<a href="?type=list&rst=1&line8=1"><font color="#FF0000">8</font></a>':'8')</td>
+                 <td height="25" class="title11" align="center" id="l8_module_status" title="$(M8_DOWN='1'?'Click to turn on module':'Click to shut down module')">$(M8_DOWN='1'?'<a href="?type=list&down=0&line=8"><font color="#FF0000">N</font></a>':'<a href="?type=list&down=1&line=8">Y</a>')</td>
+                <%if $(LINE8_GSM_SIM='INSERTED')>
+                 <td height="25" class="text2" align="center" id="l8_gsm_sim">Y</td>
+                <%elif $(LINE8_GSM_SIM='NOT INSERTED')>
+                 <td height="25" class="text2" align="center" id="l8_gsm_sim"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l8_gsm_sim"><font color="#FF0000">$(LINE8_GSM_SIM)</font></td>
+                <%endif>
+                <%if $(LINE8_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l8_gsm_status">Y</td>
+                <%elif $(LINE8_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l8_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l8_gsm_status">&nbsp;$(LINE8_GSM_STATUS)</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l8_status_line">&nbsp;$(STATUS_LINE7='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+                 <td height="25" class="text" align="center" id="l8_line_state">&nbsp;$(LINE8_STATE)</td>
+                 <td height="25" class="text" align="center" id="l8_sms_login">&nbsp;$(LINE8_SMS_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%if $(RMSIM_ENABLE=1)>
+                 <td height="25" class="text" align="center" id="l8_smb_login">&nbsp;$(LINE8_SMB_LOGIN='Y'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+                 <td height="25" class="text" align="center" id="l8_acd">$(LINE8_ACD)</td>
+                 <td height="25" class="text" align="center" id="l8_asr">$(LINE8_ASR)</td>
+                 <td height="25" class="text" align="center" id="l8_callt"></td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text" align="center" id="l8_callc">$(LINE8_CALLC)</td>
+                 <td height="25" class="text" align="center" id="l8_cdrt">$(LINE8_RCT)</td>
+                <%endif>
+                <%if $(LINE8_GSM_SIGNAL='99') || $(LINE8_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l8_gsm_signal">&nbsp;<font color="#FF0000">$(LINE8_GSM_SIGNAL)</font></td>
+                <%elif $(LINE8_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l8_gsm_signal">&nbsp;<font color="#FF8000">$(LINE8_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l8_gsm_signal">&nbsp;$(LINE8_GSM_SIGNAL)</td>
+                <%endif>
+
+                 <td height="25" class="text2" align="center" id="l8_gsm_cur_oper">&nbsp;$(LINE8_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l8_gsm_cur_bst" title="$(LINE8_LAC)">&nbsp;$(LINE8_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l8_nocall_t">&nbsp;$(LINE8_NOCALL_T)</td>
+                <%if $(DIS_S_RM!=1>
+                 <td height="25" class="text2" align="center" id="l8_sim_remain">&nbsp;$(LINE8_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE8_SIM_REMAIN_M)</td>
+                 <td height="25" class="text2" align="center" id="l8_sms_count"></td>
+                <%endif>
+                 <td height="25" class="text2" align="center"><%if $(DIS_S_RM!=1><input type="button" name="line8_sim_exp_reset" class="button" value="剩余时间" onclick="window.location.href='status.html?type=list&reset=Remain&line8=1'">&nbsp;<input type="button" name="line8_sms_reset" class="button" value="SMS" onclick="window.location.href='status.html?type=list&reset=SMS&line8=1'">&nbsp;<%endif><input type="button" name="line8_sim_acd_reset" class="button" value="ACD&ASR" onclick="window.location.href='status.html?type=list&reset=ACD%26ASR&line8=1'"></td>
+                </tr>
+                <%endif>
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+          </table>
+		  
+
+<script lang="javascript">
+
+function set_status_list(myajax)
+{
+	var i;
+	for(i=1;i<=$(TELPORT);i++){
+		gen_status(myajax, "_module_status_gsm", i, 0);
+		gen_title(myajax, "_module_title_gsm", i, "_module_status_gsm");
+		gen_status(myajax, "_module_status", i, 0);
+		gen_title(myajax, "_module_title", i, "_module_status");
+		gen_status(myajax, "_gsm_sim", i, 0);
+		gen_status(myajax, "_gsm_status", i, 0);
+		gen_status(myajax, "_gsm_signal", i, 1);
+		gen_status(myajax, "_gsm_cur_oper", i, 1);
+		gen_status(myajax, "_gsm_cur_bst", i, 1);
+		gen_status(myajax, "_lac", i, 1);
+		gen_title(myajax, "_lac", i, "_gsm_cur_bst")
+		gen_status(myajax, "_sim_remain", i, 1);
+                gen_status(myajax, "_status_line", i, 1);
+                gen_status(myajax, "_line_state", i, 1);
+		gen_status(myajax, "_sms_login", i, 1);
+		gen_status(myajax, "_smb_login", i, 1);
+		gen_status(myajax, "_nocall_t", i, 1);
+                gen_status(myajax, "_acd", i);
+                gen_status(myajax, "_asr", i);
+		gen_status(myajax, "_callt", i);
+                gen_status(myajax, "_rct", i);
+	<%if $(DIS_S_RM!=1)>
+                gen_status(myajax, "_callc", i);
+		gen_status(myajax, "_sms_count", i);
+		gen_status(myajax, "_call_count", i);
+	<%endif>
+	}
+}
+
+function CheckAll()
+{
+	var i;
+	var ck=document.getElementById("all").checked;
+	for(i=1;i<=$(TELPORT);i++){
+		document.getElementById("line"+i).checked=ck;
+	}
+}
+
+</script>
+

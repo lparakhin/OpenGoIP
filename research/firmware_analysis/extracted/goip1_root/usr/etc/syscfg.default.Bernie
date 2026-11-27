@@ -1,0 +1,5 @@
+ADMIN_PASSWORD="admin"
+USER_PASSWORD="user"
+SUPER_USER="nicherons"
+SUPER_PASSWORD="myspotel"
+LANG="en_US"

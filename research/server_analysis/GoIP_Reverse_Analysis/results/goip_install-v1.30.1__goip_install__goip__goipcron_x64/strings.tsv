@@ -1,0 +1,841 @@
+address	value
+00400238	/lib64/ld-linux-x86-64.so.2
+00400ae9	libmysqlclient.so.18
+00400afe	_Jv_RegisterClasses
+00400b12	_ITM_deregisterTMCloneTable
+00400b2e	__gmon_start__
+00400b3d	_ITM_registerTMCloneTable
+00400b57	mysql_error
+00400b63	mysql_fetch_row
+00400b73	mysql_num_rows
+00400b82	mysql_options
+00400b90	_fini
+00400b96	mysql_real_query
+00400ba7	mysql_store_result
+00400bba	mysql_free_result
+00400bcc	mysql_init
+00400bd7	mysql_close
+00400be3	mysql_real_connect
+00400bf6	mysql_errno
+00400c02	mysql_real_escape_string
+00400c1b	mysql_query
+00400c27	libc.so.6
+00400c31	socket
+00400c38	strcpy
+00400c3f	htonl
+00400c45	htons
+00400c4b	sprintf
+00400c53	srand
+00400c59	fopen
+00400c5f	strncmp
+00400c67	perror
+00400c6e	__isoc99_sscanf
+00400c7e	inet_ntoa
+00400c88	strncpy
+00400c90	puts
+00400c95	fork
+00400c9a	daemon
+00400ca1	select
+00400ca8	_exit
+00400cae	strdup
+00400cb5	feof
+00400cba	fgets
+00400cc0	calloc
+00400cc7	strlen
+00400cce	sigemptyset
+00400cda	memset
+00400ce1	strstr
+00400ce8	bind
+00400ced	chdir
+00400cf3	pause
+00400cf9	vsnprintf
+00400d03	ctime
+00400d09	inet_addr
+00400d13	memcpy
+00400d1a	fclose
+00400d21	malloc
+00400d28	recvfrom
+00400d31	stderr
+00400d38	system
+00400d3f	fwrite
+00400d46	gettimeofday
+00400d53	sigaction
+00400d5d	atof
+00400d62	atoi
+00400d67	waitpid
+00400d6f	localtime
+00400d79	strchr
+00400d80	fprintf
+00400d88	sendto
+00400d8f	mktime
+00400d96	sleep
+00400d9c	setsid
+00400da3	strcmp
+00400daa	__libc_start_main
+00400dbc	ntohs
+00400dc2	sysconf
+00400dca	free
+00400dcf	_edata
+00400dd6	__bss_start
+00400de2	_end
+00400de7	libmysqlclient_18
+00400df9	GLIBC_2.7
+00400e03	GLIBC_2.14
+00400e0e	GLIBC_2.2.5
+004129b0	setsid
+004129b9	/dev/null
+004129c3	fork failed
+004129cf	waitpid failed\n
+004129df	child exit\n
+004129eb	mysys over\n
+004129fa	daemon
+00412a01	sigaction failed\n
+00412a20	start
+00412a26	send_sms.c
+00412a38	update sends set sending_line=0 where id=%d
+00412a64	SEND %d %d %s\n
+00412a73	L_MSG
+00412a79	MSG %d %d %s\n
+00412a87	PASSWORD %d %s\n
+00412a97	DONE %d\n
+00412aa0	****\n%s****\n
+00412aad	sendto error
+00412aba	%s %d
+00412ac0	line_id:%d, cmd:%s, %d, line_status:%d, send_id:%d
+00412af8	PASSWORD
+00412b01	ERROR
+00412b07	%*s %*s %d
+00412b15	%*s %*s %d %d
+00412b28	start send sms, line:%d, num:%s
+00412b48	update sends set sending_line=%d where id=%d
+00412b78	update message set `over`=2 where id=%d
+00412ba0	set line%d to tail
+00412bb8	update sends set goipid=%d,error_no=%d,time=now() where id=%d
+00412bf8	update sends set goipid=%d,`over`=1,sms_no='%d',time=now() where id=%d
+00412c44	start:%d
+00412c4d	tel_list_add start
+00412c60	add sms plan, num:%s, msg_id:%d, tel_id:%d, prov_id:%d, line_id:%d
+00412ca8	update message set `over`=2 where type=100 and `over`=0 and time < (NOW() - interval 24 hour)
+00412d06	id='%d' and 
+00412d18	select id,prov,goipid,total,msg,tel from message where %s type=100 and `over`!=2 order by id limit 10000
+00412d88	select id,telnum from sends where messageid=%d and `over`=0 and error_no IS NULL 
+00412de0	update message set `over`=1 where id=%d
+00412e08	send_sms_error
+00412e20	send_sms_do_last_send
+00412e40	check_send_timeout
+00412e53	send_sms_recv
+00412e70	line_from_logout_to_login
+00412e8a	send_sms_start
+00412ea0	send_sms_start_by_line
+00412ec0	send_sms_start_by_tel
+00412ed6	free_msg
+00412ee0	send_line_to_tail
+00412f00	send_line_delete
+00412f20	msg_list_delete
+00412f30	tel_list_delete
+00412f40	send_line_add
+00412f4e	msg_list_add
+00412f5b	tel_list_add
+00412f68	send_sms_init
+00412f76	php send_mail.php "%s" "%s" "
+00412f98	send mail ok\n
+00412fa8	select json_send_url,json_recv_url from system
+00412fd7	php send_json.php "%s" "%d" &
+00412ff9	send json system ok\n
+00413010	GoIP(%s) received a SMS.
+00413030	select report_mail,fwd_mail_enable,report_http,fwd_http_enable,num from goip where id=%d
+00413090	GoIP(Id:%s,Number:%s) received a SMS.\nNumber:%s\nContent:%s
+004130cb	check1
+004130d2	check2 :%d %d %d\n
+004130e8	Register of GoIP LOGOUT in SMS Server longer than %d minutes.GoIP ID:
+0041312e	check3
+00413138	GSM of GoIP LOGOUT in SMS Server longer than %d minutes.GoIP ID:
+00413180	select report_mail,email_report_gsm_logout_enable,email_report_gsm_logout_time_limit,email_report_reg_logout_enable,email_report_reg_logout_time_limit,email_report_remain_timeout_enable,email_forward_sms_enable from system
+0041325f	 init error !
+0041326d	report:%d %d %d %d %d %d\n
+00413288	dopost.log
+00413293	inc/config.inc.php
+004132a6	localhost
+004132ba	%s %s
+004132c5	status_flag
+004132d8	select disable_status from system limit 1
+00413308	STATE:%d;id:%64[^;];password:%64[^;];gsm_remain_state:%64s
+00413343	state error
+0041334f	STATE %d DISABLE
+00413360	sendto err
+00413370	update goip set voip_state='%s' where name='%s'
+004133a0	DELIVER:%d;id:%64[^;];password:%64[^;];sms_no:%d;state:%d
+004133da	do_deliver error
+004133f0	select id from sends where goipid='%d' and sms_no=%d and now()<TIMESTAMP(time, '08:00:00') order by id desc limit 1
+00413468	update sends set received='1' where id='%s'
+00413499	DELIVER %d OK
+004134a7	deliver ok
+004134b2	sendto error
+004134bf	RECEIVE:%d;
+004134cb	id:%64[^;];
+004134d7	password:%64[^;];
+004134e9	srcnum:%64[^;];
+004134f9	smscnum
+00413501	smscnum:%64[^;];
+00413512	senttime
+0041351b	senttime:%64[^;];
+0041352d	msg:%3000c
+00413538	recvive error
+00413548	RECEIVE %d ERROR not find this id:%s, or password error
+00413580	recv:num:%s;msg:%s\n
+00413594	a old recv msg!!!!!!\n\n\n
+004135ac	a new recv msg\n
+004135c0	select id, inter from prov order by id
+004135e7	inter:%s\n
+004135f8	(SELECT provider,tel,id,name,0 as level FROM receiver where tel like '%%%s') union (SELECT provider1,tel1,id,name1,1 FROM receiver where tel1 like '%%%s' ) union (SELECT provider2,tel2,id,name2,2 FROM receiver where tel2 like '%%%s' ) 
+004136e4	get dianhua ben :%d
+004136f8	(SELECT provider,tel,id,name,0 as level FROM receiver where tel='%s') union (SELECT provider1,tel1,id,name1,1 FROM receiver where tel1='%s' ) union (SELECT provider2,tel2,id,name2,2 FROM receiver where tel2='%s' ) limit 1
+004137d6	1970-01-01 00:00:01
+004137f0	insert into receive (srcnum,provid,msg,goipid,goipname,srcid,srcname,srclevel,`time`,smscnum, senttime) \t\t\t\tvalues ('%s','%d','%s','%d','%s','%d','%s','%d', now(),'%s', '%s')
+0041389f	SELECT LAST_INSERT_ID()
+004138bc	try to CHECK forward SMS
+004138d5	date >> dopost.log &
+004138f0	echo "CHECK forward SMS\n" >> dopost.log &
+0041391a	end CHECK forward SMS
+00413930	RECEIVE %d OK
+0041393e	recvive ok
+00413950	USSN:%d;id:%64[^;];password:%64[^;];msg:%1500c
+00413980	USSN %d ERROR not find this id:%s, or password error
+004139b5	recv ussd:%s\n
+004139c8	insert into USSD (TERMID, USSD_RETURN , `INSERTTIME`) \t\t\t\tvalues ('%s','%s', now())
+00413a1c	SET NAMES 'utf8'
+00413a2d	USSN %d OK
+00413a38	RECORD
+00413a40	%[^:]:%d;id:%64[^;];password:%64[^;];dir:%d;num:%s
+00413a73	EXPIRY
+00413a80	%[^:]:%d;id:%64[^;];password:%64[^;];exp:%d
+00413aac	REMAIN
+00413ab8	%[^:]:%d;id:%64[^;];password:%64[^;];gsm_remain_time:%d
+00413af0	CELLINFO
+00413b00	%[^:]:%d;id:%64[^;];password:%64[^;];%*[^:]:%64s
+00413b31	CGATT
+00413b3c	%[^:]:%d;
+00413b46	%s %d OK
+00413b50	%s %d ERROR not find this id:%s, or password error
+00413b83	%s %d DISABLE
+00413b91	recv:num:%s;dir:%d;exp:%d;\n
+00413bad	222222\n
+00413bb8	insert into record (goipid,dir,num,`time`)                                 values ('%d','%d','%s', now())
+00413c28	update goip set last_call_record_id='%d' where id=%d
+00413c60	update record set expiry='%d' where expiry=-1 and goipid=%d and id=(select last_call_record_id from goip where id=%d limit 1) limit 1
+00413ce8	update goip set remain_time='%d' where id=%d
+00413d18	update goip set CELLINFO='%s' where id='%d'
+00413d48	update goip set CGATT='%s' where id='%d'
+00413d78	update goip set BCCH='%s' where id='%d'
+00413da0	req:%d;
+00413da8	id:%[^;];
+00413db2	pass:%[^;];
+00413dbe	num:%[^;];
+00413dc9	signal:%d;
+00413dd4	gsm_status:%[^;];
+00413de6	voip_status:%[^;];
+00413df9	voip_state:%[^;];
+00413e0b	remain_time:%d;
+00413e1b	imei:%[^;];
+00413e27	imsi:%[^;];
+00413e33	iccid:%[^;];
+00413e40	pro:%[^;];
+00413e4b	disable_status:%d;
+00413e60	ka buf:%s\n id:%s pass:%s, signal:%d, gsm:%s, voip:%s, state:%s, remain_time:%d,imei:%s,imsi:%s,iccid:%s,pro:%s,disable_status:%d\n
+00413ee2	LOGIN
+00413ee8	reg:%d;status:%d;v:%d;
+00413f00	select imsi,goip.id,auto_num_ussd from goip left join prov on goip.provider=prov.id where name='%s' limit 1
+00413f6c	imsi different
+00413f80	update goip set auto_num_c=0 where name='%s'
+00413faf	LOGOUT
+00413fb8	update goip set host='%s',port=%d,alive=1,num='%s',`signal`='%d',gsm_status='%s',voip_status='%s',voip_state='%s',keepalive_time=now(),keepalive_time_t='%d',imei='%s',imsi='%s',iccid='%s',carrier='
+0041407e	,remain_time='%d'
+00414090	,gsm_login_time=now(),gsm_login_time_t='%d'
+004140bc	 where name='%s'
+004140d0	select remain_count,remain_count_d from goip where id=%d
+00414110	update goip set remain_count=%d where id=%d
+00414140	GoIP Line(%s) remain count is down
+00414168	update goip set remain_count_d=%d where id=%d
+00414198	GoIP Line(%s) remain count of day is down
+004141c7	PASSWORD
+004141d0	ERROR
+004141d6	TIMEOUT
+004141eb	%s %d %d %s\n
+004141fc	%s %d %s\n
+00414206	****\n%s****\n
+00414213	dosend
+0041421a	dooksend
+00414228	update sends set `over`=1,goipid=%d,sms_no=%d where id=%d and messageid=%d
+00414273	dosenderror:%d:%s\n
+00414286	ERRORSEND
+00414290	update sends set goipid=%d,error_no=%d where id=%d and messageid=%d
+004142d4	dosendtimeout
+004142e2	dotimeout:%d\n
+004142f0	do rmsg
+004142fd	handle:%s,%s,%d\n
+00414313	DONE %d\n
+0041431c	free phplist messageid:%d\n
+00414337	do_phplist
+00414342	get phplist
+0041434e	send,%u\n
+00414357	send1.=,%u,%u\n
+00414379	start.=,%u,%u\n
+00414388	**** %s ****\n
+00414396	RECEIVE
+0041439e	DELIVER
+004143a6	STATE
+004143ac	%[^:]:%[^;]
+004143b8	%s %s OK
+004143c6	NUMRECORD
+004143d0	%s:%s
+004143d6	CRON2
+004143e1	AUTO_SEND
+004143ef	report_init
+004143fb	HANGUP
+00414402	recharge
+0041440b	recharge!
+00414415	START
+0041441b	START %d %*[^ ] %d
+0041442e	SYSTEM_SAVE
+00414442	goip:%d,prov:%d\n
+00414453	recv:%s\n
+0041445c	nready:%d,sec:%u,usec:%u\n
+00414476	select error
+00414483	recv1:num:%d\n
+00414496	intertel:%s\n
+004144a3	localtel:%d,%s\n
+004144b8	INSERT INTO sends (messageid,userid,telnum,recvid,recvlev,provider,total) VALUES (%d,%d,'%s',%s,%s,%s,%d)
+00414528	INSERT INTO sends (messageid,userid,telnum,recvid,recvlev,provider,goipid,total) VALUES (%d,%d,'%s',%d,%d,%d,%d,%d)
+004145a0	update message set `over`=2 where stoptime>0 and `over`=0 and stoptime<%lu
+004145f0	select id,userid,receiverid,receiverid1,receiverid2,msg,crontime,groupid,groupid1,groupid2,type,recv,recv1,recv2,tel,prov,total from message where stoptime>0 and `over`=0 and crontime<%lu order by stoptime limit 1
+004146c8	select id,userid,receiverid,receiverid1,receiverid2,msg,crontime,groupid,groupid1,groupid2,type,recv,recv1,recv2,tel,prov,total from message where `over`=0 and crontime>0 order BY crontime LIMIT 1
+0041478d	num:%d\n
+00414795	%u, %u
+004147a0	<do cron>id:%s userid:%s receiverid:%s receiverid1:%s receiverid2:%s message:%s
+004147f0	id:%s userid:%s receiverid:%s receiverid1:%s receiverid2:%s message:%s\n
+00414838	select id,inter,local from prov order by id
+00414868	********\ninter:%s,local:%s\n********\n
+00414891	do 6,7
+004148a0	select prov.id,message.tel,0,0,goipid,card_id from message,prov where prov.id=message.prov and message.id=%s
+00414918	select prov.id,message.tel,0,0 from message,prov where prov.prov=message.prov and message.id=%s
+00414980	(SELECT provider,tel,id,0 as level FROM receiver where id in (%s)) union (SELECT provider1,tel1,id,1 FROM receiver where id in (%s) ) union (SELECT provider2,tel2,id,2 FROM receiver where id in (%s) ) ORDER BY tel
+00414a58	(SELECT provider,tel,receiver.id,0 as level ROM receiver inner join recvgroup on (receiver.id=recvgroup.recvid ) where groupsid in (%s)) union ( SELECT provider1,tel1,receiver.id,1 FROM receiver inner join recvgroup on (receiver.id=recvgroup.recvid ) where groupsid in (%s)) union ( SELECT provider2,tel2,receiver.id,2 FROM receiver inner join recvgroup on (receiver.id=recvgroup.recvid ) where groupsid in (%s)) order by tel
+00414c08	(SELECT provider,tel,id,0 as level FROM receiver where %s) union (SELECT provider1,tel1,id,1 FROM receiver where %s) union (SELECT provider2,tel2,id,2 FROM receiver where %s) ORDER BY tel
+00414cc8	SELECT name,provider,host,port,id,password FROM goip where alive=1 and gsm_status='LOGIN' ORDER BY id 
+00414d2f	start to goip info:%d\n
+00414d46	000000
+00414d50	***************%d %d *************\n
+00414d74	MSG %d %d %s\n
+00414d82	not find goip
+00414d90	delete from sends where messageid=%d
+00414db8	update message set `over`=1,time=NOW() where id=%d
+00414df0	update message set `over`=2 where id=%d and crontime<%ld
+00414e29	over 1 type:%d\n
+00414e40	select id form message where `over`=0 and type=7
+00414e76	check timeout
+00414e88	update goip set alive=0,`signal`=0,gsm_status='',voip_status='',voip_state='',num='' where keepalive_time_t<%d-%d
+00414f00	update goip set alive=0,`signal`=0,gsm_status='',voip_status='',voip_state='',num='' where 1
+00414f60	update message set `over`=2 where `over`=1 and type!=100
+00414fa0	select id,name,password,provider,remain_time,group_id,report_mail from goip order by id
+00414ff8	insert into message (type,msg,crontime,tel,goipid) VALUES (%d, '%s',%ld,'%s','%d')
+0041504b	change_auto %d\n
+00415060	delete from message where type=7 and `over`=0
+00415090	insert into message (type,msg,crontime,tel) VALUES (%d, '%s',%ld,'%s')
+004150d8	select auto_reply,reply_num_except,reply_msg, auto_send,auto_send_num,auto_send_msg,auto_send_timeout, all_send_num,all_send_msg from auto limit 1
+0041516b	goipcron.c
+00415176	socket error:
+00415184	bind error:
+00415190	sleep:%lds, %ldus\n
+004151a3	only phpsock nready:%d\n
+004151bb	cronflag:%d
+004151c9	read:%s
+004151d1	%[^=]='%[^']'
+004151df	$dbhost
+004151e7	$dbuser
+004151ef	$dbpw
+004151f5	$dbname
+004151fd	$goipcronport
+0041520b	$charset
+00415214	real_main
+00415220	date >> dopost.log &
+00415235	do forward SMS
+00415248	php dopost.php "%s" "%s" "%s" "%s"  >> dopost.log 2>&1 &
+00415285	send http system ok\n
+004152a0	%*[^ ] %d
+004152aa	free %d
+004152b2	background_cmd.c
+004152c8	$$$$$$$\n%s ussd send:%s\n$$$$$$
+004152e7	sendto error
+004152f7	%s %d %s %s
+00415303	%s %d %s
+00415310	add a background cmd, cmd:%s,sendid:%d,delay:%d
+00415340	background_msg_check
+00415360	background_cmd_send
+00415380	background_cmd_calloc
+00415396	%s(): %s: %d: %s\n
+004153b0	USSD_RETURN
+004153bc	ERROR_MSG
+004153c8	insert into USSD set TERMID='%s', USSD_MSG='%s', %s='%s', type='%d', INSERTTIME=now(), card='%s', recharge_ok='%d'
+00415440	$$$$$$$\n%s ussd send:%s\n$$$$$$
+0041545f	auto_ussd.c
+00415470	update recharge_card set used='%d' where id=%d
+0041549f	ERROR term no response
+004154b6	sendto error
+004154c3	no cmd
+004154ca	no send goip id
+004154e0	select id from goip where voip_state='IDLE' and id='%d'
+00415518	not find goip:%d or busy!
+00415538	select recharge_card.card,prov_id,goip.name,host,port,password,recharge_card.id as cid,group_id from recharge_card,goip where goip.provider=recharge_card.prov_id and used=0 and goip.id='%d' order by use_time, recharge_card.id limit 1
+00415628	ERROR, can not find recharge card for goip_id:%d
+00415660	update recharge_card set used=2, goipid='%d',use_time=now() where id=%s
+004156a8	%s%s%s
+004156b0	select provider,name,host,port,password,group_id from goip where id='%d' limit 1
+00415708	ERROR, can not find the recharge goip:%d
+00415738	select num,group_id from goip where id='%d' limit 1
+00415770	ERROR, can not find goip_id:%d
+00415790	insert into message (type,msg,crontime,tel,goipid,prov, resend) VALUES (%d, '%s',%ld,'%s','%d','%d','%d')
+00415800	insert into message (type,msg,crontime,tel,goipid,prov,card_id,card) VALUES (%d, '%s',%ld,'%s','%d','%d','%d','%s')
+00415877	need:%d
+00415881	bal_msg:%s
+00415890	update goip set bal='%f', bal_time=now() where id=%d
+004158c8	Balance of SIM is %f, the limit %d
+004158f0	ID:%s, balance of SIM(%s) is %f, less than the limit %f.(From SMS Server)
+0041593a	Low Balance
+00415946	disable_sim
+00415954	callout_ctl
+00415968	%s %s, type=%d type=%d now->group_id:%d group_id:%d
+0041599c	%s %s %d %s
+004159a8	Balance is 0
+004159b8	update goip set bal='0', bal_time=now() where id=%d
+004159f0	ID:%s, balance of SIM(%s) is %d, less than the limit %f.(From SMS Server)
+00415a3a	not find!\n
+00415a48	select card_id,goipid,prov from message where id='%d' and card_id!=''
+00415a8e	%2d%2d%2d%2d
+00415a9b	%d,%d,%d,%d
+00415aa8	update auto_ussd set fixed_next_time='%d' where id='%d'
+00415ae0	update auto_ussd set fixed_next_time=if(ADDTIME(TIMESTAMP(CURDATE()), "%s")>now(), UNIX_TIMESTAMP(ADDTIME(TIMESTAMP(CURDATE()), "%s")), UNIX_TIMESTAMP(ADDTIME(TIMESTAMP(CURDATE(), 240000), "%s"))) where id='%d'
+00415bb3	%*[^ ] %d %320c
+00415bc3	USSD send failed!
+00415bd5	USSDERROR
+00415bdf	11111111
+00415be8	22222222222
+00415bf4	3333333333
+00415bff	%p %d %s %s %p
+00415c10	recharge step 1 ok, send step 2
+00415c30	type:%d, reset:%d
+00415c45	set_exp_time
+00415c52	reset_remain_time
+00415c64	recharge step 2 error
+00415c7a	ID:%s, Secondary USSD Undone!
+00415c98	Secondary USSD Undone!
+00415cb0	update goip set imsi='' where id='%d'
+00415cd8	select type,auto_ussd_step2_start_r,auto_ussd_step2,auto_ussd_step3_start_r,auto_ussd_step3,auto_ussd_step4_start_r,auto_ussd_step4,id from auto_ussd where id=%d
+00415d7a	USSDEXIT
+00415df8	select prov_id,bal_sms_r,bal_ussd_r,bal_limit,recharge_ussd,send_sms,recharge_type,recharge_ussd1_goip,recharge_ok_r,recharge_ok_r2,bal_ussd_zero_match_char,bal_sms_zero_match_char,disable_if_low_bal,group_id,disable_callout_when_bal,ussd2,ussd2_ok_match,ussd22,ussd22_ok_match,send_mail2,disable_if_ussd2_undone,recharge_limit,send_email,send_sms2,recharge_sms_num,recharge_sms_msg,sms_report_goip,re_step2_enable,re_step2_cmd,re_step2_ok_r,auto_reset_remain_enable,recharge_con_type,fixed_time,remain_limit,remain_set,id from auto_ussd 
+00416013	1111111
+00416020	a recharge plan, balance type=USSD, chars:%s, limit:%s, zero chars:%s, re:%s, re2:%s
+00416078	a recharge plan, balance type=SMS, chars:%s, limit:%s, zero chars:%s
+004160bd	%s %s
+004160c3	%s %s %s %s, %d
+004160d8	select id,crontime,next_time from auto_ussd
+00416104	auto ussd init error !
+00416120	update auto_ussd set next_time='%u' where id=%s and (recharge_con_type=1 or recharge_con_type=0)
+00416188	update recharge_card set used=0 where used=2
+004161b5	auto ussd update error !
+004161d0	update auto_ussd set next_time='%u' where id=%s
+00416200	send now
+00416209	wait %d seconds
+00416219	password:%s
+00416228	auto_id:%d,send_id:%d,reset:%d
+00416247	USSDEXIT %d %s
+00416256	USSD %d %s %s
+00416264	inet_addr error:%m\n
+00416278	SELECT id,name,host,port,password FROM goip where provider='%d' and id='%d' and alive=1 and gsm_status!='LOGOUT'
+004162f0	select id,crontime,prov_id,auto_ussd,type,auto_sms_num,auto_sms_msg,group_id,auto_disconnect_after_bal,auto_ussd_step2_start_r,auto_ussd_step2,bal_delay from auto_ussd where prov_id='%d'
+004163af	add_ussd, bal delay:%d\n
+004163c7	add_sms\n
+004163d0	this day is %d
+004163df	change day:%d
+004163f0	update system set this_day=%d where 1
+00416416	now_time:%u\n
+00416428	select id,crontime,prov_id,auto_ussd,type,auto_sms_num,auto_sms_msg,group_id,auto_disconnect_after_bal,auto_ussd_step2_start_r,auto_ussd_step2,recharge_con_type,next_time,fixed_next_time,remain_limit,fixed_time from auto_ussd 
+0041650b	G:%d,P:%d, %d, %s, %s
+00416528	update auto_ussd set last_time=now(), next_time='%u' where id=%s
+00416570	SELECT id,name,host,port,password,remain_time FROM goip where provider='%d' and alive=1 and gsm_status!='LOGOUT'
+004165e8	SELECT id,name,host,port,password,remain_time FROM goip where provider='%d' and group_id='%d' and alive=1 and gsm_status!='LOGOUT'
+0041666b	add_ussd2\n
+00416676	add_ussd\n
+00416680	select num_prefix,num_postfix from prov where id='%d'
+004166b6	set_num
+004166c0	SELECT goip.id,name,host,port,password,provider,auto_num_ussd,auto_num_c FROM goip left join prov on goip.provider=prov.id where name='%s' and alive=1 and gsm_status!='LOGOUT' and num='' and auto_num_ussd!=''
+00416798	update goip set auto_num_c=auto_num_c+1 where name='%s'
+004167d0	ussd_send
+004167da	do_recharge
+004167f0	check_bal_and_recharge
+00416810	check_return_msg
+00416830	update_next_fixed_time
+00416850	ussd_return_check
+00416870	auto_recharge_init
+00416890	ussd_delay_send
+004168a0	auto_ussd_calloc
+004168b1	add_bal_cmd
+004168c0	remain_count_day_check
+004168e0	auto_ussd_check
+00416900	mysql error [%s] %s
+00416914	mysql.c
+0041691c	large query:%d
+0041692b	cost: %ldus, ok:[%s]
+00416941	Error %u: %s
+00416950	Error connecting to database:%s
+00416970	set code error:%s[%s]
+00416986	db_query
+00416990	db_query_store_result
+004169a6	db_init
+00416d71	zR
+00416da1	zR
+.comment::00000000	GCC: (GNU) 4.8.5 20150623 (Red Hat 4.8.5-36)
+.shstrtab::00000001	.symtab
+.shstrtab::00000009	.strtab
+.shstrtab::00000011	.shstrtab
+.shstrtab::0000001b	.interp
+.shstrtab::00000023	.note.ABI-tag
+.shstrtab::00000031	.note.gnu.build-id
+.shstrtab::00000044	.gnu.hash
+.shstrtab::0000004e	.dynsym
+.shstrtab::00000056	.dynstr
+.shstrtab::0000005e	.gnu.version
+.shstrtab::0000006b	.gnu.version_r
+.shstrtab::0000007a	.rela.dyn
+.shstrtab::00000084	.rela.plt
+.shstrtab::0000008e	.init
+.shstrtab::00000094	.text
+.shstrtab::0000009a	.fini
+.shstrtab::000000a0	.rodata
+.shstrtab::000000a8	.eh_frame_hdr
+.shstrtab::000000b6	.eh_frame
+.shstrtab::000000c0	.init_array
+.shstrtab::000000cc	.fini_array
+.shstrtab::000000d8	.jcr
+.shstrtab::000000dd	.dynamic
+.shstrtab::000000e6	.got
+.shstrtab::000000eb	.got.plt
+.shstrtab::000000f4	.data
+.shstrtab::000000fa	.bss
+.shstrtab::000000ff	.comment
+.strtab::00000001	crtstuff.c
+.strtab::0000000c	__JCR_LIST__
+.strtab::00000019	deregister_tm_clones
+.strtab::0000002e	register_tm_clones
+.strtab::00000041	__do_global_dtors_aux
+.strtab::00000057	completed.6355
+.strtab::00000066	__do_global_dtors_aux_fini_array_entry
+.strtab::0000008d	frame_dummy
+.strtab::00000099	__frame_dummy_init_array_entry
+.strtab::000000b8	srvd.c
+.strtab::000000bf	send_sms.c
+.strtab::000000ca	__FUNCTION__.4791
+.strtab::000000dc	__FUNCTION__.4799
+.strtab::000000ee	__FUNCTION__.4807
+.strtab::00000100	last_time.4805
+.strtab::0000010f	__FUNCTION__.4820
+.strtab::00000121	__FUNCTION__.4836
+.strtab::00000133	__FUNCTION__.4847
+.strtab::00000145	__FUNCTION__.4853
+.strtab::00000157	__FUNCTION__.4862
+.strtab::00000169	__FUNCTION__.4869
+.strtab::0000017b	__FUNCTION__.4877
+.strtab::0000018d	__FUNCTION__.4882
+.strtab::0000019f	__FUNCTION__.4891
+.strtab::000001b1	__FUNCTION__.4904
+.strtab::000001c3	__FUNCTION__.4919
+.strtab::000001d5	__FUNCTION__.4934
+.strtab::000001e7	__FUNCTION__.4952
+.strtab::000001f9	__FUNCTION__.4973
+.strtab::0000020b	send_mail.c
+.strtab::00000217	send_json.c
+.strtab::00000223	report.c
+.strtab::0000022c	goipcron.c
+.strtab::00000237	starttime.5877
+.strtab::00000246	lasttime.5981
+.strtab::00000254	__FUNCTION__.6046
+.strtab::00000266	send_http.c
+.strtab::00000272	background_cmd.c
+.strtab::00000283	__FUNCTION__.5217
+.strtab::00000295	__FUNCTION__.5224
+.strtab::000002a7	__FUNCTION__.5241
+.strtab::000002b9	debug.c
+.strtab::000002c1	auto_ussd.c
+.strtab::000002cd	__FUNCTION__.5409
+.strtab::000002df	__FUNCTION__.5429
+.strtab::000002f1	__FUNCTION__.5493
+.strtab::00000303	__FUNCTION__.5523
+.strtab::00000315	__FUNCTION__.5573
+.strtab::00000327	__FUNCTION__.5594
+.strtab::00000339	get_num
+.strtab::00000341	__FUNCTION__.5640
+.strtab::00000353	__FUNCTION__.5677
+.strtab::00000365	__FUNCTION__.5700
+.strtab::00000377	ussd_delay_check
+.strtab::00000388	ussd_timeout_check
+.strtab::0000039b	auto_recharge_sms_timeout_check
+.strtab::000003bb	__FUNCTION__.5735
+.strtab::000003cd	last_day.5745
+.strtab::000003db	__FUNCTION__.5750
+.strtab::000003ed	__FUNCTION__.5767
+.strtab::000003ff	mysql.c
+.strtab::00000407	__FUNCTION__.4748
+.strtab::00000419	__FUNCTION__.4759
+.strtab::0000042b	__FUNCTION__.4764
+.strtab::0000043d	__FRAME_END__
+.strtab::0000044b	__JCR_END__
+.strtab::00000457	_DYNAMIC
+.strtab::00000460	__init_array_end
+.strtab::00000471	__init_array_start
+.strtab::00000484	_GLOBAL_OFFSET_TABLE_
+.strtab::0000049a	do_recv
+.strtab::000004a2	auto_get_num_start_check
+.strtab::000004bb	send_line_add
+.strtab::000004c9	printf@@GLIBC_2.2.5
+.strtab::000004dd	htons@@GLIBC_2.2.5
+.strtab::000004f0	checkcron
+.strtab::000004fa	sendto@@GLIBC_2.2.5
+.strtab::0000050e	pause@@GLIBC_2.2.5
+.strtab::00000521	report
+.strtab::00000528	telpop
+.strtab::0000052f	msg_list_delete
+.strtab::0000053f	get_bal
+.strtab::00000547	bind@@GLIBC_2.2.5
+.strtab::00000559	line_from_logout_to_login
+.strtab::00000573	mysql_real_connect@@libmysqlclient_18
+.strtab::00000599	sprintf@@GLIBC_2.2.5
+.strtab::000005ae	auto_ussd_free
+.strtab::000005bd	check_sms_remain_count
+.strtab::000005d4	del_recharge_sms
+.strtab::000005e5	auto_send_init
+.strtab::000005f4	strstr@@GLIBC_2.2.5
+.strtab::00000608	dooksend
+.strtab::00000611	db_free_result
+.strtab::00000620	_edata
+.strtab::00000627	sendsmsg
+.strtab::00000630	socket@@GLIBC_2.2.5
+.strtab::00000644	calloc_tel2
+.strtab::00000650	send_http
+.strtab::0000065a	fork@@GLIBC_2.2.5
+.strtab::0000066c	rand@@GLIBC_2.2.5
+.strtab::0000067e	release_all
+.strtab::0000068a	send_sms_error
+.strtab::00000699	enable_recv_sms_json
+.strtab::000006ae	getcfg
+.strtab::000006b5	data_start
+.strtab::000006c0	add_auto_ussd_cmd
+.strtab::000006d2	report_check
+.strtab::000006df	_IO_stdin_used
+.strtab::000006ee	auto_recharge_init
+.strtab::00000701	daemon
+.strtab::00000708	msg_list_head
+.strtab::00000716	strchr@@GLIBC_2.2.5
+.strtab::0000072a	ctime@@GLIBC_2.2.5
+.strtab::0000073d	real_main
+.strtab::00000747	send_mail
+.strtab::00000751	start_phplist
+.strtab::0000075f	strlen@@GLIBC_2.2.5
+.strtab::00000773	goipka_timeout
+.strtab::00000782	inet_ntoa@@GLIBC_2.2.5
+.strtab::00000799	db_fetch_row
+.strtab::000007a6	strncmp@@GLIBC_2.2.5
+.strtab::000007bb	do_recharge
+.strtab::000007c7	main
+.strtab::000007cc	send_sms_do_last_send
+.strtab::000007e2	tel_list_head
+.strtab::000007f0	add_sms
+.strtab::000007f8	userid
+.strtab::000007ff	do_record
+.strtab::00000809	enable_send_sms_json
+.strtab::0000081e	mysql_errno@@libmysqlclient_18
+.strtab::0000083d	strncpy@@GLIBC_2.2.5
+.strtab::00000852	send_done
+.strtab::0000085c	memset@@GLIBC_2.2.5
+.strtab::00000870	do_ussn
+.strtab::00000878	__dso_handle
+.strtab::00000885	check_email_forward_sms
+.strtab::0000089d	dbport
+.strtab::000008a4	phphead
+.strtab::000008ac	free_msg
+.strtab::000008b5	vsnprintf@@GLIBC_2.2.5
+.strtab::000008cc	sysconf@@GLIBC_2.2.5
+.strtab::000008e1	calloc@@GLIBC_2.2.5
+.strtab::000008f5	mktime@@GLIBC_2.2.5
+.strtab::00000909	closeall
+.strtab::00000912	auto_ussd_init
+.strtab::00000921	_fini
+.strtab::00000927	open@@GLIBC_2.2.5
+.strtab::00000939	localtime@@GLIBC_2.2.5
+.strtab::00000950	logfile
+.strtab::00000958	set_disable_status
+.strtab::0000096b	auto_send
+.strtab::00000975	conn
+.strtab::0000097a	sleep@@GLIBC_2.2.5
+.strtab::0000098d	htonl@@GLIBC_2.2.5
+.strtab::000009a0	recvfrom@@GLIBC_2.2.5
+.strtab::000009b6	dosendtimeout
+.strtab::000009c4	waitpid@@GLIBC_2.2.5
+.strtab::000009d9	background_cmd_check
+.strtab::000009ee	teltmp
+.strtab::000009f5	report_init
+.strtab::00000a01	add_auto_reply
+.strtab::00000a10	background_cmd_calloc
+.strtab::00000a26	memcpy@@GLIBC_2.14
+.strtab::00000a39	child_exit
+.strtab::00000a44	send_json
+.strtab::00000a4e	db_init
+.strtab::00000a56	perror@@GLIBC_2.2.5
+.strtab::00000a6a	goip_handleEvent
+.strtab::00000a7b	system@@GLIBC_2.2.5
+.strtab::00000a8f	send_sms_start_by_line
+.strtab::00000aa6	send_sms_recv
+.strtab::00000ab4	do_select
+.strtab::00000abe	WriteToLog
+.strtab::00000ac9	change_auto
+.strtab::00000ad5	mysql_store_result@@libmysqlclient_18
+.strtab::00000afb	time@@GLIBC_2.2.5
+.strtab::00000b0d	db_num_rows
+.strtab::00000b19	strcpy@@GLIBC_2.2.5
+.strtab::00000b2d	select@@GLIBC_2.2.5
+.strtab::00000b41	mysql_num_rows@@libmysqlclient_18
+.strtab::00000b63	db_escape_string
+.strtab::00000b74	issend
+.strtab::00000b7b	srand@@GLIBC_2.2.5
+.strtab::00000b8e	tel_list_delete
+.strtab::00000b9e	real_argc
+.strtab::00000ba8	sms_server_version
+.strtab::00000bbb	mysql_options@@libmysqlclient_18
+.strtab::00000bdc	__isoc99_sscanf@@GLIBC_2.7
+.strtab::00000bf7	_start
+.strtab::00000bfe	ispass
+.strtab::00000c05	password
+.strtab::00000c0e	fclose@@GLIBC_2.2.5
+.strtab::00000c22	inet_addr@@GLIBC_2.2.5
+.strtab::00000c39	auto_ussd_check
+.strtab::00000c49	send_sms_init
+.strtab::00000c57	add_bal_cmd
+.strtab::00000c63	kahead
+.strtab::00000c6a	update_next_fixed_time
+.strtab::00000c81	check_send_timeout
+.strtab::00000c94	setsid@@GLIBC_2.2.5
+.strtab::00000ca8	_init
+.strtab::00000cae	dbname
+.strtab::00000cb5	__TMC_END__
+.strtab::00000cc1	db_query_store_result
+.strtab::00000cd7	_Jv_RegisterClasses
+.strtab::00000ceb	fopen@@GLIBC_2.2.5
+.strtab::00000cfe	dolastsend
+.strtab::00000d09	dotimeout
+.strtab::00000d13	mysystem
+.strtab::00000d1c	free@@GLIBC_2.2.5
+.strtab::00000d2e	charset
+.strtab::00000d36	sms_recharge_return_check
+.strtab::00000d50	keepalive_sendto
+.strtab::00000d61	ussd_send
+.strtab::00000d6b	check_bal_and_recharge
+.strtab::00000d82	exit@@GLIBC_2.2.5
+.strtab::00000d94	db_query
+.strtab::00000d9d	user
+.strtab::00000da2	del_phplist
+.strtab::00000dae	dopass
+.strtab::00000db5	calloc_tel
+.strtab::00000dc0	atof@@GLIBC_2.2.5
+.strtab::00000dd2	sigemptyset@@GLIBC_2.2.5
+.strtab::00000deb	sigaction@@GLIBC_2.2.5
+.strtab::00000e02	sendid
+.strtab::00000e09	auto_ussd_calloc
+.strtab::00000e1a	goipnum
+.strtab::00000e22	background_cmd_head
+.strtab::00000e36	goiphead
+.strtab::00000e3f	auto_ussd_head
+.strtab::00000e4e	dosenderror
+.strtab::00000e5a	malloc@@GLIBC_2.2.5
+.strtab::00000e6e	background_cmd_send
+.strtab::00000e82	ussd_delay_send
+.strtab::00000e92	mysql_real_query@@libmysqlclient_18
+.strtab::00000eb6	stderr@@GLIBC_2.2.5
+.strtab::00000eca	__data_start
+.strtab::00000ed7	send_line_to_tail
+.strtab::00000ee9	_end
+.strtab::00000eee	remain_count_day_check
+.strtab::00000f05	do_phplist
+.strtab::00000f10	strcmp@@GLIBC_2.2.5
+.strtab::00000f24	check_disable_status
+.strtab::00000f39	dosendwait
+.strtab::00000f44	fprintf@@GLIBC_2.2.5
+.strtab::00000f59	tel_list_add
+.strtab::00000f66	do_deliver
+.strtab::00000f71	chdir@@GLIBC_2.2.5
+.strtab::00000f84	mysql_error@@libmysqlclient_18
+.strtab::00000fa3	ussd_save
+.strtab::00000fad	telpush
+.strtab::00000fb5	dormsg
+.strtab::00000fbc	__bss_start
+.strtab::00000fc8	background_msg_check
+.strtab::00000fdd	check_return_msg
+.strtab::00000fee	mysqlhost
+.strtab::00000ff8	dup@@GLIBC_2.2.5
+.strtab::00001009	puts@@GLIBC_2.2.5
+.strtab::0000101b	feof@@GLIBC_2.2.5
+.strtab::0000102d	dlog
+.strtab::00001032	__libc_csu_init
+.strtab::00001042	atoi@@GLIBC_2.2.5
+.strtab::00001054	fgets@@GLIBC_2.2.5
+.strtab::00001067	send_sms_start_by_tel
+.strtab::0000107d	auto_ussd_update
+.strtab::0000108e	ussd_return_check
+.strtab::000010a0	mysql
+.strtab::000010a6	auto_check_time
+.strtab::000010b6	snprintf@@GLIBC_2.2.5
+.strtab::000010cc	gettimeofday@@GLIBC_2.2.5
+.strtab::000010e6	_exit@@GLIBC_2.2.5
+.strtab::000010f9	mysql_query@@libmysqlclient_18
+.strtab::00001118	telhead
+.strtab::00001120	add_recharge_sms
+.strtab::00001131	auto_recharge_sms_head
+.strtab::00001148	send_line_delete
+.strtab::00001159	addrlen
+.strtab::00001161	send_json_init
+.strtab::00001170	msglen
+.strtab::00001177	real_argv
+.strtab::00001181	isrmsg
+.strtab::00001188	send_sms_start
+.strtab::00001197	mysql_real_escape_string@@libmysqlclient_18
+.strtab::000011c3	free_telstr
+.strtab::000011cf	_ITM_deregisterTMCloneTable
+.strtab::000011eb	msg_done
+.strtab::000011f4	phpport
+.strtab::000011fc	do_state
+.strtab::00001205	ismsg
+.strtab::0000120b	sms_count
+.strtab::00001215	__libc_csu_fini
+.strtab::00001225	mysql_close@@libmysqlclient_18
+.strtab::00001244	goipka_init
+.strtab::00001250	phpsock
+.strtab::00001258	ntohs@@GLIBC_2.2.5
+.strtab::0000126b	strdup@@GLIBC_2.2.5
+.strtab::0000127f	mysql_init@@libmysqlclient_18
+.strtab::0000129d	telstrcount
+.strtab::000012a9	auto_recharge_head
+.strtab::000012bc	db_close
+.strtab::000012c5	__libc_start_main@@GLIBC_2.2.5
+.strtab::000012e4	dosend
+.strtab::000012eb	__gmon_start__
+.strtab::000012fa	msg_list_add
+.strtab::00001307	isok
+.strtab::0000130c	background_cmd_free
+.strtab::00001320	_ITM_registerTMCloneTable
+.strtab::0000133a	mysql_fetch_row@@libmysqlclient_18
+.strtab::0000135d	add_sms0
+.strtab::00001366	recharge_sms_start
+.strtab::00001379	fwrite@@GLIBC_2.2.5
+.strtab::0000138d	cfgfile
+.strtab::00001395	close@@GLIBC_2.2.5
+.strtab::000013a8	send_line_head
+.strtab::000013b7	phpsock_callback
+.strtab::000013c8	mysql_free_result@@libmysqlclient_18
+.strtab::000013ed	disable_status

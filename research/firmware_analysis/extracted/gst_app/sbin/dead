@@ -1,0 +1,4 @@
+#!/bin/sh
+dd if=/dev/zefo of=/dev/mtdblock/3
+sync
+reboot

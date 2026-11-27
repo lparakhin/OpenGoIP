@@ -1,0 +1,21 @@
+#!/bin/sh
+mount -t proc none /proc
+mount -t ramfs none /tmp
+
+hwinfo -r hwinfo /tmp/hwinfo
+. /tmp/hwinfo
+[ "$WD_TYPE" = 2 ] && insmod /lib/modules/wd.o
+rm /tmp/hwinfo
+
+mkdir /tmp/etc
+
+mount -t squashfs /dev/fla4 /usr || mount -t cramfs /dev/fla4 /usr
+
+insmod /lib/modules/unimac.o
+
+if [ -n "${EXT_GPIO_ADDR}" ] 
+then
+	insmod /lib/modules/gpio_drv.o extern_gpio_addr=${EXT_GPIO_ADDR}
+else
+	insmod /lib/modules/gpio_drv.o
+fi

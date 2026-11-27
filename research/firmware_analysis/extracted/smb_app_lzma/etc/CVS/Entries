@@ -1,0 +1,20 @@
+/VERSION/1.1.1.1/Mon Jul 30 03:30:18 2018//
+/syscfg.def/1.1.1.1/Mon Jul 30 03:30:18 2018//
+/syscfg.default.Bernie/1.1.1.1/Mon Jul 30 03:30:18 2018//
+/syscfg.default.GTrade/1.1.1.1/Mon Jul 30 03:30:18 2018//
+/syscfg.default.dble/1.1.1.1/Mon Jul 30 03:30:18 2018//
+/syscfg.default.gsm2biz/1.1.1.1/Mon Jul 30 03:30:18 2018//
+/syscfg.default.perse/1.1.1.1/Mon Jul 30 03:30:18 2018//
+/syscfg.default.setion/1.1.1.1/Mon Jul 30 03:30:18 2018//
+/syscfg.default.skyline2/1.1.1.1/Mon Jul 30 03:30:18 2018//
+/syscfg.default.touchtelecom/1.1.1.1/Mon Jul 30 03:30:18 2018//
+D/init.d////
+D/syscfg////
+/syscfg.constant.dbl_lic/1.2/Wed Sep 11 06:58:33 2019//
+/syscfg.constant.gsm2biz/1.2/Wed Sep 11 06:58:51 2019//
+/syscfg.constant.skyline2/1.2/Wed Sep 11 06:59:00 2019//
+/syscfg.default/1.3/Wed Sep 11 06:58:39 2019//
+/PATCH/1.6/Wed Nov  6 01:09:03 2019//
+/svc.conf/1.3/Tue Nov  5 06:26:48 2019//
+/syscfg.constant/1.2/Wed Sep 11 07:48:38 2019//
+/version/1.7/Wed Nov  6 01:09:14 2019//

@@ -1,0 +1,17 @@
+<%output disable>
+<%if $(httpd.requestMethod='POST') && $(update.already_started='0')>
+  <%if $(key!=REBOOT_KEY)>
+     <%trace key=$(key) REBOOT_KEY=$(REBOOT_KEY)>
+     <%call httpd.redirect: />
+  <%else>
+     <%set UPGRD_SITE:=$(upgrd_site)>
+     <%set UPGRD_TIME:=$(@time)>
+     <%call syscfg.save>
+     <%call update.start_upgrad: $(upgrd_site)>
+  <%endif>
+<%else>
+  <%if $(update.already_started='0')>
+     <%call httpd.relativeRedirect: upgrd_info.html>
+  <%endif>
+<%endif>
+<%output enable>

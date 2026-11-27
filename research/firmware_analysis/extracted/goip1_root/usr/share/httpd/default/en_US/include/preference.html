@@ -1,0 +1,518 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set LANG:=$(lang)>
+  <%set TZ:=$(time_zone)>
+  <%set NTP_SERVER:=$(ntp_server)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set AUTOCFG:=$(auto_config='on'?'1':'0')>
+  <%endif>
+  <%if $(AUTOCFG=1)>
+  <%set AUTOCFG_SERVER:=$(auto_config_server)>
+  <%set AUTOCFG_REFRESH:=$(auto_config_refresh)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%set TONE_MODE:=$(tone_mode)>
+  <%if $(TONE_MODE='CUSTOM')>
+  <%set TONE_DES0:=$(dial_tone)>
+  <%set TONE_DES1:=$(ringback_tone)>
+  <%set TONE_DES2:=$(busy_tone)>
+  <%set TONE_DES3:=$(indication_tone)>
+  <%endif>
+  <%set DDNS_ENABLE:=$(ddns='on'?'1':'0')>
+  <%if $(DDNS_ENABLE=1)>
+  <%set DDNS_ADDR:=$(ddns_addr)>
+  <%set DDNS_PORT:=$(ddns_port)>
+  <%set DDNS_UPDATE_INTERVAL:=$(ddns_update_interval)>
+  <%endif>
+  <%set AUTO_REBOOT:=$(auto_reboot='on'?'1':'0')>
+  <%if $(AUTO_REBOOT=1)>
+  <%set REBOOT_TIME:=$(reboot_time)>
+  <%endif>
+  <%set AUTO_RESET_CDR:=$(auto_reset_cdr='on'?'1':'0')>
+  <%if $(AUTO_RESET_CDR=1)>
+  <%set RESET_CDR_TIME:=$(reset_cdr_time)>
+  <%endif>
+  <%set IVR_ENABLE:=$(ivr_enable='on'?'1':'0')>
+  <%if $(AREA!='CHN') || $(REMOTE_SIM!='0')>
+  <%if $(RMSIM -ge 1)>
+  <%set RMSIM_ENABLE:=$(rmsim_enable='on'?'1':'0')>
+  <%endif>
+  <%if $(RMSIM_ENABLE=1)>
+  <%set SMB_RMSIM:=$(smb_rmsim='on'?'1':'0')>
+  <%set SMB_SVR:=$(smb_svr)>
+  <%set SMB_ID:=$(smb_id)>
+  <%set SMB_KEY:=$(smb_key)>
+  <%set SMB_NET_TYPE:=$(smb_net_type='on'?'1':'0')>
+  <%set SMB_RC4_KEY:=$(smb_rc4_key)>
+  <%set SIMPIPE:=$(simpipe='on'?'1':'2')>
+  <%endif>
+  <%endif>
+  <%set SMPP_ENABLE:=$(smpp_enable='on'?'1':'0')>
+  <%if $(SMPP_ENABLE=1)>
+  <%set SMPP_ID:=$(smpp_id)>
+  <%set SMPP_KEY:=$(smpp_key)>
+  <%set SMPP_PORT:=$(smpp_port)>
+  <%set SMPP_GNUM_EN:=$(smpp_gnum_en='on'?'1':'0')>
+  <%set SMPP_ENROUTE_DISABLE:=$(smpp_enroute_enable='on'?'0':'1')>
+  <%endif>
+  <%set DTMF_MIN_GAP:=$(dtmf_min_gap)>
+  <%if $(M_LIMIT=1)>
+  <%set M_LIMIT_WARN_NUM:=$(m_limit_warn_num)>
+  <%set M_LIMIT_WARN_INT:=$(m_limit_warn_int)>
+  <%endif>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >Preferences</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="preference" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+
+             <td width="120" height="25" class="title1">Language (语言)</td>
+             <td width="160" class="text">
+  <select name="lang" id="lang_select" class="select" onchange="toggle_selected('lang', 'hide')">
+     <option value="en_US" $(LANG='en_US'?'selected':'')>English</option>
+     <option value="zh_CN" $(LANG='zh_CN'?'selected':'')>简体中文</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+              </table>
+
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Time Zone</td>
+             <td width="160" class="text">
+              <input type="text" name="time_zone" id="time_zone" value="$(TZ)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Time Server</td>
+             <td width="160" class="text">
+              <input type="text" name="ntp_server" id="ntp_server" value="$(NTP_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+             </td>
+            </tr>
+            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>Auto-provision</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="auto_config" value="on" id="auto_config_enable" disabledbyelement="" onclick="toggle('auto_config_div', 1)" $(AUTOCFG='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="auto_config" value="off" id="auto_config_disable" disabledbyelement="" onclick="toggle('auto_config_div', 0)" $(AUTOCFG!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="auto_config_div" class="$(AUTOCFG='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Provision Server</td>
+                 <td width="160" class="text">
+                  <input type="text" name="auto_config_server" id="auto_config_server" value="$(AUTOCFG_SERVER)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Provision Interval</td>
+                 <td width="160" class="text">
+                  <input type="text" name="auto_config_refresh" id="auto_config_refresh" value="$(AUTOCFG_REFRESH)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+
+             </td>
+            </tr>
+            <%endif>
+  	    <%if $(M_LIMIT=1)>
+            <tr>
+             <td width="120" height="25" class="title1">Warning Number</td>
+             <td width="160" class="text">
+              <input type="text" name="m_limit_warn_num" id="m_limit_warn_num" value="$(M_LIMIT_WARN_NUM)" class="edit">
+             </td>
+            </tr>
+            <tr>
+             <td width="120" height="25" class="title1">Remain Time to Warn</td>
+             <td width="160" class="text">
+              <input type="text" name="m_limit_warn_int" id="m_limit_warn_int" value="$(M_LIMIT_WARN_INT)" class="edit">
+             </td>
+            </tr>
+            <%endif>
+
+            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+
+            <tr>
+             <td colspan="2">
+   <%include ata_remote_setting.html>
+   <%include custom_remote_setting.html>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="60" height="25"  class="title1">
+             </td>
+             <td width="160" class="text">              <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'web_security_setting_target')">Web Access Security<span class="showstate" >&gt;&gt;</span></div>
+             </td>
+            </tr>
+            <tr>
+             <td colspan="2">
+               <div id="web_security_setting_target" class="invisible">
+   <%include web_security_setting.html>
+               </div>
+             </td>
+            </tr>
+
+            <%endif>
+          </table>
+             </td>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+
+             <td width="120" height="25" class="title1">Network Tones</td>
+             <td width="160" class="text">
+  <select name="tone_mode" id="tone_mode_select" class="select" onchange="toggle_selected('tone_mode', 'hide')">
+     <option value="AU" $(TONE_MODE='AU'?'selected':'')>Australia</option>
+     <option value="BZ" $(TONE_MODE='BZ'?'selected':'')>Brazil</option>
+     <option value="CN" $(TONE_MODE='CN'?'selected':'')>China</option>
+     <option value="CZ" $(TONE_MODE='CZ'?'selected':'')>Czechoslovakia</option>
+     <option value="GM" $(TONE_MODE='GM'?'selected':'')>Germany</option>
+     <option value="HK" $(TONE_MODE='HK'?'selected':'')>Hong Kong</option>
+     <option value="KR" $(TONE_MODE='KR'?'selected':'')>Korea</option>
+     <option value="NZ" $(TONE_MODE='NZ'?'selected':'')>New Zealand</option>
+     <option value="PH" $(TONE_MODE='PH'?'selected':'')>Philippines</option>
+     <option value="SI" $(TONE_MODE='SI'?'selected':'')>Slovenia</option>
+     <option value="UK" $(TONE_MODE='UK'?'selected':'')>United Kingdom</option>
+     <option value="US" $(TONE_MODE='US'?'selected':'')>United States</option>
+     <option value="CUSTOM" $(TONE_MODE='CUSTOM'?'selected':'')>Customized</option>
+  </select>
+             </td>
+		
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+
+                <div id="tone_mode_CUSTOM_div" class="$(TONE_MODE='CUSTOM'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">Dial Tone</td>
+                     <td width="160" class="text">
+                      <input type="text" name="dial_tone" id="dial_tone" value="$(TONE_DES0)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">Ring Back Tone</td>
+                     <td width="160" class="text">
+                      <input type="text" name="ringback_tone" id="ringback_tone" value="$(TONE_DES1)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">Busy Tone</td>
+                     <td width="160" class="text">
+                      <input type="text" name="busy_tone" id="busy_tone" value="$(TONE_DES2)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">Indication Tone</td>
+                     <td width="160" class="text">
+                      <input type="text" name="indication_tone" id="indication_tone" value="$(TONE_DES3)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                 </td>
+                </tr>
+
+              </table>
+
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>DDNS</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="ddns" value="on" id="ddns_enable" disabledbyelement="" onclick="toggle('ddns_div', 1)" $(DDNS_ENABLE='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="ddns" value="off" id="ddns_disable" disabledbyelement="" onclick="toggle('ddns_div', 0)" $(DDNS_ENABLE!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="ddns_div" class="$(DDNS_ENABLE='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;DDNS Address</td>
+                 <td width="160" class="text">
+                  <input type="text" name="ddns_addr" id="ddns_addr" value="$(DDNS_ADDR)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;DDNS Port</td>
+                 <td width="160" class="text">
+                  <input type="text" name="ddns_port" id="ddns_port" value="$(DDNS_PORT)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;Update Interval</td>
+                 <td width="160" class="text">
+                  <input type="text" name="ddns_update_interval" id="ddns_update_interval" value="$(DDNS_UPDATE_INTERVAL)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>Auto Reboot</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="auto_reboot" value="on" id="auto_reboot_enable" disabledbyelement="" onclick="toggle('auto_reboot_div', 1)" $(AUTO_REBOOT='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="auto_reboot" value="off" id="auto_reboot_disable" disabledbyelement="" onclick="toggle('auto_reboot_div', 0)" $(AUTO_REBOOT!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="auto_reboot_div" class="$(AUTO_REBOOT='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;Reboot Time</td>
+                 <td width="160" class="text">
+                  <input type="text" name="reboot_time" id="reboot_time" value="$(REBOOT_TIME)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>Auto Reset CDR</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="auto_reset_cdr" value="on" id="auto_reset_cdr_enable" disabledbyelement="" onclick="toggle('auto_reset_cdr_div', 1)" $(AUTO_RESET_CDR='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="auto_reset_cdr" value="off" id="auto_reset_cdr_disable" disabledbyelement="" onclick="toggle('auto_reset_cdr_div', 0)" $(AUTO_RESET_CDR!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="auto_reset_cdr_div" class="$(AUTO_RESET_CDR='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;Reset CDR Time</td>
+                 <td width="160" class="text">
+                  <input type="text" name="reset_cdr_time" id="reset_cdr_time" value="$(RESET_CDR_TIME)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>IVR</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="ivr_enable" value="on" id="ivr_enable_enable" disabledbyelement="" onclick="toggle('ivr_enable_div', 1)" $(IVR_ENABLE='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="ivr_enable" value="off" id="ivr_enable_disable" disabledbyelement="" onclick="toggle('ivr_enable_div', 0)" $(IVR_ENABLE!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+<%if $(AREA!='CHN') || $(REMOTE_SIM!='0')>
+            <%if $(RMSIM -ge 1)>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>Remote Server</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="rmsim_enable" value="on" id="rmsim_enable_enable" disabledbyelement="" onclick="toggle('rmsim_enable_div', 1)" $(RMSIM_ENABLE='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="rmsim_enable" value="off" id="rmsim_enable_disable" disabledbyelement="" onclick="toggle('rmsim_enable_div', 0)" $(RMSIM_ENABLE!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="rmsim_enable_div" class="$(RMSIM_ENABLE='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+	        <tr>
+                 <td width="120" height="25" class="title1">
+                   <span>&nbsp;&nbsp;&nbsp;Remote SIM</span>             
+		 </td>
+                 <td width="160" class="text">
+                   <input type="radio" name="smb_rmsim" value="on" id="smb_rmsim_enable" disabledbyelement="" onclick="toggle('smb_rmsim_div', 1)" $(SMB_RMSIM='1'?'checked':'')><span>Enable</span>
+                   <input type="radio" name="smb_rmsim" value="off" id="smb_rmsim_disable" disabledbyelement="" onclick="toggle('smb_rmsim_div', 0)" $(SMB_RMSIM!='1'?'checked':'')><span>Disable</span>             
+                 </td>
+                </tr>
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;Server</td>
+                 <td width="160" class="text">
+                  <input type="text" name="smb_svr" id="smb_svr" value="$(SMB_SVR)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;ID</td>
+                 <td width="160" class="text">
+                  <input type="text" name="smb_id" id="smb_id" value="$(SMB_ID)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;Password</td>
+                 <td width="160" class="text">
+                  <input type="text" name="smb_key" id="smb_key" value="$(SMB_KEY)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;Net protocol</td>
+                 <td width="160" class="text">
+                  <input type="radio" name="smb_net_type" value="off" id="smb_net_type_disable" disabledbyelement="" $(SMB_NET_TYPE!='1'?'checked':'')><span>UDP</span>
+                  <input type="radio" name="smb_net_type" value="on" id="smb_net_type_enable" disabledbyelement="" $(SMB_NET_TYPE='1'?'checked':'')><span>TCP</span>             </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;Encryption Key</td>
+                 <td width="160" class="text">
+                  <input type="text" name="smb_rc4_key" id="smb_rc4_key" value="$(SMB_RC4_KEY)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;SIM Data Format</td>
+                 <td width="160" class="text">
+                  <input type="radio" name="simpipe" value="off" id="simpipe_disable" disabledbyelement="" $(SIMPIPE='2'?'checked':'')><span>Long Command</span>
+                  <input type="radio" name="simpipe" value="on" id="simpipe_enable" disabledbyelement="" $(SIMPIPE='1'?'checked':'')><span>Short Command</span>             </td>
+                </tr>
+
+              </table>
+            </div>
+
+             </td>
+            </tr>
+            <%endif>
+<%endif>
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>SMPP SMSC</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="smpp_enable" value="on" id="smpp_enable_enable" disabledbyelement="" onclick="toggle('smpp_enable_div', 1)" $(SMPP_ENABLE='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="smpp_enable" value="off" id="smpp_enable_disable" disabledbyelement="" onclick="toggle('smpp_enable_div', 0)" $(SMPP_ENABLE!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="smpp_enable_div" class="$(SMPP_ENABLE='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;ID</td>
+                 <td width="160" class="text">
+                  <input type="text" name="smpp_id" id="smpp_id" value="$(SMPP_ID)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;Password</td>
+                 <td width="160" class="text">
+                  <input type="text" name="smpp_key" id="smpp_key" value="$(SMPP_KEY)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;Port</td>
+                 <td width="160" class="text">
+                  <input type="text" name="smpp_port" id="smpp_port" value="$(SMPP_PORT)" class="edit">
+                 </td>
+                </tr>
+                <tr>
+                 <td width="120" height="25" class="title1">
+                        <span>&nbsp;&nbsp;&nbsp;Channel number</span>
+                 </td>
+                 <td width="160" class="text">
+                    <input type="radio" name="smpp_gnum_en" value="on" id="smpp_gnum_en_enable" disabledbyelement="" onclick="toggle
+('smpp_gnum_en_div', 1)" $(SMPP_GNUM_EN='1'?'checked':'')><span>Enable</span>
+                   <input type="radio" name="smpp_gnum_en" value="off" id="smpp_gnum_en_disable" disabledbyelement="" onclick="toggl
+e('smpp_gnum_en_div', 0)" $(SMPP_GNUM_EN!='1'?'checked':'')><span>Disable</span>            
+		 </td>
+               </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;ENROUTE status</td>
+                 <td width="160" class="text">
+                    <input type="radio" name="smpp_enroute_enable" value="on" id="smpp_enroute_enable" disabledbyelement="" $(SMPP_ENROUTE_DISABLE!='1'?'checked':'')><span>Enable</span>
+                   <input type="radio" name="smpp_enroute_enable" value="off" id="smpp_enroute_disable" disabledbyelement="" $(SMPP_ENROUTE_DISABLE='1'?'checked':'')><span>Disable</span>             </td>
+               </tr>
+
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">DTMF Detect Min Gap (200-400)</td>
+             <td width="160" class="text">
+              <input type="text" name="dtmf_min_gap" id="dtmf_min_gap" value="$(DTMF_MIN_GAP)" class="edit" onblur="onblur_check_integer(this, 200, 400)" onfocus="onfocus_check_integer(this, 200, 400)">
+
+             </td>
+            </tr>
+          </table>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

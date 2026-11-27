@@ -1,0 +1,12 @@
+<%include include/sms.csp>
+<%if $(httpd.authUser='sms') >
+<%local sidebar:=include/sms_sidebar.html>
+<%else>
+<%local sidebar:=include/tools_sidebar.html>
+<%endif>
+<%local content:=include/sms_info_content.html>
+<%local frame:=$('frame.'#VENID#'.html')>
+<%include $(frame)>
+<%if $(vendor_page='')>
+<%include frame.html>
+<%endif>

@@ -1,0 +1,25 @@
+#!/bin/sh
+
+ifconfig lo 127.0.0.1
+
+echo 127.0.0.1 localhost >> /etc/hosts
+hostname localhost
+
+> /etc/resolv.conf
+
+[ -n "${DNS}" ] && echo "nameserver ${DNS}" >> /etc/resolv.conf
+[ -n "${DNS2}" ] && echo "nameserver ${DNS2}" >> /etc/resolv.conf
+
+echo "VLANS=2" > /etc/config/unimac.conf
+echo "VLAN=eth0" >> /etc/config/unimac.conf
+echo "PORTS=0,1" >> /etc/config/unimac.conf
+echo "MAC=${MAC0}" >> /etc/config/unimac.conf
+echo "VLAN=eth1" >> /etc/config/unimac.conf
+echo "MAC=${MAC1}" >> /etc/config/unimac.conf
+
+rgcfg -i || fatal "initailizig NIC"
+
+ifconfig eth0 hw ether ${MAC0} up
+[ "${ETH1_MODE}" = FIXED ] && ifconfig eth1 hw ether ${MAC1} up
+
+setsyscfg LAN_PORT_STATE=down

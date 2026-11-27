@@ -1,0 +1,131 @@
+#!/bin/sh
+
+setsyscfg UPGRD_ERROR=""
+setsyscfg UPGRD_STAGE=""
+setsyscfg EXEC_SH_LIMIT=1
+setsyscfg IMEISETIG=1
+
+[ "${MODULE}" != "G610"  -a "${MODULE}" != "H330"  -a "${MODULE}" != "MC8618" ] && area_set 
+
+if [ "${PPTP_ENABLE}" = "1" ]
+then 
+        svcctl start pptp
+        waitsyscfg LAN_PORT_STATE=up
+        syscfgctl apply
+fi      
+
+if [ -n "${STUN_SERVER}" ]
+then 
+        echo detecting nat...
+        eval `stunc ${SUTN_SERVER}`
+
+        echo NAT_TYPE=$type
+        setsyscfg NAT_TYPE=$type
+        echo NAT_IPADDR=$ip
+        setsyscfg NAT_IPADDR=$ip
+fi
+[ -z "${NAT_TYPE}" ] && setsyscfg NAT_TYPE=0
+
+echo starting autocfg...
+/etc/init.d/autocfg.start
+
+if [ "${DSP}" = "FVDSP" ]
+then
+	echo starting FVDSP...
+	setsyscfg FVDSP_STATE=down
+	svcctl start fvdsp
+	waitsyscfg FVDSP_STATE=up
+
+	if [ "${ETH0_MODE}" != PPPOE -a "${PPPOE_ENABLE}" != 1 ]
+	then
+		eth0_reload &
+	fi
+fi
+
+mlimit_load 
+licdns &
+[ -n "${COM_SW}" ] && gpio -p ${COM_SW} -w 1
+echo starting ata...
+svcctl start ata
+
+insmod /lib/modules/2.6.28.10/fv16xx/reg_drv.ko && ok=1
+if [ "$ok" = 1 ] 
+then
+
+echo starting ntp...
+setsyscfg NTP_SYNC=0
+svcctl start ntp
+waitsyscfg NTP_SYNC=1
+#if [ "${AREA}" != "OVS" -a "${AREA}" != "OVS2" ]
+#then
+#svcctl start ntp2
+#svcctl start ntp3
+#fi
+svcctl start ddnscli
+svcctl start monwaddr
+
+svcctl start smb
+svcctl start radm
+svcctl start radm2
+[ "${VENID}" = "MJD" ]  && /usr/bin/mjd_start_radm &
+svcctl start mg
+#mrb &
+
+if [ "${MG_NAT_TRAVERSAL}" = "RELAY" ]
+then
+	killall mg
+	killall ata
+fi
+
+echo starting dhcpd...
+svcctl start udhcpd
+
+if [ "${LIC_CLI_ENABLE}" = "0" ]
+then
+        setsyscfg VOIP_LIC=1
+        syscfgctl apply
+fi
+
+svcctl start sipcli
+svcctl start imei_mon
+svcctl start smpp_client
+svcctl start smpp_server
+
+if [ "${SIP_RANDOM_LC_PORT}" = "1"  -o  "${PPTP_ENABLE}" = "1" ]
+then
+        sleep 1
+	if [ "${SIP_CONFIG_MODE}" != "TRUNK_GW_MODE" ]
+	then
+
+	        [ "${CLI_PORT}" = "" ] && CLI_PORT=5060
+	        if [ "${CLI_PORT}" -le 6060 ]
+	        then
+        	        CLI_PORT=`expr ${CLI_PORT} + 1`
+	        else
+        	        CLI_PORT=5060
+	        fi
+	        setsyscfg CLI_PORT=${CLI_PORT}
+	fi
+        waitsyscfg LAN_PORT_STATE=up
+        syscfgctl apply
+fi
+    
+svcctl start sipport 
+httpd_mon &
+ata_mon &
+auto_save &
+svcctl start rmsim_mon
+
+write -n /etc/ipin NTP_SYNC
+setsyscfg IMEISETIG=0
+
+if [ "${DSP}" = "CM5001" ]
+then
+	cmdsp_mon &
+fi
+
+fi
+resolver_gd &
+check_inode &
+m25_upgrd &
+cp /usr/bin/update /tmp

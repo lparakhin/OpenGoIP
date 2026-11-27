@@ -1,0 +1,146 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L6_GSM_NUMBER:=$(line6_gsm_num)>
+  <%if $(line6_sim_exp!=LINE6_SIM_EXP)>
+  <%set LINE6_SIM_EXP:=$(line6_sim_exp)>
+  <%call system.exec: /usr/bin/echocmd, CFGSIMEXP6>
+  <%endif>
+  <%set L6_EXP_DROP:=$(line6_exp_drop='on'?'1':'0')>
+  <%if $(line6_sim_call_limit!=L6_SIM_CALL_LIMIT)>
+  <%set L6_SIM_CALL_LIMIT:=$(line6_sim_call_limit)>
+  <%call system.exec: /usr/bin/echocmd, CFGCLIMIT6>
+  <%endif>
+  <%if $(line6_call_c_limit!=LINE6_CALL_C_LIMIT)>
+  <%set LINE6_CALL_C_LIMIT:=$(line6_call_c_limit)>
+  <%call system.exec: /usr/bin/echocmd, CFGCCLIMIT6>
+  <%endif>
+  <%set LINE6_CALL_C_LIMIT_NOCNTED:=$(line6_call_c_limit_nocnted='on'?'1':'0')>
+  <%set L6_SIM_EXP_UNIT:=$(line6_sim_exp_unit)>
+  <%set L6_SIM_STRP_NUM:=$(line6_sim_strp_num)>
+  <%set L6_SIM_STRP_TIME:=$(line6_sim_strp_time)>
+  <%set L6_SIM_ID:=$(line6_sim_id)>
+<%if $(GSM_MODULE!='MC8618')>
+  <%set LINE6_GSM_IMEI:=$(line6_gsm_imei)>
+<%endif>
+  <%set L6_GSM_PIN:=$(line6_gsm_pin)>
+  <%set L6_GSM_PIN2:=$(line6_gsm_pin2)>
+  <%set L6_CALLER_ANONYMOUS:=$(line6_gsm_caller_anonymous='on'?'1':'0')>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line6_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">GSM Number (Required by the Hunt Group Mode)</td>
+             <td width="160" class="text">
+             <input type="text" name="line6_gsm_num" id="line6_gsm_num" value="$(L6_GSM_NUMBER)" class="edit">
+             </td>
+            </tr>
+
+<%if $(GSM_MODULE!='MC8618')>
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_gsm_imei" id="line6_gsm_imei" value="$(LINE6_GSM_IMEI)" class="edit">
+             </td>
+            </tr>
+<%endif>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Unlock PIN</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_gsm_pin" id="line6_gsm_pin" value="$(L6_GSM_PIN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Unlock PIN2</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_gsm_pin2" id="line6_gsm_pin2" value="$(L6_GSM_PIN2)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Call Count Limit</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_call_c_limit" id="line6_call_c_limit" value="$(LINE6_CALL_C_LIMIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+              <span>&nbsp;&nbsp;&nbsp;include Noconnected Call</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="line6_call_c_limit_nocnted" value="on" id="line6_call_c_limit_nocnted_enable" $(LINE6_CALL_C_LIMIT_NOCNTED='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="line6_call_c_limit_nocnted" value="off" id="line6_call_c_limit_nocnted_disable" $(LINE6_CALL_C_LIMIT_NOCNTED!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Talk Time Limit (m)</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_sim_exp" id="line6_sim_exp" value="$(LINE6_SIM_EXP)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+              <span>&nbsp;&nbsp;&nbsp;Drop Call when Talk Time Limit expires</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="line6_exp_drop" value="on" id="line6_exp_drop_enable" $(L6_EXP_DROP='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="line6_exp_drop" value="off" id="line6_exp_drop_disable" $(L6_EXP_DROP!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Talk Time Limit (m)/Call</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_sim_call_limit" id="line6_sim_call_limit" value="$(L6_SIM_CALL_LIMIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Billing Increment (s)</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_sim_exp_unit" id="line6_sim_exp_unit" value="$(L6_SIM_EXP_UNIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert Number</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_sim_strp_num" id="line6_sim_strp_num" value="$(L6_SIM_STRP_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert ID</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_sim_id" id="line6_sim_id" value="$(L6_SIM_ID)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert Trigger (m)</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_sim_strp_time" id="line6_sim_strp_time" value="$(L6_SIM_STRP_TIME)" class="edit">
+             </td>
+            </tr>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+<span>Hide My GSM Number</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line6_gsm_caller_anonymous" value="on" id="line6_gsm_caller_anonymous_enable" disabledbyelement="" onclick="toggle('line6_gsm_caller_anonymous_div', 1)" $(L6_CALLER_ANONYMOUS='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line6_gsm_caller_anonymous" value="off" id="line6_gsm_caller_anonymous_disable" disabledbyelement="" onclick="toggle('line6_gsm_caller_anonymous_div', 0)" $(L6_CALLER_ANONYMOUS!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

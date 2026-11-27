@@ -1,0 +1,293 @@
+openjdk version "25.0.4" 2026-07-21
+OpenJDK Runtime Environment (build 25.0.4+7-1-24.04-Ubuntu)
+OpenJDK 64-Bit Server VM (build 25.0.4+7-1-24.04-Ubuntu, mixed mode)
+INFO  Using log config file: jar:file:/tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /root/.config/ghidra/ghidra_12.2_PUBLIC/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /root/.config/ghidra/ghidra_12.2_PUBLIC/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (2498 ms) (ClassSearcher)  
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 124 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 124 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 125 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (4727 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Swift/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/FunctionID/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Decompiler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/PyGhidra/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/8051/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/DATA/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/BSim/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/Atmel/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/FileFormats/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/PIC/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/BytePatterns/ghidra_scripts
+    /workspace/scratch/a743920937ed/goip_reverse/scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/VersionTracking/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/PDB/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/JVM/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Base/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Creating project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_5 (HeadlessAnalyzer)  
+INFO  Creating project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_5 (DefaultProject)  
+INFO  REPORT: Processing input files:  (HeadlessAnalyzer)  
+INFO       project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_5 (HeadlessAnalyzer)  
+INFO  IMPORTING: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/radmsrv_install-v1.09__radmsrv__radmsrv (HeadlessAnalyzer)  
+INFO  Using Loader: Executable and Linking Format (ELF) (ProgramLoader)  
+INFO  Using Language/Compiler: x86:LE:32:default:gcc (ProgramLoader)  
+INFO  Using Library Search Path: [., /bin, /lib, /lib64, /lib/x86_64-linux-gnu, /lib/aarch64-linux-gnu, /usr/bin, /usr/lib, /usr/X11R6/bin, /usr/X11R6/lib, /usr/java/packages/lib, /usr/lib/x86_64-linux-gnu/jni, /usr/lib/x86_64-linux-gnu, /usr/lib/jni] (ProgramLoader)  
+INFO  Additional info:
+Loading file:///workspace/scratch/a743920937ed/goip_reverse/inputs/radmsrv_install-v1.09__radmsrv__radmsrv?MD5=ef54707b2150838f307df162d1c60d0c...
+ELF Relocation Failure: R_386_COPY (5, 0x5) at 08058340 (Symbol = stderr) - Runtime copy not supported (4-bytes)
+------------------------------------------------
+
+Linking the External Programs of 'radmsrv_install-v1.09__radmsrv__radmsrv' to imported libraries...
+  [libc.so.6] -> not found in project
+------------------------------------------------
+
+Resolving External Symbols of [/radmsrv_install-v1.09__radmsrv__radmsrv] - 109 unresolved symbols, no external libraries configured - skipping
+ (ProgramLoader)  
+INFO  IMPORTING: Loaded 0 additional files (HeadlessAnalyzer)  
+INFO  ANALYZING all memory and code: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/radmsrv_install-v1.09__radmsrv__radmsrv (HeadlessAnalyzer)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+INFO  Added 4824 source map entries (DWARFImporter)  
+INFO  DWARF ver[2], 25 compUnits, 4817 DIES, import - total elapsed: 1123ms (DWARFImportSummary)  
+INFO  DWARF data type import - elapsed: 227ms (DWARFImportSummary)  
+INFO  DWARF func & symbol import - elapsed: 576ms (DWARFImportSummary)  
+INFO  DWARF types imported: 304 (DWARFImportSummary)  
+INFO  DWARF enums from macros - elapsed: 3ms (DWARFImportSummary)  
+INFO  DWARF compile dirs: [/home/tian428/cvs/remote_ctl/libhttpd, /home/tian428/cvs/remote_ctl/radmsrv, /home/tian428/cvs/remote_ctl/utils] (DWARFImportSummary)  
+INFO  DWARF producers: [GNU C 4.1.2 20080704 (Red Hat 4.1.2-48), GNU C 4.1.2 20080704 (Red Hat 4.1.2-54)] (DWARFImportSummary)  
+INFO  DWARF source languages: [DW_LANG_C89] (DWARFImportSummary)  
+INFO  DWARF compUnit: black_ip_list.c (DWARFImportSummary)  
+INFO  DWARF compUnit: fwd.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ip_list.c (DWARFImportSummary)  
+INFO  DWARF compUnit: main.c (DWARFImportSummary)  
+INFO  DWARF compUnit: radm.c (DWARFImportSummary)  
+INFO  DWARF compUnit: srvd.c (DWARFImportSummary)  
+INFO  DWARF compUnit: api.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ip_acl.c (DWARFImportSummary)  
+INFO  DWARF compUnit: protocol.c (DWARFImportSummary)  
+INFO  DWARF compUnit: app.c (DWARFImportSummary)  
+INFO  DWARF compUnit: btrace.c (DWARFImportSummary)  
+INFO  DWARF compUnit: datalist.c (DWARFImportSummary)  
+INFO  DWARF compUnit: debug.c (DWARFImportSummary)  
+INFO  DWARF compUnit: net.c (DWARFImportSummary)  
+INFO  DWARF compUnit: rc4.c (DWARFImportSummary)  
+INFO  DWARF compUnit: scheduler.c (DWARFImportSummary)  
+INFO  DWARF compUnit: sighandler.c (DWARFImportSummary)  
+INFO  DWARF compUnit: sockaddr.c (DWARFImportSummary)  
+INFO  DWARF compUnit: syscfg.c (DWARFImportSummary)  
+INFO  DWARF compUnit: timer.c (DWARFImportSummary)  
+INFO  DWARF compUnit: trace.c (DWARFImportSummary)  
+INFO  DWARF compUnit: typeinfo.c (DWARFImportSummary)  
+INFO  DWARF compUnit: utils.c (DWARFImportSummary)  
+INFO  DWARF compUnit: addr2name.c (DWARFImportSummary)  
+INFO  DWARF compUnit: in_chksum.c (DWARFImportSummary)  
+ERROR DWARF data type remappings (DWARF data type definitions that changed meaning in different compile units): (DWARFImportSummary)  
+ERROR   Data type -> changed to -> Data Type (DWARFImportSummary)  
+ERROR   /ushort -> /uint16_t (DWARFImportSummary)  
+ERROR   /uint -> /uint32_t (DWARFImportSummary)  
+ERROR DWARF un-recoverable expressions: (DWARFImportSummary)  
+ERROR   DW_OP_breg4 -> 272 (DWARFImportSummary)  
+ERROR   DW_OP_fbreg -> 635 (DWARFImportSummary)  
+ERROR   DW_OP_reg4 -> 1 (DWARFImportSummary)  
+ERROR   DW_OP_reg0 -> 18 (DWARFImportSummary)  
+ERROR   DW_OP_reg2 -> 19 (DWARFImportSummary)  
+ERROR   DW_OP_reg6 -> 1 (DWARFImportSummary)  
+ERROR   DW_OP_reg1 -> 9 (DWARFImportSummary)  
+ERROR   DW_OP_breg1 -> 2 (DWARFImportSummary)  
+INFO  hit non-returning function, restarting decompiler switch analyzer later (DecompilerSwitchAnalyzer)  
+INFO  Packed database cache: /var/tmp/root-ghidra/packed-db-cache (PackedDatabaseCache)  
+INFO  Applied data type archive: generic_clib (ApplyDataArchiveAnalyzer)  
+INFO  -----------------------------------------------------
+    ASCII Strings                              0.360 secs
+    Apply Data Archives                        0.240 secs
+    Call Convention ID                         2.844 secs
+    Call-Fixup Installer                       0.030 secs
+    Create Address Tables                      0.022 secs
+    Create Address Tables - One Time           0.004 secs
+    Create Function                            0.057 secs
+    DWARF                                      1.266 secs
+    Data Reference                             0.562 secs
+    Decompiler Switch Analysis                 0.100 secs
+    Decompiler Switch Analysis - One Time      0.981 secs
+    Demangler GNU                              0.139 secs
+    Disassemble Entry Points                   0.895 secs
+    ELF Scalar Operand References              0.432 secs
+    Embedded Media                             0.005 secs
+    External Entry References                  0.003 secs
+    Function ID                                0.023 secs
+    Function Start Pre Search                  0.017 secs
+    Function Start Search                      0.023 secs
+    Function Start Search After Code           0.011 secs
+    Function Start Search After Data           0.008 secs
+    GCC Exception Handlers                     0.219 secs
+    Non-Returning Functions - Discovered       0.072 secs
+    Non-Returning Functions - Known            0.007 secs
+    Reference                                  1.090 secs
+    Shared Return Calls                        0.053 secs
+    Source Language Support                    0.005 secs
+    Stack                                      0.787 secs
+    Subroutine References                      0.037 secs
+    Variadic Function Signature Override       2.515 secs
+    X86 Function Callee Purge                  0.037 secs
+    x86 Constant Reference Analyzer            1.189 secs
+-----------------------------------------------------
+     Total Time   14 secs
+-----------------------------------------------------
+ (AutoAnalysisManager)  
+INFO  REPORT: Analysis succeeded for file: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/radmsrv_install-v1.09__radmsrv__radmsrv (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: ExportGoip.java '/workspace/scratch/a743920937ed/goip_reverse/results'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /workspace/scratch/a743920937ed/goip_reverse/scripts/ExportGoip.java (HeadlessAnalyzer)  
+WARN  Decompiling 0805c000, pcode error at 0805c000: Unable to disassemble EXTERNAL block location: 0805c000 (DecompileCallback)  
+WARN  Decompiling 0805c004, pcode error at 0805c004: Unable to disassemble EXTERNAL block location: 0805c004 (DecompileCallback)  
+WARN  Decompiling 0805c008, pcode error at 0805c008: Unable to disassemble EXTERNAL block location: 0805c008 (DecompileCallback)  
+WARN  Decompiling 0805c00c, pcode error at 0805c00c: Unable to disassemble EXTERNAL block location: 0805c00c (DecompileCallback)  
+WARN  Decompiling 0805c010, pcode error at 0805c010: Unable to disassemble EXTERNAL block location: 0805c010 (DecompileCallback)  
+WARN  Decompiling 0805c014, pcode error at 0805c014: Unable to disassemble EXTERNAL block location: 0805c014 (DecompileCallback)  
+WARN  Decompiling 0805c018, pcode error at 0805c018: Unable to disassemble EXTERNAL block location: 0805c018 (DecompileCallback)  
+WARN  Decompiling 0805c01c, pcode error at 0805c01c: Unable to disassemble EXTERNAL block location: 0805c01c (DecompileCallback)  
+WARN  Decompiling 0805c020, pcode error at 0805c020: Unable to disassemble EXTERNAL block location: 0805c020 (DecompileCallback)  
+WARN  Decompiling 0805c024, pcode error at 0805c024: Unable to disassemble EXTERNAL block location: 0805c024 (DecompileCallback)  
+WARN  Decompiling 0805c028, pcode error at 0805c028: Unable to disassemble EXTERNAL block location: 0805c028 (DecompileCallback)  
+WARN  Decompiling 0805c02c, pcode error at 0805c02c: Unable to disassemble EXTERNAL block location: 0805c02c (DecompileCallback)  
+WARN  Decompiling 0805c030, pcode error at 0805c030: Unable to disassemble EXTERNAL block location: 0805c030 (DecompileCallback)  
+WARN  Decompiling 0805c034, pcode error at 0805c034: Unable to disassemble EXTERNAL block location: 0805c034 (DecompileCallback)  
+WARN  Decompiling 0805c038, pcode error at 0805c038: Unable to disassemble EXTERNAL block location: 0805c038 (DecompileCallback)  
+WARN  Decompiling 0805c03c, pcode error at 0805c03c: Unable to disassemble EXTERNAL block location: 0805c03c (DecompileCallback)  
+WARN  Decompiling 0805c040, pcode error at 0805c040: Unable to disassemble EXTERNAL block location: 0805c040 (DecompileCallback)  
+WARN  Decompiling 0805c044, pcode error at 0805c044: Unable to disassemble EXTERNAL block location: 0805c044 (DecompileCallback)  
+WARN  Decompiling 0805c048, pcode error at 0805c048: Unable to disassemble EXTERNAL block location: 0805c048 (DecompileCallback)  
+WARN  Decompiling 0805c04c, pcode error at 0805c04c: Unable to disassemble EXTERNAL block location: 0805c04c (DecompileCallback)  
+WARN  Decompiling 0805c050, pcode error at 0805c050: Unable to disassemble EXTERNAL block location: 0805c050 (DecompileCallback)  
+WARN  Decompiling 0805c054, pcode error at 0805c054: Unable to disassemble EXTERNAL block location: 0805c054 (DecompileCallback)  
+WARN  Decompiling 0805c058, pcode error at 0805c058: Unable to disassemble EXTERNAL block location: 0805c058 (DecompileCallback)  
+WARN  Decompiling 0805c05c, pcode error at 0805c05c: Unable to disassemble EXTERNAL block location: 0805c05c (DecompileCallback)  
+WARN  Decompiling 0805c060, pcode error at 0805c060: Unable to disassemble EXTERNAL block location: 0805c060 (DecompileCallback)  
+WARN  Decompiling 0805c064, pcode error at 0805c064: Unable to disassemble EXTERNAL block location: 0805c064 (DecompileCallback)  
+WARN  Decompiling 0805c068, pcode error at 0805c068: Unable to disassemble EXTERNAL block location: 0805c068 (DecompileCallback)  
+WARN  Decompiling 0805c06c, pcode error at 0805c06c: Unable to disassemble EXTERNAL block location: 0805c06c (DecompileCallback)  
+WARN  Decompiling 0805c070, pcode error at 0805c070: Unable to disassemble EXTERNAL block location: 0805c070 (DecompileCallback)  
+WARN  Decompiling 0805c074, pcode error at 0805c074: Unable to disassemble EXTERNAL block location: 0805c074 (DecompileCallback)  
+WARN  Decompiling 0805c078, pcode error at 0805c078: Unable to disassemble EXTERNAL block location: 0805c078 (DecompileCallback)  
+WARN  Decompiling 0805c07c, pcode error at 0805c07c: Unable to disassemble EXTERNAL block location: 0805c07c (DecompileCallback)  
+WARN  Decompiling 0805c080, pcode error at 0805c080: Unable to disassemble EXTERNAL block location: 0805c080 (DecompileCallback)  
+WARN  Decompiling 0805c084, pcode error at 0805c084: Unable to disassemble EXTERNAL block location: 0805c084 (DecompileCallback)  
+WARN  Decompiling 0805c088, pcode error at 0805c088: Unable to disassemble EXTERNAL block location: 0805c088 (DecompileCallback)  
+WARN  Decompiling 0805c08c, pcode error at 0805c08c: Unable to disassemble EXTERNAL block location: 0805c08c (DecompileCallback)  
+WARN  Decompiling 0805c090, pcode error at 0805c090: Unable to disassemble EXTERNAL block location: 0805c090 (DecompileCallback)  
+WARN  Decompiling 0805c094, pcode error at 0805c094: Unable to disassemble EXTERNAL block location: 0805c094 (DecompileCallback)  
+WARN  Decompiling 0805c098, pcode error at 0805c098: Unable to disassemble EXTERNAL block location: 0805c098 (DecompileCallback)  
+WARN  Decompiling 0805c09c, pcode error at 0805c09c: Unable to disassemble EXTERNAL block location: 0805c09c (DecompileCallback)  
+WARN  Decompiling 0805c0a0, pcode error at 0805c0a0: Unable to disassemble EXTERNAL block location: 0805c0a0 (DecompileCallback)  
+WARN  Decompiling 0805c0a4, pcode error at 0805c0a4: Unable to disassemble EXTERNAL block location: 0805c0a4 (DecompileCallback)  
+WARN  Decompiling 0805c0a8, pcode error at 0805c0a8: Unable to disassemble EXTERNAL block location: 0805c0a8 (DecompileCallback)  
+WARN  Decompiling 0805c0ac, pcode error at 0805c0ac: Unable to disassemble EXTERNAL block location: 0805c0ac (DecompileCallback)  
+WARN  Decompiling 0805c0b0, pcode error at 0805c0b0: Unable to disassemble EXTERNAL block location: 0805c0b0 (DecompileCallback)  
+WARN  Decompiling 0805c0b4, pcode error at 0805c0b4: Unable to disassemble EXTERNAL block location: 0805c0b4 (DecompileCallback)  
+WARN  Decompiling 0805c0b8, pcode error at 0805c0b8: Unable to disassemble EXTERNAL block location: 0805c0b8 (DecompileCallback)  
+WARN  Decompiling 0805c0bc, pcode error at 0805c0bc: Unable to disassemble EXTERNAL block location: 0805c0bc (DecompileCallback)  
+WARN  Decompiling 0805c0c0, pcode error at 0805c0c0: Unable to disassemble EXTERNAL block location: 0805c0c0 (DecompileCallback)  
+WARN  Decompiling 0805c0c4, pcode error at 0805c0c4: Unable to disassemble EXTERNAL block location: 0805c0c4 (DecompileCallback)  
+WARN  Decompiling 0805c0c8, pcode error at 0805c0c8: Unable to disassemble EXTERNAL block location: 0805c0c8 (DecompileCallback)  
+WARN  Decompiling 0805c0cc, pcode error at 0805c0cc: Unable to disassemble EXTERNAL block location: 0805c0cc (DecompileCallback)  
+WARN  Decompiling 0805c0d0, pcode error at 0805c0d0: Unable to disassemble EXTERNAL block location: 0805c0d0 (DecompileCallback)  
+WARN  Decompiling 0805c0d4, pcode error at 0805c0d4: Unable to disassemble EXTERNAL block location: 0805c0d4 (DecompileCallback)  
+WARN  Decompiling 0805c0d8, pcode error at 0805c0d8: Unable to disassemble EXTERNAL block location: 0805c0d8 (DecompileCallback)  
+WARN  Decompiling 0805c0dc, pcode error at 0805c0dc: Unable to disassemble EXTERNAL block location: 0805c0dc (DecompileCallback)  
+WARN  Decompiling 0805c0e0, pcode error at 0805c0e0: Unable to disassemble EXTERNAL block location: 0805c0e0 (DecompileCallback)  
+WARN  Decompiling 0805c0e4, pcode error at 0805c0e4: Unable to disassemble EXTERNAL block location: 0805c0e4 (DecompileCallback)  
+WARN  Decompiling 0805c0e8, pcode error at 0805c0e8: Unable to disassemble EXTERNAL block location: 0805c0e8 (DecompileCallback)  
+WARN  Decompiling 0805c0ec, pcode error at 0805c0ec: Unable to disassemble EXTERNAL block location: 0805c0ec (DecompileCallback)  
+WARN  Decompiling 0805c0f0, pcode error at 0805c0f0: Unable to disassemble EXTERNAL block location: 0805c0f0 (DecompileCallback)  
+WARN  Decompiling 0805c0f4, pcode error at 0805c0f4: Unable to disassemble EXTERNAL block location: 0805c0f4 (DecompileCallback)  
+WARN  Decompiling 0805c0f8, pcode error at 0805c0f8: Unable to disassemble EXTERNAL block location: 0805c0f8 (DecompileCallback)  
+WARN  Decompiling 0805c0fc, pcode error at 0805c0fc: Unable to disassemble EXTERNAL block location: 0805c0fc (DecompileCallback)  
+WARN  Decompiling 0805c100, pcode error at 0805c100: Unable to disassemble EXTERNAL block location: 0805c100 (DecompileCallback)  
+WARN  Decompiling 0805c104, pcode error at 0805c104: Unable to disassemble EXTERNAL block location: 0805c104 (DecompileCallback)  
+WARN  Decompiling 0805c108, pcode error at 0805c108: Unable to disassemble EXTERNAL block location: 0805c108 (DecompileCallback)  
+WARN  Decompiling 0805c10c, pcode error at 0805c10c: Unable to disassemble EXTERNAL block location: 0805c10c (DecompileCallback)  
+WARN  Decompiling 0805c110, pcode error at 0805c110: Unable to disassemble EXTERNAL block location: 0805c110 (DecompileCallback)  
+WARN  Decompiling 0805c114, pcode error at 0805c114: Unable to disassemble EXTERNAL block location: 0805c114 (DecompileCallback)  
+WARN  Decompiling 0805c118, pcode error at 0805c118: Unable to disassemble EXTERNAL block location: 0805c118 (DecompileCallback)  
+WARN  Decompiling 0805c11c, pcode error at 0805c11c: Unable to disassemble EXTERNAL block location: 0805c11c (DecompileCallback)  
+WARN  Decompiling 0805c120, pcode error at 0805c120: Unable to disassemble EXTERNAL block location: 0805c120 (DecompileCallback)  
+WARN  Decompiling 0805c124, pcode error at 0805c124: Unable to disassemble EXTERNAL block location: 0805c124 (DecompileCallback)  
+WARN  Decompiling 0805c128, pcode error at 0805c128: Unable to disassemble EXTERNAL block location: 0805c128 (DecompileCallback)  
+WARN  Decompiling 0805c12c, pcode error at 0805c12c: Unable to disassemble EXTERNAL block location: 0805c12c (DecompileCallback)  
+WARN  Decompiling 0805c130, pcode error at 0805c130: Unable to disassemble EXTERNAL block location: 0805c130 (DecompileCallback)  
+WARN  Decompiling 0805c134, pcode error at 0805c134: Unable to disassemble EXTERNAL block location: 0805c134 (DecompileCallback)  
+WARN  Decompiling 0805c138, pcode error at 0805c138: Unable to disassemble EXTERNAL block location: 0805c138 (DecompileCallback)  
+WARN  Decompiling 0805c13c, pcode error at 0805c13c: Unable to disassemble EXTERNAL block location: 0805c13c (DecompileCallback)  
+WARN  Decompiling 0805c140, pcode error at 0805c140: Unable to disassemble EXTERNAL block location: 0805c140 (DecompileCallback)  
+WARN  Decompiling 0805c144, pcode error at 0805c144: Unable to disassemble EXTERNAL block location: 0805c144 (DecompileCallback)  
+WARN  Decompiling 0805c148, pcode error at 0805c148: Unable to disassemble EXTERNAL block location: 0805c148 (DecompileCallback)  
+WARN  Decompiling 0805c14c, pcode error at 0805c14c: Unable to disassemble EXTERNAL block location: 0805c14c (DecompileCallback)  
+WARN  Decompiling 0805c150, pcode error at 0805c150: Unable to disassemble EXTERNAL block location: 0805c150 (DecompileCallback)  
+WARN  Decompiling 0805c154, pcode error at 0805c154: Unable to disassemble EXTERNAL block location: 0805c154 (DecompileCallback)  
+WARN  Decompiling 0805c158, pcode error at 0805c158: Unable to disassemble EXTERNAL block location: 0805c158 (DecompileCallback)  
+WARN  Decompiling 0805c15c, pcode error at 0805c15c: Unable to disassemble EXTERNAL block location: 0805c15c (DecompileCallback)  
+WARN  Decompiling 0805c160, pcode error at 0805c160: Unable to disassemble EXTERNAL block location: 0805c160 (DecompileCallback)  
+WARN  Decompiling 0805c164, pcode error at 0805c164: Unable to disassemble EXTERNAL block location: 0805c164 (DecompileCallback)  
+WARN  Decompiling 0805c168, pcode error at 0805c168: Unable to disassemble EXTERNAL block location: 0805c168 (DecompileCallback)  
+WARN  Decompiling 0805c16c, pcode error at 0805c16c: Unable to disassemble EXTERNAL block location: 0805c16c (DecompileCallback)  
+WARN  Decompiling 0805c170, pcode error at 0805c170: Unable to disassemble EXTERNAL block location: 0805c170 (DecompileCallback)  
+WARN  Decompiling 0805c174, pcode error at 0805c174: Unable to disassemble EXTERNAL block location: 0805c174 (DecompileCallback)  
+WARN  Decompiling 0805c178, pcode error at 0805c178: Unable to disassemble EXTERNAL block location: 0805c178 (DecompileCallback)  
+WARN  Decompiling 0805c17c, pcode error at 0805c17c: Unable to disassemble EXTERNAL block location: 0805c17c (DecompileCallback)  
+WARN  Decompiling 0805c180, pcode error at 0805c180: Unable to disassemble EXTERNAL block location: 0805c180 (DecompileCallback)  
+WARN  Decompiling 0805c184, pcode error at 0805c184: Unable to disassemble EXTERNAL block location: 0805c184 (DecompileCallback)  
+WARN  Decompiling 0805c188, pcode error at 0805c188: Unable to disassemble EXTERNAL block location: 0805c188 (DecompileCallback)  
+WARN  Decompiling 0805c18c, pcode error at 0805c18c: Unable to disassemble EXTERNAL block location: 0805c18c (DecompileCallback)  
+WARN  Decompiling 0805c190, pcode error at 0805c190: Unable to disassemble EXTERNAL block location: 0805c190 (DecompileCallback)  
+WARN  Decompiling 0805c194, pcode error at 0805c194: Unable to disassemble EXTERNAL block location: 0805c194 (DecompileCallback)  
+WARN  Decompiling 0805c198, pcode error at 0805c198: Unable to disassemble EXTERNAL block location: 0805c198 (DecompileCallback)  
+WARN  Decompiling 0805c19c, pcode error at 0805c19c: Unable to disassemble EXTERNAL block location: 0805c19c (DecompileCallback)  
+WARN  Decompiling 0805c1a0, pcode error at 0805c1a0: Unable to disassemble EXTERNAL block location: 0805c1a0 (DecompileCallback)  
+WARN  Decompiling 0805c1a4, pcode error at 0805c1a4: Unable to disassemble EXTERNAL block location: 0805c1a4 (DecompileCallback)  
+WARN  Decompiling 0805c1a8, pcode error at 0805c1a8: Unable to disassemble EXTERNAL block location: 0805c1a8 (DecompileCallback)  
+WARN  Decompiling 0805c1ac, pcode error at 0805c1ac: Unable to disassemble EXTERNAL block location: 0805c1ac (DecompileCallback)  
+WARN  Decompiling 0805c1b0, pcode error at 0805c1b0: Unable to disassemble EXTERNAL block location: 0805c1b0 (DecompileCallback)  
+WARN  Decompiling 0805c1b4, pcode error at 0805c1b4: Unable to disassemble EXTERNAL block location: 0805c1b4 (DecompileCallback)  
+INFO  ExportGoip.java> GOIP_EXPORT functions=504 decompiled=504 failed=0 (GhidraScript)  
+INFO  ANALYZING changes made by post scripts: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/radmsrv_install-v1.09__radmsrv__radmsrv (HeadlessAnalyzer)  
+INFO  REPORT: Post-analysis succeeded for file: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/radmsrv_install-v1.09__radmsrv__radmsrv (HeadlessAnalyzer)  
+INFO  /radmsrv_install-v1.09__radmsrv__radmsrv: file created (root) (LocalFileSystem)  
+INFO  REPORT: Save succeeded for: /radmsrv_install-v1.09__radmsrv__radmsrv (GoIP_5:/radmsrv_install-v1.09__radmsrv__radmsrv) (HeadlessAnalyzer)  
+INFO  REPORT: Import succeeded (HeadlessAnalyzer)  

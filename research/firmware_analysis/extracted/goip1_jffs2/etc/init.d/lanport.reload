@@ -1,0 +1,4 @@
+#!/bin/sh
+echo lanport.reload...
+/etc/init.d/lanport.stop
+/etc/init.d/lanport.start

@@ -1,0 +1,12 @@
+#!/bin/sh
+
+if [ -n "${SMB_BASE_ADDR1}" ]; then
+	PARAMS="base_addr=${SMB_BASE_ADDR1}"
+fi
+
+echo /sbin/insmod /lib/modules/2.6.17/fv13xx/smb_drv.ko $PARAMS mname=smb1 simbank_major=180
+
+/sbin/insmod /lib/modules/2.6.17/fv13xx/smb_drv.ko $PARAMS mname=smb1 simbank_major=180 && ok=1
+
+
+

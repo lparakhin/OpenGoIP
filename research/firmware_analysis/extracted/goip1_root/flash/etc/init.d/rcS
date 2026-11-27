@@ -1,0 +1,10 @@
+#! /bin/sh
+/bin/mount -t proc proc /proc
+if [ -d /sys ]; then
+   /bin/mount -t sysfs sys /sys
+fi
+#mount -t jffs2 /dev/mtdblock/`/bin/grep -i '"Cimage"' /proc/mtd|cut -c4` /flash -o ro
+/bin/mount -t jffs2 /dev/mtdblock/3 /flash -o ro
+/bin/mount -t ramfs /dev/rd0 /var
+
+exec /etc/init.d/rc

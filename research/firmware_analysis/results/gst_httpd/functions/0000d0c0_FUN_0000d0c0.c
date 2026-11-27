@@ -1,0 +1,22 @@
+/* 0000d0c0 FUN_0000d0c0 */
+
+int FUN_0000d0c0(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+
+{
+  int iVar1;
+  
+  iVar1 = sprintf(DAT_0000d124,DAT_0000d120,param_3,param_4,param_4);
+  iVar1 = FUN_0000c908(DAT_0000d124,iVar1);
+  if (iVar1 < 0) {
+    fputs(DAT_0000d12c,(FILE *)*DAT_0000d128);
+    return -1;
+  }
+  FUN_0000cabc(0x200);
+  iVar1 = strncmp(DAT_0000d124,DAT_0000d130,3);
+  if (iVar1 != 0) {
+    iVar1 = -1;
+  }
+  return iVar1;
+}
+
+

@@ -1,0 +1,374 @@
+literal	string
+DAT_0001008c	Cache-Control: no-cache
+DAT_000101c4	%s:%s():%d: can not find module: %s\n
+DAT_000101c8	csp.c
+DAT_000101cc	csp_getvar
+DAT_0001021c	%s:%s():%d: get env %s=%s\n
+DAT_00010220	csp.c
+DAT_00010224	csp_getvar
+DAT_00010388	%s:%s():%d: can not find module: %s
+DAT_0001038c	csp.c
+DAT_00010390	csp_setvar
+DAT_00010398	%s:%s():%d: cannot set syscfg: %s=%s\n
+DAT_000103c4	LANG
+DAT_00010614	%s:%s():%d: no method name "%s" in module "%s"
+DAT_00010618	csp.c
+DAT_0001061c	csp_call_method
+DAT_00010654	%s:%s():%d: no module name: %s
+DAT_00010658	csp.c
+DAT_0001065c	csp_call_method
+DAT_00010eec	do op(%d, %s, NULL, %s) failed\n
+DAT_00010ef0	get op(%s, %d) failed\n
+DAT_00010ef4	do op(%d, %s, %s, %s) failed\n
+DAT_000110fc	%%%02X
+DAT_000114c8	eval_expr() failed
+DAT_000118f8	/dev/vpdspctl%d
+DAT_000118fc	open dsp %s: %m\n
+DAT_00011900	CGC
+DAT_00011904	invalid gain control value: %s\n
+DAT_0001190c	cannot set calibration gain control: %.02x: %m\n
+DAT_00011910	AFEGC
+DAT_00011918	VGC
+DAT_00011920	cannot set gain control: %.02x: %m\n
+DAT_00011d58	%s:%s():%d: invalid tag name: %s
+DAT_00011d60	%s:%s():%d: trailing charator: %c
+DAT_00011d68	to many nested control
+DAT_00011d6c	elif
+DAT_00011d70	elif not match
+DAT_00011d74	else
+DAT_00011d78	else not match
+DAT_00011d7c	endif
+DAT_00011d80	endif not match
+DAT_00011d84	for
+DAT_00011d88	too many nested control
+DAT_00011d8c	too many local varialbe
+DAT_00011d90	= expected!
+DAT_00011d94	) missing!
+DAT_000121ac	%s:%s():%d: invalid for statement: %s\n
+DAT_000121b4	'to' expected
+DAT_000121b8	) missing!
+DAT_000121bc	'to' must follow a numeric expression
+DAT_000121c4	%s:%s():%d: invalid to statement: %s\n
+DAT_000121c8	step
+DAT_000121cc	'step' must follow a numeric expression
+DAT_000121d4	%s:%s():%d: invalid step statement: %s\n
+DAT_000121d8	csp.c
+DAT_000121dc	process_ctrl_tag
+DAT_000121e4	done
+DAT_000121e8	local
+DAT_00012620	local variable "%.32s" already exist\n
+DAT_00012624	too many local varialbe\n
+DAT_00012628	gain
+DAT_00012630	%s(): %d\n
+DAT_00012634	process_ctrl_tag
+DAT_00012638	cannot get ident!\n
+DAT_00012640	eval_expr failed!\n
+DAT_00012644	set
+DAT_00012648	':=' required
+DAT_0001264c	call
+DAT_00012a40	%s:%s():%d: function call %s.%s failed!\n
+DAT_00012a44	csp.c
+DAT_00012a48	process_ctrl_tag
+DAT_00012a4c	include
+DAT_00012a50	include %s\n
+DAT_00012a54	%s/%s
+DAT_00012a58	output
+DAT_00012a5c	set output: %s\n
+DAT_00012a60	disable
+DAT_00012a64	disable output\n
+DAT_00012a68	enable
+DAT_00012a6c	enable output\n
+DAT_00012a70	html-safe
+DAT_00012a74	xml-safe
+DAT_00012a7c	url-encoded
+DAT_00012a84	none
+DAT_00012a88	exit
+DAT_00012a8c	trace
+DAT_00012a90	trace: 
+DAT_00012a94	missing ')'\n
+DAT_00012a98	unkown control tag: "%s"\n
+DAT_00012d04	%s:%d: ')' missing!\n
+DAT_00012d10	%s:%d: invalid expr!\n
+DAT_00012d14	%s:%d: '>' missing!\n
+DAT_00012d18	%s:%d: process control tag failed!\n
+DAT_00012df0	cannot init module: %s\n
+DAT_00012f78	type
+DAT_00012f7c	static
+DAT_00012f80	dynamic
+DAT_00012f84	localonly
+DAT_00012f88	yes
+DAT_0001300c	add C directory: %s\n
+DAT_00013088	%s%s
+DAT_00013090	add directory: %s\n
+DAT_00013098	add C directory: %s\n
+DAT_000131ac	%s%s
+DAT_000131b0	/httpd.conf
+DAT_000131b4	 can't open: %s\n
+DAT_00013350	LANG
+DAT_000133a4	Location: http://%s/%s
+DAT_00013444	303 See Other\n
+DAT_00013448	<HTML>\n<HEAD>\n
+DAT_0001344c	<META HTTP-EQUIV="refresh" CONTENT="0; URL=http://%s/%s">\n
+DAT_00013450	</HEAD>\n
+DAT_00013454	<BODY><a href="http://%s/%s\n">Click here</a></BODY>\n
+DAT_00013458	</HTML>\n
+DAT_00013858	index.html
+DAT_0001385c	h:p:r:i:c:
+DAT_00013860	usage: [-h <host IP>] [ -p <port >] [-r <document root>]\n
+DAT_00013864	\nLibHTTPD version %s\n\n
+DAT_00013868	1.3
+DAT_0001386c	csp init failed!\n
+DAT_00013874	web base dir not exist: %s\n
+DAT_00013878	cannot resolve default page\n
+DAT_0001387c	LANG
+DAT_00013880	Can't create server
+DAT_0001388c	False Alarm ... \n
+DAT_00013890	Error ... \n
+DAT_00013894	httpdProcessRequest: %s\n
+DAT_00013bac	LC_COLLATE
+DAT_00013bb0	LC_CTYPE
+DAT_00013bb4	LC_MONETARY
+DAT_00013bb8	LC_NUMERIC
+DAT_00013bbc	LC_TIME
+DAT_00013bc0	LC_MESSAGES
+DAT_00013cd4	POSIX
+DAT_00013cd8	%s/%s/%s/%s.mo
+DAT_00013cdc	map mo file: %s OK\n
+DAT_00013d10	map mo file: %s FAILED!\n
+DAT_000141b0	read mo file failed: %m\n
+DAT_0001421c	charset=
+DAT_00014604	%s %s %s \n
+DAT_00014608	messages
+DAT_0001460c	LANG
+DAT_0001461c	/usr/share/locale
+DAT_00014710	messages
+DAT_00014714	messages
+DAT_000148f4	GET
+DAT_000148f8	POST
+DAT_00014900	Invalid method '%d'
+DAT_00015010	text/html
+DAT_00015014	200 OK\n
+DAT_0001501c	GET
+DAT_00015024	POST
+DAT_0001537c	Cookie: 
+DAT_00015380	Authorization: 
+DAT_00015384	Basic 
+DAT_0001538c	Host: 
+DAT_00015390	Referer: 
+DAT_00015394	If-Modified-Since: 
+DAT_00015398	Content-Type: 
+DAT_0001539c	Content-Length: 
+DAT_000153a8	httpdReadRequest(): %s(%d)\n
+DAT_000153ac	application/x-www-form-urlencoded
+DAT_000153b0	\n<B>ERROR : Method Not Implemented</B>\n\n
+DAT_000153b4	error
+DAT_000153b8	Invalid method received
+DAT_00015414	httpdReadRequest(): %d/%d\n
+DAT_0001550c	Variable '%s'\n
+DAT_00015510	\t= '%s'\n
+DAT_00015608	%s/%s
+DAT_000156e0	%s/%s
+DAT_000159e8	Set-Cookie: %s=%s; path=/;
+DAT_00015dfc	Invalid request path '%s'\n
+DAT_00015edc	401 Please Authenticate
+DAT_00015ee0	WWW-Authenticate: Basic realm="%s"\n
+DAT_00015f40	401 Please Authenticate
+DAT_00015f44	WWW-Authenticate: Basic realm="%s"\n
+DAT_00015ffc	Invalid error code (%d) for custom callback
+DAT_00016000	error
+DAT_00016164	.gif
+DAT_00016168	image/gif
+DAT_0001616c	.jpg
+DAT_00016170	image/jpeg
+DAT_00016174	.xbm
+DAT_00016178	image/xbm
+DAT_0001617c	.png
+DAT_00016180	image/png
+DAT_00016184	.css
+DAT_00016188	text/css
+DAT_0001618c	text/
+DAT_0001631c	error
+DAT_00016320	IP Address must be more specific than network block
+DAT_000163c0	error
+DAT_000163c4	Invalid IP address format
+DAT_000163c8	Invalid acl action
+DAT_00016490	error
+DAT_00016494	Access denied by ACL
+DAT_0001657c	%s:%s:%d %s \n
+DAT_00016580	protocol.c
+DAT_00016584	_httpd_net_read
+DAT_00016974	%d/%b/%Y:%T %Z
+DAT_0001697c	%s - - [%s] %s "%s" %d %d\n
+DAT_00016a0c	%a %b %d %T %Y
+DAT_00016a10	[%s] [%s] [client %s] %s\n
+DAT_00016a30	[%s] [%s] %s\n
+DAT_00016d20	_dot_
+DAT_00016da8	%a, %d %b %Y %T GMT
+DAT_00016fa4	HTTP/1.0 
+DAT_00016fa8	Date: 
+DAT_00016fb0	Connection: close\n
+DAT_00016fb4	Content-Type: 
+DAT_00016fb8	Content-Length: 
+DAT_00016fc0	Last-Modified: 
+DAT_00017184	304 Not Modified\n
+DAT_000171f4	403 Permission Denied\n
+DAT_00017200	<HTML><HEAD><TITLE>403 Permission Denied</TITLE></HEAD>\n
+DAT_00017204	<BODY><H1>Access to the request URL was denied!</H1>\n
+DAT_00017278	File does not exist: %s
+DAT_0001727c	error
+DAT_00017280	404 Not Found\n
+DAT_000172c0	<HTML><HEAD><TITLE>404 Not Found</TITLE></HEAD>\n
+DAT_000172c4	<BODY><H1>The request URL was not found!</H1>\n
+DAT_000172c8	</BODY></HTML>\n
+DAT_0001756c	.gif
+DAT_00017570	image/gif
+DAT_00017574	.jpg
+DAT_00017578	image/jpeg
+DAT_0001757c	.xbm
+DAT_00017580	image/xbm
+DAT_00017584	.png
+DAT_00017588	image/png
+DAT_0001758c	.css
+DAT_00017590	text/css
+DAT_00017594	.htm
+DAT_00017598	.html
+DAT_0001759c	text/html
+DAT_000175a0	.txt
+DAT_000175a4	text/plain
+DAT_000175a8	application/octet-stream
+DAT_0001761c	%s/%s
+DAT_00017cf4	%s.hta
+DAT_00017cfc	bad index!\n
+DAT_00017d44	%s not found in archive
+DAT_00018160	DBL
+DAT_00018164	%02x
+DAT_000185e8	gettime
+DAT_0001862c	%G:%j:%H:%M:%S:
+DAT_0001a460	/usr/share/locale/%s/HTTP_CHARSET
+DAT_0001a53c	LANG
+DAT_0001a544	iso-8859-1
+DAT_0001a548	zh_CN
+DAT_0001a54c	gb2312
+DAT_0001a550	zh_TW
+DAT_0001a554	big5
+DAT_0001a558	iso-8859-1
+DAT_0001a630	_httpd_net_read() error: contentRemain=%d\n
+DAT_0001a638	_httpd_net_read() error: %d\n
+DAT_0001a75c	multipart/form-data
+DAT_0001a760	boundary=
+DAT_0001a8e8	boundary: "%s"\n
+DAT_0001a8ec	readline: "%s"\n
+DAT_0001a8f0	Content-Type: 
+DAT_0001a8f4	Content-Transfer-Encoding: 
+DAT_0001a8f8	Content-Disposition: 
+DAT_0001a8fc	name=
+DAT_0001a900	readline failed!\n
+DAT_0001a918	readline failed 2!\n
+DAT_0001aab0	net read failed!\n
+DAT_0001aab8	net read failed #2!\n
+DAT_0001b418	UPGRD_STAGE
+DAT_0001b41c	ERRORSTOP
+DAT_0001b420	STARTING
+DAT_0001b424	UPGRD_ERROR
+DAT_0001b42c	/dev/null
+DAT_0001b430	update
+DAT_0001b434	about to execute!\n
+DAT_0001b438	/tmp/update
+DAT_0001b43c	/usr/bin/update
+DAT_0001b440	cannot exec/usr/bin/update: %m\n
+DAT_0001b458	start upgrade return\n
+DAT_0001ba7c	GMT
+DAT_0001bc3c	TIME_FORMAT
+DAT_0001bc4c	%02d:%02d:%02d
+DAT_0001bc68	%s():%d: unknown type\n
+DAT_0001bc6c	setVar
+DAT_0001c964	%s:%s:%d: SYSTEM ERROR: %m\n
+DAT_0001c968	mdbcli.c
+DAT_0001c96c	mdb_connect
+DAT_0001c9dc	%s:%s:%d: SYSTEM ERROR: %m\n
+DAT_0001ca04	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001ca08	mdbcli.c
+DAT_0001ca0c	receive_ack
+DAT_0001caf8	%s:%s:%d: SYSTEM ERROR: %m\n
+DAT_0001cafc	mdbcli.c
+DAT_0001cb00	receive_ndata
+DAT_0001cbb4	%s:%s:%d: SYSTEM ERROR: %m\n
+DAT_0001cbb8	mdbcli.c
+DAT_0001cbbc	receive_data
+DAT_0001ccb4	%s c %s\n
+DAT_0001ccb8	/tmp/mdb.str
+DAT_0001ccbc	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001ccc0	mdbcli.c
+DAT_0001ccc4	mdb_create
+DAT_0001ccc8	%s:%s:%d: SYSTEM ERROR: %m\n
+DAT_0001ccf8	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001ccfc	mdbcli.c
+DAT_0001cd00	mdb_create
+DAT_0001cde8	%s a 
+DAT_0001cdec	/tmp/mdb.str
+DAT_0001cdf4	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001cdf8	mdbcli.c
+DAT_0001cdfc	mdb_add
+DAT_0001ce30	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001ce34	mdbcli.c
+DAT_0001ce38	mdb_add
+DAT_0001ceec	%s d %d\n
+DAT_0001cef0	/tmp/mdb.str
+DAT_0001cf24	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001cf28	mdbcli.c
+DAT_0001cf2c	mdb_delete
+DAT_0001d008	%s u %d 
+DAT_0001d00c	/tmp/mdb.str
+DAT_0001d044	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d048	mdbcli.c
+DAT_0001d04c	mdb_update
+DAT_0001d140	%s s %s %s\n
+DAT_0001d144	/tmp/mdb.str
+DAT_0001d14c	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d150	mdbcli.c
+DAT_0001d154	mdb_search
+DAT_0001d18c	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d190	mdbcli.c
+DAT_0001d194	mdb_search
+DAT_0001d280	%s n \n
+DAT_0001d284	/tmp/mdb.str
+DAT_0001d290	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d294	mdbcli.c
+DAT_0001d298	mdb_getRecordNo
+DAT_0001d2c4	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d2c8	mdbcli.c
+DAT_0001d2cc	mdb_getRecordNo
+DAT_0001d3c8	%s c %s %d\n
+DAT_0001d3cc	/tmp/mdb.str
+DAT_0001d3d4	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d3d8	mdbcli.c
+DAT_0001d3dc	mdb_getRecordNoByIndex
+DAT_0001d408	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d40c	mdbcli.c
+DAT_0001d410	mdb_getRecordNoByIndex
+DAT_0001d508	%s g %s %d\n
+DAT_0001d50c	/tmp/mdb.str
+DAT_0001d518	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d51c	mdbcli.c
+DAT_0001d520	mdb_getRecordByIndex
+DAT_0001d54c	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d550	mdbcli.c
+DAT_0001d554	mdb_getRecordByIndex
+DAT_0001d68c	%s G %s %d\n
+DAT_0001d694	/tmp/mdb.str
+DAT_0001d69c	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d6a0	mdbcli.c
+DAT_0001d6a4	mdb_getAllRecordByIndex
+DAT_0001d7b8	%s A %s\n
+DAT_0001d7bc	/tmp/mdb.str
+DAT_0001d7c8	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d7cc	mdbcli.c
+DAT_0001d7d0	mdb_getAllRecordByIndex2
+DAT_0001d938	%s r %d\n
+DAT_0001d93c	/tmp/mdb.str
+DAT_0001d944	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d948	mdbcli.c
+DAT_0001d94c	mdb_getRecord
+DAT_0001d978	%s:%s:%d: FUNCTION FAILED\n
+DAT_0001d97c	mdbcli.c
+DAT_0001d980	mdb_getRecord

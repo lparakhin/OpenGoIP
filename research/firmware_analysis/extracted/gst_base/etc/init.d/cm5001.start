@@ -1,0 +1,31 @@
+#!/bin/sh
+
+/sbin/cm5001_dev_set
+/sbin/cm5001_gain_set
+
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/cm5001.ko G_DBG_TYPE=0 telport=${TELPORT} && ok=1
+
+[ "$ok" != 1 ] && /sbin/insmod /lib/modules/2.6.28.10/fv16xx/cm5001.ko G_DBG_TYPE=0 telport=${TELPORT} && ok=1
+[ "$ok" != 1 ] && /sbin/insmod /lib/modules/2.6.28.10/fv16xx/cm5001.ko G_DBG_TYPE=0 telport=${TELPORT} && ok=1
+[ "$ok" != 1 ] && /sbin/insmod /lib/modules/2.6.28.10/fv16xx/cm5001.ko G_DBG_TYPE=0 telport=${TELPORT} && ok=1
+[ "$ok" != 1 ] && /sbin/insmod /lib/modules/2.6.28.10/fv16xx/cm5001.ko G_DBG_TYPE=0 telport=${TELPORT} && ok=1
+[ "$ok" != 1 ] && /sbin/insmod /lib/modules/2.6.28.10/fv16xx/cm5001.ko G_DBG_TYPE=0 telport=${TELPORT} && ok=1
+
+cmdsptool -init -t ${TELPORT}
+
+TONE_MODE=${TONE_MODE}
+if [ -z $TONE_MODE ]; then
+	TONE_MODE=US
+fi
+
+if [ "${TONE_MODE}" = "CUSTOM" ]
+then 
+	cmdsptool -tonedesc "1,${TONE_DES0}" -t ${TELPORT}
+	cmdsptool -tonedesc "2,${TONE_DES1}" -t ${TELPORT}
+	cmdsptool -tonedesc "3,${TONE_DES2}" -t ${TELPORT}
+	cmdsptool -tonedesc "4,${TONE_DES3}" -t ${TELPORT}
+else
+	cmdsptool -tonedestxt  /usr/etc/tonedes/tone_${TONE_MODE} -t ${TELPORT}
+fi
+
+VPDSP_STATE=up

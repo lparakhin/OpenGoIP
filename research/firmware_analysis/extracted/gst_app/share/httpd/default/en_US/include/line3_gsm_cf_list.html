@@ -1,0 +1,148 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L3_GSM_CF_UNCND_ENABLE:=$(line3_gsm_cf_uncnd_enable)>
+  <%if $(L3_GSM_CF_UNCND_ENABLE=1)>
+  <%set L3_GSM_CF_UNCND_NUM:=$(line3_gsm_cf_uncnd_num)>
+  <%endif>
+  <%set L3_GSM_CF_BUSY_ENABLE:=$(line3_gsm_cf_busy_enable)>
+  <%if $(L3_GSM_CF_BUSY_ENABLE=1)>
+  <%set L3_GSM_CF_BUSY_NUM:=$(line3_gsm_cf_busy_num)>
+  <%endif>
+  <%set L3_GSM_CF_NOREPLY_ENABLE:=$(line3_gsm_cf_noreply_enable)>
+  <%if $(L3_GSM_CF_NOREPLY_ENABLE=1)>
+  <%set L3_GSM_CF_NOREPLY_NUM:=$(line3_gsm_cf_noreply_num)>
+  <%endif>
+  <%set L3_GSM_CF_NOTREACHABLE_ENABLE:=$(line3_gsm_cf_notreachable_enable)>
+  <%if $(L3_GSM_CF_NOTREACHABLE_ENABLE=1)>
+  <%set L3_GSM_CF_NOTREACHABLE_NUM:=$(line3_gsm_cf_notreachable_num)>
+  <%endif>
+  <%call system.exec: /httpd_bin/echocmd, CFGGSMFW3>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title1" height="25" >Call Forward</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="l3_gsm_cf_list" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;Always</span>             </td>
+             <td width="180" class="text">
+              <input type="radio" name="line3_gsm_cf_uncnd_enable" value="1" id="line3_gsm_cf_uncnd_enable_enable" disabledbyelement="" onclick="toggle('line3_gsm_cf_uncnd_enable_div', 1)" $(L3_GSM_CF_UNCND_ENABLE='1'?'checked':'')><span>Set</span>
+              <input type="radio" name="line3_gsm_cf_uncnd_enable" value="0" id="line3_gsm_cf_uncnd_enable_disable" disabledbyelement="" onclick="toggle('line3_gsm_cf_uncnd_enable_div', 0)" $(L3_GSM_CF_UNCND_ENABLE='0'?'checked':'')><span>Disable</span>      
+              <input type="radio" name="line3_gsm_cf_uncnd_enable" value="2" id="line3_gsm_cf_uncnd_enable_disable" disabledbyelement="" onclick="toggle('line3_gsm_cf_uncnd_enable_div', 0)" $(L3_GSM_CF_UNCND_ENABLE='2'?'checked':'')><span>Not Set</span>             </td>
+       </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="line3_gsm_cf_uncnd_enable_div" class="$(L3_GSM_CF_UNCND_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;Forward Num</td>
+                 <td width="160" class="text">
+                  <input type="text" name="line3_gsm_cf_uncnd_num" id="line3_gsm_cf_uncnd_num" value="$(L3_GSM_CF_UNCND_NUM)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;Busy</span>             </td>
+             <td width="180" class="text">
+              <input type="radio" name="line3_gsm_cf_busy_enable" value="1" id="line3_gsm_cf_busy_enable_enable" disabledbyelement="" onclick="toggle('line3_gsm_cf_busy_enable_div', 1)" $(L3_GSM_CF_BUSY_ENABLE='1'?'checked':'')><span>Set</span>
+              <input type="radio" name="line3_gsm_cf_busy_enable" value="0" id="line3_gsm_cf_busy_enable_disable" disabledbyelement="" onclick="toggle('line3_gsm_cf_busy_enable_div', 0)" $(L3_GSM_CF_BUSY_ENABLE='0'?'checked':'')><span>Disable</span>        
+              <input type="radio" name="line3_gsm_cf_busy_enable" value="2" id="line3_gsm_cf_busy_enable_disable" disabledbyelement="" onclick="toggle('line3_gsm_cf_busy_enable_div', 0)" $(L3_GSM_CF_BUSY_ENABLE='2'?'checked':'')><span>Not Set</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="line3_gsm_cf_busy_enable_div" class="$(L3_GSM_CF_BUSY_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;Forward Num</td>
+                 <td width="160" class="text">
+                  <input type="text" name="line3_gsm_cf_busy_num" id="line3_gsm_cf_busy_num" value="$(L3_GSM_CF_BUSY_NUM)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;No Answer</span>             </td>
+             <td width="180" class="text">
+              <input type="radio" name="line3_gsm_cf_noreply_enable" value="1" id="line3_gsm_cf_noreply_enable_enable" disabledbyelement="" onclick="toggle('line3_gsm_cf_noreply_enable_div', 1)" $(L3_GSM_CF_NOREPLY_ENABLE='1'?'checked':'')><span>Set</span>
+              <input type="radio" name="line3_gsm_cf_noreply_enable" value="0" id="line3_gsm_cf_noreply_enable_disable" disabledbyelement="" onclick="toggle('line3_gsm_cf_noreply_enable_div', 0)" $(L3_GSM_CF_NOREPLY_ENABLE='0'?'checked':'')><span>Disable</span>  
+              <input type="radio" name="line3_gsm_cf_noreply_enable" value="2" id="line3_gsm_cf_noreply_enable_disable" disabledbyelement="" onclick="toggle('line3_gsm_cf_noreply_enable_div', 0)" $(L3_GSM_CF_NOREPLY_ENABLE='2'?'checked':'')><span>Not Set</span>             </td>
+           </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="line3_gsm_cf_noreply_enable_div" class="$(L3_GSM_CF_NOREPLY_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;Forward Num</td>
+                 <td width="160" class="text">
+                  <input type="text" name="line3_gsm_cf_noreply_num" id="line3_gsm_cf_noreply_num" value="$(L3_GSM_CF_NOREPLY_NUM)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;No Service</span>             </td>
+             <td width="180" class="text">
+              <input type="radio" name="line3_gsm_cf_notreachable_enable" value="1" id="line3_gsm_cf_notreachable_enable_enable" disabledbyelement="" onclick="toggle('line3_gsm_cf_notreachable_enable_div', 1)" $(L3_GSM_CF_NOTREACHABLE_ENABLE='1'?'checked':'')><span>Set</span>
+              <input type="radio" name="line3_gsm_cf_notreachable_enable" value="0" id="line3_gsm_cf_notreachable_enable_disable" disabledbyelement="" onclick="toggle('line3_gsm_cf_notreachable_enable_div', 0)" $(L3_GSM_CF_NOTREACHABLE_ENABLE='0'?'checked':'')><span>Disable</span>   
+              <input type="radio" name="line3_gsm_cf_notreachable_enable" value="2" id="line3_gsm_cf_notreachable_enable_disable" disabledbyelement="" onclick="toggle('line3_gsm_cf_notreachable_enable_div', 0)" $(L3_GSM_CF_NOTREACHABLE_ENABLE='2'?'checked':'')><span>Not Set</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="line3_gsm_cf_notreachable_enable_div" class="$(L3_GSM_CF_NOTREACHABLE_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;Forward Num</td>
+                 <td width="160" class="text">
+                  <input type="text" name="line3_gsm_cf_notreachable_num" id="line3_gsm_cf_notreachable_num" value="$(L3_GSM_CF_NOTREACHABLE_NUM)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

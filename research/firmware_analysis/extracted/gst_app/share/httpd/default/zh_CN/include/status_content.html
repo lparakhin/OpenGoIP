@@ -1,0 +1,102 @@
+<script lang="javascript" src="/script/ajaxroutine.js"></script>	  
+<script lang="javascript">
+
+function getElementText(elem)
+{
+	var str=""
+	if(elem.childNodes.length > 0){
+		if(elem.childNodes.length > 1){
+			str=elem.childNodes[1].nodeValue
+		}
+		else {
+			str=elem.firstChild.nodeValue
+		}
+	}
+	str.replace(/&lt;/,"<")
+	str.replace(/&amp;/,"&")	
+	return str
+}
+
+function gen_status(myajax, str, line, nbsp_flag)
+{
+	var syscfg;
+	var pagecfg;
+	if(line==0) pagecfg=document.getElementById(str);
+	else pagecfg=document.getElementById("l"+line+str);
+	if(pagecfg){
+		if(line==0) syscfg=myajax.responseXML.getElementsByTagName(str);
+		else syscfg=myajax.responseXML.getElementsByTagName("l"+line+str);
+		if(syscfg.length && nbsp_flag) pagecfg.innerHTML="&nbsp;"+getElementText(syscfg[0]);
+		else if(syscfg.length && !nbsp_flag) pagecfg.innerHTML=getElementText(syscfg[0]);
+		else pagecfg.innerHTML="&nbsp;";
+	}
+}
+
+function gen_title(myajax,str,line,title)
+{
+	var syscfg;
+	var pagecfg;
+	if(line==0) pagecfg=document.getElementById(title);
+	else pagecfg=document.getElementById("l"+line+title);
+	if(pagecfg){
+		if(line==0) syscfg=myajax.responseXML.getElementsByTagName(str);
+		else syscfg=myajax.responseXML.getElementsByTagName("l"+line+str);
+		pagecfg.title=getElementText(syscfg[0]);
+	}
+}
+</script>
+
+<form id="config_form" method="post" action="status.html?type=$(type)">
+<table width="100%" cellpadding="0" cellspacing="0" border="0">
+	<tr>
+		<td>
+			<div style="padding:5px">
+<%if $(type='base') >
+ <%include status.html>
+<%elif $(type='gsm') >
+ <%include status_gsm.html>
+<%elif $(type='callforward') >
+ <%include status_callforward.html>
+<%elif $(type='all') >
+ <%include status.html>
+ <%include status_gsm.html>
+ <%include status_callforward.html>
+<%elif $(type='list') || $(type='') >
+ <%include status_list.html>
+<%endif>
+			</div>
+		</td>
+	</tr>
+</table>
+</form>
+<script lang="javascript">
+
+function set_status()
+{
+	var myajax=ajaxpack.ajaxobj;
+	if (myajax.readyState == 4){ //if request of file completed
+		if (myajax.status==200){ 
+<%if $(type='base') >
+                        set_status_base(myajax)
+<%elif $(type='gsm') >
+                        set_status_gsm(myajax)
+<%elif $(type='callforward') >
+                        set_status_ccfc(myajax)
+<%elif $(type='all') >
+                        set_status_base(myajax)
+                        set_status_gsm(myajax)
+                        set_status_ccfc(myajax)
+<%elif $(type='list') || $(type='') >
+                        set_status_list(myajax)
+<%endif>
+                }
+                connect_id=setTimeout('get_status()', 5000)
+        }
+}
+
+function get_status()
+{
+	ajaxpack.getAjaxRequest("../en_US/status.xml", "type=$(type)", set_status, "text/xml")
+}
+get_status();
+</script>

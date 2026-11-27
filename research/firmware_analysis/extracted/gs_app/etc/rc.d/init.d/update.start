@@ -1,0 +1,4 @@
+#!/bin/sh
+upgrd_site=`getsyscfg UPGRD_SITE`
+[ -z "$upgrd_site" ] && fatal "No upgrade site"
+exec update "$upgrd_site"

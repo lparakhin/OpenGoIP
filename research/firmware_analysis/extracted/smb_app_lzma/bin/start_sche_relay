@@ -1,0 +1,5 @@
+#!/bin/sh
+[ -n "${SMB_RC4_KEY}" ] && PARAMS="--rc4_key ${SMB_RC4_KEY}"
+
+exec /usr/bin/smb_scheduler -s ${SMB_SERVER} $PARAMS
+

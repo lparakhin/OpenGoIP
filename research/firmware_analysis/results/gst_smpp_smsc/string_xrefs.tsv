@@ -1,0 +1,4 @@
+address	text	reference	function
+00010c78	encode_deliver_sm	00009ad4	00009a90
+00010fa2	DELIVER	0000ad98	0000ac38
+00010faa	DELIVER%d %d %d %s	0000add8	0000ac38

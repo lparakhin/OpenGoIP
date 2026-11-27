@@ -1,0 +1,40 @@
+  <%if $(TRY_LOGIN_IP!='')>
+    <%set TRY_LOGIN_TIME:=1>
+  <%endif>
+  <%set TRY_LOGIN_IP:=$(httpd.clientAddr)>
+
+  <%call httpd.authenticate: "Please Login">
+  <%if $(httpd.authUser='admin') >
+    <%if $(httpd.authPassword!=ADMIN_PASSWORD)>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%elif $(httpd.authUser=SUPER_USER) && $(SUPER_USER!='')>
+    <%if $(httpd.authPassword!=SUPER_PASSWORD)>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%elif $(httpd.authUser=CUSTOM_USER) && $(CUSTOM_USER!='')>
+    <%if $(httpd.authPassword!=CUSTOM_PASSWORD)>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%elif $(httpd.authUser='user') >
+    <%if $(httpd.authPassword!=USER_PASSWORD) || $(USER_LEVEL_ENABLE!='1')>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%elif $(httpd.authUser='sms') >
+    <%if $(httpd.authPassword!=SMS_PASSWORD) || $(SMS_LEVEL_ENABLE!='1')>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%else>
+         <%call httpd.relativeRedirect: sms.html>
+    <%endif>
+  <%else>
+     <%call httpd.forceAuthenticate: "Please Login">
+  <%endif>
+
+  <%if $(TRY_LOGIN_TIME=1) >
+    <%set LAST_LOGIN_IP:=$(CRT_LOGIN_IP)>
+    <%set LAST_LOGIN_TIME:=$(CRT_LOGIN_TIME)>
+    <%set CRT_LOGIN_IP:=$(TRY_LOGIN_IP)>
+    <%set CRT_LOGIN_TIME:=$(@time)>
+  <%endif>
+    <%set TRY_LOGIN_IP:="">
+    <%set TRY_LOGIN_TIME:="">

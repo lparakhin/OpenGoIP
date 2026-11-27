@@ -1,0 +1,13 @@
+<%output disable>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0"?>
+<upgrade-status>
+	<%if $(update.already_started='0')>
+	<stage>NOTSTARTED</stage>
+	<version>$(@version)</version>
+	<%else>
+	<stage>$(UPGRD_STAGE)</stage>
+	<%endif>
+	<percentage>$(UPGRD_PERCENTAGE)</percentage>
+	<error>$(UPGRD_ERROR)</error>
+</upgrade-status>

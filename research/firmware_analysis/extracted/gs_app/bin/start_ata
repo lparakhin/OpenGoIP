@@ -1,0 +1,15 @@
+#!/bin/sh
+
+setsyscfg LINE1_GSM_OPER_C=0
+setsyscfg LINE2_GSM_OPER_C=0
+setsyscfg LINE3_GSM_OPER_C=0
+setsyscfg LINE4_GSM_OPER_C=0
+setsyscfg LINE5_GSM_OPER_C=0
+setsyscfg LINE6_GSM_OPER_C=0
+setsyscfg LINE7_GSM_OPER_C=0
+setsyscfg LINE8_GSM_OPER_C=0
+killall sipcli ipp smb_module
+
+setsyscfg ALIVING="1"
+
+exec /usr/bin/ata 

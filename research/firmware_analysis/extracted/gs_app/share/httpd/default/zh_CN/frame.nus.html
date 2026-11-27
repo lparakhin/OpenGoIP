@@ -1,0 +1,50 @@
+<html>
+<%local vendor_page:=nus>
+<head>
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta http-equiv="Content-Language" content="zh-cn">
+<meta http-equiv="Content-Type" content="text/html; charset=$(code='utf8'?'utf-8':'gb2312')">
+<title>IPCOM VOIP GATEWAY</title>
+<link rel="stylesheet" type="text/css" href="/style/default.css">
+<style type="text/css">
+.visible{
+display:block;
+}
+</style>
+<script lang="javascript" src="/script/dynamic.js"></script>
+<script lang="javascript">
+if (document.getElementById){
+
+	document.write('<style type="text/css">\n');
+	document.write('.invisible{display:none;}\n');
+	document.write('</style>\n');
+}
+</script>
+</head>
+
+<body>
+<table id="mainframe" height="100%" cellSpacing="0" cellPadding="0" width="768" border="0">
+	<tr>
+		<td class="banner" height="181">
+			<img src="/images/nus.jpg" height=181 border="0">
+		</td>
+	</tr>
+	<tr>
+		<td>
+			<table height="100%" cellSpacing="0" cellPadding="0" width="100%" bgColor="#ffffff" border="0">
+				<tr>
+					<td vAlign="top" width="196" class="sidebar">
+<%include $(sidebar)>
+					</td>
+					<td width="572" vAlign="top" class="content">
+<%include $(content)>
+					</td>
+				</tr>
+			</table>
+		</td>
+	</tr>
+</table>
+
+</body>
+
+</html>

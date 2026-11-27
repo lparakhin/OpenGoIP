@@ -1,0 +1,596 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set RTP_PORT:=$(rtp_port_lower#'-'#rtp_port_upper)>
+  <%set PACKETIZE_PERIOD:=$(rtp_pkt_len)>
+  <%set VPDSP_JB_MODE:=$(jb_mode)>
+  <%if $(VPDSP_JB_MODE='2')>
+  <%set VPDSP_ADPT_MIN_JITTER:=$(adpt_min_jitter)>
+  <%set VPDSP_ADPT_MAX_JITTER:=$(adpt_max_jitter)>
+  <%endif>
+  <%if $(VPDSP_JB_MODE='1')>
+  <%set VPDSP_SEQ_MIN_JITTER:=$(seq_min_jitter)>
+  <%set VPDSP_SEQ_MAX_JITTER:=$(seq_max_jitter)>
+  <%endif>
+  <%if $(VPDSP_JB_MODE='0')>
+  <%set VPDSP_MIN_JITTER:=$(jitter_buffer)>
+  <%endif>
+  <%set RTP_QOS:=$(rtp_qos)>
+  <%if $(RTP_QOS='IPTOS')>
+  <%set RTP_TOS:=$(rtp_tos)>
+  <%endif>
+  <%if $(RTP_QOS='DIFFSERV')>
+  <%set RTP_DIFFSERV:=$(rtp_diffserv_class)>
+  <%endif>
+  <%if $(MG_CRYPT!='DISABLE')>
+  <%set MG_CRYPT:=$(rtp_crypt)>
+  <%endif>
+  <%if $(MG_CRYPT='RC4')>
+  <%set MG_RC4_KEY:=$(rtp_rc4_key)>
+  <%endif>
+  <%if $(MG_CRYPT='ET263')>
+  <%set MG_ET263_CRYPT_TYPE:=$(rtp_et263_crypt_type)>
+  <%set MG_ET263_CRYPT_DEP:=$(rtp_et263_crypt_dep)>
+  <%endif>
+  <%set MG_NAT_TRAVERSAL:=$(rtp_nat_traversal)>
+  <%if $(MG_NAT_TRAVERSAL='STUN')>
+  <%set MG_STUN_SERVER:=$(rtp_stun_server)>
+  <%endif>
+  <%if $(MG_NAT_TRAVERSAL='PORTFWD')>
+  <%set MG_PORTFWD_TYPE:=$(rtp_portfwd_type)>
+  <%if $(MG_PORTFWD_TYPE='MANUAL')>
+  <%set MG_PORTFWD_GW:=$(rtp_portfwd_gw)>
+  <%endif>
+  <%endif>
+  <%if $(MG_NAT_TRAVERSAL='RELAY')>
+  <%set MG_RELAY_SERVER:=$(rtp_relay_server)>
+  <%set MG_RELAY_PORT:=$(rtp_relay_port)>
+  <%set MG_RELAY_USER:=$(rtp_relay_user)>
+  <%set MG_RELAY_PASSWD:=$(rtp_relay_passwd)>
+  <%set MG_RELAY_ENCRYPT:=$(rtp_relay_encrypt='on'?'1':'0')>
+  <%set MG_RELAY_APPOINT_SADDR:=$(rtp_relay_saddr='on'?'1':'0')>
+  <%set MG_RELAY_MODE:=$(rtp_relay_mode)>
+  <%set MG_RELAY_SERVER1:=$(rtp_relay_server1)>
+  <%set MG_RELAY_SERVER2:=$(rtp_relay_server2)>
+  <%set MG_RELAY_SERVER3:=$(rtp_relay_server3)>
+  <%set MG_RELAY_SERVER4:=$(rtp_relay_server4)>
+  <%endif>
+  <%set MG_RTP_DT:=$(rtp_dt)>
+  <%if $(SIDE_TONE='1')>
+  <%set VPDSP_SIDE_TONE:=$(side_tone_level)>
+  <%endif>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+         <td colspan="2" class="title2" height="25" >媒体配置</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="media_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">RTP 端口范围</td>
+             <td width="160" class="text">
+              <input type="text" name="rtp_port_lower" id="rtp_port_lower" value="<%call utils.getLower: $(RTP_PORT)>" class="valuerange" onblur="onblur_validate_range_lower('rtp_port', 0,65535,$(TELPORT=''?4:TELPORT*2),32768)" onfocus="onfocus_validate_range_lower('rtp_port', 0,65535,$(TELPORT=''?4:TELPORT*2),32768)"> -
+              <input type="text" name="rtp_port_upper" id="rtp_port_upper" disabledbyelement="" value="<%call utils.getUpper: $(RTP_PORT)>" class="valuerange" onblur="onblur_validate_range_upper('rtp_port', 0,65535,$(TELPORT=''?4:TELPORT*2),32768)" onfocus="onfocus_validate_range_upper('rtp_port', 0,65535,$(TELPORT=''?4:TELPORT*2),32768)">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">RTP包长度(ms)</td>
+             <td width="160" class="text">
+              <input type="text" name="rtp_pkt_len" id="rtp_pkt_len" value="$(PACKETIZE_PERIOD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+
+             <td width="120" height="25" class="title1">抖动延时处理</td>
+             <td width="160" class="text">
+  <select name="jb_mode" id="jb_mode_select" class="select" onchange="toggle_selected('jb_mode', 'hide')">
+     <option value="2" $(VPDSP_JB_MODE='2'?'selected':'')>自适应</option>
+     <option value="1" $(VPDSP_JB_MODE='1'?'selected':'')>顺序</option>
+     <option value="0" $(VPDSP_JB_MODE='0'?'selected':'')>固定</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+                   <div class="invisible"><br><span class="stitle">抖动延时处理 - 自适应</span></div>
+
+                <div id="jb_mode_2_div" class="$(VPDSP_JB_MODE='2'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;最小延时</td>
+                     <td width="160" class="text">
+                      <input type="text" name="adpt_min_jitter" id="adpt_min_jitter" value="$(VPDSP_ADPT_MIN_JITTER)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;最大延时</td>
+                     <td width="160" class="text">
+                      <input type="text" name="adpt_max_jitter" id="adpt_max_jitter" value="$(VPDSP_ADPT_MAX_JITTER)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br><span class="stitle">抖动延时处理 - 顺序</span></div>
+
+                <div id="jb_mode_1_div" class="$(VPDSP_JB_MODE='1'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;最小延时</td>
+                     <td width="160" class="text">
+                      <input type="text" name="seq_min_jitter" id="seq_min_jitter" value="$(VPDSP_SEQ_MIN_JITTER)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;最大延时</td>
+                     <td width="160" class="text">
+                      <input type="text" name="seq_max_jitter" id="seq_max_jitter" value="$(VPDSP_SEQ_MAX_JITTER)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br><span class="stitle">抖动延时处理 - 固定</span></div>
+
+                <div id="jb_mode_0_div" class="$(VPDSP_JB_MODE='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;抖动延时</td>
+                     <td width="160" class="text">
+                      <input type="text" name="jitter_buffer" id="jitter_buffer" value="$(VPDSP_MIN_JITTER)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br></div>
+                 </td>
+                </tr>
+
+              </table>
+             </td>
+            </tr>
+
+            <tr>
+
+             <td width="120" height="25" class="title1">媒体 QoS</td>
+             <td width="160" class="text">
+  <select name="rtp_qos" id="rtp_qos_select" class="select" onchange="toggle_selected('rtp_qos', 'hide')">
+     <option value="NONE" $(RTP_QOS='NONE'?'selected':'')>无</option>
+     <option value="IPTOS" $(RTP_QOS='IPTOS'?'selected':'')>IP TOS</option>
+     <option value="DIFFSERV" $(RTP_QOS='DIFFSERV'?'selected':'')>DiffServ</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+                   <div class="invisible"><br><span class="stitle">媒体 QoS - IP TOS</span></div>
+
+                <div id="rtp_qos_IPTOS_div" class="$(RTP_QOS='IPTOS'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;服务类型</td>
+                     <td width="160" class="text">
+  <select name="rtp_tos" id="rtp_tos_select" class="select" onchange="toggle_selected('rtp_tos', 'hide')">
+     <option value="0x00" $(RTP_TOS='0x00'?'selected':'')>普通 - 0 </option>
+     <option value="0x20" $(RTP_TOS='0x20'?'selected':'')>优先 - 1</option>
+     <option value="0x40" $(RTP_TOS='0x40'?'selected':'')>立即 - 2</option>
+     <option value="0x60" $(RTP_TOS='0x60'?'selected':'')>迅速 - 3</option>
+     <option value="0x80" $(RTP_TOS='0x80'?'selected':'')>强制迅速 - 4</option>
+     <option value="0xa0" $(RTP_TOS='0xa0'?'selected':'')>危急 - 5</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br><span class="stitle">媒体 QoS - DiffServ</span></div>
+
+                <div id="rtp_qos_DIFFSERV_div" class="$(RTP_QOS='DIFFSERV'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;DiffServ类型</td>
+                     <td width="160" class="text">
+  <select name="rtp_diffserv_class" id="rtp_diffserv_class_select" class="select" onchange="toggle_selected('rtp_diffserv_class', 'hide')">
+     <option value="0" $(RTP_DIFFSERV='0'?'selected':'')>BE - 0x00</option>
+     <option value="40" $(RTP_DIFFSERV='40'?'selected':'')>AF11 - 0x28</option>
+     <option value="48" $(RTP_DIFFSERV='48'?'selected':'')>AF12 - 0x30</option>
+     <option value="56" $(RTP_DIFFSERV='56'?'selected':'')>AF13 - 0x38</option>
+     <option value="72" $(RTP_DIFFSERV='72'?'selected':'')>AF21 - 0x48</option>
+     <option value="80" $(RTP_DIFFSERV='80'?'selected':'')>AF22 - 0x50</option>
+     <option value="88" $(RTP_DIFFSERV='88'?'selected':'')>AF23 - 0x58</option>
+     <option value="104" $(RTP_DIFFSERV='104'?'selected':'')>AF31 - 0x68</option>
+     <option value="112" $(RTP_DIFFSERV='112'?'selected':'')>AF32 - 0x70</option>
+     <option value="120" $(RTP_DIFFSERV='120'?'selected':'')>AF33 - 0x78</option>
+     <option value="136" $(RTP_DIFFSERV='136'?'selected':'')>AF41 - 0x88</option>
+     <option value="144" $(RTP_DIFFSERV='144'?'selected':'')>AF42 - 0x90</option>
+     <option value="152" $(RTP_DIFFSERV='152'?'selected':'')>AF43 - 0x98</option>
+     <option value="184" $(RTP_DIFFSERV='184'?'selected':'')>EF - 0xB8</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br></div>
+                 </td>
+                </tr>
+
+              </table>
+             </td>
+            </tr>
+
+            <%if $(MG_CRYPT!='DISABLE')>
+            <tr>
+
+             <td width="120" height="25" class="title1">媒体加密</td>
+             <td width="160" class="text">
+  <select name="rtp_crypt" id="rtp_crypt_select" class="select" onchange="toggle_selected('rtp_crypt', 'hide')">
+     <option value="NONE" $(MG_CRYPT='NONE'?'selected':'')>无</option>
+     <option value="RC4" $(MG_CRYPT='RC4'?'selected':'')>RC4</option>
+     <option value="ET263" $(MG_CRYPT='ET263'?'selected':'')>ET263</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+                   <div class="invisible"><br><span class="stitle">媒体加密 - RC4</span></div>
+
+                <div id="rtp_crypt_RC4_div" class="$(MG_CRYPT='RC4'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">RC4密钥</td>
+                     <td width="160" class="text">
+                      <input type="password" name="rtp_rc4_key" id="rtp_rc4_key" value="$(MG_RC4_KEY)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+
+                <div class="invisible"><br><span class="stitle">媒体加密 - ET263</span></div>
+
+                <div id="rtp_crypt_ET263_div" class="$(MG_CRYPT='ET263'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">加密方式</td>
+                     <td width="160" class="text">
+  <select name="rtp_et263_crypt_type" id="rtp_et263_crypt_type_select" class="select" onchange="toggle_selected('rtp_et263_crypt_type', 'hide')">
+     <option value="1" $(MG_ET263_CRYPT_TYPE='1'?'selected':'')>16位倒置</option>
+     <option value="2" $(MG_ET263_CRYPT_TYPE='2'?'selected':'')>8位倒置</option>
+     <option value="3" $(MG_ET263_CRYPT_TYPE='3'?'selected':'')>16位奇偶交换</option>
+     <option value="4" $(MG_ET263_CRYPT_TYPE='4'?'selected':'')>8位奇偶交换</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">加密深度</td>
+                     <td width="160" class="text">
+                      <input type="text" name="rtp_et263_crypt_dep" id="rtp_et263_crypt_dep" value="$(MG_ET263_CRYPT_DEP)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br></div>
+                 </td>
+                </tr>
+
+              </table>
+             </td>
+            </tr>
+
+            <%endif>
+
+            <tr>
+
+             <td width="120" height="25" class="title1">媒体 NAT穿越</td>
+             <td width="160" class="text">
+  <select name="rtp_nat_traversal" id="rtp_nat_traversal_select" class="select" onchange="toggle_selected('rtp_nat_traversal', 'hide')">
+     <option value="NONE" $(MG_NAT_TRAVERSAL='NONE'?'selected':'')>无</option>
+     <option value="STUN" $(MG_NAT_TRAVERSAL='STUN'?'selected':'')>STUN(RFC 3489)</option>
+     <option value="PORTFWD" $(MG_NAT_TRAVERSAL='PORTFWD'?'selected':'')>端口透明/DMZ</option>
+     <option value="RELAY" $(MG_NAT_TRAVERSAL='RELAY'?'selected':'')>中继代理</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+                   <div class="invisible"><br><span class="stitle">媒体 NAT穿越 - STUN(RFC 3489)</span></div>
+
+                <div id="rtp_nat_traversal_STUN_div" class="$(MG_NAT_TRAVERSAL='STUN'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">STUN服务器地址</td>
+                     <td width="160" class="text">
+                      <input type="text" name="rtp_stun_server" id="rtp_stun_server" value="$(MG_STUN_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br><span class="stitle">媒体 NAT穿越 - 端口透明/DMZ</span></div>
+
+                <div id="rtp_nat_traversal_PORTFWD_div" class="$(MG_NAT_TRAVERSAL='PORTFWD'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">NAT地址</td>
+                     <td width="160" class="text">
+  <select name="rtp_portfwd_type" id="rtp_portfwd_type_select" class="select" onchange="toggle_selected('rtp_portfwd_type', 'hide')">
+     <option value="AUTO" $(MG_PORTFWD_TYPE='AUTO'?'selected':'')>Auto Detect</option>
+     <option value="MANUAL" $(MG_PORTFWD_TYPE='MANUAL'?'selected':'')>Manual</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="rtp_portfwd_type_MANUAL_div" class="$(MG_PORTFWD_TYPE='MANUAL'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;地址</td>
+                             <td width="160" class="text">
+                              <input type="text" name="rtp_portfwd_gw" id="rtp_portfwd_gw" value="$(MG_PORTFWD_GW)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br><span class="stitle">媒体 NAT穿越 - 中继代理</span></div>
+
+                <div id="rtp_nat_traversal_RELAY_div" class="$(MG_NAT_TRAVERSAL='RELAY'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;地址</td>
+                     <td width="160" class="text">
+                      <input type="text" name="rtp_relay_server" id="rtp_relay_server" value="$(MG_RELAY_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;端口</td>
+                     <td width="160" class="text">
+                      <input type="text" name="rtp_relay_port" id="rtp_relay_port" value="$(MG_RELAY_PORT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;用户名</td>
+                     <td width="160" class="text">
+                      <input type="text" name="rtp_relay_user" id="rtp_relay_user" value="$(MG_RELAY_USER)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;密码</td>
+                     <td width="160" class="text">
+                      <input type="password" name="rtp_relay_passwd" id="rtp_relay_passwd" value="$(MG_RELAY_PASSWD)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+                     </td>
+                     <td width="160" class="text">
+                      <input type="checkbox" name="rtp_relay_encrypt" id="rtp_relay_encrypt" onclick="toggle_checkbox('rtp_relay_encrypt', 'hide')" $(MG_RELAY_ENCRYPT='1'?'checked':'')><span>加密</span>
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+                     </td>
+                     <td width="160" class="text">
+                      <input type="checkbox" name="rtp_relay_saddr" id="rtp_relay_saddr" onclick="toggle_checkbox('rtp_relay_saddr', 'hide')" $(MG_RELAY_APPOINT_SADDR='1'?'checked':'')><span>由服务器分配IP</span>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">代理模式</td>
+                     <td width="160" class="text">
+  <select name="rtp_relay_mode" id="rtp_relay_mode_select" class="select" onchange="toggle_selected('rtp_relay_mode', 'hide')">
+     <option value="0" $(MG_RELAY_MODE='0'?'selected':'')>普通模式</option>
+     <option value="2" $(MG_RELAY_MODE='2'?'selected':'')>TCP模式</option>
+     <option value="3" $(MG_RELAY_MODE='3'?'selected':'')>省带宽模式</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">备份中继代理1</td>
+                     <td width="160" class="text">
+                      <input type="text" name="rtp_relay_server1" id="rtp_relay_server1" value="$(MG_RELAY_SERVER1)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">备份中继代理2</td>
+                     <td width="160" class="text">
+                      <input type="text" name="rtp_relay_server2" id="rtp_relay_server2" value="$(MG_RELAY_SERVER2)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">备份中继代理3</td>
+                     <td width="160" class="text">
+                      <input type="text" name="rtp_relay_server3" id="rtp_relay_server3" value="$(MG_RELAY_SERVER3)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">备份中继代理4</td>
+                     <td width="160" class="text">
+                      <input type="text" name="rtp_relay_server4" id="rtp_relay_server4" value="$(MG_RELAY_SERVER4)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br></div>
+                 </td>
+                </tr>
+
+              </table>
+             </td>
+            </tr>
+
+            <tr>
+               <td width="120" height="25" class="title1">RTP断线检测(秒)</td>
+               <td width="160" class="text">
+                  <input type="text" name="rtp_dt" id="rtp_dt" value="$(MG_RTP_DT)" class="edit">
+               </td>
+            </tr>
+
+            <%if $(SIDE_TONE='1')>
+            <tr>
+
+             <td width="120" height="25" class="title1">侧音级别</td>
+             <td width="160" class="text">
+  <select name="side_tone_level" id="side_tone_level_select" class="select" onchange="toggle_selected('side_tone_level', 'hide')">
+     <option value="0" $(VPDSP_SIDE_TONE='0'?'selected':'')>无侧音</option>
+     <option value="1" $(VPDSP_SIDE_TONE='1'?'selected':'')>-18分贝</option>
+     <option value="2" $(VPDSP_SIDE_TONE='2'?'selected':'')>-12分贝</option>
+     <option value="3" $(VPDSP_SIDE_TONE='3'?'selected':'')>-8.5分贝</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+              </table>
+             </td>
+            </tr>
+
+            <%endif>
+            <tr>
+             <td width="120" height="25"  class="title1">
+             </td>
+             <td width="160" class="text">              <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'codec_preference_target')">语音编码顺序<span class="showstate" >&gt;&gt;</span></div>
+             </td>
+            </tr>
+            <tr>
+             <td colspan="2">
+               <div id="codec_preference_target" class="invisible">
+   <%include codec_preference.html>
+               </div>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

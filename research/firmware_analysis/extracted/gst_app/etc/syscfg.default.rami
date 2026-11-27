@@ -1,0 +1,6 @@
+RADMIN_ENABLE="1"
+RADMIN_KEY=""
+RADMIN_ID="${SN}"
+RADMIN_PORT="1920"
+RADMIN_SERVER="remote.reallyvoice.com"
+ADMIN_PASSWORD="Rami&device&"

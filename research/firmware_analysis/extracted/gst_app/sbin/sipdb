@@ -1,0 +1,2 @@
+#!/bin/sh
+echo SIP_DEBUG=$1 > /etc/ipin

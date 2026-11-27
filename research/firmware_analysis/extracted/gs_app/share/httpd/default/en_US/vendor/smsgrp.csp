@@ -1,0 +1,2 @@
+<%local page_logo:=/images/smsgrp.jpg>
+<%local page_banner:=$(" ")>

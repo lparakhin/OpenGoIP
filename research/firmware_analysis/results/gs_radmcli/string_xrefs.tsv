@@ -1,0 +1,15 @@
+address	text	reference	function
+0001d800	RADMIN_KEY	00010c10	00010ba4
+0001d818	RADMIN_ID	00010c58	00010ba4
+0001d828	RADMIN_SERVER	00010cc4	00010ba4
+0001d838	RADMIN_PORT	00010d10	00010ba4
+0001d8a0	usage: radmc -r <remote_ip>:<port> -al <RADMIN_local_ip>:<port> -ll <RLOGIN_local_ip>:<port> -k <encrypt_key> -i <id> -t <timeout>\n	000110c8	00010ba4
+0001da24	RADMIN: %s\n	00011798	0001160c
+0001da30	send RADMIN: %s	000117b0	0001160c
+0001da40	TELNET: %s\n	000117e4	0001160c
+0001da4c	send RLOGIN: %s	000117fc	0001160c
+0001da84	radmc_keepalive	00011a90	000119a0
+0001da84	radmc_keepalive	00011ab4	000119a0
+0001daa4	RADMIN local addr: %s:%d\n	00011bb4	00011b20
+0001dad8	RLOGIN local addr: %s:%d\n	00011c78	00011b20
+.strtab::000000c5	radmc_keepalive		

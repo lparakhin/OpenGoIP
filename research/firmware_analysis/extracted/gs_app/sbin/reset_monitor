@@ -1,0 +1,22 @@
+#!/bin/sh
+
+io=9
+[ -n "${RESET_KEY}" ] && io=${RESET_KEY}	
+
+gpio -r -p $io
+result=$?
+
+sleep 1
+
+gpio -r -p $io
+result1=$?
+
+if [ "$result" = "0" -a "$result1" = "0" ]
+then
+	dd if=/dev/zero of=/dev/fla5
+	echo "resetting ..."
+	sleep 1
+	svcctl start reboot
+	killall svcd
+	sleep 1000
+fi

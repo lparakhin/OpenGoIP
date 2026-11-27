@@ -1,0 +1,145 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set AUTO_SMS:=$(auto_sms='on'?'1':'0')>
+  <%if $(AUTO_SMS=1)>
+   <%set AUTO_SMS_NUM:=$(auto_sms_num)>
+   <%set AUTO_SMS_CONTENT:=$(auto_sms_content)>
+   <%set AUTO_SMS_PERIOD_MIN:=$(auto_sms_period_min)>
+   <%set AUTO_SMS_PERIOD_MAX:=$(auto_sms_period_max)>
+   <%set SMS_T_SMS_MIN:=$(sms_t_sms_min)>
+   <%set SMS_T_SMS_MAX:=$(sms_t_sms_max)>
+  <%endif>
+  <%set AUTO_CALL:=$(auto_call='on'?'1':'0')>
+  <%if $(AUTO_CALL=1)>
+   <%set AUTO_CALL_NUM:=$(auto_call_num)>
+   <%set AUTO_CALL_TIME_MIN:=$(auto_call_time_min)>
+   <%set AUTO_CALL_TIME_MAX:=$(auto_call_time_max)>
+   <%set AUTO_CALL_PERIOD_MIN:=$(auto_call_period_min)>
+   <%set AUTO_CALL_PERIOD_MAX:=$(auto_call_period_max)>
+   <%set AUTO_CALL_RECALL:=$(auto_call_recall='on'?'1':'0')>
+   <%set SMS_T_CALL_MIN:=$(sms_t_call_min)>
+   <%set SMS_T_CALL_MAX:=$(sms_t_call_max)>
+  <%endif>
+   <%call system.exec: /httpd_bin/echoschin, AUTOD>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >模拟人工动作设置</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="human" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">自动发送短信</td>
+             <td width="160" class="text">
+               <input type="radio" name="auto_sms" value="on" id="auto_sms_enable" $(AUTO_SMS='1'?'checked':'') onclick="toggle('auto_sms_div', 1)"><span>启用</span>
+               <input type="radio" name="auto_sms" value="off" id="auto_sms_disable" $(AUTO_SMS!='1'?'checked':'') onclick="toggle('auto_sms_div', 0)"><span>禁用</span> 
+             </td>
+            </tr>
+
+        <tr>
+         <td colspan="2">
+            <div id="auto_sms_div" class="$(AUTO_SMS='1'?'visable':'invisible')">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1" title="多个号码用|隔开">&nbsp;&nbsp;发送短信号码</td>
+             <td width="160" class="text">
+               <input type="text" name="auto_sms_num" id="auto_sms_num" value="$(AUTO_SMS_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1" title="多段内容用|隔开">&nbsp;&nbsp;发送短信内容</td>
+             <td width="160" class="text">
+               <input type="text" name="auto_sms_content" id="auto_sms_content" value="$(AUTO_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;运行周期(分钟)</td>
+             <td width="160" class="text">
+               最短<input type="text" name="auto_sms_period_min" id="auto_sms_period_min" value="$(AUTO_SMS_PERIOD_MIN)" class="edit1" size="1"> -
+               最长<input type="text" name="auto_sms_period_max" id="auto_sms_period_max" value="$(AUTO_SMS_PERIOD_MAX)" class="edit1" size="1">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;发送X条短信后自动发送短信</td>
+             <td width="160" class="text">
+               最少条数<input type="text" name="sms_t_sms_min" id="sms_t_sms_min" value="$(SMS_T_SMS_MIN)" class="edit1" size="1" onblur="onblur_check_integer(this, 10, 99999)" onfocus="onfocus_check_integer(this, 10, 99999)"> -
+               最多条数<input type="text" name="sms_t_sms_max" id="sms_t_sms_max" value="$(SMS_T_SMS_MAX)" class="edit1" size="1" onblur="onblur_check_integer(this, 11, 99999)" onfocus="onfocus_check_integer(this, 11, 99999)">
+
+             </td>
+            </tr>
+
+           </table>
+            </div>
+             </td>
+            </tr>
+ 
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">自动呼叫</td>
+             <td width="160" class="text">
+               <input type="radio" name="auto_call" value="on" id="auto_call_enable" $(AUTO_CALL='1'?'checked':'') onclick="toggle('auto_call_div', 1)"><span>启用</span>
+               <input type="radio" name="auto_call" value="off" id="auto_call_disable" $(AUTO_CALL!='1'?'checked':'') onclick="toggle('auto_call_div', 0)"><span>禁用</span> 
+             </td>
+            </tr>
+
+        <tr>
+         <td colspan="2">
+            <div id="auto_call_div" class="$(AUTO_CALL='1'?'visable':'invisible')">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1" title="多个号码用|隔开">&nbsp;&nbsp;呼叫号码</td>
+             <td width="160" class="text">
+               <input type="text" name="auto_call_num" id="auto_call_num" value="$(AUTO_CALL_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;通话时长(秒)</td>
+             <td width="160" class="text">
+               最短<input type="text" name="auto_call_time_min" id="auto_call_time_min" value="$(AUTO_CALL_TIME_MIN)" class="edit1" size="1"> -
+               最长<input type="text" name="auto_call_time_max" id="auto_call_time_max" value="$(AUTO_CALL_TIME_MAX)" class="edit1" size="1">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;运行周期(分钟)</td>
+             <td width="160" class="text">
+               最短<input type="text" name="auto_call_period_min" id="auto_call_period_min" value="$(AUTO_CALL_PERIOD_MIN)" class="edit1" size="1"> -
+               最长<input type="text" name="auto_call_period_max" id="auto_call_period_max" value="$(AUTO_CALL_PERIOD_MAX)" class="edit1" size="1">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;对方忙时重拨</td>
+             <td width="160" class="text">
+               <input type="radio" name="auto_call_recall" value="on" id="auto_call_recall_enable" $(AUTO_CALL_RECALL='1'?'checked':'')><span>启用</span>
+               <input type="radio" name="auto_call_recall" value="off" id="auto_call_recall_disable" $(AUTO_CALL_RECALL!='1'?'checked':'')><span>禁用</span> 
+             </td>
+            </tr>
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;发送X条短信后自动呼叫</td>
+             <td width="160" class="text">
+               最少条数<input type="text" name="sms_t_call_min" id="sms_t_call_min" value="$(SMS_T_CALL_MIN)" class="edit1" size="1" onblur="onblur_check_integer(this, 10, 99999)" onfocus="onfocus_check_integer(this, 10, 99999)"> -
+               最多条数<input type="text" name="sms_t_call_max" id="sms_t_call_max" value="$(SMS_T_CALL_MAX)" class="edit1" size="1" onblur="onblur_check_integer(this, 11, 99999)" onfocus="onfocus_check_integer(this, 11, 99999)">
+             </td>
+            </tr>
+
+
+            </div>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

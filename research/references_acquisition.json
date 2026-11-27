@@ -1,0 +1,297 @@
+[
+  {
+    "file": "Quectel_GSM_QuecCell_V1_1.pdf",
+    "url": "https://quectel.com/content/uploads/2021/03/Quectel_GSM_QuecCell_AT_Commands_Manual_V1.1.pdf",
+    "bytes": 653941,
+    "status": "downloaded",
+    "sha256": "6a43276a9f547d7548823b306a23f7ffa3f140250a24d5cc9c7246d2aecca533",
+    "pdf_pages": 28,
+    "hosting": "manufacturer",
+    "destination": "modems/documents/Quectel_GSM_QuecCell_V1_1.pdf",
+    "expected_sha256": "6a43276a9f547d7548823b306a23f7ffa3f140250a24d5cc9c7246d2aecca533",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://quectel.com/content/uploads/2021/03/Quectel_GSM_QuecCell_AT_Commands_Manual_V1.1.pdf",
+    "local_status": "included",
+    "size_bytes": 653941,
+    "pdf_valid": true
+  },
+  {
+    "file": "Quectel_M35_AT_V1_0.pdf",
+    "url": "https://www.discoverytelecom.eu/upload/iblock/7c7/m35_at_command.pdf",
+    "bytes": 2714083,
+    "status": "downloaded",
+    "sha256": "fe3ccca5c7f243562e747740e387d8ca6191d20ae404c9bd4c9946d18988ae1f",
+    "pdf_pages": 186,
+    "hosting": "third_party_mirror_of_manufacturer_document",
+    "destination": "modems/documents/Quectel_M35_AT_V1_0.pdf",
+    "expected_sha256": "fe3ccca5c7f243562e747740e387d8ca6191d20ae404c9bd4c9946d18988ae1f",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://www.discoverytelecom.eu/upload/iblock/7c7/m35_at_command.pdf",
+    "local_status": "included",
+    "size_bytes": 2714083,
+    "pdf_valid": true
+  },
+  {
+    "file": "Fibocom_H3_Family_AT.pdf",
+    "url": "https://storage.sea.com.ua/uploads/images/besprovodnie_komponenti/news/h350_at_commands_user_manual.pdf",
+    "bytes": 2106480,
+    "status": "downloaded",
+    "sha256": "c0b0c43d2490fa6f7d617587b2d31752e107889345fbe5636d890de0c090d622",
+    "pdf_pages": 306,
+    "hosting": "third_party_mirror_of_manufacturer_document",
+    "destination": "modems/documents/Fibocom_H3_Family_AT.pdf",
+    "expected_sha256": "c0b0c43d2490fa6f7d617587b2d31752e107889345fbe5636d890de0c090d622",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://storage.sea.com.ua/uploads/images/besprovodnie_komponenti/news/h350_at_commands_user_manual.pdf",
+    "local_status": "included",
+    "size_bytes": 2106480,
+    "pdf_valid": true
+  },
+  {
+    "file": "Quectel_EC25_EC21_AT_V1_3.pdf",
+    "url": "https://wiki.pine64.org/images/3/32/Quectel_EC25%26EC21_AT_Commands_Manual_V1.3.pdf",
+    "bytes": 1367798,
+    "sha256": "a5ae7adb1b5cb9ff93c4998140e5c3674a76cacc1c56a165bc044f685c45d07c",
+    "status": "downloaded",
+    "pdf_pages": 241,
+    "hosting": "third_party_mirror_of_manufacturer_document",
+    "destination": "modems/documents/Quectel_EC25_EC21_AT_V1_3.pdf",
+    "expected_sha256": "a5ae7adb1b5cb9ff93c4998140e5c3674a76cacc1c56a165bc044f685c45d07c",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://wiki.pine64.org/images/3/32/Quectel_EC25%26EC21_AT_Commands_Manual_V1.3.pdf",
+    "local_status": "included",
+    "size_bytes": 1367798,
+    "pdf_valid": true
+  },
+  {
+    "file": null,
+    "title": "Fibocom G600&G610 AT Command User Manual V1.3.9",
+    "url": "https://abcdocz.com/doc/308632/g600andamp%3Bg610-gprs-module-at-command-user-manual-version-...",
+    "status": "web_text_verified_pdf_not_downloaded",
+    "printed_pages": 261,
+    "retrieved_at": "2026-11-11",
+    "local_status": "link_only"
+  },
+  {
+    "file": null,
+    "title": "Fibocom G600&G610 AT Command User Manual (ADD) V1.2.5, 2012-08-15",
+    "url": "https://manualzz.com/doc/6501439/fibocom-g600--g610-gprs-module-user-manual",
+    "status": "web_text_verified_pdf_not_downloaded",
+    "printed_pages": 146,
+    "retrieved_at": "2026-11-11",
+    "local_status": "link_only"
+  },
+  {
+    "file": null,
+    "title": "Quectel EC25&EC21 QuecCell V1.1, 2016-09-02",
+    "url": "https://manuals.plus/m/fb8e1a7453b1624ae0919f6e2920e7869804058e5bd0e2a57a39ba15983edff8.pdf",
+    "pdf_url": "https://manuals.plus/m/fb8e1a7453b1624ae0919f6e2920e7869804058e5bd0e2a57a39ba15983edff8.pdf",
+    "status": "web_pdf_verified_local_fetch_403",
+    "pdf_pages": 16,
+    "destination": "modems/documents/Quectel_EC25_EC21_QuecCell_V1_1.pdf",
+    "retrieved_at": "2026-11-11",
+    "local_status": "unavailable",
+    "error": "HTTP Error 403: Forbidden"
+  },
+  {
+    "title": "Quectel EC25/EC21 AT V1.3 manufacturer copy",
+    "url": "https://quectel.com/content/uploads/2021/03/Quectel_EC25EC21_AT_Commands_Manual_V1.3.pdf",
+    "destination": "modems/documents/Quectel_EC25_EC21_AT_V1_3_manufacturer.pdf",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://quectel.com/content/uploads/2021/03/Quectel_EC25EC21_AT_Commands_Manual_V1.3.pdf",
+    "local_status": "included",
+    "size_bytes": 1367798,
+    "sha256": "a5ae7adb1b5cb9ff93c4998140e5c3674a76cacc1c56a165bc044f685c45d07c",
+    "pdf_valid": true,
+    "pdf_pages": 241
+  },
+  {
+    "title": "M26 Hardware Design (not AT manual)",
+    "url": "https://goip-pro.ru/files/uploads/PDF/quectel_m26_user_manual_www.goip-pro.ru.pdf",
+    "destination": "modems/documents/Quectel_M26_Hardware_Design.pdf",
+    "retrieved_at": "2026-11-11",
+    "local_status": "unavailable",
+    "error": "HTTP Error 503: Service Unavailable"
+  },
+  {
+    "title": "MC8618 Hardware User Guide (not AT manual)",
+    "url": "https://images.chipyun.com/pdf/C389673_6977B9304BCA19404D873E319B61EC38.pdf",
+    "destination": "modems/documents/MC8618_Hardware_User_Guide.pdf",
+    "retrieved_at": "2026-11-11",
+    "local_status": "unavailable",
+    "error": "HTTP Error 403: Forbidden"
+  },
+  {
+    "title": "Fibocom G600 Hardware V1.2.5 (not AT manual)",
+    "url": "https://di-em.ru/pdf/9898.pdf",
+    "destination": "modems/documents/Fibocom_G600_Hardware_V1_2_5.pdf",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://di-em.ru/pdf/9898.pdf",
+    "local_status": "included",
+    "size_bytes": 2618882,
+    "sha256": "1d8d5f8cfc5b480328b63329f5863ee318e314622c117152a87f3e0d0f0bf30d",
+    "pdf_valid": true,
+    "pdf_pages": 40
+  },
+  {
+    "title": "Fibocom G610 datasheet (not AT manual)",
+    "url": "https://smdua.in.ua/image/pdf/g610.pdf",
+    "destination": "modems/documents/Fibocom_G610_Datasheet.pdf",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://smdua.in.ua/image/pdf/g610.pdf",
+    "local_status": "included",
+    "size_bytes": 200957,
+    "sha256": "1cf042b7a263cbf0edb02b18fb09c09fc035594d05d5237ec13da74055e97248",
+    "pdf_valid": true,
+    "pdf_pages": 2
+  },
+  {
+    "title": "GoIP User Manual V1.5 mirror",
+    "url": "https://www.somleng.org/files/goip-v1.5-user-manual.pdf",
+    "destination": "hardware/manuals/GoIP_User_Manual_V1_5.pdf",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://www.somleng.org/files/goip-v1.5-user-manual.pdf",
+    "local_status": "included",
+    "size_bytes": 5644785,
+    "sha256": "b97dbc369430196ab071667a313472890fb7b386aa776aed87905846428cbddc",
+    "pdf_valid": true,
+    "pdf_pages": 69
+  },
+  {
+    "title": "Quectel M26 manufacturer discussion",
+    "url": "https://forums.quectel.com/t/quectel-m26-documentation/36103",
+    "destination": "web/Quectel_M26_documentation.html",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://forums.quectel.com/t/quectel-m26-documentation/36103",
+    "local_status": "included",
+    "size_bytes": 27454,
+    "sha256": "39d4c1f719c216ff4d9a3674040536ee28b4fb200a4d34b56e41e6aecab3c806"
+  },
+  {
+    "title": "GoIP security research, 2022-02-15",
+    "url": "https://shufflingbytes.com/posts/hacking-goip-gsm-gateway/",
+    "destination": "web/ShufflingBytes_GoIP_security.html",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://shufflingbytes.com/posts/hacking-goip-gsm-gateway/",
+    "local_status": "included",
+    "size_bytes": 23005,
+    "sha256": "d92541de3ea7b63ae25cad8292064764c0ffe9ea6e3158bd8ab6bdf3ae7c3619"
+  },
+  {
+    "title": "DBL documents index",
+    "url": "https://en.dbltek.com/download.html",
+    "destination": "web/DBL_download_index.html",
+    "retrieved_at": "2026-11-11",
+    "local_status": "unavailable",
+    "error": "HTTP Error 503: Service Unavailable"
+  },
+  {
+    "title": "styryl/goip source snapshot (research only)",
+    "url": "https://api.github.com/repos/styryl/goip/zipball",
+    "destination": "third_party/styryl_goip.zip",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://codeload.github.com/styryl/goip/legacy.zip/refs/heads/master",
+    "local_status": "superseded_by_pinned_snapshot",
+    "size_bytes": 55079,
+    "sha256": "bdd43d8814ff4f92b3a04c9c59c4e7016cc73922ca78c16f3270826f77461c79",
+    "retained": false
+  },
+  {
+    "title": "yuksbg/goip-sms-server source snapshot (research only)",
+    "url": "https://api.github.com/repos/yuksbg/goip-sms-server/zipball",
+    "destination": "third_party/yuksbg_goip_sms_server.zip",
+    "retrieved_at": "2026-11-11",
+    "resolved_url": "https://codeload.github.com/yuksbg/goip-sms-server/legacy.zip/refs/heads/main",
+    "local_status": "superseded_by_pinned_snapshot",
+    "size_bytes": 15313,
+    "sha256": "463db7fff52d49d9a30426a6f76adaf9dc9abc2147a171213014b98b1be226a4",
+    "retained": false
+  },
+  {
+    "destination": "modems/documents/Quectel_M26_Hardware_Design_FCC.pdf",
+    "url": "https://fccid.io/m/07d872cc1cd15d6ffda1495c04f68654eba0d3751ea1515a5c4cb7b6d89b8b60.pdf",
+    "retrieved_at": "2026-11-11",
+    "local_status": "included",
+    "sha256": "07d872cc1cd15d6ffda1495c04f68654eba0d3751ea1515a5c4cb7b6d89b8b60",
+    "size_bytes": 1705055,
+    "pdf_valid": true,
+    "pdf_pages": 82
+  },
+  {
+    "destination": "web/Fibocom_G600_AT_manual.html",
+    "url": "https://manualzilla.com/doc/5796106/g600-gprs-module-at-command-user-manual",
+    "retrieved_at": "2026-11-11",
+    "local_status": "included",
+    "sha256": "eae53746c9e24bcfe02f21c668db78ce780289d01ad35400dc5b6956293039c0",
+    "size_bytes": 212519
+  },
+  {
+    "destination": "web/Fibocom_G600_G610_AT_ADD.html",
+    "url": "https://manualzz.com/doc/6501439/fibocom-g600--g610-gprs-module-user-manual",
+    "retrieved_at": "2026-11-11",
+    "local_status": "included",
+    "sha256": "4fdbc138aa31a4e36dd7641ba699516166653701310e8b1cbb0c87dda4e0f5c7",
+    "size_bytes": 428059
+  },
+  {
+    "destination": "third_party/styryl_goip_4ae36c4ef7d7a5ddbb2a16509a933b2202738be7.zip",
+    "url": "https://api.github.com/repos/styryl/goip/zipball/4ae36c4ef7d7a5ddbb2a16509a933b2202738be7",
+    "retrieved_at": "2026-11-11",
+    "local_status": "included",
+    "sha256": "bdd43d8814ff4f92b3a04c9c59c4e7016cc73922ca78c16f3270826f77461c79",
+    "size_bytes": 55079
+  },
+  {
+    "destination": "third_party/yuksbg_goip-sms-server_0b2fd7e8287efc0b4f629bb3a40f587daf9bc148.zip",
+    "url": "https://api.github.com/repos/yuksbg/goip-sms-server/zipball/0b2fd7e8287efc0b4f629bb3a40f587daf9bc148",
+    "retrieved_at": "2026-11-11",
+    "local_status": "included",
+    "sha256": "463db7fff52d49d9a30426a6f76adaf9dc9abc2147a171213014b98b1be226a4",
+    "size_bytes": 15313
+  },
+  {
+    "destination": "third_party/xormal_GoIP-simbank-emulator_96609c6fd8d438d97195371cd0ca1844b5e28d64.zip",
+    "url": "https://api.github.com/repos/xormal/GoIP-simbank-emulator/zipball/96609c6fd8d438d97195371cd0ca1844b5e28d64",
+    "retrieved_at": "2026-11-11",
+    "local_status": "included",
+    "sha256": "43a184187535432ac9f78d23de1232c5a95ead72339d4dec041b7280609b9b3b",
+    "size_bytes": 46044
+  },
+  {
+    "destination": "modems/documents/Fibocom_G600_AT_manual.pdf",
+    "url": "https://vs1p.manualzilla.com/store/data/005796106.pdf?k=EwAAAaHMZ4kzAAACWCoTlQAB5APDAAAAAAT_ABajo_oYtdAY4NaM-sudkep5",
+    "retrieved_at": "2026-11-11",
+    "local_status": "included",
+    "size_bytes": 1082465,
+    "sha256": "a87c4e800d466502686d7847a2de3aca9ab84494dc89a1657af993306517861e",
+    "pdf_valid": true,
+    "pdf_pages": 238
+  },
+  {
+    "destination": "modems/documents/Quectel_GSM_FILE_AT_V1_5.pdf",
+    "url": "https://device.report/m/9e611cdd4be45ad73a0e40f8c1c1921e1743bfeafff30d403973f59d1330696e.pdf",
+    "retrieved_at": "2026-11-11",
+    "local_status": "unavailable",
+    "error": "HTTP Error 403: Forbidden"
+  },
+  {
+    "destination": "hardware/manuals/GOIP_SMS_Interface.pdf",
+    "url": "https://www.chinaskyline.net/uploadfile/go/GOIP_SMS_Interface.pdf",
+    "retrieved_at": "2026-11-11",
+    "local_status": "included",
+    "size_bytes": 212263,
+    "sha256": "5a7b9361b1334e5233d62dbac2192c66b22f3bd45bbcad276a65d7c8f23c3721",
+    "pdf_valid": true,
+    "pdf_pages": 10
+  },
+  {
+    "destination": "modems/documents/MC8618_Hardware_Alternative.pdf",
+    "url": "https://atta.szlcsc.com/upload/public/pdf/source/20190429/C389673_6977B9304BCA19404D873E319B61EC38.pdf",
+    "retrieved_at": "2026-11-11",
+    "local_status": "included",
+    "size_bytes": 2249056,
+    "sha256": "5791e806020b2387f9bd8da9e6af21c4f766be1ae99908e4e860f7cf1ef64a92",
+    "pdf_valid": true,
+    "pdf_pages": 32
+  }
+]

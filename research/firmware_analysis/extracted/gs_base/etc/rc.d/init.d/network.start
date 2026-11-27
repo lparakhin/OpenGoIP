@@ -1,0 +1,47 @@
+#!/bin/sh
+
+ifconfig lo 127.0.0.1
+
+echo 127.0.0.1 localhost >> /etc/hosts
+hostname localhost
+
+> /etc/resolv.conf
+
+[ -n "${DNS}" ] && echo "nameserver ${DNS}" >> /etc/resolv.conf
+[ -n "${DNS2}" ] && echo "nameserver ${DNS2}" >> /etc/resolv.conf
+
+echo "VLANS=2" > /etc/config/unimac.conf
+echo "VLAN=eth0" >> /etc/config/unimac.conf
+echo "PORTS=0,1" >> /etc/config/unimac.conf
+echo "MAC=${MAC0}" >> /etc/config/unimac.conf
+echo "VLAN=eth1" >> /etc/config/unimac.conf
+echo "PORTS=2,3,4,6" >> /etc/config/unimac.conf
+echo "MAC=${MAC1}" >> /etc/config/unimac.conf
+
+rgcfg -i || fatal "initailizig NIC"
+
+echo ${MAC0} > /dev/urandom
+echo ${MAC1} > /dev/urandom
+
+ifconfig eth0 hw ether ${MAC0} up
+[ "${ETH1_MODE}" = FIXED ] && ifconfig eth1 hw ether ${MAC1} up
+
+setsyscfg LAN_PORT_STATE=down
+
+[ -z "${ETH0_MODE}" -o "${ETH0_MODE}" = "NONE" ] && netwizard
+
+[ -z "${TCP_KEEPALIVE_TIME}" ] && TCP_KEEPALIVE_TIME=50
+if ${TCP_KEEPALIVE_TIME} -ge 750
+then
+	tcp_keepalive_intvl=75
+else
+	tcp_keepalive_intvl=`expr ${TCP_KEEPALIVE_TIME} / 10`
+fi
+echo $tcp_keepalive_intvl > /proc/sys/net/ipv4/tcp_keepalive_intvl
+echo ${TCP_KEEPALIVE_TIME} > /proc/sys/net/ipv4/tcp_keepalive_time
+echo 5 > /proc/sys/net/ipv4/tcp_keepalive_probes
+echo 10 > /proc/sys/net/ipv4/tcp_retries1
+echo 30 > /proc/sys/net/ipv4/tcp_retries2
+
+[ -z "${IP_DEFAULT_TTL}" ] && IP_DEFAULT_TTL=128
+echo ${IP_DEFAULT_TTL} > /proc/sys/net/ipv4/ip_default_ttl

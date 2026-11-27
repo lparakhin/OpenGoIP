@@ -1,0 +1,15 @@
+/* FUNCTION accept @ 08048f44 */
+
+/* WARNING: Unknown calling convention -- yet parameter storage is locked */
+
+int accept(int __fd,sockaddr *__addr,socklen_t *__addr_len)
+
+{
+  int iVar1;
+  
+  iVar1 = (*(code *)PTR_accept_08055a20)();
+  return iVar1;
+}
+
+
+

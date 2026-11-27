@@ -1,0 +1,40 @@
+{
+  "length": 2949120,
+  "sha256": "d17b949477a9570bc4b1bcb291e6aa58e60a2b73caa09ac8b01dbcdbababfa16",
+  "md5_tail_verified": true,
+  "signature_authenticated": false,
+  "records": [
+    {
+      "descriptor_offset": 28,
+      "descriptor_size": 80,
+      "type_observed": 3,
+      "offset": 65536,
+      "length": 196608,
+      "length_field2": 196608,
+      "magic_hex": "85190320",
+      "sha256": "2f1b2c30f2764a47ce0b5dc57d140e62578e9e699f0d93d5e88a685708398680",
+      "metadata_ascii": [
+        "CPU",
+        "5VT1310",
+        "MODEL",
+        "GoIP",
+        "FLASH",
+        "SST_36VF3203",
+        "FW_VER"
+      ],
+      "file": "part_0_type_03.jffs2"
+    },
+    {
+      "descriptor_offset": 108,
+      "descriptor_size": 28,
+      "type_observed": 2,
+      "offset": 262144,
+      "length": 2682880,
+      "length_field2": 2682880,
+      "magic_hex": "68737173",
+      "sha256": "bd6de528b5a1b9403d7709dedbb944eef49893bc9c07e26ebcbc9416d69ee2bb",
+      "metadata_ascii": [],
+      "file": "part_1_type_02.squashfs"
+    }
+  ]
+}

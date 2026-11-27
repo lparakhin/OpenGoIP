@@ -1,0 +1,103 @@
+<script lang="javascript">
+function confirm_reset()
+{
+	return window.confirm("确认要恢复到出厂配置?");
+}
+function confirm_reboot()
+{
+	return window.confirm("确认要重启设备?");
+}
+</script>
+<table cellSpacing="0" cellPadding="0" width="100%" border="0">
+	<tr>
+		<td colspan="2" align="left" height="15"></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="left" height="40">
+			<a href="status.html"><div class="title5">状态</div></a></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="left" height="40"><a href="config.html"><div class="title5">配置</div></a></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td height="40"><div class="title4">工具</div></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="right" valign="top">
+			<table border="0" width="82%" cellspacing="0" cellpadding="0">
+				<%if $(httpd.authUser!='user')>
+				<tr>
+					<td height="30"><a href="tools.html?type=upgrade"><div class="title3" id="upgrade">在线升级</div></a></td>
+				</tr>
+				<%endif>
+				<tr>
+					<td height="30"><a href="tools.html?type=password"><div class="title3" id="password">用户管理</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="tools.html?type=ussd&code=utf8"><div class="title3" id="ussd">发送USSD</div></a></td>
+                                </tr>
+				<tr>
+					<td height="30"><a href="tools.html?type=sms&code=utf8"><div class="title3" id="sms">发送短信</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="tools.html?type=sms_inbox&code=utf8"><div class="title3" id="sms_inbox">短信收件箱</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="tools.html?type=sms_outbox&code=utf8"><div class="title3" id="sms_outbox">短信发件箱</div></a></td>
+				</tr>
+
+				<%if $(httpd.authUser!='user')>
+				<tr>
+					<td height="30"><a href="tools.html?type=channel"><div class="title3" id="channel">模块控制</div></a></td>
+				</tr>
+				<%endif>
+                                <tr>
+                                        <td height="30"><a href="tools.html?type=ping"><div class="title3" id="ping">Ping测试</div></a></td>
+                                </tr>
+                                <tr>
+                                        <td height="30"><a href="tools.html?type=dial"><div class="title3" id="dial">呼叫测试</div></a></td>
+                                </tr>
+				<tr>
+					<td height="30"><a href="tools.html?type=num&code=utf8"><div id="num" class="title3" id="num">获取号码</div></a></td>
+				</tr>
+
+				<%if $(httpd.authUser=SUPER_USER) || $(SUPER_USER='')>
+				<%if $(httpd.authUser!='user')>
+                                <tr>
+					<td height="30"><a href="tools.html?type=config"><div class="title3" id="config">备份/恢复配置</div></a></td>
+				</tr>
+				<%endif>
+				<%endif>
+
+				<tr>
+					<td height="10"></td>
+				</tr>
+				<%if $(httpd.authUser=SUPER_USER) || $(SUPER_USER='')>
+				<%if $(httpd.authUser!='user')>
+				<tr>
+					<form action="reset_config.html" method="post" onsubmit="return confirm_reset()">
+						<td height="30"><div class="title3"><input type="submit" value="恢复出厂配置" class="savebutton"></div></td>
+					</form>
+				</tr>
+				<%endif>
+				<%endif>
+				<tr>
+					<form action="reboot.html" method="post" onsubmit="return confirm_reboot()">
+						<td height="30"><div class="title3"><input type="submit" value="重启设备" class="savebutton"></div></td>
+					</form>
+				</tr>
+			</table>
+		</td>
+	</tr>
+</table>
+<script lang="javascript">
+	<%if $(type='') >
+		document.getElementById('upgrade').className="title4";
+	<%else>
+		document.getElementById('$(type)').className="title4";
+	<%endif>
+</script>

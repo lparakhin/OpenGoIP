@@ -1,0 +1,7 @@
+RADMIN_ENABLE="1"
+RADMIN_SERVER="remote.reallyvoice.com"
+RADMIN_PORT="1920"
+RADMIN_ID="${SN}"
+AUTOCFG_SERVER="http://remote.reallyvoice.com/autocfg/index/down.php?file="
+AUTOCFG="1"
+AUTOCFG_REFRESH="600"

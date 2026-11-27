@@ -1,0 +1,217 @@
+<%if $(httpd.requestMethod='POST')>
+  <%if $(TELPORT -ge 1)>
+  <%set H323_LINE0_ROUTE_PREFIX:=$(h323_line1_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 2)>
+  <%set H323_LINE1_ROUTE_PREFIX:=$(h323_line2_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 3)>
+  <%set H323_LINE2_ROUTE_PREFIX:=$(h323_line3_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 4)>
+  <%set H323_LINE3_ROUTE_PREFIX:=$(h323_line4_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 5)>
+  <%set H323_LINE4_ROUTE_PREFIX:=$(h323_line5_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 6)>
+  <%set H323_LINE5_ROUTE_PREFIX:=$(h323_line6_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 7)>
+  <%set H323_LINE6_ROUTE_PREFIX:=$(h323_line7_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 8)>
+  <%set H323_LINE7_ROUTE_PREFIX:=$(h323_line8_prefix)>
+  <%endif>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="sip_group_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td colspan="2">
+
+             <div id="sip_group_conf" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td class="text" width="280">
+                  <%if $(TELPORT -ge 1)>
+                   <input type=radio name="line_prefix_conf_tab" value="line1_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 0)" checked>Line 1&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 2)>
+                   <input type=radio name="line_prefix_conf_tab" value="line2_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 1)">Line 2&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 3)>
+                   <input type=radio name="line_prefix_conf_tab" value="line3_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 2)">Line 3&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 4)>
+                   <input type=radio name="line_prefix_conf_tab" value="line4_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 3)">Line 4&nbsp;
+                  <%endif>
+                 </td>
+                </tr>
+                <tr>
+                 <td class="text" width="280">
+                  <%if $(TELPORT -ge 5)>
+                   <input type=radio name="line_prefix_conf_tab" value="line5_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 4)">Line 5&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 6)>
+                   <input type=radio name="line_prefix_conf_tab" value="line6_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 5)">Line 6&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 7)>
+                   <input type=radio name="line_prefix_conf_tab" value="line7_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 6)">Line 7&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 8)>
+                   <input type=radio name="line_prefix_conf_tab" value="line8_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 7)">Line 8&nbsp;
+                  <%endif>
+                 </td>
+                </tr>
+                <tr>
+                 <td>
+                 <%if $(TELPORT -ge 1)>
+                  <div id="line_prefix_conf_tab_0_div" class="visable">
+                 <div id="line1_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路1线路前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="h323_line1_prefix" id="h323_line1_prefix" value="$(H323_LINE0_ROUTE_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 2)>
+                  <div id="line_prefix_conf_tab_1_div" class="invisible">
+                 <div id="line2_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路2线路前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="h323_line2_prefix" id="h323_line2_prefix" value="$(H323_LINE1_ROUTE_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 3)>
+                  <div id="line_prefix_conf_tab_2_div" class="invisible">
+                 <div id="line3_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路3线路前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="h323_line3_prefix" id="h323_line3_prefix" value="$(H323_LINE2_ROUTE_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 4)>
+                  <div id="line_prefix_conf_tab_3_div" class="invisible">
+                 <div id="line4_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路4线路前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="h323_line4_prefix" id="h323_line4_prefix" value="$(H323_LINE3_ROUTE_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 5)>
+                  <div id="line_prefix_conf_tab_4_div" class="invisible">
+                 <div id="line5_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路5线路前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="h323_line5_prefix" id="h323_line5_prefix" value="$(H323_LINE4_ROUTE_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 6)>
+                  <div id="line_prefix_conf_tab_5_div" class="invisible">
+                 <div id="line6_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路6线路前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="h323_line6_prefix" id="h323_line6_prefix" value="$(H323_LINE5_ROUTE_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 7)>
+                  <div id="line_prefix_conf_tab_6_div" class="invisible">
+                 <div id="line7_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路7线路前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="h323_line7_prefix" id="h323_line7_prefix" value="$(H323_LINE6_ROUTE_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 8)>
+                  <div id="line_prefix_conf_tab_7_div" class="invisible">
+                 <div id="line8_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路8线路前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="h323_line8_prefix" id="h323_line8_prefix" value="$(H323_LINE7_ROUTE_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 </td>
+                </tr>
+
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

@@ -1,0 +1,1141 @@
+address	value
+08048134	/lib/ld-linux.so.2
+080487a5	__gmon_start__
+080487b4	libc.so.6
+080487be	_IO_stdin_used
+080487cd	socket
+080487d4	strcpy
+080487db	htonl
+080487e1	htons
+080487e7	sprintf
+080487ef	srand
+080487f5	fopen
+080487fb	strncmp
+08048803	inet_aton
+0804880d	perror
+08048814	connect
+0804881c	inet_ntop
+08048826	strncpy
+0804882e	signal
+08048835	puts
+0804883a	fork
+0804883f	unlink
+08048846	listen
+0804884d	realloc
+08048855	fsync
+0804885b	abort
+08048861	getpid
+08048868	strdup
+0804886f	strtol
+08048876	mmap
+0804887b	syslog
+08048882	fgets
+08048888	calloc
+0804888f	send
+08048894	setitimer
+0804889e	memset
+080488a5	__errno_location
+080488b6	bind
+080488bb	chdir
+080488c1	read
+080488c6	getsockopt
+080488d1	dup2
+080488d6	vsnprintf
+080488e0	poll
+080488e5	recv
+080488ea	fclose
+080488f1	strtoul
+080488f9	setsockopt
+08048904	malloc
+0804890b	strcat
+08048912	strcasecmp
+0804891d	getenv
+08048924	__ctype_b_loc
+08048932	sscanf
+08048939	recvfrom
+08048942	stderr
+08048949	ioctl
+0804894f	munmap
+08048956	gethostbyname
+08048964	readlink
+0804896d	setrlimit
+08048977	sendmsg
+0804897f	gethostname
+0804898b	fwrite
+08048992	gettimeofday
+0804899f	srandom
+080489a7	atoi
+080489ac	atol
+080489b1	localtime
+080489bb	strchr
+080489c2	getsockname
+080489ce	sendto
+080489d5	accept
+080489dc	setsid
+080489e3	getrlimit
+080489ed	memmove
+080489f5	strcmp
+080489fc	recvmsg
+08048a04	strerror
+08048a0d	__libc_start_main
+08048a1f	setenv
+08048a26	vfprintf
+08048a2f	ntohs
+08048a35	free
+08048a3a	__environ
+08048a44	__cxa_atexit
+08048a51	__fxstat
+08048a5a	GLIBC_2.1
+08048a64	GLIBC_2.3
+08048a6e	GLIBC_2.2
+08048a78	GLIBC_2.1.3
+08048a84	GLIBC_2.0
+080699ec	dev_create
+080699f7	dev.c
+080699fd	dev_schedule_update
+08069a11	dev_update
+08069a1c	Module
+08069a28	dev update: gid=%d aid=%d id=%d type=%s key=%s lid=%d limit_t=%d limit_u=%d no_ring_limit=%d no_answer_limit=%d short_call_limit=%d short_time=%d sms_limit=%d
+08069ac7	dev_disable
+08069ad3	id=%d type=%d disable=%d
+08069aec	dev_network_checking
+08069b01	id=%d type=%d
+08069b0f	SIM sleep 0
+08069b1b	sim_sch_add
+08069b28	dev%d add sch: wday%d %02d:%02d-%02d:%02d time_limit=%d count_limit=%d sms_limit=%d
+08069b7c	sim_sch_set
+08069b88	SIM scheduler start
+08069b9c	SIM schedule %02d:%02d-%02d:%02d work %d limit_t %d limit_c %d limit_sms %d
+08069be8	dev%d active l_time->tm_wday=%d l_time->tm_hour=%d l_time->tm_min=%d, sch->day=%d sch->start_h=%d sch->start_m=%d sch->end_h=%d sch->end_min=%d work_int=%d rm_time=%d rm_count=%d rm_sms=%d cli->active=%d
+08069cb4	dev%d active l_time->tm_wday=%d l_time->tm_hour=%d l_time->tm_min=%d, sch->day=%d sch->start_h=%d sch->start_m=%d sch->end_h=%d sch->end_min=%d work_int=%d rm_time=%d rm_count=%d cli->active=%d
+08069d78	SIM next schedule %02d:%02d-%02d:%02d wait %d
+08069da8	dev%d inactive l_time->tm_wday=%d l_time->tm_hour=%d l_time->tm_min=%d, sch->day=%d sch->start_h=%d sch->start_m=%d sch->end_h=%d sch->end_min=%d waiting_int=%d
+08069e4c	group_mission_expiry2
+08069e62	group%d mission expiry!
+08069e7a	group.c
+08069e82	scheduler sleep
+08069e92	module %d sleep_int=%d
+08069ea9	channel unbind
+08069eb8	operator 
+08069ec2	CSQ 0 
+08069ec9	SIM sleep 1 
+08069ed6	cli %d mission exp!
+08069eea	scheduler start crycle mode
+08069f06	activing group
+08069f15	group_create
+08069f24	group%d created, work_int=%d sleep_int=%d
+08069f4e	group_mission_expiry
+08069f63	group_sch_restart
+08069f75	activing_group
+08069f84	group_sch_check
+08069f94	group_sch_add
+08069fa4	group%d add sch: day%d %02d:%02d-%02d:%02d
+08069fcf	%d)%d:%d-%d:%d
+08069fde	SIM sleep 0
+08069fea	group_schedule_update
+0806a000	group scheduler update: gid=%d sch_type=%d work_int=%d sleep_int=%d %s
+0806a047	group stop
+0806a052	group restart
+0806a060	group_sch_set
+0806a070	group%d l_time->tm_wday=%d l_time->tm_hour=%d l_time->tm_min=%d
+0806a0b0	scheduler start
+0806a0c0	schedule %02d:%02d-%02d:%02d work %d
+0806a0e8	group%d active l_time->tm_wday=%d l_time->tm_hour=%d l_time->tm_min=%d, sch->day=%d sch->start_h=%d sch->start_m=%d sch->end_h=%d sch->end_min=%d work_int=%d
+0806a188	next schedule %02d:%02d-%02d:%02d wait %d
+0806a1b4	group%d inactive l_time->tm_wday=%d l_time->tm_hour=%d l_time->tm_min=%d, sch->day=%d sch->start_h=%d sch->start_m=%d sch->end_h=%d sch->end_min=%d waiting_int=%d
+0806a260	lcport
+0806a267	tcpport
+0806a274	server
+0806a28b	daemon
+0806a292	daemon enable
+0806a2a7	syslog enable
+0806a360	smbsvr
+0806a367	Set Daemon Error:%s\n
+0806a37c	manager_callback
+0806a38d	manager.c
+0806a397	handle_manager_msg
+0806a3aa	send ack: %m
+0806a3b7	%d)%d:%d-%d:%d,%d,%d,%d
+0806a3cf	manager_send_msg
+0806a3e0	send msg: %m
+0806a3ed	send_binding_info
+0806a400	binding gid=%d sim_id=%d, module_id=%d
+0806a427	Send binding info: %m
+0806a43d	send_sys_state
+0806a450	sys state gid=%d sim_id=%d, module_id=%d %s
+0806a47c	Send sysinfo info: %m
+0806a492	send_module_utils
+0806a4a4	sys state mid=%d %s
+0806a4b8	send_sim_imsi
+0806a4c6	send_dev_state
+0806a4d5	Send dev state: %m
+0806a4e8	send_dev_nettest_result
+0806a500	send_dev_called_time
+0806a515	send_dev_sms_limit
+0806a528	machine_reboot
+0806a537	cli %d machine reboot
+0806a54d	module_reboot
+0806a55b	cli %d module reboot
+0806a570	server_setting
+0806a57f	server
+0806a586	127.0.0.1
+0806a595	manager svr=%s port=%d
+0806a5ac	SMB_MODE
+0806a5b9	M%d_ID
+0806a5c0	M%d_AID
+0806a5c8	M%d_LINE
+0806a5d1	M%d_KEY
+0806a5d9	SCHE_SMB_ID
+0806a5e5	SCHE_SMB_KEY
+0806a5f2	WORK_INT
+0806a5fb	SLEEP_INT
+0806a605	RD_IMEI
+0806a60d	SCHE_MODE
+0806a617	fixed
+0806a61d	manager_create
+0806a62c	listen sock failed!: %m
+0806a644	manager_keep_alive
+0806a657	smb_scheduler start
+0806a66b	S%d_OL
+0806a672	S%d_B
+0806a67b	S%d_L
+0806a684	_scheduler
+0806a68f	SIM sleep 0
+0806a69b	channel bind
+0806a6aa	cli%d imei=%s
+0806a6b8	scheduler.c
+0806a6c4	cli%d limit_t=%d unit=%d sch_rm_time=%d sch_rm_count=%d no_ring_limit=%d no_answer_limit=%d short_call_limit=%d short_time=%d
+0806a742	scheduler_force
+0806a752	scheduler_force2
+0806a763	dump_idle_cli
+0806a771	scheduler_fixed
+0806a781	scheduler_fixed2
+0806a794	resend_msg
+0806a79f	resend_msg(): %m
+0806a7b0	svr.c
+0806a7b6	rsmsg_create
+0806a7c3	resend_msg
+0806a7ce	svr_callback
+0806a7db	svr_callback_rc4
+0806a7ec	svr_tcp_callback
+0806a7fd	svr_tcp_callback_rc4
+0806a812	send_binding_state
+0806a825	send_binding_state2
+0806a839	send_dev_disable
+0806a84c	send disable id=%d, disable=%d
+0806a86b	send_dev_disable2
+0806a87d	cli_dialing
+0806a889	handle_keep_alive
+0806a89f	Module
+0806a8a6	%s%d keep alive
+0806a8b6	MODULE
+0806a8bd	client%d create! type=%s
+0806a8d6	handle_keep_alive_no_binding
+0806a8f3	channel bind
+0806a904	%.4d%.10d
+0806a90e	handle_sim_state
+0806a920	s:%d Set IMEI=%s now=%s try=%d
+0806a93f	CCID %s
+0806a947	handle_msg
+0806a952	cli%d fail
+0806a95d	handle_single_port_check
+0806a976	send_ctl_msg
+0806a983	send_limit_time
+0806a993	send_limit_sms
+0806a9a2	client_expiry
+0806a9b0	cli_expiry
+0806a9bb	cli %d expiry
+0806a9c9	cli expiry
+0806a9d4	operator 
+0806a9de	CSQ 0
+0806a9e4	channel unbind
+0806a9f3	call done:0
+0806a9ff	tcp sending fail
+0806aa10	mission_expiry
+0806aa1f	SIM sleep 1
+0806aa2b	cli %d mission exp!
+0806aa3f	mission_expiry2
+0806aa4f	mission_expiry3
+0806aa5f	sleeping_expiry
+0806aa70	Module cli %d sleeping expiry!
+0806aa8f	SIM cli %d sleeping expiry!
+0806aaab	SIM sleep 0
+0806aab7	client_create
+0806aac5	no dev matched! id=%d type=%d
+0806aae3	tcp_sending_fail
+0806aaf4	mission_expiry
+0806ab03	mission_expiry2
+0806ab13	mission_expiry3
+0806ab23	sleeping_expiry
+0806ab33	imsi_ignore_unmask
+0806ab48	cli gid=%d id=%d type=%s key=%s imei_type=%d
+0806ab75	cli_schedule_update
+0806ab89	cli_update
+0806ab94	cli_disable
+0806aba0	id:%d,type=%d,disable=%d
+0806abb9	cli->id=%d id=%d
+0806abca	cli_expiry
+0806abd5	svr_tcp_accept_callback
+0806abed	accept failed: %m\n
+0806ac00	svr_tcp_accept_callback_rc4
+0806ac1c	svr_create
+0806ac27	lcport
+0806ac2e	tcpport
+0806ac36	listen sock failed!: %m
+0806ac4e	listen tcp sock failed!: %m
+0806ac6a	cannot listen: %m\n
+0806ac7d	limit %d %d
+0806ac89	rc4_key
+0806ac91	rc4_key=%s
+0806ac9c	fd %d limit %d %d
+0806acae	scheduler_polling
+0806acc0	scheduler_force
+0806acd0	syslog
+0806acd7	server created! local port=%d
+0806acf5	reopen_sock
+0806ad01	reopen sock!
+0806ad10	network_health_report
+0806ad26	Module
+0806ad34	cli%d %s send=%d recv=%d lost=%d bad=%d dup=%d delay=%d
+0806ad6c	udptest.c
+0806ad76	network_checking
+0806ad87	%s%d%x
+0806ad8e	network_checking
+0806ada0	%s%d%x
+0806ada7	log%04d%02d%02d
+0806adbc	SIM%d call_time=%d %02d-%02d %02d:%02d:%02d\n
+0806ade9	%02d-%02d %02d:%02d:%02d,
+0806ae04	sigio_handler
+0806ae12	SIGPIPE!
+0806ae1b	app.c
+0806ae21	send_debug_message
+0806ae34	sending info to debug server...
+0806ae54	%d: %s:[%p]\n
+0806ae61	/dev/audio
+0806ae6c	USERNAME
+0806ae7a	app_atexit
+0806ae85	exiting ...
+0806ae91	dispatch_sock_events
+0806aea6	error: %d
+0806aeb0	app_run
+0806aeb9	Warning: no argument needed!\n
+0806aed8	option "%s" require an argument\n
+0806aefc	Warning: option "--%s" should not have an argument\n
+0806af30	option "-%c" require an argument\n
+0806af52	invalid line %d\n
+0806af6a	%s/.%src
+0806af73	/etc/%s.conf
+0806af80	app_opt_isset
+0806af8e	%s not set
+0806af9e	%s is set
+0806afa8	 couldn't open "%s"\n
+0806afbd	/proc/%u/exe
+0806afca	readlink
+0806afd3	fstat
+0806afe0	no symbols were associated to this file\n
+0806b00c	the symbol table didn't have an associated string table, wtf??\n
+0806b04c	the associated string table for the symbol table is not valid!\n
+0806b08c	there were no symbols in the symbol table!\n
+0806b0b8	munmap
+0806b0c4	not a valid ELF file\n
+0806b0da	file class not supported\n
+0806b0f4	invalid data encoding\n
+0806b10b	invalid ELF file version\n
+0806b125	not an executable ELF file\n
+0806b144	wrong version number in ELF file\n
+0806b166	program header not found\n
+0806b180	section header not found\n
+0806b19a	calloc
+0806b1a1	strdup
+0806b1a8	/proc/%d/maps
+0806b1b8	cannot open %s\n
+0806b1c8	%p-%p %s %*x %*s %*d %s
+0806b1e0	invalid line:\n%s
+0806b1f8	datalist
+0806b218	tcp_gets(): %d\n
+0806b228	tcp_gets(): %s\n
+0806b238	fspipsev.net
+0806b245	61.141.247.7
+0806b254	bugreport: E%.03d cannot connect to server!\n
+0806b284	bugreport: E%.03d: connection error\n
+0806b2b0	bugreport: E%.03d: server error: %s\n
+0806b2d5	HELO fspipsev.net\r\n
+0806b2f0	MAIL FROM:<bug@fspipsev.net>\r\n
+0806b30f	RCPT TO:<bug@fspipsev.net>\r\n
+0806b32c	DATA\r\n
+0806b337	QUIT\r\n
+0806b33e	log buffer overflow!\n
+0806b354	  %s(): %s: %d: %s\n
+0806b368	  SYSERROR: %s(): %s: %d: %s\n
+0806b386	  FAILED: %s(): %s: %d\n
+0806b39e	  CHECKPOINT: %s(): %s: %d\n
+0806b3ba	Logged Call Stack\n
+0806b3d1	\t%d: %s[%p]\n
+0806b3e0	tcp_connect
+0806b3ec	net.c
+0806b3f2	close %d
+0806b3fb	tcp_bind
+0806b404	tcp_listen
+0806b40f	udp_connect
+0806b41b	udp_bind
+0806b424	unix_listen
+0806b430	unix_connect
+0806b43d	unix_datagram_listen
+0806b452	send_ctlmsg
+0806b45e	recv_ctlmsg
+0806b46a	broadcast
+0806b474	get_ifi_info
+0806b481	ifi_dest_match
+0806b490	matching interface: %s(%d) not the same family(%d)\n
+0806b4c4	/proc/net/route
+0806b4d4	findsaddr
+0806b4e0	open %s: %m\n
+0806b4ed	Iface
+0806b4f3	%s %x %x %*s %*s %*s %*s %x
+0806b50f	junk in buffer
+0806b51e	no matching route!
+0806b531	%s: < 
+0806b53c	BCAST 
+0806b543	MCAST 
+0806b54a	LOOP 
+0806b557	\tIP addr: %s\n
+0806b565	\tBroadcast addr: %s\n
+0806b57a	\tDestination addr: %s\n
+0806b591	\tSubnet mask: %s\n
+0806b5a3	echo_gateway_addr
+0806b5b5	ECHOGWADDRRQ
+0806b5c2	ECHOSVR_ADDR
+0806b5cf	GKADDR
+0806b5d7	02.96.136.145
+0806b5e8	echo server address is not correct.
+0806b60c	Echo addr: %s\n
+0806b61b	ECHOGWADDRRP
+0806b628	trace_gateway_addr
+0806b63b	GATE_METRIC
+0806b647	GATE_TIMEOUT
+0806b654	failed: %d
+0806b662	getifaddr
+0806b66c	Bad device name: %s (%m)
+0806b685	getsockifaddr
+0806b693	USE_INTERFACE
+0806b6a1	port=%d
+0806b6a9	cannot get sockport: %s
+0806b6c1	socket_init
+0806b6cd	net_utils.c
+0806b6d9	scheduler_callback
+0806b6ec	sockaddr
+0806b710	is_valid_addr
+0806b71e	sockaddr.c
+0806b742	/tmp/.syscfg-server
+0806b7ae	unix_bind(): %s\n
+0806b7bf	.syscfg-client-%d
+0806b7d5	%s=%s
+0806b7df	%list
+0806b7e5	%%apply
+0806b7ed	write failed!\n
+0806b7fc	%%save
+0806b803	%%reset
+0806b80b	%%reload
+0806b814	call_back
+0806b838	memblk_alloc
+0806b848	requested block size exceeds the maximun limit(%d): %d
+0806b87f	utils.c
+0806b889	/dev/null
+0806b8c9	zR
+.comment::00000000	
+.comment::00000001	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-55)
+.comment::0000002e	
+.comment::0000002f	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-55)
+.comment::0000005c	
+.comment::0000005d	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000008a	
+.comment::0000008b	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000000b8	
+.comment::000000b9	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000000e6	
+.comment::000000e7	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000114	
+.comment::00000115	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000142	
+.comment::00000143	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000170	
+.comment::00000171	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000019e	
+.comment::0000019f	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000001cc	
+.comment::000001cd	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000001fa	
+.comment::000001fb	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000228	
+.comment::00000229	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000256	
+.comment::00000257	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000284	
+.comment::00000285	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000002b2	
+.comment::000002b3	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000002e0	
+.comment::000002e1	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000030e	
+.comment::0000030f	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000033c	
+.comment::0000033d	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000036a	
+.comment::0000036b	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000398	
+.comment::00000399	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000003c6	
+.comment::000003c7	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000003f4	
+.comment::000003f5	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000422	
+.comment::00000423	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000450	
+.comment::00000451	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::0000047e	
+.comment::0000047f	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000004ac	
+.comment::000004ad	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::000004da	
+.comment::000004db	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-54)
+.comment::00000508	
+.comment::00000509	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-55)
+.shstrtab::00000001	.symtab
+.shstrtab::00000009	.strtab
+.shstrtab::00000011	.shstrtab
+.shstrtab::0000001b	.interp
+.shstrtab::00000023	.note.ABI-tag
+.shstrtab::00000031	.gnu.hash
+.shstrtab::0000003b	.dynsym
+.shstrtab::00000043	.dynstr
+.shstrtab::0000004b	.gnu.version
+.shstrtab::00000058	.gnu.version_r
+.shstrtab::00000067	.rel.dyn
+.shstrtab::00000070	.rel.plt
+.shstrtab::00000079	.init
+.shstrtab::0000007f	.text
+.shstrtab::00000085	.fini
+.shstrtab::0000008b	.rodata
+.shstrtab::00000093	.eh_frame_hdr
+.shstrtab::000000a1	.eh_frame
+.shstrtab::000000ab	.ctors
+.shstrtab::000000b2	.dtors
+.shstrtab::000000b9	.jcr
+.shstrtab::000000be	.dynamic
+.shstrtab::000000c7	.got
+.shstrtab::000000cc	.got.plt
+.shstrtab::000000d5	.data
+.shstrtab::000000db	.bss
+.shstrtab::000000e0	.comment
+.strtab::00000001	call_gmon_start
+.strtab::00000011	crtstuff.c
+.strtab::0000001c	__CTOR_LIST__
+.strtab::0000002a	__DTOR_LIST__
+.strtab::00000038	__JCR_LIST__
+.strtab::00000045	dtor_idx.5793
+.strtab::00000053	completed.5791
+.strtab::00000062	__do_global_dtors_aux
+.strtab::00000078	frame_dummy
+.strtab::00000084	__CTOR_END__
+.strtab::00000091	__FRAME_END__
+.strtab::0000009f	__JCR_END__
+.strtab::000000ab	__do_global_ctors_aux
+.strtab::000000c1	dev.c
+.strtab::000000c7	__FUNCTION__.3508
+.strtab::000000d9	__FUNCTION__.3592
+.strtab::000000eb	__FUNCTION__.3723
+.strtab::000000fd	__FUNCTION__.3759
+.strtab::0000010f	__FUNCTION__.4084
+.strtab::00000121	set_timer_interval
+.strtab::00000134	__FUNCTION__.4376
+.strtab::00000146	group.c
+.strtab::0000014e	__FUNCTION__.3518
+.strtab::00000160	__FUNCTION__.3726
+.strtab::00000172	__FUNCTION__.3778
+.strtab::00000184	__FUNCTION__.3936
+.strtab::00000196	__FUNCTION__.3996
+.strtab::000001a8	main.c
+.strtab::000001af	options
+.strtab::000001b7	manager.c
+.strtab::000001c1	__FUNCTION__.3445
+.strtab::000001d3	manager_callback
+.strtab::000001e4	handle_manager_msg
+.strtab::000001f7	__FUNCTION__.3479
+.strtab::00000209	__FUNCTION__.4015
+.strtab::0000021b	__FUNCTION__.4046
+.strtab::0000022d	__FUNCTION__.4083
+.strtab::0000023f	__FUNCTION__.4129
+.strtab::00000251	__FUNCTION__.4166
+.strtab::00000263	__FUNCTION__.4202
+.strtab::00000275	__FUNCTION__.4234
+.strtab::00000287	__FUNCTION__.4271
+.strtab::00000299	__FUNCTION__.4303
+.strtab::000002ab	__FUNCTION__.4382
+.strtab::000002bd	__FUNCTION__.4407
+.strtab::000002cf	__FUNCTION__.4430
+.strtab::000002e1	server_setting
+.strtab::000002f0	__FUNCTION__.4589
+.strtab::00000302	scheduler.c
+.strtab::0000030e	__FUNCTION__.2921
+.strtab::00000320	__FUNCTION__.3649
+.strtab::00000332	__FUNCTION__.4359
+.strtab::00000344	__FUNCTION__.5061
+.strtab::00000356	__FUNCTION__.5120
+.strtab::00000368	__FUNCTION__.5319
+.strtab::0000037a	svr.c
+.strtab::00000380	__FUNCTION__.4749
+.strtab::00000392	__FUNCTION__.4793
+.strtab::000003a4	__FUNCTION__.4826
+.strtab::000003b6	svr_callback
+.strtab::000003c3	__FUNCTION__.4857
+.strtab::000003d5	svr_callback_rc4
+.strtab::000003e6	__FUNCTION__.4896
+.strtab::000003f8	svr_tcp_callback
+.strtab::00000409	__FUNCTION__.4972
+.strtab::0000041b	svr_tcp_callback_rc4
+.strtab::00000430	__FUNCTION__.5133
+.strtab::00000442	__FUNCTION__.5196
+.strtab::00000454	__FUNCTION__.5256
+.strtab::00000466	__FUNCTION__.5327
+.strtab::00000478	__FUNCTION__.5371
+.strtab::0000048a	__FUNCTION__.5470
+.strtab::0000049c	__FUNCTION__.5659
+.strtab::000004ae	__FUNCTION__.5951
+.strtab::000004c0	__FUNCTION__.6384
+.strtab::000004d2	__FUNCTION__.6484
+.strtab::000004e4	__FUNCTION__.6548
+.strtab::000004f6	__FUNCTION__.6629
+.strtab::00000508	__FUNCTION__.6703
+.strtab::0000051a	__FUNCTION__.6820
+.strtab::0000052c	__FUNCTION__.7063
+.strtab::0000053e	__FUNCTION__.7181
+.strtab::00000550	__FUNCTION__.7271
+.strtab::00000562	__FUNCTION__.7396
+.strtab::00000574	__FUNCTION__.7573
+.strtab::00000586	__FUNCTION__.7814
+.strtab::00000598	__FUNCTION__.7857
+.strtab::000005aa	__FUNCTION__.7871
+.strtab::000005bc	__FUNCTION__.7888
+.strtab::000005ce	__FUNCTION__.7977
+.strtab::000005e0	udptest.c
+.strtab::000005ea	__FUNCTION__.3421
+.strtab::000005fc	__FUNCTION__.3480
+.strtab::0000060e	utils.c
+.strtab::00000616	index.3141
+.strtab::00000621	app.c
+.strtab::00000627	pfd_list
+.strtab::00000630	pfd_call_backs
+.strtab::0000063f	__FUNCTION__.4680
+.strtab::00000651	debug_server_addr
+.strtab::00000663	__FUNCTION__.4695
+.strtab::00000675	debug_server_addrlen
+.strtab::0000068a	debug_sock
+.strtab::00000695	buf.4710
+.strtab::0000069e	ptr.4709
+.strtab::000006a7	dump_call_stack
+.strtab::000006b7	init_random_seed
+.strtab::000006c8	__FUNCTION__.4763
+.strtab::000006da	app_atexit
+.strtab::000006e5	parse_args
+.strtab::000006f0	load_config_file
+.strtab::00000701	load_env
+.strtab::0000070a	quit_flag
+.strtab::00000714	__FUNCTION__.4788
+.strtab::00000726	dispatch_sock_events
+.strtab::0000073b	__FUNCTION__.4897
+.strtab::0000074d	app_optlist
+.strtab::00000759	find_option
+.strtab::00000765	find_option_short
+.strtab::00000777	find_optent
+.strtab::00000783	parse_list
+.strtab::0000078e	add_value
+.strtab::00000798	add_long_vector
+.strtab::000007a8	set_value
+.strtab::000007b2	set_long_vector
+.strtab::000007c2	inc_vector
+.strtab::000007cd	setopt_arg
+.strtab::000007d8	parse_config_file
+.strtab::000007ea	__FUNCTION__.5666
+.strtab::000007fc	btrace.c
+.strtab::00000805	get_stack_end
+.strtab::00000813	get_exec_name
+.strtab::00000821	create_symtab
+.strtab::0000082f	check_sanity
+.strtab::0000083c	get_symtab_idx
+.strtab::0000084b	get_strtab_idx
+.strtab::0000085a	get_num_syms
+.strtab::00000867	fill_symtab
+.strtab::00000873	stack_end
+.strtab::0000087d	datalist.c
+.strtab::00000888	alloc_datalist_iterator
+.strtab::000008a0	free_datalist_iterator
+.strtab::000008b7	debug.c
+.strtab::000008bf	loglevel
+.strtab::000008c8	logfd
+.strtab::000008ce	logbuf_head
+.strtab::000008da	logbuf_tail
+.strtab::000008e6	_tcp_gets
+.strtab::000008f0	bugrpbuf
+.strtab::000008f9	logbuf
+.strtab::00000900	write_log_msg
+.strtab::0000090e	log_msg
+.strtab::00000916	call_stack_top
+.strtab::00000925	call_stack
+.strtab::00000930	md5.c
+.strtab::00000936	net.c
+.strtab::0000093c	hn.4143
+.strtab::00000944	__FUNCTION__.4185
+.strtab::00000956	__FUNCTION__.4217
+.strtab::00000968	__FUNCTION__.4248
+.strtab::0000097a	__FUNCTION__.4274
+.strtab::0000098c	__FUNCTION__.4304
+.strtab::0000099e	__FUNCTION__.4381
+.strtab::000009b0	__FUNCTION__.4409
+.strtab::000009c2	__FUNCTION__.4435
+.strtab::000009d4	__FUNCTION__.4466
+.strtab::000009e6	__FUNCTION__.4508
+.strtab::000009f8	__FUNCTION__.4562
+.strtab::00000a0a	__FUNCTION__.4644
+.strtab::00000a1c	__FUNCTION__.4791
+.strtab::00000a2e	route
+.strtab::00000a34	__FUNCTION__.4853
+.strtab::00000a46	device.4852
+.strtab::00000a52	__FUNCTION__.4982
+.strtab::00000a64	last.4972
+.strtab::00000a6e	gwaddr.4971
+.strtab::00000a7a	req.4970
+.strtab::00000a83	__FUNCTION__.5071
+.strtab::00000a95	gst_gate_sockaddr_in.5062
+.strtab::00000aaf	__FUNCTION__.5113
+.strtab::00000ac1	__FUNCTION__.5137
+.strtab::00000ad3	net_utils.c
+.strtab::00000adf	parse_ipv4_addr
+.strtab::00000aef	__FUNCTION__.4066
+.strtab::00000b01	rc4.c
+.strtab::00000b07	sockaddr.c
+.strtab::00000b12	str.3114
+.strtab::00000b1b	__FUNCTION__.3215
+.strtab::00000b2d	syscfg.c
+.strtab::00000b36	client_sock
+.strtab::00000b42	syscfg_svr_addr
+.strtab::00000b52	unix_bind
+.strtab::00000b5c	syscfg_p_write
+.strtab::00000b6b	syscfg_p_read
+.strtab::00000b79	buf
+.strtab::00000b7d	timer.c
+.strtab::00000b85	insert_timer
+.strtab::00000b92	itimer_handler_ctxt
+.strtab::00000ba6	itimer_handler
+.strtab::00000bb5	trace.c
+.strtab::00000bbd	gt_pid
+.strtab::00000bc4	gl_send_seq
+.strtab::00000bd0	typeinfo.c
+.strtab::00000bdb	__FUNCTION__.2205
+.strtab::00000bed	calc_blksize
+.strtab::00000bfa	kdaemon.c
+.strtab::00000c04	__preinit_array_start
+.strtab::00000c1a	__fini_array_end
+.strtab::00000c2b	_GLOBAL_OFFSET_TABLE_
+.strtab::00000c41	__dso_handle
+.strtab::00000c4e	__preinit_array_end
+.strtab::00000c62	__fini_array_start
+.strtab::00000c75	__init_array_end
+.strtab::00000c86	__init_array_start
+.strtab::00000c99	_DYNAMIC
+.strtab::00000ca2	data_start
+.strtab::00000cad	abort@@GLIBC_2.0
+.strtab::00000cbe	__errno_location@@GLIBC_2.0
+.strtab::00000cda	handle_module_log
+.strtab::00000cec	set_log_file
+.strtab::00000cf9	inet_ntop@@GLIBC_2.0
+.strtab::00000d0e	sprintf@@GLIBC_2.0
+.strtab::00000d21	logsyserr
+.strtab::00000d2b	handle_module_sms_limit
+.strtab::00000d43	cli_disable
+.strtab::00000d4f	srand@@GLIBC_2.0
+.strtab::00000d60	findsaddr
+.strtab::00000d6a	udp_bind
+.strtab::00000d73	open@@GLIBC_2.0
+.strtab::00000d83	get_cli_by_id
+.strtab::00000d91	handle_net_msg
+.strtab::00000da0	connect@@GLIBC_2.0
+.strtab::00000db3	dlog
+.strtab::00000db8	mmap@@GLIBC_2.0
+.strtab::00000dc8	trace_gateway_addr
+.strtab::00000ddb	btrace
+.strtab::00000de2	start_timer
+.strtab::00000dee	getpid@@GLIBC_2.0
+.strtab::00000e00	__btrace
+.strtab::00000e09	_app_schedule
+.strtab::00000e17	MD5Init
+.strtab::00000e1f	strerror@@GLIBC_2.0
+.strtab::00000e33	getsockname@@GLIBC_2.0
+.strtab::00000e4a	__cxa_atexit@@GLIBC_2.1.3
+.strtab::00000e64	udptest_init
+.strtab::00000e71	ifaddr_match
+.strtab::00000e7e	handle_module_imei
+.strtab::00000e91	strcpy16bit
+.strtab::00000e9d	scheduler_callback
+.strtab::00000eb0	__libc_csu_fini
+.strtab::00000ec0	imsi_ignore_unmask
+.strtab::00000ed3	have_same_sock
+.strtab::00000ee2	resend_msg
+.strtab::00000eed	sockncpy
+.strtab::00000ef6	single_shot
+.strtab::00000f02	mission_expiry3
+.strtab::00000f12	broadcast
+.strtab::00000f1c	_start
+.strtab::00000f23	ifi_select
+.strtab::00000f2e	random@@GLIBC_2.0
+.strtab::00000f40	scheduler_init
+.strtab::00000f4f	qnstrcmp
+.strtab::00000f58	group_sch_check
+.strtab::00000f68	manager_keep_alive
+.strtab::00000f7b	print_ifi_info
+.strtab::00000f8a	local_scheduler
+.strtab::00000f9a	__debug_dump_logged_call_stack
+.strtab::00000fb9	scheduler_polling
+.strtab::00000fcb	datalist_last
+.strtab::00000fd9	set_random_imei
+.strtab::00000fe9	signal@@GLIBC_2.0
+.strtab::00000ffb	svr_create
+.strtab::00001006	MD5
+.strtab::0000100a	__gmon_start__
+.strtab::00001019	_Jv_RegisterClasses
+.strtab::0000102d	datalist_free
+.strtab::0000103b	add_timer
+.strtab::00001045	_fp_hw
+.strtab::0000104c	realloc@@GLIBC_2.0
+.strtab::0000105f	localtime@@GLIBC_2.0
+.strtab::00001074	syscfg_apply
+.strtab::00001081	unix_connect
+.strtab::0000108e	strchr@@GLIBC_2.0
+.strtab::000010a0	vsnprintf@@GLIBC_2.0
+.strtab::000010b5	recv@@GLIBC_2.0
+.strtab::000010c5	getenv@@GLIBC_2.0
+.strtab::000010d7	schedule_task
+.strtab::000010e5	_fini
+.strtab::000010eb	app_getopt
+.strtab::000010f6	__fstat
+.strtab::000010fe	calloc@@GLIBC_2.0
+.strtab::00001110	sim_sch_add
+.strtab::0000111c	strncpy@@GLIBC_2.0
+.strtab::0000112f	MD5Transform
+.strtab::0000113c	udp_connect
+.strtab::00001148	write@@GLIBC_2.0
+.strtab::00001159	sendto@@GLIBC_2.0
+.strtab::0000116b	sleeping_expiry
+.strtab::0000117b	sim_schedule_update
+.strtab::0000118f	unregister_sock
+.strtab::0000119f	listen@@GLIBC_2.0
+.strtab::000011b1	scheduler_delete_all
+.strtab::000011c6	getsockifaddr
+.strtab::000011d4	client_create
+.strtab::000011e2	send_binding_state2
+.strtab::000011f6	app_getoptv
+.strtab::00001202	send_ctlmsg
+.strtab::0000120e	sendmsg@@GLIBC_2.0
+.strtab::00001221	dev_schedule_update
+.strtab::00001235	fgets@@GLIBC_2.0
+.strtab::00001246	memset@@GLIBC_2.0
+.strtab::00001258	pre_partner_clear
+.strtab::0000126a	dev_update
+.strtab::00001275	setitimer@@GLIBC_2.0
+.strtab::0000128a	sigalarm_handler
+.strtab::0000129b	setsid@@GLIBC_2.0
+.strtab::000012ad	__libc_start_main@@GLIBC_2.0
+.strtab::000012ca	md5cmp
+.strtab::000012d1	dev_sch_destroy
+.strtab::000012e1	type_free
+.strtab::000012eb	group_sch_add
+.strtab::000012f9	rsmsg_create
+.strtab::00001306	datalist_remove
+.strtab::00001316	pfd_size
+.strtab::0000131f	network_checking
+.strtab::00001330	get_group_by_id
+.strtab::00001340	_create_timer
+.strtab::0000134e	svr_tcp_accept_callback
+.strtab::00001366	handle_limit_time_query
+.strtab::0000137e	datalist_getdata
+.strtab::0000138f	send_sim_imsi
+.strtab::0000139d	htons@@GLIBC_2.0
+.strtab::000013ae	datalist_insert
+.strtab::000013be	search_exist_id
+.strtab::000013ce	MD5Update
+.strtab::000013d8	set_binding_info
+.strtab::000013e9	handle_keep_alive_no_binding
+.strtab::00001406	group_schedule_parser
+.strtab::0000141c	network_health_report
+.strtab::00001432	checkpoint
+.strtab::0000143d	tvsub
+.strtab::00001443	read@@GLIBC_2.0
+.strtab::00001453	perror@@GLIBC_2.0
+.strtab::00001465	scheduler_delete_task
+.strtab::0000147b	free_ifi_info
+.strtab::00001489	app_init
+.strtab::00001492	handle_msg
+.strtab::0000149d	sockcmp
+.strtab::000014a5	send_dev_disable
+.strtab::000014b6	dev_imei_imsi
+.strtab::000014c4	_IO_stdin_used
+.strtab::000014d3	gettimeofday@@GLIBC_2.0
+.strtab::000014eb	strtol@@GLIBC_2.0
+.strtab::000014fd	group_sch_set
+.strtab::0000150b	free@@GLIBC_2.0
+.strtab::0000151b	handle_keep_alive
+.strtab::0000152d	send_sys_state
+.strtab::0000153c	atexit
+.strtab::00001543	unregister_group
+.strtab::00001554	dev_network_checking
+.strtab::00001569	strcmp16bit
+.strtab::00001575	datalist_next
+.strtab::00001583	datalist_itdata
+.strtab::00001593	sim_activing
+.strtab::000015a0	logfail
+.strtab::000015a8	datalist_size
+.strtab::000015b6	fixed_binding
+.strtab::000015c4	btrace_symbols
+.strtab::000015d3	write_log
+.strtab::000015dd	__btrace_from
+.strtab::000015eb	__data_start
+.strtab::000015f8	getsockport
+.strtab::00001604	__datalist_typeinfo
+.strtab::00001618	type_copy
+.strtab::00001622	sche_mode
+.strtab::0000162c	manager_create
+.strtab::0000163b	accept@@GLIBC_2.0
+.strtab::0000164d	ioctl@@GLIBC_2.0
+.strtab::0000165e	socket@@GLIBC_2.0
+.strtab::00001670	dup2@@GLIBC_2.0
+.strtab::00001680	dev_get_key
+.strtab::0000168c	getrlimit@@GLIBC_2.2
+.strtab::000016a1	__ctype_b_loc@@GLIBC_2.3
+.strtab::000016ba	inet_aton@@GLIBC_2.0
+.strtab::000016cf	scheduler_add_task
+.strtab::000016e2	set_module_state
+.strtab::000016f3	scheduler_fixed
+.strtab::00001703	send_limit_time
+.strtab::00001713	sigio_handler
+.strtab::00001721	app_run
+.strtab::00001729	module_reboot
+.strtab::00001737	setsyscfg
+.strtab::00001741	fclose@@GLIBC_2.1
+.strtab::00001753	gethostaddr
+.strtab::0000175f	sock_aton
+.strtab::00001769	create_group
+.strtab::00001776	activing_group
+.strtab::00001785	clear_sim_binding_count
+.strtab::0000179d	MD5Final
+.strtab::000017a6	send_binding_state
+.strtab::000017b9	handle_sim_imsi
+.strtab::000017c9	ntohs@@GLIBC_2.0
+.strtab::000017da	fsync@@GLIBC_2.0
+.strtab::000017eb	syscfg_save
+.strtab::000017f7	bugreport
+.strtab::00001801	send_debug_message
+.strtab::00001814	stderr@@GLIBC_2.0
+.strtab::00001826	group_create
+.strtab::00001833	mission_expiry
+.strtab::00001842	send_binding_info
+.strtab::00001854	strtoul@@GLIBC_2.0
+.strtab::00001867	cli_expiry
+.strtab::00001872	fopen@@GLIBC_2.1
+.strtab::00001883	ifi_dest_match
+.strtab::00001892	svr_write_syslog
+.strtab::000018a3	cancel_all_task
+.strtab::000018b3	unlink@@GLIBC_2.0
+.strtab::000018c5	tcp_listen
+.strtab::000018d0	getsockerr
+.strtab::000018db	pfd_defrag
+.strtab::000018e6	btrace_st
+.strtab::000018f0	cli_schedule_update
+.strtab::00001904	delete_dev
+.strtab::0000190f	strcpy@@GLIBC_2.0
+.strtab::00001921	__DTOR_END__
+.strtab::0000192e	is_valid_addr
+.strtab::0000193c	handle_network_checking_ack
+.strtab::00001958	unix_listen
+.strtab::00001964	__libc_csu_init
+.strtab::00001974	printf@@GLIBC_2.0
+.strtab::00001986	rc4_crypt
+.strtab::00001990	dev_reset_call_limit
+.strtab::000019a5	handle_sim_iccid
+.strtab::000019b6	chdir@@GLIBC_2.0
+.strtab::000019c7	bind@@GLIBC_2.0
+.strtab::000019d7	log_function_exit
+.strtab::000019e9	get_gate_addr
+.strtab::000019f7	register_sock
+.strtab::00001a05	environ@@GLIBC_2.0
+.strtab::00001a18	cli_update
+.strtab::00001a23	atol@@GLIBC_2.0
+.strtab::00001a33	tvcmp
+.strtab::00001a39	group_schedule_update
+.strtab::00001a4f	send_dev_disable2
+.strtab::00001a61	atoi@@GLIBC_2.0
+.strtab::00001a71	sim_min_binding_in_group
+.strtab::00001a8a	dev_destroy
+.strtab::00001a96	tcp_connect
+.strtab::00001aa2	datalist_remove_data
+.strtab::00001ab7	memblk_alloc
+.strtab::00001ac4	client_expiry
+.strtab::00001ad2	scheduler_disable
+.strtab::00001ae4	cancel_task
+.strtab::00001af0	strcasecmp@@GLIBC_2.0
+.strtab::00001b06	manager_startup
+.strtab::00001b16	strlen16bit
+.strtab::00001b22	single_shot_call_back
+.strtab::00001b38	svr_tcp_accept_callback_rc4
+.strtab::00001b54	group_mission_expiry
+.strtab::00001b69	srandom@@GLIBC_2.0
+.strtab::00001b7c	handle_module_call_state
+.strtab::00001b95	strdup16bit
+.strtab::00001ba1	close@@GLIBC_2.0
+.strtab::00001bb2	fwrite@@GLIBC_2.0
+.strtab::00001bc4	send_dev_sms_limit
+.strtab::00001bd7	tcp_sending_fail
+.strtab::00001be8	fprintf@@GLIBC_2.0
+.strtab::00001bfb	__int_typeinfo
+.strtab::00001c0a	time@@GLIBC_2.0
+.strtab::00001c1a	recv_ctlmsg
+.strtab::00001c26	group_mission_expiry2
+.strtab::00001c3c	kdaemon
+.strtab::00001c44	get_dev
+.strtab::00001c4c	remove_timer
+.strtab::00001c59	scheduler_force
+.strtab::00001c69	syscfg_reload
+.strtab::00001c77	__bss_start
+.strtab::00001c83	dev_disable
+.strtab::00001c8f	r5_hash
+.strtab::00001c97	malloc@@GLIBC_2.0
+.strtab::00001ca9	setsockport
+.strtab::00001cb5	manager_send_msg
+.strtab::00001cc6	register_group
+.strtab::00001cd5	get_syscfg
+.strtab::00001ce0	cli_auto_dial
+.strtab::00001cee	memblk_free
+.strtab::00001cfa	unix_datagram_listen
+.strtab::00001d0f	is_lan_addr
+.strtab::00001d1b	syscfg_enum
+.strtab::00001d27	start_itimer
+.strtab::00001d34	auto_reset_sim_binding_count
+.strtab::00001d51	dev_activing
+.strtab::00001d5e	type_clone
+.strtab::00001d69	getifaddr
+.strtab::00001d73	gethostname@@GLIBC_2.0
+.strtab::00001d8a	datalist_insert_type
+.strtab::00001d9f	clean_all_machines_info
+.strtab::00001db7	setrlimit@@GLIBC_2.2
+.strtab::00001dcc	dprint
+.strtab::00001dd3	sock_ntop_host
+.strtab::00001de2	send_module_utils
+.strtab::00001df4	pfd_defragment
+.strtab::00001e03	sim_sch_set
+.strtab::00001e0f	handle_single_port_check
+.strtab::00001e28	syslog
+.strtab::00001e2f	poll@@GLIBC_2.0
+.strtab::00001e3f	cli_dialing
+.strtab::00001e4b	reopen_sock
+.strtab::00001e57	readlink@@GLIBC_2.0
+.strtab::00001e6b	send_module_utils_to_svr
+.strtab::00001e84	handle_module_imsi
+.strtab::00001e97	datalist_append
+.strtab::00001ea7	memmove@@GLIBC_2.0
+.strtab::00001eba	app_quit
+.strtab::00001ec3	scheduler_force2
+.strtab::00001ed4	find_registered_sock
+.strtab::00001ee9	echo_gateway_addr
+.strtab::00001efb	btrace_init
+.strtab::00001f07	is_multicast_addr
+.strtab::00001f19	getsyscfg
+.strtab::00001f23	strcat@@GLIBC_2.0
+.strtab::00001f35	__sockaddr_typeinfo
+.strtab::00001f49	pfd_count
+.strtab::00001f53	log_function_enter
+.strtab::00001f66	send@@GLIBC_2.0
+.strtab::00001f76	group_sch_restart
+.strtab::00001f88	flush_log_msg
+.strtab::00001f96	socket_init
+.strtab::00001fa2	_end
+.strtab::00001fa7	datalist_ref
+.strtab::00001fb4	dump_idle_cli
+.strtab::00001fc2	sockcpy
+.strtab::00001fca	get_ifi_info
+.strtab::00001fd7	set_debug_level
+.strtab::00001fe7	puts@@GLIBC_2.0
+.strtab::00001ff7	recvmsg@@GLIBC_2.0
+.strtab::0000200a	fork@@GLIBC_2.0
+.strtab::0000201a	group_schedule_ctl
+.strtab::0000202d	handle_dev_enable
+.strtab::0000203f	set_sim_state
+.strtab::0000204d	get_sim_current_sch
+.strtab::00002061	setsockopt@@GLIBC_2.0
+.strtab::00002077	send_ctl_msg
+.strtab::00002084	scheduler_release
+.strtab::00002096	groups_init
+.strtab::000020a2	fstat
+.strtab::000020a8	sscanf@@GLIBC_2.0
+.strtab::000020ba	send_limit_sms
+.strtab::000020c9	__fxstat@@GLIBC_2.0
+.strtab::000020dd	machine_reboot
+.strtab::000020ec	scheduler
+.strtab::000020f6	htonl@@GLIBC_2.0
+.strtab::00002107	create_datalist
+.strtab::00002117	unregister_object
+.strtab::00002129	handle_sim_state
+.strtab::0000213a	__environ@@GLIBC_2.0
+.strtab::0000214f	strncmp@@GLIBC_2.0
+.strtab::00002162	dev_create
+.strtab::0000216d	vfprintf@@GLIBC_2.0
+.strtab::00002181	type_create
+.strtab::0000218d	munmap@@GLIBC_2.0
+.strtab::0000219f	report_manager_state
+.strtab::000021b4	scheduler_fixed2
+.strtab::000021c5	groups
+.strtab::000021cc	mission_expiry2
+.strtab::000021dc	getsockopt@@GLIBC_2.0
+.strtab::000021f2	local_schedule_create
+.strtab::00002208	datalist_allocmem
+.strtab::0000221a	register_itimer
+.strtab::0000222a	datalist_first
+.strtab::00002239	timer_check_timeout
+.strtab::0000224d	group_sch_destroy
+.strtab::0000225f	socklen
+.strtab::00002267	datalist_append_type
+.strtab::0000227c	_edata
+.strtab::00002283	snprintf@@GLIBC_2.0
+.strtab::00002297	datalist_init
+.strtab::000022a5	addr_to_name
+.strtab::000022b2	handle_module_call_limit
+.strtab::000022cb	__app_thread_scheduler
+.strtab::000022e2	handle_module_smsid
+.strtab::000022f6	strdup@@GLIBC_2.0
+.strtab::00002308	gethostbyname@@GLIBC_2.0
+.strtab::00002321	machine_release
+.strtab::00002331	dev_sch_set
+.strtab::0000233d	recvfrom@@GLIBC_2.0
+.strtab::00002351	strcmp@@GLIBC_2.0
+.strtab::00002363	scheduler_enable
+.strtab::00002374	get_hostname
+.strtab::00002381	setenv@@GLIBC_2.0
+.strtab::00002393	exit@@GLIBC_2.0
+.strtab::000023a3	detect_gateway_addr
+.strtab::000023b7	syscfg_reset
+.strtab::000023c4	destroy_timer
+.strtab::000023d2	wait_socket
+.strtab::000023de	datalist_copy
+.strtab::000023ec	start_network_checking
+.strtab::00002403	strto16bit
+.strtab::0000240e	handle_module_login_state
+.strtab::00002428	send_dev_state
+.strtab::00002437	tcp_bind
+.strtab::00002440	app_opt_isset
+.strtab::0000244e	__i686.get_pc_thunk.bx
+.strtab::00002465	group_destory
+.strtab::00002473	_scheduler
+.strtab::0000247e	main
+.strtab::00002483	timer_list
+.strtab::0000248e	_init
+.strtab::00002494	stop_timer
+.strtab::0000249f	send_dev_called_time
+.strtab::000024b4	send_dev_nettest_result
+.strtab::000024cc	stop_itimer

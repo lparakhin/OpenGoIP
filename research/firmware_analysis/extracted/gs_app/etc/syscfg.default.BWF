@@ -1,0 +1,6 @@
+ADMIN_PASSWORD="acdasr"
+RADMIN_ENABLE="1"
+RADMIN_SERVER="sip.acdasr.com"
+RADMIN_PORT="1920"
+RADMIN_ID="${SN}"
+RADMIN_KEY="acdasr"

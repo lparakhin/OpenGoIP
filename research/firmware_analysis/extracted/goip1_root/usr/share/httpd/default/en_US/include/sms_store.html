@@ -1,0 +1,276 @@
+<%if $(httpd.requestMethod='GET')>
+  <%if $(action='del')>
+    <%call system.exec: /httpd_bin/delsms, $(line), $(pos)>
+    <%call syscfg.apply>
+    <%call httpd.relativeRedirect: tools.html?type=sms_inbox&code=utf8&line=$(line)>
+  <%endif>
+<%endif>
+
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+
+<script lang="javascript">
+
+</script>
+<div>
+	<div>
+	<table border="0" cellpadding="0" cellspacing="0" width="100%">
+	<tr>
+		<td colspan="3" class="title2" height="25">SMS In Box</td>
+	</tr>
+
+	<tr>
+		<td colspan="3" class="text">
+		<input type=radio name="line" value="1" onclick="toggle2('sms_store_tab', 8, 0)" checked>Line 1&nbsp;
+		<%if $(TELPORT -ge 2)>
+                <input type=radio name="line" value="2" onclick="toggle2('sms_store_tab', 8, 1)">Line 2&nbsp;
+                <%endif>
+		<%if $(TELPORT -ge 3)>
+                <input type=radio name="line" value="3" onclick="toggle2('sms_store_tab', 8, 2)">Line 3&nbsp;
+                <%endif>
+		<%if $(TELPORT -ge 4)>
+                <input type=radio name="line" value="4" onclick="toggle2('sms_store_tab', 8, 3)">Line 4&nbsp;
+                <%endif>
+		<%if $(TELPORT -ge 5)>
+                <input type=radio name="line" value="5" onclick="toggle2('sms_store_tab', 8, 4)">Line 5&nbsp;
+                <%endif>
+		<%if $(TELPORT -ge 6)>
+                <input type=radio name="line" value="6" onclick="toggle2('sms_store_tab', 8, 5)">Line 6&nbsp;
+                <%endif>
+		<%if $(TELPORT -ge 7)>
+                <input type=radio name="line" value="7" onclick="toggle2('sms_store_tab', 8, 6)">Line 7&nbsp;
+                <%endif>
+		<%if $(TELPORT -ge 8)>
+                <input type=radio name="line" value="8" onclick="toggle2('sms_store_tab', 8, 7)">Line 8&nbsp;
+                <%endif>
+		</td>
+	</tr>
+
+	</table>
+	</div>
+
+        <%if $(TELPORT -ge 1)>
+        <div id="sms_store_tab_0_div" class="visable">
+                <table border="1" name="l1_sms_store" id="l1_sms_store" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="center">Date</td>
+                                <td width="120" height="25" class="title1" align="center">Number</td>
+                                <td width="300" height="25" class="title1" align="center">Content</td>
+                                <td height="25" class="title1" align="center">Delete</td>
+                        </tr>
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line1" class="button" value="Delete Whole Line" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=1&pos=-1'"></td>
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 2)>
+        <div id="sms_store_tab_1_div" class="invisible">
+                <table border="1" name="l2_sms_store" id="l2_sms_store" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="center">Date</td>
+                                <td width="120" height="25" class="title1" align="center">Number</td>
+                                <td width="300" height="25" class="title1" align="center">Content</td>
+                                <td height="25" class="title1" align="center">Delete</td>
+                        </tr>
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line2" class="button" value="Delete Whole Line" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=2&pos=-1'"></td>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line2" class="button" value="Delete Whole GoIP" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 3)>
+        <div id="sms_store_tab_2_div" class="invisible">
+                <table border="1" name="l3_sms_store" id="l3_sms_store" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="center">Date</td>
+                                <td width="120" height="25" class="title1" align="center">Number</td>
+                                <td width="300" height="25" class="title1" align="center">Content</td>
+                                <td height="25" class="title1" align="center">Delete</td>
+                        </tr>
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line3" class="button" value="Delete Whole Line" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=3&pos=-1'"></td>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line3" class="button" value="Delete Whole GoIP" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 4)>
+        <div id="sms_store_tab_3_div" class="invisible">
+                <table border="1" name="l4_sms_store" id="l4_sms_store" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="center">Date</td>
+                                <td width="120" height="25" class="title1" align="center">Number</td>
+                                <td width="300" height="25" class="title1" align="center">Content</td>
+                                <td height="25" class="title1" align="center">Delete</td>
+                        </tr>
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line4" class="button" value="Delete Whole Line" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=4&pos=-1'"></td>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line4" class="button" value="Delete Whole GoIP" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 5)>
+        <div id="sms_store_tab_4_div" class="invisible">
+                <table border="1" name="l5_sms_store" id="l5_sms_store" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="center">Date</td>
+                                <td width="120" height="25" class="title1" align="center">Number</td>
+                                <td width="300" height="25" class="title1" align="center">Content</td>
+                                <td height="25" class="title1" align="center">Delete</td>
+                        </tr>
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line5" class="button" value="Delete Whole Line" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=5&pos=-1'"></td>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line5" class="button" value="Delete Whole GoIP" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 6)>
+        <div id="sms_store_tab_5_div" class="invisible">
+                <table border="1" name="l6_sms_store" id="l6_sms_store" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="center">Date</td>
+                                <td width="120" height="25" class="title1" align="center">Number</td>
+                                <td width="300" height="25" class="title1" align="center">Content</td>
+                                <td height="25" class="title1" align="center">Delete</td>
+                        </tr>
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line6" class="button" value="Delete Whole Line" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=6&pos=-1'"></td>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line6" class="button" value="Delete Whole GoIP" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 7)>
+        <div id="sms_store_tab_6_div" class="invisible">
+                <table border="1" name="l7_sms_store" id="l7_sms_store" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="center">Date</td>
+                                <td width="120" height="25" class="title1" align="center">Number</td>
+                                <td width="300" height="25" class="title1" align="center">Content</td>
+                                <td height="25" class="title1" align="center">Delete</td>
+                        </tr>
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line7" class="button" value="Delete Whole Line" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=7&pos=-1'"></td>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line7" class="button" value="Delete Whole GoIP" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 8)>
+        <div id="sms_store_tab_7_div" class="invisible">
+                <table border="1" name="l8_sms_store" id="l8_sms_store" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="center">Date</td>
+                                <td width="120" height="25" class="title1" align="center">Number</td>
+                                <td width="300" height="25" class="title1" align="center">Content</td>
+                                <td height="25" class="title1" align="center">Delete</td>
+                        </tr>
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line8" class="button" value="Delete Whole Line" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=8&pos=-1'"></td>
+                                <td width="50" height="25" class="title1" align="center"><input type="button" name="line8" class="button" value="Delete Whole GoIP" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+
+</div>
+<script language="javascript">
+
+function sms_row_insert(sms_store, sms, pos, line)
+{ 
+   for(var j=0;j<20;j++){
+	var row=sms_store.insertRow(sms_store.rows.length);
+	var col;
+	var sms_time, sms_num, sms_msg, posb, pose;
+	var sms_now = sms[pos];
+	
+	posb=sms_now.indexOf(",");
+	if(posb == -1 ) {
+                if(++pos > 19) pos = 19;
+		continue;
+	}
+	sms_time=sms_now.slice(0, posb++ );
+
+	posn=sms_now.indexOf(",", posb);
+	if(posn == -1 ) {
+                if(++pos > 19) pos = 19;
+		continue;
+	}
+	sms_num=sms_now.slice(posb, posn++ );
+
+	sms_msg=sms_now.slice(posn);	
+
+	col = row.insertCell(0);
+
+	col.innerHTML = sms_time;
+	col = row.insertCell(1);
+
+	col.innerHTML = sms_num;
+	col = row.insertCell(2);
+	col.innerHTML = sms_msg;
+
+	col = row.insertCell(3);
+	col.innerHTML = "<input type='button' name='delete_"+line+"_"+pos+"' class='button' value='Del' onclick='if(confirm(\"sure to delete?\")) window.location.href=\"?action=del&type=sms_inbox&line="+line+"&pos="+pos+"\"'>";
+
+        if(++pos > 19) pos = 19;
+   }
+}
+var sms;
+pos=0;
+sms= ["$(L1_SMS1)","$(L1_SMS2)","$(L1_SMS3)","$(L1_SMS4)","$(L1_SMS5)","$(L1_SMS6)","$(L1_SMS7)","$(L1_SMS8)","$(L1_SMS9)","$(L1_SMS10)","$(L1_SMS11)","$(L1_SMS12)","$(L1_SMS13)","$(L1_SMS14)","$(L1_SMS15)","$(L1_SMS16)","$(L1_SMS17)","$(L1_SMS18)","$(L1_SMS19)","$(L1_SMS20)"];
+sms_row_insert(l1_sms_store, sms, pos, 1);
+
+<%if $(type='sms_inbox')>
+var line_obj = document.getElementsByName("line"); 
+<%if $(line!='')>
+line_obj[$(line)-1].checked=true;
+toggle2('sms_store_tab', $(TELPORT), $(line)-1);
+<%else>
+line_obj[0].checked=true;
+toggle2('sms_store_tab', $(TELPORT), 0);
+<%endif>
+<%endif>
+
+</script>

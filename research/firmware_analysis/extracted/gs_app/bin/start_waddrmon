@@ -1,0 +1,19 @@
+#!/bin/sh
+	
+if [ "${SIP_CONFIG_MODE}" = "SINGLE_MODE" ]
+then
+	setsyscfg MON_DOMAIN1=${SIP_PROXY}
+	[ -n "${SMB_SVR}" ] && setsyscfg MON_DOMAIN2=${SMB_SVR}
+else
+	setsyscfg MON_DOMAIN1=${SIP_CONTACT0_PROXY}
+	setsyscfg MON_DOMAIN2=${SIP_CONTACT1_PROXY}
+	setsyscfg MON_DOMAIN3=${SIP_CONTACT2_PROXY}
+	setsyscfg MON_DOMAIN4=${SIP_CONTACT3_PROXY}
+	setsyscfg MON_DOMAIN5=${SIP_CONTACT4_PROXY}
+	setsyscfg MON_DOMAIN6=${SIP_CONTACT5_PROXY}
+	setsyscfg MON_DOMAIN7=${SIP_CONTACT6_PROXY}
+	setsyscfg MON_DOMAIN8=${SIP_CONTACT7_PROXY}
+	[ -n "${SMB_SVR}" ] && setsyscfg MON_DOMAIN9=${SMB_SVR}
+fi
+
+exec /usr/sbin/mon_waddr

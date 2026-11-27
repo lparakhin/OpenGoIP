@@ -1,0 +1,1 @@
+mg functions=526 decompiled=526 language=ARM:LE:32:v8

@@ -1,0 +1,27 @@
+#!/bin/sh
+
+setsyscfg WD_TIMER=100
+syscfgctl apply
+HTTP_PORT=`getsyscfg HTTP_PORT`
+
+[ -d "/usr/share/httpd/${VENID}" ] || VENID=default
+
+if [ -f "/usr/share/httpd/${VENID}/${LANG}/status.html" ]
+then
+	index="${VENID}/${LANG}/status.html"
+elif [ -f "/usr/share/httpd/${VENID}/status.html" ]
+then
+	index="${VENID}/status.html"
+else
+	index="default/${LANG}/status.html"
+fi
+
+if [ -z ${HTTP_PORT} ]
+then
+	HTTP_PORT="80"
+else
+	HTTP_PORT="${HTTP_PORT}"
+fi
+
+exec /usr/sbin/httpd -r /usr/share/httpd -i $index -p $HTTP_PORT
+

@@ -1,0 +1,48 @@
+#!/bin/sh
+
+if [ "${LIC_CLI_ENABLE}" = "0" ]
+then
+        setsyscfg VOIP_LIC=1
+        syscfgctl apply
+fi
+
+if [ "${PPTP_ENABLE}" = "1" ]
+then 
+        svcctl start pptp
+        waitsyscfg LAN_PORT_STATE=up
+        syscfgctl apply
+fi      
+
+if [ -n "${STUN_SERVER}" ]
+then 
+        echo detecting nat...
+        eval `stunc ${SUTN_SERVER}`
+
+        echo NAT_TYPE=$type
+        setsyscfg NAT_TYPE=$type
+        echo NAT_IPADDR=$ip
+        setsyscfg NAT_IPADDR=$ip
+fi
+[ -z "${NAT_TYPE}" ] && setsyscfg NAT_TYPE=0
+
+echo starting autocfg...
+/etc/init.d/autocfg.start
+
+svcctl start ddnscli
+
+echo starting ntp...
+svcctl start ntp
+sleep 2
+svcctl start lic_cli
+svcctl start scheduler
+svcctl start sche_relay
+sleep 1
+svcctl start smb
+svcctl start radm
+svcctl start radm2
+svcctl start auto_save
+
+echo starting dhcpd...
+svcctl start udhcpd
+
+httpd_mon &

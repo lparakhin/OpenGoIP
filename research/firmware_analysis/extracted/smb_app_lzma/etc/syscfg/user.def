@@ -1,0 +1,56 @@
+LANG string 
+USER_PASSWORD string
+ADMIN_PASSWORD string
+SUPER_PASSWORD string
+SUPER_USER string
+NTP_SERVER string
+WD_TIMER -n integer
+CMD_SVR string
+ETH0_DF_ADDR string
+ETH1_DF_ADDR string
+TZ string
+
+RADMIN_ENABLE bool
+RADMIN_SERVER string
+RADMIN_PORT string
+RADMIN_ID string
+RADMIN_KEY string
+RADM_WLIST -n string
+
+C_RADMIN_SERVER string
+C_RADMIN_PORT string
+C_RADMIN_ID string
+C_RADMIN_KEY string
+C_RADMIN_ENABLE bool
+
+PPTP_ENABLE bool
+PPTP_SERVER_ADDR string
+PPTP_SERVER_ID string
+PPTP_SERVER_PW string
+VPN_ENABLE string
+VPN_STATUS -n string
+VPN_DNS string
+
+DDNS_ENABLE bool
+DDNS_ADDR string
+DDNS_PORT integer
+DDNS_BACKUP_ADDR string
+DDNS_BACKUP_PORT integer
+DDNS_UPDATE_INTERVAL integer
+
+AUTOCFG_URL_PATTERN string
+AUTOCFG_COMMON_FILE string
+AUTOCFG_FILE_PATTERN string
+AUTOCFG_DEFAULT_FILE string
+AUTOCFG_CRYPT string
+AUTOCFG_KEY string
+
+CUSTOM_PASSWORD string
+CUSTOM_USER string
+HTTPD_WORK -n bool
+
+AUTO_REBOOT bool
+REBOOT_TIME string
+UPGRD_TIME string
+NTP -n bool
+TEST_CNSIM -n bool

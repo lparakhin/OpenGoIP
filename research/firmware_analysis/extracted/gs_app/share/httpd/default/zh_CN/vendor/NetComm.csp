@@ -1,0 +1,3 @@
+<%local page_logo:=/images/netcomm.jpg>
+<%local page_title:=$("Netcomm ATA")>
+<%local page_banner:=$("Netcomm ATA")>

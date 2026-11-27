@@ -1,0 +1,2 @@
+#!/bin/sh
+exec update ${UPGRD_SITE}

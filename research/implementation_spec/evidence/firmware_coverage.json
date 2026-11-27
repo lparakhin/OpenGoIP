@@ -1,0 +1,143 @@
+[
+  {
+    "program": "g1_ata",
+    "function_candidates": 771,
+    "c_exports": 771,
+    "unresolved": []
+  },
+  {
+    "program": "g1_httpd",
+    "function_candidates": 198,
+    "c_exports": 198,
+    "unresolved": []
+  },
+  {
+    "program": "g1_mg",
+    "function_candidates": 449,
+    "c_exports": 449,
+    "unresolved": []
+  },
+  {
+    "program": "g1_radmcli",
+    "function_candidates": 159,
+    "c_exports": 159,
+    "unresolved": []
+  },
+  {
+    "program": "g1_smb_module",
+    "function_candidates": 219,
+    "c_exports": 219,
+    "unresolved": []
+  },
+  {
+    "program": "g1_smpp_smsc",
+    "function_candidates": 151,
+    "c_exports": 151,
+    "unresolved": []
+  },
+  {
+    "program": "gst_ata",
+    "function_candidates": 949,
+    "c_exports": 949,
+    "unresolved": [],
+    "initial_failures": [
+      "0001dbec\tFUN_0001dbec\t17924\tException while decompiling 0001dbec: process: timeout "
+    ],
+    "recovered": "0001dbec true"
+  },
+  {
+    "program": "gst_httpd",
+    "function_candidates": 190,
+    "c_exports": 190,
+    "unresolved": []
+  },
+  {
+    "program": "gst_mg",
+    "function_candidates": 526,
+    "c_exports": 526,
+    "unresolved": []
+  },
+  {
+    "program": "gst_radmcli",
+    "function_candidates": 142,
+    "c_exports": 142,
+    "unresolved": []
+  },
+  {
+    "program": "gst_smb_module",
+    "function_candidates": 203,
+    "c_exports": 203,
+    "unresolved": []
+  },
+  {
+    "program": "gst_smpp_client",
+    "function_candidates": 139,
+    "c_exports": 139,
+    "unresolved": []
+  },
+  {
+    "program": "gst_smpp_smsc",
+    "function_candidates": 137,
+    "c_exports": 137,
+    "unresolved": []
+  },
+  {
+    "program": "smb_httpd",
+    "function_candidates": 198,
+    "c_exports": 198,
+    "unresolved": []
+  },
+  {
+    "program": "smb_radmcli",
+    "function_candidates": 159,
+    "c_exports": 159,
+    "unresolved": []
+  },
+  {
+    "program": "smb_scheduler",
+    "function_candidates": 304,
+    "c_exports": 304,
+    "unresolved": []
+  },
+  {
+    "program": "smb_sim",
+    "function_candidates": 243,
+    "c_exports": 243,
+    "unresolved": []
+  },
+  {
+    "program": "gs_ata",
+    "function_candidates": 726,
+    "c_exports": 726,
+    "unresolved": [],
+    "object_type": "ARM ET_REL inside XOBJ; addresses are Ghidra allocations"
+  },
+  {
+    "program": "gs_httpd",
+    "function_candidates": 187,
+    "c_exports": 187,
+    "unresolved": [],
+    "object_type": "ARM ET_REL inside XOBJ; addresses are Ghidra allocations"
+  },
+  {
+    "program": "gs_radmcli",
+    "function_candidates": 170,
+    "c_exports": 170,
+    "unresolved": [],
+    "object_type": "ARM ET_REL inside XOBJ; addresses are Ghidra allocations"
+  },
+  {
+    "program": "gs_smb_module",
+    "function_candidates": 253,
+    "c_exports": 253,
+    "unresolved": [],
+    "object_type": "ARM ET_REL inside XOBJ; addresses are Ghidra allocations"
+  },
+  {
+    "program": "gs_smpp_smsc",
+    "function_candidates": 34,
+    "c_exports": 34,
+    "unresolved": [],
+    "object_type": "ARM ET_REL inside XOBJ; addresses are Ghidra allocations"
+  }
+]

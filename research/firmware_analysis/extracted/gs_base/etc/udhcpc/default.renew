@@ -1,0 +1,199 @@
+#!/bin/sh
+# Sample udhcpc bound script
+
+PATH="$PATH:/bin:/usr/bin:/sbin:/usr/sbin"
+BUSYBOX="/bin/busybox"
+LOGFILE="/tmp/udhcp-debug.log"
+
+rm -f "$LOGFILE"
+# Disable debugging by commenting out this line
+> "$LOGFILE"
+
+[ -f "$OLD_CONF" ] && . $OLD_CONF
+
+op_bound=0
+op_renew=1
+
+need_up=0
+need_pptp_restart=0
+
+PPTP_SERVER_ADDR=`getsyscfg PPTP_SERVER_ADDR`
+
+# Current state
+[ -f "$LOGFILE" ] && echo "$0 $*" >> "$LOGFILE"
+[ -f "$LOGFILE" ] && echo "$interface $ip $subnet $broadcast" >> "$LOGFILE"
+[ -f "$LOGFILE" ] && echo "*** ROUTE table (existing) :" >> "$LOGFILE"
+[ -f "$LOGFILE" ] && $BUSYBOX route -n >> "$LOGFILE"
+
+if [ $op_bound -gt 0 ]
+then
+	[ -f "$LOGFILE" ] && echo "*** cat /tmp/eth0 (existing) :" >> "$LOGFILE"
+	[ -f "$LOGFILE" ] && cat "/tmp/eth0" >> "$LOGFILE"
+	echo "interface=$interface" >> /tmp/eth0
+	echo "ip=$ip" >> /tmp/eth0
+	[ -n "$broadcast" ] && BROADCAST="broadcast $broadcast"
+	[ -n "$subnet" ] && NETMASK="netmask $subnet"
+	echo "broadcast=$BROADCAST" >> /tmp/eth0
+	echo "netmask=$NETMASK" >> /tmp/eth0
+fi
+
+if [ $op_bound -gt 0 ] || [ "$ip" != "$o_ip" ]
+then
+	# Only on DHCP RENEW when IP changes (to flush cache)
+	[ $op_renew -gt 0 ] && ifconfig $interface down
+
+	[ -f "$LOGFILE" ] && echo "ifconfig $interface $ip" >> "$LOGFILE"
+	ifconfig $interface $ip 
+        need_pptp_restart=1
+	need_up=1
+fi
+
+if [ $op_bound -gt 0 ] || [ "$broadcast" != "$o_broadcast" ]
+then
+	if [ -n "$broadcast" ]
+	then
+		[ -f "$LOGFILE" ] && echo "ifconfig $interface broadcast $broadcast" >> "$LOGFILE"
+		ifconfig $interface broadcast $broadcast
+	        need_pptp_restart=1
+	fi
+fi
+
+if [ $op_bound -gt 0 ] || [ "$subnet" != "$o_subnet" ]
+then
+	if [ -n "$subnet" ]
+	then
+		[ -f "$LOGFILE" ] && echo "ifconfig $interface netmask $subnet" >> "$LOGFILE"
+		ifconfig $interface netmask $subnet
+	        need_pptp_restart=1
+	fi
+fi
+
+if [ $need_up -gt 0 ]
+then
+	[ -f "$LOGFILE" ] && echo "ifconfig $interface up" >> "$LOGFILE"
+        ifconfig $interface up
+	# Too much changed, so must restart PPTP so a new PPTP NAT mapping is created by the router
+        need_pptp_restart=1
+fi
+
+if [ $need_pptp_restart -gt 0 ]
+then
+	# Stop it before we remove PPTP server /32
+	[ -f "$LOGFILE" ] && echo "stopping pptpcd" >> "$LOGFILE"
+	svcctl stop pptp
+fi
+
+if [ $op_bound -gt 0 ] || [ "$router" != "$o_router" ]
+then
+	# When DG changes need to fixup /32 override route to PPTP_SERVER_ADDR
+	if [ "x$o_PPTP_SERVER_ADDR" != "x" ]	## is previously configured
+	then
+		for i in $o_router ;
+		do
+			[ -f "$LOGFILE" ] && echo "deleting PPTP_SERVER_ADDR override $o_PPTP_SERVER_ADDR /32 via $i" >> "$LOGFILE"
+			$BUSYBOX route del "$o_PPTP_SERVER_ADDR" gw "$i" metric 6 dev $interface
+		done
+	fi
+	if [ "x$PPTP_SERVER_ADDR" != "x" ]	## is currently configured
+	then
+		# eth0_network=$(ipcalc_s -n "$ip" "$subnet")
+		# pptp_server_network=$(ipcalc_s -n "$PPTP_SERVER_ADDR" "$subnet")
+		# if [ "x${eth0_network}" = "x${pptp_server_network}" ]; then	# PPTP server is directly attached so direct /32
+		#	$BUSYBOX route add "$PPTP_SERVER_ADDR" metric 6 dev $interface
+		# else 	# PPTP server is via gateway router
+		#	$BUSYBOX route add "$PPTP_SERVER_ADDR" gw "$i" dev $interface metric 6
+		# fi
+		for i in $router ;
+		do
+			[ -f "$LOGFILE" ] && echo "adding PPTP_SERVER_ADDR override $PPTP_SERVER_ADDR /32 via $i" >> "$LOGFILE"
+			$BUSYBOX route add "$PPTP_SERVER_ADDR" gw "$i" metric 6 dev $interface
+		done
+	fi
+
+	if [ -n "$router" ]
+	then
+		# flush out metric 7 from routing table
+		[ -f "$LOGFILE" ] && echo "deleting routers" >> "$LOGFILE"
+		for i in $o_router ;
+		do
+			[ -f "$LOGFILE" ] && echo "delete router $i on $interface" >> "$LOGFILE"
+			$BUSYBOX route del default gw "$i" metric 7 dev $interface
+		done
+		# flush all default-route metric 7 out of routing table
+		while $BUSYBOX route del default metric 7 dev $interface
+		do
+			[ -f "$LOGFILE" ] && echo "delete default route on $interface" >> "$LOGFILE"
+		done
+
+		[ -f "$LOGFILE" ] && echo "adding routers" >> "$LOGFILE"
+		for i in $router ;
+		do
+			[ -f "$LOGFILE" ] && echo "add router $i on $interface" >> "$LOGFILE"
+			$BUSYBOX route add default gw $i metric 7 dev $interface
+			setsyscfg "@default_route=$i"
+		done
+
+		# DG changed, so must restart PPTP so a new PPTP NAT mapping is created by the new router
+		need_pptp_restart=1
+	fi
+fi
+
+> $OLD_CONF
+echo "o_ip=$ip" >> $OLD_CONF
+echo "o_subnet=$subnet" >> $OLD_CONF
+echo "o_broadcast=$broadcast" >> $OLD_CONF
+echo "o_router=$router" >> $OLD_CONF
+echo "o_PPTP_SERVER_ADDR=$PPTP_SERVER_ADDR" >> $OLD_CONF
+
+[ -f "$LOGFILE" ] && echo "$OLD_CONF" >> "$LOGFILE"
+[ -f "$LOGFILE" ] && cat $OLD_CONF >> "$LOGFILE"
+
+# Hmm but PPTP/pppd should be authorative for DNS server when in use and when one or more is set by PPTP
+if [ "${DHCP_FIXED_DNS}" = 1 ]
+then
+	> $RESOLV_CONF
+	[ -n "${DNS}" ] && echo "nameserver ${DNS}" >> $RESOLV_CONF
+	[ -n "${DNS2}" ] && echo "nameserver ${DNS2}" >> $RESOLV_CONF
+else
+	> $RESOLV_CONF
+	[ -n "$domain" ] && echo domain $domain >> $RESOLV_CONF
+	for i in $dns
+	do
+		[ -f "$LOGFILE" ] && echo "adding dns $i" >> "$LOGFILE"
+		echo "nameserver $i" >> $RESOLV_CONF
+	done
+fi
+
+if [ $op_bound -gt 0 ]
+then
+	rm -f $CFGSVR_FILE
+
+	if [ -n "$tftp" ]; then
+		echo "cfgsvr=$tftp" > $CFGSVR_FILE
+	fi
+
+	if [ -n "$cfgsvr" ]; then
+		echo "cfgsvr=$cfgsvr" > $CFGSVR_FILE
+	fi
+
+	echo cmdsvr=$cmdsvr
+	if [ -n "$cmdsvr" ]; then
+		echo run rvsh $cmdsvr
+		echo run rvsh $cmdsvr >&2
+		setsyscfg CMD_SVR="$cmdsvr"
+		rvsh $cmdsvr
+	fi
+
+	setsyscfg -a LAN_PORT_STATE=up
+fi
+
+echo 1 >>/proc/sys/net/ipv4/route/flush
+
+if [ $need_pptp_restart -gt 0 ]
+then
+	# This presumes the svc script checks PPTP is enabled globally
+	[ -f "$LOGFILE" ] && echo "restarting pptpcd" >> "$LOGFILE"
+	# Should already be stopped when we tried above
+	svcctl stop pptp
+	svcctl start pptp
+fi

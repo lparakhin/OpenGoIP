@@ -1,0 +1,137 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L1_VOIP_TRUST_NUM_1:=$(l1_voip_trust_num1)>
+  <%set L1_VOIP_TRUST_NUM_2:=$(l1_voip_trust_num2)>
+  <%set L1_VOIP_TRUST_NUM_3:=$(l1_voip_trust_num3)>
+  <%set L1_VOIP_TRUST_NUM_4:=$(l1_voip_trust_num4)>
+  <%set L1_VOIP_TRUST_NUM_5:=$(l1_voip_trust_num5)>
+  <%set L1_VOIP_TRUST_NUM_6:=$(l1_voip_trust_num6)>
+  <%set L1_VOIP_TRUST_NUM_7:=$(l1_voip_trust_num7)>
+  <%set L1_VOIP_TRUST_NUM_8:=$(l1_voip_trust_num8)>
+  <%set L1_VOIP_TRUST_NUM_9:=$(l1_voip_trust_num9)>
+  <%set L1_VOIP_TRUST_NUM_10:=$(l1_voip_trust_num10)>
+  <%set L1_VOIP_TRUST_NUM_11:=$(l1_voip_trust_num11)>
+  <%set L1_VOIP_TRUST_NUM_12:=$(l1_voip_trust_num12)>
+  <%set L1_VOIP_TRUST_NUM_13:=$(l1_voip_trust_num13)>
+  <%set L1_VOIP_TRUST_NUM_14:=$(l1_voip_trust_num14)>
+  <%set L1_VOIP_TRUST_NUM_15:=$(l1_voip_trust_num15)>
+  <%call system.exec: /usr/bin/echocmd, CFGVOIPTL1>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+         <td colspan="2">
+
+         <div id="l1_voip_trust_list" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 1</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num1" id="l1_voip_trust_num1" value="$(L1_VOIP_TRUST_NUM_1)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 2</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num2" id="l1_voip_trust_num2" value="$(L1_VOIP_TRUST_NUM_2)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 3</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num3" id="l1_voip_trust_num3" value="$(L1_VOIP_TRUST_NUM_3)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 4</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num4" id="l1_voip_trust_num4" value="$(L1_VOIP_TRUST_NUM_4)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 5</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num5" id="l1_voip_trust_num5" value="$(L1_VOIP_TRUST_NUM_5)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 6</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num6" id="l1_voip_trust_num6" value="$(L1_VOIP_TRUST_NUM_6)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 7</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num7" id="l1_voip_trust_num7" value="$(L1_VOIP_TRUST_NUM_7)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 8</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num8" id="l1_voip_trust_num8" value="$(L1_VOIP_TRUST_NUM_8)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 9</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num9" id="l1_voip_trust_num9" value="$(L1_VOIP_TRUST_NUM_9)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 10</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num10" id="l1_voip_trust_num10" value="$(L1_VOIP_TRUST_NUM_10)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 11</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num11" id="l1_voip_trust_num11" value="$(L1_VOIP_TRUST_NUM_11)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 12</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num12" id="l1_voip_trust_num12" value="$(L1_VOIP_TRUST_NUM_12)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 13</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num13" id="l1_voip_trust_num13" value="$(L1_VOIP_TRUST_NUM_13)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 14</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num14" id="l1_voip_trust_num14" value="$(L1_VOIP_TRUST_NUM_14)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">&nbsp;&nbsp;Number 15</td>
+             <td width="160" class="text">
+              <input type="text" name="l1_voip_trust_num15" id="l1_voip_trust_num15" value="$(L1_VOIP_TRUST_NUM_15)" class="edit">
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

@@ -1,0 +1,139 @@
+<%output disable>
+<%if $(u='admin') && $(p=ADMIN_PASSWORD)>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0" encoding="utf-8"?>
+<send-sms-status>
+
+        <id1>$(LINE1_SEND_SMS_KEY)</id1>
+        <status1>$(LINE1_SEND_SMS_STATUS)</status1>
+        <error1>$(LINE1_SEND_SMS_ERROR)</error1>
+
+        <id2>$(LINE2_SEND_SMS_KEY)</id2>
+        <status2>$(LINE2_SEND_SMS_STATUS)</status2>
+        <error2>$(LINE2_SEND_SMS_ERROR)</error2>
+
+        <id3>$(LINE3_SEND_SMS_KEY)</id3>
+        <status3>$(LINE3_SEND_SMS_STATUS)</status3>
+        <error3>$(LINE3_SEND_SMS_ERROR)</error3>
+
+        <id4>$(LINE4_SEND_SMS_KEY)</id4>
+        <status4>$(LINE4_SEND_SMS_STATUS)</status4>
+        <error4>$(LINE4_SEND_SMS_ERROR)</error4>
+
+        <id5>$(LINE5_SEND_SMS_KEY)</id5>
+        <status5>$(LINE5_SEND_SMS_STATUS)</status5>
+        <error5>$(LINE5_SEND_SMS_ERROR)</error5>
+
+        <id6>$(LINE6_SEND_SMS_KEY)</id6>
+        <status6>$(LINE6_SEND_SMS_STATUS)</status6>
+        <error6>$(LINE6_SEND_SMS_ERROR)</error6>
+
+        <id7>$(LINE7_SEND_SMS_KEY)</id7>
+        <status7>$(LINE7_SEND_SMS_STATUS)</status7>
+        <error7>$(LINE7_SEND_SMS_ERROR)</error7>
+
+        <id8>$(LINE8_SEND_SMS_KEY)</id8>
+        <status8>$(LINE8_SEND_SMS_STATUS)</status8>
+        <error8>$(LINE8_SEND_SMS_ERROR)</error8>
+
+<%if $(TELPORT -ge 9)>
+        <id9>$(LINE9_SEND_SMS_KEY)</id9>
+        <status9>$(LINE9_SEND_SMS_STATUS)</status9>
+        <error9>$(LINE9_SEND_SMS_ERROR)</error9>
+
+        <id10>$(LINE10_SEND_SMS_KEY)</id10>
+        <status10>$(LINE10_SEND_SMS_STATUS)</status10>
+        <error10>$(LINE10_SEND_SMS_ERROR)</error10>
+
+        <id11>$(LINE11_SEND_SMS_KEY)</id11>
+        <status11>$(LINE11_SEND_SMS_STATUS)</status11>
+        <error11>$(LINE11_SEND_SMS_ERROR)</error11>
+
+        <id12>$(LINE12_SEND_SMS_KEY)</id12>
+        <status12>$(LINE12_SEND_SMS_STATUS)</status12>
+        <error12>$(LINE12_SEND_SMS_ERROR)</error12>
+
+        <id13>$(LINE13_SEND_SMS_KEY)</id13>
+        <status13>$(LINE13_SEND_SMS_STATUS)</status13>
+        <error13>$(LINE13_SEND_SMS_ERROR)</error13>
+
+        <id14>$(LINE14_SEND_SMS_KEY)</id14>
+        <status14>$(LINE14_SEND_SMS_STATUS)</status14>
+        <error14>$(LINE14_SEND_SMS_ERROR)</error14>
+
+        <id15>$(LINE15_SEND_SMS_KEY)</id15>
+        <status15>$(LINE15_SEND_SMS_STATUS)</status15>
+        <error15>$(LINE15_SEND_SMS_ERROR)</error15>
+
+        <id16>$(LINE16_SEND_SMS_KEY)</id16>
+        <status16>$(LINE16_SEND_SMS_STATUS)</status16>
+        <error16>$(LINE16_SEND_SMS_ERROR)</error16>
+
+<%if $(TELPORT -ge 17)>
+        <id17>$(LINE17_SEND_SMS_KEY)</id17>
+        <status17>$(LINE17_SEND_SMS_STATUS)</status17>
+        <error17>$(LINE17_SEND_SMS_ERROR)</error17>
+
+        <id18>$(LINE18_SEND_SMS_KEY)</id18>
+        <status18>$(LINE18_SEND_SMS_STATUS)</status18>
+        <error18>$(LINE18_SEND_SMS_ERROR)</error18>
+
+        <id19>$(LINE19_SEND_SMS_KEY)</id19>
+        <status19>$(LINE19_SEND_SMS_STATUS)</status19>
+        <error19>$(LINE19_SEND_SMS_ERROR)</error19>
+
+        <id20>$(LINE20_SEND_SMS_KEY)</id20>
+        <status20>$(LINE20_SEND_SMS_STATUS)</status20>
+        <error20>$(LINE20_SEND_SMS_ERROR)</error20>
+
+        <id21>$(LINE21_SEND_SMS_KEY)</id21>
+        <status21>$(LINE21_SEND_SMS_STATUS)</status21>
+        <error21>$(LINE21_SEND_SMS_ERROR)</error21>
+
+        <id22>$(LINE22_SEND_SMS_KEY)</id22>
+        <status22>$(LINE22_SEND_SMS_STATUS)</status22>
+        <error22>$(LINE22_SEND_SMS_ERROR)</error22>
+
+        <id23>$(LINE23_SEND_SMS_KEY)</id23>
+        <status23>$(LINE23_SEND_SMS_STATUS)</status23>
+        <error23>$(LINE23_SEND_SMS_ERROR)</error23>
+
+        <id24>$(LINE24_SEND_SMS_KEY)</id24>
+        <status24>$(LINE24_SEND_SMS_STATUS)</status24>
+        <error24>$(LINE24_SEND_SMS_ERROR)</error24>
+
+        <id25>$(LINE25_SEND_SMS_KEY)</id25>
+        <status25>$(LINE25_SEND_SMS_STATUS)</status25>
+        <error25>$(LINE25_SEND_SMS_ERROR)</error25>
+
+        <id26>$(LINE26_SEND_SMS_KEY)</id26>
+        <status26>$(LINE26_SEND_SMS_STATUS)</status26>
+        <error26>$(LINE26_SEND_SMS_ERROR)</error26>
+
+        <id27>$(LINE27_SEND_SMS_KEY)</id27>
+        <status27>$(LINE27_SEND_SMS_STATUS)</status27>
+        <error27>$(LINE27_SEND_SMS_ERROR)</error27>
+
+        <id28>$(LINE28_SEND_SMS_KEY)</id28>
+        <status28>$(LINE28_SEND_SMS_STATUS)</status28>
+        <error28>$(LINE28_SEND_SMS_ERROR)</error28>
+
+        <id29>$(LINE29_SEND_SMS_KEY)</id29>
+        <status29>$(LINE29_SEND_SMS_STATUS)</status29>
+        <error29>$(LINE29_SEND_SMS_ERROR)</error29>
+
+        <id30>$(LINE30_SEND_SMS_KEY)</id30>
+        <status30>$(LINE30_SEND_SMS_STATUS)</status30>
+        <error30>$(LINE30_SEND_SMS_ERROR)</error30>
+
+        <id31>$(LINE31_SEND_SMS_KEY)</id31>
+        <status31>$(LINE31_SEND_SMS_STATUS)</status31>
+        <error31>$(LINE31_SEND_SMS_ERROR)</error31>
+
+        <id32>$(LINE32_SEND_SMS_KEY)</id32>
+        <status32>$(LINE32_SEND_SMS_STATUS)</status32>
+        <error32>$(LINE32_SEND_SMS_ERROR)</error32>
+<%endif>
+<%endif>
+</send-sms-status>
+<%endif>

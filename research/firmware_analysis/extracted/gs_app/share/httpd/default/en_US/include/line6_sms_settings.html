@@ -1,0 +1,173 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L6_SMS_SENDER:=$(line6_sms_sender='on'?'1':'0')>
+  <%if $(L6_SMS_SENDER=1)>
+  <%set L6_SMS_SERVER:=$(line6_sms_server)>
+  <%set L6_SMS_PORT:=$(line6_sms_port)>
+  <%set L6_SMS_CLI_ID:=$(line6_sms_cli_id)>
+  <%set L6_SMS_CLI_PASSWD:=$(line6_sms_cli_passwd)>
+  <%endif>
+  <%set LINE6_SMS_NUM_MAP:=$(line6_sms_num_map)>
+  <%if $(line6_sms_limit!=LINE6_SMS_LIMIT)>
+   <%set LINE6_SMS_LIMIT:=$(line6_sms_limit)>
+   <%call system.exec: /usr/bin/echocmd, SMS_LIMIT_SET6>
+  <%endif>
+  <%set LINE6_SMS_INTERVAL:=$(line6_sms_interval)>
+  <%set LINE6_SMS_VALIDITY_TIME:=$(line6_sms_validity_time)>
+  <%set LINE6_SIM_SMSC:=$(line6_sim_smsc='on'?'1':'0')>
+  <%set LINE6_SMS_MAIL:=$(line6_sms_mail='on'?'1':'0')>
+  <%if $(LINE6_SMS_MAIL=1)>
+  <%set LINE6_MAIL_TO:=$(line6_mail_to)>
+  <%set LINE6_MAIL_SVR:=$(line6_mail_svr)>
+  <%set LINE6_MAIL_ID:=$(line6_mail_id)>
+  <%set LINE6_MAIL_PASSWD:=$(line6_mail_passwd)>
+  <%endif>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line6_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>SMS Server</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line6_sms_sender" value="on" id="line6_sms_sender_enable" onclick="toggle('line6_sms_sender_div', 1)" $(L6_SMS_SENDER='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line6_sms_sender" value="off" id="line6_sms_sender_disable" disabledbyelement="" onclick="toggle('line6_sms_sender_div', 0)" $(L6_SMS_SENDER!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line6_sms_sender_div" class="$(L6_SMS_SENDER='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;SMS Server IP</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line6_sms_server" id="line6_sms_server" value="$(L6_SMS_SERVER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;SMS Server Port</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line6_sms_port" id="line6_sms_port" value="$(L6_SMS_PORT)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;SMS Client ID</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line6_sms_cli_id" id="line6_sms_cli_id" value="$(L6_SMS_CLI_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line6_sms_cli_passwd" id="line6_sms_cli_passwd" value="$(L6_SMS_CLI_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>SMS Number Plan</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line6_sms_num_map" id="line6_sms_num_map" value="$(LINE6_SMS_NUM_MAP)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>SMS Count Limit</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line6_sms_limit" id="line6_sms_limit" value="$(LINE6_SMS_LIMIT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>Send Interval (s)</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line6_sms_interval" id="line6_sms_interval" value="$(LINE6_SMS_INTERVAL)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>Validity Period</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line6_sms_validity_time" id="line6_sms_validity_time" value="$(LINE6_SMS_VALIDITY_TIME)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>Send SMSC Number</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line6_sim_smsc" value="on" id="line6_sim_smsc_enable" $(LINE6_SIM_SMSC='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line6_sim_smsc" value="off" id="line6_sim_smsc_disable" disabledbyelement="" $(LINE6_SIM_SMSC!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>SMS to Email</span></td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line6_sms_mail" value="on" id="line6_sms_mail_enable" onclick="toggle('line6_sms_mail_div', 1)" $(LINE6_SMS_MAIL='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line6_sms_mail" value="off" id="line6_sms_mail_disable" disabledbyelement="" onclick="toggle('line6_sms_mail_div', 0)" $(LINE6_SMS_MAIL!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line6_sms_mail_div" class="$(LINE6_SMS_MAIL='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                           <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Outgoing Email Server(SMTP)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line6_mail_svr" id="line6_mail_svr" value="$(LINE6_MAIL_SVR)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;User Name</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line6_mail_id" id="line6_mail_id" value="$(LINE6_MAIL_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line6_mail_passwd" id="line6_mail_passwd" value="$(LINE6_MAIL_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Forwarding Email Address</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line6_mail_to" id="line6_mail_to" value="$(LINE6_MAIL_TO)" class="edit">
+                             </td>
+                            </tr>
+ 
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

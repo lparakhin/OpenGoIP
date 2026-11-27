@@ -1,0 +1,748 @@
+<%if $(httpd.requestMethod='POST')>
+  <%if $(TELPORT -ge 1)>
+  <%set SIP_LINE1_PREFIX:=$(sip_line1_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 2)>
+  <%set SIP_LINE2_PREFIX:=$(sip_line2_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 3)>
+  <%set SIP_LINE3_PREFIX:=$(sip_line3_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 4)>
+  <%set SIP_LINE4_PREFIX:=$(sip_line4_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 5)>
+  <%set SIP_LINE5_PREFIX:=$(sip_line5_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 6)>
+  <%set SIP_LINE6_PREFIX:=$(sip_line6_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 7)>
+  <%set SIP_LINE7_PREFIX:=$(sip_line7_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 8)>
+  <%set SIP_LINE8_PREFIX:=$(sip_line8_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 9)>
+  <%set SIP_LINE9_PREFIX:=$(sip_line9_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 10)>
+  <%set SIP_LINE10_PREFIX:=$(sip_line10_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 11)>
+  <%set SIP_LINE11_PREFIX:=$(sip_line11_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 12)>
+  <%set SIP_LINE12_PREFIX:=$(sip_line12_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 13)>
+  <%set SIP_LINE13_PREFIX:=$(sip_line13_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 14)>
+  <%set SIP_LINE14_PREFIX:=$(sip_line14_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 15)>
+  <%set SIP_LINE15_PREFIX:=$(sip_line15_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 16)>
+  <%set SIP_LINE16_PREFIX:=$(sip_line16_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 17)>
+  <%set SIP_LINE17_PREFIX:=$(sip_line17_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 18)>
+  <%set SIP_LINE18_PREFIX:=$(sip_line18_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 19)>
+  <%set SIP_LINE19_PREFIX:=$(sip_line19_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 20)>
+  <%set SIP_LINE20_PREFIX:=$(sip_line20_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 21)>
+  <%set SIP_LINE21_PREFIX:=$(sip_line21_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 22)>
+  <%set SIP_LINE22_PREFIX:=$(sip_line22_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 23)>
+  <%set SIP_LINE23_PREFIX:=$(sip_line23_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 24)>
+  <%set SIP_LINE24_PREFIX:=$(sip_line24_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 25)>
+  <%set SIP_LINE25_PREFIX:=$(sip_line25_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 26)>
+  <%set SIP_LINE26_PREFIX:=$(sip_line26_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 27)>
+  <%set SIP_LINE27_PREFIX:=$(sip_line27_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 28)>
+  <%set SIP_LINE28_PREFIX:=$(sip_line28_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 29)>
+  <%set SIP_LINE29_PREFIX:=$(sip_line29_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 30)>
+  <%set SIP_LINE30_PREFIX:=$(sip_line30_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 31)>
+  <%set SIP_LINE31_PREFIX:=$(sip_line31_prefix)>
+  <%endif>
+  <%if $(TELPORT -ge 32)>
+  <%set SIP_LINE32_PREFIX:=$(sip_line32_prefix)>
+  <%endif>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="sip_group_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td colspan="2">
+
+             <div id="sip_group_conf" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                  <%if $(TELPORT -ge 1)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line1_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 0)">线路1</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 2)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line2_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 1)">线路2</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 3)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line3_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 2)">线路3</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 4)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line4_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 3)">线路4</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 5)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line5_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 4)">线路5</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 6)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line6_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 5)">线路6</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 7)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line7_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 6)">线路7</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 8)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line8_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 7)">线路8</td>
+                  <%endif>
+                </tr>
+                <tr>
+                  <%if $(TELPORT -ge 9)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line9_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 8)">线路9</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 10)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line10_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 9)">线路10</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 11)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line11_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 10)">线路11</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 12)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line12_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 11)">线路12</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 13)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line13_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 12)">线路13</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 14)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line14_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 13)">线路14</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 15)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line15_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 14)">线路15</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 16)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line16_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 15)">线路16</td>
+                  <%endif>
+                </tr>
+                <tr>
+                  <%if $(TELPORT -ge 17)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line17_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 16)">线路17</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 18)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line18_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 17)">线路18</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 19)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line19_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 18)">线路19</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 20)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line20_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 19)">线路20</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 21)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line21_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 20)">线路21</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 22)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line22_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 21)">线路22</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 23)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line23_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 22)">线路23</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 24)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line24_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 23)">线路24</td>
+                  <%endif>
+                </tr>
+                <tr>
+                  <%if $(TELPORT -ge 25)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line25_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 24)">线路25</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 26)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line26_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 25)">线路26</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 27)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line27_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 26)">线路27</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 28)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line28_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 27)">线路28</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 29)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line29_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 28)">线路29</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 30)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line30_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 29)">线路30</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 31)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line31_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 30)">线路31</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 32)>
+                   <td class="text"><input type=radio name="line_prefix_conf_tab" value="line32_prefix_conf" onclick="toggle2('line_prefix_conf_tab', $(TELPORT), 31)">线路32</td>
+                  <%endif>
+                </tr>
+              </table>
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td>
+
+                 <%if $(TELPORT -ge 1)>
+                  <div id="line_prefix_conf_tab_0_div" class="visable">
+                 <div id="line1_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路1网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line1_prefix" id="sip_line1_prefix" value="$(SIP_LINE1_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 2)>
+                  <div id="line_prefix_conf_tab_1_div" class="invisible">
+                 <div id="line2_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路2网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line2_prefix" id="sip_line2_prefix" value="$(SIP_LINE2_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 3)>
+                  <div id="line_prefix_conf_tab_2_div" class="invisible">
+                 <div id="line3_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路3网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line3_prefix" id="sip_line3_prefix" value="$(SIP_LINE3_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 4)>
+                  <div id="line_prefix_conf_tab_3_div" class="invisible">
+                 <div id="line4_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路4网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line4_prefix" id="sip_line4_prefix" value="$(SIP_LINE4_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 5)>
+                  <div id="line_prefix_conf_tab_4_div" class="invisible">
+                 <div id="line5_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路5网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line5_prefix" id="sip_line5_prefix" value="$(SIP_LINE5_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 6)>
+                  <div id="line_prefix_conf_tab_5_div" class="invisible">
+                 <div id="line6_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路6网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line6_prefix" id="sip_line6_prefix" value="$(SIP_LINE6_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 7)>
+                  <div id="line_prefix_conf_tab_6_div" class="invisible">
+                 <div id="line7_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路7网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line7_prefix" id="sip_line7_prefix" value="$(SIP_LINE7_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 8)>
+                  <div id="line_prefix_conf_tab_7_div" class="invisible">
+                 <div id="line8_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路8网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line8_prefix" id="sip_line8_prefix" value="$(SIP_LINE8_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 9)>
+                  <div id="line_prefix_conf_tab_8_div" class="invisible">
+                 <div id="line9_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路9网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line9_prefix" id="sip_line9_prefix" value="$(SIP_LINE9_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 10)>
+                  <div id="line_prefix_conf_tab_9_div" class="invisible">
+                 <div id="line10_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路10网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line10_prefix" id="sip_line10_prefix" value="$(SIP_LINE10_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 11)>
+                  <div id="line_prefix_conf_tab_10_div" class="invisible">
+                 <div id="line11_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路11网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line11_prefix" id="sip_line11_prefix" value="$(SIP_LINE11_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 12)>
+                  <div id="line_prefix_conf_tab_11_div" class="invisible">
+                 <div id="line12_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路12网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line12_prefix" id="sip_line12_prefix" value="$(SIP_LINE12_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 13)>
+                  <div id="line_prefix_conf_tab_12_div" class="invisible">
+                 <div id="line13_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路13网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line13_prefix" id="sip_line13_prefix" value="$(SIP_LINE13_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 14)>
+                  <div id="line_prefix_conf_tab_13_div" class="invisible">
+                 <div id="line14_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路14网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line14_prefix" id="sip_line14_prefix" value="$(SIP_LINE14_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 15)>
+                  <div id="line_prefix_conf_tab_14_div" class="invisible">
+                 <div id="line15_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路15网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line15_prefix" id="sip_line15_prefix" value="$(SIP_LINE15_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 16)>
+                  <div id="line_prefix_conf_tab_15_div" class="invisible">
+                 <div id="line16_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路16网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line16_prefix" id="sip_line16_prefix" value="$(SIP_LINE16_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 17)>
+                  <div id="line_prefix_conf_tab_16_div" class="invisible">
+                 <div id="line17_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路17网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line17_prefix" id="sip_line17_prefix" value="$(SIP_LINE17_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 18)>
+                  <div id="line_prefix_conf_tab_17_div" class="invisible">
+                 <div id="line18_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路18网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line18_prefix" id="sip_line18_prefix" value="$(SIP_LINE18_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 19)>
+                  <div id="line_prefix_conf_tab_18_div" class="invisible">
+                 <div id="line19_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路19网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line19_prefix" id="sip_line19_prefix" value="$(SIP_LINE19_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 20)>
+                  <div id="line_prefix_conf_tab_19_div" class="invisible">
+                 <div id="line20_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路20网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line20_prefix" id="sip_line20_prefix" value="$(SIP_LINE20_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 21)>
+                  <div id="line_prefix_conf_tab_20_div" class="invisible">
+                 <div id="line21_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路21网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line21_prefix" id="sip_line21_prefix" value="$(SIP_LINE21_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 22)>
+                  <div id="line_prefix_conf_tab_21_div" class="invisible">
+                 <div id="line22_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路22网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line22_prefix" id="sip_line22_prefix" value="$(SIP_LINE22_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 23)>
+                  <div id="line_prefix_conf_tab_22_div" class="invisible">
+                 <div id="line23_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路23网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line23_prefix" id="sip_line23_prefix" value="$(SIP_LINE23_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 24)>
+                  <div id="line_prefix_conf_tab_23_div" class="invisible">
+                 <div id="line24_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路24网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line24_prefix" id="sip_line24_prefix" value="$(SIP_LINE24_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 25)>
+                  <div id="line_prefix_conf_tab_24_div" class="invisible">
+                 <div id="line25_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路25网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line25_prefix" id="sip_line25_prefix" value="$(SIP_LINE25_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 26)>
+                  <div id="line_prefix_conf_tab_25_div" class="invisible">
+                 <div id="line26_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路26网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line26_prefix" id="sip_line26_prefix" value="$(SIP_LINE26_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 27)>
+                  <div id="line_prefix_conf_tab_26_div" class="invisible">
+                 <div id="line27_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路27网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line27_prefix" id="sip_line27_prefix" value="$(SIP_LINE27_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 28)>
+                  <div id="line_prefix_conf_tab_27_div" class="invisible">
+                 <div id="line28_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路28网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line28_prefix" id="sip_line28_prefix" value="$(SIP_LINE28_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 29)>
+                  <div id="line_prefix_conf_tab_28_div" class="invisible">
+                 <div id="line29_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路29网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line29_prefix" id="sip_line29_prefix" value="$(SIP_LINE29_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 30)>
+                  <div id="line_prefix_conf_tab_29_div" class="invisible">
+                 <div id="line30_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路30网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line30_prefix" id="sip_line30_prefix" value="$(SIP_LINE30_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 31)>
+                  <div id="line_prefix_conf_tab_30_div" class="invisible">
+                 <div id="line31_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路31网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line31_prefix" id="sip_line31_prefix" value="$(SIP_LINE31_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+                 <%if $(TELPORT -ge 32)>
+                  <div id="line_prefix_conf_tab_31_div" class="invisible">
+                 <div id="line32_prefix_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                  
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;线路32网关前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_line32_prefix" id="sip_line32_prefix" value="$(SIP_LINE32_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                 <%endif>
+
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

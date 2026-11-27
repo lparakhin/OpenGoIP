@@ -1,0 +1,40 @@
+#!/bin/sh
+
+[ -n "${DDNS_BACKUP_ADDR}" ] && PARAMS="$PARAMS --bserver ${DDNS_BACKUP_ADDR}"
+[ -n "${DDNS_BACKUP_PORT}" ] && PARAMS="$PARAMS --bport ${DDNS_BACKUP_PORT}"
+
+if [ "${SIP_CONFIG_MODE}" = "SINGLE_MODE" ]
+then
+	[ -z "${SIP_PROXY}" -a -n "${SIP_REGISTRAR}" ] && setsyscfg SIP_PROXY=${SIP_REGISTRAR}
+	[ -n "${SIP_PROXY}" ] && PARAMS="$PARAMS --domain1 ${SIP_PROXY}"	
+
+	[ -n "${SMB_SVR}" ] && PARAMS="$PARAMS --domain2 ${SMB_SVR}"
+else
+	[ -z "${SIP_CONTACT0_PROXY}" -a -n "${SIP_CONTACT0_SERVER}" ] && setsyscfg SIP_CONTACT0_PROXY=${SIP_CONTACT0_SERVER}
+	[ -n ""${SIP_CONTACT0_PROXY} ] && PARAMS="$PARAMS --domain1 ${SIP_CONTACT0_PROXY}"	
+
+	[ -z "${SIP_CONTACT1_PROXY}" -a -n "${SIP_CONTACT1_SERVER}" ] && setsyscfg SIP_CONTACT1_PROXY=${SIP_CONTACT1_SERVER}
+	[ -n "${SIP_CONTACT1_PROXY}" ] && PARAMS="$PARAMS --domain2 ${SIP_CONTACT1_PROXY}"	
+
+	[ -z "${SIP_CONTACT2_PROXY}" -a -n "${SIP_CONTACT2_SERVER}" ] && setsyscfg SIP_CONTACT2_PROXY=${SIP_CONTACT2_SERVER}
+	[ -n "${SIP_CONTACT2_PROXY}" ] && PARAMS="$PARAMS --domain3 ${SIP_CONTACT2_PROXY}"	
+
+	[ -z "${SIP_CONTACT3_PROXY}" -a -n "${SIP_CONTACT3_SERVER}" ] && setsyscfg SIP_CONTACT3_PROXY=${SIP_CONTACT3_SERVER}
+	[ -n "${SIP_CONTACT3_PROXY}" ] && PARAMS="$PARAMS --domain4 ${SIP_CONTACT3_PROXY}"	
+
+	[ -z "${SIP_CONTACT4_PROXY}" -a -n "${SIP_CONTACT4_SERVER}" ] && setsyscfg SIP_CONTACT4_PROXY=${SIP_CONTACT4_SERVER}
+	[ -n "${SIP_CONTACT4_PROXY}" ] && PARAMS="$PARAMS --domain5 ${SIP_CONTACT4_PROXY}"	
+
+	[ -z "${SIP_CONTACT5_PROXY}" -a -n "${SIP_CONTACT5_SERVER}" ] && setsyscfg SIP_CONTACT5_PROXY=${SIP_CONTACT5_SERVER}
+	[ -n "${SIP_CONTACT5_PROXY}" ] && PARAMS="$PARAMS --domain6 ${SIP_CONTACT5_PROXY}"	
+
+	[ -z "${SIP_CONTACT6_PROXY}" -a -n "${SIP_CONTACT6_SERVER}" ] && setsyscfg SIP_CONTACT6_PROXY=${SIP_CONTACT6_SERVER}
+	[ -n "${SIP_CONTACT6_PROXY}" ] && PARAMS="$PARAMS --domain7 ${SIP_CONTACT6_PROXY}"	
+
+	[ -z "${SIP_CONTACT7_PROXY}" -a -n "${SIP_CONTACT7_SERVER}" ] && setsyscfg SIP_CONTACT7_PROXY=${SIP_CONTACT7_SERVER}
+	[ -n "${SIP_CONTACT7_PROXY}" ] && PARAMS="$PARAMS --domain8 ${SIP_CONTACT7_PROXY}"	
+	
+	[ -n "${SMB_SVR}" ] && PARAMS="$PARAMS --domain9 ${SMB_SVR}"
+fi
+
+exec /usr/sbin/dnscli --server ${DDNS_ADDR} --port ${DDNS_PORT} $PARAMS -f /tmp/etc/hosts -t ${DDNS_UPDATE_INTERVAL} --sn ${SN} 

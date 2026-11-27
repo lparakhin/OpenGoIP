@@ -1,0 +1,25 @@
+#!/bin/sh
+
+if [ -d /tmp/ppp ]; then
+	echo "/tmp/ppp exists"
+else
+	mkdir /tmp/ppp
+fi
+
+if [ -z "${PPPOE_USER}" -o -z "${PPPOE_PASSWD}" ]
+then
+	display "Incomplete PPPOE Acccount"
+	ifconfig 192.168.0.1
+	exit
+fi
+
+
+/sbin/pppoecd ${LAN_PORT_DEV} -u "${PPPOE_USER}" -p "${PPPOE_PASSWD}" -I 60 -T 10 &
+/bin/pppmon ppp0 `/bin/pidof pppoecd` &
+#/usr/bin/pppmon ppp0 $$ &
+#/usr/sbin/pppoecd ${LAN_PORT_DEV} -u "${PPPOE_USER}" -p "${PPPOE_PASSWD}" -I 60 -T 10 &
+waitsyscfg LAN_PORT_STATE=up
+/sbin/route del default
+/sbin/route add default dev ppp0 metric 2
+cat /tmp/ppp/resolv.conf > /etc/resolv.conf
+

@@ -1,0 +1,87 @@
+<%if $(httpd.requestMethod='POST')>
+  <%if $(httpd.authUser=CUSTOM_USER) || $(httpd.authUser=SUPER_USER)>
+  <%set C_RADMIN_ENABLE:=$(c_remote_enable='on'?'1':'0')>
+  <%if $(C_RADMIN_ENABLE=1)>
+  <%if $(c_remote_server!=C_RADMIN_SERVER)>
+   <%set C_RADMIN_SERVER:=$(c_remote_server)>
+   <%call system.exec: /httpd_bin/ramdecho, working>
+  <%endif>
+  <%if $(c_remote_server_port!=C_RADMIN_PORT)>
+   <%set C_RADMIN_PORT:=$(c_remote_server_port)>
+   <%call system.exec: /httpd_bin/ramdecho, working>
+  <%endif>
+  <%if $(c_remote_server_id!=C_RADMIN_ID)>
+   <%set C_RADMIN_ID:=$(c_remote_server_id)>
+   <%call system.exec: /httpd_bin/ramdecho, working>
+  <%endif>
+  <%if $(c_remote_server_key!=C_RADMIN_KEY)>
+   <%set C_RADMIN_KEY:=$(c_remote_server_key)>
+   <%call system.exec: /httpd_bin/ramdecho, working>
+  <%endif>
+  <%endif>
+  <%endif>
+<%endif>	
+
+<%if $(httpd.authUser=CUSTOM_USER) || $(httpd.authUser=SUPER_USER) >
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="ata_c_remote" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">
+             </td>
+             <td width="160" class="text">
+              <input type="checkbox" name="c_remote_enable" id="c_remote_enable" onclick="toggle_checkbox('c_remote_enable', 'hide')" $(C_RADMIN_ENABLE='1'?'checked':'')><span>远程控制2</span>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="c_remote_enable_div" class="$(C_RADMIN_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制2服务器</td>
+                 <td width="160" class="text">
+                  <input type="text" name="c_remote_server" id="c_remote_server" value="$(C_RADMIN_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制2端口</td>
+                 <td width="160" class="text">
+                  <input type="text" name="c_remote_server_port" id="c_remote_server_port" value="$(C_RADMIN_PORT)" class="edit" onblur="onblur_check_integer(this, 1024, 65535)" onfocus="onfocus_check_integer(this, 1024, 65535)">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制2用户</td>
+                 <td width="160" class="text">
+                  <input type="text" name="c_remote_server_id" id="c_remote_server_id" value="$(C_RADMIN_ID)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制2密码</td>
+                 <td width="160" class="text">
+                  <input type="password" name="c_remote_server_key" id="c_remote_server_key" value="$(C_RADMIN_KEY)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+<%endif>

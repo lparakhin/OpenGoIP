@@ -1,0 +1,91 @@
+<%output disable>
+<%call system.exec: /httpd_bin/getuptime>
+<%output enable>
+<html>
+<%include $('vendor/'#VENID#'.csp')>
+<head>
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta http-equiv="Content-Language" content="en-us">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>$(page_title=''?'GoIP':page_title)</title>
+<link rel="stylesheet" type="text/css" href="$(style_sheet=''?'/style/default.css':style_sheet)?0">
+<style type="text/css">
+.visible{
+display:block;
+}
+</style>
+<script lang="javascript" src="/script/dynamic.js"></script>
+<script lang="javascript">
+if (document.getElementById){
+
+	document.write('<style type="text/css">\n');
+	document.write('.invisible{display:none;}\n');
+	document.write('</style>\n');
+}
+var uptime_s="$(UPTIME)";
+function set_uptime(second)
+{
+	document.getElementById('uptime').innerHTML=[parseInt(second / 60 / 60), parseInt(second / 60 % 60), second % 60].join(":").replace(/\b(\d)\b/g, "0$1");
+}
+
+function set_current_time()
+{
+	var d=new Date(Date.parse(document.getElementById('time_text').innerHTML.slice(-19).replace(/-/g, "/")));
+	d.setSeconds(d.getSeconds()+1);
+
+	s = (d.getFullYear())+"-"+((d.getMonth()+1)<10?"0"+(d.getMonth()+1):(d.getMonth()+1))+"-"+(d.getDate()<10?"0"+d.getDate():d.getDate()) +" "
+	s += (d.getHours()<10?"0"+(d.getHours()):d.getHours()) + ":"
+	s += (d.getMinutes()<10?"0"+(d.getMinutes()):d.getMinutes()) + ":"
+	s += (d.getSeconds()<10?"0"+(d.getSeconds()):d.getSeconds())
+	document.getElementById('time_text').innerHTML = s;
+
+	if(uptime_s!="") set_uptime(++uptime_s)
+
+	setTimeout('set_current_time()', 1000)
+}
+setTimeout('set_current_time()', 1000)
+</script>
+</head>
+
+<body>
+<table id="mainframe" height="100%" cellSpacing="0" cellPadding="0" width="768" border="0">
+	<tr>
+		<td width="314" class="banner" height="124">
+			<img height="134" src="$(page_logo=''?'/images/title.jpg':page_logo)" width="312" border="0">
+		</td>
+		<td class="banner" height="124" valign="bottom" width="454">
+			<table cellSpacing="0" cellPadding="0" width="100%" height="100%"border="0">
+				<tr>
+					<td height="24" width="324">
+					</td>
+					<td width="65">
+						<a href="../zh_CN/status.html"><image height="20" width="60" border="0" src="/images/chs.gif"></a>
+					</td>
+				</tr>
+				<tr>
+					<td colspan="3" height="100" valign="bottom">
+						<span class="subtitle">$(page_banner=''?'GoIP':page_banner)</span>
+					</td>
+				</tr>
+			</table>
+		</td>
+	</tr>
+	<tr>
+		<td colSpan="2">
+			<table height="100%" cellSpacing="0" cellPadding="0" width="100%" bgColor="#ffffff" border="0">
+				<tr>
+					<td vAlign="top" width="196" class="sidebar">
+<%include $(sidebar)>
+					</td>
+					<td width="828" vAlign="top" class="content">
+<%include $(content)>
+					</td>
+				</tr>
+			</table>
+		</td>
+	</tr>
+</table>
+
+</body>
+
+</html>

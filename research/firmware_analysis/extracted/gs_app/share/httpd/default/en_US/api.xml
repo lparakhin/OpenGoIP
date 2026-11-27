@@ -1,0 +1,110 @@
+<%output disable>
+<%if $(u!='admin') || $(p!=ADMIN_PASSWORD)>
+<%output enable>
+ERROR,user or password error
+<%output disable>
+<%else>
+<%output disable>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0" encoding="utf-8"?>
+<%if $(s='gsm')>
+<gsm-status>
+<%if $(TELPORT -ge 1)>
+  <gsm1>$(LINE1_GSM_STATUS)</gsm1>
+<%endif>
+<%if $(TELPORT -ge 2)>
+  <gsm2>$(LINE2_GSM_STATUS)</gsm2>
+<%endif>
+<%if $(TELPORT -ge 3)>
+  <gsm3>$(LINE3_GSM_STATUS)</gsm3>
+<%endif>
+<%if $(TELPORT -ge 4)>
+  <gsm4>$(LINE4_GSM_STATUS)</gsm4>
+<%endif>
+<%if $(TELPORT -ge 5)>
+  <gsm5>$(LINE5_GSM_STATUS)</gsm5>
+<%endif>
+<%if $(TELPORT -ge 6)>
+  <gsm6>$(LINE6_GSM_STATUS)</gsm6>
+<%endif>
+<%if $(TELPORT -ge 7)>
+  <gsm7>$(LINE7_GSM_STATUS)</gsm7>
+<%endif>
+<%if $(TELPORT -ge 8)>
+  <gsm8>$(LINE8_GSM_STATUS)</gsm8>
+<%endif>
+<%if $(TELPORT -ge 9)>
+  <gsm9>$(LINE9_GSM_STATUS)</gsm9>
+<%endif>
+<%if $(TELPORT -ge 10)>
+  <gsm10>$(LINE10_GSM_STATUS)</gsm10>
+<%endif>
+<%if $(TELPORT -ge 11)>
+  <gsm11>$(LINE11_GSM_STATUS)</gsm11>
+<%endif>
+<%if $(TELPORT -ge 12)>
+  <gsm12>$(LINE12_GSM_STATUS)</gsm12>
+<%endif>
+<%if $(TELPORT -ge 13)>
+  <gsm13>$(LINE13_GSM_STATUS)</gsm13>
+<%endif>
+<%if $(TELPORT -ge 14)>
+  <gsm14>$(LINE14_GSM_STATUS)</gsm14>
+<%endif>
+<%if $(TELPORT -ge 15)>
+  <gsm15>$(LINE15_GSM_STATUS)</gsm15>
+<%endif>
+<%if $(TELPORT -ge 16)>
+  <gsm16>$(LINE16_GSM_STATUS)</gsm16>
+<%endif>
+<%if $(TELPORT -ge 17)>
+  <gsm17>$(LINE17_GSM_STATUS)</gsm17>
+<%endif>
+<%if $(TELPORT -ge 18)>
+  <gsm18>$(LINE18_GSM_STATUS)</gsm18>
+<%endif>
+<%if $(TELPORT -ge 19)>
+  <gsm19>$(LINE19_GSM_STATUS)</gsm19>
+<%endif>
+<%if $(TELPORT -ge 20)>
+  <gsm20>$(LINE20_GSM_STATUS)</gsm20>
+<%endif>
+<%if $(TELPORT -ge 21)>
+  <gsm21>$(LINE21_GSM_STATUS)</gsm21>
+<%endif>
+<%if $(TELPORT -ge 22)>
+  <gsm22>$(LINE22_GSM_STATUS)</gsm22>
+<%endif>
+<%if $(TELPORT -ge 23)>
+  <gsm23>$(LINE23_GSM_STATUS)</gsm23>
+<%endif>
+<%if $(TELPORT -ge 24)>
+  <gsm24>$(LINE24_GSM_STATUS)</gsm24>
+<%endif>
+<%if $(TELPORT -ge 25)>
+  <gsm25>$(LINE25_GSM_STATUS)</gsm25>
+<%endif>
+<%if $(TELPORT -ge 26)>
+  <gsm26>$(LINE26_GSM_STATUS)</gsm26>
+<%endif>
+<%if $(TELPORT -ge 27)>
+  <gsm27>$(LINE27_GSM_STATUS)</gsm27>
+<%endif>
+<%if $(TELPORT -ge 28)>
+  <gsm28>$(LINE28_GSM_STATUS)</gsm28>
+<%endif>
+<%if $(TELPORT -ge 29)>
+  <gsm29>$(LINE29_GSM_STATUS)</gsm29>
+<%endif>
+<%if $(TELPORT -ge 30)>
+  <gsm30>$(LINE30_GSM_STATUS)</gsm30>
+<%endif>
+<%if $(TELPORT -ge 31)>
+  <gsm31>$(LINE31_GSM_STATUS)</gsm31>
+<%endif>
+<%if $(TELPORT -ge 32)>
+  <gsm32>$(LINE32_GSM_STATUS)</gsm32>
+<%endif>
+</gsm-status>
+<%endif>
+<%endif>

@@ -1,0 +1,74 @@
+<html>
+<%local vendor_page:=etross>
+<head>
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta http-equiv="Content-Language" content="zh-cn">
+<meta http-equiv="Content-Type" content="text/html; charset=$(code='utf8'?'utf-8':'gb2312')">
+<%if $(TELPORT -g 4)>
+<title>$(page_title=''?'GoIP-800':page_title)</title>
+<%else>
+<title>$(page_title=''?'GoIP-400':page_title)</title>
+<%endif>
+<link rel="stylesheet" type="text/css" href="$(style_sheet=''?'/style/default.css':style_sheet)">
+<style type="text/css">
+.visible{
+display:block;
+}
+</style>
+<script lang="javascript" src="/script/dynamic.js"></script>
+<script lang="javascript">
+if (document.getElementById){
+
+	document.write('<style type="text/css">\n');
+	document.write('.invisible{display:none;}\n');
+	document.write('</style>\n');
+}
+</script>
+</head>
+
+<body>
+<table id="mainframe" height="100%" cellSpacing="0" cellPadding="0" width="768" border="0">
+	<tr>
+		<td width="314" class="banner" height="124">
+			<img height="134" src="$(page_logo=''?'/images/etross.jpg':page_logo)" width="312" border="0">
+		</td>
+		<td class="banner" height="124" valign="bottom" width="454">
+			<table cellSpacing="0" cellPadding="0" width="100%" height="100%"border="0">
+				<tr>
+					<td height="24" width="324">
+					</td>
+					<td width="65">
+						<a href="../en_US/status.html"><image height="20" width="60" border="0" src="/images/eng.gif"></a>
+					</td>
+				</tr>
+				<tr>
+					<td colspan="3" height="100" valign="bottom">
+					<%if $(TELPORT -g 4)>
+						<span class="subtitle">$(page_banner=''?'GoIP-800':page_banner)</span>
+					<%else>
+						<span class="subtitle">$(page_banner=''?'GoIP-400':page_banner)</span>
+					<%endif>
+					</td>
+				</tr>
+			</table>
+		</td>
+	</tr>
+	<tr>
+		<td colSpan="2">
+			<table height="100%" cellSpacing="0" cellPadding="0" width="100%" bgColor="#ffffff" border="0">
+				<tr>
+					<td vAlign="top" width="196" class="sidebar">
+<%include $(sidebar)>
+					</td>
+					<td width="572" vAlign="top" class="content">
+<%include $(content)>
+					</td>
+				</tr>
+			</table>
+		</td>
+	</tr>
+</table>
+
+</body>
+
+</html>

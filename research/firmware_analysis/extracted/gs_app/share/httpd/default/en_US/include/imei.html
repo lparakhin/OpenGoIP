@@ -1,0 +1,131 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set LINE1_GSM_IMEI:=$(line1_gsm_imei)>
+  <%set LINE2_GSM_IMEI:=$(line2_gsm_imei)>
+  <%set LINE3_GSM_IMEI:=$(line3_gsm_imei)>
+  <%set LINE4_GSM_IMEI:=$(line4_gsm_imei)>
+  <%set LINE5_GSM_IMEI:=$(line5_gsm_imei)>
+  <%set LINE6_GSM_IMEI:=$(line6_gsm_imei)>
+  <%set LINE7_GSM_IMEI:=$(line7_gsm_imei)>
+  <%set LINE8_GSM_IMEI:=$(line8_gsm_imei)>
+  <%set IMEI_AUTO_ENABLE:=$(imei_auto_enable='on'?'1':'0')>
+  <%if $(IMEI_AUTO_ENABLE=1)>
+  <%set IMEI_AUTO_T:=$(imei_auto_t)>
+  <%endif>
+  <%set IMEI_RANDOM:=$(imei_random='on'?'1':'0')>
+  <%call system.exec: /usr/bin/echocmd, CFGIMEI>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+         <td colspan="2" class="title2" height="25" >IMEI</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="imei_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<%if $(TELPORT -ge 1)>
+            <tr>
+             <td width="120" height="25" class="title1">Line1 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_gsm_imei" id="line1_gsm_imei" value="$(LINE1_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 2)>
+            <tr>
+             <td width="120" height="25" class="title1">Line2 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line2_gsm_imei" id="line2_gsm_imei" value="$(LINE2_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 3)>
+            <tr>
+             <td width="120" height="25" class="title1">Line3 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line3_gsm_imei" id="line3_gsm_imei" value="$(LINE3_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 4)>
+            <tr>
+             <td width="120" height="25" class="title1">Line4 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line4_gsm_imei" id="line4_gsm_imei" value="$(LINE4_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 5)>
+            <tr>
+             <td width="120" height="25" class="title1">Line5 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line5_gsm_imei" id="line5_gsm_imei" value="$(LINE5_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 6)>
+            <tr>
+             <td width="120" height="25" class="title1">Line6 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_gsm_imei" id="line6_gsm_imei" value="$(LINE6_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 7)>
+            <tr>
+             <td width="120" height="25" class="title1">Line7 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line7_gsm_imei" id="line7_gsm_imei" value="$(LINE7_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 8)>
+            <tr>
+             <td width="120" height="25" class="title1">Line8 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line8_gsm_imei" id="line8_gsm_imei" value="$(LINE8_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+             </td>
+             <td width="160" class="text">
+	     <input type="checkbox" name="imei_auto_enable" id="imei_auto_enable" onclick="toggle_checkbox('imei_auto_enable', 'hide')" $(IMEI_AUTO_ENABLE='1'?'checked':'')><span>IMEI Auto Change</span>
+             </td>
+            </tr>
+
+            <tr>  
+             <td colspan="2">
+                
+            <div id="imei_auto_enable_div" class="$(IMEI_AUTO_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="120" height="25" class="title1">Change Period(minute)</td>
+             <td width="160" class="text">
+              <input type="text" name="imei_auto_t" id="imei_auto_t" value="$(IMEI_AUTO_T)" class="edit" onblur="onblur_check_integer(this, 10, 1000000)" onfocus="onfocus_check_integer(this, 10, 1000000)">
+             </td>
+            </tr>
+              </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+             </td>
+             <td width="160" class="text">
+	     <input type="checkbox" name="imei_random" id="imei_random" onclick="toggle_checkbox('imei_random', 'hide')" $(IMEI_RANDOM='1'?'checked':'')><span>Set Random IMEI When Module PowerUp</span>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

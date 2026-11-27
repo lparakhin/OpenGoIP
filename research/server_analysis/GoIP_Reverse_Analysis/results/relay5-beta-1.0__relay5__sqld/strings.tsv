@@ -1,0 +1,139 @@
+address	value
+08048114	/lib/ld-linux.so.2
+080482e5	__gmon_start__
+080482f4	libc.so.6
+080482fe	_IO_stdin_used
+0804830d	execv
+08048313	perror
+0804831a	daemon
+08048321	_exit
+08048327	sigemptyset
+08048333	pause
+08048339	stderr
+08048340	dup
+08048344	fwrite
+0804834b	sigaction
+08048355	waitpid
+0804835d	close
+08048363	open
+08048368	fprintf
+08048370	vfork
+08048376	setsid
+0804837d	__libc_start_main
+0804838f	sysconf
+08048397	GLIBC_2.0
+08048bc0	setsid
+08048bc7	/dev/null
+08048bd1	fork failed
+08048bdd	./sqlwebd
+08048be7	execle error
+08048bf4	waitpid failed\n
+08048c04	exit\n
+08048c0a	mysys over\n
+08048c16	daemon
+08048c1d	argv[argc]:%s\n
+08048c2c	sdsdsd\n
+08048c34	sigaction failed\n
+08048c46	sqlwebd
+.comment::00000000	
+.comment::00000001	GCC: (GNU) 4.1.1 20061011 (Red Hat 4.1.1-30)
+.comment::0000002e	
+.comment::0000002f	GCC: (GNU) 4.1.1 20061011 (Red Hat 4.1.1-30)
+.comment::0000005c	
+.comment::0000005d	GCC: (GNU) 4.1.1 20070105 (Red Hat 4.1.1-52)
+.comment::0000008a	
+.comment::0000008b	GCC: (GNU) 4.1.1 20070105 (Red Hat 4.1.1-52)
+.comment::000000b8	
+.comment::000000b9	GCC: (GNU) 4.1.1 20070105 (Red Hat 4.1.1-52)
+.comment::000000e6	
+.comment::000000e7	GCC: (GNU) 4.1.1 20061011 (Red Hat 4.1.1-30)
+.shstrtab::00000001	.symtab
+.shstrtab::00000009	.strtab
+.shstrtab::00000011	.shstrtab
+.shstrtab::0000001b	.interp
+.shstrtab::00000023	.note.ABI-tag
+.shstrtab::00000031	.gnu.hash
+.shstrtab::0000003b	.dynsym
+.shstrtab::00000043	.dynstr
+.shstrtab::0000004b	.gnu.version
+.shstrtab::00000058	.gnu.version_r
+.shstrtab::00000067	.rel.dyn
+.shstrtab::00000070	.rel.plt
+.shstrtab::00000079	.init
+.shstrtab::0000007f	.text
+.shstrtab::00000085	.fini
+.shstrtab::0000008b	.rodata
+.shstrtab::00000093	.eh_frame
+.shstrtab::0000009d	.ctors
+.shstrtab::000000a4	.dtors
+.shstrtab::000000ab	.jcr
+.shstrtab::000000b0	.dynamic
+.shstrtab::000000b9	.got
+.shstrtab::000000be	.got.plt
+.shstrtab::000000c7	.data
+.shstrtab::000000cd	.bss
+.shstrtab::000000d2	.comment
+.strtab::00000001	call_gmon_start
+.strtab::00000011	crtstuff.c
+.strtab::0000001c	__CTOR_LIST__
+.strtab::0000002a	__DTOR_LIST__
+.strtab::00000038	__JCR_LIST__
+.strtab::00000045	completed.5758
+.strtab::00000054	p.5756
+.strtab::0000005b	__do_global_dtors_aux
+.strtab::00000071	frame_dummy
+.strtab::0000007d	__CTOR_END__
+.strtab::0000008a	__DTOR_END__
+.strtab::00000097	__FRAME_END__
+.strtab::000000a5	__JCR_END__
+.strtab::000000b1	__do_global_ctors_aux
+.strtab::000000c7	srvd.c
+.strtab::000000ce	__preinit_array_start
+.strtab::000000e4	__fini_array_end
+.strtab::000000f5	_GLOBAL_OFFSET_TABLE_
+.strtab::0000010b	__preinit_array_end
+.strtab::0000011f	__fini_array_start
+.strtab::00000132	__init_array_end
+.strtab::00000143	__init_array_start
+.strtab::00000156	_DYNAMIC
+.strtab::0000015f	data_start
+.strtab::0000016a	child_exit
+.strtab::00000175	sigemptyset@@GLIBC_2.0
+.strtab::0000018c	open@@GLIBC_2.0
+.strtab::0000019c	__libc_csu_fini
+.strtab::000001ac	sysconf@@GLIBC_2.0
+.strtab::000001bf	_start
+.strtab::000001c6	daemon
+.strtab::000001cd	__gmon_start__
+.strtab::000001dc	_Jv_RegisterClasses
+.strtab::000001f0	_fp_hw
+.strtab::000001f7	_fini
+.strtab::000001fd	setsid@@GLIBC_2.0
+.strtab::0000020f	__libc_start_main@@GLIBC_2.0
+.strtab::0000022c	_exit@@GLIBC_2.0
+.strtab::0000023d	mysystem
+.strtab::00000246	perror@@GLIBC_2.0
+.strtab::00000258	_IO_stdin_used
+.strtab::00000267	__data_start
+.strtab::00000274	sigaction@@GLIBC_2.0
+.strtab::00000289	vfork@@GLIBC_2.0
+.strtab::0000029a	webp
+.strtab::0000029f	dup@@GLIBC_2.0
+.strtab::000002ae	stderr@@GLIBC_2.0
+.strtab::000002c0	execv@@GLIBC_2.0
+.strtab::000002d1	__dso_handle
+.strtab::000002de	waitpid@@GLIBC_2.0
+.strtab::000002f1	__libc_csu_init
+.strtab::00000301	close@@GLIBC_2.0
+.strtab::00000312	fwrite@@GLIBC_2.0
+.strtab::00000324	fprintf@@GLIBC_2.0
+.strtab::00000337	__bss_start
+.strtab::00000343	closeall
+.strtab::0000034c	pause@@GLIBC_2.0
+.strtab::0000035d	_end
+.strtab::00000362	fork@@GLIBC_2.0
+.strtab::00000372	_edata
+.strtab::00000379	exit@@GLIBC_2.0
+.strtab::00000389	__i686.get_pc_thunk.bx
+.strtab::000003a0	main
+.strtab::000003a5	_init

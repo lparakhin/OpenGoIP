@@ -1,0 +1,30 @@
+<%output disable>
+<%if $(httpd.requestMethod='POST') && $(update.already_started='0')>
+  <%call httpd.authenticate: "Please Login">
+  <%if $(httpd.authUser='admin') >
+    <%if $(httpd.authPassword!=ADMIN_PASSWORD)>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%elif $(httpd.authUser='user') >
+    <%if $(httpd.authPassword!=USER_PASSWORD) || $(USER_LEVEL_ENABLE!='1')>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%else>
+     <%call httpd.forceAuthenticate: "Please Login">
+  <%endif>
+
+  <%if $(key!=REBOOT_KEY)>
+     <%trace key=$(key) REBOOT_KEY=$(REBOOT_KEY)>
+     <%call httpd.redirect: />
+  <%else>
+     <%set UPGRD_SITE:=$(upgrd_site)>
+     <%set UPGRD_TIME:=$(@time)>
+     <%call syscfg.save>
+     <%call update.start_upgrad: $(upgrd_site)>
+  <%endif>
+<%else>
+  <%if $(update.already_started='0')>
+     <%call httpd.relativeRedirect: upgrd_info.html>
+  <%endif>
+<%endif>
+<%output enable>

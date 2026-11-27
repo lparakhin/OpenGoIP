@@ -1,0 +1,4 @@
+address	text	reference	function
+00011e6c	DELIVER	0001141c	000113b8
+00011e74	DELIVER%d %d %d	00011450	000113b8
+.strtab::00000084	encode_deliver_sm		

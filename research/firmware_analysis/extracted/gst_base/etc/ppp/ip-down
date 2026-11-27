@@ -1,0 +1,9 @@
+#!/bin/sh
+[ -x /usr/etc/ppp/ip-down ] && exec /usr/etc/ppp/ip-down $1
+
+PPPDEV=$1
+setsyscfg PPP_ROUTER=
+
+setsyscfg -a LAN_PORT_STATE=down
+write -n /etc/ipin "UNLINK"
+write -n /etc/ipin "NETDOWN"

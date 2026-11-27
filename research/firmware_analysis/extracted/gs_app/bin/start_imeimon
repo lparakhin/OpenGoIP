@@ -1,0 +1,12 @@
+#!/bin/sh
+
+if [ "${IMEISETIG}" = "0" ]
+then
+echo IMEISET > /etc/ipin
+fi
+
+
+while true
+do
+	sleep 3600
+done

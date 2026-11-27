@@ -1,0 +1,16 @@
+#!/bin/sh
+
+# include the enviro's
+. $RC_CONF
+
+if [ -n "$wan_dnsauto_enable" -a -f /tmp/ppp/resolv.conf ]; then
+	if [ -f /tmp/ppp/resolv.prev ]; then
+		cp -f /tmp/ppp/resolv.prev /etc/resolv.conf
+	else
+		rm -f /etc/resolv.conf
+	fi
+fi
+setsyscfg -a LAN_PORT_STATE=down
+
+/etc/init.d/wanservices.sh stop
+

@@ -1,0 +1,15 @@
+#!/bin/sh
+/httpd_bin/delosms -1 -1 &
+/httpd_bin/delsms -1 -1 &
+i=0
+while [ "$i" -lt "${TELPORT}" ]
+do
+	i=`expr $i + 1`
+	rm /flash/PLIST${i}
+	rm /flash/VLIST${i}
+done
+dd if=/dev/zero of=/dev/mtdblock/7
+rm /flash/syscfg 
+rm /flash/callrecord_0
+rm /flash/callrecord_1
+sync

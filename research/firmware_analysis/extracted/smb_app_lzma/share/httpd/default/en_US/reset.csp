@@ -1,0 +1,4 @@
+<%include include/auth.csp>
+<%call system.reset>
+<%set REBOOT_KEY:=$(system.time)>
+<%call system.reboot>

@@ -1,0 +1,238 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set TZ:=$(time_zone)>
+  <%set NTP_SERVER:=$(ntp_server)>
+  <%set DTMF_MIN_T_GAP:=$(dtmf_min_time_gap)>
+   <%set TONE_MODE:=$(tone_mode)>
+  <%if $(TONE_MODE='CUSTOM')>
+  <%set TONE_DES0:=$(dial_tone)>
+  <%set TONE_DES1:=$(ringback_tone)>
+  <%set TONE_DES2:=$(busy_tone)>
+  <%set TONE_DES3:=$(indication_tone)>
+  <%endif>
+  <%set CALLER_ANONYMOUS:=$(gsm_caller_anonymous='on'?'1':'0')>
+  <%set GSM_BAND:=$(gsm_band)>
+  <%if $(GSM_MODULE='MTK2')>
+  <%set GSM_IMEI:=$(gsm_imei)>
+  <%endif>
+  <%set AUTO_REBOOT:=$(auto_reboot='on'?'1':'0')>
+  <%if $(AUTO_REBOOT=1)>
+  <%set REBOOT_TIME:=$(reboot_time)>
+  <%endif>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >Preference</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="preference" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+  
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+              </table>
+
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Time Zone</td>
+             <td width="160" class="text">
+              <input type="text" name="time_zone" id="time_zone" value="$(TZ)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Time Server</td>
+             <td width="160" class="text">
+              <input type="text" name="ntp_server" id="ntp_server" value="$(NTP_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">DTMF Min Detect Time Gap</td>
+             <td width="160" class="text">
+              <input type="text" name="dtmf_min_time_gap" id="dtmf_min_time_gap" value="$(DTMF_MIN_T_GAP)" class="edit" onblur="onblur_check_integer(this, 80, 120)" onfocus="onfocus_check_integer(this, 80, 120)">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25"  class="title1">
+             </td>
+             <td width="160" class="text">              <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'ata_remote_setting_target')">Remote Control<span class="showstate" >&gt;&gt;</span></div>
+             </td>
+            </tr>
+            <tr>
+             <td colspan="2">
+               <div id="ata_remote_setting_target" class="invisible">
+   <%include ata_remote_setting.html>
+               </div>
+             </td>
+            </tr>
+          </table>
+             </td>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+
+             <td width="120" height="25" class="title1">Network Tones</td>
+             <td width="160" class="text">
+  <select name="tone_mode" id="tone_mode_select" class="select" onchange="toggle_selected('tone_mode', 'hide')">
+     <option value="AU" $(TONE_MODE='AU'?'selected':'')>Australia</option>
+     <option value="CN" $(TONE_MODE='CN'?'selected':'')>China</option>
+     <option value="CZ" $(TONE_MODE='CZ'?'selected':'')>Czechoslovakia</option>
+     <option value="GM" $(TONE_MODE='GM'?'selected':'')>Germany</option>
+     <option value="HK" $(TONE_MODE='HK'?'selected':'')>Hong Kong</option>
+     <option value="KR" $(TONE_MODE='KR'?'selected':'')>Korea</option>
+     <option value="NZ" $(TONE_MODE='NZ'?'selected':'')>New Zealand</option>
+     <option value="SI" $(TONE_MODE='SI'?'selected':'')>Slovenia</option>
+     <option value="UK" $(TONE_MODE='UK'?'selected':'')>United Kingdom</option>
+     <option value="US" $(TONE_MODE='US'?'selected':'')>United States</option>
+     <option value="CUSTOM" $(TONE_MODE='CUSTOM'?'selected':'')>Customized</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+
+                <div id="tone_mode_CUSTOM_div" class="$(TONE_MODE='CUSTOM'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">Dial Tone</td>
+                     <td width="160" class="text">
+                      <input type="text" name="dial_tone" id="dial_tone" value="$(TONE_DES0)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">Ring Back Tone</td>
+                     <td width="160" class="text">
+                      <input type="text" name="ringback_tone" id="ringback_tone" value="$(TONE_DES1)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">Busy Tone</td>
+                     <td width="160" class="text">
+                      <input type="text" name="busy_tone" id="busy_tone" value="$(TONE_DES2)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">Indication Tone</td>
+                     <td width="160" class="text">
+                      <input type="text" name="indication_tone" id="indication_tone" value="$(TONE_DES3)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                 </td>
+                </tr>
+
+              </table>
+
+             </td>
+            </tr>
+
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>GSM CallerID Anonymous</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="gsm_caller_anonymous" value="on" id="gsm_caller_anonymous_enable" disabledbyelement="" onclick="toggle('gsm_caller_anonymous_div', 1)" $(CALLER_ANONYMOUS='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="gsm_caller_anonymous" value="off" id="gsm_caller_anonymous_disable" disabledbyelement="" onclick="toggle('gsm_caller_anonymous_div', 0)" $(CALLER_ANONYMOUS!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+
+             <td width="120" height="25" class="title1">GSM Band</td>
+             <td width="160" class="text">
+  <select name="gsm_band" id="gsm_band_select" class="select" onchange="toggle_selected('gsm_band', 'hide')">
+     <option value="EGSM_DCS_MODE" $(GSM_BAND='EGSM_DCS_MODE'?'selected':'')>900/1800</option>
+     <option value="GSM850_PCS_MODE" $(GSM_BAND='GSM850_PCS_MODE'?'selected':'')>850/1900</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+              </table>
+
+             </td>
+            </tr>
+
+            <%if $(GSM_MODULE='MTK2')>
+
+            <tr>
+             <td width="120" height="25" class="title1">IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="gsm_imei" id="gsm_imei" value="$(GSM_IMEI)" class="edit">
+             </td>
+            </tr>
+            <%endif>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+             </td>
+             <td width="160" class="text">
+              <input type="checkbox" name="auto_reboot" id="auto_reboot" onclick="toggle_checkbox('auto_reboot', 'hide')" $(AUTO_REBOOT='1'?'checked':'')><span>Auto Reboot</span>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="auto_reboot_div" class="$(AUTO_REBOOT='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">Reboot Time</td>
+                 <td width="160" class="text">
+                  <input type="text" name="reboot_time" id="reboot_time" value="$(REBOOT_TIME)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+
+             </td>
+            </tr>
+
+
+
+          </table>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

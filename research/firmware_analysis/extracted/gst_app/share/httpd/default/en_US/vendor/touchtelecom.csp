@@ -1,0 +1,2 @@
+<%local page_title:=$(" ")>
+<%local page_banner:=$(" ")>

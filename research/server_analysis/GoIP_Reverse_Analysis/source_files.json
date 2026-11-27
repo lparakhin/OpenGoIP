@@ -1,0 +1,77 @@
+[
+  {
+    "name": "RelayProxyUserGuide.pdf",
+    "bytes": 968237,
+    "sha256": "5db93316ee327bae00928df4f07bbd8726cad069ea80c26ee00d39507e02a1b7"
+  },
+  {
+    "name": "Restoring_GoIP_Flash_Memory_GoIP-PRO.ru.pdf",
+    "bytes": 455719,
+    "sha256": "8a247bc3bfe5dddae84bc0e30c2f271bbb223028380579a1226486ff515ba6ba"
+  },
+  {
+    "name": "relay_install-2.0610.sh",
+    "bytes": 2000598,
+    "sha256": "65ab6d811118b3ccea502feb73650ad4eebc48410470110a486bf0b93a1ae949"
+  },
+  {
+    "name": "smb_scheduler_install-v1.21.tar.gz",
+    "bytes": 1685820,
+    "sha256": "2436775b79b7c8baf4f79aab6478e7edcda8a46cf6e1cc2dc1f632c65e020ea3"
+  },
+  {
+    "name": "SMS SERVER API (2).pdf",
+    "bytes": 389214,
+    "sha256": "bfe83e1600c1277f9bb082228863e7eb96f3bfcf9d64ea6d3e2d30a06f2b0474"
+  },
+  {
+    "name": "Remote Control Server User Guide.pdf",
+    "bytes": 355416,
+    "sha256": "4067894fba7a2ea2c34ca9c9be6f2fe9742ca4276a982abaed5285e699c0a54e"
+  },
+  {
+    "name": "manual_gsm-voip-gateway_goip.pdf",
+    "bytes": 2504306,
+    "sha256": "3f524136169a0551de8bb19ee5ac3be443917fcbc0e2ef1bb94d10c65f8d2f94"
+  },
+  {
+    "name": "SIMbank_user_manual.pdf",
+    "bytes": 1658903,
+    "sha256": "e66e34dccb047acec995109e241b5c2eba7369e50d312490d5d8d44083eedc64"
+  },
+  {
+    "name": "relay5-beta-1.0.tar",
+    "bytes": 4464640,
+    "sha256": "dde5785f5e33a6841e17d0738066b4a5eba85ac5d8847c7da1fca1d9d8d4c96d"
+  },
+  {
+    "name": "Relay5BetaRelease.pdf",
+    "bytes": 681815,
+    "sha256": "90b65c7ff01f9a03bf62e18995dfe752aa0e5f809625a77a126c1e363aef6310"
+  },
+  {
+    "name": "SIM Server Installation Guide-20210916.pdf",
+    "bytes": 772006,
+    "sha256": "17447f04fd3d137b256a48d7935a465cd184bfad6cbdb46d2a465cb6c8510e96"
+  },
+  {
+    "name": "radmsrv_install-v1.09.sh",
+    "bytes": 784444,
+    "sha256": "0f5ed88b90c66176dd1f0fab65ddab341a0aadf35404df1c3ab92fe2a8ef5f3e"
+  },
+  {
+    "name": "goip_install-v1.30.1.tar.gz",
+    "bytes": 3421080,
+    "sha256": "aa23a30e6260c29d947aebb34e0ede7b6df678be312acacc4547f35f18254b27"
+  },
+  {
+    "name": "SMS Server Installation Guide-20210630.pdf",
+    "bytes": 721985,
+    "sha256": "94ee95157ed3ccfe18b8a36687591e6195653c20fd4e8689b853b66924af7fde"
+  },
+  {
+    "name": "GOIP_sim_server_en.pdf",
+    "bytes": 487581,
+    "sha256": "6f33dd87df950595490c4a416a781359012ba14dd4ca3e45d86eb8031d1f15f5"
+  }
+]

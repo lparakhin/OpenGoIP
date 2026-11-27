@@ -1,0 +1,45 @@
+#!/bin/sh
+RC_CONF=/var/run/rc.conf
+dns_resolv_conf=/etc/resolv.conf
+dnsmasq_resolv_conf=/etc/resolv_dnsmasq.conf
+IF=$1
+DEV=$2
+SP=$3
+IP=$4
+RP=$5
+PA=$6
+
+# include the enviro's
+. $RC_CONF
+
+echo $0: ifname $IF device $DEV speed $SP ip $IP remote $RP param $PA
+
+/sbin/ifconfig $IF mtu $wan_pppoe_mtu
+
+route add default gw $RP dev $IF
+
+#. /etc/config
+#. /etc/sysconfig/define
+
+if [ "$wan_dnsauto_enable" = "1" -a -f /tmp/ppp/resolv.conf ]; then
+        rm -f /tmp/ppp/resolv.prev
+        if [ "$feature_3dns_enable" = "1" ]; then
+		dns_resolv_conf=$dnsmasq_resolv_conf;
+	fi
+        if [ -f $dns_resolv_conf ]; then
+                cp $dns_resolv_conf /tmp/ppp/resolv.prev
+                grep domain /tmp/ppp/resolv.prev > $dns_resolv_conf
+                grep search /tmp/ppp/resolv.prev >> $dns_resolv_conf
+                cat /tmp/ppp/resolv.conf >> $dns_resolv_conf
+        else
+                cp /tmp/ppp/resolv.conf $dns_resolv_conf
+        fi
+fi
+
+	$ECHO " PPPOE Connected!" > /dev/console
+#	echo "led on" > /dev/led0
+#	/etc/scripts/firewall.sh restart > /dev/console
+
+setsyscfg -a LAN_PORT_STATE=up
+
+/etc/init.d/wanservices.sh restart

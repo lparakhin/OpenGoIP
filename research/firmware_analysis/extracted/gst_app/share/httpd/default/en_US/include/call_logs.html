@@ -1,0 +1,349 @@
+	<style type="text/css">
+		#forTable table thead td{
+			background-color: #003366;
+			color: #fff;
+		}
+		#forTable td {
+			/*width: 100px;*/
+			text-align: center;
+			border: 1px solid #000000;
+			padding: 5px;
+			min-width: 100px;
+			white-space:nowrap;
+		}
+		#forTable table {
+			border: 1px solid #000000;
+		}
+		#forTable{
+            /*width: 880px;*/
+            max-height: 600px;
+            overflow: auto;
+            /*background: #ddd;*/
+            box-shadow: 0 0 1px 3px #ddd;
+        }
+        /*#time1,#time2,#filter-text {
+        	display: none;
+        }*/
+		ul {
+        	list-style: none;
+        	margin: 0;
+        	padding: 0;
+        }
+        ul li {
+        	display: none;
+        }
+        ul li span {
+        	display: inline-block;
+        	width: 100px;
+        }
+		#add-btn {
+        	margin: 10px 0 ;
+        }
+		.filter-rule {
+			margin-left: 10px;
+		}
+	</style>
+	<script type="text/javascript">
+		window.onload = function(){
+			var now = new Date().getTime();
+			var once = 2000;
+			var page = 10000 / once;
+			var index = 0;
+			var lists;
+			var selectMode = null;
+			var selector = document.querySelector("#selector");
+			var time1 = document.querySelector("#time1");
+			var time2 = document.querySelector("#time2");
+			var outLine = document.querySelector("#line");
+			var caller = document.querySelector("#caller");
+			var callee = document.querySelector("#callee");
+			var addBtn = document.querySelector("#add-btn");
+			var tbody = document.querySelector("#tbody");
+			var forTime = document.querySelector("#forTime");
+			var forLine = document.querySelector("#forLine");
+			var forCaller = document.querySelector("#forCaller");
+			var forCallee = document.querySelector("#forCallee");
+			var allLi = document.querySelectorAll("ul li");
+			var tableCont = document.querySelector('#forTable');
+			var slot = ["0","A","B","C","D"];
+			function toggle(obj,lineNum) {
+				if(obj.checked){
+					allLi[lineNum].style.display = "block";
+				}else{
+					allLi[lineNum].style.display = "none";
+				}
+			}
+			forTime.onclick = function(){toggle(this,0);}
+			forLine.onclick = function(){toggle(this,1);}
+			forCaller.onclick = function(){toggle(this,2);}
+			forCallee.onclick = function(){toggle(this,3);}
+			function transformTime(num) {
+				if(num<10){
+			 		num="0"+num;
+			 	}
+			 	return num;
+			}
+		 	Date.prototype.toLocaleString = function() {
+				return this.getFullYear()+"/"+transformTime(this.getMonth()+1)+"/"+transformTime(this.getDate())+' '+transformTime(this.getHours())+':'+transformTime(this.getMinutes())+':'+transformTime(this.getSeconds());
+			}
+
+			addBtn.onclick = function(){
+				tbody.innerHTML="";
+				index = 0;
+				tableCont.scrollTo(0, 0);
+				appendData(lists,lists.length);
+			}
+			
+			
+			function appendData(lists,curTotal){
+				
+
+				if(index>=lists.length){
+					return;
+				}
+
+				window.requestAnimationFrame(function(){
+					var fragment = document.createDocumentFragment();
+					for(var i=0;i<(curTotal>once?once:curTotal);i++) {
+						var _index=[];
+						var line = lists[index];
+
+						for(var j=0;j<line.length;j++){
+							if(lists[index][j] == "\""){
+								_index.push(j)
+							}
+						}
+						var slice1 = line.substring(_index[0],_index[1]+1);
+						var slice2 = line.substring(_index[2],_index[3]+1);
+						var slice3 = line.substring(_index[4],_index[5]+1);
+						var slice4 = line.substring(_index[6],_index[7]+1);
+						// console.log(slice1+"\n"+slice2+"\n"+slice3+"\n"+slice4);
+						line = line.replace(slice1,"").replace(slice2,"").replace(slice3,"").replace(slice4,"");
+						slice1 = slice1.substring(1,slice1.length-1);
+						slice2 = slice2.substring(1,slice2.length-1);
+						slice3 = slice3.substring(1,slice3.length-1);
+						slice4 = slice4.substring(1,slice4.length-1);
+						line = line.split(",");
+						var trLine = document.createElement("tr");
+						// var theArray = lists[index].match(r);
+						// console.log(theArray);
+						var handUper;
+						if(line[10]=="a"){
+							handUper = "GoIP";
+						}else if(line[10]=="b"){
+							handUper = "Network"
+						}else{
+							handUper = "PLMN"
+						}
+						var handUperR;
+						if(slice4 == "GSM drop" || slice4 == ""){
+							handUperR = "Normal call clearing";
+						}else{
+							handUperR = slice4;
+						}
+						<%if $(MODEL='GoIPx32-SIMX4')>
+						trLine.innerHTML = "<td>"+new Date(parseInt(line[0]*1000)).toLocaleString()+"</td><td>"+slice1+"</td><td>"+slice2+"</td><td>"+(line[3]==0?"":line[3])+"</td><td>"+slot[parseInt(line[4])]+"</td><td>"+(slice3==0?"":slice3)+"</td><td>"+line[6]+"</td><td>"+(line[7]==0?"":new Date(parseInt(line[7]*1000)).toLocaleString())+"</td><td>"+(line[8]==0?"":new Date(parseInt(line[8]*1000)).toLocaleString())+"</td><td>"+(line[9]==0?"":new Date(parseInt(line[9]*1000)).toLocaleString())+"</td><td>"+handUper+"</td><td>"+handUperR+"</td>";
+						<%else>
+						trLine.innerHTML = "<td>"+new Date(parseInt(line[0]*1000)).toLocaleString()+"</td><td>"+slice1+"</td><td>"+slice2+"</td><td>"+(line[3]==0?"":line[3])+"</td><td>"+(slice3==0?"":slice3)+"</td><td>"+line[6]+"</td><td>"+(line[7]==0?"":new Date(parseInt(line[7]*1000)).toLocaleString())+"</td><td>"+(line[8]==0?"":new Date(parseInt(line[8]*1000)).toLocaleString())+"</td><td>"+(line[9]==0?"":new Date(parseInt(line[9]*1000)).toLocaleString())+"</td><td>"+handUper+"</td><td>"+handUperR+"</td>";
+						<%endif>
+						var timeF = new Date(time1.value).getTime(),
+							timeS = new Date(time2.value).getTime(),
+							lineValue = outLine.value,
+							callerValue = caller.value,
+							calleeValue = callee.value;
+						if(forTime.checked && forLine.checked && forCaller.checked && forCallee.checked){
+							if(((line[0]>=timeF/1000) && (line[0]<=timeS/1000)) && line[3]==lineValue && slice1==callerValue && slice2==calleeValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(forTime.checked && forLine.checked && forCaller.checked && !forCallee.checked){
+							if(((line[0]>=timeF/1000) && (line[0]<=timeS/1000)) && line[3]==lineValue && slice1==callerValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(forTime.checked && forLine.checked && !forCaller.checked && forCallee.checked){
+							if(((line[0]>=timeF/1000) && (line[0]<=timeS/1000)) && line[3]==lineValue && slice2==calleeValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(forTime.checked && !forLine.checked && forCaller.checked && forCallee.checked){
+							if(((line[0]>=timeF/1000) && (line[0]<=timeS/1000)) && slice1==callerValue && slice2==calleeValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(!forTime.checked && forLine.checked && forCaller.checked && forCallee.checked){
+							if(line[3]==lineValue && slice1==callerValue && slice2==calleeValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(forTime.checked && forLine.checked && !forCaller.checked && !forCallee.checked){
+							if(((line[0]>=timeF/1000) && (line[0]<=timeS/1000)) && line[3]==lineValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(forTime.checked && !forLine.checked && forCaller.checked && !forCallee.checked){
+							if(((line[0]>=timeF/1000) && (line[0]<=timeS/1000)) && slice1==callerValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(!forTime.checked && forLine.checked && forCaller.checked && !forCallee.checked){
+							if(line[3]==lineValue && slice1==callerValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(forTime.checked && !forLine.checked && !forCaller.checked && forCallee.checked){
+							if(((line[0]>=timeF/1000) && (line[0]<=timeS/1000)) && slice2==calleeValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(!forTime.checked && forLine.checked && !forCaller.checked && forCallee.checked){
+							if(line[3]==lineValue && slice2==calleeValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(!forTime.checked && !forLine.checked && forCaller.checked && forCallee.checked){
+							if(slice1==callerValue && slice2==calleeValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(!forTime.checked && !forLine.checked && !forCaller.checked && forCallee.checked){
+							if(slice2==calleeValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(!forTime.checked && !forLine.checked && forCaller.checked && !forCallee.checked){
+							if(slice1==callerValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(!forTime.checked && forLine.checked && !forCaller.checked && !forCallee.checked){
+							if(line[3]==lineValue){
+								fragment.appendChild(trLine);
+							}
+						}else if(forTime.checked && !forLine.checked && !forCaller.checked && !forCallee.checked){
+							if((line[0]>=timeF/1000) && (line[0]<=timeS/1000)){
+								fragment.appendChild(trLine);
+							}
+						}else if(!forTime.checked && !forLine.checked && !forCaller.checked && !forCallee.checked){
+							fragment.appendChild(trLine);
+						}
+						index++;
+						// console.log(i + ":" +new Date())
+					}
+					tbody.appendChild(fragment);
+					appendData(lists,curTotal-once);
+				})
+				
+				console.log(new Date().getTime() - now);
+			}
+			function sortData(data){
+				data = data.slice(0,data.length-1);
+				lists = data.split("\n");
+				// console.log(lists)
+				// lists = data.split(";");
+				lists.sort(function(a,b){
+					var aa = parseInt(a.split(",")[0]);
+					var bb = parseInt(b.split(",")[0]);
+					// return aa-bb;//升序
+					return bb-aa;//降序
+				})
+				appendData(lists,lists.length);
+			}
+			function createXHR(){
+				var xhr;
+				if(window.XMLHttpRequest){
+					xhr = new XMLHttpRequest();
+				}else{
+					xhr = new ActiveXObject("Microsoft.XMLHTTP");
+				}
+				return xhr;
+			}
+			var xhr = createXHR();
+			xhr.onreadystatechange = function(){
+				if(xhr.readyState == 4  ){	
+					if(xhr.status == 200){
+						var xhr2 = createXHR();
+						xhr2.onreadystatechange = function(){
+							if(xhr2.readyState == 4){
+								if(xhr2.status == 200){
+									var data = xhr2.responseText + xhr.responseText;
+									sortData(data);
+								}else{
+									sortData(xhr.responseText);
+								}
+							}
+						}
+						xhr2.open("GET","callrecord_1",true);
+						xhr2.send();
+					}else {
+						var xhr2 = createXHR();
+						xhr2.onreadystatechange = function(){
+							if(xhr2.readyState == 4){
+								if(xhr2.status == 200){
+									var data = xhr2.responseText;
+									sortData(data);
+								}
+							}
+						}
+						xhr2.open("GET","callrecord_1",true);
+						xhr2.send();
+					}
+					
+				}
+			}
+			
+			xhr.open("GET","callrecord_0",true);
+			xhr.send();
+			
+			
+            /**
+             * scroll handle
+             * @param {event} e -- scroll event
+             */
+            function scrollHandle (e){
+                // console.log(this);
+                var scrollTop = this.scrollTop;
+                this.querySelector('thead').style.transform = 'translateY(' + scrollTop + 'px)';
+            }
+
+            tableCont.addEventListener('scroll',scrollHandle);
+
+			
+		}
+	</script>
+	<div class="title2">Call Records</div>
+	<div>
+		Filtering Rules<br>
+		<input type="checkbox" class="filter-rule" id="forTime">Time
+		<input type="checkbox" class="filter-rule" id="forLine">Line ID
+		<input type="checkbox" class="filter-rule" id="forCaller">Caller No.
+		<input type="checkbox" class="filter-rule" id="forCallee">Callee No.
+	</div>
+	<ul>
+		<li>
+			<span>Time</span><input type="text" id="time1" placeholder="YYYY/MM/DD hh:mm:ss">
+			<input type="text" id="time2" placeholder="YYYY/MM/DD hh:mm:ss">
+		</li>
+		<li>
+			<span>Line ID</span><input type="text" id="line">
+		</li>
+		<li>
+			<span>Caller No.</span><input type="text" id="caller">
+		</li>
+		<li>
+			<span>Callee No.</span><input type="text" id="callee">
+		</li>
+	</ul>
+	<input type="button" name="" id="add-btn" value="Filter">
+	<div id="forTable">
+		<table cellpadding="0" cellspacing="0" border="0" id="mytable">
+			<thead>
+				<tr>
+					<td>Recv Time</td>
+					<td>Caller No.</td>
+					<td>Callee No.</td>
+					<td>Line ID</td>
+					<%if $(MODEL='GoIPx32-SIMX4')>
+					<td>Slot</td>
+					<%endif>
+					<td>Outbound No.</td>
+					<td>Duration</td>
+					<td>Outbound Time</td>
+					<td>Answer Time</td>
+					<td>End Time</td>
+					<td>Hangup Side</td>
+					<td>Hangup Reason</td>
+				</tr>
+			</thead>
+			<tbody id="tbody">
+				
+			</tbody>
+		</table>
+	</div>

@@ -1,0 +1,33 @@
+#!/bin/sh
+	
+setsyscfg -a LAN_PORT_STATE=down
+setsyscfg VPN_STATUS=Disconnect
+cd /tmp
+route del default dev pptp0
+#mknod /dev/tun c 10 200
+PPTP_SERVER_ADDR=`getsyscfg PPTP_SERVER_ADDR`
+PPTP_SERVER_ID=`getsyscfg PPTP_SERVER_ID`
+PPTP_SERVER_PW=`getsyscfg PPTP_SERVER_PW`
+/bin/getipbyname ${PPTP_SERVER_ADDR}
+
+ETH0_MODE=`getsyscfg ETH0_MODE`
+
+if [ "${ETH0_MODE}" = "FIXED" ]; then
+	DEFAULT_ROUTE=`getsyscfg DEFAULT_ROUTE`
+        route del default gw ${DEFAULT_ROUTE}
+        route add default gw ${DEFAULT_ROUTE} metric 2
+        route add ${PPTP_SERVER_ADDR} gw ${DEFAULT_ROUTE}
+elif [ "${ETH0_MODE}" = "AUTO" ]; then
+	DEFAULT_ROUTE=`getsyscfg @default_route`
+	route del default gw ${DEFAULT_ROUTE}
+        route add default gw ${DEFAULT_ROUTE} metric 2
+	route add ${PPTP_SERVER_ADDR} gw ${DEFAULT_ROUTE}
+else
+	DEFAULT_ROUTE=`getsyscfg @default_route`
+        route del default dev ppp0
+        route add default dev ppp0 metric 2
+	route add ${PPTP_SERVER_ADDR} dev ppp0
+fi	
+/bin/pppmon pptp0 $$ &
+exec /bin/pptpcd ${PPTP_SERVER_ADDR} ${PPTP_SERVER_ID} ${PPTP_SERVER_PW} 
+

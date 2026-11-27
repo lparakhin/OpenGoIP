@@ -1,0 +1,4 @@
+%include /usr/etc/syscfg/user.def
+%include /usr/etc/syscfg/smb.def
+%include /usr/etc/syscfg/scheduler.def
+%include /usr/etc/syscfg/voip_lic.def 

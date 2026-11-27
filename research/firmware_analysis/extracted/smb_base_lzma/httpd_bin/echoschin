@@ -1,0 +1,2 @@
+#!/bin/sh
+write -n /etc/schin $1 $2 $3

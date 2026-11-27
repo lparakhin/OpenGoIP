@@ -1,0 +1,2 @@
+<%local page_title:=$("NetSky-32")>
+<%local page_banner:=$("NetSky-32")>

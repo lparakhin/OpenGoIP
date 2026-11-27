@@ -1,0 +1,204 @@
+{
+  "date": "2026-11-11",
+  "hardware_verified": false,
+  "original_binaries_executed": false,
+  "analysis": "static",
+  "packages": [
+    {
+      "name": "GHSFVT-1.1-68-9.pkg",
+      "bytes": 2949120,
+      "sha256": "d17b949477a9570bc4b1bcb291e6aa58e60a2b73caa09ac8b01dbcdbababfa16"
+    },
+    {
+      "name": "GST1610-1.01-70-18.pkg",
+      "bytes": 3461120,
+      "sha256": "950253068b36807b17802c50ba0e91854a3d6c88acfb28b60684aa6010128330"
+    },
+    {
+      "name": "SMBT32-1.01-4-10.pkg",
+      "bytes": 1785856,
+      "sha256": "92037db6f9b54e2455384941a89b6007ebafa60506555d54f0bb47d55819d638"
+    },
+    {
+      "name": "GS-4.01-102.pkg",
+      "bytes": 2756608,
+      "sha256": "988393217933e67da68d21bcf862acdfbcc7bb72ef042f60a61d97d2801b8bbd"
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "gst.sms.extended_keepalive",
+      "evidence": "gst_ata:00047fbc",
+      "state": "static_confirmed",
+      "hardware_verified": false
+    },
+    {
+      "id": "gst.network.cellinfo_hex_formatter",
+      "evidence": "gst_ata:0001bda4",
+      "state": "static_confirmed",
+      "warning": "%04X is minimum width; LINE_LAC also has module-specific writers"
+    },
+    {
+      "id": "gst.diagnostics.at_over_sms_udp",
+      "evidence": [
+        "gst_ata:00049754",
+        "gst_ata:0004530c"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false,
+      "dispatch_enabled": false
+    },
+    {
+      "id": "gst.sms.smsc_senttime",
+      "evidence": "gst_ata:0004916c",
+      "state": "static_confirmed",
+      "hardware_verified": false
+    },
+    {
+      "id": "gst.sms.smpp",
+      "evidence": [
+        "gst_smpp_client",
+        "gst_smpp_smsc"
+      ],
+      "state": "binaries_and_handlers_present",
+      "hardware_verified": false
+    },
+    {
+      "id": "smb.embedded_scheduler",
+      "evidence": [
+        "smb_scheduler",
+        "smb_app_lzma/bin/start_scheduler",
+        "smb_app_lzma/share/httpd/default/en_US/include/smb_setting.html"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false
+    },
+    {
+      "id": "sim.crypto.per_packet_rc4",
+      "evidence": [
+        "gst_smb_module:00013464",
+        "smb_sim:00014ac0"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false
+    },
+    {
+      "id": "remote.crypto.connection_rc4",
+      "evidence": "gst_radmcli:0000a2dc",
+      "state": "static_confirmed",
+      "hardware_verified": false
+    },
+    {
+      "id": "goip1.sms.native_udp",
+      "evidence": [
+        "g1_ata:00039e7c",
+        "g1_ata:00039aa4"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false,
+      "extended_receive_smsc_senttime": "not_found_in_reviewed_sender"
+    },
+    {
+      "id": "goip1.diagnostics.at_over_sms_udp",
+      "evidence": [
+        "g1_ata:00036978",
+        "g1_ata:00033280"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false,
+      "dispatch_enabled": false
+    },
+    {
+      "id": "goip1.network.cellinfo",
+      "evidence": "g1_ata:00015e54",
+      "state": "static_confirmed",
+      "module_branch_required": true
+    },
+    {
+      "id": "goip1.remote_sim",
+      "evidence": [
+        "g1_smb_module:0000aed8",
+        "g1_smb_module:0000c8b4",
+        "g1_smb_module:0000c548"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false
+    },
+    {
+      "id": "goip1.smpp.smsc",
+      "evidence": "g1_smpp_smsc",
+      "state": "binary_and_handlers_present",
+      "hardware_verified": false
+    },
+    {
+      "id": "goip1.smpp.client",
+      "state": "not_found_as_separate_binary",
+      "hardware_verified": false
+    },
+    {
+      "id": "goip1.radmin",
+      "evidence": "g1_radmcli:0000a650",
+      "state": "static_confirmed",
+      "hardware_verified": false
+    },
+    {
+      "id": "gs.network.bcch_not_cellid",
+      "evidence": [
+        "gs_ata:00014b28",
+        "gs_ata:00014914"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false,
+      "dispatch_enabled": false
+    },
+    {
+      "id": "gs.network.list_changes_lock",
+      "evidence": [
+        "gs_ata:000139b0",
+        "gs_ata:00013a64"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false,
+      "dispatch_enabled": false
+    },
+    {
+      "id": "gs.sms.bcch_report",
+      "evidence": [
+        "gs_ata:0003cd94"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false,
+      "dispatch_enabled": false
+    },
+    {
+      "id": "gs.remote_sim",
+      "evidence": [
+        "gs_smb_module:0001306c"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false,
+      "dispatch_enabled": false
+    },
+    {
+      "id": "gs.radmin",
+      "evidence": [
+        "gs_radmcli:0001160c"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false,
+      "dispatch_enabled": false
+    },
+    {
+      "id": "gs.smpp.smsc",
+      "evidence": [
+        "gs_smpp_smsc:0001083c"
+      ],
+      "state": "static_confirmed",
+      "hardware_verified": false,
+      "dispatch_enabled": false
+    }
+  ],
+  "research_revision": "0.8",
+  "compatibility_audit": "docs/COMPATIBILITY_AUDIT_RU.md",
+  "full_compatibility_confirmed": false
+}

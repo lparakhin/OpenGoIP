@@ -1,0 +1,2796 @@
+<%if $(httpd.requestMethod='POST')>
+<%if $(TELPORT -ge 1)>
+ <%if $(line1_apn!=L1_APN) || $(line1_apn_un!=L1_APN_UN) || $(line1_apn_pwd!=L1_APN_PWD) || $(line1_apn_atype!=L1_APN_ATYPE) || $(line1_apn_ptl!=L1_APN_PTL)>
+  <%set L1_APN:=$(line1_apn)>
+  <%set L1_APN_UN:=$(line1_apn_un)>
+  <%set L1_APN_PWD:=$(line1_apn_pwd)>
+  <%set L1_APN_ATYPE:=$(line1_apn_atype)>
+  <%set L1_APN_PTL:=$(line1_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET1>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 2)>
+ <%if $(line2_apn!=L2_APN) || $(line2_apn_un!=L2_APN_UN) || $(line2_apn_pwd!=L2_APN_PWD) || $(line2_apn_atype!=L2_APN_ATYPE) || $(line2_apn_ptl!=L2_APN_PTL)>
+  <%set L2_APN:=$(line2_apn)>
+  <%set L2_APN_UN:=$(line2_apn_un)>
+  <%set L2_APN_PWD:=$(line2_apn_pwd)>
+  <%set L2_APN_ATYPE:=$(line2_apn_atype)>
+  <%set L2_APN_PTL:=$(line2_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET2>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 3)>
+ <%if $(line3_apn!=L3_APN) || $(line3_apn_un!=L3_APN_UN) || $(line3_apn_pwd!=L3_APN_PWD) || $(line3_apn_atype!=L3_APN_ATYPE) || $(line3_apn_ptl!=L3_APN_PTL)>
+  <%set L3_APN:=$(line3_apn)>
+  <%set L3_APN_UN:=$(line3_apn_un)>
+  <%set L3_APN_PWD:=$(line3_apn_pwd)>
+  <%set L3_APN_ATYPE:=$(line3_apn_atype)>
+  <%set L3_APN_PTL:=$(line3_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET3>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 4)>
+ <%if $(line4_apn!=L4_APN) || $(line4_apn_un!=L4_APN_UN) || $(line4_apn_pwd!=L4_APN_PWD) || $(line4_apn_atype!=L4_APN_ATYPE) || $(line4_apn_ptl!=L4_APN_PTL)>
+  <%set L4_APN:=$(line4_apn)>
+  <%set L4_APN_UN:=$(line4_apn_un)>
+  <%set L4_APN_PWD:=$(line4_apn_pwd)>
+  <%set L4_APN_ATYPE:=$(line4_apn_atype)>
+  <%set L4_APN_PTL:=$(line4_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET4>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 5)>
+ <%if $(line5_apn!=L5_APN) || $(line5_apn_un!=L5_APN_UN) || $(line5_apn_pwd!=L5_APN_PWD) || $(line5_apn_atype!=L5_APN_ATYPE) || $(line5_apn_ptl!=L5_APN_PTL)>
+  <%set L5_APN:=$(line5_apn)>
+  <%set L5_APN_UN:=$(line5_apn_un)>
+  <%set L5_APN_PWD:=$(line5_apn_pwd)>
+  <%set L5_APN_ATYPE:=$(line5_apn_atype)>
+  <%set L5_APN_PTL:=$(line5_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET5>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 6)>
+ <%if $(line6_apn!=L6_APN) || $(line6_apn_un!=L6_APN_UN) || $(line6_apn_pwd!=L6_APN_PWD) || $(line6_apn_atype!=L6_APN_ATYPE) || $(line6_apn_ptl!=L6_APN_PTL)>
+  <%set L6_APN:=$(line6_apn)>
+  <%set L6_APN_UN:=$(line6_apn_un)>
+  <%set L6_APN_PWD:=$(line6_apn_pwd)>
+  <%set L6_APN_ATYPE:=$(line6_apn_atype)>
+  <%set L6_APN_PTL:=$(line6_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET6>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 7)>
+ <%if $(line7_apn!=L7_APN) || $(line7_apn_un!=L7_APN_UN) || $(line7_apn_pwd!=L7_APN_PWD) || $(line7_apn_atype!=L7_APN_ATYPE) || $(line7_apn_ptl!=L7_APN_PTL)>
+  <%set L7_APN:=$(line7_apn)>
+  <%set L7_APN_UN:=$(line7_apn_un)>
+  <%set L7_APN_PWD:=$(line7_apn_pwd)>
+  <%set L7_APN_ATYPE:=$(line7_apn_atype)>
+  <%set L7_APN_PTL:=$(line7_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET7>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 8)>
+ <%if $(line8_apn!=L8_APN) || $(line8_apn_un!=L8_APN_UN) || $(line8_apn_pwd!=L8_APN_PWD) || $(line8_apn_atype!=L8_APN_ATYPE) || $(line8_apn_ptl!=L8_APN_PTL)>
+  <%set L8_APN:=$(line8_apn)>
+  <%set L8_APN_UN:=$(line8_apn_un)>
+  <%set L8_APN_PWD:=$(line8_apn_pwd)>
+  <%set L8_APN_ATYPE:=$(line8_apn_atype)>
+  <%set L8_APN_PTL:=$(line8_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET8>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 9)>
+ <%if $(line9_apn!=L9_APN) || $(line9_apn_un!=L9_APN_UN) || $(line9_apn_pwd!=L9_APN_PWD) || $(line9_apn_atype!=L9_APN_ATYPE) || $(line9_apn_ptl!=L9_APN_PTL)>
+  <%set L9_APN:=$(line9_apn)>
+  <%set L9_APN_UN:=$(line9_apn_un)>
+  <%set L9_APN_PWD:=$(line9_apn_pwd)>
+  <%set L9_APN_ATYPE:=$(line9_apn_atype)>
+  <%set L9_APN_PTL:=$(line9_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET9>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 10)>
+ <%if $(line10_apn!=L10_APN) || $(line10_apn_un!=L10_APN_UN) || $(line10_apn_pwd!=L10_APN_PWD) || $(line10_apn_atype!=L10_APN_ATYPE) || $(line10_apn_ptl!=L10_APN_PTL)>
+  <%set L10_APN:=$(line10_apn)>
+  <%set L10_APN_UN:=$(line10_apn_un)>
+  <%set L10_APN_PWD:=$(line10_apn_pwd)>
+  <%set L10_APN_ATYPE:=$(line10_apn_atype)>
+  <%set L10_APN_PTL:=$(line10_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET10>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 11)>
+ <%if $(line11_apn!=L11_APN) || $(line11_apn_un!=L11_APN_UN) || $(line11_apn_pwd!=L11_APN_PWD) || $(line11_apn_atype!=L11_APN_ATYPE) || $(line11_apn_ptl!=L11_APN_PTL)>
+  <%set L11_APN:=$(line11_apn)>
+  <%set L11_APN_UN:=$(line11_apn_un)>
+  <%set L11_APN_PWD:=$(line11_apn_pwd)>
+  <%set L11_APN_ATYPE:=$(line11_apn_atype)>
+  <%set L11_APN_PTL:=$(line11_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET11>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 12)>
+ <%if $(line12_apn!=L12_APN) || $(line12_apn_un!=L12_APN_UN) || $(line12_apn_pwd!=L12_APN_PWD) || $(line12_apn_atype!=L12_APN_ATYPE) || $(line12_apn_ptl!=L12_APN_PTL)>
+  <%set L12_APN:=$(line12_apn)>
+  <%set L12_APN_UN:=$(line12_apn_un)>
+  <%set L12_APN_PWD:=$(line12_apn_pwd)>
+  <%set L12_APN_ATYPE:=$(line12_apn_atype)>
+  <%set L12_APN_PTL:=$(line12_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET12>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 13)>
+ <%if $(line13_apn!=L13_APN) || $(line13_apn_un!=L13_APN_UN) || $(line13_apn_pwd!=L13_APN_PWD) || $(line13_apn_atype!=L13_APN_ATYPE) || $(line13_apn_ptl!=L13_APN_PTL)>
+  <%set L13_APN:=$(line13_apn)>
+  <%set L13_APN_UN:=$(line13_apn_un)>
+  <%set L13_APN_PWD:=$(line13_apn_pwd)>
+  <%set L13_APN_ATYPE:=$(line13_apn_atype)>
+  <%set L13_APN_PTL:=$(line13_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET13>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 14)>
+ <%if $(line14_apn!=L14_APN) || $(line14_apn_un!=L14_APN_UN) || $(line14_apn_pwd!=L14_APN_PWD) || $(line14_apn_atype!=L14_APN_ATYPE) || $(line14_apn_ptl!=L14_APN_PTL)>
+  <%set L14_APN:=$(line14_apn)>
+  <%set L14_APN_UN:=$(line14_apn_un)>
+  <%set L14_APN_PWD:=$(line14_apn_pwd)>
+  <%set L14_APN_ATYPE:=$(line14_apn_atype)>
+  <%set L14_APN_PTL:=$(line14_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET14>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 15)>
+ <%if $(line15_apn!=L15_APN) || $(line15_apn_un!=L15_APN_UN) || $(line15_apn_pwd!=L15_APN_PWD) || $(line15_apn_atype!=L15_APN_ATYPE) || $(line15_apn_ptl!=L15_APN_PTL)>
+  <%set L15_APN:=$(line15_apn)>
+  <%set L15_APN_UN:=$(line15_apn_un)>
+  <%set L15_APN_PWD:=$(line15_apn_pwd)>
+  <%set L15_APN_ATYPE:=$(line15_apn_atype)>
+  <%set L15_APN_PTL:=$(line15_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET15>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 16)>
+ <%if $(line16_apn!=L16_APN) || $(line16_apn_un!=L16_APN_UN) || $(line16_apn_pwd!=L16_APN_PWD) || $(line16_apn_atype!=L16_APN_ATYPE) || $(line16_apn_ptl!=L16_APN_PTL)>
+  <%set L16_APN:=$(line16_apn)>
+  <%set L16_APN_UN:=$(line16_apn_un)>
+  <%set L16_APN_PWD:=$(line16_apn_pwd)>
+  <%set L16_APN_ATYPE:=$(line16_apn_atype)>
+  <%set L16_APN_PTL:=$(line16_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET16>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 17)>
+ <%if $(line17_apn!=L17_APN) || $(line17_apn_un!=L17_APN_UN) || $(line17_apn_pwd!=L17_APN_PWD) || $(line17_apn_atype!=L17_APN_ATYPE) || $(line17_apn_ptl!=L17_APN_PTL)>
+  <%set L17_APN:=$(line17_apn)>
+  <%set L17_APN_UN:=$(line17_apn_un)>
+  <%set L17_APN_PWD:=$(line17_apn_pwd)>
+  <%set L17_APN_ATYPE:=$(line17_apn_atype)>
+  <%set L17_APN_PTL:=$(line17_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET17>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 18)>
+ <%if $(line18_apn!=L18_APN) || $(line18_apn_un!=L18_APN_UN) || $(line18_apn_pwd!=L18_APN_PWD) || $(line18_apn_atype!=L18_APN_ATYPE) || $(line18_apn_ptl!=L18_APN_PTL)>
+  <%set L18_APN:=$(line18_apn)>
+  <%set L18_APN_UN:=$(line18_apn_un)>
+  <%set L18_APN_PWD:=$(line18_apn_pwd)>
+  <%set L18_APN_ATYPE:=$(line18_apn_atype)>
+  <%set L18_APN_PTL:=$(line18_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET18>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 19)>
+ <%if $(line19_apn!=L19_APN) || $(line19_apn_un!=L19_APN_UN) || $(line19_apn_pwd!=L19_APN_PWD) || $(line19_apn_atype!=L19_APN_ATYPE) || $(line19_apn_ptl!=L19_APN_PTL)>
+  <%set L19_APN:=$(line19_apn)>
+  <%set L19_APN_UN:=$(line19_apn_un)>
+  <%set L19_APN_PWD:=$(line19_apn_pwd)>
+  <%set L19_APN_ATYPE:=$(line19_apn_atype)>
+  <%set L19_APN_PTL:=$(line19_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET19>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 20)>
+ <%if $(line20_apn!=L20_APN) || $(line20_apn_un!=L20_APN_UN) || $(line20_apn_pwd!=L20_APN_PWD) || $(line20_apn_atype!=L20_APN_ATYPE) || $(line20_apn_ptl!=L20_APN_PTL)>
+  <%set L20_APN:=$(line20_apn)>
+  <%set L20_APN_UN:=$(line20_apn_un)>
+  <%set L20_APN_PWD:=$(line20_apn_pwd)>
+  <%set L20_APN_ATYPE:=$(line20_apn_atype)>
+  <%set L20_APN_PTL:=$(line20_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET20>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 21)>
+ <%if $(line21_apn!=L21_APN) || $(line21_apn_un!=L21_APN_UN) || $(line21_apn_pwd!=L21_APN_PWD) || $(line21_apn_atype!=L21_APN_ATYPE) || $(line21_apn_ptl!=L21_APN_PTL)>
+  <%set L21_APN:=$(line21_apn)>
+  <%set L21_APN_UN:=$(line21_apn_un)>
+  <%set L21_APN_PWD:=$(line21_apn_pwd)>
+  <%set L21_APN_ATYPE:=$(line21_apn_atype)>
+  <%set L21_APN_PTL:=$(line21_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET21>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 22)>
+ <%if $(line22_apn!=L22_APN) || $(line22_apn_un!=L22_APN_UN) || $(line22_apn_pwd!=L22_APN_PWD) || $(line22_apn_atype!=L22_APN_ATYPE) || $(line22_apn_ptl!=L22_APN_PTL)>
+  <%set L22_APN:=$(line22_apn)>
+  <%set L22_APN_UN:=$(line22_apn_un)>
+  <%set L22_APN_PWD:=$(line22_apn_pwd)>
+  <%set L22_APN_ATYPE:=$(line22_apn_atype)>
+  <%set L22_APN_PTL:=$(line22_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET22>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 23)>
+ <%if $(line23_apn!=L23_APN) || $(line23_apn_un!=L23_APN_UN) || $(line23_apn_pwd!=L23_APN_PWD) || $(line23_apn_atype!=L23_APN_ATYPE) || $(line23_apn_ptl!=L23_APN_PTL)>
+  <%set L23_APN:=$(line23_apn)>
+  <%set L23_APN_UN:=$(line23_apn_un)>
+  <%set L23_APN_PWD:=$(line23_apn_pwd)>
+  <%set L23_APN_ATYPE:=$(line23_apn_atype)>
+  <%set L23_APN_PTL:=$(line23_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET23>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 24)>
+ <%if $(line24_apn!=L24_APN) || $(line24_apn_un!=L24_APN_UN) || $(line24_apn_pwd!=L24_APN_PWD) || $(line24_apn_atype!=L24_APN_ATYPE) || $(line24_apn_ptl!=L24_APN_PTL)>
+  <%set L24_APN:=$(line24_apn)>
+  <%set L24_APN_UN:=$(line24_apn_un)>
+  <%set L24_APN_PWD:=$(line24_apn_pwd)>
+  <%set L24_APN_ATYPE:=$(line24_apn_atype)>
+  <%set L24_APN_PTL:=$(line24_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET24>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 25)>
+ <%if $(line25_apn!=L25_APN) || $(line25_apn_un!=L25_APN_UN) || $(line25_apn_pwd!=L25_APN_PWD) || $(line25_apn_atype!=L25_APN_ATYPE) || $(line25_apn_ptl!=L25_APN_PTL)>
+  <%set L25_APN:=$(line25_apn)>
+  <%set L25_APN_UN:=$(line25_apn_un)>
+  <%set L25_APN_PWD:=$(line25_apn_pwd)>
+  <%set L25_APN_ATYPE:=$(line25_apn_atype)>
+  <%set L25_APN_PTL:=$(line25_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET25>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 26)>
+ <%if $(line26_apn!=L26_APN) || $(line26_apn_un!=L26_APN_UN) || $(line26_apn_pwd!=L26_APN_PWD) || $(line26_apn_atype!=L26_APN_ATYPE) || $(line26_apn_ptl!=L26_APN_PTL)>
+  <%set L26_APN:=$(line26_apn)>
+  <%set L26_APN_UN:=$(line26_apn_un)>
+  <%set L26_APN_PWD:=$(line26_apn_pwd)>
+  <%set L26_APN_ATYPE:=$(line26_apn_atype)>
+  <%set L26_APN_PTL:=$(line26_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET26>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 27)>
+ <%if $(line27_apn!=L27_APN) || $(line27_apn_un!=L27_APN_UN) || $(line27_apn_pwd!=L27_APN_PWD) || $(line27_apn_atype!=L27_APN_ATYPE) || $(line27_apn_ptl!=L27_APN_PTL)>
+  <%set L27_APN:=$(line27_apn)>
+  <%set L27_APN_UN:=$(line27_apn_un)>
+  <%set L27_APN_PWD:=$(line27_apn_pwd)>
+  <%set L27_APN_ATYPE:=$(line27_apn_atype)>
+  <%set L27_APN_PTL:=$(line27_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET27>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 28)>
+ <%if $(line28_apn!=L28_APN) || $(line28_apn_un!=L28_APN_UN) || $(line28_apn_pwd!=L28_APN_PWD) || $(line28_apn_atype!=L28_APN_ATYPE) || $(line28_apn_ptl!=L28_APN_PTL)>
+  <%set L28_APN:=$(line28_apn)>
+  <%set L28_APN_UN:=$(line28_apn_un)>
+  <%set L28_APN_PWD:=$(line28_apn_pwd)>
+  <%set L28_APN_ATYPE:=$(line28_apn_atype)>
+  <%set L28_APN_PTL:=$(line28_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET28>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 29)>
+ <%if $(line29_apn!=L29_APN) || $(line29_apn_un!=L29_APN_UN) || $(line29_apn_pwd!=L29_APN_PWD) || $(line29_apn_atype!=L29_APN_ATYPE) || $(line29_apn_ptl!=L29_APN_PTL)>
+  <%set L29_APN:=$(line29_apn)>
+  <%set L29_APN_UN:=$(line29_apn_un)>
+  <%set L29_APN_PWD:=$(line29_apn_pwd)>
+  <%set L29_APN_ATYPE:=$(line29_apn_atype)>
+  <%set L29_APN_PTL:=$(line29_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET29>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 30)>
+ <%if $(line30_apn!=L30_APN) || $(line30_apn_un!=L30_APN_UN) || $(line30_apn_pwd!=L30_APN_PWD) || $(line30_apn_atype!=L30_APN_ATYPE) || $(line30_apn_ptl!=L30_APN_PTL)>
+  <%set L30_APN:=$(line30_apn)>
+  <%set L30_APN_UN:=$(line30_apn_un)>
+  <%set L30_APN_PWD:=$(line30_apn_pwd)>
+  <%set L30_APN_ATYPE:=$(line30_apn_atype)>
+  <%set L30_APN_PTL:=$(line30_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET30>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 31)>
+ <%if $(line31_apn!=L31_APN) || $(line31_apn_un!=L31_APN_UN) || $(line31_apn_pwd!=L31_APN_PWD) || $(line31_apn_atype!=L31_APN_ATYPE) || $(line31_apn_ptl!=L31_APN_PTL)>
+  <%set L31_APN:=$(line31_apn)>
+  <%set L31_APN_UN:=$(line31_apn_un)>
+  <%set L31_APN_PWD:=$(line31_apn_pwd)>
+  <%set L31_APN_ATYPE:=$(line31_apn_atype)>
+  <%set L31_APN_PTL:=$(line31_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET31>
+ <%endif>
+<%endif>
+<%if $(TELPORT -ge 32)>
+ <%if $(line32_apn!=L32_APN) || $(line32_apn_un!=L32_APN_UN) || $(line32_apn_pwd!=L32_APN_PWD) || $(line32_apn_atype!=L32_APN_ATYPE) || $(line32_apn_ptl!=L32_APN_PTL)>
+  <%set L32_APN:=$(line32_apn)>
+  <%set L32_APN_UN:=$(line32_apn_un)>
+  <%set L32_APN_PWD:=$(line32_apn_pwd)>
+  <%set L32_APN_ATYPE:=$(line32_apn_atype)>
+  <%set L32_APN_PTL:=$(line32_apn_ptl)>
+  <%call system.exec: /httpd_bin/echocmd, APNSET32>
+ <%endif>
+<%endif>
+
+<%endif>
+<script type="text/javascript">
+function auto(){
+	var from_line;//=document.getElementByName("apn_conf_tab").value;
+	var to_line=document.getElementById("to_line").value;
+	var i;
+	var obj=document.getElementsByName("apn_conf_tab");
+	for (var i=0;i<obj.length;i++){
+		if(obj[i].checked){ 
+			from_line=obj[i].value; 
+		} 
+	} 
+	if(to_line==-1){
+		if(confirm("Auto config all lines from line"+from_line+"?")){
+			for(i=1;i<=$(TELPORT);i++){
+				document.getElementById("line"+i+"_apn").value=document.getElementById("line"+from_line+"_apn").value;
+				document.getElementById("line"+i+"_apn_un").value=document.getElementById("line"+from_line+"_apn_un").value;
+				document.getElementById("line"+i+"_apn_pwd").value=document.getElementById("line"+from_line+"_apn_pwd").value;
+				document.getElementById("line"+i+"_apn_atype").value=document.getElementById("line"+from_line+"_apn_atype").value;
+				document.getElementById("line"+i+"_apn_ptl").value=document.getElementById("line"+from_line+"_apn_ptl").value;
+			}
+		} 
+	}else if(confirm("Auto config line"+to_line+" from line"+from_line+"?")){
+		document.getElementById("line"+to_line+"_apn").value=document.getElementById("line"+from_line+"_apn").value;
+		document.getElementById("line"+to_line+"_apn_un").value=document.getElementById("line"+from_line+"_apn_un").value;
+		document.getElementById("line"+to_line+"_apn_pwd").value=document.getElementById("line"+from_line+"_apn_pwd").value;
+		document.getElementById("line"+to_line+"_apn_atype").value=document.getElementById("line"+from_line+"_apn_atype").value;
+		document.getElementById("line"+to_line+"_apn_ptl").value=document.getElementById("line"+from_line+"_apn_ptl").value;
+	}
+}    
+</script>
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+	 <td colspan="2" class="title2" width="120" height="25" >SIM APN</td>
+	</tr>
+
+	<tr>
+	 <td colspan="2">
+
+	 <div id="sim_setting" class="visable">
+	  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr>
+		 <td align="center" valign="top">
+	  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+
+		<tr>
+		 <td colspan="2">
+
+		 <div id="apn_conf" class="visable">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+		  <tr>
+			<%if $(TELPORT -ge 1)>
+<td class="text"><input type=radio name="apn_conf_tab" value="1" onclick="toggle2('apn_conf_tab', 32, 0)" checked="checked">CH1&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<td class="text"><input type=radio name="apn_conf_tab" value="2" onclick="toggle2('apn_conf_tab', 32, 1)">CH2&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<td class="text"><input type=radio name="apn_conf_tab" value="3" onclick="toggle2('apn_conf_tab', 32, 2)">CH3&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<td class="text"><input type=radio name="apn_conf_tab" value="4" onclick="toggle2('apn_conf_tab', 32, 3)">CH4&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<td class="text"><input type=radio name="apn_conf_tab" value="5" onclick="toggle2('apn_conf_tab', 32, 4)">CH5&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<td class="text"><input type=radio name="apn_conf_tab" value="6" onclick="toggle2('apn_conf_tab', 32, 5)">CH6&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<td class="text"><input type=radio name="apn_conf_tab" value="7" onclick="toggle2('apn_conf_tab', 32, 6)">CH7&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<td class="text"><input type=radio name="apn_conf_tab" value="8" onclick="toggle2('apn_conf_tab', 32, 7)">CH8&nbsp;</td>
+<%endif>
+</tr>
+<tr>
+<%if $(TELPORT -ge 9)>
+<td class="text"><input type=radio name="apn_conf_tab" value="9" onclick="toggle2('apn_conf_tab', 32, 8)">CH9&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 10)>
+<td class="text"><input type=radio name="apn_conf_tab" value="10" onclick="toggle2('apn_conf_tab', 32, 9)">CH10&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 11)>
+<td class="text"><input type=radio name="apn_conf_tab" value="11" onclick="toggle2('apn_conf_tab', 32, 10)">CH11&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 12)>
+<td class="text"><input type=radio name="apn_conf_tab" value="12" onclick="toggle2('apn_conf_tab', 32, 11)">CH12&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 13)>
+<td class="text"><input type=radio name="apn_conf_tab" value="13" onclick="toggle2('apn_conf_tab', 32, 12)">CH13&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 14)>
+<td class="text"><input type=radio name="apn_conf_tab" value="14" onclick="toggle2('apn_conf_tab', 32, 13)">CH14&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 15)>
+<td class="text"><input type=radio name="apn_conf_tab" value="15" onclick="toggle2('apn_conf_tab', 32, 14)">CH15&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 16)>
+<td class="text"><input type=radio name="apn_conf_tab" value="16" onclick="toggle2('apn_conf_tab', 32, 15)">CH16&nbsp;</td>
+<%endif>
+</tr>
+<tr>
+<%if $(TELPORT -ge 17)>
+<td class="text"><input type=radio name="apn_conf_tab" value="17" onclick="toggle2('apn_conf_tab', 32, 16)">CH17&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 18)>
+<td class="text"><input type=radio name="apn_conf_tab" value="18" onclick="toggle2('apn_conf_tab', 32, 17)">CH18&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 19)>
+<td class="text"><input type=radio name="apn_conf_tab" value="19" onclick="toggle2('apn_conf_tab', 32, 18)">CH19&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 20)>
+<td class="text"><input type=radio name="apn_conf_tab" value="20" onclick="toggle2('apn_conf_tab', 32, 19)">CH20&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 21)>
+<td class="text"><input type=radio name="apn_conf_tab" value="21" onclick="toggle2('apn_conf_tab', 32, 20)">CH21&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 22)>
+<td class="text"><input type=radio name="apn_conf_tab" value="22" onclick="toggle2('apn_conf_tab', 32, 21)">CH22&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 23)>
+<td class="text"><input type=radio name="apn_conf_tab" value="23" onclick="toggle2('apn_conf_tab', 32, 22)">CH23&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 24)>
+<td class="text"><input type=radio name="apn_conf_tab" value="24" onclick="toggle2('apn_conf_tab', 32, 23)">CH24&nbsp;</td>
+<%endif>
+</tr>
+<tr>
+<%if $(TELPORT -ge 25)>
+<td class="text"><input type=radio name="apn_conf_tab" value="25" onclick="toggle2('apn_conf_tab', 32, 24)">CH25&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 26)>
+<td class="text"><input type=radio name="apn_conf_tab" value="26" onclick="toggle2('apn_conf_tab', 32, 25)">CH26&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 27)>
+<td class="text"><input type=radio name="apn_conf_tab" value="27" onclick="toggle2('apn_conf_tab', 32, 26)">CH27&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 28)>
+<td class="text"><input type=radio name="apn_conf_tab" value="28" onclick="toggle2('apn_conf_tab', 32, 27)">CH28&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 29)>
+<td class="text"><input type=radio name="apn_conf_tab" value="29" onclick="toggle2('apn_conf_tab', 32, 28)">CH29&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 30)>
+<td class="text"><input type=radio name="apn_conf_tab" value="30" onclick="toggle2('apn_conf_tab', 32, 29)">CH30&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 31)>
+<td class="text"><input type=radio name="apn_conf_tab" value="31" onclick="toggle2('apn_conf_tab', 32, 30)">CH31&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 32)>
+<td class="text"><input type=radio name="apn_conf_tab" value="32" onclick="toggle2('apn_conf_tab', 32, 31)">CH32&nbsp;</td>
+<%endif>
+ </tr>
+  </table>
+    <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+         <td>
+<div id="apn_conf_tab_0_div" class="visable">
+<div id="line1_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line1_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line1_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line1_apn" id="line1_apn" value="$(L1_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line1_apn_un" id="line1_apn_un" value="$(L1_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line1_apn_pwd" id="line1_apn_pwd" value="$(L1_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line1_apn_atype" id="line1_apn_atype" class="select">
+     <option value="0" $(L1_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L1_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L1_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L1_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line1_apn_ptl" id="line1_apn_ptl" class="select">
+     <option value="0" $(L1_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L1_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_1_div" class="invisible">
+<div id="line2_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line2_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line2_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line2_apn" id="line2_apn" value="$(L2_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line2_apn_un" id="line2_apn_un" value="$(L2_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line2_apn_pwd" id="line2_apn_pwd" value="$(L2_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line2_apn_atype" id="line2_apn_atype" class="select">
+     <option value="0" $(L2_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L2_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L2_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L2_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line2_apn_ptl" id="line2_apn_ptl" class="select">
+     <option value="0" $(L2_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L2_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_2_div" class="invisible">
+<div id="line3_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line3_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line3_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line3_apn" id="line3_apn" value="$(L3_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line3_apn_un" id="line3_apn_un" value="$(L3_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line3_apn_pwd" id="line3_apn_pwd" value="$(L3_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line3_apn_atype" id="line3_apn_atype" class="select">
+     <option value="0" $(L3_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L3_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L3_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L3_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line3_apn_ptl" id="line3_apn_ptl" class="select">
+     <option value="0" $(L3_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L3_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_3_div" class="invisible">
+<div id="line4_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line4_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line4_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line4_apn" id="line4_apn" value="$(L4_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line4_apn_un" id="line4_apn_un" value="$(L4_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line4_apn_pwd" id="line4_apn_pwd" value="$(L4_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line4_apn_atype" id="line4_apn_atype" class="select">
+     <option value="0" $(L4_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L4_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L4_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L4_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line4_apn_ptl" id="line4_apn_ptl" class="select">
+     <option value="0" $(L4_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L4_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_4_div" class="invisible">
+<div id="line5_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line5_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line5_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line5_apn" id="line5_apn" value="$(L5_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line5_apn_un" id="line5_apn_un" value="$(L5_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line5_apn_pwd" id="line5_apn_pwd" value="$(L5_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line5_apn_atype" id="line5_apn_atype" class="select">
+     <option value="0" $(L5_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L5_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L5_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L5_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line5_apn_ptl" id="line5_apn_ptl" class="select">
+     <option value="0" $(L5_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L5_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_5_div" class="invisible">
+<div id="line6_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line6_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line6_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line6_apn" id="line6_apn" value="$(L6_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line6_apn_un" id="line6_apn_un" value="$(L6_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line6_apn_pwd" id="line6_apn_pwd" value="$(L6_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line6_apn_atype" id="line6_apn_atype" class="select">
+     <option value="0" $(L6_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L6_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L6_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L6_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line6_apn_ptl" id="line6_apn_ptl" class="select">
+     <option value="0" $(L6_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L6_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_6_div" class="invisible">
+<div id="line7_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line7_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line7_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line7_apn" id="line7_apn" value="$(L7_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line7_apn_un" id="line7_apn_un" value="$(L7_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line7_apn_pwd" id="line7_apn_pwd" value="$(L7_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line7_apn_atype" id="line7_apn_atype" class="select">
+     <option value="0" $(L7_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L7_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L7_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L7_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line7_apn_ptl" id="line7_apn_ptl" class="select">
+     <option value="0" $(L7_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L7_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_7_div" class="invisible">
+<div id="line8_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line8_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line8_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line8_apn" id="line8_apn" value="$(L8_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line8_apn_un" id="line8_apn_un" value="$(L8_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line8_apn_pwd" id="line8_apn_pwd" value="$(L8_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line8_apn_atype" id="line8_apn_atype" class="select">
+     <option value="0" $(L8_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L8_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L8_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L8_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line8_apn_ptl" id="line8_apn_ptl" class="select">
+     <option value="0" $(L8_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L8_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_8_div" class="invisible">
+<div id="line9_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line9_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line9_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line9_apn" id="line9_apn" value="$(L9_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line9_apn_un" id="line9_apn_un" value="$(L9_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line9_apn_pwd" id="line9_apn_pwd" value="$(L9_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line9_apn_atype" id="line9_apn_atype" class="select">
+     <option value="0" $(L9_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L9_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L9_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L9_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line9_apn_ptl" id="line9_apn_ptl" class="select">
+     <option value="0" $(L9_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L9_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_9_div" class="invisible">
+<div id="line10_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line10_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line10_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line10_apn" id="line10_apn" value="$(L10_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line10_apn_un" id="line10_apn_un" value="$(L10_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line10_apn_pwd" id="line10_apn_pwd" value="$(L10_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line10_apn_atype" id="line10_apn_atype" class="select">
+     <option value="0" $(L10_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L10_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L10_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L10_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line10_apn_ptl" id="line10_apn_ptl" class="select">
+     <option value="0" $(L10_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L10_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_10_div" class="invisible">
+<div id="line11_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line11_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line11_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line11_apn" id="line11_apn" value="$(L11_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line11_apn_un" id="line11_apn_un" value="$(L11_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line11_apn_pwd" id="line11_apn_pwd" value="$(L11_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line11_apn_atype" id="line11_apn_atype" class="select">
+     <option value="0" $(L11_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L11_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L11_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L11_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line11_apn_ptl" id="line11_apn_ptl" class="select">
+     <option value="0" $(L11_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L11_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_11_div" class="invisible">
+<div id="line12_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line12_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line12_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line12_apn" id="line12_apn" value="$(L12_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line12_apn_un" id="line12_apn_un" value="$(L12_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line12_apn_pwd" id="line12_apn_pwd" value="$(L12_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line12_apn_atype" id="line12_apn_atype" class="select">
+     <option value="0" $(L12_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L12_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L12_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L12_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line12_apn_ptl" id="line12_apn_ptl" class="select">
+     <option value="0" $(L12_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L12_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_12_div" class="invisible">
+<div id="line13_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line13_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line13_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line13_apn" id="line13_apn" value="$(L13_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line13_apn_un" id="line13_apn_un" value="$(L13_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line13_apn_pwd" id="line13_apn_pwd" value="$(L13_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line13_apn_atype" id="line13_apn_atype" class="select">
+     <option value="0" $(L13_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L13_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L13_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L13_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line13_apn_ptl" id="line13_apn_ptl" class="select">
+     <option value="0" $(L13_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L13_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_13_div" class="invisible">
+<div id="line14_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line14_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line14_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line14_apn" id="line14_apn" value="$(L14_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line14_apn_un" id="line14_apn_un" value="$(L14_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line14_apn_pwd" id="line14_apn_pwd" value="$(L14_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line14_apn_atype" id="line14_apn_atype" class="select">
+     <option value="0" $(L14_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L14_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L14_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L14_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line14_apn_ptl" id="line14_apn_ptl" class="select">
+     <option value="0" $(L14_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L14_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_14_div" class="invisible">
+<div id="line15_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line15_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line15_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line15_apn" id="line15_apn" value="$(L15_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line15_apn_un" id="line15_apn_un" value="$(L15_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line15_apn_pwd" id="line15_apn_pwd" value="$(L15_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line15_apn_atype" id="line15_apn_atype" class="select">
+     <option value="0" $(L15_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L15_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L15_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L15_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line15_apn_ptl" id="line15_apn_ptl" class="select">
+     <option value="0" $(L15_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L15_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_15_div" class="invisible">
+<div id="line16_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line16_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line16_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line16_apn" id="line16_apn" value="$(L16_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line16_apn_un" id="line16_apn_un" value="$(L16_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line16_apn_pwd" id="line16_apn_pwd" value="$(L16_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line16_apn_atype" id="line16_apn_atype" class="select">
+     <option value="0" $(L16_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L16_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L16_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L16_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line16_apn_ptl" id="line16_apn_ptl" class="select">
+     <option value="0" $(L16_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L16_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_16_div" class="invisible">
+<div id="line17_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line17_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line17_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line17_apn" id="line17_apn" value="$(L17_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line17_apn_un" id="line17_apn_un" value="$(L17_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line17_apn_pwd" id="line17_apn_pwd" value="$(L17_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line17_apn_atype" id="line17_apn_atype" class="select">
+     <option value="0" $(L17_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L17_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L17_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L17_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line17_apn_ptl" id="line17_apn_ptl" class="select">
+     <option value="0" $(L17_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L17_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_17_div" class="invisible">
+<div id="line18_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line18_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line18_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line18_apn" id="line18_apn" value="$(L18_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line18_apn_un" id="line18_apn_un" value="$(L18_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line18_apn_pwd" id="line18_apn_pwd" value="$(L18_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line18_apn_atype" id="line18_apn_atype" class="select">
+     <option value="0" $(L18_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L18_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L18_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L18_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line18_apn_ptl" id="line18_apn_ptl" class="select">
+     <option value="0" $(L18_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L18_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_18_div" class="invisible">
+<div id="line19_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line19_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line19_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line19_apn" id="line19_apn" value="$(L19_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line19_apn_un" id="line19_apn_un" value="$(L19_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line19_apn_pwd" id="line19_apn_pwd" value="$(L19_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line19_apn_atype" id="line19_apn_atype" class="select">
+     <option value="0" $(L19_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L19_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L19_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L19_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line19_apn_ptl" id="line19_apn_ptl" class="select">
+     <option value="0" $(L19_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L19_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_19_div" class="invisible">
+<div id="line20_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line20_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line20_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line20_apn" id="line20_apn" value="$(L20_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line20_apn_un" id="line20_apn_un" value="$(L20_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line20_apn_pwd" id="line20_apn_pwd" value="$(L20_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line20_apn_atype" id="line20_apn_atype" class="select">
+     <option value="0" $(L20_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L20_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L20_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L20_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line20_apn_ptl" id="line20_apn_ptl" class="select">
+     <option value="0" $(L20_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L20_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_20_div" class="invisible">
+<div id="line21_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line21_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line21_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line21_apn" id="line21_apn" value="$(L21_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line21_apn_un" id="line21_apn_un" value="$(L21_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line21_apn_pwd" id="line21_apn_pwd" value="$(L21_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line21_apn_atype" id="line21_apn_atype" class="select">
+     <option value="0" $(L21_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L21_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L21_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L21_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line21_apn_ptl" id="line21_apn_ptl" class="select">
+     <option value="0" $(L21_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L21_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_21_div" class="invisible">
+<div id="line22_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line22_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line22_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line22_apn" id="line22_apn" value="$(L22_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line22_apn_un" id="line22_apn_un" value="$(L22_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line22_apn_pwd" id="line22_apn_pwd" value="$(L22_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line22_apn_atype" id="line22_apn_atype" class="select">
+     <option value="0" $(L22_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L22_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L22_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L22_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line22_apn_ptl" id="line22_apn_ptl" class="select">
+     <option value="0" $(L22_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L22_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_22_div" class="invisible">
+<div id="line23_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line23_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line23_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line23_apn" id="line23_apn" value="$(L23_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line23_apn_un" id="line23_apn_un" value="$(L23_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line23_apn_pwd" id="line23_apn_pwd" value="$(L23_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line23_apn_atype" id="line23_apn_atype" class="select">
+     <option value="0" $(L23_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L23_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L23_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L23_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line23_apn_ptl" id="line23_apn_ptl" class="select">
+     <option value="0" $(L23_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L23_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_23_div" class="invisible">
+<div id="line24_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line24_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line24_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line24_apn" id="line24_apn" value="$(L24_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line24_apn_un" id="line24_apn_un" value="$(L24_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line24_apn_pwd" id="line24_apn_pwd" value="$(L24_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line24_apn_atype" id="line24_apn_atype" class="select">
+     <option value="0" $(L24_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L24_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L24_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L24_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line24_apn_ptl" id="line24_apn_ptl" class="select">
+     <option value="0" $(L24_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L24_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_24_div" class="invisible">
+<div id="line25_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line25_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line25_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line25_apn" id="line25_apn" value="$(L25_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line25_apn_un" id="line25_apn_un" value="$(L25_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line25_apn_pwd" id="line25_apn_pwd" value="$(L25_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line25_apn_atype" id="line25_apn_atype" class="select">
+     <option value="0" $(L25_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L25_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L25_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L25_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line25_apn_ptl" id="line25_apn_ptl" class="select">
+     <option value="0" $(L25_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L25_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_25_div" class="invisible">
+<div id="line26_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line26_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line26_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line26_apn" id="line26_apn" value="$(L26_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line26_apn_un" id="line26_apn_un" value="$(L26_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line26_apn_pwd" id="line26_apn_pwd" value="$(L26_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line26_apn_atype" id="line26_apn_atype" class="select">
+     <option value="0" $(L26_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L26_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L26_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L26_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line26_apn_ptl" id="line26_apn_ptl" class="select">
+     <option value="0" $(L26_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L26_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_26_div" class="invisible">
+<div id="line27_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line27_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line27_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line27_apn" id="line27_apn" value="$(L27_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line27_apn_un" id="line27_apn_un" value="$(L27_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line27_apn_pwd" id="line27_apn_pwd" value="$(L27_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line27_apn_atype" id="line27_apn_atype" class="select">
+     <option value="0" $(L27_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L27_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L27_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L27_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line27_apn_ptl" id="line27_apn_ptl" class="select">
+     <option value="0" $(L27_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L27_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_27_div" class="invisible">
+<div id="line28_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line28_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line28_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line28_apn" id="line28_apn" value="$(L28_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line28_apn_un" id="line28_apn_un" value="$(L28_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line28_apn_pwd" id="line28_apn_pwd" value="$(L28_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line28_apn_atype" id="line28_apn_atype" class="select">
+     <option value="0" $(L28_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L28_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L28_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L28_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line28_apn_ptl" id="line28_apn_ptl" class="select">
+     <option value="0" $(L28_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L28_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_28_div" class="invisible">
+<div id="line29_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line29_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line29_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line29_apn" id="line29_apn" value="$(L29_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line29_apn_un" id="line29_apn_un" value="$(L29_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line29_apn_pwd" id="line29_apn_pwd" value="$(L29_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line29_apn_atype" id="line29_apn_atype" class="select">
+     <option value="0" $(L29_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L29_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L29_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L29_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line29_apn_ptl" id="line29_apn_ptl" class="select">
+     <option value="0" $(L29_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L29_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_29_div" class="invisible">
+<div id="line30_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line30_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line30_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line30_apn" id="line30_apn" value="$(L30_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line30_apn_un" id="line30_apn_un" value="$(L30_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line30_apn_pwd" id="line30_apn_pwd" value="$(L30_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line30_apn_atype" id="line30_apn_atype" class="select">
+     <option value="0" $(L30_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L30_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L30_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L30_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line30_apn_ptl" id="line30_apn_ptl" class="select">
+     <option value="0" $(L30_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L30_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_30_div" class="invisible">
+<div id="line31_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line31_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line31_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line31_apn" id="line31_apn" value="$(L31_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line31_apn_un" id="line31_apn_un" value="$(L31_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line31_apn_pwd" id="line31_apn_pwd" value="$(L31_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line31_apn_atype" id="line31_apn_atype" class="select">
+     <option value="0" $(L31_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L31_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L31_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L31_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line31_apn_ptl" id="line31_apn_ptl" class="select">
+     <option value="0" $(L31_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L31_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+<div id="apn_conf_tab_31_div" class="invisible">
+<div id="line32_apn_conf" class="visable">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+        <td colspan="2">
+        <div id="line32_apn_target" class="visible">
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+      
+        <tr>
+         <td colspan="2">
+         
+         <div id="line32_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">APN</td>
+             <td width="160" class="text">
+             <input type="text" name="line32_apn" id="line32_apn" value="$(L32_APN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Username</td>
+             <td width="160" class="text">
+             <input type="text" name="line32_apn_un" id="line32_apn_un" value="$(L32_APN_UN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Password</td>
+             <td width="160" class="text">
+             <input type="text" name="line32_apn_pwd" id="line32_apn_pwd" value="$(L32_APN_PWD)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Authenticarion</td>
+             <td width="160" class="text">
+  <select name="line32_apn_atype" id="line32_apn_atype" class="select">
+     <option value="0" $(L32_APN_ATYPE='0'?'selected':'')>None</option>
+     <option value="1" $(L32_APN_ATYPE='1'?'selected':'')>PAP</option>
+     <option value="2" $(L32_APN_ATYPE='2'?'selected':'')>CHAP</option>
+     <option value="3" $(L32_APN_ATYPE='3'?'selected':'')>PAP or CHAP</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Protocol</td>
+             <td width="160" class="text">
+  <select name="line32_apn_ptl" id="line32_apn_ptl" class="select">
+     <option value="0" $(L32_APN_PTL!='1'?'selected':'')>IPv4</option>
+     <option value="1" $(L32_APN_PTL='1'?'selected':'')>IPv4/IPv6</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+        </div>
+        </td>
+        </tr>
+        </table>
+</div>
+</div>
+
+
+</td>
+			</tr>
+		  </table>
+
+    <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+             <td width="120" height="25" class="title1"></td>
+             <td width="160" class="text">
+	       <input type="button" id="autoBtn" class="button" onclick="auto()" value="Copy to">
+	       <select name="to_line" id="to_line">
+                 <option value="-1">All Lines</option>
+                 <option value="1">Line 1</option>
+		<%if $(TELPORT -ge 4)>
+                 <option value="2">Line 2</option>
+                 <option value="3">Line 3</option>
+                 <option value="4">Line 4</option>
+		<%endif>
+		<%if $(TELPORT -ge 8)>
+                 <option value="5">Line 5</option>
+                 <option value="6">Line 6</option>
+                 <option value="7">Line 7</option>
+                 <option value="8">Line 8</option>
+		<%endif>
+		<%if $(TELPORT -ge 16)>
+                 <option value="9">Line 9</option>
+                 <option value="10">Line 10</option>
+                 <option value="11">Line 11</option>
+                 <option value="12">Line 12</option>
+                 <option value="13">Line 13</option>
+                 <option value="14">Line 14</option>
+                 <option value="15">Line 15</option>
+                 <option value="16">Line 16</option>
+		<%endif>
+		<%if $(TELPORT -ge 32)>
+                 <option value="17">Line 17</option>
+                 <option value="18">Line 18</option>
+                 <option value="19">Line 19</option>
+                 <option value="20">Line 20</option>
+                 <option value="21">Line 21</option>
+                 <option value="22">Line 22</option>
+                 <option value="23">Line 23</option>
+                 <option value="24">Line 24</option>
+                 <option value="25">Line 25</option>
+                 <option value="26">Line 26</option>
+                 <option value="27">Line 27</option>
+                 <option value="28">Line 28</option>
+                 <option value="29">Line 29</option>
+                 <option value="30">Line 30</option>
+                 <option value="31">Line 31</option>
+                 <option value="32">Line 32</option>
+		<%endif>
+	       </select>
+	     </td>
+        </tr>
+  </table>
+
+
+		 </div>
+
+		 </td>
+		</tr>
+
+	  </table>
+		</tr>
+	   </table>
+	 </div>
+	 </td>
+	</tr>
+
+  </table>
+<script lang="javascript" src="/script/addconfig.js"></script>
+

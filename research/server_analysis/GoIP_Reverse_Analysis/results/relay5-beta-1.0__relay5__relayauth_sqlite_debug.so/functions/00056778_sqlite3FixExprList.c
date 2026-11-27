@@ -1,0 +1,27 @@
+/* FUNCTION sqlite3FixExprList @ 00056778 */
+
+int sqlite3FixExprList(DbFixer *pFix,ExprList *pList)
+
+{
+  int iVar1;
+  ExprList_item *pEVar2;
+  int iVar3;
+  
+                    /* Unresolved local var: int i@[DW_OP_reg6(ESI)]
+                       Unresolved local var: ExprList_item * pItem@[DW_OP_reg3(EBX)] */
+  if ((pList != (ExprList *)0x0) && (pEVar2 = pList->a, 0 < pList->nExpr)) {
+    iVar3 = 0;
+    do {
+      iVar1 = sqlite3FixExpr(pFix,pEVar2->pExpr);
+      if (iVar1 != 0) {
+        return 1;
+      }
+      iVar3 = iVar3 + 1;
+      pEVar2 = pEVar2 + 1;
+    } while (iVar3 < pList->nExpr);
+  }
+  return 0;
+}
+
+
+

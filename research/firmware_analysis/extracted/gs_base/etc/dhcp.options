@@ -1,0 +1,3 @@
+#name          code    flags
+cfgsvr         166     string req
+cmdsvr         168     string

@@ -1,0 +1,40 @@
+/* 0000d120 FUN_0000d120 */
+
+int FUN_0000d120(char *param_1)
+
+{
+  int __fd;
+  int *piVar1;
+  char *pcVar2;
+  size_t __n;
+  int iVar3;
+  sockaddr local_84 [7];
+  
+  __fd = socket(1,2,0);
+  if (__fd < 0) {
+    piVar1 = __errno_location();
+    pcVar2 = strerror(*piVar1);
+    fprintf((FILE *)*DAT_0000d208,DAT_0000d20c,pcVar2);
+  }
+  else {
+    memset(local_84,0,0x70);
+    local_84[0].sa_family._0_1_ = 1;
+    local_84[0].sa_family._1_1_ = 0;
+    if (*param_1 == '\0') {
+      __n = strlen(param_1 + 1);
+      memcpy(local_84[0].sa_data + 1,param_1 + 1,__n);
+    }
+    else {
+      unlink(param_1);
+      strncpy(local_84[0].sa_data,param_1,0x6b);
+    }
+    iVar3 = bind(__fd,local_84,0x70);
+    if (iVar3 == 0) {
+      return __fd;
+    }
+    close(__fd);
+  }
+  return -1;
+}
+
+

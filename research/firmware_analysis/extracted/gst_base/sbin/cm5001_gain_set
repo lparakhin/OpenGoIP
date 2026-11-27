@@ -1,0 +1,23 @@
+#!/bin/sh
+
+if [ "${TELPORT}" = "8" -a "${DSPGAIN}" = "1" ]
+then
+	setsyscfg CM_L0_V_1=${CM_L0_V_2}
+	setsyscfg CM_L1_V_1=${CM_L1_V_2}
+	setsyscfg CM_L2_V_1=${CM_L2_V_2}
+	setsyscfg CM_L3_V_1=${CM_L3_V_2}
+	setsyscfg CM_L4_V_1=${CM_L4_V_2}
+	setsyscfg CM_L5_V_1=${CM_L5_V_2}
+	setsyscfg CM_L6_V_1=${CM_L6_V_2}
+	setsyscfg CM_L7_V_1=${CM_L7_V_2}
+
+	setsyscfg CM_L0_V_E_1=${CM_L0_V_E_2}
+	setsyscfg CM_L1_V_E_1=${CM_L1_V_E_2}
+	setsyscfg CM_L2_V_E_1=${CM_L2_V_E_2}
+	setsyscfg CM_L3_V_E_1=${CM_L3_V_E_2}
+	setsyscfg CM_L4_V_E_1=${CM_L4_V_E_2}
+	setsyscfg CM_L5_V_E_1=${CM_L5_V_E_2}
+	setsyscfg CM_L6_V_E_1=${CM_L6_V_E_2}
+	setsyscfg CM_L7_V_E_1=${CM_L7_V_E_2}
+fi
+

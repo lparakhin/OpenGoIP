@@ -1,0 +1,1598 @@
+{
+  "DAT_0000a0ec": {
+    "target": "000169bc",
+    "text": "+SIMDATA"
+  },
+  "DAT_0000a0f0": {
+    "target": "000169c8",
+    "text": "+SIMRESET"
+  },
+  "DAT_0000ac2c": {
+    "target": "00016b4c",
+    "text": "%s%d%x"
+  },
+  "DAT_0000ac40": {
+    "target": "00016b68",
+    "text": "simReset"
+  },
+  "DAT_0000ac44": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000a104": {
+    "target": "000169d4",
+    "text": "MBUSY"
+  },
+  "DAT_0000a108": {
+    "target": "000169dc",
+    "text": "MIDLE"
+  },
+  "DAT_0000a10c": {
+    "target": "000169e4",
+    "text": "MLOGIN"
+  },
+  "DAT_0000a110": {
+    "target": "000169ec",
+    "text": "MLOGOUT"
+  },
+  "DAT_0000a118": {
+    "target": "000169f4",
+    "text": "MDOWN"
+  },
+  "DAT_0000a11c": {
+    "target": "000169fc",
+    "text": "MUP"
+  },
+  "DAT_0000a120": {
+    "target": "00016a00",
+    "text": "MCUE"
+  },
+  "DAT_0000a124": {
+    "target": "00016a08",
+    "text": "MCUD"
+  },
+  "DAT_0000a128": {
+    "target": "00016a10",
+    "text": "GEXP"
+  },
+  "DAT_0000b8a8": {
+    "target": "00016b4c",
+    "text": "%s%d%x"
+  },
+  "DAT_0000b8b0": {
+    "target": "00016bfc",
+    "text": "%d,%d,%d,%d,%d,%d"
+  },
+  "DAT_0000b8c0": {
+    "target": "00016c10",
+    "text": "report_module_call_limit"
+  },
+  "DAT_0000b8c4": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000a12c": {
+    "target": "00016a18",
+    "text": "LOG"
+  },
+  "DAT_0000de3c": {
+    "target": "00016b4c",
+    "text": "%s%d%x"
+  },
+  "DAT_0000de4c": {
+    "target": "00017090",
+    "text": "report_module_message"
+  },
+  "DAT_0000de50": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000a130": {
+    "target": "00016a1c",
+    "text": "SMSID"
+  },
+  "DAT_0000a134": {
+    "target": "00016a24",
+    "text": "IMEI"
+  },
+  "DAT_0000a138": {
+    "target": "00016a2c",
+    "text": "IMSI"
+  },
+  "DAT_0000a13c": {
+    "target": "00016a34",
+    "text": "SMSLM"
+  },
+  "DAT_0000bb38": {
+    "target": "00016b4c",
+    "text": "%s%d%x"
+  },
+  "DAT_0000bb40": {
+    "target": "00016c08",
+    "text": "%d,%d"
+  },
+  "DAT_0000bb4c": {
+    "target": "00016c2c",
+    "text": "report_module_sms_limit"
+  },
+  "DAT_0000bb50": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000a140": {
+    "target": "00016a3c",
+    "text": "REGSTART"
+  },
+  "DAT_0000a148": {
+    "target": "00016a48",
+    "text": "DEBUG"
+  },
+  "DAT_00009d04": {
+    "target": "00016620",
+    "text": "+SIMDATA: \"%s\""
+  },
+  "DAT_00009d0c": {
+    "target": "00016644",
+    "text": "handle_sim_data"
+  },
+  "DAT_00009d10": {
+    "target": "00016654",
+    "text": "callback.c"
+  },
+  "DAT_00009d08": {
+    "target": "00016630",
+    "text": "cli%d error SIMDATA"
+  },
+  "DAT_00009d18": {
+    "target": "00016660",
+    "text": "AT+SIMDATA=\"9f0f\""
+  },
+  "DAT_00009d40": {
+    "target": "00016674",
+    "text": "AT+SIMDATA=\"9404\""
+  },
+  "DAT_00009d48": {
+    "target": "00016688",
+    "text": "AT+SIMDATA=\"611b\""
+  },
+  "DAT_00009d5c": {
+    "target": "0001669c",
+    "text": "AT+SIMDATA=\"6a82\""
+  },
+  "DAT_00009d74": {
+    "target": "00016734",
+    "text": "00C000001B"
+  },
+  "DAT_00009d88": {
+    "target": "00016910",
+    "text": "AT+SIMDATA=\"c0621982054221001c0a83026f3b8a01058b036f06068002011888009000\""
+  },
+  "DAT_00009d7c": {
+    "target": "0001678c",
+    "text": "00B2"
+  },
+  "DAT_00009d8c": {
+    "target": "0001695c",
+    "text": "AT+SIMDATA=\"b2ffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000\""
+  },
+  "DAT_00009d84": {
+    "target": "00016908",
+    "text": "00DC"
+  },
+  "DAT_00009d78": {
+    "target": "00016740",
+    "text": "AT+SIMDATA=\"c062198205422100b00183026f3c8a01058b036f0605800200b088009000\""
+  },
+  "DAT_00009d80": {
+    "target": "00016794",
+    "text": "AT+SIMDATA=\"b200ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000\""
+  },
+  "DAT_00009d60": {
+    "target": "000166b0",
+    "text": "A0C000000F"
+  },
+  "DAT_00009d70": {
+    "target": "00016700",
+    "text": "AT+SIMDATA=\"c0000001186f3b040012f0440102011c9000\""
+  },
+  "DAT_00009d68": {
+    "target": "000166f0",
+    "text": "A0B2"
+  },
+  "DAT_00009d6c": {
+    "target": "000166f8",
+    "text": "A0DC"
+  },
+  "DAT_00009d64": {
+    "target": "000166bc",
+    "text": "AT+SIMDATA=\"c0000000b06f3c040011f044010201b09000\""
+  },
+  "DAT_00009d90": {
+    "target": "000169a8",
+    "text": "AT+SIMDATA=\"9000\""
+  },
+  "DAT_0000f0c0": {
+    "target": "00017350",
+    "text": "%d: %s:[%p]\n"
+  },
+  "DAT_0000f0c4": {
+    "target": "00017360",
+    "text": "/dev/ttyS0"
+  },
+  "DAT_0000f374": {
+    "target": "000173a4",
+    "text": "dispatch_sock_events"
+  },
+  "DAT_0000f378": {
+    "target": "00017314",
+    "text": "app.c"
+  },
+  "DAT_0000f37c": {
+    "target": "000173bc",
+    "text": "error: %d"
+  },
+  "DAT_0000c0bc": {
+    "target": "00016c80",
+    "text": "cli_callback"
+  },
+  "DAT_0000c0c0": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_000156b4": {
+    "target": "00017db4",
+    "text": "%list"
+  },
+  "DAT_000156c0": {
+    "target": "00017db0",
+    "text": "!OK"
+  },
+  "DAT_00014174": {
+    "target": "00017b74",
+    "text": "echo_gateway_addr"
+  },
+  "DAT_00014178": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_00014180": {
+    "target": "00017b88",
+    "text": "ECHOSVR_ADDR"
+  },
+  "DAT_00014184": {
+    "target": "00017b98",
+    "text": "GKADDR"
+  },
+  "DAT_00014188": {
+    "target": "00017ba0",
+    "text": "202.96.136.145"
+  },
+  "DAT_0001418c": {
+    "target": "00017bb0",
+    "text": ":54210"
+  },
+  "DAT_00014190": {
+    "target": "00017bb8",
+    "text": "echo server address is not correct."
+  },
+  "DAT_00014198": {
+    "target": "00017bdc",
+    "text": "Echo addr: %s\n"
+  },
+  "DAT_000141b4": {
+    "target": "00017bec",
+    "text": "ECHOGWADDRRP"
+  },
+  "DAT_000106c0": {
+    "target": "000176e0",
+    "text": "calloc"
+  },
+  "DAT_000106c4": {
+    "target": "000176e8",
+    "text": "strdup"
+  },
+  "DAT_0000d348": {
+    "target": "00016f20",
+    "text": "cli_reconnect"
+  },
+  "DAT_0000d34c": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000d344": {
+    "target": "00016f08",
+    "text": "tcp sock failed!: %m"
+  },
+  "DAT_0000d354": {
+    "target": "00016f30",
+    "text": "id:%d, before connect"
+  },
+  "DAT_0000d364": {
+    "target": "00016f70",
+    "text": "id:%d, after connect"
+  },
+  "DAT_0000d35c": {
+    "target": "00016f48",
+    "text": "cli:%d, cannot connect to %s:%d: %m\n"
+  },
+  "DAT_00010444": {
+    "target": "00017508",
+    "text": "fstat"
+  },
+  "DAT_00010448": {
+    "target": "00017510",
+    "text": "mmap"
+  },
+  "DAT_00010450": {
+    "target": "00017518",
+    "text": "no symbols were associated to this file\n"
+  },
+  "DAT_00010454": {
+    "target": "00017544",
+    "text": "the symbol table didn't have an associated string table, wtf??\n"
+  },
+  "DAT_00010460": {
+    "target": "000175f0",
+    "text": "munmap"
+  },
+  "DAT_0001045c": {
+    "target": "000175c4",
+    "text": "there were no symbols in the symbol table!\n"
+  },
+  "DAT_00010458": {
+    "target": "00017584",
+    "text": "the associated string table for the symbol table is not valid!\n"
+  },
+  "DAT_0000a6d8": {
+    "target": "00016acc",
+    "text": "channel%d seq=%d %s SIMDATA="
+  },
+  "DAT_0000a6dc": {
+    "target": "00016aec",
+    "text": "%02x "
+  },
+  "DAT_0000a6e0": {
+    "target": "00016af4",
+    "text": "dump_msg"
+  },
+  "DAT_0000a6e4": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000f46c": {
+    "target": "000173c8",
+    "text": "app_run"
+  },
+  "DAT_0000f470": {
+    "target": "00017314",
+    "text": "app.c"
+  },
+  "DAT_0000d4d4": {
+    "target": "00016f88",
+    "text": "dns name error:%m\n"
+  },
+  "DAT_0000d4e0": {
+    "target": "00016fb0",
+    "text": "fixed_server"
+  },
+  "DAT_0000d4e4": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000d4d8": {
+    "target": "00016f9c",
+    "text": "server ip: %s:%d"
+  },
+  "DAT_000130b0": {
+    "target": "000179cc",
+    "text": "unix_connect"
+  },
+  "DAT_000130b4": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_00012aac": {
+    "target": "00017990",
+    "text": "tcp_bind"
+  },
+  "DAT_00012ab0": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_00011898": {
+    "target": "000178d8",
+    "text": "%02d:%02d:%02d  SYSERROR: %s(): %s: %d: %s\n"
+  },
+  "DAT_000102f8": {
+    "target": "000174ec",
+    "text": "/proc/%u/exe"
+  },
+  "DAT_000102fc": {
+    "target": "000174fc",
+    "text": "readlink"
+  },
+  "DAT_0000c870": {
+    "target": "00016b4c",
+    "text": "%s%d%x"
+  },
+  "DAT_0000c884": {
+    "target": "00016d20",
+    "text": "network_checking"
+  },
+  "DAT_0000c888": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000c87c": {
+    "target": "00016b54",
+    "text": "id:%d,send error:%m"
+  },
+  "DAT_00016220": {
+    "target": "00017e4c",
+    "text": "memblk_alloc"
+  },
+  "DAT_00016224": {
+    "target": "00017cb0",
+    "text": "utils.c"
+  },
+  "DAT_0001621c": {
+    "target": "00017e14",
+    "text": "requested block size exceeds the maximun limit(%d): %d"
+  },
+  "DAT_000142e4": {
+    "target": "00017c10",
+    "text": "GATE_METRIC"
+  },
+  "DAT_000142e8": {
+    "target": "00017c1c",
+    "text": "GATE_TIMEOUT"
+  },
+  "DAT_000142d4": {
+    "target": "00017bfc",
+    "text": "trace_gateway_addr"
+  },
+  "DAT_000142d8": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_000142f0": {
+    "target": "00017c2c",
+    "text": "failed: %d"
+  },
+  "DAT_000129a0": {
+    "target": "00017970",
+    "text": "tcp_connect"
+  },
+  "DAT_000129a4": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_000129a8": {
+    "target": "00017984",
+    "text": "close %d"
+  },
+  "DAT_0000c414": {
+    "target": "00016c90",
+    "text": "cli_tcp_callback"
+  },
+  "DAT_0000c418": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000c41c": {
+    "target": "00016ca4",
+    "text": "channel%d tcp recv error"
+  },
+  "DAT_0000c42c": {
+    "target": "00016cc0",
+    "text": "more tcp packets! now len:%d, msg_type=%d; all len=%d, next msg_type=%d"
+  },
+  "DAT_0000a86c": {
+    "target": "00016b30",
+    "text": "resend_msg"
+  },
+  "DAT_0000a868": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000a604": {
+    "target": "00016ac0",
+    "text": "/tmp/.smb%d"
+  },
+  "DAT_00015508": {
+    "target": "00017da4",
+    "text": "?%s"
+  },
+  "DAT_00010560": {
+    "target": "00017634",
+    "text": "invalid data encoding\n"
+  },
+  "DAT_00010564": {
+    "target": "0001764c",
+    "text": "invalid ELF file version\n"
+  },
+  "DAT_0001056c": {
+    "target": "00017684",
+    "text": "wrong version number in ELF file\n"
+  },
+  "DAT_00010574": {
+    "target": "000176c4",
+    "text": "section header not found\n"
+  },
+  "DAT_00010570": {
+    "target": "000176a8",
+    "text": "program header not found\n"
+  },
+  "DAT_00010568": {
+    "target": "00017668",
+    "text": "not an executable ELF file\n"
+  },
+  "DAT_0001055c": {
+    "target": "00017618",
+    "text": "file class not supported\n"
+  },
+  "DAT_00010558": {
+    "target": "00017600",
+    "text": "not a valid ELF file\n"
+  },
+  "DAT_0000fe80": {
+    "target": "0001746c",
+    "text": "invalid line %d\n"
+  },
+  "DAT_000148b0": {
+    "target": "00017ca0",
+    "text": "socket_init"
+  },
+  "DAT_000148b4": {
+    "target": "00017cac",
+    "text": "net_utils.c"
+  },
+  "DAT_0000e780": {
+    "target": "00017254",
+    "text": "LINE%d_GSM_STATUS"
+  },
+  "DAT_0000e784": {
+    "target": "00016b0c",
+    "text": "LOGIN"
+  },
+  "DAT_0000e788": {
+    "target": "00016e50",
+    "text": "MHRB"
+  },
+  "DAT_00012fb8": {
+    "target": "000179c0",
+    "text": "unix_listen"
+  },
+  "DAT_00012fbc": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_000138d8": {
+    "target": "00017a18",
+    "text": "get_ifi_info"
+  },
+  "DAT_000138dc": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_0001027c": {
+    "target": "000174d4",
+    "text": " couldn't open \"%s\"\n"
+  },
+  "DAT_0000d06c": {
+    "target": "00016ea8",
+    "text": "/etc/hosts"
+  },
+  "DAT_0000d074": {
+    "target": "00016eb4",
+    "text": "local_hosts"
+  },
+  "DAT_0000d078": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000d080": {
+    "target": "00016ec0",
+    "text": "%s %s"
+  },
+  "DAT_00013518": {
+    "target": "00017a0c",
+    "text": "broadcast"
+  },
+  "DAT_0001351c": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_0000f1d4": {
+    "target": "00017398",
+    "text": "app_atexit"
+  },
+  "DAT_0000f1d8": {
+    "target": "00017314",
+    "text": "app.c"
+  },
+  "DAT_0000f1d0": {
+    "target": "0001738c",
+    "text": "exiting ..."
+  },
+  "DAT_0000e644": {
+    "target": "000170a8",
+    "text": "timeout"
+  },
+  "DAT_0000e650": {
+    "target": "00017214",
+    "text": "mmon_create"
+  },
+  "DAT_0000e654": {
+    "target": "00017220",
+    "text": "mmon.c"
+  },
+  "DAT_0000e64c": {
+    "target": "00017208",
+    "text": "timeout=%d"
+  },
+  "DAT_0000e65c": {
+    "target": "00017228",
+    "text": "module_state_moning"
+  },
+  "DAT_0000e664": {
+    "target": "0001723c",
+    "text": "module_state_moning2"
+  },
+  "DAT_0000c664": {
+    "target": "00016d08",
+    "text": "AT+SIMDATA=\""
+  },
+  "DAT_0000c668": {
+    "target": "00016d18",
+    "text": "%02x"
+  },
+  "DAT_00011ae4": {
+    "target": "00017948",
+    "text": "Logged Call Stack\n"
+  },
+  "DAT_00011aec": {
+    "target": "0001795c",
+    "text": "???"
+  },
+  "DAT_00011af0": {
+    "target": "00017960",
+    "text": "\t%d: %s[%p]\n"
+  },
+  "DAT_0001093c": {
+    "target": "0001773c",
+    "text": "????"
+  },
+  "DAT_0000e8dc": {
+    "target": "00017268",
+    "text": "uart_create"
+  },
+  "DAT_0000e8e0": {
+    "target": "00017274",
+    "text": "uart.c"
+  },
+  "DAT_0000e8e4": {
+    "target": "0001727c",
+    "text": "/dev/ttyS%d"
+  },
+  "DAT_0000e8e8": {
+    "target": "00017288",
+    "text": "open %s"
+  },
+  "DAT_0000e8f4": {
+    "target": "00017290",
+    "text": "open /dev/ttySx"
+  },
+  "DAT_0000cef8": {
+    "target": "00016d40",
+    "text": "net recv"
+  },
+  "DAT_0000cf00": {
+    "target": "00016b14",
+    "text": "LINE%d_%s"
+  },
+  "DAT_0000cefc": {
+    "target": "00016b08",
+    "text": "SMB_LOGIN"
+  },
+  "DAT_0000cf10": {
+    "target": "00016d64",
+    "text": "handle_net_msg"
+  },
+  "DAT_0000cf14": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000cf08": {
+    "target": "00016d4c",
+    "text": "cli %d module reboot"
+  },
+  "DAT_0000cf18": {
+    "target": "00016d74",
+    "text": "MSRB"
+  },
+  "DAT_0000cf1c": {
+    "target": "00016d7c",
+    "text": "cli %d module expiry"
+  },
+  "DAT_0000cf24": {
+    "target": "00016d94",
+    "text": "MEXPIRY"
+  },
+  "DAT_0000cf28": {
+    "target": "00016d9c",
+    "text": "cli %d IMEI reset "
+  },
+  "DAT_0000cf30": {
+    "target": "00016db0",
+    "text": "MIMEIRS"
+  },
+  "DAT_0000cf34": {
+    "target": "00016db8",
+    "text": "MRSIMEI%s"
+  },
+  "DAT_0000cf38": {
+    "target": "00016dc4",
+    "text": "MLIMITT%d,%d"
+  },
+  "DAT_0000cf40": {
+    "target": "00016df4",
+    "text": "cli %d SIM power off"
+  },
+  "DAT_0000cf48": {
+    "target": "00016e0c",
+    "text": "SIMPWROFF"
+  },
+  "DAT_0000cf4c": {
+    "target": "00016e18",
+    "text": "cli %d sim change"
+  },
+  "DAT_0000cf54": {
+    "target": "00016e2c",
+    "text": "cli %d machine reboot"
+  },
+  "DAT_0000cf58": {
+    "target": "00016e44",
+    "text": "MACHINERB"
+  },
+  "DAT_0000cf60": {
+    "target": "00016e50",
+    "text": "MHRB"
+  },
+  "DAT_0000cf68": {
+    "target": "00016e60",
+    "text": "DIAL%s,%d"
+  },
+  "DAT_0000cf6c": {
+    "target": "00016e6c",
+    "text": "SMS%s"
+  },
+  "DAT_0000cf70": {
+    "target": "00016e74",
+    "text": "BAL%s"
+  },
+  "DAT_0000cf74": {
+    "target": "00016e7c",
+    "text": "SIMNUM%s"
+  },
+  "DAT_0000cf78": {
+    "target": "00016e88",
+    "text": "RSMS%s"
+  },
+  "DAT_0000cf7c": {
+    "target": "00016e90",
+    "text": "SMSLM%d,%d"
+  },
+  "DAT_0000cf80": {
+    "target": "00016e9c",
+    "text": "CALLNOCON%d"
+  },
+  "DAT_0000cf64": {
+    "target": "00016e58",
+    "text": "MNOBND"
+  },
+  "DAT_0000cf3c": {
+    "target": "00016dd4",
+    "text": "NMLIMITT%d,%d,%d,%d,%d,%d,%d,%d"
+  },
+  "DAT_0000ef48": {
+    "target": "00017304",
+    "text": "sigio_handler"
+  },
+  "DAT_0000ef4c": {
+    "target": "00017314",
+    "text": "app.c"
+  },
+  "DAT_0000ef44": {
+    "target": "000172f8",
+    "text": "SIGPIPE!"
+  },
+  "DAT_0000aeb0": {
+    "target": "00016b4c",
+    "text": "%s%d%x"
+  },
+  "DAT_0000aeb8": {
+    "target": "00016b84",
+    "text": "net send"
+  },
+  "DAT_0000aec8": {
+    "target": "00016b90",
+    "text": "send_uart_msg"
+  },
+  "DAT_0000aecc": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000aec0": {
+    "target": "00016b54",
+    "text": "id:%d,send error:%m"
+  },
+  "DAT_0000aed4": {
+    "target": "00016ba0",
+    "text": "Send uart msg: %m"
+  },
+  "DAT_000151ec": {
+    "target": "00017cdc",
+    "text": "is_valid_addr"
+  },
+  "DAT_000151f0": {
+    "target": "00017cec",
+    "text": "sockaddr.c"
+  },
+  "DAT_0000bf84": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000bf80": {
+    "target": "00016c54",
+    "text": "sim_no_response"
+  },
+  "DAT_0000bf8c": {
+    "target": "00016c64",
+    "text": "cli %d no response resend"
+  },
+  "DAT_0000e410": {
+    "target": "000170b0",
+    "text": "TELPORT"
+  },
+  "DAT_0000e418": {
+    "target": "000170b8",
+    "text": "SMB_SVR"
+  },
+  "DAT_0000e41c": {
+    "target": "000170c0",
+    "text": "SMB_ID"
+  },
+  "DAT_0000e420": {
+    "target": "000170c8",
+    "text": "SMB_KEY"
+  },
+  "DAT_0000e424": {
+    "target": "000170d0",
+    "text": "SMB_RMSIM"
+  },
+  "DAT_0000e428": {
+    "target": "000170dc",
+    "text": "SMB_NET_TYPE"
+  },
+  "DAT_0000e42c": {
+    "target": "000170ec",
+    "text": "SMB_SVR1"
+  },
+  "DAT_0000e434": {
+    "target": "000170fc",
+    "text": "TCP"
+  },
+  "DAT_0000e430": {
+    "target": "000170f8",
+    "text": "UDP"
+  },
+  "DAT_0000e43c": {
+    "target": "0001711c",
+    "text": "create_channels"
+  },
+  "DAT_0000e440": {
+    "target": "0001712c",
+    "text": "main.c"
+  },
+  "DAT_0000e438": {
+    "target": "00017100",
+    "text": "svr=%s type=%s id=%d key=%s"
+  },
+  "DAT_0000e444": {
+    "target": "00017134",
+    "text": "SMB_RC4_KEY"
+  },
+  "DAT_0000e44c": {
+    "target": "00017140",
+    "text": "GSM_MODULE"
+  },
+  "DAT_0000e450": {
+    "target": "0001714c",
+    "text": "M35"
+  },
+  "DAT_0000e454": {
+    "target": "00017150",
+    "text": "M26"
+  },
+  "DAT_0000e45c": {
+    "target": "00017154",
+    "text": "LINE%d_SMB_LOGIN"
+  },
+  "DAT_0000e464": {
+    "target": "00017168",
+    "text": "SMB_G%d"
+  },
+  "DAT_0000e468": {
+    "target": "00017170",
+    "text": "SMB_SVR%d"
+  },
+  "DAT_0000e46c": {
+    "target": "0001717c",
+    "text": "SMB_ID%d"
+  },
+  "DAT_0000e470": {
+    "target": "00017188",
+    "text": "SMB_PASSWD%d"
+  },
+  "DAT_00015014": {
+    "target": "00017cd8",
+    "text": ":%d"
+  },
+  "DAT_00015ca0": {
+    "target": "00017df0",
+    "text": "call_back"
+  },
+  "DAT_0000d614": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000d610": {
+    "target": "00016fc0",
+    "text": "cli_change_local_port"
+  },
+  "DAT_0000d61c": {
+    "target": "00016fd8",
+    "text": "listen sock failed!: %m"
+  },
+  "DAT_0000d624": {
+    "target": "00016ff0",
+    "text": "cli%d change local port:%d"
+  },
+  "DAT_0000b35c": {
+    "target": "00016b4c",
+    "text": "%s%d%x"
+  },
+  "DAT_0000b370": {
+    "target": "00016bc8",
+    "text": "startUp"
+  },
+  "DAT_0000b374": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000b368": {
+    "target": "00016b54",
+    "text": "id:%d,send error:%m"
+  },
+  "DAT_0000da14": {
+    "target": "0001701c",
+    "text": "cli_create"
+  },
+  "DAT_0000da18": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000da10": {
+    "target": "0001700c",
+    "text": "Creating cli%d"
+  },
+  "DAT_0000da2c": {
+    "target": "00016f08",
+    "text": "tcp sock failed!: %m"
+  },
+  "DAT_0000da34": {
+    "target": "00016fd8",
+    "text": "listen sock failed!: %m"
+  },
+  "DAT_0000da44": {
+    "target": "00016b14",
+    "text": "LINE%d_%s"
+  },
+  "DAT_0000da40": {
+    "target": "00016b08",
+    "text": "SMB_LOGIN"
+  },
+  "DAT_0000da50": {
+    "target": "00016b20",
+    "text": "logout_timeout"
+  },
+  "DAT_0000da5c": {
+    "target": "00016bb4",
+    "text": "keepAlive"
+  },
+  "DAT_0000da68": {
+    "target": "00017028",
+    "text": "mstate_report"
+  },
+  "DAT_0000da74": {
+    "target": "00017038",
+    "text": "uart_write"
+  },
+  "DAT_0000da7c": {
+    "target": "00017044",
+    "text": "net_write"
+  },
+  "DAT_0000da84": {
+    "target": "00016c54",
+    "text": "sim_no_response"
+  },
+  "DAT_0000da8c": {
+    "target": "00016fc0",
+    "text": "cli_change_local_port"
+  },
+  "DAT_0000da94": {
+    "target": "00017050",
+    "text": "cli_type_check_unmask"
+  },
+  "DAT_0000daa0": {
+    "target": "00016f20",
+    "text": "cli_reconnect"
+  },
+  "DAT_0000daa4": {
+    "target": "00017068",
+    "text": "id=%d"
+  },
+  "DAT_0000daac": {
+    "target": "00016bc0",
+    "text": "MSTATE"
+  },
+  "DAT_0000dab0": {
+    "target": "00017070",
+    "text": "MUTILS"
+  },
+  "DAT_000153e4": {
+    "target": "00017d90",
+    "text": ".syscfg-client-%d"
+  },
+  "DAT_000155d0": {
+    "target": "00017da8",
+    "text": "%s=%s"
+  },
+  "DAT_000155d8": {
+    "target": "00017db0",
+    "text": "!OK"
+  },
+  "DAT_0000e9ac": {
+    "target": "000172a0",
+    "text": "uart_callback"
+  },
+  "DAT_0000e9b0": {
+    "target": "00017274",
+    "text": "uart.c"
+  },
+  "DAT_00011648": {
+    "target": "00017898",
+    "text": "log buffer overflow!\n"
+  },
+  "DAT_00013c3c": {
+    "target": "00017a8c",
+    "text": "findsaddr"
+  },
+  "DAT_00013c40": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_00013c38": {
+    "target": "00017a7c",
+    "text": "open %s: %m\n"
+  },
+  "DAT_00013c4c": {
+    "target": "00017ab4",
+    "text": "Iface"
+  },
+  "DAT_00013c48": {
+    "target": "00017a98",
+    "text": "%s %x %x %*s %*s %*s %*s %x"
+  },
+  "DAT_00013c58": {
+    "target": "00017ad0",
+    "text": "junk in buffer"
+  },
+  "DAT_00013c50": {
+    "target": "00017abc",
+    "text": "no matching route!"
+  },
+  "DAT_000117e8": {
+    "target": "000178b0",
+    "text": "%02d:%02d:%02d.%03d %s(): %s: %d: %s\n"
+  },
+  "DAT_0000a410": {
+    "target": "00016a80",
+    "text": "ata_callback_init"
+  },
+  "DAT_0000a414": {
+    "target": "00016654",
+    "text": "callback.c"
+  },
+  "DAT_0000ffc8": {
+    "target": "00017480",
+    "text": "HOME"
+  },
+  "DAT_0000ffcc": {
+    "target": "00017488",
+    "text": "%s/.%src"
+  },
+  "DAT_0000ffd0": {
+    "target": "00017494",
+    "text": "/etc/%s.conf"
+  },
+  "DAT_0000a4c0": {
+    "target": "00016a94",
+    "text": "callback_create"
+  },
+  "DAT_0000a4c4": {
+    "target": "00016654",
+    "text": "callback.c"
+  },
+  "DAT_0000a4cc": {
+    "target": "00016aa4",
+    "text": "/tmp/.smb_cli%d"
+  },
+  "DAT_0000e550": {
+    "target": "000171b4",
+    "text": "smb_module"
+  },
+  "DAT_0000e558": {
+    "target": "000171d8",
+    "text": "main"
+  },
+  "DAT_0000e55c": {
+    "target": "0001712c",
+    "text": "main.c"
+  },
+  "DAT_0000e554": {
+    "target": "000171c0",
+    "text": "create channels failed!"
+  },
+  "DAT_0000bd94": {
+    "target": "00016b4c",
+    "text": "%s%d%x"
+  },
+  "DAT_0000bda8": {
+    "target": "00016c44",
+    "text": "cli_type_check"
+  },
+  "DAT_0000bdac": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000bda0": {
+    "target": "00016b54",
+    "text": "id:%d,send error:%m"
+  },
+  "DAT_0000bdb4": {
+    "target": "00016be4",
+    "text": "Send module state: %m"
+  },
+  "DAT_00012b6c": {
+    "target": "0001799c",
+    "text": "tcp_listen"
+  },
+  "DAT_00012b70": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_0000b59c": {
+    "target": "00016b4c",
+    "text": "%s%d%x"
+  },
+  "DAT_0000b5b0": {
+    "target": "00016bd0",
+    "text": "report_module_state"
+  },
+  "DAT_0000b5b4": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000b5a8": {
+    "target": "00016b54",
+    "text": "id:%d,send error:%m"
+  },
+  "DAT_0000b5bc": {
+    "target": "00016be4",
+    "text": "Send module state: %m"
+  },
+  "DAT_0000fd08": {
+    "target": "000173f4",
+    "text": "Warning: option \"--%s\" should not have an argument\n"
+  },
+  "DAT_0000fd04": {
+    "target": "000173d0",
+    "text": "option \"%s\" require an argument\n"
+  },
+  "DAT_0000fd10": {
+    "target": "00017428",
+    "text": "option \"-%c\" require an argument\n"
+  },
+  "DAT_0000fd14": {
+    "target": "0001744c",
+    "text": "Warning: no argument needed!\n"
+  },
+  "DAT_0000b128": {
+    "target": "00016b4c",
+    "text": "%s%d%x"
+  },
+  "DAT_0000b13c": {
+    "target": "00016bb4",
+    "text": "keepAlive"
+  },
+  "DAT_0000b140": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000b134": {
+    "target": "00016b54",
+    "text": "id:%d,send error:%m"
+  },
+  "DAT_0000b14c": {
+    "target": "00016bc0",
+    "text": "MSTATE"
+  },
+  "DAT_0000a58c": {
+    "target": "00016ab4",
+    "text": "unix_write"
+  },
+  "DAT_0000a590": {
+    "target": "00016654",
+    "text": "callback.c"
+  },
+  "DAT_0000d12c": {
+    "target": "00016eec",
+    "text": "unknown address type:%s\n"
+  },
+  "DAT_0000d128": {
+    "target": "00016ec8",
+    "text": "gethostbyname error for host %s:%m"
+  },
+  "DAT_00011528": {
+    "target": "00017784",
+    "text": "fspipsev.net"
+  },
+  "DAT_0001152c": {
+    "target": "00017794",
+    "text": "61.141.247.7"
+  },
+  "DAT_00011534": {
+    "target": "000177a4",
+    "text": "bugreport: E%.03d cannot connect to server!\n"
+  },
+  "DAT_00011540": {
+    "target": "000177d4",
+    "text": "bugreport: E%.03d: connection error\n"
+  },
+  "DAT_00011544": {
+    "target": "000177fc",
+    "text": "220"
+  },
+  "DAT_0001154c": {
+    "target": "00017828",
+    "text": "HELO fspipsev.net\r\n"
+  },
+  "DAT_00011550": {
+    "target": "0001783c",
+    "text": "250"
+  },
+  "DAT_00011554": {
+    "target": "00017840",
+    "text": "MAIL FROM:<bug@fspipsev.net>\r\n"
+  },
+  "DAT_00011558": {
+    "target": "00017860",
+    "text": "RCPT TO:<bug@fspipsev.net>\r\n"
+  },
+  "DAT_0001155c": {
+    "target": "00017880",
+    "text": "DATA\r\n"
+  },
+  "DAT_00011560": {
+    "target": "00017888",
+    "text": "354"
+  },
+  "DAT_00011548": {
+    "target": "00017800",
+    "text": "bugreport: E%.03d: server error: %s\n"
+  },
+  "DAT_00011570": {
+    "target": "0001788c",
+    "text": ".\r\n"
+  },
+  "DAT_00011574": {
+    "target": "00017890",
+    "text": "QUIT\r\n"
+  },
+  "DAT_0000a2b8": {
+    "target": "00016a50",
+    "text": "ata_info_callback"
+  },
+  "DAT_0000a2bc": {
+    "target": "00016654",
+    "text": "callback.c"
+  },
+  "DAT_0000a774": {
+    "target": "00016b14",
+    "text": "LINE%d_%s"
+  },
+  "DAT_0000a770": {
+    "target": "00016b08",
+    "text": "SMB_LOGIN"
+  },
+  "DAT_0000a780": {
+    "target": "00016b20",
+    "text": "logout_timeout"
+  },
+  "DAT_0000a784": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_00012ea4": {
+    "target": "000179b4",
+    "text": "udp_bind"
+  },
+  "DAT_00012ea8": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_00015324": {
+    "target": "00017d7c",
+    "text": "unix_bind(): %s\n"
+  },
+  "DAT_0000ea44": {
+    "target": "000172b0",
+    "text": "RST"
+  },
+  "DAT_0000ea48": {
+    "target": "000172b4",
+    "text": "id=%d RST received!"
+  },
+  "DAT_0000ea4c": {
+    "target": "000172c8",
+    "text": "handle_uart_callback"
+  },
+  "DAT_0000ea50": {
+    "target": "00017274",
+    "text": "uart.c"
+  },
+  "DAT_0000ac38": {
+    "target": "00016b54",
+    "text": "id:%d,send error:%m"
+  },
+  "DAT_0000ac4c": {
+    "target": "00016b74",
+    "text": "Send simrst: %m"
+  },
+  "DAT_0000e6f4": {
+    "target": "00017254",
+    "text": "LINE%d_GSM_STATUS"
+  },
+  "DAT_0000e6f8": {
+    "target": "00016b0c",
+    "text": "LOGIN"
+  },
+  "DAT_0000e6fc": {
+    "target": "00016d74",
+    "text": "MSRB"
+  },
+  "DAT_00014ba4": {
+    "target": "00017cb8",
+    "text": "scheduler_callback"
+  },
+  "DAT_000119a8": {
+    "target": "0001791c",
+    "text": "%02d:%02d:%02d  CHECKPOINT: %s(): %s: %d\n"
+  },
+  "DAT_0000c8b0": {
+    "target": "00016d34",
+    "text": "CLITYPE1"
+  },
+  "DAT_0000dbc8": {
+    "target": "00017078",
+    "text": "msg_create"
+  },
+  "DAT_0000dbcc": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000dbd8": {
+    "target": "00017084",
+    "text": "msg_destory"
+  },
+  "DAT_0000eadc": {
+    "target": "000172e0",
+    "text": "mQueueInput"
+  },
+  "DAT_0000eae0": {
+    "target": "00017274",
+    "text": "uart.c"
+  },
+  "DAT_0000eae4": {
+    "target": "000172ec",
+    "text": "ooh my god!"
+  },
+  "DAT_0001464c": {
+    "target": "00017c70",
+    "text": "USE_INTERFACE"
+  },
+  "DAT_0001463c": {
+    "target": "00017c60",
+    "text": "getsockifaddr"
+  },
+  "DAT_00014640": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_00014654": {
+    "target": "00017c80",
+    "text": "port=%d"
+  },
+  "DAT_0001465c": {
+    "target": "00017c88",
+    "text": "cannot get sockport: %s"
+  },
+  "DAT_00011028": {
+    "target": "00017764",
+    "text": "tcp_gets(): %d\n"
+  },
+  "DAT_0001102c": {
+    "target": "00017774",
+    "text": "tcp_gets(): %s\n"
+  },
+  "DAT_0000a3ac": {
+    "target": "00016a64",
+    "text": "unix_datagram_sock_create"
+  },
+  "DAT_0000a3b0": {
+    "target": "00016654",
+    "text": "callback.c"
+  },
+  "DAT_000101e0": {
+    "target": "000174a4",
+    "text": "app_opt_isset"
+  },
+  "DAT_000101e4": {
+    "target": "00017314",
+    "text": "app.c"
+  },
+  "DAT_000101ec": {
+    "target": "000174b4",
+    "text": "%s not set"
+  },
+  "DAT_000101f0": {
+    "target": "000174c0",
+    "text": "true"
+  },
+  "DAT_00010200": {
+    "target": "000174c8",
+    "text": "%s is set"
+  },
+  "DAT_00011904": {
+    "target": "00017904",
+    "text": "  FAILED: %s(): %s: %d\n"
+  },
+  "DAT_0001319c": {
+    "target": "000179dc",
+    "text": "unix_datagram_listen"
+  },
+  "DAT_000131a0": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_0000a948": {
+    "target": "00016b3c",
+    "text": "rsmsg_create"
+  },
+  "DAT_0000a94c": {
+    "target": "00016b00",
+    "text": "cli.c"
+  },
+  "DAT_0000a954": {
+    "target": "00016b30",
+    "text": "resend_msg"
+  },
+  "DAT_00014428": {
+    "target": "00017c38",
+    "text": "getifaddr"
+  },
+  "DAT_0001442c": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_00012c30": {
+    "target": "000179a8",
+    "text": "udp_connect"
+  },
+  "DAT_00012c34": {
+    "target": "0001797c",
+    "text": "net.c"
+  },
+  "DAT_00010830": {
+    "target": "000176f0",
+    "text": "/proc/%d/maps"
+  },
+  "DAT_00010840": {
+    "target": "00017700",
+    "text": "cannot open %s\n"
+  },
+  "DAT_00010848": {
+    "target": "00017724",
+    "text": "%p-%p %s %*x %*s %*d %s"
+  },
+  "DAT_00010844": {
+    "target": "00017710",
+    "text": "invalid line:\n%s"
+  },
+  "DAT_0000efc8": {
+    "target": "0001731c",
+    "text": "send_debug_message"
+  },
+  "DAT_0000efc4": {
+    "target": "00017314",
+    "text": "app.c"
+  },
+  "DAT_0000efcc": {
+    "target": "00017330",
+    "text": "sending info to debug server..."
+  },
+  "DAT_00013e14": {
+    "target": "00017ae0",
+    "text": "%s: < "
+  },
+  "DAT_00013e18": {
+    "target": "00017ae8",
+    "text": "UP "
+  },
+  "DAT_00013e1c": {
+    "target": "00017aec",
+    "text": "BCAST "
+  },
+  "DAT_00013e20": {
+    "target": "00017af4",
+    "text": "MCAST "
+  },
+  "DAT_00013e24": {
+    "target": "00017afc",
+    "text": "LOOP "
+  },
+  "DAT_00013e28": {
+    "target": "00017b04",
+    "text": "P2P "
+  },
+  "DAT_00013e30": {
+    "target": "00017b10",
+    "text": "\tIP addr: %s\n"
+  },
+  "DAT_00013e34": {
+    "target": "00017b20",
+    "text": "\tBroadcast addr: %s\n"
+  },
+  "DAT_00013e38": {
+    "target": "00017b38",
+    "text": "\tDestination addr: %s\n"
+  },
+  "DAT_00013e3c": {
+    "target": "00017b50",
+    "text": "\tSubnet mask: %s\n"
+  },
+  "DAT_0000f174": {
+    "target": "0001736c",
+    "text": "/dev/audio"
+  },
+  "DAT_0000f178": {
+    "target": "00017378",
+    "text": "USERNAME"
+  },
+  "DAT_0000f17c": {
+    "target": "00017384",
+    "text": "USER"
+  }
+}

@@ -1,0 +1,3 @@
+::sysinit:/bin/sh /etc/rc.d/rcS
+::once:/bin/sh /etc/rc.d/rc 
+ttyS0::respawn:/bin/sh

@@ -1,0 +1,5 @@
+M_LIMIT="1"
+LIC_CLI_ENABLE="1"
+LIC_SERVER="www.tyhvoip.com"
+LIC_PORT="7540"
+FW_VER="2"

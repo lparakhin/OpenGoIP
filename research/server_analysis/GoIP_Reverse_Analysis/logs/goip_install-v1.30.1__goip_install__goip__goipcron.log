@@ -1,0 +1,189 @@
+openjdk version "25.0.4" 2026-07-21
+OpenJDK Runtime Environment (build 25.0.4+7-1-24.04-Ubuntu)
+OpenJDK 64-Bit Server VM (build 25.0.4+7-1-24.04-Ubuntu, mixed mode)
+INFO  Using log config file: jar:file:/tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /root/.config/ghidra/ghidra_12.2_PUBLIC/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /root/.config/ghidra/ghidra_12.2_PUBLIC/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (1719 ms) (ClassSearcher)  
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 124 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 124 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 125 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (4002 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Swift/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/FunctionID/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Decompiler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/PyGhidra/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/8051/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/DATA/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/BSim/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/Atmel/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/FileFormats/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/PIC/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/BytePatterns/ghidra_scripts
+    /workspace/scratch/a743920937ed/goip_reverse/scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/VersionTracking/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/PDB/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/JVM/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Base/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Creating project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_7 (HeadlessAnalyzer)  
+INFO  Creating project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_7 (DefaultProject)  
+INFO  REPORT: Processing input files:  (HeadlessAnalyzer)  
+INFO       project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_7 (HeadlessAnalyzer)  
+INFO  IMPORTING: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/goip_install-v1.30.1__goip_install__goip__goipcron (HeadlessAnalyzer)  
+INFO  Using Loader: Executable and Linking Format (ELF) (ProgramLoader)  
+INFO  Using Language/Compiler: x86:LE:32:default:gcc (ProgramLoader)  
+INFO  Using Library Search Path: [., /bin, /lib, /lib64, /lib/x86_64-linux-gnu, /lib/aarch64-linux-gnu, /usr/bin, /usr/lib, /usr/X11R6/bin, /usr/X11R6/lib, /usr/java/packages/lib, /usr/lib/x86_64-linux-gnu/jni, /usr/lib/x86_64-linux-gnu, /usr/lib/jni] (ProgramLoader)  
+INFO  Additional info:
+Loading file:///workspace/scratch/a743920937ed/goip_reverse/inputs/goip_install-v1.30.1__goip_install__goip__goipcron?MD5=03e7727c67a22aebdcd8521d2cf62dc6...
+ELF Relocation Failure: R_386_COPY (5, 0x5) at 0805e320 (Symbol = stderr) - Runtime copy not supported (4-bytes)
+------------------------------------------------
+
+Linking the External Programs of 'goip_install-v1.30.1__goip_install__goip__goipcron' to imported libraries...
+  [libmysqlclient.so.14] -> not found in project
+  [libc.so.6] -> not found in project
+------------------------------------------------
+
+Resolving External Symbols of [/goip_install-v1.30.1__goip_install__goip__goipcron] - 75 unresolved symbols, no external libraries configured - skipping
+ (ProgramLoader)  
+INFO  IMPORTING: Loaded 0 additional files (HeadlessAnalyzer)  
+INFO  ANALYZING all memory and code: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/goip_install-v1.30.1__goip_install__goip__goipcron (HeadlessAnalyzer)  
+INFO  Unable to find DWARF information, skipping DWARF analysis (DWARFAnalyzer)  
+INFO  hit non-returning function, restarting decompiler switch analyzer later (DecompilerSwitchAnalyzer)  
+INFO  Packed database cache: /var/tmp/root-ghidra/packed-db-cache (PackedDatabaseCache)  
+INFO  Applied data type archive: generic_clib (ApplyDataArchiveAnalyzer)  
+INFO  -----------------------------------------------------
+    ASCII Strings                              0.411 secs
+    Apply Data Archives                        0.402 secs
+    Call Convention ID                         0.936 secs
+    Call-Fixup Installer                       0.019 secs
+    Create Address Tables                      0.024 secs
+    Create Address Tables - One Time           0.027 secs
+    Create Function                            0.051 secs
+    DWARF                                      0.003 secs
+    Data Reference                             1.527 secs
+    Decompiler Switch Analysis                 0.124 secs
+    Decompiler Switch Analysis - One Time      1.561 secs
+    Demangler GNU                              0.083 secs
+    Disassemble Entry Points                   0.938 secs
+    ELF Scalar Operand References              0.879 secs
+    Embedded Media                             0.003 secs
+    External Entry References                  0.001 secs
+    Function ID                                0.042 secs
+    Function Start Pre Search                  0.013 secs
+    Function Start Search                      0.033 secs
+    Function Start Search After Code           0.007 secs
+    Function Start Search After Data           0.007 secs
+    GCC Exception Handlers                     0.039 secs
+    Non-Returning Functions - Discovered       0.072 secs
+    Non-Returning Functions - Known            0.004 secs
+    Reference                                  2.090 secs
+    Shared Return Calls                        0.035 secs
+    Source Language Support                    0.003 secs
+    Stack                                      1.548 secs
+    Subroutine References                      0.035 secs
+    Variadic Function Signature Override       3.250 secs
+    X86 Function Callee Purge                  0.098 secs
+    x86 Constant Reference Analyzer            1.184 secs
+-----------------------------------------------------
+     Total Time   15 secs
+-----------------------------------------------------
+ (AutoAnalysisManager)  
+INFO  REPORT: Analysis succeeded for file: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/goip_install-v1.30.1__goip_install__goip__goipcron (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: ExportGoip.java '/workspace/scratch/a743920937ed/goip_reverse/results'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /workspace/scratch/a743920937ed/goip_reverse/scripts/ExportGoip.java (HeadlessAnalyzer)  
+WARN  Decompiling 08060000, pcode error at 08060000: Unable to disassemble EXTERNAL block location: 08060000 (DecompileCallback)  
+WARN  Decompiling 08060004, pcode error at 08060004: Unable to disassemble EXTERNAL block location: 08060004 (DecompileCallback)  
+WARN  Decompiling 08060008, pcode error at 08060008: Unable to disassemble EXTERNAL block location: 08060008 (DecompileCallback)  
+WARN  Decompiling 0806000c, pcode error at 0806000c: Unable to disassemble EXTERNAL block location: 0806000c (DecompileCallback)  
+WARN  Decompiling 08060010, pcode error at 08060010: Unable to disassemble EXTERNAL block location: 08060010 (DecompileCallback)  
+WARN  Decompiling 08060014, pcode error at 08060014: Unable to disassemble EXTERNAL block location: 08060014 (DecompileCallback)  
+WARN  Decompiling 08060018, pcode error at 08060018: Unable to disassemble EXTERNAL block location: 08060018 (DecompileCallback)  
+WARN  Decompiling 0806001c, pcode error at 0806001c: Unable to disassemble EXTERNAL block location: 0806001c (DecompileCallback)  
+WARN  Decompiling 08060020, pcode error at 08060020: Unable to disassemble EXTERNAL block location: 08060020 (DecompileCallback)  
+WARN  Decompiling 08060024, pcode error at 08060024: Unable to disassemble EXTERNAL block location: 08060024 (DecompileCallback)  
+WARN  Decompiling 0806002c, pcode error at 0806002c: Unable to disassemble EXTERNAL block location: 0806002c (DecompileCallback)  
+WARN  Decompiling 08060030, pcode error at 08060030: Unable to disassemble EXTERNAL block location: 08060030 (DecompileCallback)  
+WARN  Decompiling 08060034, pcode error at 08060034: Unable to disassemble EXTERNAL block location: 08060034 (DecompileCallback)  
+WARN  Decompiling 08060038, pcode error at 08060038: Unable to disassemble EXTERNAL block location: 08060038 (DecompileCallback)  
+WARN  Decompiling 0806003c, pcode error at 0806003c: Unable to disassemble EXTERNAL block location: 0806003c (DecompileCallback)  
+WARN  Decompiling 08060040, pcode error at 08060040: Unable to disassemble EXTERNAL block location: 08060040 (DecompileCallback)  
+WARN  Decompiling 08060044, pcode error at 08060044: Unable to disassemble EXTERNAL block location: 08060044 (DecompileCallback)  
+WARN  Decompiling 08060048, pcode error at 08060048: Unable to disassemble EXTERNAL block location: 08060048 (DecompileCallback)  
+WARN  Decompiling 0806004c, pcode error at 0806004c: Unable to disassemble EXTERNAL block location: 0806004c (DecompileCallback)  
+WARN  Decompiling 08060050, pcode error at 08060050: Unable to disassemble EXTERNAL block location: 08060050 (DecompileCallback)  
+WARN  Decompiling 08060054, pcode error at 08060054: Unable to disassemble EXTERNAL block location: 08060054 (DecompileCallback)  
+WARN  Decompiling 08060058, pcode error at 08060058: Unable to disassemble EXTERNAL block location: 08060058 (DecompileCallback)  
+WARN  Decompiling 0806005c, pcode error at 0806005c: Unable to disassemble EXTERNAL block location: 0806005c (DecompileCallback)  
+WARN  Decompiling 08060060, pcode error at 08060060: Unable to disassemble EXTERNAL block location: 08060060 (DecompileCallback)  
+WARN  Decompiling 08060064, pcode error at 08060064: Unable to disassemble EXTERNAL block location: 08060064 (DecompileCallback)  
+WARN  Decompiling 08060068, pcode error at 08060068: Unable to disassemble EXTERNAL block location: 08060068 (DecompileCallback)  
+WARN  Decompiling 0806006c, pcode error at 0806006c: Unable to disassemble EXTERNAL block location: 0806006c (DecompileCallback)  
+WARN  Decompiling 08060070, pcode error at 08060070: Unable to disassemble EXTERNAL block location: 08060070 (DecompileCallback)  
+WARN  Decompiling 08060074, pcode error at 08060074: Unable to disassemble EXTERNAL block location: 08060074 (DecompileCallback)  
+WARN  Decompiling 08060078, pcode error at 08060078: Unable to disassemble EXTERNAL block location: 08060078 (DecompileCallback)  
+WARN  Decompiling 0806007c, pcode error at 0806007c: Unable to disassemble EXTERNAL block location: 0806007c (DecompileCallback)  
+WARN  Decompiling 08060080, pcode error at 08060080: Unable to disassemble EXTERNAL block location: 08060080 (DecompileCallback)  
+WARN  Decompiling 08060084, pcode error at 08060084: Unable to disassemble EXTERNAL block location: 08060084 (DecompileCallback)  
+WARN  Decompiling 08060088, pcode error at 08060088: Unable to disassemble EXTERNAL block location: 08060088 (DecompileCallback)  
+WARN  Decompiling 0806008c, pcode error at 0806008c: Unable to disassemble EXTERNAL block location: 0806008c (DecompileCallback)  
+WARN  Decompiling 08060090, pcode error at 08060090: Unable to disassemble EXTERNAL block location: 08060090 (DecompileCallback)  
+WARN  Decompiling 08060094, pcode error at 08060094: Unable to disassemble EXTERNAL block location: 08060094 (DecompileCallback)  
+WARN  Decompiling 08060098, pcode error at 08060098: Unable to disassemble EXTERNAL block location: 08060098 (DecompileCallback)  
+WARN  Decompiling 0806009c, pcode error at 0806009c: Unable to disassemble EXTERNAL block location: 0806009c (DecompileCallback)  
+WARN  Decompiling 080600a0, pcode error at 080600a0: Unable to disassemble EXTERNAL block location: 080600a0 (DecompileCallback)  
+WARN  Decompiling 080600a4, pcode error at 080600a4: Unable to disassemble EXTERNAL block location: 080600a4 (DecompileCallback)  
+WARN  Decompiling 080600a8, pcode error at 080600a8: Unable to disassemble EXTERNAL block location: 080600a8 (DecompileCallback)  
+WARN  Decompiling 080600ac, pcode error at 080600ac: Unable to disassemble EXTERNAL block location: 080600ac (DecompileCallback)  
+WARN  Decompiling 080600b0, pcode error at 080600b0: Unable to disassemble EXTERNAL block location: 080600b0 (DecompileCallback)  
+WARN  Decompiling 080600b4, pcode error at 080600b4: Unable to disassemble EXTERNAL block location: 080600b4 (DecompileCallback)  
+WARN  Decompiling 080600b8, pcode error at 080600b8: Unable to disassemble EXTERNAL block location: 080600b8 (DecompileCallback)  
+WARN  Decompiling 080600bc, pcode error at 080600bc: Unable to disassemble EXTERNAL block location: 080600bc (DecompileCallback)  
+WARN  Decompiling 080600c0, pcode error at 080600c0: Unable to disassemble EXTERNAL block location: 080600c0 (DecompileCallback)  
+WARN  Decompiling 080600c4, pcode error at 080600c4: Unable to disassemble EXTERNAL block location: 080600c4 (DecompileCallback)  
+WARN  Decompiling 080600c8, pcode error at 080600c8: Unable to disassemble EXTERNAL block location: 080600c8 (DecompileCallback)  
+WARN  Decompiling 080600cc, pcode error at 080600cc: Unable to disassemble EXTERNAL block location: 080600cc (DecompileCallback)  
+WARN  Decompiling 080600d0, pcode error at 080600d0: Unable to disassemble EXTERNAL block location: 080600d0 (DecompileCallback)  
+WARN  Decompiling 080600d4, pcode error at 080600d4: Unable to disassemble EXTERNAL block location: 080600d4 (DecompileCallback)  
+WARN  Decompiling 080600d8, pcode error at 080600d8: Unable to disassemble EXTERNAL block location: 080600d8 (DecompileCallback)  
+WARN  Decompiling 080600dc, pcode error at 080600dc: Unable to disassemble EXTERNAL block location: 080600dc (DecompileCallback)  
+WARN  Decompiling 080600e0, pcode error at 080600e0: Unable to disassemble EXTERNAL block location: 080600e0 (DecompileCallback)  
+WARN  Decompiling 080600e4, pcode error at 080600e4: Unable to disassemble EXTERNAL block location: 080600e4 (DecompileCallback)  
+WARN  Decompiling 080600e8, pcode error at 080600e8: Unable to disassemble EXTERNAL block location: 080600e8 (DecompileCallback)  
+WARN  Decompiling 080600ec, pcode error at 080600ec: Unable to disassemble EXTERNAL block location: 080600ec (DecompileCallback)  
+WARN  Decompiling 080600f0, pcode error at 080600f0: Unable to disassemble EXTERNAL block location: 080600f0 (DecompileCallback)  
+WARN  Decompiling 080600f4, pcode error at 080600f4: Unable to disassemble EXTERNAL block location: 080600f4 (DecompileCallback)  
+WARN  Decompiling 080600f8, pcode error at 080600f8: Unable to disassemble EXTERNAL block location: 080600f8 (DecompileCallback)  
+WARN  Decompiling 080600fc, pcode error at 080600fc: Unable to disassemble EXTERNAL block location: 080600fc (DecompileCallback)  
+WARN  Decompiling 08060100, pcode error at 08060100: Unable to disassemble EXTERNAL block location: 08060100 (DecompileCallback)  
+WARN  Decompiling 08060104, pcode error at 08060104: Unable to disassemble EXTERNAL block location: 08060104 (DecompileCallback)  
+WARN  Decompiling 08060108, pcode error at 08060108: Unable to disassemble EXTERNAL block location: 08060108 (DecompileCallback)  
+WARN  Decompiling 0806010c, pcode error at 0806010c: Unable to disassemble EXTERNAL block location: 0806010c (DecompileCallback)  
+WARN  Decompiling 08060110, pcode error at 08060110: Unable to disassemble EXTERNAL block location: 08060110 (DecompileCallback)  
+WARN  Decompiling 08060114, pcode error at 08060114: Unable to disassemble EXTERNAL block location: 08060114 (DecompileCallback)  
+WARN  Decompiling 08060118, pcode error at 08060118: Unable to disassemble EXTERNAL block location: 08060118 (DecompileCallback)  
+WARN  Decompiling 0806011c, pcode error at 0806011c: Unable to disassemble EXTERNAL block location: 0806011c (DecompileCallback)  
+WARN  Decompiling 08060120, pcode error at 08060120: Unable to disassemble EXTERNAL block location: 08060120 (DecompileCallback)  
+WARN  Decompiling 08060124, pcode error at 08060124: Unable to disassemble EXTERNAL block location: 08060124 (DecompileCallback)  
+WARN  Decompiling 08060128, pcode error at 08060128: Unable to disassemble EXTERNAL block location: 08060128 (DecompileCallback)  
+WARN  Decompiling 0806012c, pcode error at 0806012c: Unable to disassemble EXTERNAL block location: 0806012c (DecompileCallback)  
+WARN  Decompiling 08060130, pcode error at 08060130: Unable to disassemble EXTERNAL block location: 08060130 (DecompileCallback)  
+INFO  ExportGoip.java> GOIP_EXPORT functions=280 decompiled=280 failed=0 (GhidraScript)  
+INFO  ANALYZING changes made by post scripts: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/goip_install-v1.30.1__goip_install__goip__goipcron (HeadlessAnalyzer)  
+INFO  REPORT: Post-analysis succeeded for file: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/goip_install-v1.30.1__goip_install__goip__goipcron (HeadlessAnalyzer)  
+INFO  /goip_install-v1.30.1__goip_install__goip__goipcron: file created (root) (LocalFileSystem)  
+INFO  REPORT: Save succeeded for: /goip_install-v1.30.1__goip_install__goip__goipcron (GoIP_7:/goip_install-v1.30.1__goip_install__goip__goipcron) (HeadlessAnalyzer)  
+INFO  REPORT: Import succeeded (HeadlessAnalyzer)  

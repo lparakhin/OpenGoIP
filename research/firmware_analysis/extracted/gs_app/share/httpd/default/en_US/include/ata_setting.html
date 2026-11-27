@@ -1,0 +1,704 @@
+<%if $(httpd.requestMethod='POST')>
+<%set GSM_TRY:=$(gsm_auto_redail='on'?'1':'0')>
+<%set GSM_OUTC_NOANS_T:=$(gsm_outc_noans_t)>
+<%if $(TELPORT -ge 1)>
+<%set L1_DISABLE_OUT:=$(line1_fw_to_pstn='on'?'0':'1')>
+<%if $(L1_DISABLE_OUT=0)>
+<%set L1_FW_NUM_TO_PSTN:=$(line1_fw_num_to_pstn)>
+<%set L1_P_DIGIT_MAP:=$(line1_p_dial_plan)>
+<%set LINE1_P_DPRST:=$(line1_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE1_OUT_INTERVAL:=$(line1_out_interval)>
+<%set LINE1_OUTX_S:=$(line1_outx_s)>
+<%set LINE1_O_SLEEP_MODE:=$(line1_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<%set L2_DISABLE_OUT:=$(line2_fw_to_pstn='on'?'0':'1')>
+<%if $(L2_DISABLE_OUT=0)>
+<%set L2_FW_NUM_TO_PSTN:=$(line2_fw_num_to_pstn)>
+<%set L2_P_DIGIT_MAP:=$(line2_p_dial_plan)>
+<%set LINE2_P_DPRST:=$(line2_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE2_OUT_INTERVAL:=$(line2_out_interval)>
+<%set LINE2_OUTX_S:=$(line2_outx_s)>
+<%set LINE2_O_SLEEP_MODE:=$(line2_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<%set L3_DISABLE_OUT:=$(line3_fw_to_pstn='on'?'0':'1')>
+<%if $(L3_DISABLE_OUT=0)>
+<%set L3_FW_NUM_TO_PSTN:=$(line3_fw_num_to_pstn)>
+<%set L3_P_DIGIT_MAP:=$(line3_p_dial_plan)>
+<%set LINE3_P_DPRST:=$(line3_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE3_OUT_INTERVAL:=$(line3_out_interval)>
+<%set LINE3_OUTX_S:=$(line3_outx_s)>
+<%set LINE3_O_SLEEP_MODE:=$(line3_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<%set L4_DISABLE_OUT:=$(line4_fw_to_pstn='on'?'0':'1')>
+<%if $(L4_DISABLE_OUT=0)>
+<%set L4_FW_NUM_TO_PSTN:=$(line4_fw_num_to_pstn)>
+<%set L4_P_DIGIT_MAP:=$(line4_p_dial_plan)>
+<%set LINE4_P_DPRST:=$(line4_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE4_OUT_INTERVAL:=$(line4_out_interval)>
+<%set LINE4_OUTX_S:=$(line4_outx_s)>
+<%set LINE4_O_SLEEP_MODE:=$(line4_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<%set L5_DISABLE_OUT:=$(line5_fw_to_pstn='on'?'0':'1')>
+<%if $(L5_DISABLE_OUT=0)>
+<%set L5_FW_NUM_TO_PSTN:=$(line5_fw_num_to_pstn)>
+<%set L5_P_DIGIT_MAP:=$(line5_p_dial_plan)>
+<%set LINE5_P_DPRST:=$(line5_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE5_OUT_INTERVAL:=$(line5_out_interval)>
+<%set LINE5_OUTX_S:=$(line5_outx_s)>
+<%set LINE5_O_SLEEP_MODE:=$(line5_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<%set L6_DISABLE_OUT:=$(line6_fw_to_pstn='on'?'0':'1')>
+<%if $(L6_DISABLE_OUT=0)>
+<%set L6_FW_NUM_TO_PSTN:=$(line6_fw_num_to_pstn)>
+<%set L6_P_DIGIT_MAP:=$(line6_p_dial_plan)>
+<%set LINE6_P_DPRST:=$(line6_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE6_OUT_INTERVAL:=$(line6_out_interval)>
+<%set LINE6_OUTX_S:=$(line6_outx_s)>
+<%set LINE6_O_SLEEP_MODE:=$(line6_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<%set L7_DISABLE_OUT:=$(line7_fw_to_pstn='on'?'0':'1')>
+<%if $(L7_DISABLE_OUT=0)>
+<%set L7_FW_NUM_TO_PSTN:=$(line7_fw_num_to_pstn)>
+<%set L7_P_DIGIT_MAP:=$(line7_p_dial_plan)>
+<%set LINE7_P_DPRST:=$(line7_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE7_OUT_INTERVAL:=$(line7_out_interval)>
+<%set LINE7_OUTX_S:=$(line7_outx_s)>
+<%set LINE7_O_SLEEP_MODE:=$(line7_o_sleep_mode)>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<%set L8_DISABLE_OUT:=$(line8_fw_to_pstn='on'?'0':'1')>
+<%if $(L8_DISABLE_OUT=0)>
+<%set L8_FW_NUM_TO_PSTN:=$(line8_fw_num_to_pstn)>
+<%set L8_P_DIGIT_MAP:=$(line8_p_dial_plan)>
+<%set LINE8_P_DPRST:=$(line8_p_dial_plan_rst='on'?'1':'0')>
+<%set LINE8_OUT_INTERVAL:=$(line8_out_interval)>
+<%set LINE8_OUTX_S:=$(line8_outx_s)>
+<%set LINE8_O_SLEEP_MODE:=$(line8_o_sleep_mode)>
+<%endif>
+<%endif>
+<%call system.exec: /usr/bin/echocmd, CFGATAO>
+<%endif>	
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<tr>
+<td colspan="2" class="title2" height="25" >Call Out</td>
+</tr>
+
+<tr>
+<td colspan="2">
+
+<div id="fxo_route_setting" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<tr>
+<td align="center" valign="top">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+
+<tr>
+
+<tr>
+<td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">GSM Auto Redial</td>
+<td class="text">
+<input type="radio" name="gsm_auto_redail" value="on" id="gsm_auto_redail" disabledbyelement="" onclick="toggle('gsm_auto_redail_div', 1)" $(GSM_TRY='1'?'checked':'')><span>Enable</span>
+<input type="radio" name="gsm_auto_redail" value="off" id="gsm_auto_redail" disabledbyelement="" onclick="toggle('gsm_auto_redail_div', 0)" $(GSM_TRY!='1'?'checked':'')><span>Disable</span>
+</td>
+</tr>
+
+<tr>
+<td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">GSM Dial Timeout(s)</td>
+<td class="text">
+<input type="text" name="gsm_outc_noans_t" id="gsm_outc_noans_t" value="$(GSM_OUTC_NOANS_T)" class="edit">
+</td>
+</tr>
+
+<tr>
+<td colspan="2">
+
+<div id="line_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+<td class="text">
+<input type=radio name="line_fw_conf_tab" value="line1_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 0)" checked>CH1&nbsp;
+<%if $(TELPORT -ge 2)>
+<input type=radio name="line_fw_conf_tab" value="line2_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 1)">CH2&nbsp;
+<%endif>
+<%if $(TELPORT -ge 3)>
+<input type=radio name="line_fw_conf_tab" value="line3_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 2)">CH3&nbsp;
+<%endif>
+<%if $(TELPORT -ge 4)>
+<input type=radio name="line_fw_conf_tab" value="line4_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 3)">CH4&nbsp;
+<%endif>
+<%if $(TELPORT -ge 5)>
+<input type=radio name="line_fw_conf_tab" value="line5_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 4)">CH5&nbsp;
+<%endif>
+<%if $(TELPORT -ge 6)>
+<input type=radio name="line_fw_conf_tab" value="line6_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 5)">CH6&nbsp;
+<%endif>
+<%if $(TELPORT -ge 7)>
+<input type=radio name="line_fw_conf_tab" value="line7_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 6)">CH7&nbsp;
+<%endif>
+<%if $(TELPORT -ge 8)>
+<input type=radio name="line_fw_conf_tab" value="line8_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 7)">CH8&nbsp;
+<%endif>
+
+</td>
+</tr>
+<tr>
+<td>
+
+<%if $(TELPORT -ge 1)>
+<div id="line_fw_conf_tab_0_div" class="visable">
+
+<div id="line1_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+ <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Call OUT via GSM</span>                     </td>
+ <td class="text">
+  <input type="radio" name="line1_fw_to_pstn" value="on" id="line1_fw_to_pstn_enable" onclick="toggle('line1_fw_to_pstn_div', 1)" $(L1_DISABLE_OUT!='1'?'checked':'')><span>Enable</span>
+  
+<input type="radio" name="line1_fw_to_pstn" value="off" id="line1_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line1_fw_to_pstn_div', 0)" $(L1_DISABLE_OUT='1'?'checked':'')><span>Disable</span>                     </td>
+</tr>
+
+<tr>
+ <td colspan="2">
+
+<div id="line1_fw_to_pstn_div" class="$(L1_DISABLE_OUT='0'?'visable':'invisible')">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Forwarding to GSM Number</td>
+         <td class="text">
+          <input type="text" name="line1_fw_num_to_pstn" id="line1_fw_num_to_pstn" value="$(L1_FW_NUM_TO_PSTN)" class="edit">
+         </td>
+        </tr>
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Dial Plan</td>
+         <td class="text">
+          <input type="text" name="line1_p_dial_plan" id="line1_p_dial_plan" value="$(L1_P_DIGIT_MAP)" class="edit">
+         </td>
+        </tr>
+
+   <tr>
+        <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                        <span>&nbsp;&nbsp;Restricted Dial Plan</span>             </td>
+        <td class="text">
+                        <input type="radio" name="line1_p_dial_plan_rst" value="on" id="line1_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line1_p_dial_plan_rst_div', 1)" $(LINE1_P_DPRST='1'?'checked':'')><span>Enable</span>
+<input type="radio" name="line1_p_dial_plan_rst" value="off" id="line1_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line1_p_dial_plan_rst_div', 0)" $(LINE1_P_DPRST!='1'?'checked':'')><span>Disable</span>             </td>
+        </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;When
+<input type="text" name="line1_outx_s" id="line1_outx_s" value="$(LINE1_OUTX_S)" class="edit1" size="1">calls occurs, Deactivate the line for 
+<input type="text" name="line1_out_interval" id="line1_out_interval" value="$(LINE1_OUT_INTERVAL)" class="edit1" size="1">
+seconds,Call type:
+  <select name="line1_o_sleep_mode" id="line1_o_sleep_mode_select" class="select">
+     <option value="0" $(LINE1_O_SLEEP_MODE!='1'?'selected':'')>Answered Calls</option>
+     <option value="1" $(LINE1_O_SLEEP_MODE='1'?'selected':'')>Any Calls</option>
+  </select>
+</td> </tr>
+
+  </table>
+</div>
+ </td>
+</tr>
+
+<tr>
+ <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1"></td>
+ <td width="160" class="title1">
+        <input type="button" value="*Auto Config Other lines" class="button" onclick="auto_cfg()">
+ </td>
+</tr>
+
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<div id="line_fw_conf_tab_1_div" class="invisible">
+
+<div id="line2_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+ <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Call OUT via GSM</span>                     </td>
+ <td class="text">
+  <input type="radio" name="line2_fw_to_pstn" value="on" id="line2_fw_to_pstn_enable" onclick="toggle('line2_fw_to_pstn_div', 1)" $(L2_DISABLE_OUT!='1'?'checked':'')><span>Enable</span>
+  
+<input type="radio" name="line2_fw_to_pstn" value="off" id="line2_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line2_fw_to_pstn_div', 0)" $(L2_DISABLE_OUT='1'?'checked':'')><span>Disable</span>                     </td>
+</tr>
+
+<tr>
+ <td colspan="2">
+
+<div id="line2_fw_to_pstn_div" class="$(L2_DISABLE_OUT='0'?'visable':'invisible')">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Forwarding to GSM Number</td>
+         <td class="text">
+          <input type="text" name="line2_fw_num_to_pstn" id="line2_fw_num_to_pstn" value="$(L2_FW_NUM_TO_PSTN)" class="edit">
+         </td>
+        </tr>
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Dial Plan</td>
+         <td class="text">
+          <input type="text" name="line2_p_dial_plan" id="line2_p_dial_plan" value="$(L2_P_DIGIT_MAP)" class="edit">
+         </td>
+        </tr>
+
+   <tr>
+        <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                        <span>&nbsp;&nbsp;Restricted Dial Plan</span>             </td>
+        <td class="text">
+                        <input type="radio" name="line2_p_dial_plan_rst" value="on" id="line2_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line2_p_dial_plan_rst_div', 1)" $(LINE2_P_DPRST='1'?'checked':'')><span>Enable</span>
+<input type="radio" name="line2_p_dial_plan_rst" value="off" id="line2_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line2_p_dial_plan_rst_div', 0)" $(LINE2_P_DPRST!='1'?'checked':'')><span>Disable</span>             </td>
+        </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;When
+<input type="text" name="line2_outx_s" id="line2_outx_s" value="$(LINE2_OUTX_S)" class="edit1" size="1">calls occurs, Deactivate the line for 
+<input type="text" name="line2_out_interval" id="line2_out_interval" value="$(LINE2_OUT_INTERVAL)" class="edit1" size="1">
+seconds,Call type:
+  <select name="line2_o_sleep_mode" id="line2_o_sleep_mode_select" class="select">
+     <option value="0" $(LINE2_O_SLEEP_MODE!='1'?'selected':'')>Answered Calls</option>
+     <option value="1" $(LINE2_O_SLEEP_MODE='1'?'selected':'')>Any Calls</option>
+  </select>
+</td> </tr>
+
+  </table>
+</div>
+ </td>
+</tr>
+
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<div id="line_fw_conf_tab_2_div" class="invisible">
+
+<div id="line3_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+ <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Call OUT via GSM</span>                     </td>
+ <td class="text">
+  <input type="radio" name="line3_fw_to_pstn" value="on" id="line3_fw_to_pstn_enable" onclick="toggle('line3_fw_to_pstn_div', 1)" $(L3_DISABLE_OUT!='1'?'checked':'')><span>Enable</span>
+  
+<input type="radio" name="line3_fw_to_pstn" value="off" id="line3_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line3_fw_to_pstn_div', 0)" $(L3_DISABLE_OUT='1'?'checked':'')><span>Disable</span>                     </td>
+</tr>
+
+<tr>
+ <td colspan="2">
+
+<div id="line3_fw_to_pstn_div" class="$(L3_DISABLE_OUT='0'?'visable':'invisible')">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Forwarding to GSM Number</td>
+         <td class="text">
+          <input type="text" name="line3_fw_num_to_pstn" id="line3_fw_num_to_pstn" value="$(L3_FW_NUM_TO_PSTN)" class="edit">
+         </td>
+        </tr>
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Dial Plan</td>
+         <td class="text">
+          <input type="text" name="line3_p_dial_plan" id="line3_p_dial_plan" value="$(L3_P_DIGIT_MAP)" class="edit">
+         </td>
+        </tr>
+
+   <tr>
+        <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                        <span>&nbsp;&nbsp;Restricted Dial Plan</span>             </td>
+        <td class="text">
+                        <input type="radio" name="line3_p_dial_plan_rst" value="on" id="line3_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line3_p_dial_plan_rst_div', 1)" $(LINE3_P_DPRST='1'?'checked':'')><span>Enable</span>
+<input type="radio" name="line3_p_dial_plan_rst" value="off" id="line3_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line3_p_dial_plan_rst_div', 0)" $(LINE3_P_DPRST!='1'?'checked':'')><span>Disable</span>             </td>
+        </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;When
+<input type="text" name="line3_outx_s" id="line3_outx_s" value="$(LINE3_OUTX_S)" class="edit1" size="1">calls occurs, Deactivate the line for 
+<input type="text" name="line3_out_interval" id="line3_out_interval" value="$(LINE3_OUT_INTERVAL)" class="edit1" size="1">
+seconds,Call type:
+  <select name="line3_o_sleep_mode" id="line3_o_sleep_mode_select" class="select">
+     <option value="0" $(LINE3_O_SLEEP_MODE!='1'?'selected':'')>Answered Calls</option>
+     <option value="1" $(LINE3_O_SLEEP_MODE='1'?'selected':'')>Any Calls</option>
+  </select>
+</td> </tr>
+
+  </table>
+</div>
+ </td>
+</tr>
+
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<div id="line_fw_conf_tab_3_div" class="invisible">
+
+<div id="line4_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+ <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Call OUT via GSM</span>                     </td>
+ <td class="text">
+  <input type="radio" name="line4_fw_to_pstn" value="on" id="line4_fw_to_pstn_enable" onclick="toggle('line4_fw_to_pstn_div', 1)" $(L4_DISABLE_OUT!='1'?'checked':'')><span>Enable</span>
+  
+<input type="radio" name="line4_fw_to_pstn" value="off" id="line4_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line4_fw_to_pstn_div', 0)" $(L4_DISABLE_OUT='1'?'checked':'')><span>Disable</span>                     </td>
+</tr>
+
+<tr>
+ <td colspan="2">
+
+<div id="line4_fw_to_pstn_div" class="$(L4_DISABLE_OUT='0'?'visable':'invisible')">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Forwarding to GSM Number</td>
+         <td class="text">
+          <input type="text" name="line4_fw_num_to_pstn" id="line4_fw_num_to_pstn" value="$(L4_FW_NUM_TO_PSTN)" class="edit">
+         </td>
+        </tr>
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Dial Plan</td>
+         <td class="text">
+          <input type="text" name="line4_p_dial_plan" id="line4_p_dial_plan" value="$(L4_P_DIGIT_MAP)" class="edit">
+         </td>
+        </tr>
+
+   <tr>
+        <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                        <span>&nbsp;&nbsp;Restricted Dial Plan</span>             </td>
+        <td class="text">
+                        <input type="radio" name="line4_p_dial_plan_rst" value="on" id="line4_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line4_p_dial_plan_rst_div', 1)" $(LINE4_P_DPRST='1'?'checked':'')><span>Enable</span>
+<input type="radio" name="line4_p_dial_plan_rst" value="off" id="line4_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line4_p_dial_plan_rst_div', 0)" $(LINE4_P_DPRST!='1'?'checked':'')><span>Disable</span>             </td>
+        </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;When
+<input type="text" name="line4_outx_s" id="line4_outx_s" value="$(LINE4_OUTX_S)" class="edit1" size="1">calls occurs, Deactivate the line for 
+<input type="text" name="line4_out_interval" id="line4_out_interval" value="$(LINE4_OUT_INTERVAL)" class="edit1" size="1">
+seconds,Call type:
+  <select name="line4_o_sleep_mode" id="line4_o_sleep_mode_select" class="select">
+     <option value="0" $(LINE4_O_SLEEP_MODE!='1'?'selected':'')>Answered Calls</option>
+     <option value="1" $(LINE4_O_SLEEP_MODE='1'?'selected':'')>Any Calls</option>
+  </select>
+</td> </tr>
+
+  </table>
+</div>
+ </td>
+</tr>
+
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<div id="line_fw_conf_tab_4_div" class="invisible">
+
+<div id="line5_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+ <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Call OUT via GSM</span>                     </td>
+ <td class="text">
+  <input type="radio" name="line5_fw_to_pstn" value="on" id="line5_fw_to_pstn_enable" onclick="toggle('line5_fw_to_pstn_div', 1)" $(L5_DISABLE_OUT!='1'?'checked':'')><span>Enable</span>
+  
+<input type="radio" name="line5_fw_to_pstn" value="off" id="line5_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line5_fw_to_pstn_div', 0)" $(L5_DISABLE_OUT='1'?'checked':'')><span>Disable</span>                     </td>
+</tr>
+
+<tr>
+ <td colspan="2">
+
+<div id="line5_fw_to_pstn_div" class="$(L5_DISABLE_OUT='0'?'visable':'invisible')">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Forwarding to GSM Number</td>
+         <td class="text">
+          <input type="text" name="line5_fw_num_to_pstn" id="line5_fw_num_to_pstn" value="$(L5_FW_NUM_TO_PSTN)" class="edit">
+         </td>
+        </tr>
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Dial Plan</td>
+         <td class="text">
+          <input type="text" name="line5_p_dial_plan" id="line5_p_dial_plan" value="$(L5_P_DIGIT_MAP)" class="edit">
+         </td>
+        </tr>
+
+   <tr>
+        <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                        <span>&nbsp;&nbsp;Restricted Dial Plan</span>             </td>
+        <td class="text">
+                        <input type="radio" name="line5_p_dial_plan_rst" value="on" id="line5_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line5_p_dial_plan_rst_div', 1)" $(LINE5_P_DPRST='1'?'checked':'')><span>Enable</span>
+<input type="radio" name="line5_p_dial_plan_rst" value="off" id="line5_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line5_p_dial_plan_rst_div', 0)" $(LINE5_P_DPRST!='1'?'checked':'')><span>Disable</span>             </td>
+        </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;When
+<input type="text" name="line5_outx_s" id="line5_outx_s" value="$(LINE5_OUTX_S)" class="edit1" size="1">calls occurs, Deactivate the line for 
+<input type="text" name="line5_out_interval" id="line5_out_interval" value="$(LINE5_OUT_INTERVAL)" class="edit1" size="1">
+seconds,Call type:
+  <select name="line5_o_sleep_mode" id="line5_o_sleep_mode_select" class="select">
+     <option value="0" $(LINE5_O_SLEEP_MODE!='1'?'selected':'')>Answered Calls</option>
+     <option value="1" $(LINE5_O_SLEEP_MODE='1'?'selected':'')>Any Calls</option>
+  </select>
+</td> </tr>
+
+  </table>
+</div>
+ </td>
+</tr>
+
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<div id="line_fw_conf_tab_5_div" class="invisible">
+
+<div id="line6_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+ <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Call OUT via GSM</span>                     </td>
+ <td class="text">
+  <input type="radio" name="line6_fw_to_pstn" value="on" id="line6_fw_to_pstn_enable" onclick="toggle('line6_fw_to_pstn_div', 1)" $(L6_DISABLE_OUT!='1'?'checked':'')><span>Enable</span>
+  
+<input type="radio" name="line6_fw_to_pstn" value="off" id="line6_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line6_fw_to_pstn_div', 0)" $(L6_DISABLE_OUT='1'?'checked':'')><span>Disable</span>                     </td>
+</tr>
+
+<tr>
+ <td colspan="2">
+
+<div id="line6_fw_to_pstn_div" class="$(L6_DISABLE_OUT='0'?'visable':'invisible')">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Forwarding to GSM Number</td>
+         <td class="text">
+          <input type="text" name="line6_fw_num_to_pstn" id="line6_fw_num_to_pstn" value="$(L6_FW_NUM_TO_PSTN)" class="edit">
+         </td>
+        </tr>
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Dial Plan</td>
+         <td class="text">
+          <input type="text" name="line6_p_dial_plan" id="line6_p_dial_plan" value="$(L6_P_DIGIT_MAP)" class="edit">
+         </td>
+        </tr>
+
+   <tr>
+        <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                        <span>&nbsp;&nbsp;Restricted Dial Plan</span>             </td>
+        <td class="text">
+                        <input type="radio" name="line6_p_dial_plan_rst" value="on" id="line6_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line6_p_dial_plan_rst_div', 1)" $(LINE6_P_DPRST='1'?'checked':'')><span>Enable</span>
+<input type="radio" name="line6_p_dial_plan_rst" value="off" id="line6_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line6_p_dial_plan_rst_div', 0)" $(LINE6_P_DPRST!='1'?'checked':'')><span>Disable</span>             </td>
+        </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;When
+<input type="text" name="line6_outx_s" id="line6_outx_s" value="$(LINE6_OUTX_S)" class="edit1" size="1">calls occurs, Deactivate the line for 
+<input type="text" name="line6_out_interval" id="line6_out_interval" value="$(LINE6_OUT_INTERVAL)" class="edit1" size="1">
+seconds,Call type:
+  <select name="line6_o_sleep_mode" id="line6_o_sleep_mode_select" class="select">
+     <option value="0" $(LINE6_O_SLEEP_MODE!='1'?'selected':'')>Answered Calls</option>
+     <option value="1" $(LINE6_O_SLEEP_MODE='1'?'selected':'')>Any Calls</option>
+  </select>
+</td> </tr>
+
+  </table>
+</div>
+ </td>
+</tr>
+
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<div id="line_fw_conf_tab_6_div" class="invisible">
+
+<div id="line7_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+ <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Call OUT via GSM</span>                     </td>
+ <td class="text">
+  <input type="radio" name="line7_fw_to_pstn" value="on" id="line7_fw_to_pstn_enable" onclick="toggle('line7_fw_to_pstn_div', 1)" $(L7_DISABLE_OUT!='1'?'checked':'')><span>Enable</span>
+  
+<input type="radio" name="line7_fw_to_pstn" value="off" id="line7_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line7_fw_to_pstn_div', 0)" $(L7_DISABLE_OUT='1'?'checked':'')><span>Disable</span>                     </td>
+</tr>
+
+<tr>
+ <td colspan="2">
+
+<div id="line7_fw_to_pstn_div" class="$(L7_DISABLE_OUT='0'?'visable':'invisible')">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Forwarding to GSM Number</td>
+         <td class="text">
+          <input type="text" name="line7_fw_num_to_pstn" id="line7_fw_num_to_pstn" value="$(L7_FW_NUM_TO_PSTN)" class="edit">
+         </td>
+        </tr>
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Dial Plan</td>
+         <td class="text">
+          <input type="text" name="line7_p_dial_plan" id="line7_p_dial_plan" value="$(L7_P_DIGIT_MAP)" class="edit">
+         </td>
+        </tr>
+
+   <tr>
+        <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                        <span>&nbsp;&nbsp;Restricted Dial Plan</span>             </td>
+        <td class="text">
+                        <input type="radio" name="line7_p_dial_plan_rst" value="on" id="line7_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line7_p_dial_plan_rst_div', 1)" $(LINE7_P_DPRST='1'?'checked':'')><span>Enable</span>
+<input type="radio" name="line7_p_dial_plan_rst" value="off" id="line7_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line7_p_dial_plan_rst_div', 0)" $(LINE7_P_DPRST!='1'?'checked':'')><span>Disable</span>             </td>
+        </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;When
+<input type="text" name="line7_outx_s" id="line7_outx_s" value="$(LINE7_OUTX_S)" class="edit1" size="1">calls occurs, Deactivate the line for 
+<input type="text" name="line7_out_interval" id="line7_out_interval" value="$(LINE7_OUT_INTERVAL)" class="edit1" size="1">
+seconds,Call type:
+  <select name="line7_o_sleep_mode" id="line7_o_sleep_mode_select" class="select">
+     <option value="0" $(LINE7_O_SLEEP_MODE!='1'?'selected':'')>Answered Calls</option>
+     <option value="1" $(LINE7_O_SLEEP_MODE='1'?'selected':'')>Any Calls</option>
+  </select>
+</td> </tr>
+
+  </table>
+</div>
+ </td>
+</tr>
+
+</table>
+</div>
+</div>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<div id="line_fw_conf_tab_7_div" class="invisible">
+
+<div id="line8_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+ <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Call OUT via GSM</span>                     </td>
+ <td class="text">
+  <input type="radio" name="line8_fw_to_pstn" value="on" id="line8_fw_to_pstn_enable" onclick="toggle('line8_fw_to_pstn_div', 1)" $(L8_DISABLE_OUT!='1'?'checked':'')><span>Enable</span>
+  
+<input type="radio" name="line8_fw_to_pstn" value="off" id="line8_fw_to_pstn_disable" disabledbyelement="" onclick="toggle('line8_fw_to_pstn_div', 0)" $(L8_DISABLE_OUT='1'?'checked':'')><span>Disable</span>                     </td>
+</tr>
+
+<tr>
+ <td colspan="2">
+
+<div id="line8_fw_to_pstn_div" class="$(L8_DISABLE_OUT='0'?'visable':'invisible')">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Forwarding to GSM Number</td>
+         <td class="text">
+          <input type="text" name="line8_fw_num_to_pstn" id="line8_fw_num_to_pstn" value="$(L8_FW_NUM_TO_PSTN)" class="edit">
+         </td>
+        </tr>
+
+        <tr>
+         <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Dial Plan</td>
+         <td class="text">
+          <input type="text" name="line8_p_dial_plan" id="line8_p_dial_plan" value="$(L8_P_DIGIT_MAP)" class="edit">
+         </td>
+        </tr>
+
+   <tr>
+        <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                        <span>&nbsp;&nbsp;Restricted Dial Plan</span>             </td>
+        <td class="text">
+                        <input type="radio" name="line8_p_dial_plan_rst" value="on" id="line8_p_dial_plan_rst_enable" disabledbyelement="" onclick="toggle('line8_p_dial_plan_rst_div', 1)" $(LINE8_P_DPRST='1'?'checked':'')><span>Enable</span>
+<input type="radio" name="line8_p_dial_plan_rst" value="off" id="line8_p_dial_plan_rst_disable" disabledbyelement="" onclick="toggle('line8_p_dial_plan_rst_div', 0)" $(LINE8_P_DPRST!='1'?'checked':'')><span>Disable</span>             </td>
+        </tr>
+
+        <tr>
+         <td colspan="2" height="25" class="title1">&nbsp;&nbsp;When
+<input type="text" name="line8_outx_s" id="line8_outx_s" value="$(LINE8_OUTX_S)" class="edit1" size="1">calls occurs, Deactivate the line for 
+<input type="text" name="line8_out_interval" id="line8_out_interval" value="$(LINE8_OUT_INTERVAL)" class="edit1" size="1">
+seconds,Call type:
+  <select name="line8_o_sleep_mode" id="line8_o_sleep_mode_select" class="select">
+     <option value="0" $(LINE8_O_SLEEP_MODE!='1'?'selected':'')>Answered Calls</option>
+     <option value="1" $(LINE8_O_SLEEP_MODE='1'?'selected':'')>Any Calls</option>
+  </select>
+</td> </tr>
+
+  </table>
+</div>
+ </td>
+</tr>
+
+</table>
+</div>
+</div>
+<%endif>
+
+</td>
+</tr>
+
+</table>
+</div>
+
+</td>
+</tr>
+
+
+</table>
+</td>
+</table></div>
+</td>
+</tr>
+
+</table>
+
+<script lang="javascript" src="/script/addconfig.js"></script>
+<script lang="javascript">
+function auto_cfg()
+{
+var i;
+if(!confirm("Auto config from line 1:\nAll configs the same as line 1.")) return;
+auto_config("line", "_fw_to_pstn", $(TELPORT), 0, 1, 1);
+auto_config("line", "_fw_num_to_pstn", $(TELPORT), 0);
+auto_config("line", "_p_dial_plan", $(TELPORT), 0);
+auto_config("line", "_p_dial_plan_rst", $(TELPORT), 0, 1);
+auto_config("line", "_fw2pstn_auth_mode", $(TELPORT), 0, 2, 1);
+auto_config("line", "_fw_to_pstn_passwd", $(TELPORT), 0);
+auto_config("l", "_fw_to_pstn_passwd", $(TELPORT), 0);
+auto_config("line", "_out_interval", $(TELPORT), 0);
+auto_config("line", "_outx_s", $(TELPORT), 0);
+auto_config("line", "_o_sleep_mode", $(TELPORT), 0, 1);
+for(i=1;i<=15;i++) auto_config("l", "_voip_trust_num"+i, $(TELPORT), 0);
+}
+</script>

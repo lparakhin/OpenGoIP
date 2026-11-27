@@ -1,0 +1,346 @@
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="status_callforward" class="visable">
+
+
+            <tr>
+		  <table border="0" cellpadding="0" cellspacing="0" width="99%">
+
+            <tr>
+             <td colspan="2" class="title2" height="25" >SIM Call Forward</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="sim_call_forward" class="visable">
+			   <table border="1" cellpadding="0" cellspacing="0" width="100%">
+			    <tr>
+				 <td height="25" class="title1" align="center">CH</td>
+				 <td height="25" class="title1" align="center">Always</td>
+				 <td height="25" class="title1" align="center">Busy</td>
+				 <td height="25" class="title1" align="center">No Answer</td>
+				 <td height="25" class="title1" align="center">No Service</td>
+				</tr>
+
+            <%if $(TELPORT -ge 1)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l1_module_status_ccfc">$(M1_DOWN='1'?'<font color="#FF0000">1 OFF</font>':'1')</td>
+             <td height="25" class="text" align="center" id="l1_cf_uncnd_status">&nbsp;$(LINE1_GSM_CF_UNCND_STATUS=''?'Not Set':LINE1_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l1_cf_busy_status">&nbsp;$(LINE1_GSM_CF_BUSY_STATUS=''?'Not Set':LINE1_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l1_cf_noreply_status">&nbsp;$(LINE1_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE1_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l1_cf_notreachable_status">&nbsp;$(LINE1_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE1_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 2)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l2_module_status_ccfc">$(M2_DOWN='1'?'<font color="#FF0000">2 OFF</font>':'2')</td>
+             <td height="25" class="text" align="center" id="l2_cf_uncnd_status">&nbsp;$(LINE2_GSM_CF_UNCND_STATUS=''?'Not Set':LINE2_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l2_cf_busy_status">&nbsp;$(LINE2_GSM_CF_BUSY_STATUS=''?'Not Set':LINE2_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l2_cf_noreply_status">&nbsp;$(LINE2_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE2_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l2_cf_notreachable_status">&nbsp;$(LINE2_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE2_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 3)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l3_module_status_ccfc">$(M3_DOWN='1'?'<font color="#FF0000">3 OFF</font>':'3')</td>
+             <td height="25" class="text" align="center" id="l3_cf_uncnd_status">&nbsp;$(LINE3_GSM_CF_UNCND_STATUS=''?'Not Set':LINE3_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l3_cf_busy_status">&nbsp;$(LINE3_GSM_CF_BUSY_STATUS=''?'Not Set':LINE3_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l3_cf_noreply_status">&nbsp;$(LINE3_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE3_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l3_cf_notreachable_status">&nbsp;$(LINE3_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE3_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 4)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l4_module_status_ccfc">$(M4_DOWN='1'?'<font color="#FF0000">4 OFF</font>':'4')</td>
+             <td height="25" class="text" align="center" id="l4_cf_uncnd_status">&nbsp;$(LINE4_GSM_CF_UNCND_STATUS=''?'Not Set':LINE4_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l4_cf_busy_status">&nbsp;$(LINE4_GSM_CF_BUSY_STATUS=''?'Not Set':LINE4_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l4_cf_noreply_status">&nbsp;$(LINE4_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE4_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l4_cf_notreachable_status">&nbsp;$(LINE4_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE4_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 5)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l5_module_status_ccfc">$(M5_DOWN='1'?'<font color="#FF0000">5 OFF</font>':'5')</td>
+             <td height="25" class="text" align="center" id="l5_cf_uncnd_status">&nbsp;$(LINE5_GSM_CF_UNCND_STATUS=''?'Not Set':LINE5_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l5_cf_busy_status">&nbsp;$(LINE5_GSM_CF_BUSY_STATUS=''?'Not Set':LINE5_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l5_cf_noreply_status">&nbsp;$(LINE5_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE5_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l5_cf_notreachable_status">&nbsp;$(LINE5_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE5_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 6)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l6_module_status_ccfc">$(M6_DOWN='1'?'<font color="#FF0000">6 OFF</font>':'6')</td>
+             <td height="25" class="text" align="center" id="l6_cf_uncnd_status">&nbsp;$(LINE6_GSM_CF_UNCND_STATUS=''?'Not Set':LINE6_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l6_cf_busy_status">&nbsp;$(LINE6_GSM_CF_BUSY_STATUS=''?'Not Set':LINE6_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l6_cf_noreply_status">&nbsp;$(LINE6_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE6_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l6_cf_notreachable_status">&nbsp;$(LINE6_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE6_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 7)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l7_module_status_ccfc">$(M7_DOWN='1'?'<font color="#FF0000">7 OFF</font>':'7')</td>
+             <td height="25" class="text" align="center" id="l7_cf_uncnd_status">&nbsp;$(LINE7_GSM_CF_UNCND_STATUS=''?'Not Set':LINE7_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l7_cf_busy_status">&nbsp;$(LINE7_GSM_CF_BUSY_STATUS=''?'Not Set':LINE7_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l7_cf_noreply_status">&nbsp;$(LINE7_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE7_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l7_cf_notreachable_status">&nbsp;$(LINE7_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE7_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 8)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l8_module_status_ccfc">$(M8_DOWN='1'?'<font color="#FF0000">8 OFF</font>':'8')</td>
+             <td height="25" class="text" align="center" id="l8_cf_uncnd_status">&nbsp;$(LINE8_GSM_CF_UNCND_STATUS=''?'Not Set':LINE8_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l8_cf_busy_status">&nbsp;$(LINE8_GSM_CF_BUSY_STATUS=''?'Not Set':LINE8_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l8_cf_noreply_status">&nbsp;$(LINE8_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE8_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l8_cf_notreachable_status">&nbsp;$(LINE8_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE8_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 9)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l9_module_status_ccfc">$(M9_DOWN='1'?'<font color="#FF0000">9 OFF</font>':'9')</td>
+             <td height="25" class="text" align="center" id="l9_cf_uncnd_status">&nbsp;$(LINE9_GSM_CF_UNCND_STATUS=''?'Not Set':LINE9_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l9_cf_busy_status">&nbsp;$(LINE9_GSM_CF_BUSY_STATUS=''?'Not Set':LINE9_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l9_cf_noreply_status">&nbsp;$(LINE9_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE9_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l9_cf_notreachable_status">&nbsp;$(LINE9_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE9_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 10)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l10_module_status_ccfc">$(M10_DOWN='1'?'<font color="#FF0000">10 OFF</font>':'10')</td>
+             <td height="25" class="text" align="center" id="l10_cf_uncnd_status">&nbsp;$(LINE10_GSM_CF_UNCND_STATUS=''?'Not Set':LINE10_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l10_cf_busy_status">&nbsp;$(LINE10_GSM_CF_BUSY_STATUS=''?'Not Set':LINE10_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l10_cf_noreply_status">&nbsp;$(LINE10_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE10_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l10_cf_notreachable_status">&nbsp;$(LINE10_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE10_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 11)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l11_module_status_ccfc">$(M11_DOWN='1'?'<font color="#FF0000">11 OFF</font>':'11')</td>
+             <td height="25" class="text" align="center" id="l11_cf_uncnd_status">&nbsp;$(LINE11_GSM_CF_UNCND_STATUS=''?'Not Set':LINE11_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l11_cf_busy_status">&nbsp;$(LINE11_GSM_CF_BUSY_STATUS=''?'Not Set':LINE11_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l11_cf_noreply_status">&nbsp;$(LINE11_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE11_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l11_cf_notreachable_status">&nbsp;$(LINE11_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE11_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 12)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l12_module_status_ccfc">$(M12_DOWN='1'?'<font color="#FF0000">12 OFF</font>':'12')</td>
+             <td height="25" class="text" align="center" id="l12_cf_uncnd_status">&nbsp;$(LINE12_GSM_CF_UNCND_STATUS=''?'Not Set':LINE12_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l12_cf_busy_status">&nbsp;$(LINE12_GSM_CF_BUSY_STATUS=''?'Not Set':LINE12_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l12_cf_noreply_status">&nbsp;$(LINE12_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE12_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l12_cf_notreachable_status">&nbsp;$(LINE12_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE12_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 13)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l13_module_status_ccfc">$(M13_DOWN='1'?'<font color="#FF0000">13 OFF</font>':'13')</td>
+             <td height="25" class="text" align="center" id="l13_cf_uncnd_status">&nbsp;$(LINE13_GSM_CF_UNCND_STATUS=''?'Not Set':LINE13_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l13_cf_busy_status">&nbsp;$(LINE13_GSM_CF_BUSY_STATUS=''?'Not Set':LINE13_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l13_cf_noreply_status">&nbsp;$(LINE13_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE13_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l13_cf_notreachable_status">&nbsp;$(LINE13_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE13_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 14)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l14_module_status_ccfc">$(M14_DOWN='1'?'<font color="#FF0000">14 OFF</font>':'14')</td>
+             <td height="25" class="text" align="center" id="l14_cf_uncnd_status">&nbsp;$(LINE14_GSM_CF_UNCND_STATUS=''?'Not Set':LINE14_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l14_cf_busy_status">&nbsp;$(LINE14_GSM_CF_BUSY_STATUS=''?'Not Set':LINE14_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l14_cf_noreply_status">&nbsp;$(LINE14_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE14_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l14_cf_notreachable_status">&nbsp;$(LINE14_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE14_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 15)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l15_module_status_ccfc">$(M15_DOWN='1'?'<font color="#FF0000">15 OFF</font>':'15')</td>
+             <td height="25" class="text" align="center" id="l15_cf_uncnd_status">&nbsp;$(LINE15_GSM_CF_UNCND_STATUS=''?'Not Set':LINE15_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l15_cf_busy_status">&nbsp;$(LINE15_GSM_CF_BUSY_STATUS=''?'Not Set':LINE15_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l15_cf_noreply_status">&nbsp;$(LINE15_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE15_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l15_cf_notreachable_status">&nbsp;$(LINE15_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE15_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 16)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l16_module_status_ccfc">$(M16_DOWN='1'?'<font color="#FF0000">16 OFF</font>':'16')</td>
+             <td height="25" class="text" align="center" id="l16_cf_uncnd_status">&nbsp;$(LINE16_GSM_CF_UNCND_STATUS=''?'Not Set':LINE16_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l16_cf_busy_status">&nbsp;$(LINE16_GSM_CF_BUSY_STATUS=''?'Not Set':LINE16_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l16_cf_noreply_status">&nbsp;$(LINE16_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE16_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l16_cf_notreachable_status">&nbsp;$(LINE16_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE16_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 17)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l17_module_status_ccfc">$(M17_DOWN='1'?'<font color="#FF0000">17 OFF</font>':'17')</td>
+             <td height="25" class="text" align="center" id="l17_cf_uncnd_status">&nbsp;$(LINE17_GSM_CF_UNCND_STATUS=''?'Not Set':LINE17_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l17_cf_busy_status">&nbsp;$(LINE17_GSM_CF_BUSY_STATUS=''?'Not Set':LINE17_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l17_cf_noreply_status">&nbsp;$(LINE17_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE17_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l17_cf_notreachable_status">&nbsp;$(LINE17_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE17_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 18)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l18_module_status_ccfc">$(M18_DOWN='1'?'<font color="#FF0000">18 OFF</font>':'18')</td>
+             <td height="25" class="text" align="center" id="l18_cf_uncnd_status">&nbsp;$(LINE18_GSM_CF_UNCND_STATUS=''?'Not Set':LINE18_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l18_cf_busy_status">&nbsp;$(LINE18_GSM_CF_BUSY_STATUS=''?'Not Set':LINE18_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l18_cf_noreply_status">&nbsp;$(LINE18_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE18_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l18_cf_notreachable_status">&nbsp;$(LINE18_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE18_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 19)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l19_module_status_ccfc">$(M19_DOWN='1'?'<font color="#FF0000">19 OFF</font>':'19')</td>
+             <td height="25" class="text" align="center" id="l19_cf_uncnd_status">&nbsp;$(LINE19_GSM_CF_UNCND_STATUS=''?'Not Set':LINE19_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l19_cf_busy_status">&nbsp;$(LINE19_GSM_CF_BUSY_STATUS=''?'Not Set':LINE19_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l19_cf_noreply_status">&nbsp;$(LINE19_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE19_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l19_cf_notreachable_status">&nbsp;$(LINE19_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE19_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 20)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l20_module_status_ccfc">$(M20_DOWN='1'?'<font color="#FF0000">20 OFF</font>':'20')</td>
+             <td height="25" class="text" align="center" id="l20_cf_uncnd_status">&nbsp;$(LINE20_GSM_CF_UNCND_STATUS=''?'Not Set':LINE20_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l20_cf_busy_status">&nbsp;$(LINE20_GSM_CF_BUSY_STATUS=''?'Not Set':LINE20_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l20_cf_noreply_status">&nbsp;$(LINE20_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE20_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l20_cf_notreachable_status">&nbsp;$(LINE20_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE20_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 21)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l21_module_status_ccfc">$(M21_DOWN='1'?'<font color="#FF0000">21 OFF</font>':'21')</td>
+             <td height="25" class="text" align="center" id="l21_cf_uncnd_status">&nbsp;$(LINE21_GSM_CF_UNCND_STATUS=''?'Not Set':LINE21_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l21_cf_busy_status">&nbsp;$(LINE21_GSM_CF_BUSY_STATUS=''?'Not Set':LINE21_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l21_cf_noreply_status">&nbsp;$(LINE21_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE21_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l21_cf_notreachable_status">&nbsp;$(LINE21_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE21_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 22)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l22_module_status_ccfc">$(M22_DOWN='1'?'<font color="#FF0000">22 OFF</font>':'22')</td>
+             <td height="25" class="text" align="center" id="l22_cf_uncnd_status">&nbsp;$(LINE22_GSM_CF_UNCND_STATUS=''?'Not Set':LINE22_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l22_cf_busy_status">&nbsp;$(LINE22_GSM_CF_BUSY_STATUS=''?'Not Set':LINE22_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l22_cf_noreply_status">&nbsp;$(LINE22_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE22_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l22_cf_notreachable_status">&nbsp;$(LINE22_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE22_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 23)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l23_module_status_ccfc">$(M23_DOWN='1'?'<font color="#FF0000">23 OFF</font>':'23')</td>
+             <td height="25" class="text" align="center" id="l23_cf_uncnd_status">&nbsp;$(LINE23_GSM_CF_UNCND_STATUS=''?'Not Set':LINE23_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l23_cf_busy_status">&nbsp;$(LINE23_GSM_CF_BUSY_STATUS=''?'Not Set':LINE23_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l23_cf_noreply_status">&nbsp;$(LINE23_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE23_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l23_cf_notreachable_status">&nbsp;$(LINE23_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE23_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 24)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l24_module_status_ccfc">$(M24_DOWN='1'?'<font color="#FF0000">24 OFF</font>':'24')</td>
+             <td height="25" class="text" align="center" id="l24_cf_uncnd_status">&nbsp;$(LINE24_GSM_CF_UNCND_STATUS=''?'Not Set':LINE24_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l24_cf_busy_status">&nbsp;$(LINE24_GSM_CF_BUSY_STATUS=''?'Not Set':LINE24_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l24_cf_noreply_status">&nbsp;$(LINE24_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE24_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l24_cf_notreachable_status">&nbsp;$(LINE24_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE24_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 25)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l25_module_status_ccfc">$(M25_DOWN='1'?'<font color="#FF0000">25 OFF</font>':'25')</td>
+             <td height="25" class="text" align="center" id="l25_cf_uncnd_status">&nbsp;$(LINE25_GSM_CF_UNCND_STATUS=''?'Not Set':LINE25_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l25_cf_busy_status">&nbsp;$(LINE25_GSM_CF_BUSY_STATUS=''?'Not Set':LINE25_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l25_cf_noreply_status">&nbsp;$(LINE25_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE25_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l25_cf_notreachable_status">&nbsp;$(LINE25_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE25_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 26)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l26_module_status_ccfc">$(M26_DOWN='1'?'<font color="#FF0000">26 OFF</font>':'26')</td>
+             <td height="25" class="text" align="center" id="l26_cf_uncnd_status">&nbsp;$(LINE26_GSM_CF_UNCND_STATUS=''?'Not Set':LINE26_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l26_cf_busy_status">&nbsp;$(LINE26_GSM_CF_BUSY_STATUS=''?'Not Set':LINE26_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l26_cf_noreply_status">&nbsp;$(LINE26_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE26_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l26_cf_notreachable_status">&nbsp;$(LINE26_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE26_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 27)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l27_module_status_ccfc">$(M27_DOWN='1'?'<font color="#FF0000">27 OFF</font>':'27')</td>
+             <td height="25" class="text" align="center" id="l27_cf_uncnd_status">&nbsp;$(LINE27_GSM_CF_UNCND_STATUS=''?'Not Set':LINE27_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l27_cf_busy_status">&nbsp;$(LINE27_GSM_CF_BUSY_STATUS=''?'Not Set':LINE27_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l27_cf_noreply_status">&nbsp;$(LINE27_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE27_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l27_cf_notreachable_status">&nbsp;$(LINE27_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE27_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 28)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l28_module_status_ccfc">$(M28_DOWN='1'?'<font color="#FF0000">28 OFF</font>':'28')</td>
+             <td height="25" class="text" align="center" id="l28_cf_uncnd_status">&nbsp;$(LINE28_GSM_CF_UNCND_STATUS=''?'Not Set':LINE28_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l28_cf_busy_status">&nbsp;$(LINE28_GSM_CF_BUSY_STATUS=''?'Not Set':LINE28_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l28_cf_noreply_status">&nbsp;$(LINE28_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE28_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l28_cf_notreachable_status">&nbsp;$(LINE28_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE28_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 29)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l29_module_status_ccfc">$(M29_DOWN='1'?'<font color="#FF0000">29 OFF</font>':'29')</td>
+             <td height="25" class="text" align="center" id="l29_cf_uncnd_status">&nbsp;$(LINE29_GSM_CF_UNCND_STATUS=''?'Not Set':LINE29_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l29_cf_busy_status">&nbsp;$(LINE29_GSM_CF_BUSY_STATUS=''?'Not Set':LINE29_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l29_cf_noreply_status">&nbsp;$(LINE29_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE29_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l29_cf_notreachable_status">&nbsp;$(LINE29_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE29_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 30)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l30_module_status_ccfc">$(M30_DOWN='1'?'<font color="#FF0000">30 OFF</font>':'30')</td>
+             <td height="25" class="text" align="center" id="l30_cf_uncnd_status">&nbsp;$(LINE30_GSM_CF_UNCND_STATUS=''?'Not Set':LINE30_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l30_cf_busy_status">&nbsp;$(LINE30_GSM_CF_BUSY_STATUS=''?'Not Set':LINE30_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l30_cf_noreply_status">&nbsp;$(LINE30_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE30_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l30_cf_notreachable_status">&nbsp;$(LINE30_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE30_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 31)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l31_module_status_ccfc">$(M31_DOWN='1'?'<font color="#FF0000">31 OFF</font>':'31')</td>
+             <td height="25" class="text" align="center" id="l31_cf_uncnd_status">&nbsp;$(LINE31_GSM_CF_UNCND_STATUS=''?'Not Set':LINE31_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l31_cf_busy_status">&nbsp;$(LINE31_GSM_CF_BUSY_STATUS=''?'Not Set':LINE31_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l31_cf_noreply_status">&nbsp;$(LINE31_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE31_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l31_cf_notreachable_status">&nbsp;$(LINE31_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE31_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 32)>
+             <tr>
+             <td height="25" class="title1" align="center" id="l32_module_status_ccfc">$(M32_DOWN='1'?'<font color="#FF0000">32 OFF</font>':'32')</td>
+             <td height="25" class="text" align="center" id="l32_cf_uncnd_status">&nbsp;$(LINE32_GSM_CF_UNCND_STATUS=''?'Not Set':LINE32_GSM_CF_UNCND_STATUS)</td>
+             <td height="25" class="text" align="center" id="l32_cf_busy_status">&nbsp;$(LINE32_GSM_CF_BUSY_STATUS=''?'Not Set':LINE32_GSM_CF_BUSY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l32_cf_noreply_status">&nbsp;$(LINE32_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE32_GSM_CF_NOREPLY_STATUS)</td>
+             <td height="25" class="text" align="center" id="l32_cf_notreachable_status">&nbsp;$(LINE32_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE32_GSM_CF_NOTREACHABLE_STATUS)</td>
+             </tr>
+            <%endif>
+              </table>
+             </div>
+
+             </td>
+            </tr>
+          </table>		  
+            </tr>
+
+         </div>
+         </td>
+        </tr>
+
+      </table>
+
+<script lang="javascript">
+function set_status_ccfc(myajax)
+{
+	var i;
+	for(i=1;i<=$(TELPORT);i++){
+		gen_status(myajax, "_module_status_ccfc", i, 0);
+		gen_status(myajax, "_cf_uncnd_status", i, 1);
+		gen_status(myajax, "_cf_busy_status", i, 1);
+		gen_status(myajax, "_cf_noreply_status", i, 1);
+		gen_status(myajax, "_cf_notreachable_status", i, 1);
+	}
+}
+</script>
+
+

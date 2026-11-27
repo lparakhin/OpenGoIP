@@ -1,0 +1,71 @@
+#!/bin/sh
+
+gethostbyname ${PPTP_SERVER_ADDR} PPTPHOST
+
+PATH="$PATH:/bin:/usr/bin:/sbin:/usr/sbin"
+LOG="/dev/null"
+# Comment out to disable debugging
+LOG="/tmp/start_pptp.log"
+rm -f "/tmp/start_pptp.log"
+
+ps > "$LOG"			# LOGGING
+busybox route -n >> "$LOG"	# LOGGING
+iptables -L -nv >> "$LOG"	# LOGGING
+
+killall pppmon
+if killall -1 pptpcd
+then
+	# The loop and usleep speeds up the wait delay while giving time for PPTP to graciously disconnect
+#	for i in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19
+#	do
+#		usleep 100000	# sleep 0.1
+		sleep 1
+#		if ! killall -0 pptpcd
+#		then
+#			break	## Process died already
+#		fi
+#	done
+	killall -9 pptpcd 2>/dev/null
+fi
+setsyscfg -a LAN_PORT_STATE=down
+setsyscfg VPN_STATUS=Disconnect
+cd /tmp
+route del default dev pptp0
+mknod tun c 10 200
+PPTP_SERVER_ADDR=`getsyscfg PPTP_SERVER_ADDR`
+PPTP_SERVER_ID=`getsyscfg PPTP_SERVER_ID`
+PPTP_SERVER_PW=`getsyscfg PPTP_SERVER_PW`
+
+ETH0_MODE=`getsyscfg ETH0_MODE`
+
+DEFAULT_ROUTE=""
+if [ "${ETH0_MODE}" = "FIXED" ]; then
+	DEFAULT_ROUTE=`getsyscfg DEFAULT_ROUTE`
+elif [ "${ETH0_MODE}" = "AUTO" ]; then
+	DEFAULT_ROUTE=`getsyscfg @default_route`
+	# The PPTP_SERVER_ADDR route is also managed by DHCP during BIND/RENEW
+else
+	DEFAULT_ROUTE=`getsyscfg @default_route`
+fi	
+if [ "x${DEFAULT_ROUTE}" != "x" ] && [ "x${DEFAULT_ROUTE}" != "x0.0.0.0" ]
+then
+	route add "${PPTP_SERVER_ADDR}" gw "${DEFAULT_ROUTE}" metric 6
+fi
+
+# Prevent VPN traffic inside VPN
+iptables -F OUTPUT
+iptables -A OUTPUT -j DROP -p 47 -o pptp0
+if [ "x${PPTP_SERVER_ADDR}" != "x" ]
+then
+	iptables -A OUTPUT -j DROP -p tcp -o pptp0 -d "${PPTP_SERVER_ADDR}/32"
+fi
+
+ps > "$LOG"			# LOGGING
+busybox route -n >> "$LOG"	# LOGGING
+iptables -L -nv >> "$LOG"	# LOGGING
+echo "PPTP_SERVER_ADDR=$PPTP_SERVER_ADDR" >> "$LOG"
+echo "DEFAULT_ROUTE=$DEFAULT_ROUTE" >> "$LOG"
+echo "ETH0_MODE=$ETH0_MODE" >> "$LOG"
+
+pppmon pptp0 $$ &
+exec /usr/bin/pptpcd "${PPTPHOST}" "${PPTP_SERVER_ID}" "${PPTP_SERVER_PW}" 

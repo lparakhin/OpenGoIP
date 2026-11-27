@@ -1,0 +1,10 @@
+[
+  {
+    "url": "https://dbltek.com/update/GST1610-1.01-70-18.pkg",
+    "error": "HTTP Error 503: Service Unavailable"
+  },
+  {
+    "url": "https://dbltek.com/update/SMBT32-1.01-4-10.pkg",
+    "error": "HTTP Error 503: Service Unavailable"
+  }
+]

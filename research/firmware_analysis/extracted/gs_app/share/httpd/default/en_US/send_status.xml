@@ -1,0 +1,31 @@
+<%output disable>
+<%if $(u='admin') && $(p=ADMIN_PASSWORD)>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0" encoding="utf-8"?>
+<send-sms-status>
+	<id1>$(LINE1_SEND_SMS_KEY)</id1>
+	<status1>$(LINE1_SEND_SMS_STATUS)</status1>
+	<error1>$(LINE1_SEND_SMS_ERROR)</error1>
+	<id2>$(LINE2_SEND_SMS_KEY)</id2>
+	<status2>$(LINE2_SEND_SMS_STATUS)</status2>
+	<error2>$(LINE2_SEND_SMS_ERROR)</error2>
+	<id3>$(LINE3_SEND_SMS_KEY)</id3>
+	<status3>$(LINE3_SEND_SMS_STATUS)</status3>
+	<error3>$(LINE3_SEND_SMS_ERROR)</error3>
+	<id4>$(LINE4_SEND_SMS_KEY)</id4>
+	<status4>$(LINE4_SEND_SMS_STATUS)</status4>
+	<error4>$(LINE4_SEND_SMS_ERROR)</error4>
+	<id5>$(LINE5_SEND_SMS_KEY)</id5>
+	<status5>$(LINE5_SEND_SMS_STATUS)</status5>
+	<error5>$(LINE5_SEND_SMS_ERROR)</error5>
+	<id6>$(LINE6_SEND_SMS_KEY)</id6>
+	<status6>$(LINE6_SEND_SMS_STATUS)</status6>
+	<error6>$(LINE6_SEND_SMS_ERROR)</error6>
+	<id7>$(LINE7_SEND_SMS_KEY)</id7>
+	<status7>$(LINE7_SEND_SMS_STATUS)</status7>
+	<error7>$(LINE7_SEND_SMS_ERROR)</error7>
+	<id8>$(LINE8_SEND_SMS_KEY)</id8>
+	<status8>$(LINE8_SEND_SMS_STATUS)</status8>
+	<error8>$(LINE8_SEND_SMS_ERROR)</error8>
+</send-sms-status>
+<%endif>

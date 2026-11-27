@@ -1,0 +1,7 @@
+<%local sidebar:=include/tools_sidebar.html>
+<%local content:=include/tools_content.html>
+<%local frame:=$('frame.'#VENID#'.html')>
+<%include $(frame)>
+<%if $(vendor_page='')>
+<%include frame.html>
+<%endif>

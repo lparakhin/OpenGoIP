@@ -1,0 +1,15 @@
+/* FUNCTION bcmp @ 0805c11c */
+
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Unknown calling convention -- yet parameter storage is locked */
+
+int bcmp(void *__s1,void *__s2,size_t __n)
+
+{
+                    /* WARNING: Bad instruction - Truncating control flow here */
+                    /* bcmp@@GLIBC_2.0 */
+  halt_baddata();
+}
+
+
+

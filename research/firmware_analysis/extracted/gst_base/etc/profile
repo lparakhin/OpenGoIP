@@ -1,0 +1,4 @@
+#!/bin/sh
+#echo "run etc/profile!"
+PATH=/bin:/sbin:/usr/bin:/usr/sbin:/flash/root:/flash
+export PATH

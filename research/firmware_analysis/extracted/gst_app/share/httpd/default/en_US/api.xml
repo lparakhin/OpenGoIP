@@ -1,0 +1,1203 @@
+<%output disable>
+<%if $(u!='admin') || $(p!=ADMIN_PASSWORD)>
+<%output enable>
+ERROR,user or password error
+<%output disable>
+<%else>
+<%output disable>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0" encoding="utf-8"?>
+<%if $(s='gsm')>
+<gsm-status>
+<%if $(TELPORT -ge 1)>
+  <gsm1>$(LINE1_GSM_STATUS)</gsm1>
+<%endif>
+<%if $(TELPORT -ge 2)>
+  <gsm2>$(LINE2_GSM_STATUS)</gsm2>
+<%endif>
+<%if $(TELPORT -ge 3)>
+  <gsm3>$(LINE3_GSM_STATUS)</gsm3>
+<%endif>
+<%if $(TELPORT -ge 4)>
+  <gsm4>$(LINE4_GSM_STATUS)</gsm4>
+<%endif>
+<%if $(TELPORT -ge 5)>
+  <gsm5>$(LINE5_GSM_STATUS)</gsm5>
+<%endif>
+<%if $(TELPORT -ge 6)>
+  <gsm6>$(LINE6_GSM_STATUS)</gsm6>
+<%endif>
+<%if $(TELPORT -ge 7)>
+  <gsm7>$(LINE7_GSM_STATUS)</gsm7>
+<%endif>
+<%if $(TELPORT -ge 8)>
+  <gsm8>$(LINE8_GSM_STATUS)</gsm8>
+<%endif>
+<%if $(TELPORT -ge 9)>
+  <gsm9>$(LINE9_GSM_STATUS)</gsm9>
+<%endif>
+<%if $(TELPORT -ge 10)>
+  <gsm10>$(LINE10_GSM_STATUS)</gsm10>
+<%endif>
+<%if $(TELPORT -ge 11)>
+  <gsm11>$(LINE11_GSM_STATUS)</gsm11>
+<%endif>
+<%if $(TELPORT -ge 12)>
+  <gsm12>$(LINE12_GSM_STATUS)</gsm12>
+<%endif>
+<%if $(TELPORT -ge 13)>
+  <gsm13>$(LINE13_GSM_STATUS)</gsm13>
+<%endif>
+<%if $(TELPORT -ge 14)>
+  <gsm14>$(LINE14_GSM_STATUS)</gsm14>
+<%endif>
+<%if $(TELPORT -ge 15)>
+  <gsm15>$(LINE15_GSM_STATUS)</gsm15>
+<%endif>
+<%if $(TELPORT -ge 16)>
+  <gsm16>$(LINE16_GSM_STATUS)</gsm16>
+<%endif>
+<%if $(TELPORT -ge 17)>
+  <gsm17>$(LINE17_GSM_STATUS)</gsm17>
+<%endif>
+<%if $(TELPORT -ge 18)>
+  <gsm18>$(LINE18_GSM_STATUS)</gsm18>
+<%endif>
+<%if $(TELPORT -ge 19)>
+  <gsm19>$(LINE19_GSM_STATUS)</gsm19>
+<%endif>
+<%if $(TELPORT -ge 20)>
+  <gsm20>$(LINE20_GSM_STATUS)</gsm20>
+<%endif>
+<%if $(TELPORT -ge 21)>
+  <gsm21>$(LINE21_GSM_STATUS)</gsm21>
+<%endif>
+<%if $(TELPORT -ge 22)>
+  <gsm22>$(LINE22_GSM_STATUS)</gsm22>
+<%endif>
+<%if $(TELPORT -ge 23)>
+  <gsm23>$(LINE23_GSM_STATUS)</gsm23>
+<%endif>
+<%if $(TELPORT -ge 24)>
+  <gsm24>$(LINE24_GSM_STATUS)</gsm24>
+<%endif>
+<%if $(TELPORT -ge 25)>
+  <gsm25>$(LINE25_GSM_STATUS)</gsm25>
+<%endif>
+<%if $(TELPORT -ge 26)>
+  <gsm26>$(LINE26_GSM_STATUS)</gsm26>
+<%endif>
+<%if $(TELPORT -ge 27)>
+  <gsm27>$(LINE27_GSM_STATUS)</gsm27>
+<%endif>
+<%if $(TELPORT -ge 28)>
+  <gsm28>$(LINE28_GSM_STATUS)</gsm28>
+<%endif>
+<%if $(TELPORT -ge 29)>
+  <gsm29>$(LINE29_GSM_STATUS)</gsm29>
+<%endif>
+<%if $(TELPORT -ge 30)>
+  <gsm30>$(LINE30_GSM_STATUS)</gsm30>
+<%endif>
+<%if $(TELPORT -ge 31)>
+  <gsm31>$(LINE31_GSM_STATUS)</gsm31>
+<%endif>
+<%if $(TELPORT -ge 32)>
+  <gsm32>$(LINE32_GSM_STATUS)</gsm32>
+<%endif>
+</gsm-status>
+<%endif>
+<%if $(s='status')>
+<status>
+
+<%if $(TELPORT -ge 1)>
+  <%if $(LINE1_GSM_SIM='INSERTED')>
+        <l1_gsm_sim>Y</l1_gsm_sim>
+  <%elif $(LINE1_GSM_SIM='NOT INSERTED')>
+        <l1_gsm_sim>N</l1_gsm_sim>
+  <%else>
+        <l1_gsm_sim>$(LINE1_GSM_SIM)</l1_gsm_sim>
+  <%endif>
+
+  <%if $(LINE1_GSM_STATUS='LOGOUT')>
+         <l1_gsm_status>N</l1_gsm_status>
+  <%elif $(LINE1_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE1_GTRAT_ST='')>
+         <l1_gsm_status>Y</l1_gsm_status>
+        <%else>
+         <l1_gsm_status>$(LINE1_GTRAT_ST)</l1_gsm_status>
+        <%endif>
+    <%else>
+     <l1_gsm_status>Y</l1_gsm_status>
+    <%endif>
+  <%else>
+     <l1_gsm_status>$(LINE1_GSM_STATUS)</l1_gsm_status>
+  <%endif>
+
+  <l1_status_line>$(STATUS_LINE0='LOGIN'?'Y':'N')</l1_status_line>
+  <l1_line_state>$(LINE1_STATE)</l1_line_state>
+  <l1_gsm_signal>$(LINE1_GSM_SIGNAL)</l1_gsm_signal>
+  <l1_gsm_cur_oper>$(LINE1_GSM_CUR_OPER)</l1_gsm_cur_oper>
+  <l1_sim_remain>$(LINE1_SIM_REMAIN_M)</l1_sim_remain>
+  <l1_sms_count>$(LINE1_SMS_REMAIN)</l1_sms_count>
+  <l1_call_count>$(LINE1_CALL_C_REMAIN)</l1_call_count>
+  <l1_nocall_t>$(LINE1_NOCALL_T)</l1_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 2)>
+  <%if $(LINE2_GSM_SIM='INSERTED')>
+        <l2_gsm_sim>Y</l2_gsm_sim>
+  <%elif $(LINE2_GSM_SIM='NOT INSERTED')>
+        <l2_gsm_sim>N</l2_gsm_sim>
+  <%else>
+        <l2_gsm_sim>$(LINE2_GSM_SIM)</l2_gsm_sim>
+  <%endif>
+
+  <%if $(LINE2_GSM_STATUS='LOGOUT')>
+         <l2_gsm_status>N</l2_gsm_status>
+  <%elif $(LINE2_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE2_GTRAT_ST='')>
+         <l2_gsm_status>Y</l2_gsm_status>
+        <%else>
+         <l2_gsm_status>$(LINE2_GTRAT_ST)</l2_gsm_status>
+        <%endif>
+    <%else>
+     <l2_gsm_status>Y</l2_gsm_status>
+    <%endif>
+  <%else>
+     <l2_gsm_status>$(LINE2_GSM_STATUS)</l2_gsm_status>
+  <%endif>
+
+  <l2_status_line>$(STATUS_LINE1='LOGIN'?'Y':'N')</l2_status_line>
+  <l2_line_state>$(LINE2_STATE)</l2_line_state>
+  <l2_gsm_signal>$(LINE2_GSM_SIGNAL)</l2_gsm_signal>
+  <l2_gsm_cur_oper>$(LINE2_GSM_CUR_OPER)</l2_gsm_cur_oper>
+  <l2_sim_remain>$(LINE2_SIM_REMAIN_M)</l2_sim_remain>
+  <l2_sms_count>$(LINE2_SMS_REMAIN)</l2_sms_count>
+  <l2_call_count>$(LINE2_CALL_C_REMAIN)</l2_call_count>
+  <l2_nocall_t>$(LINE2_NOCALL_T)</l2_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 3)>
+  <%if $(LINE3_GSM_SIM='INSERTED')>
+        <l3_gsm_sim>Y</l3_gsm_sim>
+  <%elif $(LINE3_GSM_SIM='NOT INSERTED')>
+        <l3_gsm_sim>N</l3_gsm_sim>
+  <%else>
+        <l3_gsm_sim>$(LINE3_GSM_SIM)</l3_gsm_sim>
+  <%endif>
+
+  <%if $(LINE3_GSM_STATUS='LOGOUT')>
+         <l3_gsm_status>N</l3_gsm_status>
+  <%elif $(LINE3_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE3_GTRAT_ST='')>
+         <l3_gsm_status>Y</l3_gsm_status>
+        <%else>
+         <l3_gsm_status>$(LINE3_GTRAT_ST)</l3_gsm_status>
+        <%endif>
+    <%else>
+     <l3_gsm_status>Y</l3_gsm_status>
+    <%endif>
+  <%else>
+     <l3_gsm_status>$(LINE3_GSM_STATUS)</l3_gsm_status>
+  <%endif>
+
+  <l3_status_line>$(STATUS_LINE2='LOGIN'?'Y':'N')</l3_status_line>
+  <l3_line_state>$(LINE3_STATE)</l3_line_state>
+  <l3_gsm_signal>$(LINE3_GSM_SIGNAL)</l3_gsm_signal>
+  <l3_gsm_cur_oper>$(LINE3_GSM_CUR_OPER)</l3_gsm_cur_oper>
+  <l3_sim_remain>$(LINE3_SIM_REMAIN_M)</l3_sim_remain>
+  <l3_sms_count>$(LINE3_SMS_REMAIN)</l3_sms_count>
+  <l3_call_count>$(LINE3_CALL_C_REMAIN)</l3_call_count>
+  <l3_nocall_t>$(LINE3_NOCALL_T)</l3_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 4)>
+  <%if $(LINE4_GSM_SIM='INSERTED')>
+        <l4_gsm_sim>Y</l4_gsm_sim>
+  <%elif $(LINE4_GSM_SIM='NOT INSERTED')>
+        <l4_gsm_sim>N</l4_gsm_sim>
+  <%else>
+        <l4_gsm_sim>$(LINE4_GSM_SIM)</l4_gsm_sim>
+  <%endif>
+
+  <%if $(LINE4_GSM_STATUS='LOGOUT')>
+         <l4_gsm_status>N</l4_gsm_status>
+  <%elif $(LINE4_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE4_GTRAT_ST='')>
+         <l4_gsm_status>Y</l4_gsm_status>
+        <%else>
+         <l4_gsm_status>$(LINE4_GTRAT_ST)</l4_gsm_status>
+        <%endif>
+    <%else>
+     <l4_gsm_status>Y</l4_gsm_status>
+    <%endif>
+  <%else>
+     <l4_gsm_status>$(LINE4_GSM_STATUS)</l4_gsm_status>
+  <%endif>
+
+  <l4_status_line>$(STATUS_LINE3='LOGIN'?'Y':'N')</l4_status_line>
+  <l4_line_state>$(LINE4_STATE)</l4_line_state>
+  <l4_gsm_signal>$(LINE4_GSM_SIGNAL)</l4_gsm_signal>
+  <l4_gsm_cur_oper>$(LINE4_GSM_CUR_OPER)</l4_gsm_cur_oper>
+  <l4_sim_remain>$(LINE4_SIM_REMAIN_M)</l4_sim_remain>
+  <l4_sms_count>$(LINE4_SMS_REMAIN)</l4_sms_count>
+  <l4_call_count>$(LINE4_CALL_C_REMAIN)</l4_call_count>
+  <l4_nocall_t>$(LINE4_NOCALL_T)</l4_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 5)>
+  <%if $(LINE5_GSM_SIM='INSERTED')>
+        <l5_gsm_sim>Y</l5_gsm_sim>
+  <%elif $(LINE5_GSM_SIM='NOT INSERTED')>
+        <l5_gsm_sim>N</l5_gsm_sim>
+  <%else>
+        <l5_gsm_sim>$(LINE5_GSM_SIM)</l5_gsm_sim>
+  <%endif>
+
+  <%if $(LINE5_GSM_STATUS='LOGOUT')>
+         <l5_gsm_status>N</l5_gsm_status>
+  <%elif $(LINE5_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE5_GTRAT_ST='')>
+         <l5_gsm_status>Y</l5_gsm_status>
+        <%else>
+         <l5_gsm_status>$(LINE5_GTRAT_ST)</l5_gsm_status>
+        <%endif>
+    <%else>
+     <l5_gsm_status>Y</l5_gsm_status>
+    <%endif>
+  <%else>
+     <l5_gsm_status>$(LINE5_GSM_STATUS)</l5_gsm_status>
+  <%endif>
+
+  <l5_status_line>$(STATUS_LINE4='LOGIN'?'Y':'N')</l5_status_line>
+  <l5_line_state>$(LINE5_STATE)</l5_line_state>
+  <l5_gsm_signal>$(LINE5_GSM_SIGNAL)</l5_gsm_signal>
+  <l5_gsm_cur_oper>$(LINE5_GSM_CUR_OPER)</l5_gsm_cur_oper>
+  <l5_sim_remain>$(LINE5_SIM_REMAIN_M)</l5_sim_remain>
+  <l5_sms_count>$(LINE5_SMS_REMAIN)</l5_sms_count>
+  <l5_call_count>$(LINE5_CALL_C_REMAIN)</l5_call_count>
+  <l5_nocall_t>$(LINE5_NOCALL_T)</l5_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 6)>
+  <%if $(LINE6_GSM_SIM='INSERTED')>
+        <l6_gsm_sim>Y</l6_gsm_sim>
+  <%elif $(LINE6_GSM_SIM='NOT INSERTED')>
+        <l6_gsm_sim>N</l6_gsm_sim>
+  <%else>
+        <l6_gsm_sim>$(LINE6_GSM_SIM)</l6_gsm_sim>
+  <%endif>
+
+  <%if $(LINE6_GSM_STATUS='LOGOUT')>
+         <l6_gsm_status>N</l6_gsm_status>
+  <%elif $(LINE6_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE6_GTRAT_ST='')>
+         <l6_gsm_status>Y</l6_gsm_status>
+        <%else>
+         <l6_gsm_status>$(LINE6_GTRAT_ST)</l6_gsm_status>
+        <%endif>
+    <%else>
+     <l6_gsm_status>Y</l6_gsm_status>
+    <%endif>
+  <%else>
+     <l6_gsm_status>$(LINE6_GSM_STATUS)</l6_gsm_status>
+  <%endif>
+
+  <l6_status_line>$(STATUS_LINE5='LOGIN'?'Y':'N')</l6_status_line>
+  <l6_line_state>$(LINE6_STATE)</l6_line_state>
+  <l6_gsm_signal>$(LINE6_GSM_SIGNAL)</l6_gsm_signal>
+  <l6_gsm_cur_oper>$(LINE6_GSM_CUR_OPER)</l6_gsm_cur_oper>
+  <l6_sim_remain>$(LINE6_SIM_REMAIN_M)</l6_sim_remain>
+  <l6_sms_count>$(LINE6_SMS_REMAIN)</l6_sms_count>
+  <l6_call_count>$(LINE6_CALL_C_REMAIN)</l6_call_count>
+  <l6_nocall_t>$(LINE6_NOCALL_T)</l6_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 7)>
+  <%if $(LINE7_GSM_SIM='INSERTED')>
+        <l7_gsm_sim>Y</l7_gsm_sim>
+  <%elif $(LINE7_GSM_SIM='NOT INSERTED')>
+        <l7_gsm_sim>N</l7_gsm_sim>
+  <%else>
+        <l7_gsm_sim>$(LINE7_GSM_SIM)</l7_gsm_sim>
+  <%endif>
+
+  <%if $(LINE7_GSM_STATUS='LOGOUT')>
+         <l7_gsm_status>N</l7_gsm_status>
+  <%elif $(LINE7_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE7_GTRAT_ST='')>
+         <l7_gsm_status>Y</l7_gsm_status>
+        <%else>
+         <l7_gsm_status>$(LINE7_GTRAT_ST)</l7_gsm_status>
+        <%endif>
+    <%else>
+     <l7_gsm_status>Y</l7_gsm_status>
+    <%endif>
+  <%else>
+     <l7_gsm_status>$(LINE7_GSM_STATUS)</l7_gsm_status>
+  <%endif>
+
+  <l7_status_line>$(STATUS_LINE6='LOGIN'?'Y':'N')</l7_status_line>
+  <l7_line_state>$(LINE7_STATE)</l7_line_state>
+  <l7_gsm_signal>$(LINE7_GSM_SIGNAL)</l7_gsm_signal>
+  <l7_gsm_cur_oper>$(LINE7_GSM_CUR_OPER)</l7_gsm_cur_oper>
+  <l7_sim_remain>$(LINE7_SIM_REMAIN_M)</l7_sim_remain>
+  <l7_sms_count>$(LINE7_SMS_REMAIN)</l7_sms_count>
+  <l7_call_count>$(LINE7_CALL_C_REMAIN)</l7_call_count>
+  <l7_nocall_t>$(LINE7_NOCALL_T)</l7_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 8)>
+  <%if $(LINE8_GSM_SIM='INSERTED')>
+        <l8_gsm_sim>Y</l8_gsm_sim>
+  <%elif $(LINE8_GSM_SIM='NOT INSERTED')>
+        <l8_gsm_sim>N</l8_gsm_sim>
+  <%else>
+        <l8_gsm_sim>$(LINE8_GSM_SIM)</l8_gsm_sim>
+  <%endif>
+
+  <%if $(LINE8_GSM_STATUS='LOGOUT')>
+         <l8_gsm_status>N</l8_gsm_status>
+  <%elif $(LINE8_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE8_GTRAT_ST='')>
+         <l8_gsm_status>Y</l8_gsm_status>
+        <%else>
+         <l8_gsm_status>$(LINE8_GTRAT_ST)</l8_gsm_status>
+        <%endif>
+    <%else>
+     <l8_gsm_status>Y</l8_gsm_status>
+    <%endif>
+  <%else>
+     <l8_gsm_status>$(LINE8_GSM_STATUS)</l8_gsm_status>
+  <%endif>
+
+  <l8_status_line>$(STATUS_LINE7='LOGIN'?'Y':'N')</l8_status_line>
+  <l8_line_state>$(LINE8_STATE)</l8_line_state>
+  <l8_gsm_signal>$(LINE8_GSM_SIGNAL)</l8_gsm_signal>
+  <l8_gsm_cur_oper>$(LINE8_GSM_CUR_OPER)</l8_gsm_cur_oper>
+  <l8_sim_remain>$(LINE8_SIM_REMAIN_M)</l8_sim_remain>
+  <l8_sms_count>$(LINE8_SMS_REMAIN)</l8_sms_count>
+  <l8_call_count>$(LINE8_CALL_C_REMAIN)</l8_call_count>
+  <l8_nocall_t>$(LINE8_NOCALL_T)</l8_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 9)>
+  <%if $(LINE9_GSM_SIM='INSERTED')>
+        <l9_gsm_sim>Y</l9_gsm_sim>
+  <%elif $(LINE9_GSM_SIM='NOT INSERTED')>
+        <l9_gsm_sim>N</l9_gsm_sim>
+  <%else>
+        <l9_gsm_sim>$(LINE9_GSM_SIM)</l9_gsm_sim>
+  <%endif>
+
+  <%if $(LINE9_GSM_STATUS='LOGOUT')>
+         <l9_gsm_status>N</l9_gsm_status>
+  <%elif $(LINE9_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE9_GTRAT_ST='')>
+         <l9_gsm_status>Y</l9_gsm_status>
+        <%else>
+         <l9_gsm_status>$(LINE9_GTRAT_ST)</l9_gsm_status>
+        <%endif>
+    <%else>
+     <l9_gsm_status>Y</l9_gsm_status>
+    <%endif>
+  <%else>
+     <l9_gsm_status>$(LINE9_GSM_STATUS)</l9_gsm_status>
+  <%endif>
+
+  <l9_status_line>$(STATUS_LINE8='LOGIN'?'Y':'N')</l9_status_line>
+  <l9_line_state>$(LINE9_STATE)</l9_line_state>
+  <l9_gsm_signal>$(LINE9_GSM_SIGNAL)</l9_gsm_signal>
+  <l9_gsm_cur_oper>$(LINE9_GSM_CUR_OPER)</l9_gsm_cur_oper>
+  <l9_sim_remain>$(LINE9_SIM_REMAIN_M)</l9_sim_remain>
+  <l9_sms_count>$(LINE9_SMS_REMAIN)</l9_sms_count>
+  <l9_call_count>$(LINE9_CALL_C_REMAIN)</l9_call_count>
+  <l9_nocall_t>$(LINE9_NOCALL_T)</l9_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 10)>
+  <%if $(LINE10_GSM_SIM='INSERTED')>
+        <l10_gsm_sim>Y</l10_gsm_sim>
+  <%elif $(LINE10_GSM_SIM='NOT INSERTED')>
+        <l10_gsm_sim>N</l10_gsm_sim>
+  <%else>
+        <l10_gsm_sim>$(LINE10_GSM_SIM)</l10_gsm_sim>
+  <%endif>
+
+  <%if $(LINE10_GSM_STATUS='LOGOUT')>
+         <l10_gsm_status>N</l10_gsm_status>
+  <%elif $(LINE10_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE10_GTRAT_ST='')>
+         <l10_gsm_status>Y</l10_gsm_status>
+        <%else>
+         <l10_gsm_status>$(LINE10_GTRAT_ST)</l10_gsm_status>
+        <%endif>
+    <%else>
+     <l10_gsm_status>Y</l10_gsm_status>
+    <%endif>
+  <%else>
+     <l10_gsm_status>$(LINE10_GSM_STATUS)</l10_gsm_status>
+  <%endif>
+
+  <l10_status_line>$(STATUS_LINE9='LOGIN'?'Y':'N')</l10_status_line>
+  <l10_line_state>$(LINE10_STATE)</l10_line_state>
+  <l10_gsm_signal>$(LINE10_GSM_SIGNAL)</l10_gsm_signal>
+  <l10_gsm_cur_oper>$(LINE10_GSM_CUR_OPER)</l10_gsm_cur_oper>
+  <l10_sim_remain>$(LINE10_SIM_REMAIN_M)</l10_sim_remain>
+  <l10_sms_count>$(LINE10_SMS_REMAIN)</l10_sms_count>
+  <l10_call_count>$(LINE10_CALL_C_REMAIN)</l10_call_count>
+  <l10_nocall_t>$(LINE10_NOCALL_T)</l10_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 11)>
+  <%if $(LINE11_GSM_SIM='INSERTED')>
+        <l11_gsm_sim>Y</l11_gsm_sim>
+  <%elif $(LINE11_GSM_SIM='NOT INSERTED')>
+        <l11_gsm_sim>N</l11_gsm_sim>
+  <%else>
+        <l11_gsm_sim>$(LINE11_GSM_SIM)</l11_gsm_sim>
+  <%endif>
+
+  <%if $(LINE11_GSM_STATUS='LOGOUT')>
+         <l11_gsm_status>N</l11_gsm_status>
+  <%elif $(LINE11_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE11_GTRAT_ST='')>
+         <l11_gsm_status>Y</l11_gsm_status>
+        <%else>
+         <l11_gsm_status>$(LINE11_GTRAT_ST)</l11_gsm_status>
+        <%endif>
+    <%else>
+     <l11_gsm_status>Y</l11_gsm_status>
+    <%endif>
+  <%else>
+     <l11_gsm_status>$(LINE11_GSM_STATUS)</l11_gsm_status>
+  <%endif>
+
+  <l11_status_line>$(STATUS_LINE10='LOGIN'?'Y':'N')</l11_status_line>
+  <l11_line_state>$(LINE11_STATE)</l11_line_state>
+  <l11_gsm_signal>$(LINE11_GSM_SIGNAL)</l11_gsm_signal>
+  <l11_gsm_cur_oper>$(LINE11_GSM_CUR_OPER)</l11_gsm_cur_oper>
+  <l11_sim_remain>$(LINE11_SIM_REMAIN_M)</l11_sim_remain>
+  <l11_sms_count>$(LINE11_SMS_REMAIN)</l11_sms_count>
+  <l11_call_count>$(LINE11_CALL_C_REMAIN)</l11_call_count>
+  <l11_nocall_t>$(LINE11_NOCALL_T)</l11_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 12)>
+  <%if $(LINE12_GSM_SIM='INSERTED')>
+        <l12_gsm_sim>Y</l12_gsm_sim>
+  <%elif $(LINE12_GSM_SIM='NOT INSERTED')>
+        <l12_gsm_sim>N</l12_gsm_sim>
+  <%else>
+        <l12_gsm_sim>$(LINE12_GSM_SIM)</l12_gsm_sim>
+  <%endif>
+
+  <%if $(LINE12_GSM_STATUS='LOGOUT')>
+         <l12_gsm_status>N</l12_gsm_status>
+  <%elif $(LINE12_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE12_GTRAT_ST='')>
+         <l12_gsm_status>Y</l12_gsm_status>
+        <%else>
+         <l12_gsm_status>$(LINE12_GTRAT_ST)</l12_gsm_status>
+        <%endif>
+    <%else>
+     <l12_gsm_status>Y</l12_gsm_status>
+    <%endif>
+  <%else>
+     <l12_gsm_status>$(LINE12_GSM_STATUS)</l12_gsm_status>
+  <%endif>
+
+  <l12_status_line>$(STATUS_LINE11='LOGIN'?'Y':'N')</l12_status_line>
+  <l12_line_state>$(LINE12_STATE)</l12_line_state>
+  <l12_gsm_signal>$(LINE12_GSM_SIGNAL)</l12_gsm_signal>
+  <l12_gsm_cur_oper>$(LINE12_GSM_CUR_OPER)</l12_gsm_cur_oper>
+  <l12_sim_remain>$(LINE12_SIM_REMAIN_M)</l12_sim_remain>
+  <l12_sms_count>$(LINE12_SMS_REMAIN)</l12_sms_count>
+  <l12_call_count>$(LINE12_CALL_C_REMAIN)</l12_call_count>
+  <l12_nocall_t>$(LINE12_NOCALL_T)</l12_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 13)>
+  <%if $(LINE13_GSM_SIM='INSERTED')>
+        <l13_gsm_sim>Y</l13_gsm_sim>
+  <%elif $(LINE13_GSM_SIM='NOT INSERTED')>
+        <l13_gsm_sim>N</l13_gsm_sim>
+  <%else>
+        <l13_gsm_sim>$(LINE13_GSM_SIM)</l13_gsm_sim>
+  <%endif>
+
+  <%if $(LINE13_GSM_STATUS='LOGOUT')>
+         <l13_gsm_status>N</l13_gsm_status>
+  <%elif $(LINE13_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE13_GTRAT_ST='')>
+         <l13_gsm_status>Y</l13_gsm_status>
+        <%else>
+         <l13_gsm_status>$(LINE13_GTRAT_ST)</l13_gsm_status>
+        <%endif>
+    <%else>
+     <l13_gsm_status>Y</l13_gsm_status>
+    <%endif>
+  <%else>
+     <l13_gsm_status>$(LINE13_GSM_STATUS)</l13_gsm_status>
+  <%endif>
+
+  <l13_status_line>$(STATUS_LINE12='LOGIN'?'Y':'N')</l13_status_line>
+  <l13_line_state>$(LINE13_STATE)</l13_line_state>
+  <l13_gsm_signal>$(LINE13_GSM_SIGNAL)</l13_gsm_signal>
+  <l13_gsm_cur_oper>$(LINE13_GSM_CUR_OPER)</l13_gsm_cur_oper>
+  <l13_sim_remain>$(LINE13_SIM_REMAIN_M)</l13_sim_remain>
+  <l13_sms_count>$(LINE13_SMS_REMAIN)</l13_sms_count>
+  <l13_call_count>$(LINE13_CALL_C_REMAIN)</l13_call_count>
+  <l13_nocall_t>$(LINE13_NOCALL_T)</l13_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 14)>
+  <%if $(LINE14_GSM_SIM='INSERTED')>
+        <l14_gsm_sim>Y</l14_gsm_sim>
+  <%elif $(LINE14_GSM_SIM='NOT INSERTED')>
+        <l14_gsm_sim>N</l14_gsm_sim>
+  <%else>
+        <l14_gsm_sim>$(LINE14_GSM_SIM)</l14_gsm_sim>
+  <%endif>
+
+  <%if $(LINE14_GSM_STATUS='LOGOUT')>
+         <l14_gsm_status>N</l14_gsm_status>
+  <%elif $(LINE14_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE14_GTRAT_ST='')>
+         <l14_gsm_status>Y</l14_gsm_status>
+        <%else>
+         <l14_gsm_status>$(LINE14_GTRAT_ST)</l14_gsm_status>
+        <%endif>
+    <%else>
+     <l14_gsm_status>Y</l14_gsm_status>
+    <%endif>
+  <%else>
+     <l14_gsm_status>$(LINE14_GSM_STATUS)</l14_gsm_status>
+  <%endif>
+
+  <l14_status_line>$(STATUS_LINE13='LOGIN'?'Y':'N')</l14_status_line>
+  <l14_line_state>$(LINE14_STATE)</l14_line_state>
+  <l14_gsm_signal>$(LINE14_GSM_SIGNAL)</l14_gsm_signal>
+  <l14_gsm_cur_oper>$(LINE14_GSM_CUR_OPER)</l14_gsm_cur_oper>
+  <l14_sim_remain>$(LINE14_SIM_REMAIN_M)</l14_sim_remain>
+  <l14_sms_count>$(LINE14_SMS_REMAIN)</l14_sms_count>
+  <l14_call_count>$(LINE14_CALL_C_REMAIN)</l14_call_count>
+  <l14_nocall_t>$(LINE14_NOCALL_T)</l14_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 15)>
+  <%if $(LINE15_GSM_SIM='INSERTED')>
+        <l15_gsm_sim>Y</l15_gsm_sim>
+  <%elif $(LINE15_GSM_SIM='NOT INSERTED')>
+        <l15_gsm_sim>N</l15_gsm_sim>
+  <%else>
+        <l15_gsm_sim>$(LINE15_GSM_SIM)</l15_gsm_sim>
+  <%endif>
+
+  <%if $(LINE15_GSM_STATUS='LOGOUT')>
+         <l15_gsm_status>N</l15_gsm_status>
+  <%elif $(LINE15_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE15_GTRAT_ST='')>
+         <l15_gsm_status>Y</l15_gsm_status>
+        <%else>
+         <l15_gsm_status>$(LINE15_GTRAT_ST)</l15_gsm_status>
+        <%endif>
+    <%else>
+     <l15_gsm_status>Y</l15_gsm_status>
+    <%endif>
+  <%else>
+     <l15_gsm_status>$(LINE15_GSM_STATUS)</l15_gsm_status>
+  <%endif>
+
+  <l15_status_line>$(STATUS_LINE14='LOGIN'?'Y':'N')</l15_status_line>
+  <l15_line_state>$(LINE15_STATE)</l15_line_state>
+  <l15_gsm_signal>$(LINE15_GSM_SIGNAL)</l15_gsm_signal>
+  <l15_gsm_cur_oper>$(LINE15_GSM_CUR_OPER)</l15_gsm_cur_oper>
+  <l15_sim_remain>$(LINE15_SIM_REMAIN_M)</l15_sim_remain>
+  <l15_sms_count>$(LINE15_SMS_REMAIN)</l15_sms_count>
+  <l15_call_count>$(LINE15_CALL_C_REMAIN)</l15_call_count>
+  <l15_nocall_t>$(LINE15_NOCALL_T)</l15_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 16)>
+  <%if $(LINE16_GSM_SIM='INSERTED')>
+        <l16_gsm_sim>Y</l16_gsm_sim>
+  <%elif $(LINE16_GSM_SIM='NOT INSERTED')>
+        <l16_gsm_sim>N</l16_gsm_sim>
+  <%else>
+        <l16_gsm_sim>$(LINE16_GSM_SIM)</l16_gsm_sim>
+  <%endif>
+
+  <%if $(LINE16_GSM_STATUS='LOGOUT')>
+         <l16_gsm_status>N</l16_gsm_status>
+  <%elif $(LINE16_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE16_GTRAT_ST='')>
+         <l16_gsm_status>Y</l16_gsm_status>
+        <%else>
+         <l16_gsm_status>$(LINE16_GTRAT_ST)</l16_gsm_status>
+        <%endif>
+    <%else>
+     <l16_gsm_status>Y</l16_gsm_status>
+    <%endif>
+  <%else>
+     <l16_gsm_status>$(LINE16_GSM_STATUS)</l16_gsm_status>
+  <%endif>
+
+  <l16_status_line>$(STATUS_LINE15='LOGIN'?'Y':'N')</l16_status_line>
+  <l16_line_state>$(LINE16_STATE)</l16_line_state>
+  <l16_gsm_signal>$(LINE16_GSM_SIGNAL)</l16_gsm_signal>
+  <l16_gsm_cur_oper>$(LINE16_GSM_CUR_OPER)</l16_gsm_cur_oper>
+  <l16_sim_remain>$(LINE16_SIM_REMAIN_M)</l16_sim_remain>
+  <l16_sms_count>$(LINE16_SMS_REMAIN)</l16_sms_count>
+  <l16_call_count>$(LINE16_CALL_C_REMAIN)</l16_call_count>
+  <l16_nocall_t>$(LINE16_NOCALL_T)</l16_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 17)>
+  <%if $(LINE17_GSM_SIM='INSERTED')>
+        <l17_gsm_sim>Y</l17_gsm_sim>
+  <%elif $(LINE17_GSM_SIM='NOT INSERTED')>
+        <l17_gsm_sim>N</l17_gsm_sim>
+  <%else>
+        <l17_gsm_sim>$(LINE17_GSM_SIM)</l17_gsm_sim>
+  <%endif>
+
+  <%if $(LINE17_GSM_STATUS='LOGOUT')>
+         <l17_gsm_status>N</l17_gsm_status>
+  <%elif $(LINE17_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE17_GTRAT_ST='')>
+         <l17_gsm_status>Y</l17_gsm_status>
+        <%else>
+         <l17_gsm_status>$(LINE17_GTRAT_ST)</l17_gsm_status>
+        <%endif>
+    <%else>
+     <l17_gsm_status>Y</l17_gsm_status>
+    <%endif>
+  <%else>
+     <l17_gsm_status>$(LINE17_GSM_STATUS)</l17_gsm_status>
+  <%endif>
+
+  <l17_status_line>$(STATUS_LINE16='LOGIN'?'Y':'N')</l17_status_line>
+  <l17_line_state>$(LINE17_STATE)</l17_line_state>
+  <l17_gsm_signal>$(LINE17_GSM_SIGNAL)</l17_gsm_signal>
+  <l17_gsm_cur_oper>$(LINE17_GSM_CUR_OPER)</l17_gsm_cur_oper>
+  <l17_sim_remain>$(LINE17_SIM_REMAIN_M)</l17_sim_remain>
+  <l17_sms_count>$(LINE17_SMS_REMAIN)</l17_sms_count>
+  <l17_call_count>$(LINE17_CALL_C_REMAIN)</l17_call_count>
+  <l17_nocall_t>$(LINE17_NOCALL_T)</l17_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 18)>
+  <%if $(LINE18_GSM_SIM='INSERTED')>
+        <l18_gsm_sim>Y</l18_gsm_sim>
+  <%elif $(LINE18_GSM_SIM='NOT INSERTED')>
+        <l18_gsm_sim>N</l18_gsm_sim>
+  <%else>
+        <l18_gsm_sim>$(LINE18_GSM_SIM)</l18_gsm_sim>
+  <%endif>
+
+  <%if $(LINE18_GSM_STATUS='LOGOUT')>
+         <l18_gsm_status>N</l18_gsm_status>
+  <%elif $(LINE18_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE18_GTRAT_ST='')>
+         <l18_gsm_status>Y</l18_gsm_status>
+        <%else>
+         <l18_gsm_status>$(LINE18_GTRAT_ST)</l18_gsm_status>
+        <%endif>
+    <%else>
+     <l18_gsm_status>Y</l18_gsm_status>
+    <%endif>
+  <%else>
+     <l18_gsm_status>$(LINE18_GSM_STATUS)</l18_gsm_status>
+  <%endif>
+
+  <l18_status_line>$(STATUS_LINE17='LOGIN'?'Y':'N')</l18_status_line>
+  <l18_line_state>$(LINE18_STATE)</l18_line_state>
+  <l18_gsm_signal>$(LINE18_GSM_SIGNAL)</l18_gsm_signal>
+  <l18_gsm_cur_oper>$(LINE18_GSM_CUR_OPER)</l18_gsm_cur_oper>
+  <l18_sim_remain>$(LINE18_SIM_REMAIN_M)</l18_sim_remain>
+  <l18_sms_count>$(LINE18_SMS_REMAIN)</l18_sms_count>
+  <l18_call_count>$(LINE18_CALL_C_REMAIN)</l18_call_count>
+  <l18_nocall_t>$(LINE18_NOCALL_T)</l18_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 19)>
+  <%if $(LINE19_GSM_SIM='INSERTED')>
+        <l19_gsm_sim>Y</l19_gsm_sim>
+  <%elif $(LINE19_GSM_SIM='NOT INSERTED')>
+        <l19_gsm_sim>N</l19_gsm_sim>
+  <%else>
+        <l19_gsm_sim>$(LINE19_GSM_SIM)</l19_gsm_sim>
+  <%endif>
+
+  <%if $(LINE19_GSM_STATUS='LOGOUT')>
+         <l19_gsm_status>N</l19_gsm_status>
+  <%elif $(LINE19_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE19_GTRAT_ST='')>
+         <l19_gsm_status>Y</l19_gsm_status>
+        <%else>
+         <l19_gsm_status>$(LINE19_GTRAT_ST)</l19_gsm_status>
+        <%endif>
+    <%else>
+     <l19_gsm_status>Y</l19_gsm_status>
+    <%endif>
+  <%else>
+     <l19_gsm_status>$(LINE19_GSM_STATUS)</l19_gsm_status>
+  <%endif>
+
+  <l19_status_line>$(STATUS_LINE18='LOGIN'?'Y':'N')</l19_status_line>
+  <l19_line_state>$(LINE19_STATE)</l19_line_state>
+  <l19_gsm_signal>$(LINE19_GSM_SIGNAL)</l19_gsm_signal>
+  <l19_gsm_cur_oper>$(LINE19_GSM_CUR_OPER)</l19_gsm_cur_oper>
+  <l19_sim_remain>$(LINE19_SIM_REMAIN_M)</l19_sim_remain>
+  <l19_sms_count>$(LINE19_SMS_REMAIN)</l19_sms_count>
+  <l19_call_count>$(LINE19_CALL_C_REMAIN)</l19_call_count>
+  <l19_nocall_t>$(LINE19_NOCALL_T)</l19_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 20)>
+  <%if $(LINE20_GSM_SIM='INSERTED')>
+        <l20_gsm_sim>Y</l20_gsm_sim>
+  <%elif $(LINE20_GSM_SIM='NOT INSERTED')>
+        <l20_gsm_sim>N</l20_gsm_sim>
+  <%else>
+        <l20_gsm_sim>$(LINE20_GSM_SIM)</l20_gsm_sim>
+  <%endif>
+
+  <%if $(LINE20_GSM_STATUS='LOGOUT')>
+         <l20_gsm_status>N</l20_gsm_status>
+  <%elif $(LINE20_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE20_GTRAT_ST='')>
+         <l20_gsm_status>Y</l20_gsm_status>
+        <%else>
+         <l20_gsm_status>$(LINE20_GTRAT_ST)</l20_gsm_status>
+        <%endif>
+    <%else>
+     <l20_gsm_status>Y</l20_gsm_status>
+    <%endif>
+  <%else>
+     <l20_gsm_status>$(LINE20_GSM_STATUS)</l20_gsm_status>
+  <%endif>
+
+  <l20_status_line>$(STATUS_LINE19='LOGIN'?'Y':'N')</l20_status_line>
+  <l20_line_state>$(LINE20_STATE)</l20_line_state>
+  <l20_gsm_signal>$(LINE20_GSM_SIGNAL)</l20_gsm_signal>
+  <l20_gsm_cur_oper>$(LINE20_GSM_CUR_OPER)</l20_gsm_cur_oper>
+  <l20_sim_remain>$(LINE20_SIM_REMAIN_M)</l20_sim_remain>
+  <l20_sms_count>$(LINE20_SMS_REMAIN)</l20_sms_count>
+  <l20_call_count>$(LINE20_CALL_C_REMAIN)</l20_call_count>
+  <l20_nocall_t>$(LINE20_NOCALL_T)</l20_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 21)>
+  <%if $(LINE21_GSM_SIM='INSERTED')>
+        <l21_gsm_sim>Y</l21_gsm_sim>
+  <%elif $(LINE21_GSM_SIM='NOT INSERTED')>
+        <l21_gsm_sim>N</l21_gsm_sim>
+  <%else>
+        <l21_gsm_sim>$(LINE21_GSM_SIM)</l21_gsm_sim>
+  <%endif>
+
+  <%if $(LINE21_GSM_STATUS='LOGOUT')>
+         <l21_gsm_status>N</l21_gsm_status>
+  <%elif $(LINE21_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE21_GTRAT_ST='')>
+         <l21_gsm_status>Y</l21_gsm_status>
+        <%else>
+         <l21_gsm_status>$(LINE21_GTRAT_ST)</l21_gsm_status>
+        <%endif>
+    <%else>
+     <l21_gsm_status>Y</l21_gsm_status>
+    <%endif>
+  <%else>
+     <l21_gsm_status>$(LINE21_GSM_STATUS)</l21_gsm_status>
+  <%endif>
+
+  <l21_status_line>$(STATUS_LINE20='LOGIN'?'Y':'N')</l21_status_line>
+  <l21_line_state>$(LINE21_STATE)</l21_line_state>
+  <l21_gsm_signal>$(LINE21_GSM_SIGNAL)</l21_gsm_signal>
+  <l21_gsm_cur_oper>$(LINE21_GSM_CUR_OPER)</l21_gsm_cur_oper>
+  <l21_sim_remain>$(LINE21_SIM_REMAIN_M)</l21_sim_remain>
+  <l21_sms_count>$(LINE21_SMS_REMAIN)</l21_sms_count>
+  <l21_call_count>$(LINE21_CALL_C_REMAIN)</l21_call_count>
+  <l21_nocall_t>$(LINE21_NOCALL_T)</l21_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 22)>
+  <%if $(LINE22_GSM_SIM='INSERTED')>
+        <l22_gsm_sim>Y</l22_gsm_sim>
+  <%elif $(LINE22_GSM_SIM='NOT INSERTED')>
+        <l22_gsm_sim>N</l22_gsm_sim>
+  <%else>
+        <l22_gsm_sim>$(LINE22_GSM_SIM)</l22_gsm_sim>
+  <%endif>
+
+  <%if $(LINE22_GSM_STATUS='LOGOUT')>
+         <l22_gsm_status>N</l22_gsm_status>
+  <%elif $(LINE22_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE22_GTRAT_ST='')>
+         <l22_gsm_status>Y</l22_gsm_status>
+        <%else>
+         <l22_gsm_status>$(LINE22_GTRAT_ST)</l22_gsm_status>
+        <%endif>
+    <%else>
+     <l22_gsm_status>Y</l22_gsm_status>
+    <%endif>
+  <%else>
+     <l22_gsm_status>$(LINE22_GSM_STATUS)</l22_gsm_status>
+  <%endif>
+
+  <l22_status_line>$(STATUS_LINE21='LOGIN'?'Y':'N')</l22_status_line>
+  <l22_line_state>$(LINE22_STATE)</l22_line_state>
+  <l22_gsm_signal>$(LINE22_GSM_SIGNAL)</l22_gsm_signal>
+  <l22_gsm_cur_oper>$(LINE22_GSM_CUR_OPER)</l22_gsm_cur_oper>
+  <l22_sim_remain>$(LINE22_SIM_REMAIN_M)</l22_sim_remain>
+  <l22_sms_count>$(LINE22_SMS_REMAIN)</l22_sms_count>
+  <l22_call_count>$(LINE22_CALL_C_REMAIN)</l22_call_count>
+  <l22_nocall_t>$(LINE22_NOCALL_T)</l22_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 23)>
+  <%if $(LINE23_GSM_SIM='INSERTED')>
+        <l23_gsm_sim>Y</l23_gsm_sim>
+  <%elif $(LINE23_GSM_SIM='NOT INSERTED')>
+        <l23_gsm_sim>N</l23_gsm_sim>
+  <%else>
+        <l23_gsm_sim>$(LINE23_GSM_SIM)</l23_gsm_sim>
+  <%endif>
+
+  <%if $(LINE23_GSM_STATUS='LOGOUT')>
+         <l23_gsm_status>N</l23_gsm_status>
+  <%elif $(LINE23_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE23_GTRAT_ST='')>
+         <l23_gsm_status>Y</l23_gsm_status>
+        <%else>
+         <l23_gsm_status>$(LINE23_GTRAT_ST)</l23_gsm_status>
+        <%endif>
+    <%else>
+     <l23_gsm_status>Y</l23_gsm_status>
+    <%endif>
+  <%else>
+     <l23_gsm_status>$(LINE23_GSM_STATUS)</l23_gsm_status>
+  <%endif>
+
+  <l23_status_line>$(STATUS_LINE22='LOGIN'?'Y':'N')</l23_status_line>
+  <l23_line_state>$(LINE23_STATE)</l23_line_state>
+  <l23_gsm_signal>$(LINE23_GSM_SIGNAL)</l23_gsm_signal>
+  <l23_gsm_cur_oper>$(LINE23_GSM_CUR_OPER)</l23_gsm_cur_oper>
+  <l23_sim_remain>$(LINE23_SIM_REMAIN_M)</l23_sim_remain>
+  <l23_sms_count>$(LINE23_SMS_REMAIN)</l23_sms_count>
+  <l23_call_count>$(LINE23_CALL_C_REMAIN)</l23_call_count>
+  <l23_nocall_t>$(LINE23_NOCALL_T)</l23_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 24)>
+  <%if $(LINE24_GSM_SIM='INSERTED')>
+        <l24_gsm_sim>Y</l24_gsm_sim>
+  <%elif $(LINE24_GSM_SIM='NOT INSERTED')>
+        <l24_gsm_sim>N</l24_gsm_sim>
+  <%else>
+        <l24_gsm_sim>$(LINE24_GSM_SIM)</l24_gsm_sim>
+  <%endif>
+
+  <%if $(LINE24_GSM_STATUS='LOGOUT')>
+         <l24_gsm_status>N</l24_gsm_status>
+  <%elif $(LINE24_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE24_GTRAT_ST='')>
+         <l24_gsm_status>Y</l24_gsm_status>
+        <%else>
+         <l24_gsm_status>$(LINE24_GTRAT_ST)</l24_gsm_status>
+        <%endif>
+    <%else>
+     <l24_gsm_status>Y</l24_gsm_status>
+    <%endif>
+  <%else>
+     <l24_gsm_status>$(LINE24_GSM_STATUS)</l24_gsm_status>
+  <%endif>
+
+  <l24_status_line>$(STATUS_LINE23='LOGIN'?'Y':'N')</l24_status_line>
+  <l24_line_state>$(LINE24_STATE)</l24_line_state>
+  <l24_gsm_signal>$(LINE24_GSM_SIGNAL)</l24_gsm_signal>
+  <l24_gsm_cur_oper>$(LINE24_GSM_CUR_OPER)</l24_gsm_cur_oper>
+  <l24_sim_remain>$(LINE24_SIM_REMAIN_M)</l24_sim_remain>
+  <l24_sms_count>$(LINE24_SMS_REMAIN)</l24_sms_count>
+  <l24_call_count>$(LINE24_CALL_C_REMAIN)</l24_call_count>
+  <l24_nocall_t>$(LINE24_NOCALL_T)</l24_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 25)>
+  <%if $(LINE25_GSM_SIM='INSERTED')>
+        <l25_gsm_sim>Y</l25_gsm_sim>
+  <%elif $(LINE25_GSM_SIM='NOT INSERTED')>
+        <l25_gsm_sim>N</l25_gsm_sim>
+  <%else>
+        <l25_gsm_sim>$(LINE25_GSM_SIM)</l25_gsm_sim>
+  <%endif>
+
+  <%if $(LINE25_GSM_STATUS='LOGOUT')>
+         <l25_gsm_status>N</l25_gsm_status>
+  <%elif $(LINE25_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE25_GTRAT_ST='')>
+         <l25_gsm_status>Y</l25_gsm_status>
+        <%else>
+         <l25_gsm_status>$(LINE25_GTRAT_ST)</l25_gsm_status>
+        <%endif>
+    <%else>
+     <l25_gsm_status>Y</l25_gsm_status>
+    <%endif>
+  <%else>
+     <l25_gsm_status>$(LINE25_GSM_STATUS)</l25_gsm_status>
+  <%endif>
+
+  <l25_status_line>$(STATUS_LINE24='LOGIN'?'Y':'N')</l25_status_line>
+  <l25_line_state>$(LINE25_STATE)</l25_line_state>
+  <l25_gsm_signal>$(LINE25_GSM_SIGNAL)</l25_gsm_signal>
+  <l25_gsm_cur_oper>$(LINE25_GSM_CUR_OPER)</l25_gsm_cur_oper>
+  <l25_sim_remain>$(LINE25_SIM_REMAIN_M)</l25_sim_remain>
+  <l25_sms_count>$(LINE25_SMS_REMAIN)</l25_sms_count>
+  <l25_call_count>$(LINE25_CALL_C_REMAIN)</l25_call_count>
+  <l25_nocall_t>$(LINE25_NOCALL_T)</l25_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 26)>
+  <%if $(LINE26_GSM_SIM='INSERTED')>
+        <l26_gsm_sim>Y</l26_gsm_sim>
+  <%elif $(LINE26_GSM_SIM='NOT INSERTED')>
+        <l26_gsm_sim>N</l26_gsm_sim>
+  <%else>
+        <l26_gsm_sim>$(LINE26_GSM_SIM)</l26_gsm_sim>
+  <%endif>
+
+  <%if $(LINE26_GSM_STATUS='LOGOUT')>
+         <l26_gsm_status>N</l26_gsm_status>
+  <%elif $(LINE26_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE26_GTRAT_ST='')>
+         <l26_gsm_status>Y</l26_gsm_status>
+        <%else>
+         <l26_gsm_status>$(LINE26_GTRAT_ST)</l26_gsm_status>
+        <%endif>
+    <%else>
+     <l26_gsm_status>Y</l26_gsm_status>
+    <%endif>
+  <%else>
+     <l26_gsm_status>$(LINE26_GSM_STATUS)</l26_gsm_status>
+  <%endif>
+
+  <l26_status_line>$(STATUS_LINE25='LOGIN'?'Y':'N')</l26_status_line>
+  <l26_line_state>$(LINE26_STATE)</l26_line_state>
+  <l26_gsm_signal>$(LINE26_GSM_SIGNAL)</l26_gsm_signal>
+  <l26_gsm_cur_oper>$(LINE26_GSM_CUR_OPER)</l26_gsm_cur_oper>
+  <l26_sim_remain>$(LINE26_SIM_REMAIN_M)</l26_sim_remain>
+  <l26_sms_count>$(LINE26_SMS_REMAIN)</l26_sms_count>
+  <l26_call_count>$(LINE26_CALL_C_REMAIN)</l26_call_count>
+  <l26_nocall_t>$(LINE26_NOCALL_T)</l26_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 27)>
+  <%if $(LINE27_GSM_SIM='INSERTED')>
+        <l27_gsm_sim>Y</l27_gsm_sim>
+  <%elif $(LINE27_GSM_SIM='NOT INSERTED')>
+        <l27_gsm_sim>N</l27_gsm_sim>
+  <%else>
+        <l27_gsm_sim>$(LINE27_GSM_SIM)</l27_gsm_sim>
+  <%endif>
+
+  <%if $(LINE27_GSM_STATUS='LOGOUT')>
+         <l27_gsm_status>N</l27_gsm_status>
+  <%elif $(LINE27_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE27_GTRAT_ST='')>
+         <l27_gsm_status>Y</l27_gsm_status>
+        <%else>
+         <l27_gsm_status>$(LINE27_GTRAT_ST)</l27_gsm_status>
+        <%endif>
+    <%else>
+     <l27_gsm_status>Y</l27_gsm_status>
+    <%endif>
+  <%else>
+     <l27_gsm_status>$(LINE27_GSM_STATUS)</l27_gsm_status>
+  <%endif>
+
+  <l27_status_line>$(STATUS_LINE26='LOGIN'?'Y':'N')</l27_status_line>
+  <l27_line_state>$(LINE27_STATE)</l27_line_state>
+  <l27_gsm_signal>$(LINE27_GSM_SIGNAL)</l27_gsm_signal>
+  <l27_gsm_cur_oper>$(LINE27_GSM_CUR_OPER)</l27_gsm_cur_oper>
+  <l27_sim_remain>$(LINE27_SIM_REMAIN_M)</l27_sim_remain>
+  <l27_sms_count>$(LINE27_SMS_REMAIN)</l27_sms_count>
+  <l27_call_count>$(LINE27_CALL_C_REMAIN)</l27_call_count>
+  <l27_nocall_t>$(LINE27_NOCALL_T)</l27_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 28)>
+  <%if $(LINE28_GSM_SIM='INSERTED')>
+        <l28_gsm_sim>Y</l28_gsm_sim>
+  <%elif $(LINE28_GSM_SIM='NOT INSERTED')>
+        <l28_gsm_sim>N</l28_gsm_sim>
+  <%else>
+        <l28_gsm_sim>$(LINE28_GSM_SIM)</l28_gsm_sim>
+  <%endif>
+
+  <%if $(LINE28_GSM_STATUS='LOGOUT')>
+         <l28_gsm_status>N</l28_gsm_status>
+  <%elif $(LINE28_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE28_GTRAT_ST='')>
+         <l28_gsm_status>Y</l28_gsm_status>
+        <%else>
+         <l28_gsm_status>$(LINE28_GTRAT_ST)</l28_gsm_status>
+        <%endif>
+    <%else>
+     <l28_gsm_status>Y</l28_gsm_status>
+    <%endif>
+  <%else>
+     <l28_gsm_status>$(LINE28_GSM_STATUS)</l28_gsm_status>
+  <%endif>
+
+  <l28_status_line>$(STATUS_LINE27='LOGIN'?'Y':'N')</l28_status_line>
+  <l28_line_state>$(LINE28_STATE)</l28_line_state>
+  <l28_gsm_signal>$(LINE28_GSM_SIGNAL)</l28_gsm_signal>
+  <l28_gsm_cur_oper>$(LINE28_GSM_CUR_OPER)</l28_gsm_cur_oper>
+  <l28_sim_remain>$(LINE28_SIM_REMAIN_M)</l28_sim_remain>
+  <l28_sms_count>$(LINE28_SMS_REMAIN)</l28_sms_count>
+  <l28_call_count>$(LINE28_CALL_C_REMAIN)</l28_call_count>
+  <l28_nocall_t>$(LINE28_NOCALL_T)</l28_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 29)>
+  <%if $(LINE29_GSM_SIM='INSERTED')>
+        <l29_gsm_sim>Y</l29_gsm_sim>
+  <%elif $(LINE29_GSM_SIM='NOT INSERTED')>
+        <l29_gsm_sim>N</l29_gsm_sim>
+  <%else>
+        <l29_gsm_sim>$(LINE29_GSM_SIM)</l29_gsm_sim>
+  <%endif>
+
+  <%if $(LINE29_GSM_STATUS='LOGOUT')>
+         <l29_gsm_status>N</l29_gsm_status>
+  <%elif $(LINE29_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE29_GTRAT_ST='')>
+         <l29_gsm_status>Y</l29_gsm_status>
+        <%else>
+         <l29_gsm_status>$(LINE29_GTRAT_ST)</l29_gsm_status>
+        <%endif>
+    <%else>
+     <l29_gsm_status>Y</l29_gsm_status>
+    <%endif>
+  <%else>
+     <l29_gsm_status>$(LINE29_GSM_STATUS)</l29_gsm_status>
+  <%endif>
+
+  <l29_status_line>$(STATUS_LINE28='LOGIN'?'Y':'N')</l29_status_line>
+  <l29_line_state>$(LINE29_STATE)</l29_line_state>
+  <l29_gsm_signal>$(LINE29_GSM_SIGNAL)</l29_gsm_signal>
+  <l29_gsm_cur_oper>$(LINE29_GSM_CUR_OPER)</l29_gsm_cur_oper>
+  <l29_sim_remain>$(LINE29_SIM_REMAIN_M)</l29_sim_remain>
+  <l29_sms_count>$(LINE29_SMS_REMAIN)</l29_sms_count>
+  <l29_call_count>$(LINE29_CALL_C_REMAIN)</l29_call_count>
+  <l29_nocall_t>$(LINE29_NOCALL_T)</l29_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 30)>
+  <%if $(LINE30_GSM_SIM='INSERTED')>
+        <l30_gsm_sim>Y</l30_gsm_sim>
+  <%elif $(LINE30_GSM_SIM='NOT INSERTED')>
+        <l30_gsm_sim>N</l30_gsm_sim>
+  <%else>
+        <l30_gsm_sim>$(LINE30_GSM_SIM)</l30_gsm_sim>
+  <%endif>
+
+  <%if $(LINE30_GSM_STATUS='LOGOUT')>
+         <l30_gsm_status>N</l30_gsm_status>
+  <%elif $(LINE30_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE30_GTRAT_ST='')>
+         <l30_gsm_status>Y</l30_gsm_status>
+        <%else>
+         <l30_gsm_status>$(LINE30_GTRAT_ST)</l30_gsm_status>
+        <%endif>
+    <%else>
+     <l30_gsm_status>Y</l30_gsm_status>
+    <%endif>
+  <%else>
+     <l30_gsm_status>$(LINE30_GSM_STATUS)</l30_gsm_status>
+  <%endif>
+
+  <l30_status_line>$(STATUS_LINE29='LOGIN'?'Y':'N')</l30_status_line>
+  <l30_line_state>$(LINE30_STATE)</l30_line_state>
+  <l30_gsm_signal>$(LINE30_GSM_SIGNAL)</l30_gsm_signal>
+  <l30_gsm_cur_oper>$(LINE30_GSM_CUR_OPER)</l30_gsm_cur_oper>
+  <l30_sim_remain>$(LINE30_SIM_REMAIN_M)</l30_sim_remain>
+  <l30_sms_count>$(LINE30_SMS_REMAIN)</l30_sms_count>
+  <l30_call_count>$(LINE30_CALL_C_REMAIN)</l30_call_count>
+  <l30_nocall_t>$(LINE30_NOCALL_T)</l30_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 31)>
+  <%if $(LINE31_GSM_SIM='INSERTED')>
+        <l31_gsm_sim>Y</l31_gsm_sim>
+  <%elif $(LINE31_GSM_SIM='NOT INSERTED')>
+        <l31_gsm_sim>N</l31_gsm_sim>
+  <%else>
+        <l31_gsm_sim>$(LINE31_GSM_SIM)</l31_gsm_sim>
+  <%endif>
+
+  <%if $(LINE31_GSM_STATUS='LOGOUT')>
+         <l31_gsm_status>N</l31_gsm_status>
+  <%elif $(LINE31_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE31_GTRAT_ST='')>
+         <l31_gsm_status>Y</l31_gsm_status>
+        <%else>
+         <l31_gsm_status>$(LINE31_GTRAT_ST)</l31_gsm_status>
+        <%endif>
+    <%else>
+     <l31_gsm_status>Y</l31_gsm_status>
+    <%endif>
+  <%else>
+     <l31_gsm_status>$(LINE31_GSM_STATUS)</l31_gsm_status>
+  <%endif>
+
+  <l31_status_line>$(STATUS_LINE30='LOGIN'?'Y':'N')</l31_status_line>
+  <l31_line_state>$(LINE31_STATE)</l31_line_state>
+  <l31_gsm_signal>$(LINE31_GSM_SIGNAL)</l31_gsm_signal>
+  <l31_gsm_cur_oper>$(LINE31_GSM_CUR_OPER)</l31_gsm_cur_oper>
+  <l31_sim_remain>$(LINE31_SIM_REMAIN_M)</l31_sim_remain>
+  <l31_sms_count>$(LINE31_SMS_REMAIN)</l31_sms_count>
+  <l31_call_count>$(LINE31_CALL_C_REMAIN)</l31_call_count>
+  <l31_nocall_t>$(LINE31_NOCALL_T)</l31_nocall_t>
+<%endif>
+<%if $(TELPORT -ge 32)>
+  <%if $(LINE32_GSM_SIM='INSERTED')>
+        <l32_gsm_sim>Y</l32_gsm_sim>
+  <%elif $(LINE32_GSM_SIM='NOT INSERTED')>
+        <l32_gsm_sim>N</l32_gsm_sim>
+  <%else>
+        <l32_gsm_sim>$(LINE32_GSM_SIM)</l32_gsm_sim>
+  <%endif>
+
+  <%if $(LINE32_GSM_STATUS='LOGOUT')>
+         <l32_gsm_status>N</l32_gsm_status>
+  <%elif $(LINE32_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE32_GTRAT_ST='')>
+         <l32_gsm_status>Y</l32_gsm_status>
+        <%else>
+         <l32_gsm_status>$(LINE32_GTRAT_ST)</l32_gsm_status>
+        <%endif>
+    <%else>
+     <l32_gsm_status>Y</l32_gsm_status>
+    <%endif>
+  <%else>
+     <l32_gsm_status>$(LINE32_GSM_STATUS)</l32_gsm_status>
+  <%endif>
+
+  <l32_status_line>$(STATUS_LINE31='LOGIN'?'Y':'N')</l32_status_line>
+  <l32_line_state>$(LINE32_STATE)</l32_line_state>
+  <l32_gsm_signal>$(LINE32_GSM_SIGNAL)</l32_gsm_signal>
+  <l32_gsm_cur_oper>$(LINE32_GSM_CUR_OPER)</l32_gsm_cur_oper>
+  <l32_sim_remain>$(LINE32_SIM_REMAIN_M)</l32_sim_remain>
+  <l32_sms_count>$(LINE32_SMS_REMAIN)</l32_sms_count>
+  <l32_call_count>$(LINE32_CALL_C_REMAIN)</l32_call_count>
+  <l32_nocall_t>$(LINE32_NOCALL_T)</l32_nocall_t>
+<%endif>
+</status>
+<%endif>
+<%endif>

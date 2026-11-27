@@ -1,0 +1,13 @@
+<%output disable>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0" encoding="utf-8"?>
+<gsm-status>
+ <line1_gsm_statue1>$(LINE1_GSM_STATUS)</line1_gsm_statue>
+ <line2_gsm_statue1>$(LINE2_GSM_STATUS)</line2_gsm_statue>
+ <line3_gsm_statue1>$(LINE3_GSM_STATUS)</line3_gsm_statue>
+ <line4_gsm_statue1>$(LINE4_GSM_STATUS)</line4_gsm_statue>
+ <line5_gsm_statue1>$(LINE5_GSM_STATUS)</line5_gsm_statue>
+ <line6_gsm_statue1>$(LINE6_GSM_STATUS)</line6_gsm_statue>
+ <line7_gsm_statue1>$(LINE7_GSM_STATUS)</line7_gsm_statue>
+ <line8_gsm_statue1>$(LINE8_GSM_STATUS)</line8_gsm_statue>
+</gsm-status>

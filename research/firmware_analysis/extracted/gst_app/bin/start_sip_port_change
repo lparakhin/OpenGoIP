@@ -1,0 +1,19 @@
+#!/bin/sh
+
+if [ "${SIP_RANDOM_LC_PORT}" = "1" ]
+then
+	interval=`expr ${RANDOM_LC_PORT_INT} * 60`
+	if [ "$interval" -gt 1 -a "${SIP_CONFIG_MODE}" != "TRUNK_GW_MODE" ]
+	then
+		while true 
+		do
+			sleep $interval 
+			killall sipcli
+		done
+	fi
+fi
+while true
+do
+	sleep 3600
+done
+

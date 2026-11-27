@@ -1,0 +1,27 @@
+#!/bin/sh
+
+if [ -n "${UART2_BADDR}" ]; then
+	PARAMS="base_addr=${UART2_BADDR}"
+else
+	PARAMS="base_addr=0x80840000"
+fi
+
+if [ -n "${UART2_IRQ}" ]; then
+	PARAMS="$PARAMS gpio_irq=${UART2_IRQ}"
+else
+	PARAMS="$PARAMS gpio_irq=41"
+fi
+
+if [ -n "${UART2_IRQ_MSK}" ]; then
+	PARAMS="$PARAMS irq_mask=${UART2_IRQ_MSK}"
+else
+	PARAMS="$PARAMS irq_mask=0x02"
+fi
+
+echo /sbin/insmod /lib/modules/2.6.28.10/fv16xx/uart_drv.ko $PARAMS mname=uart2 uart_major=191
+
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/uart_drv.ko $PARAMS mname=uart2 uart_major=191
+
+
+
+

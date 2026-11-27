@@ -1,0 +1,67 @@
+[
+  {
+    "path": "tools/sasquatch",
+    "bytes": 753432,
+    "sha256": "f58606669d968a298fbb61187dd2c2de658e20e2ac081ba5b4c6939998c86c3c"
+  },
+  {
+    "path": "tools/squashfs43.tar.gz",
+    "bytes": 182550,
+    "sha256": "0d605512437b1eb800b4736791559295ee5f60177e102e4d4ccd0ee241a5f3f6"
+  },
+  {
+    "path": "tools/sasquatch.tar.gz",
+    "bytes": 228522,
+    "sha256": "3affb06ce79f842bdf4bd6c0efdbe0669291d72b9a0cedd18a6edb871b13275a"
+  },
+  {
+    "path": "tools/sasquatch_patch0.txt",
+    "bytes": 1134951,
+    "sha256": "931107010fc554cad36d334858a8b2f83b7cb87425883d016e8cb7a532859db1"
+  },
+  {
+    "path": "tools/sasquatch_Makefile.used",
+    "bytes": 9621,
+    "sha256": "f7600cc1c4bde10239e3ecd49a8f8baab389748e65bf22c603546d457222eead"
+  },
+  {
+    "path": "scripts/extract_dbl_pkg.py",
+    "bytes": 2629,
+    "sha256": "0e009920ade3db4fd350b13f242bbacb5bc1673a23fa7a7788fd3f191347729b"
+  },
+  {
+    "path": "scripts/ExportFirmware.java",
+    "bytes": 2946,
+    "sha256": "f848f4313a58a2c8cd72dc63f1973799b225085af4e966eff91045f068664353"
+  },
+  {
+    "path": "scripts/run_analysis.py",
+    "bytes": 1808,
+    "sha256": "9736813a36ef788804fba04604457b5a1e0a70b4bb93e974c4db28d5e1a2047e"
+  },
+  {
+    "path": "scripts/annotate_literals.py",
+    "bytes": 2079,
+    "sha256": "a07ff8bb4fd34c150291a07e4079b4be764bcee340368fc7d72cf5c783acdd19"
+  },
+  {
+    "path": "tools/jefferson_wheels/click-8.5.1-py3-none-any.whl",
+    "bytes": 126163,
+    "sha256": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"
+  },
+  {
+    "path": "tools/jefferson_wheels/dissect_cstruct-4.7-py3-none-any.whl",
+    "bytes": 54225,
+    "sha256": "0427621ce67baa3106df2dc63a320d0a7f5c2da88ba3faf2ef5886a1a6b458fd"
+  },
+  {
+    "path": "tools/jefferson_wheels/jefferson-0.4.8-py3-none-any.whl",
+    "bytes": 8656,
+    "sha256": "30db339fb6203f83631dfc27b39a145a13a62f538cf95d83d241a04593e6edc0"
+  },
+  {
+    "path": "tools/jefferson_wheels/lzallright-0.2.6-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "bytes": 504449,
+    "sha256": "bad91a3b9dde691a1aef2201f5d5dfa478ded10095383f76504532859a84fb48"
+  }
+]

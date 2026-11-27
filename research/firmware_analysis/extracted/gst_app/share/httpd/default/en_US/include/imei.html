@@ -1,0 +1,717 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set LINE1_GSM_IMEI:=$(line1_gsm_imei)>
+  <%set LINE2_GSM_IMEI:=$(line2_gsm_imei)>
+  <%set LINE3_GSM_IMEI:=$(line3_gsm_imei)>
+  <%set LINE4_GSM_IMEI:=$(line4_gsm_imei)>
+  <%set LINE5_GSM_IMEI:=$(line5_gsm_imei)>
+  <%set LINE6_GSM_IMEI:=$(line6_gsm_imei)>
+  <%set LINE7_GSM_IMEI:=$(line7_gsm_imei)>
+  <%set LINE8_GSM_IMEI:=$(line8_gsm_imei)>
+  <%set LINE9_GSM_IMEI:=$(line9_gsm_imei)>
+  <%set LINE10_GSM_IMEI:=$(line10_gsm_imei)>
+  <%set LINE11_GSM_IMEI:=$(line11_gsm_imei)>
+  <%set LINE12_GSM_IMEI:=$(line12_gsm_imei)>
+  <%set LINE13_GSM_IMEI:=$(line13_gsm_imei)>
+  <%set LINE14_GSM_IMEI:=$(line14_gsm_imei)>
+  <%set LINE15_GSM_IMEI:=$(line15_gsm_imei)>
+  <%set LINE16_GSM_IMEI:=$(line16_gsm_imei)>
+  <%set LINE17_GSM_IMEI:=$(line17_gsm_imei)>
+  <%set LINE18_GSM_IMEI:=$(line18_gsm_imei)>
+  <%set LINE19_GSM_IMEI:=$(line19_gsm_imei)>
+  <%set LINE20_GSM_IMEI:=$(line20_gsm_imei)>
+  <%set LINE21_GSM_IMEI:=$(line21_gsm_imei)>
+  <%set LINE22_GSM_IMEI:=$(line22_gsm_imei)>
+  <%set LINE23_GSM_IMEI:=$(line23_gsm_imei)>
+  <%set LINE24_GSM_IMEI:=$(line24_gsm_imei)>
+  <%set LINE25_GSM_IMEI:=$(line25_gsm_imei)>
+  <%set LINE26_GSM_IMEI:=$(line26_gsm_imei)>
+  <%set LINE27_GSM_IMEI:=$(line27_gsm_imei)>
+  <%set LINE28_GSM_IMEI:=$(line28_gsm_imei)>
+  <%set LINE29_GSM_IMEI:=$(line29_gsm_imei)>
+  <%set LINE30_GSM_IMEI:=$(line30_gsm_imei)>
+  <%set LINE31_GSM_IMEI:=$(line31_gsm_imei)>
+  <%set LINE32_GSM_IMEI:=$(line32_gsm_imei)>
+  <%set IMEI_CFG:=$(imei_cfg)>
+  <%set LINE1_GSM_MEID:=$(line1_meid)>
+  <%set LINE2_GSM_MEID:=$(line2_meid)>
+  <%set LINE3_GSM_MEID:=$(line3_meid)>
+  <%set LINE4_GSM_MEID:=$(line4_meid)>
+  <%set LINE5_GSM_MEID:=$(line5_meid)>
+  <%set LINE6_GSM_MEID:=$(line6_meid)>
+  <%set LINE7_GSM_MEID:=$(line7_meid)>
+  <%set LINE8_GSM_MEID:=$(line8_meid)>
+  <%set LINE9_GSM_MEID:=$(line9_meid)>
+  <%set LINE10_GSM_MEID:=$(line10_meid)>
+  <%set LINE11_GSM_MEID:=$(line11_meid)>
+  <%set LINE12_GSM_MEID:=$(line12_meid)>
+  <%set LINE13_GSM_MEID:=$(line13_meid)>
+  <%set LINE14_GSM_MEID:=$(line14_meid)>
+  <%set LINE15_GSM_MEID:=$(line15_meid)>
+  <%set LINE16_GSM_MEID:=$(line16_meid)>
+  <%set LINE17_GSM_MEID:=$(line17_meid)>
+  <%set LINE18_GSM_MEID:=$(line18_meid)>
+  <%set LINE19_GSM_MEID:=$(line19_meid)>
+  <%set LINE20_GSM_MEID:=$(line20_meid)>
+  <%set LINE21_GSM_MEID:=$(line21_meid)>
+  <%set LINE22_GSM_MEID:=$(line22_meid)>
+  <%set LINE23_GSM_MEID:=$(line23_meid)>
+  <%set LINE24_GSM_MEID:=$(line24_meid)>
+  <%set LINE25_GSM_MEID:=$(line25_meid)>
+  <%set LINE26_GSM_MEID:=$(line26_meid)>
+  <%set LINE27_GSM_MEID:=$(line27_meid)>
+  <%set LINE28_GSM_MEID:=$(line28_meid)>
+  <%set LINE29_GSM_MEID:=$(line29_meid)>
+  <%set LINE30_GSM_MEID:=$(line30_meid)>
+  <%set LINE31_GSM_MEID:=$(line31_meid)>
+  <%set LINE32_GSM_MEID:=$(line32_meid)>
+  <%set IMEI_AUTO_ENABLE:=$(imei_auto_enable='on'?'1':'0')>
+  <%if $(IMEI_AUTO_ENABLE=1)>
+  <%set IMEI_AUTO_T:=$(imei_auto_t)>
+  <%endif>
+  <%set IMEI_RANDOM:=$(imei_random='on'?'1':'0')>
+  <%call system.exec: /httpd_bin/echocmd, CFGIMEI>
+<%endif>	
+<style>
+	.edit2 {
+		font-size: 12px;
+        border: 1px solid #003366;
+        /*border-radius: 5px;*/
+        width: 125px;
+        margin: 3px;
+	}
+	.invisible {
+        display: none;
+    }
+	#toggle_btn {
+		float: right;
+		margin: 0 5px;
+		color: gray;
+		background: #036;
+		border: 0;
+    }
+</style>
+<script>
+	window.onload = function(){
+		//MEID正则表达式
+        var reg = /^[A-Z][A-Z0-9a-z]{13}$/;
+        var meid_inputs = document.getElementsByClassName('edit2');
+		for( i=0;i<meid_inputs.length;i++){
+          checkMeid(meid_inputs[i]);
+        }
+        function checkMeid(input){
+          input.onkeyup = function(){
+            getMeidResult(input);
+          };
+          input.onchange = function(){
+            if(!getMeidResult(input)){
+              alert("invalid MEID");
+            }
+          }
+        }
+        function getMeidResult(input){
+          var str = input.value;
+          if(reg.test(str)){
+            input.style.color = '#003366';
+            return true;
+          }else{
+            input.style.color = 'red';
+            return false;
+          }
+        }
+		<%if $(LINE1_GSM_MODULE='EC20')> 
+		var toggleBtn = document.getElementById("toggle_btn");
+        toggleBtn.onclick = function(){
+			if(toggleBtn.value=="Switch To MEID"){
+				document.getElementById("imei_settings").classList.add("invisible");
+				document.getElementById("meid_settings").classList.remove("invisible");
+				document.getElementById("imei_mode").classList.add("invisible");
+				document.getElementById("meid_mode").classList.remove("invisible");
+				document.getElementById("imei_cfg").value = "MEID";
+				toggleBtn.value = "Switch To IMEI";
+			}else{
+				document.getElementById("imei_settings").classList.remove("invisible");
+				document.getElementById("meid_settings").classList.add("invisible");
+				document.getElementById("imei_mode").classList.remove("invisible");
+				document.getElementById("meid_mode").classList.add("invisible");
+				document.getElementById("imei_cfg").value = "IMEI";
+				toggleBtn.value = "Switch To MEID";
+			}
+		}
+		<%endif>
+	}
+</script>
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+		<%if $(LINE1_GSM_MODULE!='EC20')>
+         <td colspan="2" class="title2" height="25" ><span id="imei_mode">IMEI</span><span id="meid_mode" class="invisible">MEID</span>
+		 <%else>
+		 <td colspan="2" class="title2" height="25" ><span id="imei_mode" class="$(IMEI_CFG!='MEID'?'':'invisible')">IMEI</span><span id="meid_mode" class="$(IMEI_CFG!='MEID'?'invisible':'')">MEID</span>
+		 <%endif>
+		 <%if $(LINE1_GSM_MODULE='EC20')>
+		 <input type="button" value="Switch To $(IMEI_CFG!='MEID'?'MEID':'IMEI')" id="toggle_btn">
+		 <%endif>
+		 <input type="hidden" id="imei_cfg" name="imei_cfg" value="$(IMEI_CFG)">
+		 </td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="imei_settings" class="$(IMEI_CFG!='MEID'?'':'invisible')">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<%if $(TELPORT -ge 1)>
+            <tr>
+             <td width="120" height="25" class="title1">Line1 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_gsm_imei" id="line1_gsm_imei" value="$(LINE1_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 2)>
+            <tr>
+             <td width="120" height="25" class="title1">Line2 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line2_gsm_imei" id="line2_gsm_imei" value="$(LINE2_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 3)>
+            <tr>
+             <td width="120" height="25" class="title1">Line3 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line3_gsm_imei" id="line3_gsm_imei" value="$(LINE3_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 4)>
+            <tr>
+             <td width="120" height="25" class="title1">Line4 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line4_gsm_imei" id="line4_gsm_imei" value="$(LINE4_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 5)>
+            <tr>
+             <td width="120" height="25" class="title1">Line5 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line5_gsm_imei" id="line5_gsm_imei" value="$(LINE5_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 6)>
+            <tr>
+             <td width="120" height="25" class="title1">Line6 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line6_gsm_imei" id="line6_gsm_imei" value="$(LINE6_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 7)>
+            <tr>
+             <td width="120" height="25" class="title1">Line7 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line7_gsm_imei" id="line7_gsm_imei" value="$(LINE7_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 8)>
+            <tr>
+             <td width="120" height="25" class="title1">Line8 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line8_gsm_imei" id="line8_gsm_imei" value="$(LINE8_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 9)>
+            <tr>
+             <td width="120" height="25" class="title1">Line9 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line9_gsm_imei" id="line9_gsm_imei" value="$(LINE9_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 10)>
+            <tr>
+             <td width="120" height="25" class="title1">Line10 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line10_gsm_imei" id="line10_gsm_imei" value="$(LINE10_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 11)>
+            <tr>
+             <td width="120" height="25" class="title1">Line11 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line11_gsm_imei" id="line11_gsm_imei" value="$(LINE11_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 12)>
+            <tr>
+             <td width="120" height="25" class="title1">Line12 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line12_gsm_imei" id="line12_gsm_imei" value="$(LINE12_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 13)>
+            <tr>
+             <td width="120" height="25" class="title1">Line13 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line13_gsm_imei" id="line13_gsm_imei" value="$(LINE13_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 14)>
+            <tr>
+             <td width="120" height="25" class="title1">Line14 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line14_gsm_imei" id="line14_gsm_imei" value="$(LINE14_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 15)>
+            <tr>
+             <td width="120" height="25" class="title1">Line15 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line15_gsm_imei" id="line15_gsm_imei" value="$(LINE15_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 16)>
+            <tr>
+             <td width="120" height="25" class="title1">Line16 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line16_gsm_imei" id="line16_gsm_imei" value="$(LINE16_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 17)>
+            <tr>
+             <td width="120" height="25" class="title1">Line17 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line17_gsm_imei" id="line17_gsm_imei" value="$(LINE17_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 18)>
+            <tr>
+             <td width="120" height="25" class="title1">Line18 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line18_gsm_imei" id="line18_gsm_imei" value="$(LINE18_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 19)>
+            <tr>
+             <td width="120" height="25" class="title1">Line19 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_gsm_imei" id="line19_gsm_imei" value="$(LINE19_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 20)>
+            <tr>
+             <td width="120" height="25" class="title1">Line20 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line20_gsm_imei" id="line20_gsm_imei" value="$(LINE20_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 21)>
+            <tr>
+             <td width="120" height="25" class="title1">Line21 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line21_gsm_imei" id="line21_gsm_imei" value="$(LINE21_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 22)>
+            <tr>
+             <td width="120" height="25" class="title1">Line22 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line22_gsm_imei" id="line22_gsm_imei" value="$(LINE22_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 23)>
+            <tr>
+             <td width="120" height="25" class="title1">Line23 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line23_gsm_imei" id="line23_gsm_imei" value="$(LINE23_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 24)>
+            <tr>
+             <td width="120" height="25" class="title1">Line24 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line24_gsm_imei" id="line24_gsm_imei" value="$(LINE24_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 25)>
+            <tr>
+             <td width="120" height="25" class="title1">Line25 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line25_gsm_imei" id="line25_gsm_imei" value="$(LINE25_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 26)>
+            <tr>
+             <td width="120" height="25" class="title1">Line26 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line26_gsm_imei" id="line26_gsm_imei" value="$(LINE26_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 27)>
+            <tr>
+             <td width="120" height="25" class="title1">Line27 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line27_gsm_imei" id="line27_gsm_imei" value="$(LINE27_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 28)>
+            <tr>
+             <td width="120" height="25" class="title1">Line28 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_gsm_imei" id="line28_gsm_imei" value="$(LINE28_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 29)>
+            <tr>
+             <td width="120" height="25" class="title1">Line29 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line29_gsm_imei" id="line29_gsm_imei" value="$(LINE29_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 30)>
+            <tr>
+             <td width="120" height="25" class="title1">Line30 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line30_gsm_imei" id="line30_gsm_imei" value="$(LINE30_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 31)>
+            <tr>
+             <td width="120" height="25" class="title1">Line31 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line31_gsm_imei" id="line31_gsm_imei" value="$(LINE31_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+<%if $(TELPORT -ge 32)>
+            <tr>
+             <td width="120" height="25" class="title1">Line32 IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line32_gsm_imei" id="line32_gsm_imei" value="$(LINE32_GSM_IMEI)" class="edit"  onblur="onblur_check_dec_num_length(this, 15, 'Invalid IMEI')">
+             </td>
+            </tr>
+<%endif>
+            <tr>
+             <td width="120" height="25" class="title1">
+             </td>
+             <td width="160" class="text">
+	     <input type="checkbox" name="imei_auto_enable" id="imei_auto_enable" onclick="toggle_checkbox('imei_auto_enable', 'hide')" $(IMEI_AUTO_ENABLE='1'?'checked':'')><span>IMEI Auto Change</span>
+             </td>
+            </tr>
+
+            <tr>  
+             <td colspan="2">
+                
+            <div id="imei_auto_enable_div" class="$(IMEI_AUTO_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="120" height="25" class="title1">Change Period(minute)</td>
+             <td width="160" class="text">
+              <input type="text" name="imei_auto_t" id="imei_auto_t" value="$(IMEI_AUTO_T)" class="edit" onblur="onblur_check_integer(this, 10, 1000000)" onfocus="onfocus_check_integer(this, 10, 1000000)">
+             </td>
+            </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+             </td>
+             <td width="160" class="text">
+	     <input type="checkbox" name="imei_random" id="imei_random" onclick="toggle_checkbox('imei_random', 'hide')" $(IMEI_RANDOM='1'?'checked':'')><span>Set Random IMEI When Module PowerUp</span>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+		 <div id="meid_settings" class="$(IMEI_CFG!='MEID'?'invisible':'')">
+                    <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <%if $(TELPORT -ge 1)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line1 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line1_meid" id="line1_meid" placeholder="$(LINE1_MEID_T)" value="$(LINE1_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 2)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line2 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line2_meid" id="line2_meid" placeholder="$(LINE2_MEID_T)" value="$(LINE2_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 3)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line3 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line3_meid" id="line3_meid" placeholder="$(LINE3_MEID_T)" value="$(LINE3_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 4)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line4 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line4_meid" id="line4_meid" placeholder="$(LINE4_MEID_T)" value="$(LINE4_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 5)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line5 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line5_meid" id="line5_meid" placeholder="$(LINE5_MEID_T)" value="$(LINE5_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 6)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line6 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line6_meid" id="line6_meid" placeholder="$(LINE6_MEID_T)" value="$(LINE6_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 7)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line7 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line7_meid" id="line7_meid" placeholder="$(LINE7_MEID_T)" value="$(LINE7_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 8)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line8 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line8_meid" id="line8_meid" placeholder="$(LINE8_MEID_T)" value="$(LINE8_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 9)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line9 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line9_meid" id="line9_meid" placeholder="$(LINE9_MEID_T)" value="$(LINE9_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 10)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line10 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line10_meid" id="line10_meid" placeholder="$(LINE10_MEID_T)" value="$(LINE10_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 11)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line11 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line11_meid" id="line11_meid" placeholder="$(LINE11_MEID_T)" value="$(LINE11_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 12)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line12 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line12_meid" id="line12_meid" placeholder="$(LINE12_MEID_T)" value="$(LINE12_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 13)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line13 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line13_meid" id="line13_meid" placeholder="$(LINE13_MEID_T)" value="$(LINE13_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 14)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line14 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line14_meid" id="line14_meid" placeholder="$(LINE14_MEID_T)" value="$(LINE14_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 15)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line15 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line15_meid" id="line15_meid" placeholder="$(LINE15_MEID_T)" value="$(LINE15_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 16)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line16 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line16_meid" id="line16_meid" placeholder="$(LINE16_MEID_T)" value="$(LINE16_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 17)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line17 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line17_meid" id="line17_meid" placeholder="$(LINE17_MEID_T)" value="$(LINE17_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 18)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line18 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line18_meid" id="line18_meid" placeholder="$(LINE18_MEID_T)" value="$(LINE18_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 19)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line19 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line19_meid" id="line19_meid" placeholder="$(LINE19_MEID_T)" value="$(LINE19_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 20)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line20 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line20_meid" id="line20_meid" placeholder="$(LINE20_MEID_T)" value="$(LINE20_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 21)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line21 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line21_meid" id="line21_meid" placeholder="$(LINE21_MEID_T)" value="$(LINE21_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 22)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line22 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line22_meid" id="line22_meid" placeholder="$(LINE22_MEID_T)" value="$(LINE22_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 23)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line23 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line23_meid" id="line23_meid" placeholder="$(LINE23_MEID_T)" value="$(LINE23_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 24)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line24 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line24_meid" id="line24_meid" placeholder="$(LINE24_MEID_T)" value="$(LINE24_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 25)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line25 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line25_meid" id="line25_meid" placeholder="$(LINE25_MEID_T)" value="$(LINE25_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 26)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line26 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line26_meid" id="line26_meid" placeholder="$(LINE26_MEID_T)" value="$(LINE26_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 27)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line27 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line27_meid" id="line27_meid" placeholder="$(LINE27_MEID_T)" value="$(LINE27_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 28)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line28 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line28_meid" id="line28_meid" placeholder="$(LINE28_MEID_T)" value="$(LINE28_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 29)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line29 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line29_meid" id="line29_meid" placeholder="$(LINE29_MEID_T)" value="$(LINE29_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 30)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line30 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line30_meid" id="line30_meid" placeholder="$(LINE30_MEID_T)" value="$(LINE30_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 31)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line31 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line31_meid" id="line31_meid" placeholder="$(LINE31_MEID_T)" value="$(LINE31_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                        <%if $(TELPORT -ge 32)>
+                        <tr>
+                            <td width="120" height="25" class="title1">Line32 MEID</td>
+                            <td width="160" class="text">
+                                <input type="text" name="line32_meid" id="line32_meid" placeholder="$(LINE32_MEID_T)" value="$(LINE32_GSM_MEID)" class="edit1">
+                            </td>
+                        </tr>
+                        <%endif>
+                    </table>
+                </div>
+         </td>
+        </tr>
+
+      </table>

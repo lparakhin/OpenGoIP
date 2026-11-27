@@ -1,0 +1,33 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set ETH1_HWADDR:=$(eth1_hwaddr)>
+  <%set ETH1_BROADCAST:=$(eth1_broadcast)>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="pc_port_advance" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">以太网(MAC)地址</td>
+             <td width="160" class="text">
+              <input type="text" name="eth1_hwaddr" id="eth1_hwaddr" value="$(ETH1_HWADDR)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">IP广播地址</td>
+             <td width="160" class="text">
+              <input type="text" name="eth1_broadcast" id="eth1_broadcast" value="$(ETH1_BROADCAST)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

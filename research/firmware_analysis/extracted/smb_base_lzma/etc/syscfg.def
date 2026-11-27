@@ -1,0 +1,20 @@
+SN -r sn
+MAC0 -r mac
+MAC1 -r mac
+MODEL string
+VENDOR string
+AUTOCFG bool
+AUTOCFG_SERVER url
+AUTOCFG_REFRESH string
+UPGRD_SITE url
+UPGRD_COUNT integer
+UPGRD_AUTO string
+UPGRD_STAGE -n string
+UPGRD_PERCENTAGE -n string
+UPGRD_ERROR -n string
+REBOOT_COUNT integer
+HTTPD_STARTED bool
+POLL_INVAL integer
+%include /etc/syscfg/network.def
+%include /etc/syscfg/dhcpd.def
+%include /usr/etc/syscfg.def

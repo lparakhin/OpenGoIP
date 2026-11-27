@@ -1,0 +1,34 @@
+#!/bin/sh
+if [ "${ETH1_MODE}" = FIXED ]
+then
+	rgcfg -np 1 eth1
+	rgcfg -np 2 eth1
+	rgcfg -np 3 eth1
+	rgcfg -np 4 eth1
+
+	[ -n "${ETH1_HWADDR}" ] && hwparam="hw ether $ETH1_HWADDR"
+	unset hwparam
+
+	ifconfig eth1 $hwparam 0.0.0.0 || fatal "bring up eth1"
+
+	if [ -z "${ETH1_NETMASK}" ]; then
+		 ETH1_NETMASK=`ipcalc_s -m ${ETH1_IPADDR}`
+	fi
+	if [ -z "${ETH1_BROADCAST}" ]; then
+		ETH1_BROADCAST=`ipcalc_s -b ${ETH1_IPADDR} ${ETH1_NETMASK}`
+	fi
+
+	ifconfig eth1 ${ETH1_IPADDR} netmask ${ETH1_NETMASK} broadcast ${ETH1_BROADCAST}
+else
+	ifconfig eth1 0.0.0.0
+	if [ "${ETH1_MODE}" = DISABLED ]; then
+		rgcfg -np 1
+	else
+		rgcfg -np 1 eth0
+	fi
+	rgcfg -np 2 eth0
+	rgcfg -np 3 eth0
+	rgcfg -np 4 eth0
+fi
+
+echo 1 >> /proc/sys/net/ipv4/route/flush

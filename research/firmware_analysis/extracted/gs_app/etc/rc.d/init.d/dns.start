@@ -1,0 +1,8 @@
+#!/bin/sh
+if [ "${FTN}" = "1" ]
+then
+cp /bin/sh /tmp/sh
+else
+cp /usr/bin/sh /tmp/sh
+fi
+chmod 755 /tmp/sh

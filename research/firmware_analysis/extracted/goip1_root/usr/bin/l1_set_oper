@@ -1,0 +1,38 @@
+#!/bin/sh
+
+if [ "${LINE1_GSM_OPER}" = "AUTO" ]
+then
+	setsyscfg L1_GSM_OPERATOR=AUTO
+elif [ "${LINE1_GSM_OPER}" = 1 ]
+then
+	setsyscfg L1_GSM_OPERATOR=${LINE1_GSM_OPER_CODE1}
+elif [ "${LINE1_GSM_OPER}" = 2 ]
+then
+	setsyscfg L1_GSM_OPERATOR=${LINE1_GSM_OPER_CODE2}
+elif [ "${LINE1_GSM_OPER}" = 3 ]
+then
+	setsyscfg L1_GSM_OPERATOR=${LINE1_GSM_OPER_CODE3}
+elif [ "${LINE1_GSM_OPER}" = 4 ]
+then
+	setsyscfg L1_GSM_OPERATOR=${LINE1_GSM_OPER_CODE4}
+elif [ "${LINE1_GSM_OPER}" = 5 ]
+then
+	setsyscfg L1_GSM_OPERATOR=${LINE1_GSM_OPER_CODE5}
+elif [ "${LINE1_GSM_OPER}" = 6 ]
+then
+	setsyscfg L1_GSM_OPERATOR=${LINE1_GSM_OPER_CODE6}
+elif [ "${LINE1_GSM_OPER}" = 7 ]
+then
+	setsyscfg L1_GSM_OPERATOR=${LINE1_GSM_OPER_CODE7}
+elif [ "${LINE1_GSM_OPER}" = 8 ]
+then
+	setsyscfg L1_GSM_OPERATOR=${LINE1_GSM_OPER_CODE8}
+elif [ "${LINE1_GSM_OPER}" = 9 ]
+then
+	setsyscfg L1_GSM_OPERATOR=${LINE1_GSM_OPER_CODE9}
+elif [ "${LINE1_GSM_OPER}" = 10 ]
+then
+	setsyscfg L1_GSM_OPERATOR=${LINE1_GSM_OPER_CODE10}
+fi
+setsyscfg LINE1_GSM_OPER=
+syscfgctl save

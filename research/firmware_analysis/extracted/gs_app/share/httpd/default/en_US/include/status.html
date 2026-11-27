@@ -1,0 +1,1049 @@
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<tr>
+<td colspan="2">
+
+<div id="status_base" class="visable">
+
+
+<tr>
+<table border="0" cellpadding="0" cellspacing="0" width="99%">
+
+<tr>
+<td colspan="2" class="title2" height="25" >Hardware</td>
+</tr>
+
+<tr>
+<td colspan="2">
+
+<div id="network_info" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+
+<td width="120" height="25" class="title1">S/N</td>
+<td width="160" class="text2" id="sn">$(SN)</td>
+
+
+<td width="120" height="25" class="title1">Firmware</td>
+<td width="160" class="text2" id="version">$(@version)</td>
+</tr>
+
+<tr>
+
+<td width="120" height="25" class="title1">Model</td>
+<td width="160" class="text2" id="model">$(MODEL)</td>
+
+
+<td width="120" height="25" class="title1">Local Time</td>
+<td width="160" class="text2" id="time">$(@time)</td>
+</tr>
+
+</table>
+</div>
+
+</td>
+</tr>
+
+<tr>
+<td colspan="2" class="title2" height="25" >Network</td>
+</tr>
+
+<tr>
+<td colspan="2">
+
+<div id="network_info" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<tr>
+
+<td width="120" height="25" class="title1">LAN Port</td>
+<td width="160" class="text2" id="ech0_ip">$(@eth0_ip)</td>
+
+
+<td width="120" height="25" class="title1">LAN MAC</td>
+<td width="160" class="text2" id="eth0_hwaddr">$(ETH0_HWADDR=''?MAC0:ETH0_HWADDR)</td>
+</tr>
+
+<tr>
+
+<td width="120" height="25" class="title1">PC Port</td>
+<td width="160" class="text2" id="eth1_ip">$(ETH1_MODE='FIXED'?@eth1_ip:'IN BRIDGE MODE')</td>
+
+
+<td width="120" height="25" class="title1">PPPoE</td>
+<td width="160" class="text2" id="ppp0_ip">$(ETH0_MODE='PPPOE'?@ppp0_ip:'DISABLED')</td>
+</tr>
+
+<tr>
+
+<td width="120" height="25" class="title1">Gateway</td>
+<td width="160" class="text2" id="default_route">$(@default_route)</td>
+
+
+<td width="120" height="25" class="title1">DNS Server</td>
+<td width="160" class="text2" id="dns">$(@dns)</td>
+</tr>
+
+<%if $(PPTP_ENABLE=1)>
+<tr>
+
+<td width="120" height="25" class="title1">VPN</td>
+<td width="160" class="text2" id="pptp0_ip">$(@pptp0_ip=''?'DISCONNECTED':@pptp0_ip)</td>
+	 <td></td>
+	 <td></td>
+</tr>
+
+<%endif>
+</table>
+</div>
+
+</td>
+</tr>
+
+<tr>
+<td colspan="2" class="title2" height="25" >Web Record</td>
+</tr>
+
+<tr>
+<td colspan="2">
+
+<div id="network_info" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+<td width="120" height="25" class="title1">Last Client</td>
+<td width="160" class="text2" id="last_ip">$(LAST_LOGIN_IP)</td>
+
+<td width="120" height="25" class="title1">Last Login Time</td>
+<td width="160" class="text2" id="last_time">$(LAST_LOGIN_TIME)</td>
+</tr>
+
+<tr>
+<td width="120" height="25" class="title1">Current Client</td>
+<td width="160" class="text2" id="current_ip">$(httpd.clientAddr)</td>
+
+<td>
+</tr>
+
+</table>
+</div>
+
+</td>
+</tr>
+
+<tr>
+<td colspan="2" class="title2" height="25" >Call Status and Setting</td>
+</tr>
+
+<tr>
+<td colspan="2">
+<div id="call_man_info" class="visable">
+<table border="1" cellpadding="0" cellspacing="0" width="100%">
+	<tr>
+		<td height="25" class="title1" align="center"  colspan="4">VoIP</td> 
+		<td height="25" class="title1" align="center"  colspan="5">GSM</td>
+	</tr>
+	<tr>
+		<td height="25" class="title1" align="center" title="Line">Line</td>
+		<td height="25" class="title1" align="center" title="VoIP Registration Mode">Mode</td>
+		<td height="25" class="title1" align="center" title="VoIP Registration">Login</td>
+		<td height="25" class="title1" align="center" title="Criteria for GSM channel selection">Routing Prefix</td>
+		<td height="25" class="title1" align="center" title="Channel">CH</td>
+		<td height="25" class="title1" align="center" title="GSM Registration">Login</td>
+		<td height="25" class="title1" align="center" title="Incoming Calls: Y - Enabled; N - Disabled">Call In</td>
+		<td height="25" class="title1" align="center" title="Outgoing Calls: Y - Enabled; N - Disabled">Call Out</td>
+		<td height="25" class="title1" align="center" title="Time remaining for outgoing calls (minute)">Remain Time</td>
+	</tr>
+
+<%if $(TELPORT -ge 1)>
+<tr>
+<td height="25" class="title11" align="center" id="l1_module_status_voip">1</td>
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l1_config_mode">S</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l1_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l1_config_mode">L</td>
+<%endif>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l1_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(SIP_L1_G = 0)>
+<td height="25" class="text" align="center" title="Group Mode" id="l1_config_mode">G1</td>
+<%elif $(SIP_L1_G = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l1_config_mode">G2</td>
+<%elif $(SIP_L1_G = 2)>
+<td height="25" class="text" align="center" title="Group Mode" id="l1_config_mode">G3</td>
+<%elif $(SIP_L1_G = 3)>
+<td height="25" class="text" align="center" title="Group Mode" id="l1_config_mode">G4</td>
+<%endif>        
+                
+<%endif>        
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text" align="center" title="Trunk GW Mode" id="l1_config_mode">T</td>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l1_h323_config_mode">S</td>
+<%elif $(H323_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l1_h323_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l1_h323_config_mode">L</td>
+<%endif>
+<%elif $(H323_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l1_h323_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(H323_L1_IN_G1 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l1_h323_config_mode">G1</td>
+<%elif $(H323_L1_IN_G2 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l1_h323_config_mode">G2</td>
+<%elif $(H323_L1_IN_G3 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l1_h323_config_mode">G3</td>
+<%elif $(H323_L1_IN_G4 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l1_h323_config_mode">G4</td>
+<%else>
+<td height="25" class="text" align="center" title="Group Mode" id="l1_h323_config_mode">NOT IN</td>
+<%endif>
+<%endif>
+<%endif>
+
+<%endif>
+
+<td height="25" class="text" align="center" id="l1_status_line">$(STATUS_LINE0='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text2" align="center" id="l1_sip_prefix">&nbsp;$(SIP_LINE1_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<td height="25" class="text2" align="center" id="l1_sip_prefix">&nbsp;$(SIP_CONTACT0_GW_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+
+<%if $(SIP_L1_G = 0)>
+                <td height="25" class="text2" align="center" id="l1_sip_prefix">&nbsp;$(SIP_CONTACT2_GW_PREFIX)</td>
+<%elif $(SIP_L1_G = 1)>
+                <td height="25" class="text2" align="center" id="l1_sip_prefix">&nbsp;$(SIP_CONTACT3_GW_PREFIX)</td>
+<%elif $(SIP_L1_G = 2)>
+                <td height="25" class="text2" align="center" id="l1_sip_prefix">&nbsp;$(SIP_CONTACT4_GW_PREFIX)</td>
+<%elif $(SIP_L1_G = 3)>
+                <td height="25" class="text2" align="center" id="l1_sip_prefix">&nbsp;$(SIP_CONTACT5_GW_PREFIX)</td>
+<%endif>
+
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text2" align="center" id="l1_sip_prefix">&nbsp;$(SIP_LINE1_PREFIX)</td>
+<%endif>
+
+<%else>
+<td height="25" class="text2" align="center" id="l1_h323_prefix">&nbsp;$(H323_LINE0_ROUTE_PREFIX)</td>
+<%endif>
+
+<td height="25" class="title11" align="center" id="l1_module_status_gsm">1</td>
+<td height="25" class="text" align="center" id="l1_gsm_status">$(LINE1_GSM_STATUS='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+<%if $(LINE1_SIM_REMAIN_M = '0')>
+<%if $(EXPIRY_M = '0')>
+<td height="25" class="text" align="center" id="l1_fw_to_voip">LOCK</td>
+<td height="25" class="text" align="center" id="l1_fw_to_pstn">LOCK</td>
+<%else>
+<td height="25" class="text" align="center" id="l1_fw_to_voip">$(L1_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l1_fw_to_pstn">LOCK</td>
+<%endif>
+<%else>
+<td height="25" class="text" align="center" id="l1_fw_to_voip">$(L1_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l1_fw_to_pstn">$(L1_DISABLE_OUT='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<%endif>
+<td height="25" class="text2" align="center" id="l1_sim_remain">$(LINE1_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE1_SIM_REMAIN_M)</td>
+</tr>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<tr>
+<td height="25" class="title11" align="center" id="l2_module_status_voip">2</td>
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l2_config_mode">S</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l2_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l2_config_mode">L</td>
+<%endif>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l2_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(SIP_L2_G = 0)>
+<td height="25" class="text" align="center" title="Group Mode" id="l2_config_mode">G1</td>
+<%elif $(SIP_L2_G = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l2_config_mode">G2</td>
+<%elif $(SIP_L2_G = 2)>
+<td height="25" class="text" align="center" title="Group Mode" id="l2_config_mode">G3</td>
+<%elif $(SIP_L2_G = 3)>
+<td height="25" class="text" align="center" title="Group Mode" id="l2_config_mode">G4</td>
+<%endif>        
+                
+<%endif>        
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text" align="center" title="Trunk GW Mode" id="l2_config_mode">T</td>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l2_h323_config_mode">S</td>
+<%elif $(H323_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l2_h323_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l2_h323_config_mode">L</td>
+<%endif>
+<%elif $(H323_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l2_h323_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(H323_L2_IN_G1 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l2_h323_config_mode">G1</td>
+<%elif $(H323_L2_IN_G2 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l2_h323_config_mode">G2</td>
+<%elif $(H323_L2_IN_G3 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l2_h323_config_mode">G3</td>
+<%elif $(H323_L2_IN_G4 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l2_h323_config_mode">G4</td>
+<%else>
+<td height="25" class="text" align="center" title="Group Mode" id="l2_h323_config_mode">NOT IN</td>
+<%endif>
+<%endif>
+<%endif>
+
+<%endif>
+
+<td height="25" class="text" align="center" id="l2_status_line">$(STATUS_LINE1='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text2" align="center" id="l2_sip_prefix">&nbsp;$(SIP_LINE2_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<td height="25" class="text2" align="center" id="l2_sip_prefix">&nbsp;$(SIP_CONTACT1_GW_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+
+<%if $(SIP_L2_G = 0)>
+                <td height="25" class="text2" align="center" id="l2_sip_prefix">&nbsp;$(SIP_CONTACT2_GW_PREFIX)</td>
+<%elif $(SIP_L2_G = 1)>
+                <td height="25" class="text2" align="center" id="l2_sip_prefix">&nbsp;$(SIP_CONTACT3_GW_PREFIX)</td>
+<%elif $(SIP_L2_G = 2)>
+                <td height="25" class="text2" align="center" id="l2_sip_prefix">&nbsp;$(SIP_CONTACT4_GW_PREFIX)</td>
+<%elif $(SIP_L2_G = 3)>
+                <td height="25" class="text2" align="center" id="l2_sip_prefix">&nbsp;$(SIP_CONTACT5_GW_PREFIX)</td>
+<%endif>
+
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text2" align="center" id="l2_sip_prefix">&nbsp;$(SIP_LINE2_PREFIX)</td>
+<%endif>
+
+<%else>
+<td height="25" class="text2" align="center" id="l2_h323_prefix">&nbsp;$(H323_LINE1_ROUTE_PREFIX)</td>
+<%endif>
+
+<td height="25" class="title11" align="center" id="l2_module_status_gsm">2</td>
+<td height="25" class="text" align="center" id="l2_gsm_status">$(LINE2_GSM_STATUS='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+<%if $(LINE2_SIM_REMAIN_M = '0')>
+<%if $(EXPIRY_M = '0')>
+<td height="25" class="text" align="center" id="l2_fw_to_voip">LOCK</td>
+<td height="25" class="text" align="center" id="l2_fw_to_pstn">LOCK</td>
+<%else>
+<td height="25" class="text" align="center" id="l2_fw_to_voip">$(L2_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l2_fw_to_pstn">LOCK</td>
+<%endif>
+<%else>
+<td height="25" class="text" align="center" id="l2_fw_to_voip">$(L2_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l2_fw_to_pstn">$(L2_DISABLE_OUT='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<%endif>
+<td height="25" class="text2" align="center" id="l2_sim_remain">$(LINE2_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE2_SIM_REMAIN_M)</td>
+</tr>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<tr>
+<td height="25" class="title11" align="center" id="l3_module_status_voip">3</td>
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l3_config_mode">S</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l3_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l3_config_mode">L</td>
+<%endif>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l3_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(SIP_L3_G = 0)>
+<td height="25" class="text" align="center" title="Group Mode" id="l3_config_mode">G1</td>
+<%elif $(SIP_L3_G = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l3_config_mode">G2</td>
+<%elif $(SIP_L3_G = 2)>
+<td height="25" class="text" align="center" title="Group Mode" id="l3_config_mode">G3</td>
+<%elif $(SIP_L3_G = 3)>
+<td height="25" class="text" align="center" title="Group Mode" id="l3_config_mode">G4</td>
+<%endif>        
+                
+<%endif>        
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text" align="center" title="Trunk GW Mode" id="l3_config_mode">T</td>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l3_h323_config_mode">S</td>
+<%elif $(H323_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l3_h323_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l3_h323_config_mode">L</td>
+<%endif>
+<%elif $(H323_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l3_h323_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(H323_L3_IN_G1 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l3_h323_config_mode">G1</td>
+<%elif $(H323_L3_IN_G2 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l3_h323_config_mode">G2</td>
+<%elif $(H323_L3_IN_G3 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l3_h323_config_mode">G3</td>
+<%elif $(H323_L3_IN_G4 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l3_h323_config_mode">G4</td>
+<%else>
+<td height="25" class="text" align="center" title="Group Mode" id="l3_h323_config_mode">NOT IN</td>
+<%endif>
+<%endif>
+<%endif>
+
+<%endif>
+
+<td height="25" class="text" align="center" id="l3_status_line">$(STATUS_LINE2='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text2" align="center" id="l3_sip_prefix">&nbsp;$(SIP_LINE3_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<td height="25" class="text2" align="center" id="l3_sip_prefix">&nbsp;$(SIP_CONTACT2_GW_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+
+<%if $(SIP_L3_G = 0)>
+                <td height="25" class="text2" align="center" id="l3_sip_prefix">&nbsp;$(SIP_CONTACT2_GW_PREFIX)</td>
+<%elif $(SIP_L3_G = 1)>
+                <td height="25" class="text2" align="center" id="l3_sip_prefix">&nbsp;$(SIP_CONTACT3_GW_PREFIX)</td>
+<%elif $(SIP_L3_G = 2)>
+                <td height="25" class="text2" align="center" id="l3_sip_prefix">&nbsp;$(SIP_CONTACT4_GW_PREFIX)</td>
+<%elif $(SIP_L3_G = 3)>
+                <td height="25" class="text2" align="center" id="l3_sip_prefix">&nbsp;$(SIP_CONTACT5_GW_PREFIX)</td>
+<%endif>
+
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text2" align="center" id="l3_sip_prefix">&nbsp;$(SIP_LINE3_PREFIX)</td>
+<%endif>
+
+<%else>
+<td height="25" class="text2" align="center" id="l3_h323_prefix">&nbsp;$(H323_LINE2_ROUTE_PREFIX)</td>
+<%endif>
+
+<td height="25" class="title11" align="center" id="l3_module_status_gsm">3</td>
+<td height="25" class="text" align="center" id="l3_gsm_status">$(LINE3_GSM_STATUS='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+<%if $(LINE3_SIM_REMAIN_M = '0')>
+<%if $(EXPIRY_M = '0')>
+<td height="25" class="text" align="center" id="l3_fw_to_voip">LOCK</td>
+<td height="25" class="text" align="center" id="l3_fw_to_pstn">LOCK</td>
+<%else>
+<td height="25" class="text" align="center" id="l3_fw_to_voip">$(L3_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l3_fw_to_pstn">LOCK</td>
+<%endif>
+<%else>
+<td height="25" class="text" align="center" id="l3_fw_to_voip">$(L3_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l3_fw_to_pstn">$(L3_DISABLE_OUT='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<%endif>
+<td height="25" class="text2" align="center" id="l3_sim_remain">$(LINE3_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE3_SIM_REMAIN_M)</td>
+</tr>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<tr>
+<td height="25" class="title11" align="center" id="l4_module_status_voip">4</td>
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l4_config_mode">S</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l4_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l4_config_mode">L</td>
+<%endif>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l4_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(SIP_L4_G = 0)>
+<td height="25" class="text" align="center" title="Group Mode" id="l4_config_mode">G1</td>
+<%elif $(SIP_L4_G = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l4_config_mode">G2</td>
+<%elif $(SIP_L4_G = 2)>
+<td height="25" class="text" align="center" title="Group Mode" id="l4_config_mode">G3</td>
+<%elif $(SIP_L4_G = 3)>
+<td height="25" class="text" align="center" title="Group Mode" id="l4_config_mode">G4</td>
+<%endif>        
+                
+<%endif>        
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text" align="center" title="Trunk GW Mode" id="l4_config_mode">T</td>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l4_h323_config_mode">S</td>
+<%elif $(H323_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l4_h323_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l4_h323_config_mode">L</td>
+<%endif>
+<%elif $(H323_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l4_h323_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(H323_L4_IN_G1 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l4_h323_config_mode">G1</td>
+<%elif $(H323_L4_IN_G2 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l4_h323_config_mode">G2</td>
+<%elif $(H323_L4_IN_G3 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l4_h323_config_mode">G3</td>
+<%elif $(H323_L4_IN_G4 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l4_h323_config_mode">G4</td>
+<%else>
+<td height="25" class="text" align="center" title="Group Mode" id="l4_h323_config_mode">NOT IN</td>
+<%endif>
+<%endif>
+<%endif>
+
+<%endif>
+
+<td height="25" class="text" align="center" id="l4_status_line">$(STATUS_LINE3='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text2" align="center" id="l4_sip_prefix">&nbsp;$(SIP_LINE4_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<td height="25" class="text2" align="center" id="l4_sip_prefix">&nbsp;$(SIP_CONTACT3_GW_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+
+<%if $(SIP_L4_G = 0)>
+                <td height="25" class="text2" align="center" id="l4_sip_prefix">&nbsp;$(SIP_CONTACT2_GW_PREFIX)</td>
+<%elif $(SIP_L4_G = 1)>
+                <td height="25" class="text2" align="center" id="l4_sip_prefix">&nbsp;$(SIP_CONTACT3_GW_PREFIX)</td>
+<%elif $(SIP_L4_G = 2)>
+                <td height="25" class="text2" align="center" id="l4_sip_prefix">&nbsp;$(SIP_CONTACT4_GW_PREFIX)</td>
+<%elif $(SIP_L4_G = 3)>
+                <td height="25" class="text2" align="center" id="l4_sip_prefix">&nbsp;$(SIP_CONTACT5_GW_PREFIX)</td>
+<%endif>
+
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text2" align="center" id="l4_sip_prefix">&nbsp;$(SIP_LINE4_PREFIX)</td>
+<%endif>
+
+<%else>
+<td height="25" class="text2" align="center" id="l4_h323_prefix">&nbsp;$(H323_LINE3_ROUTE_PREFIX)</td>
+<%endif>
+
+<td height="25" class="title11" align="center" id="l4_module_status_gsm">4</td>
+<td height="25" class="text" align="center" id="l4_gsm_status">$(LINE4_GSM_STATUS='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+<%if $(LINE4_SIM_REMAIN_M = '0')>
+<%if $(EXPIRY_M = '0')>
+<td height="25" class="text" align="center" id="l4_fw_to_voip">LOCK</td>
+<td height="25" class="text" align="center" id="l4_fw_to_pstn">LOCK</td>
+<%else>
+<td height="25" class="text" align="center" id="l4_fw_to_voip">$(L4_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l4_fw_to_pstn">LOCK</td>
+<%endif>
+<%else>
+<td height="25" class="text" align="center" id="l4_fw_to_voip">$(L4_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l4_fw_to_pstn">$(L4_DISABLE_OUT='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<%endif>
+<td height="25" class="text2" align="center" id="l4_sim_remain">$(LINE4_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE4_SIM_REMAIN_M)</td>
+</tr>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<tr>
+<td height="25" class="title11" align="center" id="l5_module_status_voip">5</td>
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l5_config_mode">S</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l5_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l5_config_mode">L</td>
+<%endif>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l5_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(SIP_L5_G = 0)>
+<td height="25" class="text" align="center" title="Group Mode" id="l5_config_mode">G1</td>
+<%elif $(SIP_L5_G = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l5_config_mode">G2</td>
+<%elif $(SIP_L5_G = 2)>
+<td height="25" class="text" align="center" title="Group Mode" id="l5_config_mode">G3</td>
+<%elif $(SIP_L5_G = 3)>
+<td height="25" class="text" align="center" title="Group Mode" id="l5_config_mode">G4</td>
+<%endif>        
+                
+<%endif>        
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text" align="center" title="Trunk GW Mode" id="l5_config_mode">T</td>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l5_h323_config_mode">S</td>
+<%elif $(H323_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l5_h323_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l5_h323_config_mode">L</td>
+<%endif>
+<%elif $(H323_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l5_h323_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(H323_L5_IN_G1 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l5_h323_config_mode">G1</td>
+<%elif $(H323_L5_IN_G2 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l5_h323_config_mode">G2</td>
+<%elif $(H323_L5_IN_G3 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l5_h323_config_mode">G3</td>
+<%elif $(H323_L5_IN_G4 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l5_h323_config_mode">G4</td>
+<%else>
+<td height="25" class="text" align="center" title="Group Mode" id="l5_h323_config_mode">NOT IN</td>
+<%endif>
+<%endif>
+<%endif>
+
+<%endif>
+
+<td height="25" class="text" align="center" id="l5_status_line">$(STATUS_LINE4='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text2" align="center" id="l5_sip_prefix">&nbsp;$(SIP_LINE5_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<td height="25" class="text2" align="center" id="l5_sip_prefix">&nbsp;$(SIP_CONTACT4_GW_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+
+<%if $(SIP_L5_G = 0)>
+                <td height="25" class="text2" align="center" id="l5_sip_prefix">&nbsp;$(SIP_CONTACT2_GW_PREFIX)</td>
+<%elif $(SIP_L5_G = 1)>
+                <td height="25" class="text2" align="center" id="l5_sip_prefix">&nbsp;$(SIP_CONTACT3_GW_PREFIX)</td>
+<%elif $(SIP_L5_G = 2)>
+                <td height="25" class="text2" align="center" id="l5_sip_prefix">&nbsp;$(SIP_CONTACT4_GW_PREFIX)</td>
+<%elif $(SIP_L5_G = 3)>
+                <td height="25" class="text2" align="center" id="l5_sip_prefix">&nbsp;$(SIP_CONTACT5_GW_PREFIX)</td>
+<%endif>
+
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text2" align="center" id="l5_sip_prefix">&nbsp;$(SIP_LINE5_PREFIX)</td>
+<%endif>
+
+<%else>
+<td height="25" class="text2" align="center" id="l5_h323_prefix">&nbsp;$(H323_LINE4_ROUTE_PREFIX)</td>
+<%endif>
+
+<td height="25" class="title11" align="center" id="l5_module_status_gsm">5</td>
+<td height="25" class="text" align="center" id="l5_gsm_status">$(LINE5_GSM_STATUS='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+<%if $(LINE5_SIM_REMAIN_M = '0')>
+<%if $(EXPIRY_M = '0')>
+<td height="25" class="text" align="center" id="l5_fw_to_voip">LOCK</td>
+<td height="25" class="text" align="center" id="l5_fw_to_pstn">LOCK</td>
+<%else>
+<td height="25" class="text" align="center" id="l5_fw_to_voip">$(L5_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l5_fw_to_pstn">LOCK</td>
+<%endif>
+<%else>
+<td height="25" class="text" align="center" id="l5_fw_to_voip">$(L5_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l5_fw_to_pstn">$(L5_DISABLE_OUT='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<%endif>
+<td height="25" class="text2" align="center" id="l5_sim_remain">$(LINE5_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE5_SIM_REMAIN_M)</td>
+</tr>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<tr>
+<td height="25" class="title11" align="center" id="l6_module_status_voip">6</td>
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l6_config_mode">S</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l6_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l6_config_mode">L</td>
+<%endif>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l6_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(SIP_L6_G = 0)>
+<td height="25" class="text" align="center" title="Group Mode" id="l6_config_mode">G1</td>
+<%elif $(SIP_L6_G = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l6_config_mode">G2</td>
+<%elif $(SIP_L6_G = 2)>
+<td height="25" class="text" align="center" title="Group Mode" id="l6_config_mode">G3</td>
+<%elif $(SIP_L6_G = 3)>
+<td height="25" class="text" align="center" title="Group Mode" id="l6_config_mode">G4</td>
+<%endif>        
+                
+<%endif>        
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text" align="center" title="Trunk GW Mode" id="l6_config_mode">T</td>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l6_h323_config_mode">S</td>
+<%elif $(H323_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l6_h323_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l6_h323_config_mode">L</td>
+<%endif>
+<%elif $(H323_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l6_h323_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(H323_L6_IN_G1 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l6_h323_config_mode">G1</td>
+<%elif $(H323_L6_IN_G2 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l6_h323_config_mode">G2</td>
+<%elif $(H323_L6_IN_G3 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l6_h323_config_mode">G3</td>
+<%elif $(H323_L6_IN_G4 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l6_h323_config_mode">G4</td>
+<%else>
+<td height="25" class="text" align="center" title="Group Mode" id="l6_h323_config_mode">NOT IN</td>
+<%endif>
+<%endif>
+<%endif>
+
+<%endif>
+
+<td height="25" class="text" align="center" id="l6_status_line">$(STATUS_LINE5='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text2" align="center" id="l6_sip_prefix">&nbsp;$(SIP_LINE6_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<td height="25" class="text2" align="center" id="l6_sip_prefix">&nbsp;$(SIP_CONTACT5_GW_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+
+<%if $(SIP_L6_G = 0)>
+                <td height="25" class="text2" align="center" id="l6_sip_prefix">&nbsp;$(SIP_CONTACT2_GW_PREFIX)</td>
+<%elif $(SIP_L6_G = 1)>
+                <td height="25" class="text2" align="center" id="l6_sip_prefix">&nbsp;$(SIP_CONTACT3_GW_PREFIX)</td>
+<%elif $(SIP_L6_G = 2)>
+                <td height="25" class="text2" align="center" id="l6_sip_prefix">&nbsp;$(SIP_CONTACT4_GW_PREFIX)</td>
+<%elif $(SIP_L6_G = 3)>
+                <td height="25" class="text2" align="center" id="l6_sip_prefix">&nbsp;$(SIP_CONTACT5_GW_PREFIX)</td>
+<%endif>
+
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text2" align="center" id="l6_sip_prefix">&nbsp;$(SIP_LINE6_PREFIX)</td>
+<%endif>
+
+<%else>
+<td height="25" class="text2" align="center" id="l6_h323_prefix">&nbsp;$(H323_LINE5_ROUTE_PREFIX)</td>
+<%endif>
+
+<td height="25" class="title11" align="center" id="l6_module_status_gsm">6</td>
+<td height="25" class="text" align="center" id="l6_gsm_status">$(LINE6_GSM_STATUS='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+<%if $(LINE6_SIM_REMAIN_M = '0')>
+<%if $(EXPIRY_M = '0')>
+<td height="25" class="text" align="center" id="l6_fw_to_voip">LOCK</td>
+<td height="25" class="text" align="center" id="l6_fw_to_pstn">LOCK</td>
+<%else>
+<td height="25" class="text" align="center" id="l6_fw_to_voip">$(L6_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l6_fw_to_pstn">LOCK</td>
+<%endif>
+<%else>
+<td height="25" class="text" align="center" id="l6_fw_to_voip">$(L6_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l6_fw_to_pstn">$(L6_DISABLE_OUT='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<%endif>
+<td height="25" class="text2" align="center" id="l6_sim_remain">$(LINE6_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE6_SIM_REMAIN_M)</td>
+</tr>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<tr>
+<td height="25" class="title11" align="center" id="l7_module_status_voip">7</td>
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l7_config_mode">S</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l7_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l7_config_mode">L</td>
+<%endif>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l7_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(SIP_L7_G = 0)>
+<td height="25" class="text" align="center" title="Group Mode" id="l7_config_mode">G1</td>
+<%elif $(SIP_L7_G = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l7_config_mode">G2</td>
+<%elif $(SIP_L7_G = 2)>
+<td height="25" class="text" align="center" title="Group Mode" id="l7_config_mode">G3</td>
+<%elif $(SIP_L7_G = 3)>
+<td height="25" class="text" align="center" title="Group Mode" id="l7_config_mode">G4</td>
+<%endif>        
+                
+<%endif>        
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text" align="center" title="Trunk GW Mode" id="l7_config_mode">T</td>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l7_h323_config_mode">S</td>
+<%elif $(H323_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l7_h323_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l7_h323_config_mode">L</td>
+<%endif>
+<%elif $(H323_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l7_h323_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(H323_L7_IN_G1 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l7_h323_config_mode">G1</td>
+<%elif $(H323_L7_IN_G2 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l7_h323_config_mode">G2</td>
+<%elif $(H323_L7_IN_G3 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l7_h323_config_mode">G3</td>
+<%elif $(H323_L7_IN_G4 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l7_h323_config_mode">G4</td>
+<%else>
+<td height="25" class="text" align="center" title="Group Mode" id="l7_h323_config_mode">NOT IN</td>
+<%endif>
+<%endif>
+<%endif>
+
+<%endif>
+
+<td height="25" class="text" align="center" id="l7_status_line">$(STATUS_LINE6='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text2" align="center" id="l7_sip_prefix">&nbsp;$(SIP_LINE7_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<td height="25" class="text2" align="center" id="l7_sip_prefix">&nbsp;$(SIP_CONTACT6_GW_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+
+<%if $(SIP_L7_G = 0)>
+                <td height="25" class="text2" align="center" id="l7_sip_prefix">&nbsp;$(SIP_CONTACT2_GW_PREFIX)</td>
+<%elif $(SIP_L7_G = 1)>
+                <td height="25" class="text2" align="center" id="l7_sip_prefix">&nbsp;$(SIP_CONTACT3_GW_PREFIX)</td>
+<%elif $(SIP_L7_G = 2)>
+                <td height="25" class="text2" align="center" id="l7_sip_prefix">&nbsp;$(SIP_CONTACT4_GW_PREFIX)</td>
+<%elif $(SIP_L7_G = 3)>
+                <td height="25" class="text2" align="center" id="l7_sip_prefix">&nbsp;$(SIP_CONTACT5_GW_PREFIX)</td>
+<%endif>
+
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text2" align="center" id="l7_sip_prefix">&nbsp;$(SIP_LINE7_PREFIX)</td>
+<%endif>
+
+<%else>
+<td height="25" class="text2" align="center" id="l7_h323_prefix">&nbsp;$(H323_LINE6_ROUTE_PREFIX)</td>
+<%endif>
+
+<td height="25" class="title11" align="center" id="l7_module_status_gsm">7</td>
+<td height="25" class="text" align="center" id="l7_gsm_status">$(LINE7_GSM_STATUS='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+<%if $(LINE7_SIM_REMAIN_M = '0')>
+<%if $(EXPIRY_M = '0')>
+<td height="25" class="text" align="center" id="l7_fw_to_voip">LOCK</td>
+<td height="25" class="text" align="center" id="l7_fw_to_pstn">LOCK</td>
+<%else>
+<td height="25" class="text" align="center" id="l7_fw_to_voip">$(L7_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l7_fw_to_pstn">LOCK</td>
+<%endif>
+<%else>
+<td height="25" class="text" align="center" id="l7_fw_to_voip">$(L7_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l7_fw_to_pstn">$(L7_DISABLE_OUT='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<%endif>
+<td height="25" class="text2" align="center" id="l7_sim_remain">$(LINE7_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE7_SIM_REMAIN_M)</td>
+</tr>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<tr>
+<td height="25" class="title11" align="center" id="l8_module_status_voip">8</td>
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l8_config_mode">S</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l8_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l8_config_mode">L</td>
+<%endif>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l8_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(SIP_L8_G = 0)>
+<td height="25" class="text" align="center" title="Group Mode" id="l8_config_mode">G1</td>
+<%elif $(SIP_L8_G = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l8_config_mode">G2</td>
+<%elif $(SIP_L8_G = 2)>
+<td height="25" class="text" align="center" title="Group Mode" id="l8_config_mode">G3</td>
+<%elif $(SIP_L8_G = 3)>
+<td height="25" class="text" align="center" title="Group Mode" id="l8_config_mode">G4</td>
+<%endif>        
+                
+<%endif>        
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text" align="center" title="Trunk GW Mode" id="l8_config_mode">T</td>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text" align="center" title="Single Mode" id="l8_h323_config_mode">S</td>
+<%elif $(H323_CONFIG_MODE = 'LINE_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l8_h323_config_mode">&nbsp;</td>
+<%else>
+<td height="25" class="text" align="center" title="Line Mode" id="l8_h323_config_mode">L</td>
+<%endif>
+<%elif $(H323_CONFIG_MODE = 'GROUP_MODE')>
+<%if $(TELPORT = '0')>
+<td height="25" class="text" align="center" id="l8_h323_config_mode">&nbsp;</td>
+<%else>
+
+<%if $(H323_L8_IN_G1 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l8_h323_config_mode">G1</td>
+<%elif $(H323_L8_IN_G2 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l8_h323_config_mode">G2</td>
+<%elif $(H323_L8_IN_G3 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l8_h323_config_mode">G3</td>
+<%elif $(H323_L8_IN_G4 = 1)>
+<td height="25" class="text" align="center" title="Group Mode" id="l8_h323_config_mode">G4</td>
+<%else>
+<td height="25" class="text" align="center" title="Group Mode" id="l8_h323_config_mode">NOT IN</td>
+<%endif>
+<%endif>
+<%endif>
+
+<%endif>
+
+<td height="25" class="text" align="center" id="l8_status_line">$(STATUS_LINE7='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE = 'SINGLE_MODE')>
+<td height="25" class="text2" align="center" id="l8_sip_prefix">&nbsp;$(SIP_LINE8_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'LINE_MODE')>
+<td height="25" class="text2" align="center" id="l8_sip_prefix">&nbsp;$(SIP_CONTACT7_GW_PREFIX)</td>
+<%elif $(SIP_CONFIG_MODE = 'GROUP_MODE')>
+
+<%if $(SIP_L8_G = 0)>
+                <td height="25" class="text2" align="center" id="l8_sip_prefix">&nbsp;$(SIP_CONTACT2_GW_PREFIX)</td>
+<%elif $(SIP_L8_G = 1)>
+                <td height="25" class="text2" align="center" id="l8_sip_prefix">&nbsp;$(SIP_CONTACT3_GW_PREFIX)</td>
+<%elif $(SIP_L8_G = 2)>
+                <td height="25" class="text2" align="center" id="l8_sip_prefix">&nbsp;$(SIP_CONTACT4_GW_PREFIX)</td>
+<%elif $(SIP_L8_G = 3)>
+                <td height="25" class="text2" align="center" id="l8_sip_prefix">&nbsp;$(SIP_CONTACT5_GW_PREFIX)</td>
+<%endif>
+
+<%elif $(SIP_CONFIG_MODE = 'TRUNK_GW_MODE')>
+<td height="25" class="text2" align="center" id="l8_sip_prefix">&nbsp;$(SIP_LINE8_PREFIX)</td>
+<%endif>
+
+<%else>
+<td height="25" class="text2" align="center" id="l8_h323_prefix">&nbsp;$(H323_LINE7_ROUTE_PREFIX)</td>
+<%endif>
+
+<td height="25" class="title11" align="center" id="l8_module_status_gsm">8</td>
+<td height="25" class="text" align="center" id="l8_gsm_status">$(LINE8_GSM_STATUS='LOGIN'?'Y':'<font color="#FF0000">N</font>')</td>
+<%if $(LINE8_SIM_REMAIN_M = '0')>
+<%if $(EXPIRY_M = '0')>
+<td height="25" class="text" align="center" id="l8_fw_to_voip">LOCK</td>
+<td height="25" class="text" align="center" id="l8_fw_to_pstn">LOCK</td>
+<%else>
+<td height="25" class="text" align="center" id="l8_fw_to_voip">$(L8_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l8_fw_to_pstn">LOCK</td>
+<%endif>
+<%else>
+<td height="25" class="text" align="center" id="l8_fw_to_voip">$(L8_DISABLE_IN='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<td height="25" class="text" align="center" id="l8_fw_to_pstn">$(L8_DISABLE_OUT='0'?'Y':'<font color="#FF0000">N</font>')</td>
+<%endif>
+<td height="25" class="text2" align="center" id="l8_sim_remain">$(LINE8_SIM_REMAIN_M='0'?'<font color="#FF0000">0</font>':LINE8_SIM_REMAIN_M)</td>
+</tr>
+<%endif>
+
+</table>
+</div>
+</td>
+</tr>
+</table>  
+</tr>
+</div>
+</td>
+</tr>
+</table>
+
+<script lang="javascript">
+
+function set_status_base(myajax)
+{
+gen_status(myajax, "sn", 0, 0);
+gen_status(myajax, "version", 0, 0);
+gen_status(myajax, "model", 0, 0);
+gen_status(myajax, "time", 0, 0);
+gen_status(myajax, "ech0_ip", 0, 0);
+gen_status(myajax, "eth0_hwaddr", 0, 0);
+gen_status(myajax, "eth1_ip", 0, 0);
+gen_status(myajax, "ppp0_ip", 0, 0);
+gen_status(myajax, "default_route", 0, 0);
+gen_status(myajax, "dns", 0, 0);
+gen_status(myajax, "pptp0_ip", 0, 0);
+
+var i;
+for(i=1;i<=$(TELPORT);i++){
+	gen_status(myajax, "_config_mode", i, 1);
+	gen_status(myajax, "_h323_config_mode", i, 1);
+	gen_status(myajax, "_status_line", i, 0);
+	gen_status(myajax, "_sip_prefix", i, 1);
+	gen_status(myajax, "_h323_prefix", i, 1);
+	gen_status(myajax, "_gsm_status", i, 0);
+	gen_status(myajax, "_fw_to_voip", i, 0);
+	gen_status(myajax, "_fw_to_pstn", i, 0);
+	gen_status(myajax, "_sim_remain", i, 0);
+}
+}
+
+</script>
+
+

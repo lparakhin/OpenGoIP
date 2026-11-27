@@ -1,0 +1,8 @@
+#!/bin/sh
+killall auto_save
+svcctl stop ata
+syscfgctl save
+/httpd_bin/backup_syscfg
+sync
+sync
+svcctl start reboot

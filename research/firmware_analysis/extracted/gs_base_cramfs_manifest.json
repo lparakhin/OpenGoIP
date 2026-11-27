@@ -1,0 +1,865 @@
+{
+  "source": "part_1_type_03.bin",
+  "sha256": "bb643f0c792bcd79624927b9829c2fce1706ea768af6b720c40d296b2745116b",
+  "declared_bytes": 729088,
+  "flags": 3,
+  "regular_files": [
+    {
+      "path": "bin/busybox",
+      "bytes": 286504,
+      "sha256": "9c0fb87af783e79206c9cd4d021441b878bb472beff91cc5a3e9f81b9d0d0ce7"
+    },
+    {
+      "path": "bin/fget",
+      "bytes": 128678,
+      "sha256": "28bfcafd1130b0ccad46ba815a3eab1ee4db8ce282e646dc2b1196a3483e57e5"
+    },
+    {
+      "path": "bin/init",
+      "bytes": 2773,
+      "sha256": "ba8de6afd7271f6389ed8f64839d0ae3bb9f8d938113fd02935c4f19e82c8213"
+    },
+    {
+      "path": "bin/mcmd",
+      "bytes": 36576,
+      "sha256": "0b7b0b68126b022d9a430f074e368bea3b841b91cbce41e3c9a8c851b3fd9d3b"
+    },
+    {
+      "path": "bin/md5",
+      "bytes": 5233,
+      "sha256": "605edac18dadd59f69bd3170eaadbd5b99a1bf980540cd24d85d6d7ad84a8cc4"
+    },
+    {
+      "path": "bin/pppmon",
+      "bytes": 4481,
+      "sha256": "ff496fc351a2abd155ba33e158e827d9b03cd795206db0b78e28ba47beeb980b"
+    },
+    {
+      "path": "bin/sh",
+      "bytes": 93934,
+      "sha256": "8a38dcf7018cf08601a984977a58e9ac2db682bc7a1faeb23977d0038f438aa8"
+    },
+    {
+      "path": "bin/start_ntp",
+      "bytes": 146,
+      "sha256": "f12f6f6ab9aa6ff8030d0c349dd9d563b5f524f856a148f36825dbb3bf1f89be"
+    },
+    {
+      "path": "bin/start_pppd",
+      "bytes": 248,
+      "sha256": "73759f20905259a900d37249a8e1153cbf8815f5e13a9556cc215faba753005c"
+    },
+    {
+      "path": "bin/start_udhcpc",
+      "bytes": 184,
+      "sha256": "3f0e0791d6b12853b9af98fed398d4b5f6a8fc89ff8ee2a1b5d866807a85d072"
+    },
+    {
+      "path": "bin/start_udhcpd",
+      "bytes": 925,
+      "sha256": "9d72bc2afc49acac404306ae2ad3b0abc5362fe69527af54fd8988fe723ddd76"
+    },
+    {
+      "path": "bin/sysinfo",
+      "bytes": 2345,
+      "sha256": "165b8c0139f09d967f1d9361809e2997679e17a0a9c49b97a35bf51871fefbb9"
+    },
+    {
+      "path": "bin/update",
+      "bytes": 69,
+      "sha256": "555457076e8c10ed6fcc293ed4612212c533f0e18441b06347d41ff9475d3f75"
+    },
+    {
+      "path": "etc/PATCH",
+      "bytes": 11,
+      "sha256": "415b91263de53634426b180e84da2c4223158fad5ba8801cbba72fd0ada4332d"
+    },
+    {
+      "path": "etc/VERSION",
+      "bytes": 21,
+      "sha256": "da570165b289cbe51f75744fce381cec2880351eafdab67c8d232490ec63b0bc"
+    },
+    {
+      "path": "etc/dhcp.options",
+      "bytes": 93,
+      "sha256": "3c4f6ddd4bc85cdb97ca7b7b4a8b222bae03c68a55bc88fbfb95bcbca327593c"
+    },
+    {
+      "path": "etc/inittab",
+      "bytes": 84,
+      "sha256": "6d20d68f71622eaf82ff1409135e60824a40af5a6a3748eaa3b35c71f53066cd"
+    },
+    {
+      "path": "etc/issue.net",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "etc/motd",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "etc/passwd",
+      "bytes": 21,
+      "sha256": "9ee5d541d8120f6a988f63f4ef34d9d7e0764d34913eec67dd0d173a5c020747"
+    },
+    {
+      "path": "etc/ppp/ip-down",
+      "bytes": 172,
+      "sha256": "1c77b673b99161410a1ccea391140c4b5735cc78e5b53a1969038f8c601ca6ff"
+    },
+    {
+      "path": "etc/ppp/ip-up",
+      "bytes": 576,
+      "sha256": "a277da3caf397e9de0b4ea03ed7ad90dd6c108ea7b8ebda6722f3600817166b3"
+    },
+    {
+      "path": "etc/ppp/options",
+      "bytes": 41,
+      "sha256": "1416b8da562db299f3e2da61b291cc4029adfd8e7df488a13a1a9f9d5cd87e4b"
+    },
+    {
+      "path": "etc/ppp/ppp_event",
+      "bytes": 129,
+      "sha256": "be82c41031eef59bc45b8fd700dc0cb248401e19c26952e8076dd80e1a160f65"
+    },
+    {
+      "path": "etc/rc.d/init.d/lanport.reload",
+      "bytes": 94,
+      "sha256": "56807039b05b04f5dc73e82dc6ef8bf485274ed0668fd6f2b2d17c51bd1b496f"
+    },
+    {
+      "path": "etc/rc.d/init.d/lanport.start",
+      "bytes": 2255,
+      "sha256": "0d8d850a94fd97d25d6b36e750456eef00a84acf1575c8f9ad8db164f62f13f7"
+    },
+    {
+      "path": "etc/rc.d/init.d/lanport.stop",
+      "bytes": 306,
+      "sha256": "459f9cd19d5a8befd9758af655f6fababe63b8ba0333fa8de70ac63601ee2ab9"
+    },
+    {
+      "path": "etc/rc.d/init.d/nat.start",
+      "bytes": 618,
+      "sha256": "cf785b92e1af43cefcfebb7ef4092a5cdcf65dcbc899013dc0c3e4d3ef092d2b"
+    },
+    {
+      "path": "etc/rc.d/init.d/network.start",
+      "bytes": 1402,
+      "sha256": "a17204b5fb15c85169f7f102e159b969ba2a876b7780f3e3f357840ccbbf8044"
+    },
+    {
+      "path": "etc/rc.d/init.d/pcport.reload",
+      "bytes": 91,
+      "sha256": "8a7bb808a8080f2bfeb1eea7147baa89eb03080c556493b77dc4a4c883b2c667"
+    },
+    {
+      "path": "etc/rc.d/init.d/pcport.start",
+      "bytes": 732,
+      "sha256": "16867980eb8845bd2e7bfcf15a47b2d06718d3fad72ab5b3b522b5b5e5416b25"
+    },
+    {
+      "path": "etc/rc.d/init.d/pcport.stop",
+      "bytes": 32,
+      "sha256": "b8b719c7c7e24e3846ab4b1a973359037b3b0c03029b5522cbb99dc5f29b3abd"
+    },
+    {
+      "path": "etc/rc.d/init.d/reboot",
+      "bytes": 77,
+      "sha256": "828a79a1864c56e0dbf1951a79125501ac3841778f815e555c33238153f4ce19"
+    },
+    {
+      "path": "etc/rc.d/rc",
+      "bytes": 850,
+      "sha256": "84faaa98d493348c0d3a5171b80999e0625d90b57e2193b440ae1a145bcb0048"
+    },
+    {
+      "path": "etc/rc.d/rcS",
+      "bytes": 422,
+      "sha256": "921a8f62ded2b49760c2f06d5b89056e44973d577465feeca816f210b382db24"
+    },
+    {
+      "path": "etc/services",
+      "bytes": 8205,
+      "sha256": "6ae28a7390a44890f3709f772dd5a2d8246880b40a734f1317cb117eea6de748"
+    },
+    {
+      "path": "etc/svc.conf",
+      "bytes": 850,
+      "sha256": "4dde529d8d5ae2023e3df2447b95298bf7eb631426b465cad7180d03a1ca6bd3"
+    },
+    {
+      "path": "etc/syscfg/dhcpd.def",
+      "bytes": 192,
+      "sha256": "0b3571ddfcac7a7bd88f80663924740eb28a6a78d61c825d652281dd9954fa9a"
+    },
+    {
+      "path": "etc/syscfg/network.def",
+      "bytes": 731,
+      "sha256": "4101d6df3fbb37c1421f91b8231f19d7ac404ec0ce3f894276b2515b86070961"
+    },
+    {
+      "path": "etc/syscfg.def",
+      "bytes": 369,
+      "sha256": "629e310e32866bf0fbf6f9280c230bf89e2a7976807b18cf8f7f80d70f382a39"
+    },
+    {
+      "path": "etc/syscfg.default",
+      "bytes": 256,
+      "sha256": "8fc297a856b073fd9bc87f5bb99fa10465bb84f66d2e67b53b3799d776867c6f"
+    },
+    {
+      "path": "etc/udhcpc/default.bound",
+      "bytes": 5742,
+      "sha256": "f60ddf29cf71b1dfa1bcd4eef8fbcee399cf1f00976dcc801f51abb60834fce5"
+    },
+    {
+      "path": "etc/udhcpc/default.deconfig",
+      "bytes": 203,
+      "sha256": "e784a69168dcf7acd0de76cefe7d1420417bbc289a889b58d948a5662db48a3c"
+    },
+    {
+      "path": "etc/udhcpc/default.renew",
+      "bytes": 5742,
+      "sha256": "cda6bd2406f3c8ae54cdd5da9439989a1c6e8c7cbd6e13b9c02d924edcbef1ad"
+    },
+    {
+      "path": "etc/udhcpc/default.script",
+      "bytes": 359,
+      "sha256": "ef49538601015d6015f40c4f913ad1d11874d8740095cc6af16d015983a97b43"
+    },
+    {
+      "path": "lib/dl.o",
+      "bytes": 976,
+      "sha256": "ac82c1eac0d3ea07df44aff9031f585d44fd8511c3e19cfcc63990cea6e3442f"
+    },
+    {
+      "path": "lib/mlibc.o",
+      "bytes": 118188,
+      "sha256": "7b5c7047e4595c854a540266e7cec18282f82a0ab720a315ddb43fa5e09c15fc"
+    },
+    {
+      "path": "lib/modules/gpio_drv.o",
+      "bytes": 4570,
+      "sha256": "08f5e54522320b129408a7db0d4bd512122ac3c3f68088b53c3088d5b6ca8b0c"
+    },
+    {
+      "path": "lib/modules/lg",
+      "bytes": 15573,
+      "sha256": "1db9afcea8b0f93e5421c20b5b54d18b20ac7e8dbc6d1918b221bf9329735caa"
+    },
+    {
+      "path": "lib/modules/unimac.o",
+      "bytes": 78986,
+      "sha256": "fcbac16459835d737aeb12a7a93ad4bca515c7c729c6e746ab1bed3ef9aade21"
+    },
+    {
+      "path": "lib/modules/wd.o",
+      "bytes": 2616,
+      "sha256": "266399a4c4efbd00cd486524a0f4a09ae2d6b38f1024a686f74d934e025072a8"
+    },
+    {
+      "path": "lib/utils.o",
+      "bytes": 31984,
+      "sha256": "f0d589f3411004a75522a23d9cccc527e6db98f5c91ef9c4f2e51e14dc5e306e"
+    },
+    {
+      "path": "sbin/halt",
+      "bytes": 41,
+      "sha256": "6107a5d13328e27d15b98a6691b9d5fce25d2571a1f6cb28e52ad095e1d386f2"
+    },
+    {
+      "path": "sbin/hwinfo",
+      "bytes": 6889,
+      "sha256": "0e83de386220d99df64375d55e942f2dcdbbb204975cdcf1d8681466235db5b0"
+    },
+    {
+      "path": "sbin/ioctl",
+      "bytes": 4213,
+      "sha256": "a5721843772241b46a1a8ff781cf85b0a66d18d1e7f5b9a181ee54d18f55e74f"
+    },
+    {
+      "path": "sbin/iptables",
+      "bytes": 102657,
+      "sha256": "33494dcc9f65aa68c02ad8e48f6ce3eb26a2fc658d9139fb25f90375881da2bf"
+    },
+    {
+      "path": "sbin/network",
+      "bytes": 83,
+      "sha256": "9c20b3c76c71b3e5576da6b7b6dd2378be5480a20720c9931258fb34ebb08d63"
+    },
+    {
+      "path": "sbin/ntp",
+      "bytes": 14956,
+      "sha256": "800c34a2dd63a5883437be2f1dd5f0ceadad6b1a2cf4bc1537384865d9c7c981"
+    },
+    {
+      "path": "sbin/pppoecd",
+      "bytes": 125842,
+      "sha256": "1baa35fadde58f11e2b6b6578689150851657de733b2d5ab83ef027c57666639"
+    },
+    {
+      "path": "sbin/reboot",
+      "bytes": 61,
+      "sha256": "51153ee1a02e5d81be56b7c224a2577b3e748fe13849f04b4609b68ba3d5e2a3"
+    },
+    {
+      "path": "sbin/registry",
+      "bytes": 15513,
+      "sha256": "e8d4a70b5633565d73f863024b0849bfcb724cddbf58acb2d342e81be032e116"
+    },
+    {
+      "path": "sbin/rgcfg",
+      "bytes": 19397,
+      "sha256": "b49bf4a231bae85b493f360343d43ec6306a4da7e4e01fb3ab5ed060a9c07ce4"
+    },
+    {
+      "path": "sbin/svcd",
+      "bytes": 87133,
+      "sha256": "53206d530ecf1fad4a08c609c7f583755940099cc3e9a115415f0be0e0dbbfbd"
+    },
+    {
+      "path": "sbin/sysinfod",
+      "bytes": 3221,
+      "sha256": "502dd5a7422ddc87b38b89cb139477f3a44b83b49f7f87fc3bc9ddd4bf01fdfe"
+    },
+    {
+      "path": "sbin/telnetd",
+      "bytes": 9348,
+      "sha256": "bcbe30ba19e7e1597dfa7bf54b1b34fae0b73fd87c5226bcf36993e80d27fdd6"
+    },
+    {
+      "path": "sbin/udhcpc",
+      "bytes": 38754,
+      "sha256": "84cf0521f84e520bbd85244728327e9d7561d4266d65f7a8afc080f3b0aa6157"
+    },
+    {
+      "path": "sbin/udhcpd",
+      "bytes": 42904,
+      "sha256": "92988e4ab24a0724f8b0e359c1aef5351ede2e69b721bcac391083b6293f356e"
+    },
+    {
+      "path": "sbin/up",
+      "bytes": 152422,
+      "sha256": "d18ff85fd527a448d46b8f4ffdeeee9f0c9e8a3069b4c1dee85108e2495658d3"
+    },
+    {
+      "path": "sbin/vpdsptool",
+      "bytes": 42857,
+      "sha256": "7d17e3e8cadc37828aaa3027e05adc6e41e9cfee99a36b47b34e5a0340eea7e0"
+    }
+  ],
+  "symlinks": [
+    {
+      "path": "bin/dd",
+      "target": "busybox"
+    },
+    {
+      "path": "bin/dmesg",
+      "target": "busybox"
+    },
+    {
+      "path": "bin/grep",
+      "target": "busybox"
+    },
+    {
+      "path": "bin/ish",
+      "target": "sh"
+    },
+    {
+      "path": "bin/login",
+      "target": "/tmp/login"
+    },
+    {
+      "path": "bin/md5sum",
+      "target": "busybox"
+    },
+    {
+      "path": "bin/msh",
+      "target": "busybox"
+    },
+    {
+      "path": "bin/ping",
+      "target": "busybox"
+    },
+    {
+      "path": "bin/rvsh",
+      "target": "sh"
+    },
+    {
+      "path": "bin/sed",
+      "target": "busybox"
+    },
+    {
+      "path": "bin/tail",
+      "target": "busybox"
+    },
+    {
+      "path": "bin/tftp",
+      "target": "busybox"
+    },
+    {
+      "path": "bin/top",
+      "target": "busybox"
+    },
+    {
+      "path": "bin/wget",
+      "target": "busybox"
+    },
+    {
+      "path": "dev/hwinfo",
+      "target": "fla1"
+    },
+    {
+      "path": "dev/syscfg",
+      "target": "fla5"
+    },
+    {
+      "path": "etc/config/unimac.conf",
+      "target": "/tmp/etc/unimac.conf"
+    },
+    {
+      "path": "etc/hosts",
+      "target": "/tmp/etc/hosts"
+    },
+    {
+      "path": "etc/ppp/chap-secrets",
+      "target": "/tmp/etc/.chap-secrets"
+    },
+    {
+      "path": "etc/ppp/pap-secrets",
+      "target": "/tmp/etc/.pap-secrets"
+    },
+    {
+      "path": "etc/resolv.conf",
+      "target": "/tmp/etc/resolv.conf"
+    },
+    {
+      "path": "etc/udhcpd.conf",
+      "target": "/tmp/etc/udhcpd.conf"
+    },
+    {
+      "path": "sbin/insmod",
+      "target": "../bin/busybox"
+    },
+    {
+      "path": "sbin/lsmod",
+      "target": "../bin/busybox"
+    },
+    {
+      "path": "sbin/rmmod",
+      "target": "../bin/busybox"
+    },
+    {
+      "path": "var/lib/ipp/calllist.db",
+      "target": "/dev/fla7"
+    },
+    {
+      "path": "var/lib/ipp/phonebook.db",
+      "target": "/dev/fla6"
+    },
+    {
+      "path": "var/run",
+      "target": "../tmp"
+    }
+  ],
+  "special_nodes": [
+    {
+      "path": "dev/console",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/fla",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/fla1",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/fla2",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/fla3",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/fla4",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/fla5",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/fla6",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/fla7",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/fla8",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/glcd",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/gpio",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/hookflash",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/kbd",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/kmem",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/mem",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/null",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ppp",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptyp0",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptyp1",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptyp2",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptyp3",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptyp4",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptyp5",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptyp6",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptyp7",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptyp8",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptyp9",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptypa",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptypb",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptypc",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptypd",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptype",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ptypf",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/random",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/rom0",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/rom1",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/rom2",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/rom3",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/rom4",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/rom5",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/rom6",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/rom7",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/rom8",
+      "mode": "0o60644"
+    },
+    {
+      "path": "dev/tty1",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/tty2",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/tty3",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/tty4",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/tty5",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/tty6",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/tty7",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/tty8",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyS0",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyS1",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyS2",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyS3",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyS4",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyS5",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyS6",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyS7",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyS8",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyp0",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyp1",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyp2",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyp3",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyp4",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyp5",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyp6",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyp7",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyp8",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttyp9",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttypa",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttypb",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttypc",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttypd",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttype",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/ttypf",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/urandom",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdsp",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdsp0",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdsp1",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdsp2",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdsp3",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdsp4",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdsp5",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdsp6",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdsp7",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdspctl",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdspctl0",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdspctl1",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdspctl2",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdspctl3",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdspctl4",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdspctl5",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdspctl6",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/vpdspctl7",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/watchdog",
+      "mode": "0o20644"
+    },
+    {
+      "path": "dev/zero",
+      "mode": "0o20644"
+    },
+    {
+      "path": "etc/ipin",
+      "mode": "0o10644"
+    }
+  ]
+}

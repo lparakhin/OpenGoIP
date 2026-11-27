@@ -1,0 +1,63 @@
+[
+  {
+    "path": "derived_elf/smb_module.elf",
+    "sha256": "3b1f83ee672920a66a0ba6bc1a692cbb8ca73a84c9292a750bcd60d0c1b72887",
+    "ranges": [
+      [
+        65644,
+        65932
+      ],
+      [
+        76660,
+        76876
+      ],
+      [
+        86420,
+        86556
+      ]
+    ],
+    "relocations_applied": false
+  },
+  {
+    "path": "derived_elf/ata.elf",
+    "sha256": "860b990aa57125613ae562968fdb1ccfcd6c6dc39baf9673ef865f21c4c28429",
+    "ranges": [
+      [
+        250688,
+        250864
+      ],
+      [
+        276020,
+        276316
+      ],
+      [
+        276344,
+        276584
+      ]
+    ],
+    "relocations_applied": false
+  },
+  {
+    "path": "extracted/smb_app_lzma/bin/smb_sim",
+    "sha256": "c2f7df31bf0640ed157c8cfa548dc3ceb0e03d7a9569d80e8afa983810196932",
+    "ranges": [
+      [
+        45144,
+        45356
+      ],
+      [
+        45516,
+        45548
+      ],
+      [
+        45548,
+        45664
+      ],
+      [
+        45676,
+        45704
+      ]
+    ],
+    "relocations_applied": "linked_input"
+  }
+]

@@ -1,0 +1,33 @@
+.banner	     { background-color: #4f4f4f }
+.sidebar     { background-color: #4f4f4f }
+.subtitle    { font-size: 28px; font-weight: bold; font-family:helvetica,arial; color: #ffffff; padding: 8px }
+.title2      { margin:auto;	background-color:#00dd00; color:#ffffff; font-weight:bold; text-transform:uppercase; font-size:12px; }
+.title3      { font-size: 14px; font-family:helvetica,arial; color: #ffffff; padding:6px }
+.savebutton  { font-size: 14px; font-family:helvetica,arial; color: #003366; background-color: #cccccc; cursor: hand; cursor:pointer;border: 0px; padding: 0px; text-align: left}
+.title4      { font-size: 16px; font-weight: bold; font-family:helvetica,arial; color: #ffff99; padding:6px }
+.title5      { font-size: 16px; font-family:helvetica,arial; color: #ffffff; padding:6px }
+.content     { font-size: 12px; color: #ffffff; font-family:helvetica,arial }
+.edit        { font-size: 12px; border: 1px solid #4f4f4f; width: 140px; font-family:helvetica,arial }
+.wedit       { font-size: 12px; border: 1px solid #4f4f4f; width: 310px; font-family:helvetica,arial }
+.valuerange  { font-size: 11px; border: 1px solid #4f4f4f; width: 65px; font-family:helvetica,arial }
+.select      { font-size: 12px; border: 1px solid #4f4f4f; width: 140px; font-family:helvetica,arial }
+.select2     { font-size: 12px; border: 1px solid #4f4f4f; width: 80px; font-family:helvetica,arial; left-padding: 5px}
+.button      { font-size: 12px; border: 1px solid #4f4f4f; font-family:helvetica,arial; cursor:hand; cursor:pointer }
+.text        { font-size: 12px; background-color:#f0f0f0; color:#000000; font-family:helvetica,arial }
+.text2       { font-size: 12px; background-color:#f0f0f0; color:#000000; font-family:helvetica,arial;word-break: keep-all;white-space:nowrap }
+.title1      { background-color:#d0d0d0; font-size:12px;color:#000000; font-family:helvetica,arial }
+.title11     { background-color:#d0d0d0; font-size:12px;color:#000000; font-family:helvetica,arial;word-break: keep-all;white-space:nowrap }
+
+.stitle      { font-size: 12px; font-style: italic; color: #003366; font-family:helvetica,arial }
+.warning     { font-size: 12px; color: #883333; font-family:helvetica,arial }
+.tab	     { font-size: 12px; border: 1px solid #003366; font-family:helvetica,arial; padding: 5px }
+a            { text-decoration: none; font-size: 12px; color:#003366; font-family:helvetica,arial }
+a:link       { text-decoration: none; color:#ffffff }
+a:hover      { text-decoration: underline; color:#ffffff }
+a:active     { text-decoration: none; color: #ffff99 }          
+body{
+	font-family:Verdana, Arial, Helvetica, sans-serif;
+	margin: 0px;
+	padding: 0px;
+	background-color:#101010;
+	}

@@ -1,0 +1,4 @@
+#!/bin/sh
+echo pcport.reload...
+/etc/rc.d/init.d/pcport.stop
+/etc/rc.d/init.d/pcport.start

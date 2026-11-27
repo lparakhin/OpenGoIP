@@ -1,0 +1,57 @@
+# enviro should be set, /var/run/rc.conf should be issued
+
+ifname_get_briflist ()
+{
+	local iflist is_wanif_eth0
+
+	# lan
+	[ "$feature_oneif_enable" != "1" ] && iflist="$iflist $dev_lan_interface eth2 usb0"
+	# wlan
+	[ "$wlan_enable" = "1" ] && iflist="$iflist $dev_wlan_interface"
+	# wds
+	[ "$wlan_enable" = "1" -a "$wlan_wds_mode" != "0" ] && iflist="$iflist "`/etc/init.d/wlan.sh get_wdsiflist`
+
+	# wan/apcli/ofdm
+	if [ "$wan_bridge_enable" = "1" -o "$feature_oneif_enable" = "1" ]; then
+		# in bridge mode, put dev_wan_interface, dev_apcli_interface, dev_wimax_interface into br0
+		iflist="$iflist $dev_wan_interface"
+		[ "$wlan_enable" = "1" -a "$wlan_apcli_enable" = "1" ] && iflist="$iflist $dev_apcli_interface"
+		[ "$wimax_enable" = "1" ] && iflist="$iflist $dev_wimax_interface"
+	else
+		# in router mode with apcli, put eth0 to br device
+		is_wanif_eth0=1
+		[ "$wlan_enable" = "1" -a "$wlan_apcli_enable" = "1" ] && is_wanif_eth0=0
+		[ "$wimax_enable" = "1" ] && is_wanif_eth0=0
+		[ "$is_wanif_eth0" = "0" ] && iflist="$iflist $dev_wan_interface"
+	fi
+	echo $iflist
+}
+
+ifname_get_wanif ()
+{
+	local wanif
+
+	if [ "$wan_ip_assignment" = "2" -o -d /proc/sys/net/ipv4/neigh/ppp0 ] ; then
+		wanif=ppp0
+	else
+		if [ "$wan_bridge_enable" = "1" -o "$feature_oneif_enable" = "1" ] ; then
+			wanif=$dev_bridge_interface
+		else
+			wanif=$dev_wan_interface
+			[ "$wlan_enable" = "1" -a "$wlan_apcli_enable" = "1" ] && wanif=$dev_apcli_interface
+			[ "$wimax_enable" = "1" ] && wanif=$dev_wimax_interface
+		fi
+	fi
+	echo $wanif
+}
+
+ifname_get_lanif ()
+{
+	if [ "$wan_bridge_enable" = "1" -o "$feature_oneif_enable" = "1" ] ; then
+		lanif=$dev_bridge_interface:1
+	else
+		lanif=$dev_lan_interface
+		[ "$wlan_enable" = "1" ] && lanif=$dev_bridge_interface
+	fi
+	echo $lanif
+}

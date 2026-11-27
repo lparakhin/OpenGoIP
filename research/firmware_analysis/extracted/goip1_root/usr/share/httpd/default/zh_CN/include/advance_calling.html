@@ -1,0 +1,1239 @@
+<%if $(httpd.requestMethod='POST')>
+  <%if $(ENDPOINT_TYPE='H323')>
+  <%set RAS_PORT:=$(ras_port)>
+  <%set Q931_PORT:=$(q931_port)>
+  <%set H245_PORT:=$(h245_port)>
+  <%set DISABLE_FASTSTART:=$(disable_fast_start='on'?'0':'1')>
+  <%set H323_FASTSTART_EXTEND:=$(disable_fast_start_ext='on'?'1':'0')>
+  <%set H323_DISABLE_TUNNEL:=$(h323_tunnel)>
+  <%set H323_REGISTER_MODE:=$(h323_register_mode)>
+  <%set H323_INBAND_DTMF:=$(h323_dtmf_type)>
+  <%set H323_QOS:=$(h323_qos)>
+  <%if $(H323_QOS='IPTOS')>
+  <%set H323_TOS:=$(h323_tos)>
+  <%endif>
+  <%if $(H323_QOS='DIFFSERV')>
+  <%set H323_DIFFSERV:=$(h323_diffserv_class)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_NAT_TRAVERSAL:=$(h323_nat_traversal)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(H323_NAT_TRAVERSAL='PORTFWD')>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_PORTFWD_TYPE:=$(h323_portfwd_type)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(H323_PORTFWD_TYPE='MANUAL')>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_PORTFWD_GW:=$(h323_portfwd_gw)>
+  <%endif>
+  <%endif>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(H323_NAT_TRAVERSAL='RELAY')>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_RELAY_SERVER:=$(h323_relay_server)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_RELAY_PORT:=$(h323_relay_port)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_RELAY_USER:=$(h323_relay_user)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_RELAY_PASSWD:=$(h323_relay_passwd)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_RELAY_ENCRYPT:=$(h323_relay_encrypt='on'?'1':'0')>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_RELAY_MODE:=$(h323_relay_mode)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_RELAY_SERVER1:=$(h323_relay_server1)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_RELAY_SERVER2:=$(h323_relay_server2)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_RELAY_SERVER3:=$(h323_relay_server3)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set H323_RELAY_SERVER4:=$(h323_relay_server4)>
+  <%endif>
+  <%endif>
+  <%endif>
+  <%if $(ENDPOINT_TYPE='SIP')>
+  <%if $(SIP_CONFIG_MODE='TRUNK_GW_MODE')>
+  <%set SIP_LOCAL_PORT:=$(sip_local_port)>
+  <%else>
+  <%set SIP_RANDOM_LC_PORT:=$(sip_local_port_mode)>
+  <%if $(SIP_RANDOM_LC_PORT='0')>
+  <%set SIP_LOCAL_PORT:=$(sip_local_port)>
+  <%else>
+  <%set RANDOM_LC_PORT_INT:=$(random_lc_port_int)>
+  <%endif>
+  <%endif>
+  <%set SIP_183:=$(sip_183)>
+  <%set SIP_RSP_MODE:=$(sip_rsp_mode)>
+  <%set SIP_BUSY_CODE:=$(sip_busy_code)>
+  <%set SIP_CALLEE_MODE:=$(sip_callee_mode)>
+  <%set NO_ANS_CODE:=$(no_ans_code)>
+  <%set SIP_INV_AUTH:=$(sip_inv_auth)>
+  <%set SIP_AS_PROXY:=$(sip_as_proxy='on'?'1':'0')>
+  <%if $(SIP_AS_PROXY='1')>
+  <%set SIP_PROXY_PASSWD:=$(sip_proxy_passwd)>
+  <%endif>
+  <%set SIP_NO_ALIVE:=$(sip_no_alive='on'?'0':'1')>
+  <%set INBAND_DTMF:=$(sip_dtmf_type)>
+  <%if $(INBAND_DTMF='0')>
+  <%set SIP_OUTBAND_DTMF_TYPE:=$(sip_outband_dtmf_type)>
+  <%if $(SIP_OUTBAND_DTMF_TYPE='1')>
+  <%set DTMF_PAYLOAD_TYPE:=$(dtmf_payload)>
+  <%endif>
+  <%endif>
+  <%set SIP_QOS:=$(sip_qos)>
+  <%if $(SIP_QOS='IPTOS')>
+  <%set SIP_TOS:=$(sip_tos)>
+  <%endif>
+  <%if $(SIP_QOS='DIFFSERV')>
+  <%set SIP_DIFFSERV:=$(sip_diffserv_class)>
+  <%endif>
+  <%set SIP_CRYPT:=$(sip_signaling_crypt)>
+  <%if $(SIP_CRYPT='RC4')>
+  <%set SIP_RC4_KEY:=$(sip_rc4_key)>
+  <%endif>
+  <%if $(SIP_CRYPT='ECM')>
+  <%set ECM_CRYPT_KEY:=$(sip_ecm_crypt_key)>
+  <%endif>
+  <%if $(SIP_CRYPT='ET263')>
+  <%set SIP_ET263_CRYPT_TYPE:=$(sip_et263_crypt_type)>
+  <%set SIP_ET263_CRYPT_DEP:=$(sip_et263_crypt_dep)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_NAT_TRAVERSAL:=$(sip_nat_traversal)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(SIP_NAT_TRAVERSAL='STUN')>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_STUN_SERVER:=$(sip_stun_server)>
+  <%endif>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%endif>
+  <%if $(SIP_NAT_TRAVERSAL='RELAY')>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_RELAY_SERVER:=$(sip_relay_server)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_RELAY_PORT:=$(sip_relay_port)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_RELAY_USER:=$(sip_relay_user)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_RELAY_PASSWD:=$(sip_relay_passwd)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_RELAY_ENCRYPT:=$(sip_relay_encrypt='on'?'1':'0')>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_RELAY_SERVER1:=$(sip_relay_server1)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_RELAY_SERVER2:=$(sip_relay_server2)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_RELAY_SERVER3:=$(sip_relay_server3)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_RELAY_SERVER4:=$(sip_relay_server4)>
+  <%endif>
+  <%endif>
+  <%endif>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="advance_call_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+                   <div class="invisible"><br><span class="stitle">高级终端设置 - 高级H.323设置</span></div>
+
+                <div id="advance_endpoint_settings_0_div" class="$(ENDPOINT_TYPE='H323'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">RAS端口</td>
+                     <td width="160" class="text">
+                      <input type="text" name="ras_port" id="ras_port" value="$(RAS_PORT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">Q.931端口</td>
+                     <td width="160" class="text">
+                      <input type="text" name="q931_port" id="q931_port" value="$(Q931_PORT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">H.245端口</td>
+                     <td width="160" class="text">
+                      <input type="text" name="h245_port" id="h245_port" value="$(H245_PORT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>快速连接</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="disable_fast_start" value="on" id="disable_fast_start_enable" onclick="toggle('disable_fast_start_div', 1)" $(DISABLE_FASTSTART!='1'?'checked':'')><span>启用</span>
+                      <input type="radio" name="disable_fast_start" value="off" id="disable_fast_start_disable" disabledbyelement="" onclick="toggle('disable_fast_start_div', 0)" $(DISABLE_FASTSTART='1'?'checked':'')><span>禁用</span>                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+                     </td>
+                     <td width="160" class="text">
+                      <input type="checkbox" name="disable_fast_start_ext" id="disable_fast_start_ext" onclick="toggle_checkbox('disable_fast_start_ext', 'hide')" $(H323_FASTSTART_EXTEND='1'?'checked':'')><span>Fast Start 扩展</span>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">H245 Tunnel</td>
+                     <td width="160" class="text">
+  <select name="h323_tunnel" id="h323_tunnel_select" class="select" onchange="toggle_selected('h323_tunnel', 'hide')">
+     <option value="" $(H323_DISABLE_TUNNEL=''?'selected':'')>Auto</option>
+     <option value="0" $(H323_DISABLE_TUNNEL='0'?'selected':'')>Enable</option>
+     <option value="1" $(H323_DISABLE_TUNNEL='1'?'selected':'')>Disable</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">注册模式</td>
+                     <td width="160" class="text">
+  <select name="h323_register_mode" id="h323_register_mode_select" class="select" onchange="toggle_selected('h323_register_mode', 'hide')">
+     <option value="0" $(H323_REGISTER_MODE='0'?'selected':'')>多号码注册</option>
+     <option value="1" $(H323_REGISTER_MODE='1'?'selected':'')>多次注册</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">DTMF信号</td>
+                     <td width="160" class="text">
+  <select name="h323_dtmf_type" id="h323_dtmf_type_select" class="select" onchange="toggle_selected('h323_dtmf_type', 'hide')">
+     <option value="1" $(H323_INBAND_DTMF='1'?'selected':'')>带内传送</option>
+     <option value="0" $(H323_INBAND_DTMF='0'?'selected':'')>带外传送</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">信令QoS</td>
+                     <td width="160" class="text">
+  <select name="h323_qos" id="h323_qos_select" class="select" onchange="toggle_selected('h323_qos', 'hide')">
+     <option value="NONE" $(H323_QOS='NONE'?'selected':'')>无</option>
+     <option value="IPTOS" $(H323_QOS='IPTOS'?'selected':'')>IP TOS</option>
+     <option value="DIFFSERV" $(H323_QOS='DIFFSERV'?'selected':'')>DiffServ</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+                           <div class="invisible"><br><span class="stitle">信令QoS - IP TOS</span></div>
+
+                        <div id="h323_qos_IPTOS_div" class="$(H323_QOS='IPTOS'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;服务类型</td>
+                             <td width="160" class="text">
+  <select name="h323_tos" id="h323_tos_select" class="select" onchange="toggle_selected('h323_tos', 'hide')">
+     <option value="0x00" $(H323_TOS='0x00'?'selected':'')>普通 - 0 </option>
+     <option value="0x20" $(H323_TOS='0x20'?'selected':'')>优先 - 1</option>
+     <option value="0x40" $(H323_TOS='0x40'?'selected':'')>立即 - 2</option>
+     <option value="0x60" $(H323_TOS='0x60'?'selected':'')>迅速 - 3</option>
+     <option value="0x80" $(H323_TOS='0x80'?'selected':'')>强制迅速 - 4</option>
+     <option value="0xa0" $(H323_TOS='0xa0'?'selected':'')>危急 - 5</option>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                              </table>
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                           <div class="invisible"><br><span class="stitle">信令QoS - DiffServ</span></div>
+
+                        <div id="h323_qos_DIFFSERV_div" class="$(H323_QOS='DIFFSERV'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;DiffServ类型</td>
+                             <td width="160" class="text">
+  <select name="h323_diffserv_class" id="h323_diffserv_class_select" class="select" onchange="toggle_selected('h323_diffserv_class', 'hide')">
+     <option value="0" $(H323_DIFFSERV='0'?'selected':'')>BE - 0x00</option>
+     <option value="40" $(H323_DIFFSERV='40'?'selected':'')>AF11 - 0x28</option>
+     <option value="48" $(H323_DIFFSERV='48'?'selected':'')>AF12 - 0x30</option>
+     <option value="56" $(H323_DIFFSERV='56'?'selected':'')>AF13 - 0x38</option>
+     <option value="72" $(H323_DIFFSERV='72'?'selected':'')>AF21 - 0x48</option>
+     <option value="80" $(H323_DIFFSERV='80'?'selected':'')>AF22 - 0x50</option>
+     <option value="88" $(H323_DIFFSERV='88'?'selected':'')>AF23 - 0x58</option>
+     <option value="104" $(H323_DIFFSERV='104'?'selected':'')>AF31 - 0x68</option>
+     <option value="112" $(H323_DIFFSERV='112'?'selected':'')>AF32 - 0x70</option>
+     <option value="120" $(H323_DIFFSERV='120'?'selected':'')>AF33 - 0x78</option>
+     <option value="136" $(H323_DIFFSERV='136'?'selected':'')>AF41 - 0x88</option>
+     <option value="144" $(H323_DIFFSERV='144'?'selected':'')>AF42 - 0x90</option>
+     <option value="152" $(H323_DIFFSERV='152'?'selected':'')>AF43 - 0x98</option>
+     <option value="184" $(H323_DIFFSERV='184'?'selected':'')>EF - 0xB8</option>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                              </table>
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                           <div class="invisible"><br></div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                    <tr>
+
+                     <td width="120" height="25" class="title1">信令NAT穿越</td>
+                     <td width="160" class="text">
+  <select name="h323_nat_traversal" id="h323_nat_traversal_select" class="select" onchange="toggle_selected('h323_nat_traversal', 'hide')">
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="NONE" $(H323_NAT_TRAVERSAL='NONE'?'selected':'')>无</option>
+	<%endif>
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="CITRON" $(H323_NAT_TRAVERSAL='CITRON'?'selected':'')>Nat Citron</option>
+	<%endif>
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="PORTFWD" $(H323_NAT_TRAVERSAL='PORTFWD'?'selected':'')>端口透明/DMZ</option>
+	<%endif>
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="RELAY" $(H323_NAT_TRAVERSAL='RELAY'?'selected':'')>中继代理</option>
+	<%endif>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                        <%endif>
+                        <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                        <%endif>
+                        <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                        <tr>
+                         <td colspan="2">
+                           <div class="invisible"><br><span class="stitle">信令NAT穿越 - 端口透明/DMZ</span></div>
+
+                        <div id="h323_nat_traversal_PORTFWD_div" class="$(H323_NAT_TRAVERSAL='PORTFWD'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+
+                             <td width="120" height="25" class="title1">NAT地址</td>
+                             <td width="160" class="text">
+  <select name="h323_portfwd_type" id="h323_portfwd_type_select" class="select" onchange="toggle_selected('h323_portfwd_type', 'hide')">
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="AUTO" $(H323_PORTFWD_TYPE='AUTO'?'selected':'')>Auto Detect</option>
+	<%endif>
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="MANUAL" $(H323_PORTFWD_TYPE='MANUAL'?'selected':'')>Manual</option>
+	<%endif>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <%endif>
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <tr>
+                                 <td colspan="2">
+
+                                <div id="h323_portfwd_type_MANUAL_div" class="$(H323_PORTFWD_TYPE='MANUAL'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                    <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                    <tr>
+                                     <td width="120" height="25" class="title1">&nbsp;&nbsp;地址</td>
+                                     <td width="160" class="text">
+                                      <input type="text" name="h323_portfwd_gw" id="h323_portfwd_gw" value="$(H323_PORTFWD_GW)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                     </td>
+                                    </tr>
+
+                                    <%endif>
+                                  </table>
+                                </div>
+                                 </td>
+                                </tr>
+
+                                <%endif>
+                              </table>
+                             </td>
+                            </tr>
+
+                            <%endif>
+                          </table>
+                        </div>
+
+                        <%endif>
+                        <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>                           <div class="invisible"><br><span class="stitle">信令NAT穿越 - 中继代理</span></div>
+
+                        <div id="h323_nat_traversal_RELAY_div" class="$(H323_NAT_TRAVERSAL='RELAY'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;地址</td>
+                             <td width="160" class="text">
+                              <input type="text" name="h323_relay_server" id="h323_relay_server" value="$(H323_RELAY_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;端口</td>
+                             <td width="160" class="text">
+                              <input type="text" name="h323_relay_port" id="h323_relay_port" value="$(H323_RELAY_PORT)" class="edit">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;用户名</td>
+                             <td width="160" class="text">
+                              <input type="text" name="h323_relay_user" id="h323_relay_user" value="$(H323_RELAY_USER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;密码</td>
+                             <td width="160" class="text">
+                              <input type="password" name="h323_relay_passwd" id="h323_relay_passwd" value="$(H323_RELAY_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">
+                             </td>
+                             <td width="160" class="text">
+                              <input type="checkbox" name="h323_relay_encrypt" id="h323_relay_encrypt" onclick="toggle_checkbox('h323_relay_encrypt', 'hide')" $(H323_RELAY_ENCRYPT='1'?'checked':'')><span>加密</span>
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+
+                             <td width="120" height="25" class="title1">代理模式</td>
+                             <td width="160" class="text">
+  <select name="h323_relay_mode" id="h323_relay_mode_select" class="select" onchange="toggle_selected('h323_relay_mode', 'hide')">
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="0" $(H323_RELAY_MODE='0'?'selected':'')>1</option>
+	<%endif>
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="1" $(H323_RELAY_MODE='1'?'selected':'')>2</option>
+	<%endif>
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="2" $(H323_RELAY_MODE='2'?'selected':'')>3</option>
+	<%endif>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <%endif>
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <%endif>
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <%endif>
+                              </table>
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">备份中继代理1</td>
+                             <td width="160" class="text">
+                              <input type="text" name="h323_relay_server1" id="h323_relay_server1" value="$(H323_RELAY_SERVER1)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">备份中继代理2</td>
+                             <td width="160" class="text">
+                              <input type="text" name="h323_relay_server2" id="h323_relay_server2" value="$(H323_RELAY_SERVER2)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">备份中继代理3</td>
+                             <td width="160" class="text">
+                              <input type="text" name="h323_relay_server3" id="h323_relay_server3" value="$(H323_RELAY_SERVER3)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">备份中继代理4</td>
+                             <td width="160" class="text">
+                              <input type="text" name="h323_relay_server4" id="h323_relay_server4" value="$(H323_RELAY_SERVER4)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                          </table>
+                        </div>
+                           <div class="invisible"><br></div>
+                         </td>
+                        </tr>
+
+                        <%endif>
+                      </table>
+                     </td>
+                    </tr>
+
+                    <%endif>
+                  </table>
+                </div>
+                   <div class="invisible"><br><span class="stitle">高级终端设置 - 高级SIP 设置</span></div>
+
+                <div id="advance_endpoint_settings_1_div" class="$(ENDPOINT_TYPE='SIP'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+<%if $(SIP_CONFIG_MODE='TRUNK_GW_MODE')>
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIP信令本地端口</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_local_port" id="sip_local_port" value="$(SIP_LOCAL_PORT)" class="edit">
+                     </td>
+                    </tr>
+<%else>
+            <tr>
+
+             <td width="120" height="25" class="title1">SIP本地端口模式</td>
+             <td width="160" class="text">
+  <select name="sip_local_port_mode" id="sip_local_port_mode_select" class="select" onchange="toggle_selected('sip_local_port_mode', 'hide')">
+     <option value="0" $(SIP_RANDOM_LC_PORT='0'?'selected':'')>固定</option>
+     <option value="1" $(SIP_RANDOM_LC_PORT='1'?'selected':'')>随机</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+
+                <div id="sip_local_port_mode_0_div" class="$(SIP_RANDOM_LC_PORT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">信令端口</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sip_local_port" id="sip_local_port" value="$(SIP_LOCAL_PORT)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                <div id="sip_local_port_mode_1_div" class="$(SIP_RANDOM_LC_PORT='1'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td style="word-break:keep-all;white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;端口自动切换间隔</td>
+                     <td width="160" class="text">
+                      <input type="text" name="random_lc_port_int" id="random_lc_port_int" value="$(RANDOM_LC_PORT_INT)" class="edit
+">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+
+                 </td>
+                </tr>
+
+              </table>
+             </td>
+            </tr>
+<%endif>          
+	    <tr>
+             <td width="120" height="25" class="title1">彩铃模式</td>
+             <td width="160" class="text">
+  <select name="sip_183" id="sip_183_select" class="select" onchange="toggle_selected('sip_183', 'hide')">
+     <option value="1" $(SIP_183='1'?'selected':'')>彩铃和假回玲</option>
+     <option value="2" $(SIP_183='2'?'selected':'')>彩铃</option>
+     <option value="0" $(SIP_183='0'?'selected':'')>假回玲</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">SIP回复路径</td>
+             <td width="160" class="text">
+  <select name="sip_rsp_mode" id="sip_rsp_mode_select" class="select">
+     <option value="1" $(SIP_RSP_MODE='1'?'selected':'')>原路返回</option>
+     <option value="0" $(SIP_RSP_MODE='0'?'selected':'')>通过SIP信令</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">线路不可用时回复SIP代码</td>
+             <td width="160" class="text">
+              <input type="text" name="sip_busy_code" id="sip_busy_code" value="$(SIP_BUSY_CODE)" class="edit" onblur="onblur_check_integer(this, 0, 1000)" onfocus="onfocus_check_integer(this, 0, 1000)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">获取呼叫号码</td>
+             <td width="160" class="text">
+  <select name="sip_callee_mode" id="sip_callee_mode_select" class="select" onchange="toggle_selected('sip_callee_mode', 'hide')">
+     <option value="0" $(SIP_CALLEE_MODE='0'?'selected':'')>Request Line</option>
+     <option value="1" $(SIP_CALLEE_MODE='1'?'selected':'')>To Header</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">VoIP to PSTN认证模式</td>
+             <td width="160" class="text">
+  <select name="sip_inv_auth" id="sip_inv_auth_select" class="select" onchange="toggle_selected('sip_inv_auth', 'hide')">
+     <option value="0" $(SIP_INV_AUTH='0'?'selected':'')>无</option>
+     <option value="1" $(SIP_INV_AUTH='1'?'selected':'')>地址认证</option>
+     <option value="2" $(SIP_INV_AUTH='2'?'selected':'')>密码认证</option>
+     <option value="3" $(SIP_INV_AUTH='3'?'selected':'')>地址和密码认证</option>
+  </select>
+             </td>
+            </tr>
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>Proxy模式</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="sip_as_proxy" value="on" id="sip_as_proxy_enable" disabledbyelement="" onclick="toggle('sip_as_proxy_div', 1)" $(SIP_AS_PROXY='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="sip_as_proxy" value="off" id="sip_as_proxy_disable" disabledbyelement="" onclick="toggle('sip_as_proxy_div', 0)" $(SIP_AS_PROXY!='1'?'checked':'')><span>禁用</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="sip_as_proxy_div" class="$(SIP_AS_PROXY='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;密码</td>
+                 <td width="160" class="text">
+                  <input type="text" name="sip_proxy_passwd" id="sip_proxy_passwd" value="$(SIP_PROXY_PASSWD)" class="edit">
+                 </td>
+                </tr>
+
+
+              </table>
+            </div>
+
+             </td>
+            </tr>
+
+
+
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>NAT保持</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="sip_no_alive" value="on" id="sip_no_alive_enable" onclick="toggle('sip_no_alive_div', 1)" $(SIP_NO_ALIVE!='1'?'checked':'')><span>启用</span>
+                      <input type="radio" name="sip_no_alive" value="off" id="sip_no_alive_disable" disabledbyelement="" onclick="toggle('sip_no_alive_div', 0)" $(SIP_NO_ALIVE='1'?'checked':'')><span>禁用</span>                     </td>
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25"  class="title1">
+                     </td>
+                     <td width="160" class="text">                      <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'sip_timer_target')">超时设置<span class="showstate" >&gt;&gt;</span></div>
+                     </td>
+                    </tr>
+                    <tr>
+                     <td colspan="2">
+                       <div id="sip_timer_target" class="invisible">
+   <%include sip_timer.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">DTMF信号</td>
+                     <td width="160" class="text">
+  <select name="sip_dtmf_type" id="sip_dtmf_type_select" class="select" onchange="toggle_selected('sip_dtmf_type', 'hide')">
+     <option value="1" $(INBAND_DTMF='1'?'selected':'')>带内传送</option>
+     <option value="0" $(INBAND_DTMF='0'?'selected':'')>带外传送</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="sip_dtmf_type_0_div" class="$(INBAND_DTMF='0'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+
+                             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">带外传送协议</td>
+                             <td width="160" class="text">
+  <select name="sip_outband_dtmf_type" id="sip_outband_dtmf_type_select" class="select" onchange="toggle_selected('sip_outband_dtmf_type', 'hide')">
+     <option value="1" $(SIP_OUTBAND_DTMF_TYPE='1'?'selected':'')>RFC 2833</option>
+     <option value="2" $(SIP_OUTBAND_DTMF_TYPE='2'?'selected':'')>SIP INFO</option>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+
+                                <div id="sip_outband_dtmf_type_1_div" class="$(SIP_OUTBAND_DTMF_TYPE='1'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                    <tr>
+                                     <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;RTP载荷类型</td>
+                                     <td width="160" class="text">
+                                      <input type="text" name="dtmf_payload" id="dtmf_payload" value="$(DTMF_PAYLOAD_TYPE)" class="edit">
+                                     </td>
+                                    </tr>
+
+                                  </table>
+                                </div>
+                                 </td>
+                                </tr>
+
+                              </table>
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">信令QoS</td>
+                     <td width="160" class="text">
+  <select name="sip_qos" id="sip_qos_select" class="select" onchange="toggle_selected('sip_qos', 'hide')">
+     <option value="NONE" $(SIP_QOS='NONE'?'selected':'')>无</option>
+     <option value="IPTOS" $(SIP_QOS='IPTOS'?'selected':'')>IP TOS</option>
+     <option value="DIFFSERV" $(SIP_QOS='DIFFSERV'?'selected':'')>DiffServ</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+                           <div class="invisible"><br><span class="stitle">信令QoS - IP TOS</span></div>
+
+                        <div id="sip_qos_IPTOS_div" class="$(SIP_QOS='IPTOS'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;服务类型</td>
+                             <td width="160" class="text">
+  <select name="sip_tos" id="sip_tos_select" class="select" onchange="toggle_selected('sip_tos', 'hide')">
+     <option value="0x00" $(SIP_TOS='0x00'?'selected':'')>普通 - 0 </option>
+     <option value="0x20" $(SIP_TOS='0x20'?'selected':'')>优先 - 1</option>
+     <option value="0x40" $(SIP_TOS='0x40'?'selected':'')>立即 - 2</option>
+     <option value="0x60" $(SIP_TOS='0x60'?'selected':'')>迅速 - 3</option>
+     <option value="0x80" $(SIP_TOS='0x80'?'selected':'')>强制迅速 - 4</option>
+     <option value="0xa0" $(SIP_TOS='0xa0'?'selected':'')>危急 - 5</option>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                              </table>
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                           <div class="invisible"><br><span class="stitle">信令QoS - DiffServ</span></div>
+
+                        <div id="sip_qos_DIFFSERV_div" class="$(SIP_QOS='DIFFSERV'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;DiffServ类型</td>
+                             <td width="160" class="text">
+  <select name="sip_diffserv_class" id="sip_diffserv_class_select" class="select" onchange="toggle_selected('sip_diffserv_class', 'hide')">
+     <option value="0" $(SIP_DIFFSERV='0'?'selected':'')>BE - 0x00</option>
+     <option value="40" $(SIP_DIFFSERV='40'?'selected':'')>AF11 - 0x28</option>
+     <option value="48" $(SIP_DIFFSERV='48'?'selected':'')>AF12 - 0x30</option>
+     <option value="56" $(SIP_DIFFSERV='56'?'selected':'')>AF13 - 0x38</option>
+     <option value="72" $(SIP_DIFFSERV='72'?'selected':'')>AF21 - 0x48</option>
+     <option value="80" $(SIP_DIFFSERV='80'?'selected':'')>AF22 - 0x50</option>
+     <option value="88" $(SIP_DIFFSERV='88'?'selected':'')>AF23 - 0x58</option>
+     <option value="104" $(SIP_DIFFSERV='104'?'selected':'')>AF31 - 0x68</option>
+     <option value="112" $(SIP_DIFFSERV='112'?'selected':'')>AF32 - 0x70</option>
+     <option value="120" $(SIP_DIFFSERV='120'?'selected':'')>AF33 - 0x78</option>
+     <option value="136" $(SIP_DIFFSERV='136'?'selected':'')>AF41 - 0x88</option>
+     <option value="144" $(SIP_DIFFSERV='144'?'selected':'')>AF42 - 0x90</option>
+     <option value="152" $(SIP_DIFFSERV='152'?'selected':'')>AF43 - 0x98</option>
+     <option value="184" $(SIP_DIFFSERV='184'?'selected':'')>EF - 0xB8</option>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                              </table>
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                           <div class="invisible"><br></div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">信令加密</td>
+                     <td width="160" class="text">
+  <select name="sip_signaling_crypt" id="sip_signaling_crypt_select" class="select" onchange="toggle_selected('sip_signaling_crypt', 'hide')">
+     <option value="NONE" $(SIP_CRYPT='NONE'?'selected':'')>无</option>
+     <option value="RC4" $(SIP_CRYPT='RC4'?'selected':'')>RC4</option>
+     <option value="FAST" $(SIP_CRYPT='FAST'?'selected':'')>Fast</option>
+     <option value="VOS" $(SIP_CRYPT='VOS'?'selected':'')>VOS</option>
+     <option value="AVS" $(SIP_CRYPT='AVS'?'selected':'')>AVS</option>
+     <option value="N2C" $(SIP_CRYPT='N2C'?'selected':'')>N2C</option>
+     <option value="ECM" $(SIP_CRYPT='ECM'?'selected':'')>ECM</option>
+     <option value="ET263" $(SIP_CRYPT='ET263'?'selected':'')>ET263</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+                           <div class="invisible"><br><span class="stitle">信令加密 - RC4</span></div>
+
+                        <div id="sip_signaling_crypt_RC4_div" class="$(SIP_CRYPT='RC4'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">RC4密钥</td>
+                             <td width="160" class="text">
+                              <input type="password" name="sip_rc4_key" id="sip_rc4_key" value="$(SIP_RC4_KEY)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                           <div class="invisible"><br><span class="stitle">信令加密 - ECM</span></div>
+
+                        <div id="sip_signaling_crypt_ECM_div" class="$(SIP_CRYPT='ECM'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;ECM密钥</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_ecm_crypt_key" id="sip_ecm_crypt_key" value="$(ECM_CRYPT_KEY)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                           <div class="invisible"><br><span class="stitle">信令加密 - ET263</span></div>
+
+                        <div id="sip_signaling_crypt_ET263_div" class="$(SIP_CRYPT='ET263'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+
+                             <td width="120" height="25" class="title1">加密方式</td>
+                             <td width="160" class="text">
+  <select name="sip_et263_crypt_type" id="sip_et263_crypt_type_select" class="select" onchange="toggle_selected('sip_et263_crypt_type', 'hide')">
+     <option value="1" $(SIP_ET263_CRYPT_TYPE='1'?'selected':'')>16位倒置</option>
+     <option value="2" $(SIP_ET263_CRYPT_TYPE='2'?'selected':'')>8位倒置</option>
+     <option value="3" $(SIP_ET263_CRYPT_TYPE='3'?'selected':'')>16位奇偶交换</option>
+     <option value="4" $(SIP_ET263_CRYPT_TYPE='4'?'selected':'')>8位奇偶交换</option>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                              </table>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">加密深度</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_et263_crypt_dep" id="sip_et263_crypt_dep" value="$(SIP_ET263_CRYPT_DEP)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                           <div class="invisible"><br></div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                    <tr>
+
+                     <td width="120" height="25" class="title1">信令NAT穿越</td>
+                     <td width="160" class="text">
+  <select name="sip_nat_traversal" id="sip_nat_traversal_select" class="select" onchange="toggle_selected('sip_nat_traversal', 'hide')">
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="NONE" $(SIP_NAT_TRAVERSAL='NONE'?'selected':'')>无</option>
+	<%endif>
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="STUN" $(SIP_NAT_TRAVERSAL='STUN'?'selected':'')>STUN(RFC 3489)</option>
+	<%endif>
+	<%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+     <option value="RELAY" $(SIP_NAT_TRAVERSAL='RELAY'?'selected':'')>中继代理</option>
+	<%endif>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                        <%endif>
+                        <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                        <tr>
+                         <td colspan="2">
+                           <div class="invisible"><br><span class="stitle">信令NAT穿越 - STUN(RFC 3489)</span></div>
+
+                        <div id="sip_nat_traversal_STUN_div" class="$(SIP_NAT_TRAVERSAL='STUN'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">STUN服务器地址</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_stun_server" id="sip_stun_server" value="$(SIP_STUN_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                          </table>
+                        </div>
+
+                        <%endif>
+                        <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>                           <div class="invisible"><br><span class="stitle">信令NAT穿越 - 中继代理</span></div>
+
+                        <div id="sip_nat_traversal_RELAY_div" class="$(SIP_NAT_TRAVERSAL='RELAY'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;地址</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_relay_server" id="sip_relay_server" value="$(SIP_RELAY_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;端口</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_relay_port" id="sip_relay_port" value="$(SIP_RELAY_PORT)" class="edit">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;用户名</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_relay_user" id="sip_relay_user" value="$(SIP_RELAY_USER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;密码</td>
+                             <td width="160" class="text">
+                              <input type="password" name="sip_relay_passwd" id="sip_relay_passwd" value="$(SIP_RELAY_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">
+                             </td>
+                             <td width="160" class="text">
+                              <input type="checkbox" name="sip_relay_encrypt" id="sip_relay_encrypt" onclick="toggle_checkbox('sip_relay_encrypt', 'hide')" $(SIP_RELAY_ENCRYPT='1'?'checked':'')><span>加密</span>
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">备份中继代理1</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_relay_server1" id="sip_relay_server1" value="$(SIP_RELAY_SERVER1)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">备份中继代理2</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_relay_server2" id="sip_relay_server2" value="$(SIP_RELAY_SERVER2)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">备份中继代理3</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_relay_server3" id="sip_relay_server3" value="$(SIP_RELAY_SERVER3)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">备份中继代理4</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_relay_server4" id="sip_relay_server4" value="$(SIP_RELAY_SERVER4)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                          </table>
+                        </div>
+                           <div class="invisible"><br></div>
+                         </td>
+                        </tr>
+
+                        <%endif>
+                      </table>
+                     </td>
+                    </tr>
+
+                    <%endif>
+                  </table>
+                </div>
+                   <div class="invisible"><br></div>
+                 </td>
+                </tr>
+
+              </table>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

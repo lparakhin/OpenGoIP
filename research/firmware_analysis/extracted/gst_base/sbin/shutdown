@@ -1,0 +1,56 @@
+#!/bin/sh
+PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin
+dmesg -n 1
+sync; sync; sync
+
+on_sighup() {
+echo "skip signal"
+}
+trap on_sighup SIGHUP
+
+# kill ash if this is not forked by interactive shell 
+if [ -z "$PS1" ]; then
+	pids=`pidof ash` && echo "Stop [$p] $pids" && kill -9 $pids
+fi
+
+# stop wavesat wimax driver
+[ -f /sub/common/ssmodunload ] && /sub/common/ssmodunload
+# stop running process
+[ -f /etc/init.d/vpnc.sh ] && /etc/init.d/vpnc.sh stop
+[ -f /etc/init.d/voip.sh ] &&  /etc/init.d/voip.sh stop
+
+/etc/init.d/udhcpc.sh stop
+/etc/init.d/pppoe.sh stop
+
+for p in looprun httpdloop boa.arm mini_httpd.arm; do
+	pids=`pidof $p` && echo "Stop [$p] $pids" && kill -9 $pids
+done
+APPS="crond klogd syslogd psntpdate telnetd looprun httpdloop snmpd upnpd vpnc dnsmasq BDserver autoconfigd"
+for p in $APPS; do
+	pids=`pidof $p` && echo "Stop [$p] $pids" && kill $pids
+done
+
+# save the reboot time for time adjust in next boot
+date +"%m%d%H%M%Y.%S" >/etc/ntp.date
+sync;sync
+
+# umount possible fs, especially nfs
+umount -a 2>/dev/null
+
+# down all interface
+for i in `ifconfig -a|cut -c1-8`; do
+	ifconfig $i down && echo Shutdown interface [$i]
+done
+
+# rmmod *
+for m in `lsmod|cut -d' ' -f1|grep -v Module`; do
+	rmmod $m && echo Remove module [$m]
+done
+
+echo Umount jffs2 file system device.
+cd /; umount /flash
+sleep 1
+cat /dev/mtd/0 > /dev/null
+
+#echo /sbin/bbreboot
+#/sbin/bbreboot

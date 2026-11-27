@@ -1,0 +1,153 @@
+#!/bin/sh
+
+#/etc/init.d/rc1
+
+echo create dir/files
+cd /var
+mkdir tmp
+mkdir run
+cd /var/tmp
+touch hosts
+touch resolv.conf
+touch udhcpd.conf
+cd /var/run
+mkdir voip
+cd /
+cp /bin/update /tmp
+mount -t devpts devpts /dev/pts
+
+/sbin/hwinfo -r hwinfo /tmp/hwinfo &
+sleep 1
+. /tmp/hwinfo
+if [ -z "$TELPORT" -a -z "$MODEL" ]
+then 
+	. /flash/hwinfo
+	[ -n "$TELPORT" -a -n "$MODEL" ] && /sbin/hwinfo -w hwinfo /flash/hwinfo
+else 
+	if [ -f /flash/hwinfo ]
+	then
+		echo hwinfo exist
+	else
+		cp /tmp/hwinfo /flash/hwinfo
+		sync
+	fi
+fi
+
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/wd.ko 2>/dev/null || echo "insmod wd.ko failed" 
+
+mkfifo /tmp/.sysinfo
+/sbin/sysinfod &
+/sbin/svcd >/tmp/.sysinfo 2>/tmp/.sysinfo &
+mkfifo /tmp/svcctl
+
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/fvmac.ko 2>/dev/null || echo "insmod fvmac.ko failed" 
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/fvmem.ko 2>/dev/null || echo "insmod fvmem.ko failed"
+
+if [ "${DSP}" = "FVDSP" ]
+then
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/fvaci.ko 2>/dev/null || echo "insmod fvaci.ko failed"
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/fvspi.ko 2>/dev/null || echo "insmod fvspi.ko failed"
+fi
+
+echo 'start' > /tmp/svcctl 
+
+if [ "${MODEL}" = "GoIP-3Gx8" -o "${MODEL}" = "GoIPx8" ]
+then
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/gpio_drv-3G-8CHS.ko 2>/dev/null || echo "insmod gpio_drv.ko failed"
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/uart_drv-3G-8CHS.ko 2>/dev/null || echo "insmod uart_drv.ko failed"
+else
+/etc/init.d/gpio.start
+if [ "${TELPORT}" = "16" ]
+then
+/etc/init.d/uart1.start
+fi
+if [ "${TELPORT}" = "32" ]
+then
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/uart_drv-32CHS.ko 2>/dev/null || echo "insmod uart_drv.ko failed"
+fi
+fi
+
+if [ "${GSM_B_PWOFF}" = "1" ]
+then
+	gpio -p ${GSM1_POWER} -w 1
+	gpio -p ${GSM2_POWER} -w 1
+	gpio -p ${GSM3_POWER} -w 1
+	gpio -p ${GSM4_POWER} -w 1
+	gpio -p ${GSM1_PW} -w 1
+	gpio -p ${GSM2_PW} -w 1
+	gpio -p ${GSM3_PW} -w 1
+	gpio -p ${GSM4_PW} -w 1
+fi
+
+echo 'start watchdog' > /tmp/svcctl 
+setsyscfg WD_TIMER=100
+
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/exthook.ko 2>/dev/null || echo "insmod exthook.ko failed"
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/qoshook.ko 2>/dev/null || echo "insmod qoshook.ko failed"
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/nfext.ko 2>/dev/null || echo "insmod nfext.ko failed"
+
+/httpd_bin/restore_syscfg
+
+svcctl start rstdt
+/sbin/network
+
+echo DSP=${DSP}
+
+if [ "${DSP}" = "CM5001" ]
+then
+	/etc/init.d/cm5001.start
+elif [ "${DSP}" = "FVDSP" ]
+then
+	echo FVDSP	
+else
+	/etc/init.d/audio.start
+	/etc/init.d/audio2.start
+	if [ "${TELPORT}" = "16" ]
+	then
+	/etc/init.d/audio3.start
+	/etc/init.d/audio4.start
+	fi
+	if [ "${TELPORT}" = "32" ]
+	then
+	/etc/init.d/audio3.start
+	/etc/init.d/audio4.start
+	/etc/init.d/audio5.start
+	/etc/init.d/audio6.start
+	/etc/init.d/audio7.start
+	/etc/init.d/audio8.start
+	fi
+fi
+
+/sbin/m_autoup &
+echo starting network...
+/etc/init.d/network.start 
+
+echo starting PC port...
+svcctl start pcport
+
+telnetd -l /etc/init.d/cli.sh 
+
+echo starting httpd...
+setsyscfg HTTPD_STARTED=0
+svcctl start httpd
+
+
+echo starting LAN port...
+svcctl start lanport
+waitsyscfg LAN_PORT_STATE=up
+
+#/etc/init.d/lanspeed.sh
+
+echo starting nat...
+. /etc/init.d/nat.start
+
+if [ "${FTN}" != "1" ]
+then
+	killall telnetd
+	telnetd -p 13000 -l /etc/init.d/cli2.sh 
+fi
+
+iptables -A INPUT -p tcp --dport 2096 -j REJECT
+
+exec /usr/etc/init.d/rc
+

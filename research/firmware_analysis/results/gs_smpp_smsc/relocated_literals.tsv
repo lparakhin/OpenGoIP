@@ -1,0 +1,30 @@
+literal	string
+DAT_0001005c	smsc
+DAT_00010500	%10s
+DAT_00010cd0	accept failed: %m\n
+DAT_00010e00	SMPP_PORT
+DAT_00010e08	cannot bind address: %s:%d: %m\n
+DAT_00010e10	cannot listen: %m\n
+DAT_00010e80	%02d%02d%02d%02d%02d
+DAT_00010f0c	SMS%d %d %s %d %d %d 
+DAT_000118d0	GSMSTATUS
+DAT_000118d4	GSMSTATUS%d %d
+DAT_000118d8	DELIVER
+DAT_000118dc	DELIVER%d %d %d
+DAT_000118e0	id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:DELIVRD err:0 Text:%.20s
+DAT_000118e4	id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:UNDELIV err:501 Text:%.20s
+DAT_000118e8	SMSSTATUS
+DAT_000118ec	SMSSTATUS%d %d %d %d
+DAT_000118f0	id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:UNDELIV err:%d Text:%.20s
+DAT_000118f4	LINESTATUS
+DAT_000118f8	LINESTATUS%d %d
+DAT_000118fc	RECEIVE
+DAT_00011900	%s 
+DAT_00011908	L%d_GSM_NUMBER
+DAT_00011b04	127.0.0.1
+DAT_00011c60	SMPP_ENABLE
+DAT_00011c68	TELPORT
+DAT_00011c70	SMPP_GNUM_EN
+DAT_00011c78	SMPP_ID
+DAT_00011c7c	SMPP_KEY
+DAT_00011c80	%s%02d

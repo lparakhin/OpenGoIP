@@ -1,0 +1,1126 @@
+{
+  "source": "evidence/firmware/gs_ata/0004092c_FUN_0004092c.c",
+  "meaning": "literal annotations; context/argument order requires C source",
+  "literals": [
+    {
+      "line": 139,
+      "literal": "DAT_00041934",
+      "text": "sms_udps_callback"
+    },
+    {
+      "line": 140,
+      "literal": "DAT_00041938",
+      "text": "smsudps.c"
+    },
+    {
+      "line": 142,
+      "literal": "DAT_0004193c",
+      "text": "SYS ERROR: %m"
+    },
+    {
+      "line": 156,
+      "literal": "DAT_00041934",
+      "text": "sms_udps_callback"
+    },
+    {
+      "line": 156,
+      "literal": "DAT_00041938",
+      "text": "smsudps.c"
+    },
+    {
+      "line": 156,
+      "literal": "DAT_00041948",
+      "text": "recvfrom:%s"
+    },
+    {
+      "line": 163,
+      "literal": "DAT_00041934",
+      "text": "sms_udps_callback"
+    },
+    {
+      "line": 163,
+      "literal": "DAT_00041938",
+      "text": "smsudps.c"
+    },
+    {
+      "line": 163,
+      "literal": "DAT_00041950",
+      "text": "line%d, sock:%d ip:%s port:%d received:%s len:%d"
+    },
+    {
+      "line": 169,
+      "literal": "DAT_00041958",
+      "text": "reg"
+    },
+    {
+      "line": 187,
+      "literal": "DAT_0004195c",
+      "text": "LINE%d_%s"
+    },
+    {
+      "line": 187,
+      "literal": "DAT_00041960",
+      "text": "SMS_LOGIN"
+    },
+    {
+      "line": 195,
+      "literal": "DAT_0004195c",
+      "text": "LINE%d_%s"
+    },
+    {
+      "line": 195,
+      "literal": "DAT_00041960",
+      "text": "SMS_LOGIN"
+    },
+    {
+      "line": 201,
+      "literal": "DAT_0004196c",
+      "text": "USSDEXIT"
+    },
+    {
+      "line": 204,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 208,
+      "literal": "DAT_00041984",
+      "text": "USSDERROR %d PasswordError"
+    },
+    {
+      "line": 222,
+      "literal": "DAT_00041970",
+      "text": "USSD"
+    },
+    {
+      "line": 226,
+      "literal": "DAT_00041978",
+      "text": "%*s %d %64s %1000c"
+    },
+    {
+      "line": 228,
+      "literal": "DAT_00041934",
+      "text": "sms_udps_callback"
+    },
+    {
+      "line": 228,
+      "literal": "DAT_00041938",
+      "text": "smsudps.c"
+    },
+    {
+      "line": 228,
+      "literal": "DAT_0004197c",
+      "text": "ussdcmd :%s"
+    },
+    {
+      "line": 233,
+      "literal": "DAT_00041984",
+      "text": "USSDERROR %d PasswordError"
+    },
+    {
+      "line": 251,
+      "literal": "DAT_0004198c",
+      "text": "%*s %d %64s %d %d"
+    },
+    {
+      "line": 255,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 273,
+      "literal": "DAT_00041994",
+      "text": "%*s %d %64s %d %d %64s %d"
+    },
+    {
+      "line": 278,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 293,
+      "literal": "DAT_00041998",
+      "text": "GSM"
+    },
+    {
+      "line": 297,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 301,
+      "literal": "DAT_0004199c",
+      "text": "GSMERROR %d PasswordError"
+    },
+    {
+      "line": 304,
+      "literal": "DAT_000419a0",
+      "text": "GSM:%d;get_gsm_num:%s"
+    },
+    {
+      "line": 308,
+      "literal": "DAT_000419a4",
+      "text": ";get_exp_time:%d;get_remain_time:%d"
+    },
+    {
+      "line": 311,
+      "literal": "DAT_000419a8",
+      "text": ";get_gsm_state:%s"
+    },
+    {
+      "line": 314,
+      "literal": "DAT_000419ac",
+      "text": ";imei:%s"
+    },
+    {
+      "line": 317,
+      "literal": "DAT_000419b0",
+      "text": ";out_call_interval:%d"
+    },
+    {
+      "line": 321,
+      "literal": "DAT_000419b4",
+      "text": ";module_down:%d"
+    },
+    {
+      "line": 325,
+      "literal": "DAT_000419b8",
+      "text": "get_gsm_num"
+    },
+    {
+      "line": 328,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 332,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 335,
+      "literal": "DAT_000419bc",
+      "text": "get_gsm_num %d %s"
+    },
+    {
+      "line": 340,
+      "literal": "DAT_000419c0",
+      "text": "set_gsm_num"
+    },
+    {
+      "line": 344,
+      "literal": "DAT_00041ae8",
+      "text": "%*s %d %64s %64s"
+    },
+    {
+      "line": 348,
+      "literal": "DAT_000419c4",
+      "text": "ERROR %d %s PasswordError"
+    },
+    {
+      "line": 350,
+      "literal": "DAT_000419c8",
+      "text": "set_gsm_num %d %s ok"
+    },
+    {
+      "line": 360,
+      "literal": "DAT_000419cc",
+      "text": "get_exp_time"
+    },
+    {
+      "line": 363,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 367,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 370,
+      "literal": "DAT_000419d0",
+      "text": "get_exp_time %d %d"
+    },
+    {
+      "line": 375,
+      "literal": "DAT_000419d4",
+      "text": "get_remain_time"
+    },
+    {
+      "line": 378,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 382,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 385,
+      "literal": "DAT_000419d8",
+      "text": "get_remain_time %d %d"
+    },
+    {
+      "line": 390,
+      "literal": "DAT_000419dc",
+      "text": "set_exp_time"
+    },
+    {
+      "line": 393,
+      "literal": "DAT_00041acc",
+      "text": "%*s %d %d %64s"
+    },
+    {
+      "line": 397,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 399,
+      "literal": "DAT_000419e0",
+      "text": "set_exp_time %d %d ok"
+    },
+    {
+      "line": 407,
+      "literal": "DAT_000419e4",
+      "text": "reset_remain_time"
+    },
+    {
+      "line": 410,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 414,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 417,
+      "literal": "DAT_000419e8",
+      "text": "reset_remain_time %d ok"
+    },
+    {
+      "line": 421,
+      "literal": "DAT_000419ec",
+      "text": "get_gsm_state"
+    },
+    {
+      "line": 424,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 428,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 431,
+      "literal": "DAT_000419f0",
+      "text": "get_remain_time %d %s"
+    },
+    {
+      "line": 436,
+      "literal": "DAT_000419f4",
+      "text": "get_imei"
+    },
+    {
+      "line": 439,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 443,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 446,
+      "literal": "DAT_000419f8",
+      "text": "get_imei %d %s"
+    },
+    {
+      "line": 451,
+      "literal": "DAT_000419fc",
+      "text": "set_imei"
+    },
+    {
+      "line": 455,
+      "literal": "DAT_00041a00",
+      "text": "%*s %d %15s %64s"
+    },
+    {
+      "line": 459,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 461,
+      "literal": "DAT_00041a04",
+      "text": "set_imei %d %s ok"
+    },
+    {
+      "line": 467,
+      "literal": "DAT_00041a08",
+      "text": "get_out_call_interval"
+    },
+    {
+      "line": 470,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 472,
+      "literal": "DAT_00041934",
+      "text": "sms_udps_callback"
+    },
+    {
+      "line": 472,
+      "literal": "DAT_00041938",
+      "text": "smsudps.c"
+    },
+    {
+      "line": 472,
+      "literal": "DAT_00041a0c",
+      "text": "get_out_call_interval!"
+    },
+    {
+      "line": 477,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 480,
+      "literal": "DAT_00041a14",
+      "text": "get_out_call_interval %d %d"
+    },
+    {
+      "line": 485,
+      "literal": "DAT_00041a18",
+      "text": "set_out_call_interval"
+    },
+    {
+      "line": 488,
+      "literal": "DAT_00041acc",
+      "text": "%*s %d %d %64s"
+    },
+    {
+      "line": 491,
+      "literal": "DAT_00041934",
+      "text": "sms_udps_callback"
+    },
+    {
+      "line": 491,
+      "literal": "DAT_00041938",
+      "text": "smsudps.c"
+    },
+    {
+      "line": 491,
+      "literal": "DAT_00041a1c",
+      "text": "set_out_call_interval!"
+    },
+    {
+      "line": 497,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 500,
+      "literal": "DAT_00041a28",
+      "text": "set_out_call_interval %d %d ok"
+    },
+    {
+      "line": 505,
+      "literal": "DAT_00041a2c",
+      "text": "svr_drop_call"
+    },
+    {
+      "line": 508,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 512,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 514,
+      "literal": "DAT_00041934",
+      "text": "sms_udps_callback"
+    },
+    {
+      "line": 514,
+      "literal": "DAT_00041938",
+      "text": "smsudps.c"
+    },
+    {
+      "line": 515,
+      "literal": "DAT_00041a90",
+      "text": "CHECK POINT"
+    },
+    {
+      "line": 517,
+      "literal": "DAT_00041a34",
+      "text": "scr_drop_call %d ok"
+    },
+    {
+      "line": 521,
+      "literal": "DAT_00041a38",
+      "text": "svr_reboot_module"
+    },
+    {
+      "line": 524,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 528,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 530,
+      "literal": "DAT_00041a3c",
+      "text": "svr_reboot_module %d ok"
+    },
+    {
+      "line": 539,
+      "literal": "DAT_00041a40",
+      "text": "svr_reboot_dev"
+    },
+    {
+      "line": 542,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 546,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 548,
+      "literal": "DAT_00041a44",
+      "text": "svr_reboot_dev %d ok"
+    },
+    {
+      "line": 557,
+      "literal": "DAT_00041a48",
+      "text": "disable_sim"
+    },
+    {
+      "line": 560,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 564,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 567,
+      "literal": "DAT_00041a4c",
+      "text": "disable_sim %d ok"
+    },
+    {
+      "line": 572,
+      "literal": "DAT_00041a50",
+      "text": "GoIP Disable SIM"
+    },
+    {
+      "line": 580,
+      "literal": "DAT_00041a54",
+      "text": "module_ctl_i"
+    },
+    {
+      "line": 584,
+      "literal": "DAT_00041a70",
+      "text": "%*s %d %32s %64s"
+    },
+    {
+      "line": 589,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 594,
+      "literal": "DAT_00041a5c",
+      "text": "module_ctl_i %d ok"
+    },
+    {
+      "line": 605,
+      "literal": "DAT_00041a60",
+      "text": "module_ctl"
+    },
+    {
+      "line": 609,
+      "literal": "DAT_00041a70",
+      "text": "%*s %d %32s %64s"
+    },
+    {
+      "line": 614,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 627,
+      "literal": "DAT_00041a68",
+      "text": "module_ctl %d ok"
+    },
+    {
+      "line": 633,
+      "literal": "DAT_00041a6c",
+      "text": "callout_ctl"
+    },
+    {
+      "line": 637,
+      "literal": "DAT_00041a70",
+      "text": "%*s %d %32s %64s"
+    },
+    {
+      "line": 642,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 646,
+      "literal": "DAT_00041a78",
+      "text": "callout_ctl %d ok"
+    },
+    {
+      "line": 665,
+      "literal": "DAT_00041a7c",
+      "text": "HWINDISABLE"
+    },
+    {
+      "line": 669,
+      "literal": "DAT_00041a80",
+      "text": "HWS"
+    },
+    {
+      "line": 673,
+      "literal": "DAT_00041a84",
+      "text": "sms_udps_callback"
+    },
+    {
+      "line": 674,
+      "literal": "DAT_00041a88",
+      "text": "smsudps.c"
+    },
+    {
+      "line": 676,
+      "literal": "DAT_00041a90",
+      "text": "CHECK POINT"
+    },
+    {
+      "line": 681,
+      "literal": "DAT_00041a94",
+      "text": "set_base_cell"
+    },
+    {
+      "line": 684,
+      "literal": "DAT_00041acc",
+      "text": "%*s %d %d %64s"
+    },
+    {
+      "line": 689,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 692,
+      "literal": "DAT_00041a98",
+      "text": "set_base_cell %d %d ok"
+    },
+    {
+      "line": 697,
+      "literal": "DAT_00041a9c",
+      "text": "get_cells_list"
+    },
+    {
+      "line": 700,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 705,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 708,
+      "literal": "DAT_00041aa0",
+      "text": "get_cells_list %d ok"
+    },
+    {
+      "line": 712,
+      "literal": "DAT_00041aa4",
+      "text": "CURCELL"
+    },
+    {
+      "line": 715,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 720,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 723,
+      "literal": "DAT_00041aa8",
+      "text": "CURCELL %d %d"
+    },
+    {
+      "line": 728,
+      "literal": "DAT_00041aac",
+      "text": "set_num"
+    },
+    {
+      "line": 732,
+      "literal": "DAT_00041ae8",
+      "text": "%*s %d %64s %64s"
+    },
+    {
+      "line": 737,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 739,
+      "literal": "DAT_00041ab0",
+      "text": "set_num %d ok"
+    },
+    {
+      "line": 743,
+      "literal": "DAT_00041abc",
+      "text": "L%d_%s"
+    },
+    {
+      "line": 745,
+      "literal": "DAT_00041ac0",
+      "text": "GSM_NUMBER"
+    },
+    {
+      "line": 754,
+      "literal": "DAT_00041ab4",
+      "text": "reset_num"
+    },
+    {
+      "line": 757,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 762,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 764,
+      "literal": "DAT_00041ab8",
+      "text": "reset_num %d ok"
+    },
+    {
+      "line": 766,
+      "literal": "DAT_00041abc",
+      "text": "L%d_%s"
+    },
+    {
+      "line": 768,
+      "literal": "DAT_00041ac0",
+      "text": "GSM_NUMBER"
+    },
+    {
+      "line": 774,
+      "literal": "DAT_00041ac8",
+      "text": "status_flag"
+    },
+    {
+      "line": 778,
+      "literal": "DAT_00041acc",
+      "text": "%*s %d %d %64s"
+    },
+    {
+      "line": 785,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 787,
+      "literal": "DAT_00041ad0",
+      "text": "status_flag %d ok"
+    },
+    {
+      "line": 798,
+      "literal": "DAT_00041ad4",
+      "text": "ATSTART"
+    },
+    {
+      "line": 802,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 808,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 814,
+      "literal": "DAT_00041ad8",
+      "text": "ATSTART %d OK"
+    },
+    {
+      "line": 818,
+      "literal": "DAT_00041adc",
+      "text": "ATSTOP"
+    },
+    {
+      "line": 822,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 828,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 833,
+      "literal": "DAT_00041ae0",
+      "text": "STOP %d OK"
+    },
+    {
+      "line": 838,
+      "literal": "DAT_00041ae4",
+      "text": "ATCMD"
+    },
+    {
+      "line": 843,
+      "literal": "DAT_00041ae8",
+      "text": "%*s %d %64s %64s"
+    },
+    {
+      "line": 850,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 858,
+      "literal": "DAT_00041aec",
+      "text": "ATCMD %d OK"
+    },
+    {
+      "line": 859,
+      "literal": "DAT_00041af0",
+      "text": "GETCMD:%s"
+    },
+    {
+      "line": 865,
+      "literal": "DAT_00041af4",
+      "text": "ATALIVE"
+    },
+    {
+      "line": 868,
+      "literal": "DAT_00041af8",
+      "text": "%*s %d %64s"
+    },
+    {
+      "line": 873,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 875,
+      "literal": "DAT_00041afc",
+      "text": "ATALIVE %d Not_Start"
+    },
+    {
+      "line": 879,
+      "literal": "DAT_00041b00",
+      "text": "ATALIVE %d OK"
+    },
+    {
+      "line": 883,
+      "literal": "DAT_00041b34",
+      "text": "RECEIVE"
+    },
+    {
+      "line": 886,
+      "literal": "DAT_00041b04",
+      "text": "REMAIN"
+    },
+    {
+      "line": 889,
+      "literal": "DAT_00041b08",
+      "text": "STATE"
+    },
+    {
+      "line": 892,
+      "literal": "DAT_00041b0c",
+      "text": "RECORD"
+    },
+    {
+      "line": 895,
+      "literal": "DAT_00041b10",
+      "text": "EXPIRY"
+    },
+    {
+      "line": 897,
+      "literal": "DAT_00041b14",
+      "text": "CELLS"
+    },
+    {
+      "line": 899,
+      "literal": "DAT_00041b18",
+      "text": "CELLINFO"
+    },
+    {
+      "line": 901,
+      "literal": "DAT_00041b1c",
+      "text": "CGATT"
+    },
+    {
+      "line": 903,
+      "literal": "DAT_00041b20",
+      "text": "BCCH"
+    },
+    {
+      "line": 906,
+      "literal": "DAT_00041b24",
+      "text": "HANGUP"
+    },
+    {
+      "line": 909,
+      "literal": "DAT_00041b28",
+      "text": "USSN"
+    },
+    {
+      "line": 912,
+      "literal": "DAT_00041b2c",
+      "text": "DELIVER"
+    },
+    {
+      "line": 916,
+      "literal": "DAT_00041b30",
+      "text": "%64s %d %64s"
+    },
+    {
+      "line": 918,
+      "literal": "DAT_00041b34",
+      "text": "RECEIVE"
+    },
+    {
+      "line": 922,
+      "literal": "DAT_00041b38",
+      "text": "DONE"
+    },
+    {
+      "line": 936,
+      "literal": "DAT_00041b3c",
+      "text": "DONE %d\\n"
+    },
+    {
+      "line": 944,
+      "literal": "DAT_00041b40",
+      "text": "SEND"
+    },
+    {
+      "line": 972,
+      "literal": "DAT_000434c8",
+      "text": "ERROR %d %d SENDID\\n"
+    },
+    {
+      "line": 979,
+      "literal": "DAT_000434b8",
+      "text": "WAIT %d %d \\n"
+    },
+    {
+      "line": 981,
+      "literal": "DAT_000434bc",
+      "text": "OK %d %d \\n"
+    },
+    {
+      "line": 982,
+      "literal": "DAT_000434c0",
+      "text": "ERROR %d %d \\n"
+    },
+    {
+      "line": 995,
+      "literal": "DAT_000434c4",
+      "text": "OK %d %d\\n"
+    },
+    {
+      "line": 1057,
+      "literal": "DAT_000434b8",
+      "text": "WAIT %d %d \\n"
+    },
+    {
+      "line": 1066,
+      "literal": "DAT_000434b8",
+      "text": "WAIT %d %d \\n"
+    },
+    {
+      "line": 1071,
+      "literal": "DAT_000434cc",
+      "text": "PASSWORD"
+    },
+    {
+      "line": 1097,
+      "literal": "DAT_00043508",
+      "text": "SEND %d\\n"
+    },
+    {
+      "line": 1099,
+      "literal": "DAT_000434d0",
+      "text": "ERROR %d PASSWORD\\n"
+    },
+    {
+      "line": 1104,
+      "literal": "DAT_000434d0",
+      "text": "ERROR %d PASSWORD\\n"
+    },
+    {
+      "line": 1107,
+      "literal": "DAT_00043508",
+      "text": "SEND %d\\n"
+    },
+    {
+      "line": 1115,
+      "literal": "DAT_000434d4",
+      "text": "SMS"
+    },
+    {
+      "line": 1120,
+      "literal": "DAT_000434dc",
+      "text": "%*s %d %d %64s %64s %3500c"
+    },
+    {
+      "line": 1124,
+      "literal": "DAT_000434e8",
+      "text": "sms_udps_callback"
+    },
+    {
+      "line": 1124,
+      "literal": "DAT_000434ec",
+      "text": "smsudps.c"
+    },
+    {
+      "line": 1125,
+      "literal": "DAT_000434e4",
+      "text": "sendid:%d, telid:%d, pass:%s, telnum:%s, buf:%s"
+    },
+    {
+      "line": 1133,
+      "literal": "DAT_00041a24",
+      "text": "ERROR %d PasswordError"
+    },
+    {
+      "line": 1160,
+      "literal": "DAT_000434b8",
+      "text": "WAIT %d %d \\n"
+    },
+    {
+      "line": 1162,
+      "literal": "DAT_000434bc",
+      "text": "OK %d %d \\n"
+    },
+    {
+      "line": 1163,
+      "literal": "DAT_000434c0",
+      "text": "ERROR %d %d \\n"
+    },
+    {
+      "line": 1170,
+      "literal": "DAT_00043500",
+      "text": "ERROR %d too_many_sends_in_server\\n"
+    },
+    {
+      "line": 1185,
+      "literal": "DAT_000434f4",
+      "text": "MSG"
+    },
+    {
+      "line": 1187,
+      "literal": "DAT_000434f8",
+      "text": "FMSG"
+    },
+    {
+      "line": 1189,
+      "literal": "DAT_000434fc",
+      "text": "%*s %d %d "
+    },
+    {
+      "line": 1204,
+      "literal": "DAT_00043508",
+      "text": "SEND %d\\n"
+    },
+    {
+      "line": 1206,
+      "literal": "DAT_00043504",
+      "text": "PASSWORD %d\\n"
+    },
+    {
+      "line": 1207,
+      "literal": "DAT_00043508",
+      "text": "SEND %d\\n"
+    },
+    {
+      "line": 1208,
+      "literal": "DAT_000434b8",
+      "text": "WAIT %d %d \\n"
+    },
+    {
+      "line": 1215,
+      "literal": "DAT_00043500",
+      "text": "ERROR %d too_many_sends_in_server\\n"
+    },
+    {
+      "line": 1239,
+      "literal": "DAT_00043504",
+      "text": "PASSWORD %d\\n"
+    },
+    {
+      "line": 1281,
+      "literal": "DAT_000434e8",
+      "text": "sms_udps_callback"
+    },
+    {
+      "line": 1281,
+      "literal": "DAT_000434ec",
+      "text": "smsudps.c"
+    },
+    {
+      "line": 1281,
+      "literal": "DAT_0004350c",
+      "text": "line%d, sendto:%s"
+    },
+    {
+      "line": 1289,
+      "literal": "DAT_000434e8",
+      "text": "sms_udps_callback"
+    },
+    {
+      "line": 1289,
+      "literal": "DAT_000434ec",
+      "text": "smsudps.c"
+    },
+    {
+      "line": 1289,
+      "literal": "DAT_00043514",
+      "text": "sendto:%s"
+    },
+    {
+      "line": 1301,
+      "literal": "DAT_000434c4",
+      "text": "OK %d %d\\n"
+    }
+  ]
+}

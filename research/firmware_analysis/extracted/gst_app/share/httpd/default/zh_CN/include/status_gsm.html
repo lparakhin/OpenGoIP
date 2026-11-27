@@ -1,0 +1,1650 @@
+	<%if $(GSM_MODULE!='MC8618') && $(GSM_MODULE!='EC25')>
+          <table border="0" cellpadding="0" cellspacing="0" width="99%">
+
+            <tr>
+             <td colspan="2" class="title2" height="25" >GSM</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+             <div id="gsm_info" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+
+                 <td height="10" class="title1" id="remote_sim_enable">远程SIM:&nbsp;$(RMSIM_ENABLE='0'?'禁用':'启用')</td>
+                </tr>
+			   </table>
+			   <table border="1" cellpadding="0" cellspacing="0" width="100%">
+				<tr>
+                 <td height="25" class="title1" align="center">线路</td>
+	<%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="title1" align="center">SIM</td>
+	<%endif>
+                 <td height="25" class="title1" align="center">注册</td>
+                 <td height="25" class="title1" align="center">信号</td>
+                 <td height="25" class="title1" align="center">GPRS注册</td>
+                 <td height="25" class="title1" align="center">GPRS附着</td>
+                 <td height="25" class="title1" align="center">运营商</td>
+                 <td height="25" class="title1" align="center">基站模式</td>
+                 <td height="25" class="title1" align="center" title="Broadcast Control Channel">BCCH</td>
+                 <td height="25" class="title1" align="center">位置区编码</td>
+				</tr>
+
+                <%if $(TELPORT -ge 1)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l1_module_status_gsm">$(M1_DOWN='1'?'<font color="#FF0000">1 OFF</font>':'1')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l1_gsm_sim">$(LINE1_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+		<%if $(GSM_MODULE='H330')>
+                <%if $(LINE1_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l1_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l1_gsm_status">&nbsp;$(LINE1_GTRAT_ST)</td>
+                <%endif>
+		<%else>
+                <%if $(LINE1_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l1_gsm_status">Y</td>
+                <%elif $(LINE1_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l1_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l1_gsm_status">&nbsp;$(LINE1_GSM_STATUS)</td>
+                <%endif>
+                <%endif>
+                <%if $(LINE1_GSM_SIGNAL='99') || $(LINE1_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l1_gsm_signal">&nbsp;<font color="#FF0000">$(LINE1_GSM_SIGNAL)</font></td>
+                <%elif $(LINE1_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l1_gsm_signal">&nbsp;<font color="#FF8000">$(LINE1_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l1_gsm_signal">&nbsp;$(LINE1_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l1_gsm_gprs_login">&nbsp;$(LINE1_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE1_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l1_gsm_gprs_attach">&nbsp;$(LINE1_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE1_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l1_gsm_cur_oper">&nbsp;$(LINE1_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l1_gsm_bst">&nbsp;$(LINE1_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l1_gsm_cur_bst">&nbsp;$(LINE1_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l1_lac">&nbsp;$(LINE1_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 2)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l2_module_status_gsm">$(M2_DOWN='1'?'<font color="#FF0000">2 OFF</font>':'2')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l2_gsm_sim">$(LINE2_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+		<%if $(GSM_MODULE='H330')>
+                <%if $(LINE2_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l2_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l2_gsm_status">&nbsp;$(LINE2_GTRAT_ST)</td>
+                <%endif>
+		<%else>
+                <%if $(LINE2_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l2_gsm_status">Y</td>
+                <%elif $(LINE2_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l2_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l2_gsm_status">&nbsp;$(LINE2_GSM_STATUS)</td>
+                <%endif>
+                <%endif>
+                <%if $(LINE2_GSM_SIGNAL='99') || $(LINE2_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l2_gsm_signal">&nbsp;<font color="#FF0000">$(LINE2_GSM_SIGNAL)</font></td>
+                <%elif $(LINE2_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l2_gsm_signal">&nbsp;<font color="#FF8000">$(LINE2_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l2_gsm_signal">&nbsp;$(LINE2_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l2_gsm_gprs_login">&nbsp;$(LINE2_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE2_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l2_gsm_gprs_attach">&nbsp;$(LINE2_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE2_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l2_gsm_cur_oper">&nbsp;$(LINE2_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l2_gsm_bst">&nbsp;$(LINE2_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l2_gsm_cur_bst">&nbsp;$(LINE2_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l2_lac">&nbsp;$(LINE2_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 3)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l3_module_status_gsm">$(M3_DOWN='1'?'<font color="#FF0000">3 OFF</font>':'3')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l3_gsm_sim">$(LINE3_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+		<%if $(GSM_MODULE='H330')>
+                <%if $(LINE3_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l3_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l3_gsm_status">&nbsp;$(LINE3_GTRAT_ST)</td>
+                <%endif>
+		<%else>
+                <%if $(LINE3_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l3_gsm_status">Y</td>
+                <%elif $(LINE3_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l3_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l3_gsm_status">&nbsp;$(LINE3_GSM_STATUS)</td>
+                <%endif>
+                <%endif>
+                <%if $(LINE3_GSM_SIGNAL='99') || $(LINE3_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l3_gsm_signal">&nbsp;<font color="#FF0000">$(LINE3_GSM_SIGNAL)</font></td>
+                <%elif $(LINE3_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l3_gsm_signal">&nbsp;<font color="#FF8000">$(LINE3_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l3_gsm_signal">&nbsp;$(LINE3_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l3_gsm_gprs_login">&nbsp;$(LINE3_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE3_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l3_gsm_gprs_attach">&nbsp;$(LINE3_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE3_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l3_gsm_cur_oper">&nbsp;$(LINE3_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l3_gsm_bst">&nbsp;$(LINE3_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l3_gsm_cur_bst">&nbsp;$(LINE3_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l3_lac">&nbsp;$(LINE3_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 4)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l4_module_status_gsm">$(M4_DOWN='1'?'<font color="#FF0000">4 OFF</font>':'4')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l4_gsm_sim">$(LINE4_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+		<%if $(GSM_MODULE='H330')>
+                <%if $(LINE4_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l4_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l4_gsm_status">&nbsp;$(LINE4_GTRAT_ST)</td>
+                <%endif>
+		<%else>
+                <%if $(LINE4_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l4_gsm_status">Y</td>
+                <%elif $(LINE4_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l4_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l4_gsm_status">&nbsp;$(LINE4_GSM_STATUS)</td>
+                <%endif>
+                <%endif>
+                <%if $(LINE4_GSM_SIGNAL='99') || $(LINE4_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l4_gsm_signal">&nbsp;<font color="#FF0000">$(LINE4_GSM_SIGNAL)</font></td>
+                <%elif $(LINE4_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l4_gsm_signal">&nbsp;<font color="#FF8000">$(LINE4_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l4_gsm_signal">&nbsp;$(LINE4_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l4_gsm_gprs_login">&nbsp;$(LINE4_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE4_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l4_gsm_gprs_attach">&nbsp;$(LINE4_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE4_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l4_gsm_cur_oper">&nbsp;$(LINE4_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l4_gsm_bst">&nbsp;$(LINE4_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l4_gsm_cur_bst">&nbsp;$(LINE4_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l4_lac">&nbsp;$(LINE4_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 5)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l5_module_status_gsm">$(M5_DOWN='1'?'<font color="#FF0000">5 OFF</font>':'5')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l5_gsm_sim">$(LINE5_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+		<%if $(GSM_MODULE='H330')>
+                <%if $(LINE5_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l5_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l5_gsm_status">&nbsp;$(LINE5_GTRAT_ST)</td>
+                <%endif>
+		<%else>
+                <%if $(LINE5_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l5_gsm_status">Y</td>
+                <%elif $(LINE5_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l5_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l5_gsm_status">&nbsp;$(LINE5_GSM_STATUS)</td>
+                <%endif>
+                <%endif>
+                <%if $(LINE5_GSM_SIGNAL='99') || $(LINE5_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l5_gsm_signal">&nbsp;<font color="#FF0000">$(LINE5_GSM_SIGNAL)</font></td>
+                <%elif $(LINE5_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l5_gsm_signal">&nbsp;<font color="#FF8000">$(LINE5_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l5_gsm_signal">&nbsp;$(LINE5_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l5_gsm_gprs_login">&nbsp;$(LINE5_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE5_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l5_gsm_gprs_attach">&nbsp;$(LINE5_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE5_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l5_gsm_cur_oper">&nbsp;$(LINE5_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l5_gsm_bst">&nbsp;$(LINE5_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l5_gsm_cur_bst">&nbsp;$(LINE5_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l5_lac">&nbsp;$(LINE5_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 6)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l6_module_status_gsm">$(M6_DOWN='1'?'<font color="#FF0000">6 OFF</font>':'6')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l6_gsm_sim">$(LINE6_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+		<%if $(GSM_MODULE='H330')>
+                <%if $(LINE6_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l6_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l6_gsm_status">&nbsp;$(LINE6_GTRAT_ST)</td>
+                <%endif>
+		<%else>
+                <%if $(LINE6_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l6_gsm_status">Y</td>
+                <%elif $(LINE6_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l6_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l6_gsm_status">&nbsp;$(LINE6_GSM_STATUS)</td>
+                <%endif>
+                <%endif>
+                <%if $(LINE6_GSM_SIGNAL='99') || $(LINE6_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l6_gsm_signal">&nbsp;<font color="#FF0000">$(LINE6_GSM_SIGNAL)</font></td>
+                <%elif $(LINE6_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l6_gsm_signal">&nbsp;<font color="#FF8000">$(LINE6_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l6_gsm_signal">&nbsp;$(LINE6_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l6_gsm_gprs_login">&nbsp;$(LINE6_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE6_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l6_gsm_gprs_attach">&nbsp;$(LINE6_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE6_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l6_gsm_cur_oper">&nbsp;$(LINE6_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l6_gsm_bst">&nbsp;$(LINE6_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l6_gsm_cur_bst">&nbsp;$(LINE6_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l6_lac">&nbsp;$(LINE6_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 7)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l7_module_status_gsm">$(M7_DOWN='1'?'<font color="#FF0000">7 OFF</font>':'7')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l7_gsm_sim">$(LINE7_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+		<%if $(GSM_MODULE='H330')>
+                <%if $(LINE7_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l7_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l7_gsm_status">&nbsp;$(LINE7_GTRAT_ST)</td>
+                <%endif>
+		<%else>
+                <%if $(LINE7_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l7_gsm_status">Y</td>
+                <%elif $(LINE7_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l7_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l7_gsm_status">&nbsp;$(LINE7_GSM_STATUS)</td>
+                <%endif>
+                <%endif>
+                <%if $(LINE7_GSM_SIGNAL='99') || $(LINE7_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l7_gsm_signal">&nbsp;<font color="#FF0000">$(LINE7_GSM_SIGNAL)</font></td>
+                <%elif $(LINE7_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l7_gsm_signal">&nbsp;<font color="#FF8000">$(LINE7_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l7_gsm_signal">&nbsp;$(LINE7_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l7_gsm_gprs_login">&nbsp;$(LINE7_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE7_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l7_gsm_gprs_attach">&nbsp;$(LINE7_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE7_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l7_gsm_cur_oper">&nbsp;$(LINE7_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l7_gsm_bst">&nbsp;$(LINE7_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l7_gsm_cur_bst">&nbsp;$(LINE7_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l7_lac">&nbsp;$(LINE7_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 8)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l8_module_status_gsm">$(M8_DOWN='1'?'<font color="#FF0000">8 OFF</font>':'8')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l8_gsm_sim">$(LINE8_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+		<%if $(GSM_MODULE='H330')>
+                <%if $(LINE8_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l8_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l8_gsm_status">&nbsp;$(LINE8_GTRAT_ST)</td>
+                <%endif>
+		<%else>
+                <%if $(LINE8_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l8_gsm_status">Y</td>
+                <%elif $(LINE8_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l8_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l8_gsm_status">&nbsp;$(LINE8_GSM_STATUS)</td>
+                <%endif>
+                <%endif>
+                <%if $(LINE8_GSM_SIGNAL='99') || $(LINE8_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l8_gsm_signal">&nbsp;<font color="#FF0000">$(LINE8_GSM_SIGNAL)</font></td>
+                <%elif $(LINE8_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l8_gsm_signal">&nbsp;<font color="#FF8000">$(LINE8_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l8_gsm_signal">&nbsp;$(LINE8_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l8_gsm_gprs_login">&nbsp;$(LINE8_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE8_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l8_gsm_gprs_attach">&nbsp;$(LINE8_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE8_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l8_gsm_cur_oper">&nbsp;$(LINE8_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l8_gsm_bst">&nbsp;$(LINE8_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l8_gsm_cur_bst">&nbsp;$(LINE8_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l8_lac">&nbsp;$(LINE8_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 9)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l9_module_status_gsm">$(M9_DOWN='1'?'<font color="#FF0000">9 OFF</font>':'9')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l9_gsm_sim">$(LINE9_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE9_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l9_gsm_status">Y</td>
+                <%elif $(LINE9_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l9_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l9_gsm_status">&nbsp;$(LINE9_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE9_GSM_SIGNAL='99') || $(LINE9_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l9_gsm_signal">&nbsp;<font color="#FF0000">$(LINE9_GSM_SIGNAL)</font></td>
+                <%elif $(LINE9_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l9_gsm_signal">&nbsp;<font color="#FF8000">$(LINE9_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l9_gsm_signal">&nbsp;$(LINE9_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l9_gsm_gprs_login">&nbsp;$(LINE9_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE9_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l9_gsm_gprs_attach">&nbsp;$(LINE9_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE9_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l9_gsm_cur_oper">&nbsp;$(LINE9_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l9_gsm_bst">&nbsp;$(LINE9_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l9_gsm_cur_bst">&nbsp;$(LINE9_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l9_lac">&nbsp;$(LINE9_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 10)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l10_module_status_gsm">$(M10_DOWN='1'?'<font color="#FF0000">10 OFF</font>':'10')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l10_gsm_sim">$(LINE10_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE10_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l10_gsm_status">Y</td>
+                <%elif $(LINE10_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l10_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l10_gsm_status">&nbsp;$(LINE10_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE10_GSM_SIGNAL='99') || $(LINE10_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l10_gsm_signal">&nbsp;<font color="#FF0000">$(LINE10_GSM_SIGNAL)</font></td>
+                <%elif $(LINE10_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l10_gsm_signal">&nbsp;<font color="#FF8000">$(LINE10_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l10_gsm_signal">&nbsp;$(LINE10_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l10_gsm_gprs_login">&nbsp;$(LINE10_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE10_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l10_gsm_gprs_attach">&nbsp;$(LINE10_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE10_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l10_gsm_cur_oper">&nbsp;$(LINE10_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l10_gsm_bst">&nbsp;$(LINE10_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l10_gsm_cur_bst">&nbsp;$(LINE10_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l10_lac">&nbsp;$(LINE10_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 11)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l11_module_status_gsm">$(M11_DOWN='1'?'<font color="#FF0000">11 OFF</font>':'11')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l11_gsm_sim">$(LINE11_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE11_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l11_gsm_status">Y</td>
+                <%elif $(LINE11_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l11_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l11_gsm_status">&nbsp;$(LINE11_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE11_GSM_SIGNAL='99') || $(LINE11_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l11_gsm_signal">&nbsp;<font color="#FF0000">$(LINE11_GSM_SIGNAL)</font></td>
+                <%elif $(LINE11_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l11_gsm_signal">&nbsp;<font color="#FF8000">$(LINE11_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l11_gsm_signal">&nbsp;$(LINE11_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l11_gsm_gprs_login">&nbsp;$(LINE11_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE11_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l11_gsm_gprs_attach">&nbsp;$(LINE11_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE11_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l11_gsm_cur_oper">&nbsp;$(LINE11_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l11_gsm_bst">&nbsp;$(LINE11_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l11_gsm_cur_bst">&nbsp;$(LINE11_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l11_lac">&nbsp;$(LINE11_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 12)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l12_module_status_gsm">$(M12_DOWN='1'?'<font color="#FF0000">12 OFF</font>':'12')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l12_gsm_sim">$(LINE12_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE12_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l12_gsm_status">Y</td>
+                <%elif $(LINE12_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l12_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l12_gsm_status">&nbsp;$(LINE12_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE12_GSM_SIGNAL='99') || $(LINE12_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l12_gsm_signal">&nbsp;<font color="#FF0000">$(LINE12_GSM_SIGNAL)</font></td>
+                <%elif $(LINE12_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l12_gsm_signal">&nbsp;<font color="#FF8000">$(LINE12_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l12_gsm_signal">&nbsp;$(LINE12_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l12_gsm_gprs_login">&nbsp;$(LINE12_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE12_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l12_gsm_gprs_attach">&nbsp;$(LINE12_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE12_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l12_gsm_cur_oper">&nbsp;$(LINE12_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l12_gsm_bst">&nbsp;$(LINE12_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l12_gsm_cur_bst">&nbsp;$(LINE12_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l12_lac">&nbsp;$(LINE12_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 13)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l13_module_status_gsm">$(M13_DOWN='1'?'<font color="#FF0000">13 OFF</font>':'13')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l13_gsm_sim">$(LINE13_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE13_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l13_gsm_status">Y</td>
+                <%elif $(LINE13_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l13_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l13_gsm_status">&nbsp;$(LINE13_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE13_GSM_SIGNAL='99') || $(LINE13_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l13_gsm_signal">&nbsp;<font color="#FF0000">$(LINE13_GSM_SIGNAL)</font></td>
+                <%elif $(LINE13_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l13_gsm_signal">&nbsp;<font color="#FF8000">$(LINE13_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l13_gsm_signal">&nbsp;$(LINE13_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l13_gsm_gprs_login">&nbsp;$(LINE13_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE13_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l13_gsm_gprs_attach">&nbsp;$(LINE13_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE13_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l13_gsm_cur_oper">&nbsp;$(LINE13_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l13_gsm_bst">&nbsp;$(LINE13_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l13_gsm_cur_bst">&nbsp;$(LINE13_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l13_lac">&nbsp;$(LINE13_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 14)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l14_module_status_gsm">$(M14_DOWN='1'?'<font color="#FF0000">14 OFF</font>':'14')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l14_gsm_sim">$(LINE14_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE14_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l14_gsm_status">Y</td>
+                <%elif $(LINE14_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l14_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l14_gsm_status">&nbsp;$(LINE14_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE14_GSM_SIGNAL='99') || $(LINE14_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l14_gsm_signal">&nbsp;<font color="#FF0000">$(LINE14_GSM_SIGNAL)</font></td>
+                <%elif $(LINE14_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l14_gsm_signal">&nbsp;<font color="#FF8000">$(LINE14_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l14_gsm_signal">&nbsp;$(LINE14_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l14_gsm_gprs_login">&nbsp;$(LINE14_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE14_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l14_gsm_gprs_attach">&nbsp;$(LINE14_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE14_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l14_gsm_cur_oper">&nbsp;$(LINE14_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l14_gsm_bst">&nbsp;$(LINE14_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l14_gsm_cur_bst">&nbsp;$(LINE14_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l14_lac">&nbsp;$(LINE14_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 15)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l15_module_status_gsm">$(M15_DOWN='1'?'<font color="#FF0000">15 OFF</font>':'15')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l15_gsm_sim">$(LINE15_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE15_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l15_gsm_status">Y</td>
+                <%elif $(LINE15_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l15_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l15_gsm_status">&nbsp;$(LINE15_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE15_GSM_SIGNAL='99') || $(LINE15_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l15_gsm_signal">&nbsp;<font color="#FF0000">$(LINE15_GSM_SIGNAL)</font></td>
+                <%elif $(LINE15_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l15_gsm_signal">&nbsp;<font color="#FF8000">$(LINE15_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l15_gsm_signal">&nbsp;$(LINE15_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l15_gsm_gprs_login">&nbsp;$(LINE15_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE15_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l15_gsm_gprs_attach">&nbsp;$(LINE15_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE15_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l15_gsm_cur_oper">&nbsp;$(LINE15_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l15_gsm_bst">&nbsp;$(LINE15_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l15_gsm_cur_bst">&nbsp;$(LINE15_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l15_lac">&nbsp;$(LINE15_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 16)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l16_module_status_gsm">$(M16_DOWN='1'?'<font color="#FF0000">16 OFF</font>':'16')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l16_gsm_sim">$(LINE16_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE16_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l16_gsm_status">Y</td>
+                <%elif $(LINE16_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l16_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l16_gsm_status">&nbsp;$(LINE16_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE16_GSM_SIGNAL='99') || $(LINE16_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l16_gsm_signal">&nbsp;<font color="#FF0000">$(LINE16_GSM_SIGNAL)</font></td>
+                <%elif $(LINE16_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l16_gsm_signal">&nbsp;<font color="#FF8000">$(LINE16_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l16_gsm_signal">&nbsp;$(LINE16_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l16_gsm_gprs_login">&nbsp;$(LINE16_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE16_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l16_gsm_gprs_attach">&nbsp;$(LINE16_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE16_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l16_gsm_cur_oper">&nbsp;$(LINE16_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l16_gsm_bst">&nbsp;$(LINE16_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l16_gsm_cur_bst">&nbsp;$(LINE16_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l16_lac">&nbsp;$(LINE16_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 17)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l17_module_status_gsm">$(M17_DOWN='1'?'<font color="#FF0000">17 OFF</font>':'17')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l17_gsm_sim">$(LINE17_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE17_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l17_gsm_status">Y</td>
+                <%elif $(LINE17_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l17_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l17_gsm_status">&nbsp;$(LINE17_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE17_GSM_SIGNAL='99') || $(LINE17_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l17_gsm_signal">&nbsp;<font color="#FF0000">$(LINE17_GSM_SIGNAL)</font></td>
+                <%elif $(LINE17_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l17_gsm_signal">&nbsp;<font color="#FF8000">$(LINE17_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l17_gsm_signal">&nbsp;$(LINE17_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l17_gsm_gprs_login">&nbsp;$(LINE17_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE17_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l17_gsm_gprs_attach">&nbsp;$(LINE17_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE17_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l17_gsm_cur_oper">&nbsp;$(LINE17_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l17_gsm_bst">&nbsp;$(LINE17_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l17_gsm_cur_bst">&nbsp;$(LINE17_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l17_lac">&nbsp;$(LINE17_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 18)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l18_module_status_gsm">$(M18_DOWN='1'?'<font color="#FF0000">18 OFF</font>':'18')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l18_gsm_sim">$(LINE18_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE18_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l18_gsm_status">Y</td>
+                <%elif $(LINE18_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l18_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l18_gsm_status">&nbsp;$(LINE18_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE18_GSM_SIGNAL='99') || $(LINE18_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l18_gsm_signal">&nbsp;<font color="#FF0000">$(LINE18_GSM_SIGNAL)</font></td>
+                <%elif $(LINE18_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l18_gsm_signal">&nbsp;<font color="#FF8000">$(LINE18_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l18_gsm_signal">&nbsp;$(LINE18_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l18_gsm_gprs_login">&nbsp;$(LINE18_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE18_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l18_gsm_gprs_attach">&nbsp;$(LINE18_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE18_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l18_gsm_cur_oper">&nbsp;$(LINE18_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l18_gsm_bst">&nbsp;$(LINE18_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l18_gsm_cur_bst">&nbsp;$(LINE18_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l18_lac">&nbsp;$(LINE18_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 19)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l19_module_status_gsm">$(M19_DOWN='1'?'<font color="#FF0000">19 OFF</font>':'19')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l19_gsm_sim">$(LINE19_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE19_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l19_gsm_status">Y</td>
+                <%elif $(LINE19_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l19_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l19_gsm_status">&nbsp;$(LINE19_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE19_GSM_SIGNAL='99') || $(LINE19_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l19_gsm_signal">&nbsp;<font color="#FF0000">$(LINE19_GSM_SIGNAL)</font></td>
+                <%elif $(LINE19_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l19_gsm_signal">&nbsp;<font color="#FF8000">$(LINE19_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l19_gsm_signal">&nbsp;$(LINE19_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l19_gsm_gprs_login">&nbsp;$(LINE19_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE19_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l19_gsm_gprs_attach">&nbsp;$(LINE19_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE19_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l19_gsm_cur_oper">&nbsp;$(LINE19_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l19_gsm_bst">&nbsp;$(LINE19_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l19_gsm_cur_bst">&nbsp;$(LINE19_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l19_lac">&nbsp;$(LINE19_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 20)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l20_module_status_gsm">$(M20_DOWN='1'?'<font color="#FF0000">20 OFF</font>':'20')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l20_gsm_sim">$(LINE20_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE20_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l20_gsm_status">Y</td>
+                <%elif $(LINE20_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l20_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l20_gsm_status">&nbsp;$(LINE20_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE20_GSM_SIGNAL='99') || $(LINE20_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l20_gsm_signal">&nbsp;<font color="#FF0000">$(LINE20_GSM_SIGNAL)</font></td>
+                <%elif $(LINE20_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l20_gsm_signal">&nbsp;<font color="#FF8000">$(LINE20_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l20_gsm_signal">&nbsp;$(LINE20_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l20_gsm_gprs_login">&nbsp;$(LINE20_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE20_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l20_gsm_gprs_attach">&nbsp;$(LINE20_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE20_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l20_gsm_cur_oper">&nbsp;$(LINE20_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l20_gsm_bst">&nbsp;$(LINE20_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l20_gsm_cur_bst">&nbsp;$(LINE20_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l20_lac">&nbsp;$(LINE20_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 21)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l21_module_status_gsm">$(M21_DOWN='1'?'<font color="#FF0000">21 OFF</font>':'21')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l21_gsm_sim">$(LINE21_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE21_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l21_gsm_status">Y</td>
+                <%elif $(LINE21_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l21_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l21_gsm_status">&nbsp;$(LINE21_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE21_GSM_SIGNAL='99') || $(LINE21_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l21_gsm_signal">&nbsp;<font color="#FF0000">$(LINE21_GSM_SIGNAL)</font></td>
+                <%elif $(LINE21_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l21_gsm_signal">&nbsp;<font color="#FF8000">$(LINE21_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l21_gsm_signal">&nbsp;$(LINE21_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l21_gsm_gprs_login">&nbsp;$(LINE21_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE21_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l21_gsm_gprs_attach">&nbsp;$(LINE21_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE21_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l21_gsm_cur_oper">&nbsp;$(LINE21_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l21_gsm_bst">&nbsp;$(LINE21_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l21_gsm_cur_bst">&nbsp;$(LINE21_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l21_lac">&nbsp;$(LINE21_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 22)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l22_module_status_gsm">$(M22_DOWN='1'?'<font color="#FF0000">22 OFF</font>':'22')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l22_gsm_sim">$(LINE22_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE22_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l22_gsm_status">Y</td>
+                <%elif $(LINE22_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l22_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l22_gsm_status">&nbsp;$(LINE22_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE22_GSM_SIGNAL='99') || $(LINE22_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l22_gsm_signal">&nbsp;<font color="#FF0000">$(LINE22_GSM_SIGNAL)</font></td>
+                <%elif $(LINE22_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l22_gsm_signal">&nbsp;<font color="#FF8000">$(LINE22_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l22_gsm_signal">&nbsp;$(LINE22_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l22_gsm_gprs_login">&nbsp;$(LINE22_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE22_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l22_gsm_gprs_attach">&nbsp;$(LINE22_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE22_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l22_gsm_cur_oper">&nbsp;$(LINE22_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l22_gsm_bst">&nbsp;$(LINE22_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l22_gsm_cur_bst">&nbsp;$(LINE22_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l22_lac">&nbsp;$(LINE22_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 23)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l23_module_status_gsm">$(M23_DOWN='1'?'<font color="#FF0000">23 OFF</font>':'23')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l23_gsm_sim">$(LINE23_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE23_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l23_gsm_status">Y</td>
+                <%elif $(LINE23_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l23_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l23_gsm_status">&nbsp;$(LINE23_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE23_GSM_SIGNAL='99') || $(LINE23_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l23_gsm_signal">&nbsp;<font color="#FF0000">$(LINE23_GSM_SIGNAL)</font></td>
+                <%elif $(LINE23_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l23_gsm_signal">&nbsp;<font color="#FF8000">$(LINE23_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l23_gsm_signal">&nbsp;$(LINE23_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l23_gsm_gprs_login">&nbsp;$(LINE23_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE23_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l23_gsm_gprs_attach">&nbsp;$(LINE23_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE23_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l23_gsm_cur_oper">&nbsp;$(LINE23_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l23_gsm_bst">&nbsp;$(LINE23_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l23_gsm_cur_bst">&nbsp;$(LINE23_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l23_lac">&nbsp;$(LINE23_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 24)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l24_module_status_gsm">$(M24_DOWN='1'?'<font color="#FF0000">24 OFF</font>':'24')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l24_gsm_sim">$(LINE24_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE24_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l24_gsm_status">Y</td>
+                <%elif $(LINE24_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l24_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l24_gsm_status">&nbsp;$(LINE24_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE24_GSM_SIGNAL='99') || $(LINE24_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l24_gsm_signal">&nbsp;<font color="#FF0000">$(LINE24_GSM_SIGNAL)</font></td>
+                <%elif $(LINE24_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l24_gsm_signal">&nbsp;<font color="#FF8000">$(LINE24_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l24_gsm_signal">&nbsp;$(LINE24_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l24_gsm_gprs_login">&nbsp;$(LINE24_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE24_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l24_gsm_gprs_attach">&nbsp;$(LINE24_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE24_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l24_gsm_cur_oper">&nbsp;$(LINE24_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l24_gsm_bst">&nbsp;$(LINE24_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l24_gsm_cur_bst">&nbsp;$(LINE24_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l24_lac">&nbsp;$(LINE24_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 25)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l25_module_status_gsm">$(M25_DOWN='1'?'<font color="#FF0000">25 OFF</font>':'25')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l25_gsm_sim">$(LINE25_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE25_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l25_gsm_status">Y</td>
+                <%elif $(LINE25_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l25_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l25_gsm_status">&nbsp;$(LINE25_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE25_GSM_SIGNAL='99') || $(LINE25_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l25_gsm_signal">&nbsp;<font color="#FF0000">$(LINE25_GSM_SIGNAL)</font></td>
+                <%elif $(LINE25_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l25_gsm_signal">&nbsp;<font color="#FF8000">$(LINE25_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l25_gsm_signal">&nbsp;$(LINE25_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l25_gsm_gprs_login">&nbsp;$(LINE25_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE25_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l25_gsm_gprs_attach">&nbsp;$(LINE25_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE25_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l25_gsm_cur_oper">&nbsp;$(LINE25_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l25_gsm_bst">&nbsp;$(LINE25_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l25_gsm_cur_bst">&nbsp;$(LINE25_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l25_lac">&nbsp;$(LINE25_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 26)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l26_module_status_gsm">$(M26_DOWN='1'?'<font color="#FF0000">26 OFF</font>':'26')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l26_gsm_sim">$(LINE26_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE26_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l26_gsm_status">Y</td>
+                <%elif $(LINE26_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l26_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l26_gsm_status">&nbsp;$(LINE26_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE26_GSM_SIGNAL='99') || $(LINE26_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l26_gsm_signal">&nbsp;<font color="#FF0000">$(LINE26_GSM_SIGNAL)</font></td>
+                <%elif $(LINE26_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l26_gsm_signal">&nbsp;<font color="#FF8000">$(LINE26_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l26_gsm_signal">&nbsp;$(LINE26_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l26_gsm_gprs_login">&nbsp;$(LINE26_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE26_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l26_gsm_gprs_attach">&nbsp;$(LINE26_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE26_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l26_gsm_cur_oper">&nbsp;$(LINE26_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l26_gsm_bst">&nbsp;$(LINE26_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l26_gsm_cur_bst">&nbsp;$(LINE26_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l26_lac">&nbsp;$(LINE26_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 27)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l27_module_status_gsm">$(M27_DOWN='1'?'<font color="#FF0000">27 OFF</font>':'27')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l27_gsm_sim">$(LINE27_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE27_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l27_gsm_status">Y</td>
+                <%elif $(LINE27_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l27_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l27_gsm_status">&nbsp;$(LINE27_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE27_GSM_SIGNAL='99') || $(LINE27_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l27_gsm_signal">&nbsp;<font color="#FF0000">$(LINE27_GSM_SIGNAL)</font></td>
+                <%elif $(LINE27_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l27_gsm_signal">&nbsp;<font color="#FF8000">$(LINE27_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l27_gsm_signal">&nbsp;$(LINE27_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l27_gsm_gprs_login">&nbsp;$(LINE27_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE27_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l27_gsm_gprs_attach">&nbsp;$(LINE27_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE27_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l27_gsm_cur_oper">&nbsp;$(LINE27_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l27_gsm_bst">&nbsp;$(LINE27_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l27_gsm_cur_bst">&nbsp;$(LINE27_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l27_lac">&nbsp;$(LINE27_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 28)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l28_module_status_gsm">$(M28_DOWN='1'?'<font color="#FF0000">28 OFF</font>':'28')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l28_gsm_sim">$(LINE28_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE28_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l28_gsm_status">Y</td>
+                <%elif $(LINE28_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l28_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l28_gsm_status">&nbsp;$(LINE28_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE28_GSM_SIGNAL='99') || $(LINE28_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l28_gsm_signal">&nbsp;<font color="#FF0000">$(LINE28_GSM_SIGNAL)</font></td>
+                <%elif $(LINE28_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l28_gsm_signal">&nbsp;<font color="#FF8000">$(LINE28_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l28_gsm_signal">&nbsp;$(LINE28_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l28_gsm_gprs_login">&nbsp;$(LINE28_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE28_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l28_gsm_gprs_attach">&nbsp;$(LINE28_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE28_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l28_gsm_cur_oper">&nbsp;$(LINE28_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l28_gsm_bst">&nbsp;$(LINE28_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l28_gsm_cur_bst">&nbsp;$(LINE28_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l28_lac">&nbsp;$(LINE28_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 29)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l29_module_status_gsm">$(M29_DOWN='1'?'<font color="#FF0000">29 OFF</font>':'29')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l29_gsm_sim">$(LINE29_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE29_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l29_gsm_status">Y</td>
+                <%elif $(LINE29_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l29_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l29_gsm_status">&nbsp;$(LINE29_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE29_GSM_SIGNAL='99') || $(LINE29_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l29_gsm_signal">&nbsp;<font color="#FF0000">$(LINE29_GSM_SIGNAL)</font></td>
+                <%elif $(LINE29_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l29_gsm_signal">&nbsp;<font color="#FF8000">$(LINE29_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l29_gsm_signal">&nbsp;$(LINE29_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l29_gsm_gprs_login">&nbsp;$(LINE29_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE29_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l29_gsm_gprs_attach">&nbsp;$(LINE29_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE29_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l29_gsm_cur_oper">&nbsp;$(LINE29_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l29_gsm_bst">&nbsp;$(LINE29_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l29_gsm_cur_bst">&nbsp;$(LINE29_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l29_lac">&nbsp;$(LINE29_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 30)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l30_module_status_gsm">$(M30_DOWN='1'?'<font color="#FF0000">30 OFF</font>':'30')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l30_gsm_sim">$(LINE30_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE30_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l30_gsm_status">Y</td>
+                <%elif $(LINE30_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l30_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l30_gsm_status">&nbsp;$(LINE30_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE30_GSM_SIGNAL='99') || $(LINE30_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l30_gsm_signal">&nbsp;<font color="#FF0000">$(LINE30_GSM_SIGNAL)</font></td>
+                <%elif $(LINE30_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l30_gsm_signal">&nbsp;<font color="#FF8000">$(LINE30_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l30_gsm_signal">&nbsp;$(LINE30_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l30_gsm_gprs_login">&nbsp;$(LINE30_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE30_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l30_gsm_gprs_attach">&nbsp;$(LINE30_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE30_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l30_gsm_cur_oper">&nbsp;$(LINE30_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l30_gsm_bst">&nbsp;$(LINE30_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l30_gsm_cur_bst">&nbsp;$(LINE30_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l30_lac">&nbsp;$(LINE30_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 31)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l31_module_status_gsm">$(M31_DOWN='1'?'<font color="#FF0000">31 OFF</font>':'31')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l31_gsm_sim">$(LINE31_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE31_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l31_gsm_status">Y</td>
+                <%elif $(LINE31_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l31_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l31_gsm_status">&nbsp;$(LINE31_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE31_GSM_SIGNAL='99') || $(LINE31_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l31_gsm_signal">&nbsp;<font color="#FF0000">$(LINE31_GSM_SIGNAL)</font></td>
+                <%elif $(LINE31_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l31_gsm_signal">&nbsp;<font color="#FF8000">$(LINE31_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l31_gsm_signal">&nbsp;$(LINE31_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l31_gsm_gprs_login">&nbsp;$(LINE31_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE31_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l31_gsm_gprs_attach">&nbsp;$(LINE31_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE31_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l31_gsm_cur_oper">&nbsp;$(LINE31_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l31_gsm_bst">&nbsp;$(LINE31_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l31_gsm_cur_bst">&nbsp;$(LINE31_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l31_lac">&nbsp;$(LINE31_LAC)</td>
+                </tr>
+                <%endif>
+                <%if $(TELPORT -ge 32)>
+                <tr>
+                 <td height="25" class="title11" align="center" id="l32_module_status_gsm">$(M32_DOWN='1'?'<font color="#FF0000">32 OFF</font>':'32')</td>
+                <%if $(RMSIM_ENABLE=0)>
+                 <td height="25" class="text2" align="center" id="l32_gsm_sim">$(LINE32_GSM_SIM='INSERTED'?'Y':'<font color="#FF0000">N</font>')</td>
+                <%endif>
+
+                <%if $(LINE32_GSM_STATUS='LOGIN')>
+                 <td height="25" class="text2" align="center" id="l32_gsm_status">Y</td>
+                <%elif $(LINE32_GSM_STATUS='LOGOUT')>
+                 <td height="25" class="text2" align="center" id="l32_gsm_status"><font color="#FF0000">N</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l32_gsm_status">&nbsp;$(LINE32_GSM_STATUS)</td>
+                <%endif>
+                <%if $(LINE32_GSM_SIGNAL='99') || $(LINE32_GSM_SIGNAL -lt 10)>
+                 <td height="25" class="text2" align="center" id="l32_gsm_signal">&nbsp;<font color="#FF0000">$(LINE32_GSM_SIGNAL)</font></td>
+                <%elif $(LINE32_GSM_SIGNAL -lt 15)>
+                 <td height="25" class="text2" align="center" id="l32_gsm_signal">&nbsp;<font color="#FF8000">$(LINE32_GSM_SIGNAL)</font></td>
+                <%else>
+                 <td height="25" class="text2" align="center" id="l32_gsm_signal">&nbsp;$(LINE32_GSM_SIGNAL)</td>
+                <%endif>
+                 <td height="25" class="text2" align="center" id="l32_gsm_gprs_login">&nbsp;$(LINE32_GPRS_LOGIN='N'?'<font color="#FF0000">N</font>':LINE32_GPRS_LOGIN)</td>
+                 <td height="25" class="text2" align="center" id="l32_gsm_gprs_attach">&nbsp;$(LINE32_GPRS_ATT='N'?'<font color="#FF0000">N</font>':LINE32_GPRS_ATT)</td>
+                 <td height="25" class="text2" align="center" id="l32_gsm_cur_oper">&nbsp;$(LINE32_GSM_CUR_OPER)</td>
+                 <td height="25" class="text2" align="center" id="l32_gsm_bst">&nbsp;$(LINE32_GSM_BST)</td>
+                 <td height="25" class="text2" align="center" id="l32_gsm_cur_bst">&nbsp;$(LINE32_GSM_CUR_BST)</td>
+                 <td height="25" class="text2" align="center" id="l32_lac">&nbsp;$(LINE32_LAC)</td>
+                </tr>
+                <%endif>
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+          </table>
+	<%endif>
+		  
+		  <table border="0" cellpadding="0" cellspacing="0" width="99%">
+
+            <tr>
+             <td colspan="2" class="title2" height="25" >$(GSM_MODULE!='MC8618'?'SIM':'UIM') Detail</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="gsm_detail" class="visable">
+			   <table border="1" cellpadding="0" cellspacing="0" width="100%">
+             <tr>
+              <td height="25" class="title1" align="center">线路</td>
+              <td height="25" class="title1" align="center">模块</td>
+              <td height="25" class="title1" align="center">模块版本</td>
+              <td height="25" class="title1" align="center">$(GSM_MODULE!='MC8618'?'SIM':'UIM')号码</td>
+	<%if $(GSM_MODULE!='MC8618')>
+              <td height="25" class="title1" align="center">IMEI</td>
+	<%else>
+              <td height="25" class="title1" align="center">MEID</td>
+	<%endif>
+              <%if $(LINE1_GSM_MODULE='EC20')>
+				 <td height="25" class="title1" align="center" title="MEID">MEID</td>
+				 <%endif>
+				 <td height="25" class="title1" align="center" title="International Mobile Subscriber Identity">IMSI</td>
+				 <%if $(GSM_MODULE!='EC25')>
+				 <td height="25" class="title1" align="center" title="Integrated Circuit Card Identity">ICCID</td>
+				 <%endif>
+             </tr>
+
+                       <%if $(TELPORT -ge 1)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l1_module_status_gsm2">$(M1_DOWN='1'?'<font color="#FF0000">1 OFF</font>':'1')</td>
+             <td height="25" class="text" align="center" id="l1_gsm_module">&nbsp;$(LINE1_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l1_gsm_module_ver">&nbsp;$(LINE1_M_V)</td>
+             <td height="25" class="text" align="center" id="l1_gsm_number">&nbsp;$(L1_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l1_gsm_imei">&nbsp;$(LINE1_GSM_IMEI)</td>
+			 <%if $(LINE1_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l1_gsm_meid">&nbsp;$(LINE1_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l1_sim_imsi">&nbsp;$(LINE1_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l1_sim_iccid">&nbsp;$(LINE1_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 2)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l2_module_status_gsm2">$(M2_DOWN='1'?'<font color="#FF0000">2 OFF</font>':'2')</td>
+             <td height="25" class="text" align="center" id="l2_gsm_module">&nbsp;$(LINE2_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l2_gsm_module_ver">&nbsp;$(LINE2_M_V)</td>
+             <td height="25" class="text" align="center" id="l2_gsm_number">&nbsp;$(L2_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l2_gsm_imei">&nbsp;$(LINE2_GSM_IMEI)</td>
+			 <%if $(LINE2_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l2_gsm_meid">&nbsp;$(LINE2_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l2_sim_imsi">&nbsp;$(LINE2_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l2_sim_iccid">&nbsp;$(LINE2_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 3)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l3_module_status_gsm2">$(M3_DOWN='1'?'<font color="#FF0000">3 OFF</font>':'3')</td>
+             <td height="25" class="text" align="center" id="l3_gsm_module">&nbsp;$(LINE3_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l3_gsm_module_ver">&nbsp;$(LINE3_M_V)</td>
+             <td height="25" class="text" align="center" id="l3_gsm_number">&nbsp;$(L3_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l3_gsm_imei">&nbsp;$(LINE3_GSM_IMEI)</td>
+			 <%if $(LINE3_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l3_gsm_meid">&nbsp;$(LINE3_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l3_sim_imsi">&nbsp;$(LINE3_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l3_sim_iccid">&nbsp;$(LINE3_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 4)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l4_module_status_gsm2">$(M4_DOWN='1'?'<font color="#FF0000">4 OFF</font>':'4')</td>
+             <td height="25" class="text" align="center" id="l4_gsm_module">&nbsp;$(LINE4_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l4_gsm_module_ver">&nbsp;$(LINE4_M_V)</td>
+             <td height="25" class="text" align="center" id="l4_gsm_number">&nbsp;$(L4_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l4_gsm_imei">&nbsp;$(LINE4_GSM_IMEI)</td>
+			 <%if $(LINE4_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l4_gsm_meid">&nbsp;$(LINE4_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l4_sim_imsi">&nbsp;$(LINE4_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l4_sim_iccid">&nbsp;$(LINE4_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 5)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l5_module_status_gsm2">$(M5_DOWN='1'?'<font color="#FF0000">5 OFF</font>':'5')</td>
+             <td height="25" class="text" align="center" id="l5_gsm_module">&nbsp;$(LINE5_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l5_gsm_module_ver">&nbsp;$(LINE5_M_V)</td>
+             <td height="25" class="text" align="center" id="l5_gsm_number">&nbsp;$(L5_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l5_gsm_imei">&nbsp;$(LINE5_GSM_IMEI)</td>
+			 <%if $(LINE5_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l5_gsm_meid">&nbsp;$(LINE5_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l5_sim_imsi">&nbsp;$(LINE5_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l5_sim_iccid">&nbsp;$(LINE5_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 6)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l6_module_status_gsm2">$(M6_DOWN='1'?'<font color="#FF0000">6 OFF</font>':'6')</td>
+             <td height="25" class="text" align="center" id="l6_gsm_module">&nbsp;$(LINE6_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l6_gsm_module_ver">&nbsp;$(LINE6_M_V)</td>
+             <td height="25" class="text" align="center" id="l6_gsm_number">&nbsp;$(L6_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l6_gsm_imei">&nbsp;$(LINE6_GSM_IMEI)</td>
+			 <%if $(LINE6_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l6_gsm_meid">&nbsp;$(LINE6_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l6_sim_imsi">&nbsp;$(LINE6_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l6_sim_iccid">&nbsp;$(LINE6_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 7)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l7_module_status_gsm2">$(M7_DOWN='1'?'<font color="#FF0000">7 OFF</font>':'7')</td>
+             <td height="25" class="text" align="center" id="l7_gsm_module">&nbsp;$(LINE7_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l7_gsm_module_ver">&nbsp;$(LINE7_M_V)</td>
+             <td height="25" class="text" align="center" id="l7_gsm_number">&nbsp;$(L7_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l7_gsm_imei">&nbsp;$(LINE7_GSM_IMEI)</td>
+			 <%if $(LINE7_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l7_gsm_meid">&nbsp;$(LINE7_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l7_sim_imsi">&nbsp;$(LINE7_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l7_sim_iccid">&nbsp;$(LINE7_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 8)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l8_module_status_gsm2">$(M8_DOWN='1'?'<font color="#FF0000">8 OFF</font>':'8')</td>
+             <td height="25" class="text" align="center" id="l8_gsm_module">&nbsp;$(LINE8_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l8_gsm_module_ver">&nbsp;$(LINE8_M_V)</td>
+             <td height="25" class="text" align="center" id="l8_gsm_number">&nbsp;$(L8_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l8_gsm_imei">&nbsp;$(LINE8_GSM_IMEI)</td>
+			 <%if $(LINE8_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l8_gsm_meid">&nbsp;$(LINE8_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l8_sim_imsi">&nbsp;$(LINE8_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l8_sim_iccid">&nbsp;$(LINE8_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 9)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l9_module_status_gsm2">$(M9_DOWN='1'?'<font color="#FF0000">9 OFF</font>':'9')</td>
+             <td height="25" class="text" align="center" id="l9_gsm_module">&nbsp;$(LINE9_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l9_gsm_module_ver">&nbsp;$(LINE9_M_V)</td>
+             <td height="25" class="text" align="center" id="l9_gsm_number">&nbsp;$(L9_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l9_gsm_imei">&nbsp;$(LINE9_GSM_IMEI)</td>
+			 <%if $(LINE9_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l9_gsm_meid">&nbsp;$(LINE9_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l9_sim_imsi">&nbsp;$(LINE9_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l9_sim_iccid">&nbsp;$(LINE9_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 10)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l10_module_status_gsm2">$(M10_DOWN='1'?'<font color="#FF0000">10 OFF</font>':'10')</td>
+             <td height="25" class="text" align="center" id="l10_gsm_module">&nbsp;$(LINE10_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l10_gsm_module_ver">&nbsp;$(LINE10_M_V)</td>
+             <td height="25" class="text" align="center" id="l10_gsm_number">&nbsp;$(L10_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l10_gsm_imei">&nbsp;$(LINE10_GSM_IMEI)</td>
+			 <%if $(LINE10_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l10_gsm_meid">&nbsp;$(LINE10_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l10_sim_imsi">&nbsp;$(LINE10_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l10_sim_iccid">&nbsp;$(LINE10_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 11)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l11_module_status_gsm2">$(M11_DOWN='1'?'<font color="#FF0000">11 OFF</font>':'11')</td>
+             <td height="25" class="text" align="center" id="l11_gsm_module">&nbsp;$(LINE11_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l11_gsm_module_ver">&nbsp;$(LINE11_M_V)</td>
+             <td height="25" class="text" align="center" id="l11_gsm_number">&nbsp;$(L11_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l11_gsm_imei">&nbsp;$(LINE11_GSM_IMEI)</td>
+			 <%if $(LINE11_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l11_gsm_meid">&nbsp;$(LINE11_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l11_sim_imsi">&nbsp;$(LINE11_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l11_sim_iccid">&nbsp;$(LINE11_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 12)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l12_module_status_gsm2">$(M12_DOWN='1'?'<font color="#FF0000">12 OFF</font>':'12')</td>
+             <td height="25" class="text" align="center" id="l12_gsm_module">&nbsp;$(LINE12_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l12_gsm_module_ver">&nbsp;$(LINE12_M_V)</td>
+             <td height="25" class="text" align="center" id="l12_gsm_number">&nbsp;$(L12_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l12_gsm_imei">&nbsp;$(LINE12_GSM_IMEI)</td>
+			 <%if $(LINE12_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l12_gsm_meid">&nbsp;$(LINE12_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l12_sim_imsi">&nbsp;$(LINE12_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l12_sim_iccid">&nbsp;$(LINE12_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 13)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l13_module_status_gsm2">$(M13_DOWN='1'?'<font color="#FF0000">13 OFF</font>':'13')</td>
+             <td height="25" class="text" align="center" id="l13_gsm_module">&nbsp;$(LINE13_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l13_gsm_module_ver">&nbsp;$(LINE13_M_V)</td>
+             <td height="25" class="text" align="center" id="l13_gsm_number">&nbsp;$(L13_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l13_gsm_imei">&nbsp;$(LINE13_GSM_IMEI)</td>
+			 <%if $(LINE13_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l13_gsm_meid">&nbsp;$(LINE13_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l13_sim_imsi">&nbsp;$(LINE13_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l13_sim_iccid">&nbsp;$(LINE13_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 14)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l14_module_status_gsm2">$(M14_DOWN='1'?'<font color="#FF0000">14 OFF</font>':'14')</td>
+             <td height="25" class="text" align="center" id="l14_gsm_module">&nbsp;$(LINE14_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l14_gsm_module_ver">&nbsp;$(LINE14_M_V)</td>
+             <td height="25" class="text" align="center" id="l14_gsm_number">&nbsp;$(L14_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l14_gsm_imei">&nbsp;$(LINE14_GSM_IMEI)</td>
+			 <%if $(LINE14_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l14_gsm_meid">&nbsp;$(LINE14_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l14_sim_imsi">&nbsp;$(LINE14_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l14_sim_iccid">&nbsp;$(LINE14_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 15)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l15_module_status_gsm2">$(M15_DOWN='1'?'<font color="#FF0000">15 OFF</font>':'15')</td>
+             <td height="25" class="text" align="center" id="l15_gsm_module">&nbsp;$(LINE15_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l15_gsm_module_ver">&nbsp;$(LINE15_M_V)</td>
+             <td height="25" class="text" align="center" id="l15_gsm_number">&nbsp;$(L15_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l15_gsm_imei">&nbsp;$(LINE15_GSM_IMEI)</td>
+			 <%if $(LINE15_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l15_gsm_meid">&nbsp;$(LINE15_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l15_sim_imsi">&nbsp;$(LINE15_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l15_sim_iccid">&nbsp;$(LINE15_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 16)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l16_module_status_gsm2">$(M16_DOWN='1'?'<font color="#FF0000">16 OFF</font>':'16')</td>
+             <td height="25" class="text" align="center" id="l16_gsm_module">&nbsp;$(LINE16_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l16_gsm_module_ver">&nbsp;$(LINE16_M_V)</td>
+             <td height="25" class="text" align="center" id="l16_gsm_number">&nbsp;$(L16_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l16_gsm_imei">&nbsp;$(LINE16_GSM_IMEI)</td>
+			 <%if $(LINE16_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l16_gsm_meid">&nbsp;$(LINE16_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l16_sim_imsi">&nbsp;$(LINE16_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l16_sim_iccid">&nbsp;$(LINE16_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 17)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l17_module_status_gsm2">$(M17_DOWN='1'?'<font color="#FF0000">17 OFF</font>':'17')</td>
+             <td height="25" class="text" align="center" id="l17_gsm_module">&nbsp;$(LINE17_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l17_gsm_module_ver">&nbsp;$(LINE17_M_V)</td>
+             <td height="25" class="text" align="center" id="l17_gsm_number">&nbsp;$(L17_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l17_gsm_imei">&nbsp;$(LINE17_GSM_IMEI)</td>
+			 <%if $(LINE17_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l17_gsm_meid">&nbsp;$(LINE17_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l17_sim_imsi">&nbsp;$(LINE17_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l17_sim_iccid">&nbsp;$(LINE17_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 18)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l18_module_status_gsm2">$(M18_DOWN='1'?'<font color="#FF0000">18 OFF</font>':'18')</td>
+             <td height="25" class="text" align="center" id="l18_gsm_module">&nbsp;$(LINE18_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l18_gsm_module_ver">&nbsp;$(LINE18_M_V)</td>
+             <td height="25" class="text" align="center" id="l18_gsm_number">&nbsp;$(L18_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l18_gsm_imei">&nbsp;$(LINE18_GSM_IMEI)</td>
+			 <%if $(LINE18_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l18_gsm_meid">&nbsp;$(LINE18_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l18_sim_imsi">&nbsp;$(LINE18_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l18_sim_iccid">&nbsp;$(LINE18_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 19)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l19_module_status_gsm2">$(M19_DOWN='1'?'<font color="#FF0000">19 OFF</font>':'19')</td>
+             <td height="25" class="text" align="center" id="l19_gsm_module">&nbsp;$(LINE19_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l19_gsm_module_ver">&nbsp;$(LINE19_M_V)</td>
+             <td height="25" class="text" align="center" id="l19_gsm_number">&nbsp;$(L19_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l19_gsm_imei">&nbsp;$(LINE19_GSM_IMEI)</td>
+			 <%if $(LINE19_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l19_gsm_meid">&nbsp;$(LINE19_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l19_sim_imsi">&nbsp;$(LINE19_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l19_sim_iccid">&nbsp;$(LINE19_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 20)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l20_module_status_gsm2">$(M20_DOWN='1'?'<font color="#FF0000">20 OFF</font>':'20')</td>
+             <td height="25" class="text" align="center" id="l20_gsm_module">&nbsp;$(LINE20_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l20_gsm_module_ver">&nbsp;$(LINE20_M_V)</td>
+             <td height="25" class="text" align="center" id="l20_gsm_number">&nbsp;$(L20_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l20_gsm_imei">&nbsp;$(LINE20_GSM_IMEI)</td>
+			 <%if $(LINE20_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l20_gsm_meid">&nbsp;$(LINE20_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l20_sim_imsi">&nbsp;$(LINE20_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l20_sim_iccid">&nbsp;$(LINE20_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 21)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l21_module_status_gsm2">$(M21_DOWN='1'?'<font color="#FF0000">21 OFF</font>':'21')</td>
+             <td height="25" class="text" align="center" id="l21_gsm_module">&nbsp;$(LINE21_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l21_gsm_module_ver">&nbsp;$(LINE21_M_V)</td>
+             <td height="25" class="text" align="center" id="l21_gsm_number">&nbsp;$(L21_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l21_gsm_imei">&nbsp;$(LINE21_GSM_IMEI)</td>
+			 <%if $(LINE21_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l21_gsm_meid">&nbsp;$(LINE21_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l21_sim_imsi">&nbsp;$(LINE21_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l21_sim_iccid">&nbsp;$(LINE21_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 22)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l22_module_status_gsm2">$(M22_DOWN='1'?'<font color="#FF0000">22 OFF</font>':'22')</td>
+             <td height="25" class="text" align="center" id="l22_gsm_module">&nbsp;$(LINE22_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l22_gsm_module_ver">&nbsp;$(LINE22_M_V)</td>
+             <td height="25" class="text" align="center" id="l22_gsm_number">&nbsp;$(L22_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l22_gsm_imei">&nbsp;$(LINE22_GSM_IMEI)</td>
+			 <%if $(LINE22_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l22_gsm_meid">&nbsp;$(LINE22_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l22_sim_imsi">&nbsp;$(LINE22_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l22_sim_iccid">&nbsp;$(LINE22_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 23)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l23_module_status_gsm2">$(M23_DOWN='1'?'<font color="#FF0000">23 OFF</font>':'23')</td>
+             <td height="25" class="text" align="center" id="l23_gsm_module">&nbsp;$(LINE23_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l23_gsm_module_ver">&nbsp;$(LINE23_M_V)</td>
+             <td height="25" class="text" align="center" id="l23_gsm_number">&nbsp;$(L23_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l23_gsm_imei">&nbsp;$(LINE23_GSM_IMEI)</td>
+			 <%if $(LINE23_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l23_gsm_meid">&nbsp;$(LINE23_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l23_sim_imsi">&nbsp;$(LINE23_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l23_sim_iccid">&nbsp;$(LINE23_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 24)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l24_module_status_gsm2">$(M24_DOWN='1'?'<font color="#FF0000">24 OFF</font>':'24')</td>
+             <td height="25" class="text" align="center" id="l24_gsm_module">&nbsp;$(LINE24_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l24_gsm_module_ver">&nbsp;$(LINE24_M_V)</td>
+             <td height="25" class="text" align="center" id="l24_gsm_number">&nbsp;$(L24_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l24_gsm_imei">&nbsp;$(LINE24_GSM_IMEI)</td>
+			 <%if $(LINE24_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l24_gsm_meid">&nbsp;$(LINE24_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l24_sim_imsi">&nbsp;$(LINE24_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l24_sim_iccid">&nbsp;$(LINE24_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 25)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l25_module_status_gsm2">$(M25_DOWN='1'?'<font color="#FF0000">25 OFF</font>':'25')</td>
+             <td height="25" class="text" align="center" id="l25_gsm_module">&nbsp;$(LINE25_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l25_gsm_module_ver">&nbsp;$(LINE25_M_V)</td>
+             <td height="25" class="text" align="center" id="l25_gsm_number">&nbsp;$(L25_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l25_gsm_imei">&nbsp;$(LINE25_GSM_IMEI)</td>
+			 <%if $(LINE25_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l25_gsm_meid">&nbsp;$(LINE25_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l25_sim_imsi">&nbsp;$(LINE25_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l25_sim_iccid">&nbsp;$(LINE25_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 26)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l26_module_status_gsm2">$(M26_DOWN='1'?'<font color="#FF0000">26 OFF</font>':'26')</td>
+             <td height="25" class="text" align="center" id="l26_gsm_module">&nbsp;$(LINE26_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l26_gsm_module_ver">&nbsp;$(LINE26_M_V)</td>
+             <td height="25" class="text" align="center" id="l26_gsm_number">&nbsp;$(L26_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l26_gsm_imei">&nbsp;$(LINE26_GSM_IMEI)</td>
+			 <%if $(LINE26_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l26_gsm_meid">&nbsp;$(LINE26_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l26_sim_imsi">&nbsp;$(LINE26_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l26_sim_iccid">&nbsp;$(LINE26_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 27)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l27_module_status_gsm2">$(M27_DOWN='1'?'<font color="#FF0000">27 OFF</font>':'27')</td>
+             <td height="25" class="text" align="center" id="l27_gsm_module">&nbsp;$(LINE27_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l27_gsm_module_ver">&nbsp;$(LINE27_M_V)</td>
+             <td height="25" class="text" align="center" id="l27_gsm_number">&nbsp;$(L27_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l27_gsm_imei">&nbsp;$(LINE27_GSM_IMEI)</td>
+			 <%if $(LINE27_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l27_gsm_meid">&nbsp;$(LINE27_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l27_sim_imsi">&nbsp;$(LINE27_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l27_sim_iccid">&nbsp;$(LINE27_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 28)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l28_module_status_gsm2">$(M28_DOWN='1'?'<font color="#FF0000">28 OFF</font>':'28')</td>
+             <td height="25" class="text" align="center" id="l28_gsm_module">&nbsp;$(LINE28_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l28_gsm_module_ver">&nbsp;$(LINE28_M_V)</td>
+             <td height="25" class="text" align="center" id="l28_gsm_number">&nbsp;$(L28_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l28_gsm_imei">&nbsp;$(LINE28_GSM_IMEI)</td>
+			 <%if $(LINE28_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l28_gsm_meid">&nbsp;$(LINE28_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l28_sim_imsi">&nbsp;$(LINE28_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l28_sim_iccid">&nbsp;$(LINE28_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 29)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l29_module_status_gsm2">$(M29_DOWN='1'?'<font color="#FF0000">29 OFF</font>':'29')</td>
+             <td height="25" class="text" align="center" id="l29_gsm_module">&nbsp;$(LINE29_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l29_gsm_module_ver">&nbsp;$(LINE29_M_V)</td>
+             <td height="25" class="text" align="center" id="l29_gsm_number">&nbsp;$(L29_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l29_gsm_imei">&nbsp;$(LINE29_GSM_IMEI)</td>
+			 <%if $(LINE29_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l29_gsm_meid">&nbsp;$(LINE29_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l29_sim_imsi">&nbsp;$(LINE29_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l29_sim_iccid">&nbsp;$(LINE29_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 30)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l30_module_status_gsm2">$(M30_DOWN='1'?'<font color="#FF0000">30 OFF</font>':'30')</td>
+             <td height="25" class="text" align="center" id="l30_gsm_module">&nbsp;$(LINE30_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l30_gsm_module_ver">&nbsp;$(LINE30_M_V)</td>
+             <td height="25" class="text" align="center" id="l30_gsm_number">&nbsp;$(L30_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l30_gsm_imei">&nbsp;$(LINE30_GSM_IMEI)</td>
+			 <%if $(LINE30_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l30_gsm_meid">&nbsp;$(LINE30_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l30_sim_imsi">&nbsp;$(LINE30_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l30_sim_iccid">&nbsp;$(LINE30_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 31)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l31_module_status_gsm2">$(M31_DOWN='1'?'<font color="#FF0000">31 OFF</font>':'31')</td>
+             <td height="25" class="text" align="center" id="l31_gsm_module">&nbsp;$(LINE31_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l31_gsm_module_ver">&nbsp;$(LINE31_M_V)</td>
+             <td height="25" class="text" align="center" id="l31_gsm_number">&nbsp;$(L31_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l31_gsm_imei">&nbsp;$(LINE31_GSM_IMEI)</td>
+			 <%if $(LINE31_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l31_gsm_meid">&nbsp;$(LINE31_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l31_sim_imsi">&nbsp;$(LINE31_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l31_sim_iccid">&nbsp;$(LINE31_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+            <%if $(TELPORT -ge 32)>
+             <tr>
+             <td height="25" class="title11" align="center" id="l32_module_status_gsm2">$(M32_DOWN='1'?'<font color="#FF0000">32 OFF</font>':'32')</td>
+             <td height="25" class="text" align="center" id="l32_gsm_module">&nbsp;$(LINE32_GSM_MODULE)</td>
+             <td height="25" class="text" align="center" id="l32_gsm_module_ver">&nbsp;$(LINE32_M_V)</td>
+             <td height="25" class="text" align="center" id="l32_gsm_number">&nbsp;$(L32_GSM_NUMBER)</td>
+             <td height="25" class="text" align="center" id="l32_gsm_imei">&nbsp;$(LINE32_GSM_IMEI)</td>
+			 <%if $(LINE32_GSM_MODULE='EC20')>
+			 <td height="25" class="text" align="center" id="l32_gsm_meid">&nbsp;$(LINE32_GSM_MEID)</td>
+			 <%endif>
+             <td height="25" class="text" align="center" id="l32_sim_imsi">&nbsp;$(LINE32_SIM_IMSI)</td>
+			 <%if $(GSM_MODULE!='EC25')>
+             <td height="25" class="text" align="center" id="l32_sim_iccid">&nbsp;$(LINE32_SIM_ICCID)</td>
+			 <%endif>
+             </tr>
+            <%endif>
+
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+          </table>
+
+<script lang="javascript">
+    var GSM_MODULE = {
+        l1_gsm_module_ver:"$(LINE1_M_V)",
+        l2_gsm_module_ver:"$(LINE2_M_V)",
+        l3_gsm_module_ver:"$(LINE3_M_V)",
+        l4_gsm_module_ver:"$(LINE4_M_V)",
+        l5_gsm_module_ver:"$(LINE5_M_V)",
+        l6_gsm_module_ver:"$(LINE6_M_V)",
+        l7_gsm_module_ver:"$(LINE7_M_V)",
+        l8_gsm_module_ver:"$(LINE8_M_V)",
+        l9_gsm_module_ver:"$(LINE9_M_V)",
+        l10_gsm_module_ver:"$(LINE10_M_V)",
+        l11_gsm_module_ver:"$(LINE11_M_V)",
+        l12_gsm_module_ver:"$(LINE12_M_V)",
+        l13_gsm_module_ver:"$(LINE13_M_V)",
+        l14_gsm_module_ver:"$(LINE14_M_V)",
+        l15_gsm_module_ver:"$(LINE15_M_V)",
+        l16_gsm_module_ver:"$(LINE16_M_V)",
+        l17_gsm_module_ver:"$(LINE17_M_V)",
+        l18_gsm_module_ver:"$(LINE18_M_V)",
+        l19_gsm_module_ver:"$(LINE19_M_V)",
+        l20_gsm_module_ver:"$(LINE20_M_V)",
+        l21_gsm_module_ver:"$(LINE21_M_V)",
+        l22_gsm_module_ver:"$(LINE22_M_V)",
+        l23_gsm_module_ver:"$(LINE23_M_V)",
+        l24_gsm_module_ver:"$(LINE24_M_V)",
+        l25_gsm_module_ver:"$(LINE25_M_V)",
+        l26_gsm_module_ver:"$(LINE26_M_V)",
+        l27_gsm_module_ver:"$(LINE27_M_V)",
+        l28_gsm_module_ver:"$(LINE28_M_V)",
+        l29_gsm_module_ver:"$(LINE29_M_V)",
+        l30_gsm_module_ver:"$(LINE30_M_V)",
+        l31_gsm_module_ver:"$(LINE31_M_V)",
+        l32_gsm_module_ver:"$(LINE32_M_V)"
+    };
+function set_status_gsm(myajax)
+{
+	var i;
+	gen_status(myajax, "remote_sim_enable", 0, 0);
+	for(i=1;i<=$(TELPORT);i++){
+    <%if $(GSM_MODULE!='MC8618') && $(GSM_MODULE!='EC25')>
+		gen_status(myajax, "_module_status_gsm", i, 0);
+		gen_status(myajax, "_gsm_sim", i, 0);
+		gen_status(myajax, "_gsm_status", i, 0);
+		gen_status(myajax, "_gsm_signal", i, 1);
+		gen_status(myajax, "_gsm_gprs_login", i, 1);
+		gen_status(myajax, "_gsm_gprs_attach", i, 1);
+		gen_status(myajax, "_gsm_cur_oper", i, 1);
+		gen_status(myajax, "_gsm_bst", i, 1);
+		gen_status(myajax, "_gsm_cur_bst", i, 1);
+		gen_status(myajax, "_lac", i, 1);
+    <%endif>
+		gen_status(myajax, "_module_status_gsm2", i, 0);
+        <%if $(GSM_MODULE)!="EC25")>
+		gen_status(myajax, "_gsm_module", i, 1);
+    <%endif>
+		gen_status(myajax, "_gsm_module_ver", i, 1);
+    <%if $(GSM_MODULE)="EC25")>
+        if(GSM_MODULE["l"+i+"_gsm_module_ver"]==""){
+            document.getElementById("l"+i+"_gsm_module").innerHTML = "";
+        }else{
+            document.getElementById("l"+i+"_gsm_module").innerHTML = GSM_MODULE["l"+i+"_gsm_module_ver"].substring(0,4);
+        }
+    <%endif>
+		gen_status(myajax, "_gsm_number", i, 1);
+		gen_status(myajax, "_gsm_imei", i, 1);
+		gen_status(myajax, "_sim_imsi", i, 1);
+		gen_status(myajax, "_sim_iccid", i, 1);
+	}
+}
+
+</script>
+

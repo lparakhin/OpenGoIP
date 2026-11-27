@@ -1,0 +1,14 @@
+#!/bin/sh
+[ -n "$1" ] || exit
+rm -f $1.tmp
+rm -f $1
+
+if [ -n "$2" ]
+then
+	getsyscfg > $1.tmp
+	decrypt.RC4 -k "$2@dbl" $1.tmp $1
+else
+	getsyscfg > $1.tmp
+	sed /VENDOR_KEY/d $1.tmp > $1
+fi
+rm -f $1.tmp

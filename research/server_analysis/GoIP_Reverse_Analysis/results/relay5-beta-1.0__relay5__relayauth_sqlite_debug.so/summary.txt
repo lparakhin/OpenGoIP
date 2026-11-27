@@ -1,0 +1,5 @@
+program=relay5-beta-1.0__relay5__relayauth_sqlite_debug.so
+functions=934
+decompiled=933
+failed=1
+language=x86:LE:32:default

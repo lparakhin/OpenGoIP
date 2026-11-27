@@ -1,0 +1,3037 @@
+[
+  {
+    "root": "gst_app",
+    "path": "share/httpd/images/updata",
+    "target": "/tmp/updata"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST24",
+    "target": "/flash/PLIST24"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/ping.log",
+    "target": "/tmp/ping.log"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST23",
+    "target": "/flash/PLIST23"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/human_dial.log",
+    "target": "/flash/human_dial.log"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST18",
+    "target": "/flash/VLIST18"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST16",
+    "target": "/flash/PLIST16"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST9",
+    "target": "/flash/VLIST9"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST23",
+    "target": "/flash/VLIST23"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST30",
+    "target": "/flash/PLIST30"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST19",
+    "target": "/flash/VLIST19"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST29",
+    "target": "/flash/PLIST29"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST27",
+    "target": "/flash/VLIST27"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST6",
+    "target": "/flash/PLIST6"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST21",
+    "target": "/flash/PLIST21"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST16",
+    "target": "/flash/VLIST16"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/callrecord_0",
+    "target": "/flash/callrecord_0"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST25",
+    "target": "/flash/VLIST25"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST6",
+    "target": "/flash/VLIST6"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST29",
+    "target": "/flash/VLIST29"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST17",
+    "target": "/flash/VLIST17"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST12",
+    "target": "/flash/PLIST12"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST13",
+    "target": "/flash/VLIST13"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST26",
+    "target": "/flash/VLIST26"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST24",
+    "target": "/flash/VLIST24"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST21",
+    "target": "/flash/VLIST21"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST8",
+    "target": "/flash/VLIST8"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST7",
+    "target": "/flash/PLIST7"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST14",
+    "target": "/flash/PLIST14"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST19",
+    "target": "/flash/PLIST19"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST18",
+    "target": "/flash/PLIST18"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST31",
+    "target": "/flash/VLIST31"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST5",
+    "target": "/flash/VLIST5"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST13",
+    "target": "/flash/PLIST13"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST20",
+    "target": "/flash/VLIST20"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST8",
+    "target": "/flash/PLIST8"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST4",
+    "target": "/flash/VLIST4"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST10",
+    "target": "/flash/PLIST10"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST22",
+    "target": "/flash/PLIST22"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST1",
+    "target": "/flash/VLIST1"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST32",
+    "target": "/flash/VLIST32"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST4",
+    "target": "/flash/PLIST4"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST11",
+    "target": "/flash/VLIST11"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST31",
+    "target": "/flash/PLIST31"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST9",
+    "target": "/flash/PLIST9"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST2",
+    "target": "/flash/VLIST2"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST32",
+    "target": "/flash/PLIST32"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST7",
+    "target": "/flash/VLIST7"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST2",
+    "target": "/flash/PLIST2"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST27",
+    "target": "/flash/PLIST27"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST5",
+    "target": "/flash/PLIST5"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/human_sms.log",
+    "target": "/flash/human_sms.log"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST30",
+    "target": "/flash/VLIST30"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/callrecord_1",
+    "target": "/flash/callrecord_1"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST26",
+    "target": "/flash/PLIST26"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST28",
+    "target": "/flash/PLIST28"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST15",
+    "target": "/flash/PLIST15"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST15",
+    "target": "/flash/VLIST15"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST3",
+    "target": "/flash/VLIST3"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST10",
+    "target": "/flash/VLIST10"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST1",
+    "target": "/flash/PLIST1"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST11",
+    "target": "/flash/PLIST11"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST28",
+    "target": "/flash/VLIST28"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/human_net.log",
+    "target": "/flash/human_net.log"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST3",
+    "target": "/flash/PLIST3"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST17",
+    "target": "/flash/PLIST17"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST25",
+    "target": "/flash/PLIST25"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST22",
+    "target": "/flash/VLIST22"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST14",
+    "target": "/flash/VLIST14"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/PLIST20",
+    "target": "/flash/PLIST20"
+  },
+  {
+    "root": "gst_app",
+    "path": "share/httpd/default/en_US/VLIST12",
+    "target": "/flash/VLIST12"
+  },
+  {
+    "root": "gst_base",
+    "path": "tmp",
+    "target": "var/tmp"
+  },
+  {
+    "root": "gst_base",
+    "path": "httpd_bin/sleep",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "httpd_bin/vpdsptool",
+    "target": "../sbin/vpdsptool"
+  },
+  {
+    "root": "gst_base",
+    "path": "httpd_bin/killall",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libgpg-error.so",
+    "target": "libgpg-error.so.0.3.1"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/librt.so",
+    "target": "librt-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libutil.so.0",
+    "target": "libutil-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libdl.so",
+    "target": "libdl-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libssl.so.0",
+    "target": "libssl.so.0.9.7"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libresolv.so.0",
+    "target": "libresolv-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libgcrypt.so.11",
+    "target": "libgcrypt.so.11.2.3"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libz.so.1",
+    "target": "libz.so.1.2.3"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libmad.so.0",
+    "target": "libmad.so.0.2.1"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libcrypto.so.0",
+    "target": "libcrypto.so.0.9.7"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libmad.so",
+    "target": "libmad.so.0.2.1"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libstdc++.so.6",
+    "target": "libstdc++.so.6.0.14"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libgcrypt.so",
+    "target": "libgcrypt.so.11.2.3"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libutil.so",
+    "target": "libutil.so.0"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libresolv.so",
+    "target": "libresolv-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libcrypt.so",
+    "target": "libcrypt-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libpthread.so.0",
+    "target": "libpthread-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libgcc_s.so",
+    "target": "libgcc_s.so.1"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libm.so.0",
+    "target": "libm-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/librt.so.0",
+    "target": "librt-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/ld-uClibc.so.0",
+    "target": "ld-uClibc-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libc.so.0",
+    "target": "libuClibc-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libbfd.so",
+    "target": "libbfd-2.20.1.20100303.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libcrypto.so",
+    "target": "libcrypto.so.0"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libz.so",
+    "target": "libz.so.1.2.3"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libssl.so",
+    "target": "libssl.so.0"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libcrypt.so.0",
+    "target": "libcrypt-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libasound.so",
+    "target": "libasound.so.2.0.0"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libstdc++.so",
+    "target": "libstdc++.so.6.0.14"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libpopt.so.0",
+    "target": "libpopt.so.0.0.0"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libpthread.so",
+    "target": "libpthread-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libgpg-error.so.0",
+    "target": "libgpg-error.so.0.3.1"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libnsl.so.0",
+    "target": "libnsl-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libm.so",
+    "target": "libm-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libdl.so.0",
+    "target": "libdl-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/ld-uClibc.so",
+    "target": "ld-uClibc-0.9.31.so"
+  },
+  {
+    "root": "gst_base",
+    "path": "lib/libasound.so.2",
+    "target": "libasound.so.2.0.0"
+  },
+  {
+    "root": "gst_base",
+    "path": "etc/resolv_dnsmasq.conf",
+    "target": "/var/tmp/resolv_dnsmasq.conf"
+  },
+  {
+    "root": "gst_base",
+    "path": "etc/hosts",
+    "target": "/var/tmp/hosts"
+  },
+  {
+    "root": "gst_base",
+    "path": "etc/match_3dns.conf",
+    "target": "/var/tmp/match_3dns.conf"
+  },
+  {
+    "root": "gst_base",
+    "path": "etc/resolv.conf",
+    "target": "/var/tmp/resolv.conf"
+  },
+  {
+    "root": "gst_base",
+    "path": "etc/linux-igd",
+    "target": "/var/tmp/linux-igd"
+  },
+  {
+    "root": "gst_base",
+    "path": "etc/resolv_3dns.conf",
+    "target": "/var/tmp/resolv_3dns.conf"
+  },
+  {
+    "root": "gst_base",
+    "path": "etc/udhcpd.conf",
+    "target": "/var/tmp/udhcpd.conf"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/rmmod",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/loginlimit",
+    "target": "/tmp/loginlimit"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/crond",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/sulogin",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/lsmod",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/modprobe",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/syslogd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/sysctl",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/telnetd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/route",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/ifconfig",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/logread",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/insmod",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/inetd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/udhcpd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/init",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/klogd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "sbin/login",
+    "target": "/tmp/login"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/cut",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/ping",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/crontab",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/ls",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/dumpleases",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/date",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/cat",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/passwd",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/grep",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/[",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/time",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/dirname",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/md5sum",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/df",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/adduser",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/radmcli1",
+    "target": "radmcli"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/echo",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/ps",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/sync",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/usleep",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/kill",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/ln",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/chown",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/tee",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/wget",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/chmod",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/rm",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/nslookup",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/getopt",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/mount",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/pwd",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/sleep",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/tftp",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/cp",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/ftpput",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/rvsh",
+    "target": "sh"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/uptime",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/mkfifo",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/du",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/egrep",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/dmesg",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/umount",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/sort",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/tail",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/test",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/mknod",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/dc",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/mv",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/find",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/su",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/env",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/tr",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/fgrep",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/mkdir",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/sed",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/logger",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/killall",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/last",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/ftpget",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/telnet",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/expr",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/more",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/id",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/deluser",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/hostname",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/true",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/touch",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/netstat",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/wc",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/pidof",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/chgrp",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/uname",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/top",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "bin/dd",
+    "target": "busybox"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_6_5",
+    "target": "/tmp/dev/cm5001_ev_6_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_3_3",
+    "target": "/tmp/dev/cm5001_ev_3_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_0_3",
+    "target": "/tmp/dev/cm5001_0_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_0_3",
+    "target": "/tmp/dev/cm5001_ev_0_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_5_7",
+    "target": "/tmp/dev/cm5001_5_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_5_0",
+    "target": "/tmp/dev/cm5001_ev_5_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_6_6",
+    "target": "/tmp/dev/cm5001_6_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_7_0",
+    "target": "/tmp/dev/cm5001_ev_7_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_7_4",
+    "target": "/tmp/dev/cm5001_7_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_5_3",
+    "target": "/tmp/dev/cm5001_ev_5_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_1_1",
+    "target": "/tmp/dev/cm5001_1_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_5_5",
+    "target": "/tmp/dev/cm5001_ev_5_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_3_4",
+    "target": "/tmp/dev/cm5001_ev_3_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_7_4",
+    "target": "/tmp/dev/cm5001_ev_7_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_4_7",
+    "target": "/tmp/dev/cm5001_ev_4_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_2_2",
+    "target": "/tmp/dev/cm5001_ev_2_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_0_5",
+    "target": "/tmp/dev/cm5001_ev_0_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_4_1",
+    "target": "/tmp/dev/cm5001_ev_4_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_4_6",
+    "target": "/tmp/dev/cm5001_ev_4_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_3_5",
+    "target": "/tmp/dev/cm5001_ev_3_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_0_5",
+    "target": "/tmp/dev/cm5001_0_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_1_7",
+    "target": "/tmp/dev/cm5001_ev_1_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_0_4",
+    "target": "/tmp/dev/cm5001_ev_0_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_6_0",
+    "target": "/tmp/dev/cm5001_ev_6_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_6_7",
+    "target": "/tmp/dev/cm5001_ev_6_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_0_4",
+    "target": "/tmp/dev/cm5001_0_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_3_4",
+    "target": "/tmp/dev/cm5001_3_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_1_3",
+    "target": "/tmp/dev/cm5001_ev_1_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_5_0",
+    "target": "/tmp/dev/cm5001_5_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_3_2",
+    "target": "/tmp/dev/cm5001_ev_3_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_3_3",
+    "target": "/tmp/dev/cm5001_3_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_3_5",
+    "target": "/tmp/dev/cm5001_3_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_1_5",
+    "target": "/tmp/dev/cm5001_ev_1_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_4_6",
+    "target": "/tmp/dev/cm5001_4_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_1_6",
+    "target": "/tmp/dev/cm5001_1_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_2_5",
+    "target": "/tmp/dev/cm5001_2_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_7_1",
+    "target": "/tmp/dev/cm5001_ev_7_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_3_2",
+    "target": "/tmp/dev/cm5001_3_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_2_7",
+    "target": "/tmp/dev/cm5001_2_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_1_0",
+    "target": "/tmp/dev/cm5001_ev_1_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_1_1",
+    "target": "/tmp/dev/cm5001_ev_1_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_1_0",
+    "target": "/tmp/dev/cm5001_1_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_0_1",
+    "target": "/tmp/dev/cm5001_ev_0_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_4_3",
+    "target": "/tmp/dev/cm5001_4_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_0_2",
+    "target": "/tmp/dev/cm5001_ev_0_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_0_2",
+    "target": "/tmp/dev/cm5001_0_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_1_6",
+    "target": "/tmp/dev/cm5001_ev_1_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_2_1",
+    "target": "/tmp/dev/cm5001_2_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_0_6",
+    "target": "/tmp/dev/cm5001_ev_0_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_7_6",
+    "target": "/tmp/dev/cm5001_ev_7_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_2_4",
+    "target": "/tmp/dev/cm5001_2_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_7_2",
+    "target": "/tmp/dev/cm5001_ev_7_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_3_6",
+    "target": "/tmp/dev/cm5001_ev_3_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_2_6",
+    "target": "/tmp/dev/cm5001_ev_2_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_6_3",
+    "target": "/tmp/dev/cm5001_ev_6_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_1_2",
+    "target": "/tmp/dev/cm5001_1_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_6_5",
+    "target": "/tmp/dev/cm5001_6_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_6_4",
+    "target": "/tmp/dev/cm5001_ev_6_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_5_3",
+    "target": "/tmp/dev/cm5001_5_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_7_7",
+    "target": "/tmp/dev/cm5001_7_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_7_2",
+    "target": "/tmp/dev/cm5001_7_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_1_2",
+    "target": "/tmp/dev/cm5001_ev_1_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_6_3",
+    "target": "/tmp/dev/cm5001_6_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_6_1",
+    "target": "/tmp/dev/cm5001_ev_6_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_7_6",
+    "target": "/tmp/dev/cm5001_7_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_4_2",
+    "target": "/tmp/dev/cm5001_ev_4_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_5_7",
+    "target": "/tmp/dev/cm5001_ev_5_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_4_1",
+    "target": "/tmp/dev/cm5001_4_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_3_7",
+    "target": "/tmp/dev/cm5001_ev_3_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_4_4",
+    "target": "/tmp/dev/cm5001_4_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_3_0",
+    "target": "/tmp/dev/cm5001_3_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_6_7",
+    "target": "/tmp/dev/cm5001_6_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_0_7",
+    "target": "/tmp/dev/cm5001_ev_0_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_3_6",
+    "target": "/tmp/dev/cm5001_3_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_5_4",
+    "target": "/tmp/dev/cm5001_ev_5_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_1_7",
+    "target": "/tmp/dev/cm5001_1_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_5_1",
+    "target": "/tmp/dev/cm5001_ev_5_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_7_3",
+    "target": "/tmp/dev/cm5001_7_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_3_1",
+    "target": "/tmp/dev/cm5001_ev_3_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_5_2",
+    "target": "/tmp/dev/cm5001_ev_5_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_2_6",
+    "target": "/tmp/dev/cm5001_2_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_2_0",
+    "target": "/tmp/dev/cm5001_2_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_6_1",
+    "target": "/tmp/dev/cm5001_6_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_7_5",
+    "target": "/tmp/dev/cm5001_7_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_2_7",
+    "target": "/tmp/dev/cm5001_ev_2_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_2_3",
+    "target": "/tmp/dev/cm5001_2_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_6_2",
+    "target": "/tmp/dev/cm5001_6_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_1_3",
+    "target": "/tmp/dev/cm5001_1_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_7_3",
+    "target": "/tmp/dev/cm5001_ev_7_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_1_5",
+    "target": "/tmp/dev/cm5001_1_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_3_7",
+    "target": "/tmp/dev/cm5001_3_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_2_3",
+    "target": "/tmp/dev/cm5001_ev_2_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_4_4",
+    "target": "/tmp/dev/cm5001_ev_4_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_7_1",
+    "target": "/tmp/dev/cm5001_7_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_6_2",
+    "target": "/tmp/dev/cm5001_ev_6_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_2_0",
+    "target": "/tmp/dev/cm5001_ev_2_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_2_4",
+    "target": "/tmp/dev/cm5001_ev_2_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_5_1",
+    "target": "/tmp/dev/cm5001_5_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_4_5",
+    "target": "/tmp/dev/cm5001_ev_4_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_3_1",
+    "target": "/tmp/dev/cm5001_3_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_4_3",
+    "target": "/tmp/dev/cm5001_ev_4_3"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_5_4",
+    "target": "/tmp/dev/cm5001_5_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_1_4",
+    "target": "/tmp/dev/cm5001_1_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_5_6",
+    "target": "/tmp/dev/cm5001_5_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_2_5",
+    "target": "/tmp/dev/cm5001_ev_2_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_2_2",
+    "target": "/tmp/dev/cm5001_2_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_6_4",
+    "target": "/tmp/dev/cm5001_6_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_0_7",
+    "target": "/tmp/dev/cm5001_0_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_5_5",
+    "target": "/tmp/dev/cm5001_5_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_7_5",
+    "target": "/tmp/dev/cm5001_ev_7_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_0_6",
+    "target": "/tmp/dev/cm5001_0_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_0_1",
+    "target": "/tmp/dev/cm5001_0_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_4_0",
+    "target": "/tmp/dev/cm5001_ev_4_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_7_7",
+    "target": "/tmp/dev/cm5001_ev_7_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_6_6",
+    "target": "/tmp/dev/cm5001_ev_6_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_5_6",
+    "target": "/tmp/dev/cm5001_ev_5_6"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_4_7",
+    "target": "/tmp/dev/cm5001_4_7"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_4_0",
+    "target": "/tmp/dev/cm5001_4_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_0_0",
+    "target": "/tmp/dev/cm5001_0_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_0_0",
+    "target": "/tmp/dev/cm5001_ev_0_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_2_1",
+    "target": "/tmp/dev/cm5001_ev_2_1"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_3_0",
+    "target": "/tmp/dev/cm5001_ev_3_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_4_5",
+    "target": "/tmp/dev/cm5001_4_5"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_6_0",
+    "target": "/tmp/dev/cm5001_6_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_7_0",
+    "target": "/tmp/dev/cm5001_7_0"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_4_2",
+    "target": "/tmp/dev/cm5001_4_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_ev_1_4",
+    "target": "/tmp/dev/cm5001_ev_1_4"
+  },
+  {
+    "root": "gst_base",
+    "path": "dev/cm5001_5_2",
+    "target": "/tmp/dev/cm5001_5_2"
+  },
+  {
+    "root": "gst_base",
+    "path": "etc/ppp/chap-secrets",
+    "target": "/tmp/etc/.chap-secrets"
+  },
+  {
+    "root": "gst_base",
+    "path": "etc/ppp/pap-secrets",
+    "target": "/tmp/etc/.pap-secrets"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "tmp",
+    "target": "var/tmp"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "httpd_bin/sleep",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "httpd_bin/killall",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libgpg-error.so",
+    "target": "libgpg-error.so.0.3.1"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libutil.so.0",
+    "target": "libutil-0.9.29.so"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libdl.so",
+    "target": "libdl.so.0"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libssl.so.0",
+    "target": "libssl.so.0.9.7"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libresolv.so.0",
+    "target": "libresolv-0.9.29.so"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libgcrypt.so.11",
+    "target": "libgcrypt.so.11.2.3"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libz.so.1",
+    "target": "libz.so.1.2.3"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libcrypto.so.0",
+    "target": "libcrypto.so.0.9.7"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libgcrypt.so",
+    "target": "libgcrypt.so.11.2.3"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libutil.so",
+    "target": "libutil.so.0"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libresolv.so",
+    "target": "libresolv.so.0"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libcrypt.so",
+    "target": "libcrypt.so.0"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libpthread.so.0",
+    "target": "libpthread-0.9.29.so"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libgcc_s.so",
+    "target": "libgcc_s.so.1"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libm.so.0",
+    "target": "libm-0.9.29.so"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/librt.so.0",
+    "target": "librt-0.9.29.so"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/ld-uClibc.so.0",
+    "target": "ld-uClibc-0.9.29.so"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libc.so.0",
+    "target": "libuClibc-0.9.29.so"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libcrypto.so",
+    "target": "libcrypto.so.0.9.7"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libnsl.so",
+    "target": "libnsl.so.0"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libz.so",
+    "target": "libz.so.1.2.3"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libssl.so",
+    "target": "libssl.so.0.9.7"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libcrypt.so.0",
+    "target": "libcrypt-0.9.29.so"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libpopt.so.0",
+    "target": "libpopt.so.0.0.0"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libpthread.so",
+    "target": "libpthread.so.0"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libgpg-error.so.0",
+    "target": "libgpg-error.so.0.3.1"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libnsl.so.0",
+    "target": "libnsl-0.9.29.so"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libm.so",
+    "target": "libm.so.0"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "lib/libdl.so.0",
+    "target": "libdl-0.9.29.so"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "etc/resolv_dnsmasq.conf",
+    "target": "/var/tmp/resolv_dnsmasq.conf"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "etc/hosts",
+    "target": "/var/tmp/hosts"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "etc/match_3dns.conf",
+    "target": "/var/tmp/match_3dns.conf"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "etc/resolv.conf",
+    "target": "/var/tmp/resolv.conf"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "etc/linux-igd",
+    "target": "/var/tmp/linux-igd"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "etc/resolv_3dns.conf",
+    "target": "/var/tmp/resolv_3dns.conf"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "etc/udhcpd.conf",
+    "target": "/var/tmp/udhcpd.conf"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/rmmod",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/loginlimit",
+    "target": "/tmp/loginlimit"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/crond",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/sulogin",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/lsmod",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/modprobe",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/syslogd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/sysctl",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/telnetd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/route",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/ifconfig",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/logread",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/insmod",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/inetd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/udhcpd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/klogd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "sbin/login",
+    "target": "/tmp/login"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/cut",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/ping",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/crontab",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/ls",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/dumpleases",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/date",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/cat",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/passwd",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/grep",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/[",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/time",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/dirname",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/md5sum",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/df",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/adduser",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/echo",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/ps",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/sync",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/usleep",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/kill",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/ln",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/chown",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/tee",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/wget",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/chmod",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/rm",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/nslookup",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/getopt",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/mount",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/pwd",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/sleep",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/tftp",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/cp",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/ftpput",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/rvsh",
+    "target": "sh"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/uptime",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/mkfifo",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/du",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/egrep",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/dmesg",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/umount",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/sort",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/tail",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/test",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/mknod",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/dc",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/mv",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/find",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/su",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/env",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/tr",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/fgrep",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/mkdir",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/sed",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/logger",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/killall",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/last",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/ftpget",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/telnet",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/expr",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/more",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/id",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/deluser",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/hostname",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/true",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/login",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/touch",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/netstat",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/wc",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/pidof",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/chgrp",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/uname",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/top",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "bin/dd",
+    "target": "busybox"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "etc/ppp/chap-secrets",
+    "target": "/tmp/etc/.chap-secrets"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "etc/ppp/pap-secrets",
+    "target": "/tmp/etc/.pap-secrets"
+  },
+  {
+    "root": "goip1_root",
+    "path": "tmp",
+    "target": "var/tmp"
+  },
+  {
+    "root": "goip1_root",
+    "path": "etc",
+    "target": "flash/etc"
+  },
+  {
+    "root": "goip1_root",
+    "path": "root",
+    "target": "flash/root"
+  },
+  {
+    "root": "goip1_root",
+    "path": "home",
+    "target": "flash/home"
+  },
+  {
+    "root": "goip1_root",
+    "path": "httpd_bin/sleep",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "httpd_bin/killall",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libgpg-error.so",
+    "target": "libgpg-error.so.0.3.1"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libutil.so.0",
+    "target": "libutil-0.9.29.so"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libdl.so",
+    "target": "libdl.so.0"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libssl.so.0",
+    "target": "libssl.so.0.9.7"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libresolv.so.0",
+    "target": "libresolv-0.9.29.so"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libz.so.1",
+    "target": "libz.so.1.2.3"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libutil.so",
+    "target": "libutil.so.0"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libresolv.so",
+    "target": "libresolv.so.0"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libcrypt.so",
+    "target": "libcrypt.so.0"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libpthread.so.0",
+    "target": "libpthread-0.9.29.so"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libgcc_s.so",
+    "target": "libgcc_s.so.1"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libm.so.0",
+    "target": "libm-0.9.29.so"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/librt.so.0",
+    "target": "librt-0.9.29.so"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/ld-uClibc.so.0",
+    "target": "ld-uClibc-0.9.29.so"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libc.so.0",
+    "target": "libuClibc-0.9.29.so"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libnsl.so",
+    "target": "libnsl.so.0"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libz.so",
+    "target": "libz.so.1.2.3"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libssl.so",
+    "target": "libssl.so.0.9.7"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libcrypt.so.0",
+    "target": "libcrypt-0.9.29.so"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libpopt.so.0",
+    "target": "libpopt.so.0.0.0"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libpthread.so",
+    "target": "libpthread.so.0"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libgpg-error.so.0",
+    "target": "libgpg-error.so.0.3.1"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libnsl.so.0",
+    "target": "libnsl-0.9.29.so"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libm.so",
+    "target": "libm.so.0"
+  },
+  {
+    "root": "goip1_root",
+    "path": "lib/libdl.so.0",
+    "target": "libdl-0.9.29.so"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/rmmod",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/loginlimit",
+    "target": "/tmp/loginlimit"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/crond",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/sulogin",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/lsmod",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/modprobe",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/syslogd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/sysctl",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/telnetd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/route",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/ifconfig",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/logread",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/insmod",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/inetd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/udhcpd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/klogd",
+    "target": "../bin/busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "sbin/login",
+    "target": "/tmp/login"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/cut",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/ping",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/crontab",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/ls",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/dumpleases",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/date",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/cat",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/passwd",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/grep",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/[",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/time",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/dirname",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/md5sum",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/df",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/adduser",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/echo",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/ps",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/sync",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/usleep",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/kill",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/ln",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/chown",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/tee",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/wget",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/chmod",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/rm",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/nslookup",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/getopt",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/mount",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/pwd",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/sleep",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/tftp",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/cp",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/ftpput",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/rvsh",
+    "target": "sh"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/uptime",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/mkfifo",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/du",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/egrep",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/dmesg",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/umount",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/sort",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/tail",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/test",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/mknod",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/dc",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/mv",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/find",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/su",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/env",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/tr",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/fgrep",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/mkdir",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/sed",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/logger",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/killall",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/last",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/ftpget",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/telnet",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/expr",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/more",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/id",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/deluser",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/hostname",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/true",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/login",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/touch",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/netstat",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/wc",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/pidof",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/chgrp",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/uname",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/top",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "bin/dd",
+    "target": "busybox"
+  },
+  {
+    "root": "goip1_root",
+    "path": "usr/share/udhcpc/default.bound",
+    "target": "/tmp/default.bound"
+  },
+  {
+    "root": "goip1_root",
+    "path": "usr/share/httpd/images/upgrade.dat",
+    "target": "/tmp/upgrade.dat"
+  },
+  {
+    "root": "goip1_root",
+    "path": "usr/share/httpd/images/Tecnomafer.jpg",
+    "target": "title.jpg"
+  },
+  {
+    "root": "goip1_root",
+    "path": "usr/share/httpd/images/A100.jpg",
+    "target": "title.jpg"
+  },
+  {
+    "root": "goip1_jffs2",
+    "path": "firmware/fw_setenv",
+    "target": "/bin/fw_printenv"
+  },
+  {
+    "root": "goip1_jffs2",
+    "path": "etc/resolv_dnsmasq.conf",
+    "target": "/var/tmp/resolv_dnsmasq.conf"
+  },
+  {
+    "root": "goip1_jffs2",
+    "path": "etc/hosts",
+    "target": "/var/tmp/hosts"
+  },
+  {
+    "root": "goip1_jffs2",
+    "path": "etc/match_3dns.conf",
+    "target": "/var/tmp/match_3dns.conf"
+  },
+  {
+    "root": "goip1_jffs2",
+    "path": "etc/resolv.conf",
+    "target": "/var/tmp/resolv.conf"
+  },
+  {
+    "root": "goip1_jffs2",
+    "path": "etc/linux-igd",
+    "target": "/var/tmp/linux-igd"
+  },
+  {
+    "root": "goip1_jffs2",
+    "path": "etc/resolv_3dns.conf",
+    "target": "/var/tmp/resolv_3dns.conf"
+  },
+  {
+    "root": "goip1_jffs2",
+    "path": "etc/udhcpd.conf",
+    "target": "/var/tmp/udhcpd.conf"
+  }
+]

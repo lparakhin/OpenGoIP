@@ -1,0 +1,37 @@
+{
+  "capstone": "5.0.9",
+  "gs_text_analysis_base": "0x10020",
+  "gs_text_file_offset": "0x60",
+  "relocations_applied_to_disassembly": false,
+  "use": "register/local offset verification, not final branch resolution",
+  "input_files": [
+    {
+      "path": "firmware_research/derived_elf/smb_module.elf",
+      "sha256": "3b1f83ee672920a66a0ba6bc1a692cbb8ca73a84c9292a750bcd60d0c1b72887"
+    },
+    {
+      "path": "firmware_research/derived_elf/ata.elf",
+      "sha256": "860b990aa57125613ae562968fdb1ccfcd6c6dc39baf9673ef865f21c4c28429"
+    },
+    {
+      "path": "firmware_research/extracted/smb_app_lzma/bin/smb_sim",
+      "sha256": "c2f7df31bf0640ed157c8cfa548dc3ceb0e03d7a9569d80e8afa983810196932"
+    },
+    {
+      "path": "firmware_research/extracted/goip1_root/usr/bin/smb_module",
+      "sha256": "e6cdf326fb2bbbc401108f7d3f9911da321a28791c915f4632498574c8497ba4"
+    }
+  ],
+  "web_sources": [
+    {
+      "url": "https://shufflingbytes.com/posts/hacking-goip-gsm-gateway/",
+      "checked": "2026-11-11",
+      "scope": "GHSFVT-1.1-67-5 M26FBR03A02 RSIM; not proof for68-9"
+    },
+    {
+      "url": "https://www.levelblue.com/blogs/spiderlabs-blog/undocumented-backdoor-account-in-dbltek-goip",
+      "checked": "2026-11-11",
+      "scope": "2017 Telnet study; different version"
+    }
+  ]
+}

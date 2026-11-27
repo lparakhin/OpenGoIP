@@ -1,0 +1,41 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set M1_DOWN:=$(module1_down='on'?'1':'0')>
+  <%call syscfg.save>
+  <%call system.exec: /httpd_bin/echocmd, MCTL>
+<%endif>	
+
+<form action="module_ctl_info.html" method="post">
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >模块控制</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="module_ctl" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module1_down" id="module1_down" onclick="toggle_checkbox('module1_down', 'hide')" $(M1_DOWN='1'?'checked':'')><span>模块1关闭</span>
+             </td>
+            </tr>
+
+
+            <tr>
+             <td width="160" class="text">	
+		<input type="submit" name="Save" class="button" value="保存">
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+
+      </table>
+</form>
+

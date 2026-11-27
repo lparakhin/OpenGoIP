@@ -1,0 +1,204 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Pikart\Goip\Sms;
+
+use Pikart\Goip\Contracts\Sms;
+use Pikart\Goip\Exceptions\GoipException;
+use Pikart\Goip\Exceptions\SocketException;
+use Pikart\Goip\Exceptions\TimeoutException;
+
+class SocketSms implements Sms
+{
+    /**
+     * @var array{timeout: int}
+     */
+    private array $options = [
+        'timeout' => 5,
+    ];
+
+    private \Socket $socket;
+
+    /**
+     * @param string $host Goip host
+     * @param int $port Goip port
+     * @param string $uniqueSessionIdentifier Unique sending session id
+     * @param string $password Goip password
+     * @param array{timeout?: int}|null $options
+     * @throws SocketException
+     */
+    public function __construct(
+        private string $host,
+        private int $port,
+        private string $uniqueSessionIdentifier,
+        private string $password,
+        ?array $options = null
+    ) {
+        if ($options !== null) {
+            $this->options = array_merge($this->options, $options);
+        }
+
+        $this->createSocket();
+        $this->setSocketOptions();
+    }
+
+    public function __destruct()
+    {
+        $this->close();
+    }
+
+    /**
+     * @param string $number Phone number
+     * @param string $message Text message
+     * @return array{sendid: string, telid: string, sms_no: string, raw: string}
+     * @throws GoipException
+     * @throws SocketException
+     * @throws TimeoutException
+     */
+    public function send(string $number, string $message): array
+    {
+        $this->sendBulkSmsRequest($message);
+        $this->waitForResponse('sendBulkSmsRequest', 'PASSWORD');
+        $this->sendAuthRequest();
+        $this->waitForResponse('sendAuthRequest', 'SEND');
+        $this->sendNumberRequest($number);
+        $response = $this->waitForResponse('sendNumberRequest', 'OK');
+        $this->sendEndRequest();
+        $this->waitForResponse('sendEndRequest', 'DONE');
+
+        $arr = explode(' ', str_replace(["\r", "\n"], '', $response));
+
+        return [
+            'sendid' => $arr[1], // bulk SMS session identifier
+            'telid' => $arr[2], // Integer, unique sequence number in SubmitNumberRequest.
+            'sms_no' => $arr[3], // number count of SMS sending in GoIP
+            'raw' => $response,
+        ];
+    }
+
+    protected function sendBulkSmsRequest(string $message): void
+    {
+        // GOIP message max length is 3000 bytes
+        $cutmessage = mb_strcut($message, 0, 3000);
+        $message = 'MSG ' . $this->uniqueSessionIdentifier . ' ' . strlen($cutmessage) . ' ' . $cutmessage . "\n";
+        $this->sendRequest($message);
+    }
+
+    protected function sendAuthRequest(): void
+    {
+        $message = 'PASSWORD ' . $this->uniqueSessionIdentifier . ' ' . $this->password;
+        $this->sendRequest($message);
+    }
+
+    protected function sendNumberRequest(string $number): void
+    {
+        $message = 'SEND ' . $this->uniqueSessionIdentifier . ' 1 ' . $number;
+        $this->sendRequest($message);
+    }
+
+    protected function sendEndRequest(): void
+    {
+        $message = 'DONE ' . $this->uniqueSessionIdentifier;
+        $this->sendRequest($message);
+    }
+
+    /**
+     * @throws SocketException
+     */
+    private function createSocket(): void
+    {
+        $socket = socket_create(AF_INET, SOCK_DGRAM, SOL_UDP);
+        if ($socket === false) {
+            throw new SocketException($this->socketLastError());
+        }
+
+        $this->socket = $socket;
+    }
+
+    /**
+     * @throws SocketException
+     */
+    private function setSocketOptions(): void
+    {
+        $socketSetOptions = socket_set_option(
+            $this->socket,
+            SOL_SOCKET,
+            SO_RCVTIMEO,
+            [
+                'sec' => $this->options['timeout'],
+                'usec' => 0,
+            ]
+        );
+
+        if (! $socketSetOptions) {
+            throw new SocketException($this->socketLastError());
+        }
+    }
+
+    private function socketLastError(): string
+    {
+        return socket_strerror(socket_last_error($this->socket));
+    }
+
+    private function close(): void
+    {
+        socket_close($this->socket);
+    }
+
+    /**
+     * @throws SocketException
+     */
+    private function sendRequest(string $message): void
+    {
+        $socketSendTo = socket_sendto($this->socket, $message, strlen($message), 0, $this->host, $this->port);
+        if ($socketSendTo === false) {
+            throw new SocketException($this->socketLastError());
+        }
+    }
+
+    /**
+     * @param string $request Request info step
+     * @param string $response Expected response
+     * @return string Return response from Goip if match with expected response
+     * @throws GoipException
+     * @throws SocketException
+     * @throws TimeoutException
+     */
+    protected function waitForResponse(string $request, string $response): string
+    {
+        for ($i = 1; $i <= 30; $i++) {
+            $buffer = '';
+            $socketRecvFrom = socket_recvfrom($this->socket, $buffer, 2048, 0, $fromip, $fromport);
+            if ($socketRecvFrom === false) {
+                throw new SocketException($this->socketLastError());
+            }
+
+            /** @var string $buffer */
+            if ($this->isErrorResponse($buffer)) {
+                throw new GoipException('Error in ' . $request . ' request: ' . $buffer);
+            }
+
+            if ($this->isSuccessResponse($buffer, $response)) {
+                return $buffer;
+            }
+        }
+
+        throw new TimeoutException('Timeout on request: ' . $request);
+    }
+
+    private function isErrorResponse(string $buffer): bool
+    {
+        $expectedErrorMessage = sprintf('ERROR %s', $this->uniqueSessionIdentifier);
+        return substr($buffer, 0, (6 + strlen($this->uniqueSessionIdentifier))) === $expectedErrorMessage;
+    }
+
+    private function isSuccessResponse(string $buffer, string $response): bool
+    {
+        $expectedSuccessMessage = sprintf('%s %s', $response, $this->uniqueSessionIdentifier);
+        $responseLength = strlen($response);
+        $uniqueSessionIdentifierLength = strlen($this->uniqueSessionIdentifier);
+        $length = 1 + $responseLength + $uniqueSessionIdentifierLength;
+        return substr($buffer, 0, $length) === $expectedSuccessMessage;
+    }
+}

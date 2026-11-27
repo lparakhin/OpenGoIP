@@ -1,0 +1,274 @@
+#!/bin/sh
+
+if [ $1 = "0" ] 
+then
+	vpdsptool -d /dev/vpdsp0 -ec 0
+	if [ "${LINE1_GSM_MODULE}" = "MTK2" ]
+	then
+		vpdsptool -d /dev/vpdsp0 -afegc 16e
+		vpdsptool -d /dev/vpdsp0 -afegc 2d
+		vpdsptool -d /dev/vpdsp0 -cgc 0d
+		vpdsptool -d /dev/vpdsp0 -cgc 0e
+	elif [ "${LINE1_GSM_MODULE}" = "G610" ]
+	then
+		vpdsptool -d /dev/vpdsp0 -afegc 12e
+		vpdsptool -d /dev/vpdsp0 -afegc 3d
+		vpdsptool -d /dev/vpdsp0 -cgc 0d
+		vpdsptool -d /dev/vpdsp0 -cgc 0e
+	elif [ "${LINE1_GSM_MODULE}" = "ME200" ] 
+	then
+		vpdsptool -d /dev/vpdsp0 -afegc 15e
+		vpdsptool -d /dev/vpdsp0 -afegc 2d
+		vpdsptool -d /dev/vpdsp0 -cgc 0e
+		vpdsptool -d /dev/vpdsp0 -cgc 10d
+	else
+		vpdsptool -d /dev/vpdsp0 -afegc 31e
+		vpdsptool -d /dev/vpdsp0 -afegc 2d
+		vpdsptool -d /dev/vpdsp0 -cgc -3e
+		vpdsptool -d /dev/vpdsp0 -cgc 10d
+	fi
+
+	if [ -n "${LINE0_VOL_E}" ]
+	then
+        	val=`expr ${LINE0_VOL_E} * 4`
+	        vpdsptool -d /dev/vpdsp0 -vgc ${val}e
+	fi     
+  	if [ -n "${LINE0_VOL}" ]
+	then
+		val=`expr ${LINE0_VOL} * 4`
+		vpdsptool -d /dev/vpdsp0 -vgc ${val}d
+	fi      
+
+elif [ $1 = "1" ]
+then
+	vpdsptool -d /dev/vpdsp1 -ec 0
+	if [ "${LINE2_GSM_MODULE}" = "MTK2" ]
+	then
+		vpdsptool -d /dev/vpdsp1 -afegc 16e
+		vpdsptool -d /dev/vpdsp1 -afegc 2d
+		vpdsptool -d /dev/vpdsp1 -cgc 0d
+		vpdsptool -d /dev/vpdsp1 -cgc 0e
+	elif [ "${LINE2_GSM_MODULE}" = "G610" ]
+	then
+		vpdsptool -d /dev/vpdsp1 -afegc 14e
+		vpdsptool -d /dev/vpdsp1 -afegc 3d
+		vpdsptool -d /dev/vpdsp1 -cgc 0d
+		vpdsptool -d /dev/vpdsp1 -cgc 0e
+	else
+		vpdsptool -d /dev/vpdsp1 -afegc 31e
+		vpdsptool -d /dev/vpdsp1 -afegc 2d
+		vpdsptool -d /dev/vpdsp1 -cgc -3e
+		vpdsptool -d /dev/vpdsp1 -cgc 10d
+	fi
+
+	if [ -n "${LINE1_VOL_E}" ]
+	then
+        	val=`expr ${LINE1_VOL_E} * 4`
+	        vpdsptool -d /dev/vpdsp1 -vgc ${val}e
+	fi     
+  	if [ -n "${LINE1_VOL}" ]
+	then
+		val=`expr ${LINE1_VOL} * 4`
+		vpdsptool -d /dev/vpdsp1 -vgc ${val}d
+	fi      
+
+elif [ $1 = "2" ]
+then
+	vpdsptool -d /dev/vpdsp2 -ec 0
+	if [ "${LINE3_GSM_MODULE}" = "MTK2" ]
+	then
+		vpdsptool -d /dev/vpdsp2 -cgc 0e
+		vpdsptool -d /dev/vpdsp2 -cgc 0d
+	elif [ "${LINE3_GSM_MODULE}" = "G610" ]
+	then
+		if [ "${HW_VOL}" = "1" ]
+		then
+			vpdsptool -d /dev/vpdsp2 -cgc 0e
+		else
+			vpdsptool -d /dev/vpdsp2 -cgc -2e
+		fi
+		vpdsptool -d /dev/vpdsp2 -cgc 0d
+	else
+		vpdsptool -d /dev/vpdsp2 -cgc -4e
+		vpdsptool -d /dev/vpdsp2 -cgc -4d
+	fi
+	if [ -n "${LINE2_VOL_E}" ]
+	then
+       		val=`expr ${LINE2_VOL_E} * 4`
+        	vpdsptool -d /dev/vpdsp2 -vgc ${val}e
+	fi      
+ 	if [ -n "${LINE2_VOL}" ]
+	then
+		val=`expr ${LINE2_VOL} * 4`
+		vpdsptool -d /dev/vpdsp2 -vgc ${val}d
+	fi      
+
+elif [ $1 = "3" ]
+then
+	vpdsptool -d /dev/vpdsp3 -ec 0
+	if [ "${LINE4_GSM_MODULE}" = "MTK2" ]
+	then
+		vpdsptool -d /dev/vpdsp3 -cgc 0e
+		vpdsptool -d /dev/vpdsp3 -cgc 0d
+	elif [ "${LINE4_GSM_MODULE}" = "G610" ]
+	then
+		if [ "${HW_VOL}" = "1" ]
+		then
+			vpdsptool -d /dev/vpdsp3 -cgc 0e
+		else
+			vpdsptool -d /dev/vpdsp3 -cgc -2e
+		fi
+		vpdsptool -d /dev/vpdsp3 -cgc 0d
+	else
+		vpdsptool -d /dev/vpdsp3 -cgc -4e
+		vpdsptool -d /dev/vpdsp3 -cgc -8d
+	fi
+
+	if [ -n "${LINE3_VOL_E}" ]
+	then
+		val=`expr ${LINE3_VOL_E} * 4`
+		vpdsptool -d /dev/vpdsp3 -vgc ${val}e
+	fi     
+  	if [ -n "${LINE3_VOL}" ]
+	then
+		val=`expr ${LINE3_VOL} * 4`
+		vpdsptool -d /dev/vpdsp3 -vgc ${val}d
+	fi      
+
+elif [ $1 = "4" ] 
+then
+	vpdsptool -d /dev/vpdsp4 -ec 0
+	if [ "${LINE5_GSM_MODULE}" = "MTK2" ]
+	then
+		vpdsptool -d /dev/vpdsp4 -afegc 16e
+		vpdsptool -d /dev/vpdsp4 -afegc 2d
+		vpdsptool -d /dev/vpdsp4 -cgc 0d
+		vpdsptool -d /dev/vpdsp4 -cgc 0e
+
+	elif [ "${LINE5_GSM_MODULE}" = "G610" ]
+	then
+		vpdsptool -d /dev/vpdsp4 -afegc 12e
+		vpdsptool -d /dev/vpdsp4 -afegc 3d
+		vpdsptool -d /dev/vpdsp4 -cgc 0d
+		vpdsptool -d /dev/vpdsp4 -cgc 0e
+	elif [ "${LINE5_GSM_MODULE}" = "ME200" ] 
+	then
+		vpdsptool -d /dev/vpdsp4 -afegc 15e
+		vpdsptool -d /dev/vpdsp4 -afegc 2d
+		vpdsptool -d /dev/vpdsp4 -cgc 0e
+		vpdsptool -d /dev/vpdsp4 -cgc 10d
+	else
+		vpdsptool -d /dev/vpdsp4 -afegc 31e
+		vpdsptool -d /dev/vpdsp4 -afegc 2d
+		vpdsptool -d /dev/vpdsp4 -cgc -3e
+		vpdsptool -d /dev/vpdsp4 -cgc 10d
+	fi
+
+	if [ -n "${LINE4_VOL_E}" ]
+	then
+        	val=`expr ${LINE4_VOL_E} * 4`
+	        vpdsptool -d /dev/vpdsp4 -vgc ${val}e
+	fi     
+  	if [ -n "${LINE4_VOL}" ]
+	then
+		val=`expr ${LINE4_VOL} * 4`
+		vpdsptool -d /dev/vpdsp4 -vgc ${val}d
+	fi      
+
+elif [ $1 = "5" ]
+then
+	vpdsptool -d /dev/vpdsp5 -ec 0
+	if [ "${LINE6_GSM_MODULE}" = "MTK2" ]
+	then
+		vpdsptool -d /dev/vpdsp5 -afegc 16e
+		vpdsptool -d /dev/vpdsp5 -afegc 2d
+		vpdsptool -d /dev/vpdsp5 -cgc 0d
+		vpdsptool -d /dev/vpdsp5 -cgc 0e
+	elif [ "${LINE6_GSM_MODULE}" = "G610" ]
+	then
+		vpdsptool -d /dev/vpdsp5 -afegc 14e
+		vpdsptool -d /dev/vpdsp5 -afegc 3d
+		vpdsptool -d /dev/vpdsp5 -cgc 0d
+		vpdsptool -d /dev/vpdsp5 -cgc 0e
+	else
+		vpdsptool -d /dev/vpdsp5 -afegc 31e
+		vpdsptool -d /dev/vpdsp5 -afegc 2d
+		vpdsptool -d /dev/vpdsp5 -cgc -3e
+		vpdsptool -d /dev/vpdsp5 -cgc 10d
+	fi
+
+	if [ -n "${LINE5_VOL_E}" ]
+	then
+        	val=`expr ${LINE5_VOL_E} * 4`
+	        vpdsptool -d /dev/vpdsp5 -vgc ${val}e
+	fi     
+  	if [ -n "${LINE5_VOL}" ]
+	then
+		val=`expr ${LINE5_VOL} * 4`
+		vpdsptool -d /dev/vpdsp5 -vgc ${val}d
+	fi      
+
+elif [ $1 = "6" ]
+then
+	vpdsptool -d /dev/vpdsp6 -ec 0
+	if [ "${LINE7_GSM_MODULE}" = "MTK2" ]
+	then
+		vpdsptool -d /dev/vpdsp6 -cgc 0e
+		vpdsptool -d /dev/vpdsp6 -cgc 0d
+	elif [ "${LINE7_GSM_MODULE}" = "G610" ]
+	then
+		if [ "${HW_VOL}" = "1" ]
+		then
+			vpdsptool -d /dev/vpdsp6 -cgc 0e
+		else
+			vpdsptool -d /dev/vpdsp6 -cgc -2e
+		fi
+		vpdsptool -d /dev/vpdsp6 -cgc 0d
+	else
+		vpdsptool -d /dev/vpdsp6 -cgc -4e
+		vpdsptool -d /dev/vpdsp6 -cgc -4d
+	fi
+	if [ -n "${LINE6_VOL_E}" ]
+	then
+       		val=`expr ${LINE6_VOL_E} * 4`
+        	vpdsptool -d /dev/vpdsp6 -vgc ${val}e
+	fi      
+ 	if [ -n "${LINE6_VOL}" ]
+	then
+		val=`expr ${LINE6_VOL} * 4`
+		vpdsptool -d /dev/vpdsp6 -vgc ${val}d
+	fi      
+
+elif [ $1 = "7" ]
+then
+	vpdsptool -d /dev/vpdsp7 -ec 0
+	if [ "${LINE8_GSM_MODULE}" = "MTK2" ]
+	then
+		vpdsptool -d /dev/vpdsp7 -cgc 0e
+		vpdsptool -d /dev/vpdsp7 -cgc 0d
+	elif [ "${LINE8_GSM_MODULE}" = "G610" ]
+	then
+		if [ "${HW_VOL}" = "1" ]
+		then
+			vpdsptool -d /dev/vpdsp7 -cgc 0e
+		else
+			vpdsptool -d /dev/vpdsp7 -cgc -2e
+		fi
+		vpdsptool -d /dev/vpdsp7 -cgc 0d
+	else
+		vpdsptool -d /dev/vpdsp7 -cgc -4e
+		vpdsptool -d /dev/vpdsp7 -cgc -8d
+	fi
+
+	if [ -n "${LINE7_VOL_E}" ]
+	then
+		val=`expr ${LINE7_VOL_E} * 4`
+		vpdsptool -d /dev/vpdsp7 -vgc ${val}e
+	fi     
+ 	if [ -n "${LINE7_VOL}" ]
+	then
+		val=`expr ${LINE7_VOL} * 4`
+		vpdsptool -d /dev/vpdsp7 -vgc ${val}d
+	fi      
+
+fi

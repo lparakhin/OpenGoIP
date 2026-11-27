@@ -1,0 +1,15 @@
+/* FUNCTION pause @ 080490e0 */
+
+/* WARNING: Unknown calling convention -- yet parameter storage is locked */
+
+int pause(void)
+
+{
+  int iVar1;
+  
+  iVar1 = (*(code *)PTR_pause_080601e0)();
+  return iVar1;
+}
+
+
+

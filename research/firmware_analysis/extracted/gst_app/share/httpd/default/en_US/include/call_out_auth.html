@@ -1,0 +1,3648 @@
+<%if $(httpd.requestMethod='POST')>
+
+<%if $(TELPORT -ge 1)>
+<%set L1_VTRUST_M:=$(line1_voip_trust_selected)>
+<%if $(L1_DISABLE_OUT=0)>
+<%set L1_FW2PSTN_AUTH_MODE:=$(line1_fw2pstn_auth_mode)>
+<%if $(L1_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L1_FW_TO_PSTN_PASSWD:=$(line1_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L1_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L1_FW_TO_PSTN_PASSWD:=$(l1_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line1_voip_trust_numbers), VLIST1>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<%set L2_VTRUST_M:=$(line2_voip_trust_selected)>
+<%if $(L2_DISABLE_OUT=0)>
+<%set L2_FW2PSTN_AUTH_MODE:=$(line2_fw2pstn_auth_mode)>
+<%if $(L2_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L2_FW_TO_PSTN_PASSWD:=$(line2_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L2_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L2_FW_TO_PSTN_PASSWD:=$(l2_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line2_voip_trust_numbers), VLIST2>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<%set L3_VTRUST_M:=$(line3_voip_trust_selected)>
+<%if $(L3_DISABLE_OUT=0)>
+<%set L3_FW2PSTN_AUTH_MODE:=$(line3_fw2pstn_auth_mode)>
+<%if $(L3_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L3_FW_TO_PSTN_PASSWD:=$(line3_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L3_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L3_FW_TO_PSTN_PASSWD:=$(l3_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line3_voip_trust_numbers), VLIST3>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<%set L4_VTRUST_M:=$(line4_voip_trust_selected)>
+<%if $(L4_DISABLE_OUT=0)>
+<%set L4_FW2PSTN_AUTH_MODE:=$(line4_fw2pstn_auth_mode)>
+<%if $(L4_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L4_FW_TO_PSTN_PASSWD:=$(line4_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L4_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L4_FW_TO_PSTN_PASSWD:=$(l4_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line4_voip_trust_numbers), VLIST4>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<%set L5_VTRUST_M:=$(line5_voip_trust_selected)>
+<%if $(L5_DISABLE_OUT=0)>
+<%set L5_FW2PSTN_AUTH_MODE:=$(line5_fw2pstn_auth_mode)>
+<%if $(L5_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L5_FW_TO_PSTN_PASSWD:=$(line5_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L5_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L5_FW_TO_PSTN_PASSWD:=$(l5_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line5_voip_trust_numbers), VLIST5>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<%set L6_VTRUST_M:=$(line6_voip_trust_selected)>
+<%if $(L6_DISABLE_OUT=0)>
+<%set L6_FW2PSTN_AUTH_MODE:=$(line6_fw2pstn_auth_mode)>
+<%if $(L6_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L6_FW_TO_PSTN_PASSWD:=$(line6_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L6_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L6_FW_TO_PSTN_PASSWD:=$(l6_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line6_voip_trust_numbers), VLIST6>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<%set L7_VTRUST_M:=$(line7_voip_trust_selected)>
+<%if $(L7_DISABLE_OUT=0)>
+<%set L7_FW2PSTN_AUTH_MODE:=$(line7_fw2pstn_auth_mode)>
+<%if $(L7_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L7_FW_TO_PSTN_PASSWD:=$(line7_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L7_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L7_FW_TO_PSTN_PASSWD:=$(l7_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line7_voip_trust_numbers), VLIST7>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<%set L8_VTRUST_M:=$(line8_voip_trust_selected)>
+<%if $(L8_DISABLE_OUT=0)>
+<%set L8_FW2PSTN_AUTH_MODE:=$(line8_fw2pstn_auth_mode)>
+<%if $(L8_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L8_FW_TO_PSTN_PASSWD:=$(line8_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L8_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L8_FW_TO_PSTN_PASSWD:=$(l8_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line8_voip_trust_numbers), VLIST8>
+<%endif>
+<%if $(TELPORT -ge 9)>
+<%set L9_VTRUST_M:=$(line9_voip_trust_selected)>
+<%if $(L9_DISABLE_OUT=0)>
+<%set L9_FW2PSTN_AUTH_MODE:=$(line9_fw2pstn_auth_mode)>
+<%if $(L9_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L9_FW_TO_PSTN_PASSWD:=$(line9_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L9_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L9_FW_TO_PSTN_PASSWD:=$(l9_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line9_voip_trust_numbers), VLIST9>
+<%endif>
+<%if $(TELPORT -ge 10)>
+<%set L10_VTRUST_M:=$(line10_voip_trust_selected)>
+<%if $(L10_DISABLE_OUT=0)>
+<%set L10_FW2PSTN_AUTH_MODE:=$(line10_fw2pstn_auth_mode)>
+<%if $(L10_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L10_FW_TO_PSTN_PASSWD:=$(line10_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L10_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L10_FW_TO_PSTN_PASSWD:=$(l10_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line10_voip_trust_numbers), VLIST10>
+<%endif>
+<%if $(TELPORT -ge 11)>
+<%set L11_VTRUST_M:=$(line11_voip_trust_selected)>
+<%if $(L11_DISABLE_OUT=0)>
+<%set L11_FW2PSTN_AUTH_MODE:=$(line11_fw2pstn_auth_mode)>
+<%if $(L11_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L11_FW_TO_PSTN_PASSWD:=$(line11_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L11_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L11_FW_TO_PSTN_PASSWD:=$(l11_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line11_voip_trust_numbers), VLIST11>
+<%endif>
+<%if $(TELPORT -ge 12)>
+<%set L12_VTRUST_M:=$(line12_voip_trust_selected)>
+<%if $(L12_DISABLE_OUT=0)>
+<%set L12_FW2PSTN_AUTH_MODE:=$(line12_fw2pstn_auth_mode)>
+<%if $(L12_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L12_FW_TO_PSTN_PASSWD:=$(line12_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L12_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L12_FW_TO_PSTN_PASSWD:=$(l12_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line12_voip_trust_numbers), VLIST12>
+<%endif>
+<%if $(TELPORT -ge 13)>
+<%set L13_VTRUST_M:=$(line13_voip_trust_selected)>
+<%if $(L13_DISABLE_OUT=0)>
+<%set L13_FW2PSTN_AUTH_MODE:=$(line13_fw2pstn_auth_mode)>
+<%if $(L13_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L13_FW_TO_PSTN_PASSWD:=$(line13_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L13_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L13_FW_TO_PSTN_PASSWD:=$(l13_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line13_voip_trust_numbers), VLIST13>
+<%endif>
+<%if $(TELPORT -ge 14)>
+<%set L14_VTRUST_M:=$(line14_voip_trust_selected)>
+<%if $(L14_DISABLE_OUT=0)>
+<%set L14_FW2PSTN_AUTH_MODE:=$(line14_fw2pstn_auth_mode)>
+<%if $(L14_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L14_FW_TO_PSTN_PASSWD:=$(line14_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L14_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L14_FW_TO_PSTN_PASSWD:=$(l14_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line14_voip_trust_numbers), VLIST14>
+<%endif>
+<%if $(TELPORT -ge 15)>
+<%set L15_VTRUST_M:=$(line15_voip_trust_selected)>
+<%if $(L15_DISABLE_OUT=0)>
+<%set L15_FW2PSTN_AUTH_MODE:=$(line15_fw2pstn_auth_mode)>
+<%if $(L15_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L15_FW_TO_PSTN_PASSWD:=$(line15_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L15_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L15_FW_TO_PSTN_PASSWD:=$(l15_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line15_voip_trust_numbers), VLIST15>
+<%endif>
+<%if $(TELPORT -ge 16)>
+<%set L16_VTRUST_M:=$(line16_voip_trust_selected)>
+<%if $(L16_DISABLE_OUT=0)>
+<%set L16_FW2PSTN_AUTH_MODE:=$(line16_fw2pstn_auth_mode)>
+<%if $(L16_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L16_FW_TO_PSTN_PASSWD:=$(line16_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L16_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L16_FW_TO_PSTN_PASSWD:=$(l16_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line16_voip_trust_numbers), VLIST16>
+<%endif>
+<%if $(TELPORT -ge 17)>
+<%set L17_VTRUST_M:=$(line17_voip_trust_selected)>
+<%if $(L17_DISABLE_OUT=0)>
+<%set L17_FW2PSTN_AUTH_MODE:=$(line17_fw2pstn_auth_mode)>
+<%if $(L17_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L17_FW_TO_PSTN_PASSWD:=$(line17_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L17_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L17_FW_TO_PSTN_PASSWD:=$(l17_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line17_voip_trust_numbers), VLIST17>
+<%endif>
+<%if $(TELPORT -ge 18)>
+<%set L18_VTRUST_M:=$(line18_voip_trust_selected)>
+<%if $(L18_DISABLE_OUT=0)>
+<%set L18_FW2PSTN_AUTH_MODE:=$(line18_fw2pstn_auth_mode)>
+<%if $(L18_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L18_FW_TO_PSTN_PASSWD:=$(line18_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L18_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L18_FW_TO_PSTN_PASSWD:=$(l18_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line18_voip_trust_numbers), VLIST18>
+<%endif>
+<%if $(TELPORT -ge 19)>
+<%set L19_VTRUST_M:=$(line19_voip_trust_selected)>
+<%if $(L19_DISABLE_OUT=0)>
+<%set L19_FW2PSTN_AUTH_MODE:=$(line19_fw2pstn_auth_mode)>
+<%if $(L19_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L19_FW_TO_PSTN_PASSWD:=$(line19_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L19_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L19_FW_TO_PSTN_PASSWD:=$(l19_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line19_voip_trust_numbers), VLIST19>
+<%endif>
+<%if $(TELPORT -ge 20)>
+<%set L20_VTRUST_M:=$(line20_voip_trust_selected)>
+<%if $(L20_DISABLE_OUT=0)>
+<%set L20_FW2PSTN_AUTH_MODE:=$(line20_fw2pstn_auth_mode)>
+<%if $(L20_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L20_FW_TO_PSTN_PASSWD:=$(line20_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L20_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L20_FW_TO_PSTN_PASSWD:=$(l20_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line20_voip_trust_numbers), VLIST20>
+<%endif>
+<%if $(TELPORT -ge 21)>
+<%set L21_VTRUST_M:=$(line21_voip_trust_selected)>
+<%if $(L21_DISABLE_OUT=0)>
+<%set L21_FW2PSTN_AUTH_MODE:=$(line21_fw2pstn_auth_mode)>
+<%if $(L21_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L21_FW_TO_PSTN_PASSWD:=$(line21_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L21_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L21_FW_TO_PSTN_PASSWD:=$(l21_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line21_voip_trust_numbers), VLIST21>
+<%endif>
+<%if $(TELPORT -ge 22)>
+<%set L22_VTRUST_M:=$(line22_voip_trust_selected)>
+<%if $(L22_DISABLE_OUT=0)>
+<%set L22_FW2PSTN_AUTH_MODE:=$(line22_fw2pstn_auth_mode)>
+<%if $(L22_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L22_FW_TO_PSTN_PASSWD:=$(line22_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L22_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L22_FW_TO_PSTN_PASSWD:=$(l22_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line22_voip_trust_numbers), VLIST22>
+<%endif>
+<%if $(TELPORT -ge 23)>
+<%set L23_VTRUST_M:=$(line23_voip_trust_selected)>
+<%if $(L23_DISABLE_OUT=0)>
+<%set L23_FW2PSTN_AUTH_MODE:=$(line23_fw2pstn_auth_mode)>
+<%if $(L23_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L23_FW_TO_PSTN_PASSWD:=$(line23_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L23_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L23_FW_TO_PSTN_PASSWD:=$(l23_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line23_voip_trust_numbers), VLIST23>
+<%endif>
+<%if $(TELPORT -ge 24)>
+<%set L24_VTRUST_M:=$(line24_voip_trust_selected)>
+<%if $(L24_DISABLE_OUT=0)>
+<%set L24_FW2PSTN_AUTH_MODE:=$(line24_fw2pstn_auth_mode)>
+<%if $(L24_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L24_FW_TO_PSTN_PASSWD:=$(line24_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L24_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L24_FW_TO_PSTN_PASSWD:=$(l24_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line24_voip_trust_numbers), VLIST24>
+<%endif>
+<%if $(TELPORT -ge 25)>
+<%set L25_VTRUST_M:=$(line25_voip_trust_selected)>
+<%if $(L25_DISABLE_OUT=0)>
+<%set L25_FW2PSTN_AUTH_MODE:=$(line25_fw2pstn_auth_mode)>
+<%if $(L25_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L25_FW_TO_PSTN_PASSWD:=$(line25_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L25_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L25_FW_TO_PSTN_PASSWD:=$(l25_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line25_voip_trust_numbers), VLIST25>
+<%endif>
+<%if $(TELPORT -ge 26)>
+<%set L26_VTRUST_M:=$(line26_voip_trust_selected)>
+<%if $(L26_DISABLE_OUT=0)>
+<%set L26_FW2PSTN_AUTH_MODE:=$(line26_fw2pstn_auth_mode)>
+<%if $(L26_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L26_FW_TO_PSTN_PASSWD:=$(line26_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L26_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L26_FW_TO_PSTN_PASSWD:=$(l26_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line26_voip_trust_numbers), VLIST26>
+<%endif>
+<%if $(TELPORT -ge 27)>
+<%set L27_VTRUST_M:=$(line27_voip_trust_selected)>
+<%if $(L27_DISABLE_OUT=0)>
+<%set L27_FW2PSTN_AUTH_MODE:=$(line27_fw2pstn_auth_mode)>
+<%if $(L27_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L27_FW_TO_PSTN_PASSWD:=$(line27_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L27_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L27_FW_TO_PSTN_PASSWD:=$(l27_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line27_voip_trust_numbers), VLIST27>
+<%endif>
+<%if $(TELPORT -ge 28)>
+<%set L28_VTRUST_M:=$(line28_voip_trust_selected)>
+<%if $(L28_DISABLE_OUT=0)>
+<%set L28_FW2PSTN_AUTH_MODE:=$(line28_fw2pstn_auth_mode)>
+<%if $(L28_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L28_FW_TO_PSTN_PASSWD:=$(line28_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L28_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L28_FW_TO_PSTN_PASSWD:=$(l28_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line28_voip_trust_numbers), VLIST28>
+<%endif>
+<%if $(TELPORT -ge 29)>
+<%set L29_VTRUST_M:=$(line29_voip_trust_selected)>
+<%if $(L29_DISABLE_OUT=0)>
+<%set L29_FW2PSTN_AUTH_MODE:=$(line29_fw2pstn_auth_mode)>
+<%if $(L29_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L29_FW_TO_PSTN_PASSWD:=$(line29_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L29_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L29_FW_TO_PSTN_PASSWD:=$(l29_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line29_voip_trust_numbers), VLIST29>
+<%endif>
+<%if $(TELPORT -ge 30)>
+<%set L30_VTRUST_M:=$(line30_voip_trust_selected)>
+<%if $(L30_DISABLE_OUT=0)>
+<%set L30_FW2PSTN_AUTH_MODE:=$(line30_fw2pstn_auth_mode)>
+<%if $(L30_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L30_FW_TO_PSTN_PASSWD:=$(line30_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L30_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L30_FW_TO_PSTN_PASSWD:=$(l30_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line30_voip_trust_numbers), VLIST30>
+<%endif>
+<%if $(TELPORT -ge 31)>
+<%set L31_VTRUST_M:=$(line31_voip_trust_selected)>
+<%if $(L31_DISABLE_OUT=0)>
+<%set L31_FW2PSTN_AUTH_MODE:=$(line31_fw2pstn_auth_mode)>
+<%if $(L31_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L31_FW_TO_PSTN_PASSWD:=$(line31_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L31_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L31_FW_TO_PSTN_PASSWD:=$(l31_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line31_voip_trust_numbers), VLIST31>
+<%endif>
+<%if $(TELPORT -ge 32)>
+<%set L32_VTRUST_M:=$(line32_voip_trust_selected)>
+<%if $(L32_DISABLE_OUT=0)>
+<%set L32_FW2PSTN_AUTH_MODE:=$(line32_fw2pstn_auth_mode)>
+<%if $(L32_FW2PSTN_AUTH_MODE='PASSWD')>
+<%set L32_FW_TO_PSTN_PASSWD:=$(line32_fw_to_pstn_passwd)>
+<%endif>
+<%if $(L32_FW2PSTN_AUTH_MODE='PASSWD_WLIST')>
+<%set L32_FW_TO_PSTN_PASSWD:=$(l32_fw_to_pstn_passwd)>
+<%endif>
+<%endif>
+<%call system.exec: /httpd_bin/wfile, $(line32_voip_trust_numbers), VLIST32>
+<%endif>
+
+<%endif>
+<script type="text/javascript">
+    function createXHR() {
+        if(typeof XMLHttpRequest != 'undefined'){
+            return new XMLHttpRequest();
+        }else if(typeof ActiveXObject!='undefined'){
+            var version = [
+                'MSXML2.XMLHttp.6.0',
+                'MSXML2.XMLHttp.3.0',
+                'MSXML2.XMLHttp'
+            ];
+            for(var i=0;i<version.length;i++){
+                try{
+                    return new ActiveXObject(version[i]);
+                }catch(e){
+                    //跳过
+                }
+            }
+        }else{
+            throw new Error('您的系统或浏览器不支持xhr对象');
+        }
+    }
+    function set_value(xhr,url,i) {
+        xhr.onreadystatechange=function () {
+            if(xhr.readyState == 4){
+                if(xhr.status == 200){
+                    alltexts[i].value = xhr.responseText;
+                }
+            }
+        };
+        xhr.open('get',url,true);
+        xhr.send(null);
+    }
+
+    window.onload = function () {
+        alltexts = document.getElementsByClassName('textarea');
+        var MyAjaxs = [];
+        for(var i=0;i<alltexts.length;i++){
+            MyAjaxs[i] = createXHR();
+            var url = 'VLIST'+(i+1)+"?rand="+Math.random();//url加上随机数避免因浏览器缓存导致数据没刷新
+            set_value(MyAjaxs[i],url,i);
+        }
+    };
+    function auto() {
+        if(confirm("Auto config other lines from line1?")){
+            var value = alltexts[0].value;
+            for(i=0;i<alltexts.length;i++){
+                alltexts[i].value = value;
+            }
+            var selects = document.getElementsByClassName('select');
+            var index = selects[0].selectedIndex;
+            for(i=0;i<selects.length;i++){
+                selects[i].options[index].selected = true;
+            }
+            var select1s = document.getElementsByClassName('select1');
+            var index = select1s[0].selectedIndex;
+            for(i=0;i<select1s.length;i++){
+                select1s[i].options[index].selected = true;
+            }
+            var edit1s = document.getElementsByClassName('edit1');
+            var edit1Value = edit1s[0].value;
+            for(i=0;i<edit1s.length;i++){
+                edit1s[i].value = edit1Value;
+            }
+            var edit2s = document.getElementsByClassName('edit2');
+            var edit2Value = edit2s[0].value;
+            for(i=0;i<edit2s.length;i++){
+                edit2s[i].value = edit2Value;
+            }
+        }
+    }
+    function check_list_length(o){
+        if(o.value.length>999){
+            alert('Exceed the limit, up to 999 bytes, now is '+o.value.length);
+            o.style.color='red'
+        } else o.style.color=''
+    }
+</script>
+<style>
+    textarea {
+        border-radius: 5px;
+        width: 500px;
+        height: 200px;
+    }
+    .edit1 {
+        font-size: 12px;
+        border: 1px solid #003366;
+        width: 140px;
+        font-family: helvetica,arial;
+    }
+    .edit2 {
+        font-size: 12px;
+        border: 1px solid #003366;
+        width: 140px;
+        font-family: helvetica,arial;
+    }
+    .gey {
+        color: #908a8f;
+        font-size: 14px;
+    }
+</style>
+
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<tr>
+<td colspan="2" class="title2" height="25" >Call Out Auth</td>
+</tr>
+
+<tr>
+<td colspan="2">
+
+<div id="fxo_route_setting" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<tr>
+<td align="center" valign="top">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+<tr>
+<td colspan="2">
+
+<div id="line_fw_conf" class="visable">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+
+<%if $(TELPORT -ge 1)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line1_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 0)" checked="checked">CH1&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line2_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 1)">CH2&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line3_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 2)">CH3&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line4_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 3)">CH4&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line5_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 4)">CH5&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line6_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 5)">CH6&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line7_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 6)">CH7&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line8_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 7)">CH8&nbsp;</td>
+<%endif>
+</tr>
+<tr>
+<%if $(TELPORT -ge 9)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line9_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 8)">CH9&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 10)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line10_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 9)">CH10&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 11)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line11_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 10)">CH11&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 12)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line12_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 11)">CH12&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 13)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line13_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 12)">CH13&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 14)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line14_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 13)">CH14&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 15)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line15_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 14)">CH15&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 16)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line16_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 15)">CH16&nbsp;</td>
+<%endif>
+</tr>
+<tr>
+<%if $(TELPORT -ge 17)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line17_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 16)">CH17&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 18)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line18_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 17)">CH18&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 19)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line19_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 18)">CH19&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 20)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line20_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 19)">CH20&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 21)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line21_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 20)">CH21&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 22)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line22_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 21)">CH22&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 23)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line23_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 22)">CH23&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 24)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line24_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 23)">CH24&nbsp;</td>
+<%endif>
+</tr>
+<tr>
+<%if $(TELPORT -ge 25)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line25_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 24)">CH25&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 26)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line26_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 25)">CH26&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 27)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line27_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 26)">CH27&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 28)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line28_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 27)">CH28&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 29)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line29_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 28)">CH29&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 30)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line30_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 29)">CH30&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 31)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line31_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 30)">CH31&nbsp;</td>
+<%endif>
+<%if $(TELPORT -ge 32)>
+<td class="text"><input type=radio name="line_fw_conf_tab" value="line32_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 31)">CH32&nbsp;</td>
+<%endif>
+
+
+ </tr>
+  </table>
+    <table border="0" cellpadding="0" cellspacing="0" width="100%">
+     <tr>
+     <td>
+
+
+<%if $(TELPORT -ge 1)>
+           <div id="line_fw_conf_tab_0_div" class="visable">
+
+         <div id="line1_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line1_fw_to_pstn_div" class="$(L1_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line1_fw2pstn_auth_mode" id="line1_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line1_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L1_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L1_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L1_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L1_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L1_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line1_fw2pstn_auth_mode_PASSWD_div" class="$(L1_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line1_fw_to_pstn_passwd" id="line1_fw_to_pstn_passwd" value="$(L1_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line1_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L1_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l1_fw_to_pstn_passwd" id="l1_fw_to_pstn_passwd" value="$(L1_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line1_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line1_voip_trust_selected" id="line1_voip_trust_selected" class="select1">
+                                       <option value="0" $(L1_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L1_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                                   <input type="button" id="auto_btn" class="button" onclick="auto()" value="Auto Config">
+                               </div>
+                               <textarea id="line1_voip_trust_numbers" name="line1_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 2)>
+           <div id="line_fw_conf_tab_1_div" class="invisible">
+
+         <div id="line2_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line2_fw_to_pstn_div" class="$(L2_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line2_fw2pstn_auth_mode" id="line2_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line2_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L2_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L2_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L2_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L2_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L2_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line2_fw2pstn_auth_mode_PASSWD_div" class="$(L2_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line2_fw_to_pstn_passwd" id="line2_fw_to_pstn_passwd" value="$(L2_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line2_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L2_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l2_fw_to_pstn_passwd" id="l2_fw_to_pstn_passwd" value="$(L2_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line2_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line2_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line2_voip_trust_selected" id="line2_voip_trust_selected" class="select1">
+                                       <option value="0" $(L2_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L2_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line2_voip_trust_numbers" name="line2_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 3)>
+           <div id="line_fw_conf_tab_2_div" class="invisible">
+
+         <div id="line3_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line3_fw_to_pstn_div" class="$(L3_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line3_fw2pstn_auth_mode" id="line3_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line3_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L3_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L3_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L3_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L3_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L3_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line3_fw2pstn_auth_mode_PASSWD_div" class="$(L3_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line3_fw_to_pstn_passwd" id="line3_fw_to_pstn_passwd" value="$(L3_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line3_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L3_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l3_fw_to_pstn_passwd" id="l3_fw_to_pstn_passwd" value="$(L3_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line3_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line3_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line3_voip_trust_selected" id="line3_voip_trust_selected" class="select1">
+                                       <option value="0" $(L3_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L3_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line3_voip_trust_numbers" name="line3_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 4)>
+           <div id="line_fw_conf_tab_3_div" class="invisible">
+
+         <div id="line4_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line4_fw_to_pstn_div" class="$(L4_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line4_fw2pstn_auth_mode" id="line4_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line4_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L4_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L4_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L4_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L4_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L4_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line4_fw2pstn_auth_mode_PASSWD_div" class="$(L4_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line4_fw_to_pstn_passwd" id="line4_fw_to_pstn_passwd" value="$(L4_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line4_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L4_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l4_fw_to_pstn_passwd" id="l4_fw_to_pstn_passwd" value="$(L4_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line4_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line4_voip_trust_selected" id="line4_voip_trust_selected" class="select1">
+                                       <option value="0" $(L4_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L4_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line4_voip_trust_numbers" name="line4_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 5)>
+           <div id="line_fw_conf_tab_4_div" class="invisible">
+
+         <div id="line5_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line5_fw_to_pstn_div" class="$(L5_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line5_fw2pstn_auth_mode" id="line5_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line5_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L5_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L5_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L5_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L5_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L5_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line5_fw2pstn_auth_mode_PASSWD_div" class="$(L5_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line5_fw_to_pstn_passwd" id="line5_fw_to_pstn_passwd" value="$(L5_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line5_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L5_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l5_fw_to_pstn_passwd" id="l5_fw_to_pstn_passwd" value="$(L5_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line5_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line5_voip_trust_selected" id="line5_voip_trust_selected" class="select1">
+                                       <option value="0" $(L5_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L5_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line5_voip_trust_numbers" name="line5_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 6)>
+           <div id="line_fw_conf_tab_5_div" class="invisible">
+
+         <div id="line6_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line6_fw_to_pstn_div" class="$(L6_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line6_fw2pstn_auth_mode" id="line6_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line6_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L6_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L6_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L6_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L6_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L6_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line6_fw2pstn_auth_mode_PASSWD_div" class="$(L6_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line6_fw_to_pstn_passwd" id="line6_fw_to_pstn_passwd" value="$(L6_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line6_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L6_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l6_fw_to_pstn_passwd" id="l6_fw_to_pstn_passwd" value="$(L6_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line6_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line6_voip_trust_selected" id="line6_voip_trust_selected" class="select1">
+                                       <option value="0" $(L6_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L6_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line6_voip_trust_numbers" name="line6_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 7)>
+           <div id="line_fw_conf_tab_6_div" class="invisible">
+
+         <div id="line7_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line7_fw_to_pstn_div" class="$(L7_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line7_fw2pstn_auth_mode" id="line7_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line7_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L7_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L7_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L7_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L7_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L7_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line7_fw2pstn_auth_mode_PASSWD_div" class="$(L7_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line7_fw_to_pstn_passwd" id="line7_fw_to_pstn_passwd" value="$(L7_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line7_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L7_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l7_fw_to_pstn_passwd" id="l7_fw_to_pstn_passwd" value="$(L7_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line7_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line7_voip_trust_selected" id="line7_voip_trust_selected" class="select1">
+                                       <option value="0" $(L7_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L7_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line7_voip_trust_numbers" name="line7_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 8)>
+           <div id="line_fw_conf_tab_7_div" class="invisible">
+
+         <div id="line8_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line8_fw_to_pstn_div" class="$(L8_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line8_fw2pstn_auth_mode" id="line8_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line8_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L8_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L8_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L8_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L8_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L8_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line8_fw2pstn_auth_mode_PASSWD_div" class="$(L8_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line8_fw_to_pstn_passwd" id="line8_fw_to_pstn_passwd" value="$(L8_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line8_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L8_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l8_fw_to_pstn_passwd" id="l8_fw_to_pstn_passwd" value="$(L8_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line8_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line8_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line8_voip_trust_selected" id="line8_voip_trust_selected" class="select1">
+                                       <option value="0" $(L8_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L8_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line8_voip_trust_numbers" name="line8_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 9)>
+           <div id="line_fw_conf_tab_8_div" class="invisible">
+
+         <div id="line9_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line9_fw_to_pstn_div" class="$(L9_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line9_fw2pstn_auth_mode" id="line9_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line9_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L9_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L9_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L9_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L9_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L9_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line9_fw2pstn_auth_mode_PASSWD_div" class="$(L9_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line9_fw_to_pstn_passwd" id="line9_fw_to_pstn_passwd" value="$(L9_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line9_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L9_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l9_fw_to_pstn_passwd" id="l9_fw_to_pstn_passwd" value="$(L9_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line9_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line9_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line9_voip_trust_selected" id="line9_voip_trust_selected" class="select1">
+                                       <option value="0" $(L9_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L9_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line9_voip_trust_numbers" name="line9_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 10)>
+           <div id="line_fw_conf_tab_9_div" class="invisible">
+
+         <div id="line10_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line10_fw_to_pstn_div" class="$(L10_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line10_fw2pstn_auth_mode" id="line10_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line10_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L10_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L10_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L10_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L10_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L10_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line10_fw2pstn_auth_mode_PASSWD_div" class="$(L10_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line10_fw_to_pstn_passwd" id="line10_fw_to_pstn_passwd" value="$(L10_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line10_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L10_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l10_fw_to_pstn_passwd" id="l10_fw_to_pstn_passwd" value="$(L10_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line10_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line10_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line10_voip_trust_selected" id="line10_voip_trust_selected" class="select1">
+                                       <option value="0" $(L10_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L10_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line10_voip_trust_numbers" name="line10_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 11)>
+           <div id="line_fw_conf_tab_10_div" class="invisible">
+
+         <div id="line11_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line11_fw_to_pstn_div" class="$(L11_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line11_fw2pstn_auth_mode" id="line11_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line11_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L11_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L11_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L11_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L11_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L11_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line11_fw2pstn_auth_mode_PASSWD_div" class="$(L11_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line11_fw_to_pstn_passwd" id="line11_fw_to_pstn_passwd" value="$(L11_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line11_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L11_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l11_fw_to_pstn_passwd" id="l11_fw_to_pstn_passwd" value="$(L11_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line11_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line11_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line11_voip_trust_selected" id="line11_voip_trust_selected" class="select1">
+                                       <option value="0" $(L11_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L11_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line11_voip_trust_numbers" name="line11_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 12)>
+           <div id="line_fw_conf_tab_11_div" class="invisible">
+
+         <div id="line12_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line12_fw_to_pstn_div" class="$(L12_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line12_fw2pstn_auth_mode" id="line12_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line12_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L12_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L12_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L12_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L12_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L12_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line12_fw2pstn_auth_mode_PASSWD_div" class="$(L12_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line12_fw_to_pstn_passwd" id="line12_fw_to_pstn_passwd" value="$(L12_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line12_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L12_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l12_fw_to_pstn_passwd" id="l12_fw_to_pstn_passwd" value="$(L12_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line12_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line12_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line12_voip_trust_selected" id="line12_voip_trust_selected" class="select1">
+                                       <option value="0" $(L12_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L12_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line12_voip_trust_numbers" name="line12_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 13)>
+           <div id="line_fw_conf_tab_12_div" class="invisible">
+
+         <div id="line13_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line13_fw_to_pstn_div" class="$(L13_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line13_fw2pstn_auth_mode" id="line13_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line13_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L13_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L13_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L13_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L13_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L13_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line13_fw2pstn_auth_mode_PASSWD_div" class="$(L13_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line13_fw_to_pstn_passwd" id="line13_fw_to_pstn_passwd" value="$(L13_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line13_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L13_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l13_fw_to_pstn_passwd" id="l13_fw_to_pstn_passwd" value="$(L13_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line13_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line13_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line13_voip_trust_selected" id="line13_voip_trust_selected" class="select1">
+                                       <option value="0" $(L13_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L13_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line13_voip_trust_numbers" name="line13_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 14)>
+           <div id="line_fw_conf_tab_13_div" class="invisible">
+
+         <div id="line14_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line14_fw_to_pstn_div" class="$(L14_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line14_fw2pstn_auth_mode" id="line14_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line14_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L14_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L14_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L14_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L14_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L14_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line14_fw2pstn_auth_mode_PASSWD_div" class="$(L14_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line14_fw_to_pstn_passwd" id="line14_fw_to_pstn_passwd" value="$(L14_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line14_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L14_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l14_fw_to_pstn_passwd" id="l14_fw_to_pstn_passwd" value="$(L14_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line14_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line14_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line14_voip_trust_selected" id="line14_voip_trust_selected" class="select1">
+                                       <option value="0" $(L14_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L14_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line14_voip_trust_numbers" name="line14_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 15)>
+           <div id="line_fw_conf_tab_14_div" class="invisible">
+
+         <div id="line15_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line15_fw_to_pstn_div" class="$(L15_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line15_fw2pstn_auth_mode" id="line15_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line15_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L15_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L15_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L15_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L15_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L15_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line15_fw2pstn_auth_mode_PASSWD_div" class="$(L15_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line15_fw_to_pstn_passwd" id="line15_fw_to_pstn_passwd" value="$(L15_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line15_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L15_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l15_fw_to_pstn_passwd" id="l15_fw_to_pstn_passwd" value="$(L15_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line15_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line15_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line15_voip_trust_selected" id="line15_voip_trust_selected" class="select1">
+                                       <option value="0" $(L15_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L15_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line15_voip_trust_numbers" name="line15_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 16)>
+           <div id="line_fw_conf_tab_15_div" class="invisible">
+
+         <div id="line16_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line16_fw_to_pstn_div" class="$(L16_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line16_fw2pstn_auth_mode" id="line16_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line16_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L16_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L16_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L16_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L16_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L16_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line16_fw2pstn_auth_mode_PASSWD_div" class="$(L16_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line16_fw_to_pstn_passwd" id="line16_fw_to_pstn_passwd" value="$(L16_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line16_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L16_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l16_fw_to_pstn_passwd" id="l16_fw_to_pstn_passwd" value="$(L16_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line16_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line16_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line16_voip_trust_selected" id="line16_voip_trust_selected" class="select1">
+                                       <option value="0" $(L16_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L16_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line16_voip_trust_numbers" name="line16_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 17)>
+           <div id="line_fw_conf_tab_16_div" class="invisible">
+
+         <div id="line17_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line17_fw_to_pstn_div" class="$(L17_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line17_fw2pstn_auth_mode" id="line17_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line17_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L17_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L17_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L17_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L17_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L17_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line17_fw2pstn_auth_mode_PASSWD_div" class="$(L17_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line17_fw_to_pstn_passwd" id="line17_fw_to_pstn_passwd" value="$(L17_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line17_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L17_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l17_fw_to_pstn_passwd" id="l17_fw_to_pstn_passwd" value="$(L17_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line17_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line17_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line17_voip_trust_selected" id="line17_voip_trust_selected" class="select1">
+                                       <option value="0" $(L17_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L17_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line17_voip_trust_numbers" name="line17_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 18)>
+           <div id="line_fw_conf_tab_17_div" class="invisible">
+
+         <div id="line18_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line18_fw_to_pstn_div" class="$(L18_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line18_fw2pstn_auth_mode" id="line18_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line18_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L18_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L18_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L18_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L18_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L18_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line18_fw2pstn_auth_mode_PASSWD_div" class="$(L18_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line18_fw_to_pstn_passwd" id="line18_fw_to_pstn_passwd" value="$(L18_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line18_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L18_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l18_fw_to_pstn_passwd" id="l18_fw_to_pstn_passwd" value="$(L18_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line18_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line18_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line18_voip_trust_selected" id="line18_voip_trust_selected" class="select1">
+                                       <option value="0" $(L18_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L18_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line18_voip_trust_numbers" name="line18_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 19)>
+           <div id="line_fw_conf_tab_18_div" class="invisible">
+
+         <div id="line19_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line19_fw_to_pstn_div" class="$(L19_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line19_fw2pstn_auth_mode" id="line19_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line19_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L19_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L19_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L19_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L19_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L19_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line19_fw2pstn_auth_mode_PASSWD_div" class="$(L19_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line19_fw_to_pstn_passwd" id="line19_fw_to_pstn_passwd" value="$(L19_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line19_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L19_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l19_fw_to_pstn_passwd" id="l19_fw_to_pstn_passwd" value="$(L19_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line19_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line19_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line19_voip_trust_selected" id="line19_voip_trust_selected" class="select1">
+                                       <option value="0" $(L19_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L19_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line19_voip_trust_numbers" name="line19_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 20)>
+           <div id="line_fw_conf_tab_19_div" class="invisible">
+
+         <div id="line20_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line20_fw_to_pstn_div" class="$(L20_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line20_fw2pstn_auth_mode" id="line20_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line20_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L20_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L20_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L20_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L20_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L20_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line20_fw2pstn_auth_mode_PASSWD_div" class="$(L20_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line20_fw_to_pstn_passwd" id="line20_fw_to_pstn_passwd" value="$(L20_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line20_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L20_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l20_fw_to_pstn_passwd" id="l20_fw_to_pstn_passwd" value="$(L20_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line20_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line20_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line20_voip_trust_selected" id="line20_voip_trust_selected" class="select1">
+                                       <option value="0" $(L20_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L20_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line20_voip_trust_numbers" name="line20_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 21)>
+           <div id="line_fw_conf_tab_20_div" class="invisible">
+
+         <div id="line21_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line21_fw_to_pstn_div" class="$(L21_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line21_fw2pstn_auth_mode" id="line21_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line21_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L21_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L21_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L21_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L21_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L21_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line21_fw2pstn_auth_mode_PASSWD_div" class="$(L21_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line21_fw_to_pstn_passwd" id="line21_fw_to_pstn_passwd" value="$(L21_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line21_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L21_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l21_fw_to_pstn_passwd" id="l21_fw_to_pstn_passwd" value="$(L21_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line21_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line21_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line21_voip_trust_selected" id="line21_voip_trust_selected" class="select1">
+                                       <option value="0" $(L21_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L21_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line21_voip_trust_numbers" name="line21_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 22)>
+           <div id="line_fw_conf_tab_21_div" class="invisible">
+
+         <div id="line22_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line22_fw_to_pstn_div" class="$(L22_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line22_fw2pstn_auth_mode" id="line22_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line22_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L22_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L22_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L22_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L22_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L22_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line22_fw2pstn_auth_mode_PASSWD_div" class="$(L22_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line22_fw_to_pstn_passwd" id="line22_fw_to_pstn_passwd" value="$(L22_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line22_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L22_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l22_fw_to_pstn_passwd" id="l22_fw_to_pstn_passwd" value="$(L22_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line22_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line22_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                               <select name="line22_voip_trust_selected" id="line22_voip_trust_selected" class="select1">
+                                   <option value="0" $(L22_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                   <option value="1" $(L22_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                               </select>
+                               </div>
+                               <textarea id="line22_voip_trust_numbers" name="line22_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 23)>
+           <div id="line_fw_conf_tab_22_div" class="invisible">
+
+         <div id="line23_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line23_fw_to_pstn_div" class="$(L23_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line23_fw2pstn_auth_mode" id="line23_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line23_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L23_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L23_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L23_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L23_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L23_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line23_fw2pstn_auth_mode_PASSWD_div" class="$(L23_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line23_fw_to_pstn_passwd" id="line23_fw_to_pstn_passwd" value="$(L23_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line23_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L23_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l23_fw_to_pstn_passwd" id="l23_fw_to_pstn_passwd" value="$(L23_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line23_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line23_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line23_voip_trust_selected" id="line23_voip_trust_selected" class="select1">
+                                       <option value="0" $(L23_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L23_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line23_voip_trust_numbers" name="line23_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 24)>
+           <div id="line_fw_conf_tab_23_div" class="invisible">
+
+         <div id="line24_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line24_fw_to_pstn_div" class="$(L24_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line24_fw2pstn_auth_mode" id="line24_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line24_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L24_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L24_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L24_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L24_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L24_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line24_fw2pstn_auth_mode_PASSWD_div" class="$(L24_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line24_fw_to_pstn_passwd" id="line24_fw_to_pstn_passwd" value="$(L24_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line24_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L24_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l24_fw_to_pstn_passwd" id="l24_fw_to_pstn_passwd" value="$(L24_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line24_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line24_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line24_voip_trust_selected" id="line24_voip_trust_selected" class="select1">
+                                       <option value="0" $(L24_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L24_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line24_voip_trust_numbers" name="line24_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 25)>
+           <div id="line_fw_conf_tab_24_div" class="invisible">
+
+         <div id="line25_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line25_fw_to_pstn_div" class="$(L25_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line25_fw2pstn_auth_mode" id="line25_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line25_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L25_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L25_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L25_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L25_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L25_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line25_fw2pstn_auth_mode_PASSWD_div" class="$(L25_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line25_fw_to_pstn_passwd" id="line25_fw_to_pstn_passwd" value="$(L25_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line25_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L25_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l25_fw_to_pstn_passwd" id="l25_fw_to_pstn_passwd" value="$(L25_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line25_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line25_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line25_voip_trust_selected" id="line25_voip_trust_selected" class="select1">
+                                       <option value="0" $(L25_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L25_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line25_voip_trust_numbers" name="line25_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 26)>
+           <div id="line_fw_conf_tab_25_div" class="invisible">
+
+         <div id="line26_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line26_fw_to_pstn_div" class="$(L26_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line26_fw2pstn_auth_mode" id="line26_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line26_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L26_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L26_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L26_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L26_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L26_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line26_fw2pstn_auth_mode_PASSWD_div" class="$(L26_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line26_fw_to_pstn_passwd" id="line26_fw_to_pstn_passwd" value="$(L26_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line26_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L26_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l26_fw_to_pstn_passwd" id="l26_fw_to_pstn_passwd" value="$(L26_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line26_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line26_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line26_voip_trust_selected" id="line26_voip_trust_selected" class="select1">
+                                       <option value="0" $(L26_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L26_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line26_voip_trust_numbers" name="line26_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 27)>
+           <div id="line_fw_conf_tab_26_div" class="invisible">
+
+         <div id="line27_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line27_fw_to_pstn_div" class="$(L27_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line27_fw2pstn_auth_mode" id="line27_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line27_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L27_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L27_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L27_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L27_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L27_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line27_fw2pstn_auth_mode_PASSWD_div" class="$(L27_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line27_fw_to_pstn_passwd" id="line27_fw_to_pstn_passwd" value="$(L27_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line27_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L27_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l27_fw_to_pstn_passwd" id="l27_fw_to_pstn_passwd" value="$(L27_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line27_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line27_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line27_voip_trust_selected" id="line27_voip_trust_selected" class="select1">
+                                       <option value="0" $(L27_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L27_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line27_voip_trust_numbers" name="line27_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 28)>
+           <div id="line_fw_conf_tab_27_div" class="invisible">
+
+         <div id="line28_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line28_fw_to_pstn_div" class="$(L28_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line28_fw2pstn_auth_mode" id="line28_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line28_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L28_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L28_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L28_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L28_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L28_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line28_fw2pstn_auth_mode_PASSWD_div" class="$(L28_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line28_fw_to_pstn_passwd" id="line28_fw_to_pstn_passwd" value="$(L28_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line28_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L28_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l28_fw_to_pstn_passwd" id="l28_fw_to_pstn_passwd" value="$(L28_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line28_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line28_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line28_voip_trust_selected" id="line28_voip_trust_selected" class="select1">
+                                       <option value="0" $(L28_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L28_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line28_voip_trust_numbers" name="line28_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 29)>
+           <div id="line_fw_conf_tab_28_div" class="invisible">
+
+         <div id="line29_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line29_fw_to_pstn_div" class="$(L29_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line29_fw2pstn_auth_mode" id="line29_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line29_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L29_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L29_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L29_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L29_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L29_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line29_fw2pstn_auth_mode_PASSWD_div" class="$(L29_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line29_fw_to_pstn_passwd" id="line29_fw_to_pstn_passwd" value="$(L29_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line29_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L29_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l29_fw_to_pstn_passwd" id="l29_fw_to_pstn_passwd" value="$(L29_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line29_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line29_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line29_voip_trust_selected" id="line29_voip_trust_selected" class="select1">
+                                       <option value="0" $(L29_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L29_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line29_voip_trust_numbers" name="line29_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 30)>
+           <div id="line_fw_conf_tab_29_div" class="invisible">
+
+         <div id="line30_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line30_fw_to_pstn_div" class="$(L30_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line30_fw2pstn_auth_mode" id="line30_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line30_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L30_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L30_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L30_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L30_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L30_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line30_fw2pstn_auth_mode_PASSWD_div" class="$(L30_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line30_fw_to_pstn_passwd" id="line30_fw_to_pstn_passwd" value="$(L30_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line30_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L30_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l30_fw_to_pstn_passwd" id="l30_fw_to_pstn_passwd" value="$(L30_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line30_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                             <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                             <div id="line30_voip_trust_list_target" class="visible">
+                               <div>
+                                   <select name="line30_voip_trust_selected" id="line30_voip_trust_selected" class="select1">
+                                       <option value="0" $(L30_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L30_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line30_voip_trust_numbers" name="line30_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 31)>
+           <div id="line_fw_conf_tab_30_div" class="invisible">
+
+         <div id="line31_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line31_fw_to_pstn_div" class="$(L31_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line31_fw2pstn_auth_mode" id="line31_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line31_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L31_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L31_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L31_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L31_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L31_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line31_fw2pstn_auth_mode_PASSWD_div" class="$(L31_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line31_fw_to_pstn_passwd" id="line31_fw_to_pstn_passwd" value="$(L31_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line31_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L31_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l31_fw_to_pstn_passwd" id="l31_fw_to_pstn_passwd" value="$(L31_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line31_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line31_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line31_voip_trust_selected" id="line31_voip_trust_selected" class="select1">
+                                       <option value="0" $(L31_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L31_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line31_voip_trust_numbers" name="line31_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+<%if $(TELPORT -ge 32)>
+           <div id="line_fw_conf_tab_31_div" class="invisible">
+
+         <div id="line32_fw_conf" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td colspan="2">
+
+                <div id="line32_fw_to_pstn_div" class="$(L32_DISABLE_OUT='0'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%"> 
+                        <tr>
+                         <td width="120" height="25" class="title1">&nbsp;&nbsp;Call OUT Auth</td>
+                         <td width="160" class="text">
+<select name="line32_fw2pstn_auth_mode" id="line32_fw2pstn_auth_mode_select" class="select" onchange="toggle_selected('line32_fw2pstn_auth_mode', 'hide')">
+<option value="NOAUTH" $(L32_FW2PSTN_AUTH_MODE='NOAUTH'?'selected':'')>No Auth</option>
+<option value="PASSWD" $(L32_FW2PSTN_AUTH_MODE='PASSWD'?'selected':'')>Password</option>
+<option value="WLIST" $(L32_FW2PSTN_AUTH_MODE='WLIST'?'selected':'')>Whitelist</option>
+<option value="PASSWD_WLIST" $(L32_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'selected':'')>Password or Whitelist</option>
+<option value="BLIST" $(L32_FW2PSTN_AUTH_MODE='BLIST'?'selected':'')>Blacklist</option>
+</select>
+                         </td>
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <tr>
+                                 <td colspan="2">
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password</span></div>
+
+                                <div id="line32_fw2pstn_auth_mode_PASSWD_div" class="$(L32_FW2PSTN_AUTH_MODE='PASSWD'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="line32_fw_to_pstn_passwd" id="line32_fw_to_pstn_passwd" value="$(L32_FW_TO_PSTN_PASSWD)" class="edit1">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br><span class="stitle">Call OUT Auth - Password or Whitelist</span></div>
+
+                                <div id="line32_fw2pstn_auth_mode_PASSWD_WLIST_div" class="$(L32_FW2PSTN_AUTH_MODE='PASSWD_WLIST'?'visable':'invisible')">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">Forward Password (VoIP To PSTN)</td>
+                                         <td width="160" class="text">
+                                          <input type="password" name="l32_fw_to_pstn_passwd" id="l32_fw_to_pstn_passwd" value="$(L32_FW_TO_PSTN_PASSWD)" class="edit2">
+                                         </td>
+                                        </tr>
+
+                                  </table>
+                                </div>
+                                   <div class="invisible"><br></div>
+                                 </td>
+                                </tr>
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25"  class="title1">
+                         </td>
+                         <!--<td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'line32_voip_trust_list_target')">Whitelist/Blacklist<span class="showstate" >&gt;&gt;</span></div>-->
+                         <!--</td>-->
+                        </tr>
+                        <tr>
+                         <td colspan="2">
+                           <div id="line32_voip_trust_list_target" class="visible">
+                               <span>White/Black List:<span class="gey">(A comma-separated list of numbers)</span></span>
+                               <div>
+                                   <select name="line32_voip_trust_selected" id="line32_voip_trust_selected" class="select1">
+                                       <option value="0" $(L32_VTRUST_M='0'?'selected':'')>For Call Party Numbers</option>
+                                       <option value="1" $(L32_VTRUST_M='1'?'selected':'')>For Called Numbers</option>
+                                   </select>
+                               </div>
+                               <textarea id="line32_voip_trust_numbers" name="line32_voip_trust_numbers" class="textarea" onblur="check_list_length(this)"></textarea>
+                           </div>
+                         </td>
+                        </tr>
+                  </table>
+                </div>
+                 </td>
+                </tr>
+          </table>
+         </div>
+          </div>
+<%endif>
+
+
+
+</td>
+</tr>
+
+</table>
+</div>
+
+</td>
+</tr>
+
+
+</table>
+</td>
+</table>
+</div>
+</td>
+</tr>
+
+</table>

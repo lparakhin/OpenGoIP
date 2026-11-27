@@ -1,0 +1,5 @@
+#inet:unknown:/bin/inetd
+#boa:unknown:/bin/boa
+::sysinit:/etc/init.d/rcS
+::askfirst:/sbin/agetty -nL /dev/tts/0 -nl/etc/init.d/cli.sh
+#::once:/usr/sbin/udhcpd

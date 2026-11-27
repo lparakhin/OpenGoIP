@@ -1,0 +1,890 @@
+<%if $(httpd.requestMethod='GET')>
+<%if $(action='del')>
+<%call system.exec: /httpd_bin/delsms, $(line), $(pos)>
+<%call syscfg.apply>
+<%if $(httpd.authUser='sms') >
+<%call httpd.relativeRedirect: sms.html?type=sms_inbox&code=utf8&line=$(line)>
+<%else>
+<%call httpd.relativeRedirect: tools.html?type=sms_inbox&code=utf8&line=$(line)>
+<%endif>
+<%endif>
+<%endif>
+<!--<meta http-equiv="Content-Type" charset="UTF-8">-->
+<style type="text/css">
+    .table_fix {
+        table-layout: fixed;
+
+        /*width: 100%;*/
+    }
+    .sms_content{
+        /*color: #666666;*/
+        font-family: helvetica,arial;
+        text-indent: 2em;
+        padding-bottom: 20px;
+    }
+    .button1 {
+        width: 80px;
+        height: 25px;
+        font-size: small;
+        /*font-weight: bold;*/
+        letter-spacing: 4px;/*中文使用*/
+        background-color: inherit;
+        border-radius: 7.5px;
+        color: #003366;
+        cursor: pointer;
+    }
+    .button1:hover{
+        /*text-decoration: underline;*/
+        color: blue;
+    }
+    .button2 {
+        /*width: 80%;*/
+        /*height: 80%;*/
+        font-size: inherit;
+        /*font-weight: bold;*/
+        /*letter-spacing: 4px;*/
+        background-color: inherit;
+        border-radius: 7.5px;
+        color: #003366;
+        cursor: pointer;
+    }
+
+    .row11 {
+        /*width: 25%;*/
+        white-space: nowrap;
+        text-align: left;
+        vertical-align: bottom;
+        border-bottom:1px solid grey;
+        height: 40px;
+        /*font-weight: bold;*/
+        color: #003366;
+        font-size: inherit;
+    }
+    .row12 {
+        /*width: 25%;*/
+        text-align: right;
+        vertical-align: bottom;
+        border-bottom:1px solid grey;
+        height: 40px;
+        /*font-weight: bold;*/
+        color: #003366;
+        font-size: inherit;
+    }
+</style>
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+<div>
+    <div>
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+                <td colspan="3" class="title2" height="25">短信收件箱</td>
+            </tr>
+
+            <tr>
+                <td colspan="3" class="text">
+                    <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                            <%if $(TELPORT -ge 1)>
+                            <td class="text"><input type=radio name="line" value="1" onclick="toggle2('sms_store_tab', $(TELPORT), 0)" checked>线路1</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 2)>
+                            <td class="text"><input type=radio name="line" value="2" onclick="toggle2('sms_store_tab', $(TELPORT), 1)">线路2</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 3)>
+                            <td class="text"><input type=radio name="line" value="3" onclick="toggle2('sms_store_tab', $(TELPORT), 2)">线路3</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 4)>
+                            <td class="text"><input type=radio name="line" value="4" onclick="toggle2('sms_store_tab', $(TELPORT), 3)">线路4</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 5)>
+                            <td class="text"><input type=radio name="line" value="5" onclick="toggle2('sms_store_tab', $(TELPORT), 4)">线路5</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 6)>
+                            <td class="text"><input type=radio name="line" value="6" onclick="toggle2('sms_store_tab', $(TELPORT), 5)">线路6</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 7)>
+                            <td class="text"><input type=radio name="line" value="7" onclick="toggle2('sms_store_tab', $(TELPORT), 6)">线路7</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 8)>
+                            <td class="text"><input type=radio name="line" value="8" onclick="toggle2('sms_store_tab', $(TELPORT), 7)">线路8</td>
+                            <%endif>
+                        </tr>
+                        <tr>
+                            <%if $(TELPORT -ge 9)>
+                            <td class="text"><input type=radio name="line" value="9" onclick="toggle2('sms_store_tab', $(TELPORT), 8)">线路9</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 10)>
+                            <td class="text"><input type=radio name="line" value="10" onclick="toggle2('sms_store_tab', $(TELPORT), 9)">线路10</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 11)>
+                            <td class="text"><input type=radio name="line" value="11" onclick="toggle2('sms_store_tab', $(TELPORT), 10)">线路11</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 12)>
+                            <td class="text"><input type=radio name="line" value="12" onclick="toggle2('sms_store_tab', $(TELPORT), 11)">线路12</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 13)>
+                            <td class="text"><input type=radio name="line" value="13" onclick="toggle2('sms_store_tab', $(TELPORT), 12)">线路13</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 14)>
+                            <td class="text"><input type=radio name="line" value="14" onclick="toggle2('sms_store_tab', $(TELPORT), 13)">线路14</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 15)>
+                            <td class="text"><input type=radio name="line" value="15" onclick="toggle2('sms_store_tab', $(TELPORT), 14)">线路15</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 16)>
+                            <td class="text"><input type=radio name="line" value="16" onclick="toggle2('sms_store_tab', $(TELPORT), 15)">线路16</td>
+                            <%endif>
+                        </tr>
+                        <tr>
+                            <%if $(TELPORT -ge 17)>
+                            <td class="text"><input type=radio name="line" value="17" onclick="toggle2('sms_store_tab', $(TELPORT), 16)">线路17</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 18)>
+                            <td class="text"><input type=radio name="line" value="18" onclick="toggle2('sms_store_tab', $(TELPORT), 17)">线路18</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 19)>
+                            <td class="text"><input type=radio name="line" value="19" onclick="toggle2('sms_store_tab', $(TELPORT), 18)">线路19</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 20)>
+                            <td class="text"><input type=radio name="line" value="20" onclick="toggle2('sms_store_tab', $(TELPORT), 19)">线路20</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 21)>
+                            <td class="text"><input type=radio name="line" value="21" onclick="toggle2('sms_store_tab', $(TELPORT), 20)">线路21</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 22)>
+                            <td class="text"><input type=radio name="line" value="22" onclick="toggle2('sms_store_tab', $(TELPORT), 21)">线路22</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 23)>
+                            <td class="text"><input type=radio name="line" value="23" onclick="toggle2('sms_store_tab', $(TELPORT), 22)">线路23</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 24)>
+                            <td class="text"><input type=radio name="line" value="24" onclick="toggle2('sms_store_tab', $(TELPORT), 23)">线路24</td>
+                            <%endif>
+                        </tr>
+                        <tr>
+                            <%if $(TELPORT -ge 25)>
+                            <td class="text"><input type=radio name="line" value="25" onclick="toggle2('sms_store_tab', $(TELPORT), 24)">线路25</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 26)>
+                            <td class="text"><input type=radio name="line" value="26" onclick="toggle2('sms_store_tab', $(TELPORT), 25)">线路26</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 27)>
+                            <td class="text"><input type=radio name="line" value="27" onclick="toggle2('sms_store_tab', $(TELPORT), 26)">线路27</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 28)>
+                            <td class="text"><input type=radio name="line" value="28" onclick="toggle2('sms_store_tab', $(TELPORT), 27)">线路28</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 29)>
+                            <td class="text"><input type=radio name="line" value="29" onclick="toggle2('sms_store_tab', $(TELPORT), 28)">线路29</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 30)>
+                            <td class="text"><input type=radio name="line" value="30" onclick="toggle2('sms_store_tab', $(TELPORT), 29)">线路30</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 31)>
+                            <td class="text"><input type=radio name="line" value="31" onclick="toggle2('sms_store_tab', $(TELPORT), 30)">线路31</td>
+                            <%endif>
+                            <%if $(TELPORT -ge 32)>
+                            <td class="text"><input type=radio name="line" value="32" onclick="toggle2('sms_store_tab', $(TELPORT), 31)">线路32</td>
+                            <%endif>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+
+        </table>
+    </div>
+
+    <%if $(TELPORT -ge 1)>
+    <div id="sms_store_tab_0_div" class="visable">
+        <table border="0" class="table_fix" name="l1_sms_store" id="l1_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line1" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=1&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line1" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 2)>
+    <div id="sms_store_tab_1_div" class="invisible">
+        <table border="0" class="table_fix" name="l2_sms_store" id="l2_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line2" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=2&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line2" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 3)>
+    <div id="sms_store_tab_2_div" class="invisible">
+        <table border="0" class="table_fix" name="l3_sms_store" id="l3_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line3" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=3&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line3" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 4)>
+    <div id="sms_store_tab_3_div" class="invisible">
+        <table border="0" class="table_fix" name="l4_sms_store" id="l4_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line4" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=4&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line4" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 5)>
+    <div id="sms_store_tab_4_div" class="invisible">
+        <table border="0" class="table_fix" name="l5_sms_store" id="l5_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line5" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=5&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line5" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 6)>
+    <div id="sms_store_tab_5_div" class="invisible">
+        <table border="0" class="table_fix" name="l6_sms_store" id="l6_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line6" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=6&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line6" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 7)>
+    <div id="sms_store_tab_6_div" class="invisible">
+        <table border="0" class="table_fix" name="l7_sms_store" id="l7_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line7" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=7&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line7" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 8)>
+    <div id="sms_store_tab_7_div" class="invisible">
+        <table border="0" class="table_fix" name="l8_sms_store" id="l8_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line8" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=8&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line8" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 9)>
+    <div id="sms_store_tab_8_div" class="invisible">
+        <table border="0" class="table_fix" name="l9_sms_store" id="l9_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line9" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=9&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line9" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 10)>
+    <div id="sms_store_tab_9_div" class="invisible">
+        <table border="0" class="table_fix" name="l10_sms_store" id="l10_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line10" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=10&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line10" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 11)>
+    <div id="sms_store_tab_10_div" class="invisible">
+        <table border="0" class="table_fix" name="l11_sms_store" id="l11_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line11" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=11&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line11" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 12)>
+    <div id="sms_store_tab_11_div" class="invisible">
+        <table border="0" class="table_fix" name="l12_sms_store" id="l12_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line12" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=12&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line12" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 13)>
+    <div id="sms_store_tab_12_div" class="invisible">
+        <table border="0" class="table_fix" name="l13_sms_store" id="l13_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line13" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=13&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line13" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 14)>
+    <div id="sms_store_tab_13_div" class="invisible">
+        <table border="0" class="table_fix" name="l14_sms_store" id="l14_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line14" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=14&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line14" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 15)>
+    <div id="sms_store_tab_14_div" class="invisible">
+        <table border="0" class="table_fix" name="l15_sms_store" id="l15_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line15" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=15&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line15" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 16)>
+    <div id="sms_store_tab_15_div" class="invisible">
+        <table border="0" class="table_fix" name="l16_sms_store" id="l16_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line16" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=16&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line16" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 17)>
+    <div id="sms_store_tab_16_div" class="invisible">
+        <table border="0" class="table_fix" name="l17_sms_store" id="l17_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line17" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=17&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line17" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 18)>
+    <div id="sms_store_tab_17_div" class="invisible">
+        <table border="0" class="table_fix" name="l18_sms_store" id="l18_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line18" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=18&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line18" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 19)>
+    <div id="sms_store_tab_18_div" class="invisible">
+        <table border="0" class="table_fix" name="l19_sms_store" id="l19_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line19" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=19&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line19" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 20)>
+    <div id="sms_store_tab_19_div" class="invisible">
+        <table border="0" class="table_fix" name="l20_sms_store" id="l20_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line20" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=20&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line20" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 21)>
+    <div id="sms_store_tab_20_div" class="invisible">
+        <table border="0" class="table_fix" name="l21_sms_store" id="l21_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line21" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=21&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line21" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 22)>
+    <div id="sms_store_tab_21_div" class="invisible">
+        <table border="0" class="table_fix" name="l22_sms_store" id="l22_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line22" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=22&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line22" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 23)>
+    <div id="sms_store_tab_22_div" class="invisible">
+        <table border="0" class="table_fix" name="l23_sms_store" id="l23_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line23" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=23&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line23" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 24)>
+    <div id="sms_store_tab_23_div" class="invisible">
+        <table border="0" class="table_fix" name="l24_sms_store" id="l24_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line24" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=24&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line24" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 25)>
+    <div id="sms_store_tab_24_div" class="invisible">
+        <table border="0" class="table_fix" name="l25_sms_store" id="l25_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line25" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=25&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line25" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 26)>
+    <div id="sms_store_tab_25_div" class="invisible">
+        <table border="0" class="table_fix" name="l26_sms_store" id="l26_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line26" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=26&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line26" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 27)>
+    <div id="sms_store_tab_26_div" class="invisible">
+        <table border="0" class="table_fix" name="l27_sms_store" id="l27_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line27" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=27&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line27" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 28)>
+    <div id="sms_store_tab_27_div" class="invisible">
+        <table border="0" class="table_fix" name="l28_sms_store" id="l28_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line28" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=28&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line28" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 29)>
+    <div id="sms_store_tab_28_div" class="invisible">
+        <table border="0" class="table_fix" name="l29_sms_store" id="l29_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line29" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=29&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line29" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 30)>
+    <div id="sms_store_tab_29_div" class="invisible">
+        <table border="0" class="table_fix" name="l30_sms_store" id="l30_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line30" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=30&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line30" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 31)>
+    <div id="sms_store_tab_30_div" class="invisible">
+        <table border="0" class="table_fix" name="l31_sms_store" id="l31_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line31" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=31&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line31" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+    <%if $(TELPORT -ge 32)>
+    <div id="sms_store_tab_31_div" class="invisible">
+        <table border="0" class="table_fix" name="l32_sms_store" id="l32_sms_store" cellpadding="0" cellspacing="0" width="100%">
+
+
+        </table>
+        <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+            <tr>
+                <td width="50" height="25" class="title1" align="left"><input type="button" name="line32" class="button2" value="删除本线路短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=32&pos=-1'"></td></tr><tr>
+            <td width="50" height="25" class="title1" align="left"><input type="button" name="line32" class="button2" value="删除所有短信" onclick="if(confirm('确认删除?')) window.location.href='?action=del&type=sms_inbox&line=-1&pos=-1'"></td>
+
+        </tr>
+
+        </table>
+    </div>
+    <%endif>
+
+</div>
+<script language="javascript">
+
+    function sms_row_insert(sms_store, sms, pos, line)
+    {
+        for(var j=0;j<20;j++){
+            var row1=sms_store.insertRow(sms_store.rows.length);
+            var col;
+            var sms_time, sms_num, sms_msg, posb;
+            var sms_now = sms[pos];
+
+            posb=sms_now.indexOf(",");
+            if(posb == -1 ) {
+                if(++pos > 19) pos = 19;
+                continue;
+            }
+
+            sms_time=sms_now.slice(0, posb++ );
+            posn=sms_now.indexOf(",", posb);
+            if(posn == -1 ) {
+                if(++pos > 19) pos = 19;
+                continue;
+            }
+            sms_num=sms_now.slice(posb, posn++ );
+
+            sms_msg=sms_now.slice(posn);
+
+            col = row1.insertCell(0);
+            col.setAttribute('class','row11');
+            col.innerHTML = "时间："+sms_time;
+            col = row1.insertCell(1);
+            col.setAttribute('class','row11');
+            col.innerHTML = "来自："+sms_num;
+            col = row1.insertCell(2);
+            col.setAttribute('class','row12');
+            col.innerHTML = "<input type='button' name='delete_"+line+"_"+pos+"' class='button1' value='删除' onclick='if(confirm(\"sure to delete?\")) window.location.href=\"?action=del&type=sms_inbox&line="+line+"&pos="+pos+"\"'>";
+            row2 = sms_store.insertRow();
+            col = row2.insertCell(0);
+            col.setAttribute('colspan',3);
+            col.setAttribute('class','sms_content');
+            col.innerHTML = sms_msg;
+            if(++pos > 19) pos = 19;
+        }
+    }
+var sms;
+pos=0;
+
+<%if $(TELPORT -ge 1)>
+sms= ["$(L1_SMS1)","$(L1_SMS2)","$(L1_SMS3)","$(L1_SMS4)","$(L1_SMS5)","$(L1_SMS6)","$(L1_SMS7)","$(L1_SMS8)","$(L1_SMS9)","$(L1_SMS10)","$(L1_SMS11)","$(L1_SMS12)","$(L1_SMS13)","$(L1_SMS14)","$(L1_SMS15)","$(L1_SMS16)","$(L1_SMS17)","$(L1_SMS18)","$(L1_SMS19)","$(L1_SMS20)"];
+sms_row_insert(l1_sms_store, sms, pos, 1);
+<%endif>
+<%if $(TELPORT -ge 2)>
+sms= ["$(L2_SMS1)","$(L2_SMS2)","$(L2_SMS3)","$(L2_SMS4)","$(L2_SMS5)","$(L2_SMS6)","$(L2_SMS7)","$(L2_SMS8)","$(L2_SMS9)","$(L2_SMS10)","$(L2_SMS11)","$(L2_SMS12)","$(L2_SMS13)","$(L2_SMS14)","$(L2_SMS15)","$(L2_SMS16)","$(L2_SMS17)","$(L2_SMS18)","$(L2_SMS19)","$(L1_SMS20)"];
+sms_row_insert(l2_sms_store, sms, pos, 2);
+<%endif>
+<%if $(TELPORT -ge 3)>
+sms= ["$(L3_SMS1)","$(L3_SMS2)","$(L3_SMS3)","$(L3_SMS4)","$(L3_SMS5)","$(L3_SMS6)","$(L3_SMS7)","$(L3_SMS8)","$(L3_SMS9)","$(L3_SMS10)","$(L3_SMS11)","$(L3_SMS12)","$(L3_SMS13)","$(L3_SMS14)","$(L3_SMS15)","$(L3_SMS16)","$(L3_SMS17)","$(L3_SMS18)","$(L3_SMS19)","$(L3_SMS20)"];
+sms_row_insert(l3_sms_store, sms, pos, 3);
+<%endif>
+<%if $(TELPORT -ge 4)>
+sms= ["$(L4_SMS1)","$(L4_SMS2)","$(L4_SMS3)","$(L4_SMS4)","$(L4_SMS5)","$(L4_SMS6)","$(L4_SMS7)","$(L4_SMS8)","$(L4_SMS9)","$(L4_SMS10)","$(L4_SMS11)","$(L4_SMS12)","$(L4_SMS13)","$(L4_SMS14)","$(L4_SMS15)","$(L4_SMS16)","$(L4_SMS17)","$(L4_SMS18)","$(L4_SMS19)","$(L4_SMS20)"];
+sms_row_insert(l4_sms_store, sms, pos, 4);
+<%endif>
+<%if $(TELPORT -ge 5)>
+sms= ["$(L5_SMS1)","$(L5_SMS2)","$(L5_SMS3)","$(L5_SMS4)","$(L5_SMS5)","$(L5_SMS6)","$(L5_SMS7)","$(L5_SMS8)","$(L5_SMS9)","$(L5_SMS10)","$(L5_SMS11)","$(L5_SMS12)","$(L5_SMS13)","$(L5_SMS14)","$(L5_SMS15)","$(L5_SMS16)","$(L5_SMS17)","$(L5_SMS18)","$(L5_SMS19)","$(L5_SMS20)"];
+sms_row_insert(l5_sms_store, sms, pos, 5);
+<%endif>
+<%if $(TELPORT -ge 6)>
+sms= ["$(L6_SMS1)","$(L6_SMS2)","$(L6_SMS3)","$(L6_SMS4)","$(L6_SMS5)","$(L6_SMS6)","$(L6_SMS7)","$(L6_SMS8)","$(L6_SMS9)","$(L6_SMS10)","$(L6_SMS11)","$(L6_SMS12)","$(L6_SMS13)","$(L6_SMS14)","$(L6_SMS15)","$(L6_SMS16)","$(L6_SMS17)","$(L6_SMS18)","$(L6_SMS19)","$(L6_SMS20)"];
+sms_row_insert(l6_sms_store, sms, pos, 6);
+<%endif>
+<%if $(TELPORT -ge 7)>
+sms= ["$(L7_SMS1)","$(L7_SMS2)","$(L7_SMS3)","$(L7_SMS4)","$(L7_SMS5)","$(L7_SMS6)","$(L7_SMS7)","$(L7_SMS8)","$(L7_SMS9)","$(L7_SMS10)","$(L7_SMS11)","$(L7_SMS12)","$(L7_SMS13)","$(L7_SMS14)","$(L7_SMS15)","$(L7_SMS16)","$(L7_SMS17)","$(L7_SMS18)","$(L7_SMS19)","$(L7_SMS20)"];
+sms_row_insert(l7_sms_store, sms, pos, 7);
+<%endif>
+<%if $(TELPORT -ge 8)>
+sms= ["$(L8_SMS1)","$(L8_SMS2)","$(L8_SMS3)","$(L8_SMS4)","$(L8_SMS5)","$(L8_SMS6)","$(L8_SMS7)","$(L8_SMS8)","$(L8_SMS9)","$(L8_SMS10)","$(L8_SMS11)","$(L8_SMS12)","$(L8_SMS13)","$(L8_SMS14)","$(L8_SMS15)","$(L8_SMS16)","$(L8_SMS17)","$(L8_SMS18)","$(L8_SMS19)","$(L8_SMS20)"];
+sms_row_insert(l8_sms_store, sms, pos, 8);
+<%endif>
+<%if $(TELPORT -ge 9)>
+sms= ["$(L9_SMS1)","$(L9_SMS2)","$(L9_SMS3)","$(L9_SMS4)","$(L9_SMS5)","$(L9_SMS6)","$(L9_SMS7)","$(L9_SMS8)","$(L9_SMS9)","$(L9_SMS10)","$(L9_SMS11)", "$(L9_SMS12)","$(L9_SMS13)","$(L9_SMS14)","$(L9_SMS15)","$(L9_SMS16)","$(L9_SMS17)","$(L9_SMS18)","$(L9_SMS19)","$(L9_SMS20)"];
+sms_row_insert(l9_sms_store, sms, pos, 9);
+<%endif>
+<%if $(TELPORT -ge 10)>
+sms= ["$(L10_SMS1)","$(L10_SMS2)","$(L10_SMS3)","$(L10_SMS4)","$(L10_SMS5)","$(L10_SMS6)","$(L10_SMS7)","$(L10_SMS8)","$(L10_SMS9)","$(L10_SMS10)","$(L10_SMS11)","$(L10_SMS12)","$(L10_SMS13)","$(L10_SMS14)","$(L10_SMS15)","$(L10_SMS16)","$(L10_SMS17)","$(L10_SMS18)","$(L10_SMS19)","$(L10_SMS20)"];
+sms_row_insert(l10_sms_store, sms, pos, 10);
+<%endif>
+<%if $(TELPORT -ge 11)>
+sms= ["$(L11_SMS1)","$(L11_SMS2)","$(L11_SMS3)","$(L11_SMS4)","$(L11_SMS5)","$(L11_SMS6)","$(L11_SMS7)","$(L11_SMS8)","$(L11_SMS9)","$(L11_SMS10)","$(L11_SMS11)","$(L11_SMS12)","$(L11_SMS13)","$(L11_SMS14)","$(L11_SMS15)","$(L11_SMS16)","$(L11_SMS17)","$(L11_SMS18)","$(L11_SMS19)","$(L11_SMS20)"];
+sms_row_insert(l11_sms_store, sms, pos, 11);
+<%endif>
+<%if $(TELPORT -ge 12)>
+sms= ["$(L12_SMS1)","$(L12_SMS2)","$(L12_SMS3)","$(L12_SMS4)","$(L12_SMS5)","$(L12_SMS6)","$(L12_SMS7)","$(L12_SMS8)","$(L12_SMS9)","$(L12_SMS10)","$(L12_SMS11)","$(L12_SMS12)","$(L12_SMS13)","$(L12_SMS14)","$(L12_SMS15)","$(L12_SMS16)","$(L12_SMS17)","$(L12_SMS18)","$(L12_SMS19)","$(L12_SMS20)"];
+sms_row_insert(l12_sms_store, sms, pos, 12);
+<%endif>
+<%if $(TELPORT -ge 13)>
+sms= ["$(L13_SMS1)","$(L13_SMS2)","$(L13_SMS3)","$(L13_SMS4)","$(L13_SMS5)","$(L13_SMS6)","$(L13_SMS7)","$(L13_SMS8)","$(L13_SMS9)","$(L13_SMS10)","$(L13_SMS11)","$(L13_SMS12)","$(L13_SMS13)","$(L13_SMS14)","$(L13_SMS15)","$(L13_SMS16)","$(L13_SMS17)","$(L13_SMS18)","$(L13_SMS19)","$(L13_SMS20)"];
+sms_row_insert(l13_sms_store, sms, pos, 13);
+<%endif>
+<%if $(TELPORT -ge 14)>
+sms= ["$(L14_SMS1)","$(L14_SMS2)","$(L14_SMS3)","$(L14_SMS4)","$(L14_SMS5)","$(L14_SMS6)","$(L14_SMS7)","$(L14_SMS8)","$(L14_SMS9)","$(L14_SMS10)","$(L14_SMS11)","$(L14_SMS12)","$(L14_SMS13)","$(L14_SMS14)","$(L14_SMS15)","$(L14_SMS16)","$(L14_SMS17)","$(L14_SMS18)","$(L14_SMS19)","$(L14_SMS20)"];
+sms_row_insert(l14_sms_store, sms, pos, 14);
+<%endif>
+<%if $(TELPORT -ge 15)>
+sms= ["$(L15_SMS1)","$(L15_SMS2)","$(L15_SMS3)","$(L15_SMS4)","$(L15_SMS5)","$(L15_SMS6)","$(L15_SMS7)","$(L15_SMS8)","$(L15_SMS9)","$(L15_SMS10)","$(L15_SMS11)","$(L15_SMS12)","$(L15_SMS13)","$(L15_SMS14)","$(L15_SMS15)","$(L15_SMS16)","$(L15_SMS17)","$(L15_SMS18)","$(L15_SMS19)","$(L15_SMS20)"];
+sms_row_insert(l15_sms_store, sms, pos, 15);
+<%endif>
+<%if $(TELPORT -ge 16)>
+sms= ["$(L16_SMS1)","$(L16_SMS2)","$(L16_SMS3)","$(L16_SMS4)","$(L16_SMS5)","$(L16_SMS6)","$(L16_SMS7)","$(L16_SMS8)","$(L16_SMS9)","$(L16_SMS10)","$(L16_SMS11)","$(L16_SMS12)","$(L16_SMS13)","$(L16_SMS14)","$(L16_SMS15)","$(L16_SMS16)","$(L16_SMS17)","$(L16_SMS18)","$(L16_SMS19)","$(L16_SMS20)"];
+sms_row_insert(l16_sms_store, sms, pos, 16);
+<%endif>
+<%if $(TELPORT -ge 17)>
+sms= ["$(L17_SMS1)","$(L17_SMS2)","$(L17_SMS3)","$(L17_SMS4)","$(L17_SMS5)","$(L17_SMS6)","$(L17_SMS7)","$(L17_SMS8)","$(L17_SMS9)","$(L17_SMS10)","$(L17_SMS11)","$(L17_SMS12)","$(L17_SMS13)","$(L17_SMS14)","$(L17_SMS15)","$(L17_SMS16)","$(L17_SMS17)","$(L17_SMS18)","$(L17_SMS19)","$(L17_SMS20)"];
+sms_row_insert(l17_sms_store, sms, pos, 17);
+<%endif>
+<%if $(TELPORT -ge 18)>
+sms= ["$(L18_SMS1)","$(L18_SMS2)","$(L18_SMS3)","$(L18_SMS4)","$(L18_SMS5)","$(L18_SMS6)","$(L18_SMS7)","$(L18_SMS8)","$(L18_SMS9)","$(L18_SMS10)","$(L18_SMS11)","$(L18_SMS12)","$(L18_SMS13)","$(L18_SMS14)","$(L18_SMS15)","$(L18_SMS16)","$(L18_SMS17)","$(L18_SMS18)","$(L18_SMS19)","$(L18_SMS20)"];
+sms_row_insert(l18_sms_store, sms, pos, 18);
+<%endif>
+<%if $(TELPORT -ge 19)>
+sms= ["$(L19_SMS1)","$(L19_SMS2)","$(L19_SMS3)","$(L19_SMS4)","$(L19_SMS5)","$(L19_SMS6)","$(L19_SMS7)","$(L19_SMS8)","$(L19_SMS9)","$(L19_SMS10)","$(L19_SMS11)","$(L19_SMS12)","$(L19_SMS13)","$(L19_SMS14)","$(L19_SMS15)","$(L19_SMS16)","$(L19_SMS17)","$(L19_SMS18)","$(L19_SMS19)","$(L19_SMS20)"];
+sms_row_insert(l19_sms_store, sms, pos, 19);
+<%endif>
+<%if $(TELPORT -ge 20)>
+sms= ["$(L20_SMS1)","$(L20_SMS2)","$(L20_SMS3)","$(L20_SMS4)","$(L20_SMS5)","$(L20_SMS6)","$(L20_SMS7)","$(L20_SMS8)","$(L20_SMS9)","$(L20_SMS10)","$(L20_SMS11)","$(L20_SMS12)","$(L20_SMS13)","$(L20_SMS14)","$(L20_SMS15)","$(L20_SMS16)","$(L20_SMS17)","$(L20_SMS18)","$(L20_SMS19)","$(L20_SMS20)"];
+sms_row_insert(l20_sms_store, sms, pos, 20);
+<%endif>
+<%if $(TELPORT -ge 21)>
+sms= ["$(L21_SMS1)","$(L21_SMS2)","$(L21_SMS3)","$(L21_SMS4)","$(L21_SMS5)","$(L21_SMS6)","$(L21_SMS7)","$(L21_SMS8)","$(L21_SMS9)","$(L21_SMS10)","$(L21_SMS11)","$(L21_SMS12)","$(L21_SMS13)","$(L21_SMS14)","$(L21_SMS15)","$(L21_SMS16)","$(L21_SMS17)","$(L21_SMS18)","$(L21_SMS19)","$(L21_SMS20)"];
+sms_row_insert(l21_sms_store, sms, pos, 21);
+<%endif>
+<%if $(TELPORT -ge 22)>
+sms= ["$(L22_SMS1)","$(L22_SMS2)","$(L22_SMS3)","$(L22_SMS4)","$(L22_SMS5)","$(L22_SMS6)","$(L22_SMS7)","$(L22_SMS8)","$(L22_SMS9)","$(L22_SMS10)","$(L22_SMS11)","$(L22_SMS12)","$(L22_SMS13)","$(L22_SMS14)","$(L22_SMS15)","$(L22_SMS16)","$(L22_SMS17)","$(L22_SMS18)","$(L22_SMS19)","$(L22_SMS20)"];
+sms_row_insert(l22_sms_store, sms, pos, 22);
+<%endif>
+<%if $(TELPORT -ge 23)>
+sms= ["$(L23_SMS1)","$(L23_SMS2)","$(L23_SMS3)","$(L23_SMS4)","$(L23_SMS5)","$(L23_SMS6)","$(L23_SMS7)","$(L23_SMS8)","$(L23_SMS9)","$(L23_SMS10)","$(L23_SMS11)","$(L23_SMS12)","$(L23_SMS13)","$(L23_SMS14)","$(L23_SMS15)","$(L23_SMS16)","$(L23_SMS17)","$(L23_SMS18)","$(L23_SMS19)","$(L23_SMS20)"];
+sms_row_insert(l23_sms_store, sms, pos, 23);
+<%endif>
+<%if $(TELPORT -ge 24)>
+sms= ["$(L24_SMS1)","$(L24_SMS2)","$(L24_SMS3)","$(L24_SMS4)","$(L24_SMS5)","$(L24_SMS6)","$(L24_SMS7)","$(L24_SMS8)","$(L24_SMS9)","$(L24_SMS10)","$(L24_SMS11)","$(L24_SMS12)","$(L24_SMS13)","$(L24_SMS14)","$(L24_SMS15)","$(L24_SMS16)","$(L24_SMS17)","$(L24_SMS18)","$(L24_SMS19)","$(L24_SMS20)"];
+sms_row_insert(l24_sms_store, sms, pos, 24);
+<%endif>
+<%if $(TELPORT -ge 25)>
+sms= ["$(L25_SMS1)","$(L25_SMS2)","$(L25_SMS3)","$(L25_SMS4)","$(L25_SMS5)","$(L25_SMS6)","$(L25_SMS7)","$(L25_SMS8)","$(L25_SMS9)","$(L25_SMS10)","$(L25_SMS11)","$(L25_SMS12)","$(L25_SMS13)","$(L25_SMS14)","$(L25_SMS15)","$(L25_SMS16)","$(L25_SMS17)","$(L25_SMS18)","$(L25_SMS19)","$(L25_SMS20)"];
+sms_row_insert(l25_sms_store, sms, pos, 25);
+<%endif>
+<%if $(TELPORT -ge 26)>
+sms= ["$(L26_SMS1)","$(L26_SMS2)","$(L26_SMS3)","$(L26_SMS4)","$(L26_SMS5)","$(L26_SMS6)","$(L26_SMS7)","$(L26_SMS8)","$(L26_SMS9)","$(L26_SMS10)","$(L26_SMS11)","$(L26_SMS12)","$(L26_SMS13)","$(L26_SMS14)","$(L26_SMS15)","$(L26_SMS16)","$(L26_SMS17)","$(L26_SMS18)","$(L26_SMS19)","$(L26_SMS20)"];
+sms_row_insert(l26_sms_store, sms, pos, 26);
+<%endif>
+<%if $(TELPORT -ge 27)>
+sms= ["$(L27_SMS1)","$(L27_SMS2)","$(L27_SMS3)","$(L27_SMS4)","$(L27_SMS5)","$(L27_SMS6)","$(L27_SMS7)","$(L27_SMS8)","$(L27_SMS9)","$(L27_SMS10)","$(L27_SMS11)","$(L27_SMS12)","$(L27_SMS13)","$(L27_SMS14)","$(L27_SMS15)","$(L27_SMS16)","$(L27_SMS17)","$(L27_SMS18)","$(L27_SMS19)","$(L27_SMS20)"];
+sms_row_insert(l27_sms_store, sms, pos, 27);
+<%endif>
+<%if $(TELPORT -ge 28)>
+sms= ["$(L28_SMS1)","$(L28_SMS2)","$(L28_SMS3)","$(L28_SMS4)","$(L28_SMS5)","$(L28_SMS6)","$(L28_SMS7)","$(L28_SMS8)","$(L28_SMS9)","$(L28_SMS10)","$(L28_SMS11)","$(L28_SMS12)","$(L28_SMS13)","$(L28_SMS14)","$(L28_SMS15)","$(L28_SMS16)","$(L28_SMS17)","$(L28_SMS18)","$(L28_SMS19)","$(L28_SMS20)"];
+sms_row_insert(l28_sms_store, sms, pos, 28);
+<%endif>
+<%if $(TELPORT -ge 29)>
+sms= ["$(L29_SMS1)","$(L29_SMS2)","$(L29_SMS3)","$(L29_SMS4)","$(L29_SMS5)","$(L29_SMS6)","$(L29_SMS7)","$(L29_SMS8)","$(L29_SMS9)","$(L29_SMS10)","$(L29_SMS11)","$(L29_SMS12)","$(L29_SMS13)","$(L29_SMS14)","$(L29_SMS15)","$(L29_SMS16)","$(L29_SMS17)","$(L29_SMS18)","$(L29_SMS19)","$(L29_SMS20)"];
+sms_row_insert(l29_sms_store, sms, pos, 29);
+<%endif>
+<%if $(TELPORT -ge 30)>
+sms= ["$(L30_SMS1)","$(L30_SMS2)","$(L30_SMS3)","$(L30_SMS4)","$(L30_SMS5)","$(L30_SMS6)","$(L30_SMS7)","$(L30_SMS8)","$(L30_SMS9)","$(L30_SMS10)","$(L30_SMS11)","$(L30_SMS12)","$(L30_SMS13)","$(L30_SMS14)","$(L30_SMS15)","$(L30_SMS16)","$(L30_SMS17)","$(L30_SMS18)","$(L30_SMS19)","$(L30_SMS20)"];
+sms_row_insert(l30_sms_store, sms, pos, 30);
+<%endif>
+<%if $(TELPORT -ge 31)>
+sms= ["$(L31_SMS1)","$(L31_SMS2)","$(L31_SMS3)","$(L31_SMS4)","$(L31_SMS5)","$(L31_SMS6)","$(L31_SMS7)","$(L31_SMS8)","$(L31_SMS9)","$(L31_SMS10)","$(L31_SMS11)","$(L31_SMS12)","$(L31_SMS13)","$(L31_SMS14)","$(L31_SMS15)","$(L31_SMS16)","$(L31_SMS17)","$(L31_SMS18)","$(L31_SMS19)","$(L31_SMS20)"];
+sms_row_insert(l31_sms_store, sms, pos, 31);
+<%endif>
+<%if $(TELPORT -ge 32)>
+sms= ["$(L32_SMS1)","$(L32_SMS2)","$(L32_SMS3)","$(L32_SMS4)","$(L32_SMS5)","$(L32_SMS6)","$(L32_SMS7)","$(L32_SMS8)","$(L32_SMS9)","$(L32_SMS10)","$(L32_SMS11)","$(L32_SMS12)","$(L32_SMS13)","$(L32_SMS14)","$(L32_SMS15)","$(L32_SMS16)","$(L32_SMS17)","$(L32_SMS18)","$(L32_SMS19)","$(L32_SMS20)"];
+sms_row_insert(l32_sms_store, sms, pos, 32);
+<%endif>
+
+<%if $(type='sms_inbox')>
+var line_obj = document.getElementsByName("line");
+<%if $(line!='')>
+line_obj[$(line)-1].checked=true;
+toggle2('sms_store_tab', $(TELPORT), $(line)-1);
+<%else>
+line_obj[0].checked=true;
+toggle2('sms_store_tab', $(TELPORT), 0);
+<%endif>
+<%endif>
+</script>

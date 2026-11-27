@@ -1,0 +1,8 @@
+<%local content:=include/reboot_content.html>
+<%local frame:=$('frame.'#VENID#'.html')>
+<%include $(frame)>
+<%if $(vendor_page='')>
+<%include frame.html>
+<%endif>
+<%set REBOOT_KEY:=$(system.time)>
+<%call system.reboot>

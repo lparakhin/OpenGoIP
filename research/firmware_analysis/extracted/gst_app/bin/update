@@ -1,0 +1,59 @@
+#!/bin/sh
+
+[ -n "${UPGRD_STATE}" ] && exit
+setsyscfg UPGRD_STATE="updating"
+svcctl stop ipp
+svcctl stop sipcli
+svcctl stop mg
+svcctl stop dhcpd
+svcctl stop ata
+sleep 2
+killall -9 ipp
+killall -9 sipcli
+killall -9 mg
+killall -9 dhcpd
+killall -9 ata
+killall -9 telnetd
+setsyscfg UPGRD_ERROR=""
+setsyscfg UPGRD_STAGE=""
+
+if [ "${FW_VER}" -ge 1 ]
+then
+        app_features="$app_features FW_VER>=${FW_VER}"
+fi
+
+[ -n "$app_features" ] && export app_features
+. /etc/version
+. /usr/etc/version
+export base_ver=$base_ver
+export app_ver=$app_ver
+
+cp /sbin/up /tmp
+setsyscfg WD_TIMER=100
+
+if [ "${DSP}" = "CM5001" ]
+then
+	/tmp/up $1.cm
+elif [ "${DSP}" = "FVDSP" ]
+then
+	/tmp/up $1.fv
+else 
+	/tmp/up $1
+fi
+
+result=$?
+if [ "$result" = '1' ]
+then
+   sleep 2
+   svcctl start ata
+   svcctl start dhcpd
+   svcctl start mg
+   svcctl start ipp
+   svcctl start sipcli
+   telnetd -l /etc/init.d/cli.sh 
+   setsyscfg UPGRD_STATE=""
+else
+    setsyscfg WD_TIMER=1000
+    sleep 5
+    svcctl start reboot
+fi

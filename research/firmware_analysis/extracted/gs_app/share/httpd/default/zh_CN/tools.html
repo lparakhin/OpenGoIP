@@ -1,0 +1,14 @@
+<%output disable>
+  <%include include/auth.csp>
+<%output enable>
+<%if $(code='utf8')>
+<%local sidebar:=include/tools_sidebar_utf8.html>
+<%else>
+<%local sidebar:=include/tools_sidebar.html>
+<%endif>
+<%local content:=include/tools_content.html>
+<%local frame:=$('frame.'#VENID#'.html')>
+<%include $(frame)>
+<%if $(vendor_page='')>
+<%include frame.html>
+<%endif>

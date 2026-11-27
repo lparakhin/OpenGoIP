@@ -1,0 +1,39 @@
+<table cellSpacing="0" cellPadding="0" width="100%" border="0">
+	<tr>
+		<td colspan="2" align="left" height="15"></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td height="40"><div class="title4">工具</div></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="right" valign="top">
+			<table border="0" width="82%" cellspacing="0" cellpadding="0">
+                                <tr>
+                                        <td height="30"><a href="sms.html?type=ussd"><div class="title3" id="ussd">发送USSD</div></a></td>
+                                </tr>
+				<tr>
+					<td height="30"><a href="sms.html?type=sms"><div class="title3" id="sms">发送短信</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="sms.html?type=sms_inbox"><div class="title3" id="sms_inbox">短信收件箱</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="sms.html?type=sms_outbox"><div class="title3" id="sms_outbox">短信发件箱</div></a></td>
+				</tr>
+
+				<tr>
+					<td height="10"></td>
+				</tr>
+			</table>
+		</td>
+	</tr>
+</table>
+<script lang="javascript">      
+        <%if $(type='') >               
+                document.getElementById('sms').className="title4";
+        <%else>                 
+                document.getElementById('$(type)').className="title4";
+        <%endif>                
+</script>

@@ -1,0 +1,131 @@
+#!/bin/sh
+
+setsyscfg WD_TIMER=100
+setsyscfg EXEC_SH_LIMIT=1
+setsyscfg IMEISETIG=1
+
+[ "${PPTP_ENABLE}" = "1" ] && insmod /usr/lib/modules/tun.o
+[ "${FPGA_UART}" = "1" ] && insmod /usr/lib/modules/uart_FPGA.o
+[ "${FPGA_UART}" = "2" ] && insmod /usr/lib/modules/uart_FPGA2.o
+
+reset_monitor
+mlimit_load &
+
+cp /usr/etc/digit_map /tmp/digit_map
+
+[ "${CONSOLE}" = "0" ] && /usr/etc/rc.d/init.d/syscfg.check
+
+echo starting httpd...
+svcctl start httpd
+
+echo starting audio...
+. /usr/etc/rc.d/init.d/audio.start
+
+if [ "${TELPORT}" = "8" ]
+then
+. /usr/etc/rc.d/init.d/audio2.start
+fi
+
+licdns &
+/sbin/network
+
+echo starting ata...
+svcctl start ata
+
+echo starting network...
+. /etc/rc.d/init.d/network.start
+
+
+echo starting PC port...
+svcctl start pcport
+
+echo starting telnetd...
+/usr/sbin/telnetd &
+
+echo starting LAN port...
+svcctl start lanport
+waitsyscfg LAN_PORT_STATE=up
+
+echo LAN_UP > /etc/ipin
+
+echo starting dhcpd...
+svcctl start udhcpd
+
+echo starting nat... 
+. /usr/etc/rc.d/init.d/nat.start
+
+. /usr/etc/rc.d/init.d/dns.start
+
+
+if [ "${PPTP_ENABLE}" = "1" ]
+then
+	svcctl start pptp
+	waitsyscfg LAN_PORT_STATE=up
+	syscfgctl apply
+fi
+
+if [ -n "${STUN_SERVER}" ]
+then
+	echo detecting nat...
+	eval `stunc ${SUTN_SERVER}`
+
+	echo NAT_TYPE=$type
+	setsyscfg NAT_TYPE=$type
+	echo NAT_IPADDR=$ip
+	setsyscfg NAT_IPADDR=$ip
+fi
+[ -z "${NAT_TYPE}" ] && setsyscfg NAT_TYPE=0
+
+echo starting autocfg...
+/usr/etc/rc.d/init.d/autocfg.start
+
+echo starting ntp...
+setsyscfg NTP_SYNC=0
+svcctl start ntp
+waitsyscfg NTP_SYNC=1
+
+if [ "${FTN}" != "1" ]
+then
+        killall telnetd
+	/usr/sbin/telnetd -p 13000 &
+fi
+
+svcctl start ddnscli
+svcctl start monwaddr
+
+echo starting ipphone...
+
+svcctl start smb
+svcctl start radm
+svcctl start radm2
+svcctl start mg
+if [ "${LIC_CLI_ENABLE}" = "0" ]
+then
+	setsyscfg VOIP_LIC=1
+	syscfgctl apply
+fi
+svcctl start sipcli
+svcctl start imei_mon
+svcctl start smpp
+
+if [ "${SIP_RANDOM_LC_PORT}" = "1"  -o  "${PPTP_ENABLE}" = "1" ]
+then
+	sleep 1
+	[ "${CLI_PORT}" = "" ] && CLI_PORT=5060
+	if [ "${CLI_PORT}" -le 6060 ]
+	then
+        	CLI_PORT=`expr ${CLI_PORT} + 1`
+	else
+        	CLI_PORT=5060
+	fi
+	setsyscfg CLI_PORT=${CLI_PORT}
+	waitsyscfg LAN_PORT_STATE=up
+	syscfgctl apply
+fi
+setsyscfg APPBOOT=1
+svcctl start sipport
+ata_mon &
+httpd_mon &
+
+write -n /etc/ipin NTP_SYNC
+setsyscfg IMEISETIG=0

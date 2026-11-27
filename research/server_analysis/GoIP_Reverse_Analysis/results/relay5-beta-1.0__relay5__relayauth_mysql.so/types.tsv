@@ -1,0 +1,583 @@
+type	size	field_offset	field_name	field_type
+/DWARF/pthreadtypes.h/__pthread_internal_slist	4	0	__next	__pthread_internal_slist *
+/pthreadtypes.h/__pthread_internal_slist	4	0	__next	__pthread_internal_slist *
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	0	__lock	int
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	4	__count	uint
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	8	__owner	int
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	12	__kind	int
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	16	__nusers	uint
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	20	field_5	anon_union_4_2_9a799d16_for___pthread_mutex_s_5
+/pthreadtypes.h/__pthread_mutex_s	24	0	__lock	int
+/pthreadtypes.h/__pthread_mutex_s	24	4	__count	uint
+/pthreadtypes.h/__pthread_mutex_s	24	8	__owner	int
+/pthreadtypes.h/__pthread_mutex_s	24	12	__kind	int
+/pthreadtypes.h/__pthread_mutex_s	24	16	__nusers	uint
+/pthreadtypes.h/__pthread_mutex_s	24	20	null	_union_13
+/DWARF/stdio.h/_IO_FILE	148	0	_flags	int
+/DWARF/stdio.h/_IO_FILE	148	4	_IO_read_ptr	char *
+/DWARF/stdio.h/_IO_FILE	148	8	_IO_read_end	char *
+/DWARF/stdio.h/_IO_FILE	148	12	_IO_read_base	char *
+/DWARF/stdio.h/_IO_FILE	148	16	_IO_write_base	char *
+/DWARF/stdio.h/_IO_FILE	148	20	_IO_write_ptr	char *
+/DWARF/stdio.h/_IO_FILE	148	24	_IO_write_end	char *
+/DWARF/stdio.h/_IO_FILE	148	28	_IO_buf_base	char *
+/DWARF/stdio.h/_IO_FILE	148	32	_IO_buf_end	char *
+/DWARF/stdio.h/_IO_FILE	148	36	_IO_save_base	char *
+/DWARF/stdio.h/_IO_FILE	148	40	_IO_backup_base	char *
+/DWARF/stdio.h/_IO_FILE	148	44	_IO_save_end	char *
+/DWARF/stdio.h/_IO_FILE	148	48	_markers	_IO_marker *
+/DWARF/stdio.h/_IO_FILE	148	52	_chain	_IO_FILE *
+/DWARF/stdio.h/_IO_FILE	148	56	_fileno	int
+/DWARF/stdio.h/_IO_FILE	148	60	_flags2	int
+/DWARF/stdio.h/_IO_FILE	148	64	_old_offset	__off_t
+/DWARF/stdio.h/_IO_FILE	148	68	_cur_column	ushort
+/DWARF/stdio.h/_IO_FILE	148	70	_vtable_offset	char
+/DWARF/stdio.h/_IO_FILE	148	71	_shortbuf	char[1]
+/DWARF/stdio.h/_IO_FILE	148	72	_lock	_IO_lock_t *
+/DWARF/stdio.h/_IO_FILE	148	76	_offset	__off64_t
+/DWARF/stdio.h/_IO_FILE	148	84	__pad1	void *
+/DWARF/stdio.h/_IO_FILE	148	88	__pad2	void *
+/DWARF/stdio.h/_IO_FILE	148	92	__pad3	void *
+/DWARF/stdio.h/_IO_FILE	148	96	__pad4	void *
+/DWARF/stdio.h/_IO_FILE	148	100	__pad5	size_t
+/DWARF/stdio.h/_IO_FILE	148	104	_mode	int
+/DWARF/stdio.h/_IO_FILE	148	108	_unused2	char[40]
+/stdio.h/_IO_FILE	148	0	_flags	int
+/stdio.h/_IO_FILE	148	4	_IO_read_ptr	char *
+/stdio.h/_IO_FILE	148	8	_IO_read_end	char *
+/stdio.h/_IO_FILE	148	12	_IO_read_base	char *
+/stdio.h/_IO_FILE	148	16	_IO_write_base	char *
+/stdio.h/_IO_FILE	148	20	_IO_write_ptr	char *
+/stdio.h/_IO_FILE	148	24	_IO_write_end	char *
+/stdio.h/_IO_FILE	148	28	_IO_buf_base	char *
+/stdio.h/_IO_FILE	148	32	_IO_buf_end	char *
+/stdio.h/_IO_FILE	148	36	_IO_save_base	char *
+/stdio.h/_IO_FILE	148	40	_IO_backup_base	char *
+/stdio.h/_IO_FILE	148	44	_IO_save_end	char *
+/stdio.h/_IO_FILE	148	48	_markers	_IO_marker *
+/stdio.h/_IO_FILE	148	52	_chain	_IO_FILE *
+/stdio.h/_IO_FILE	148	56	_fileno	int
+/stdio.h/_IO_FILE	148	60	_flags2	int
+/stdio.h/_IO_FILE	148	64	_old_offset	__off_t
+/stdio.h/_IO_FILE	148	68	_cur_column	ushort
+/stdio.h/_IO_FILE	148	70	_vtable_offset	char
+/stdio.h/_IO_FILE	148	71	_shortbuf	char[1]
+/stdio.h/_IO_FILE	148	72	_lock	_IO_lock_t *
+/stdio.h/_IO_FILE	148	76	_offset	__off64_t
+/stdio.h/_IO_FILE	148	84	__pad1	void *
+/stdio.h/_IO_FILE	148	88	__pad2	void *
+/stdio.h/_IO_FILE	148	92	__pad3	void *
+/stdio.h/_IO_FILE	148	96	__pad4	void *
+/stdio.h/_IO_FILE	148	100	__pad5	size_t
+/stdio.h/_IO_FILE	148	104	_mode	int
+/stdio.h/_IO_FILE	148	108	_unused2	char[40]
+/DWARF/libio.h/_IO_marker	12	0	_next	_IO_marker *
+/DWARF/libio.h/_IO_marker	12	4	_sbuf	_IO_FILE *
+/DWARF/libio.h/_IO_marker	12	8	_pos	int
+/libio.h/_IO_marker	12	0	_next	_IO_marker *
+/libio.h/_IO_marker	12	4	_sbuf	_IO_FILE *
+/libio.h/_IO_marker	12	8	_pos	int
+/pthreadtypes.h/_union_13	4	0	__spins	int
+/pthreadtypes.h/_union_13	4	0	__list	__pthread_slist_t
+/DWARF/pthreadtypes.h/__pthread_mutex_s/anon_union_4_2_9a799d16_for___pthread_mutex_s_5	4	0	__spins	int
+/DWARF/pthreadtypes.h/__pthread_mutex_s/anon_union_4_2_9a799d16_for___pthread_mutex_s_5	4	0	__list	__pthread_slist_t
+/ELF/Elf32_Dyn_x86	8	0	d_tag	Elf32_DynTag_x86
+/ELF/Elf32_Dyn_x86	8	4	d_val	dword
+/ELF/Elf32_DynTag_x86	4	0	DT_NULL	enum
+/ELF/Elf32_DynTag_x86	4	1	DT_NEEDED	enum
+/ELF/Elf32_DynTag_x86	4	2	DT_PLTRELSZ	enum
+/ELF/Elf32_DynTag_x86	4	3	DT_PLTGOT	enum
+/ELF/Elf32_DynTag_x86	4	4	DT_HASH	enum
+/ELF/Elf32_DynTag_x86	4	5	DT_STRTAB	enum
+/ELF/Elf32_DynTag_x86	4	6	DT_SYMTAB	enum
+/ELF/Elf32_DynTag_x86	4	7	DT_RELA	enum
+/ELF/Elf32_DynTag_x86	4	8	DT_RELASZ	enum
+/ELF/Elf32_DynTag_x86	4	9	DT_RELAENT	enum
+/ELF/Elf32_DynTag_x86	4	10	DT_STRSZ	enum
+/ELF/Elf32_DynTag_x86	4	11	DT_SYMENT	enum
+/ELF/Elf32_DynTag_x86	4	12	DT_INIT	enum
+/ELF/Elf32_DynTag_x86	4	13	DT_FINI	enum
+/ELF/Elf32_DynTag_x86	4	14	DT_SONAME	enum
+/ELF/Elf32_DynTag_x86	4	15	DT_RPATH	enum
+/ELF/Elf32_DynTag_x86	4	16	DT_SYMBOLIC	enum
+/ELF/Elf32_DynTag_x86	4	17	DT_REL	enum
+/ELF/Elf32_DynTag_x86	4	18	DT_RELSZ	enum
+/ELF/Elf32_DynTag_x86	4	19	DT_RELENT	enum
+/ELF/Elf32_DynTag_x86	4	20	DT_PLTREL	enum
+/ELF/Elf32_DynTag_x86	4	21	DT_DEBUG	enum
+/ELF/Elf32_DynTag_x86	4	22	DT_TEXTREL	enum
+/ELF/Elf32_DynTag_x86	4	23	DT_JMPREL	enum
+/ELF/Elf32_DynTag_x86	4	24	DT_BIND_NOW	enum
+/ELF/Elf32_DynTag_x86	4	25	DT_INIT_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	26	DT_FINI_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	27	DT_INIT_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	28	DT_FINI_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	29	DT_RUNPATH	enum
+/ELF/Elf32_DynTag_x86	4	30	DT_FLAGS	enum
+/ELF/Elf32_DynTag_x86	4	32	DT_PREINIT_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	33	DT_PREINIT_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	35	DT_RELRSZ	enum
+/ELF/Elf32_DynTag_x86	4	36	DT_RELR	enum
+/ELF/Elf32_DynTag_x86	4	37	DT_RELRENT	enum
+/ELF/Elf32_DynTag_x86	4	1610612751	DT_ANDROID_REL	enum
+/ELF/Elf32_DynTag_x86	4	1610612752	DT_ANDROID_RELSZ	enum
+/ELF/Elf32_DynTag_x86	4	1610612753	DT_ANDROID_RELA	enum
+/ELF/Elf32_DynTag_x86	4	1610612754	DT_ANDROID_RELASZ	enum
+/ELF/Elf32_DynTag_x86	4	1879040000	DT_ANDROID_RELR	enum
+/ELF/Elf32_DynTag_x86	4	1879040001	DT_ANDROID_RELRSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879040003	DT_ANDROID_RELRENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047669	DT_GNU_PRELINKED	enum
+/ELF/Elf32_DynTag_x86	4	1879047670	DT_GNU_CONFLICTSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047671	DT_GNU_LIBLISTSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047672	DT_CHECKSUM	enum
+/ELF/Elf32_DynTag_x86	4	1879047673	DT_PLTPADSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047674	DT_MOVEENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047675	DT_MOVESZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047676	DT_FEATURE_1	enum
+/ELF/Elf32_DynTag_x86	4	1879047677	DT_POSFLAG_1	enum
+/ELF/Elf32_DynTag_x86	4	1879047678	DT_SYMINSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047679	DT_SYMINENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047924	DT_GNU_XHASH	enum
+/ELF/Elf32_DynTag_x86	4	1879047925	DT_GNU_HASH	enum
+/ELF/Elf32_DynTag_x86	4	1879047926	DT_TLSDESC_PLT	enum
+/ELF/Elf32_DynTag_x86	4	1879047927	DT_TLSDESC_GOT	enum
+/ELF/Elf32_DynTag_x86	4	1879047928	DT_GNU_CONFLICT	enum
+/ELF/Elf32_DynTag_x86	4	1879047929	DT_GNU_LIBLIST	enum
+/ELF/Elf32_DynTag_x86	4	1879047930	DT_CONFIG	enum
+/ELF/Elf32_DynTag_x86	4	1879047931	DT_DEPAUDIT	enum
+/ELF/Elf32_DynTag_x86	4	1879047932	DT_AUDIT	enum
+/ELF/Elf32_DynTag_x86	4	1879047933	DT_PLTPAD	enum
+/ELF/Elf32_DynTag_x86	4	1879047934	DT_MOVETAB	enum
+/ELF/Elf32_DynTag_x86	4	1879047935	DT_SYMINFO	enum
+/ELF/Elf32_DynTag_x86	4	1879048176	DT_VERSYM	enum
+/ELF/Elf32_DynTag_x86	4	1879048185	DT_RELACOUNT	enum
+/ELF/Elf32_DynTag_x86	4	1879048186	DT_RELCOUNT	enum
+/ELF/Elf32_DynTag_x86	4	1879048187	DT_FLAGS_1	enum
+/ELF/Elf32_DynTag_x86	4	1879048188	DT_VERDEF	enum
+/ELF/Elf32_DynTag_x86	4	1879048189	DT_VERDEFNUM	enum
+/ELF/Elf32_DynTag_x86	4	1879048190	DT_VERNEED	enum
+/ELF/Elf32_DynTag_x86	4	1879048191	DT_VERNEEDNUM	enum
+/ELF/Elf32_DynTag_x86	4	2147483645	DT_AUXILIARY	enum
+/ELF/Elf32_DynTag_x86	4	2147483647	DT_FILTER	enum
+/ELF/Elf32_Ehdr	52	0	e_ident_magic_num	byte
+/ELF/Elf32_Ehdr	52	1	e_ident_magic_str	string
+/ELF/Elf32_Ehdr	52	4	e_ident_class	byte
+/ELF/Elf32_Ehdr	52	5	e_ident_data	byte
+/ELF/Elf32_Ehdr	52	6	e_ident_version	byte
+/ELF/Elf32_Ehdr	52	7	e_ident_osabi	byte
+/ELF/Elf32_Ehdr	52	8	e_ident_abiversion	byte
+/ELF/Elf32_Ehdr	52	9	e_ident_pad	byte[7]
+/ELF/Elf32_Ehdr	52	16	e_type	word
+/ELF/Elf32_Ehdr	52	18	e_machine	word
+/ELF/Elf32_Ehdr	52	20	e_version	dword
+/ELF/Elf32_Ehdr	52	24	e_entry	dword
+/ELF/Elf32_Ehdr	52	28	e_phoff	dword
+/ELF/Elf32_Ehdr	52	32	e_shoff	dword
+/ELF/Elf32_Ehdr	52	36	e_flags	dword
+/ELF/Elf32_Ehdr	52	40	e_ehsize	word
+/ELF/Elf32_Ehdr	52	42	e_phentsize	word
+/ELF/Elf32_Ehdr	52	44	e_phnum	word
+/ELF/Elf32_Ehdr	52	46	e_shentsize	word
+/ELF/Elf32_Ehdr	52	48	e_shnum	word
+/ELF/Elf32_Ehdr	52	50	e_shstrndx	word
+/ELF/Elf32_Phdr	32	0	p_type	Elf_ProgramHeaderType_x86
+/ELF/Elf32_Phdr	32	4	p_offset	dword
+/ELF/Elf32_Phdr	32	8	p_vaddr	dword
+/ELF/Elf32_Phdr	32	12	p_paddr	dword
+/ELF/Elf32_Phdr	32	16	p_filesz	dword
+/ELF/Elf32_Phdr	32	20	p_memsz	dword
+/ELF/Elf32_Phdr	32	24	p_flags	dword
+/ELF/Elf32_Phdr	32	28	p_align	dword
+/ELF/Elf32_Rel	8	0	r_offset	dword
+/ELF/Elf32_Rel	8	4	r_info	dword
+/ELF/Elf32_Shdr	40	0	sh_name	dword
+/ELF/Elf32_Shdr	40	4	sh_type	Elf_SectionHeaderType_x86
+/ELF/Elf32_Shdr	40	8	sh_flags	dword
+/ELF/Elf32_Shdr	40	12	sh_addr	dword
+/ELF/Elf32_Shdr	40	16	sh_offset	dword
+/ELF/Elf32_Shdr	40	20	sh_size	dword
+/ELF/Elf32_Shdr	40	24	sh_link	dword
+/ELF/Elf32_Shdr	40	28	sh_info	dword
+/ELF/Elf32_Shdr	40	32	sh_addralign	dword
+/ELF/Elf32_Shdr	40	36	sh_entsize	dword
+/ELF/Elf32_Sym	16	0	st_name	dword
+/ELF/Elf32_Sym	16	4	st_value	dword
+/ELF/Elf32_Sym	16	8	st_size	dword
+/ELF/Elf32_Sym	16	12	st_info	byte
+/ELF/Elf32_Sym	16	13	st_other	byte
+/ELF/Elf32_Sym	16	14	st_shndx	word
+/ELF/Elf_ProgramHeaderType_x86	4	0	PT_NULL	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1	PT_LOAD	enum
+/ELF/Elf_ProgramHeaderType_x86	4	2	PT_DYNAMIC	enum
+/ELF/Elf_ProgramHeaderType_x86	4	3	PT_INTERP	enum
+/ELF/Elf_ProgramHeaderType_x86	4	4	PT_NOTE	enum
+/ELF/Elf_ProgramHeaderType_x86	4	5	PT_SHLIB	enum
+/ELF/Elf_ProgramHeaderType_x86	4	6	PT_PHDR	enum
+/ELF/Elf_ProgramHeaderType_x86	4	7	PT_TLS	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382480	PT_GNU_EH_FRAME	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382481	PT_GNU_STACK	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382482	PT_GNU_RELRO	enum
+/ELF/Elf_SectionHeaderType_x86	4	0	SHT_NULL	enum
+/ELF/Elf_SectionHeaderType_x86	4	1	SHT_PROGBITS	enum
+/ELF/Elf_SectionHeaderType_x86	4	2	SHT_SYMTAB	enum
+/ELF/Elf_SectionHeaderType_x86	4	3	SHT_STRTAB	enum
+/ELF/Elf_SectionHeaderType_x86	4	4	SHT_RELA	enum
+/ELF/Elf_SectionHeaderType_x86	4	5	SHT_HASH	enum
+/ELF/Elf_SectionHeaderType_x86	4	6	SHT_DYNAMIC	enum
+/ELF/Elf_SectionHeaderType_x86	4	7	SHT_NOTE	enum
+/ELF/Elf_SectionHeaderType_x86	4	8	SHT_NOBITS	enum
+/ELF/Elf_SectionHeaderType_x86	4	9	SHT_REL	enum
+/ELF/Elf_SectionHeaderType_x86	4	10	SHT_SHLIB	enum
+/ELF/Elf_SectionHeaderType_x86	4	11	SHT_DYNSYM	enum
+/ELF/Elf_SectionHeaderType_x86	4	14	SHT_INIT_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	15	SHT_FINI_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	16	SHT_PREINIT_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	17	SHT_GROUP	enum
+/ELF/Elf_SectionHeaderType_x86	4	18	SHT_SYMTAB_SHNDX	enum
+/ELF/Elf_SectionHeaderType_x86	4	1610612737	SHT_ANDROID_REL	enum
+/ELF/Elf_SectionHeaderType_x86	4	1610612738	SHT_ANDROID_RELA	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048181	SHT_GNU_ATTRIBUTES	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048182	SHT_GNU_HASH	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048183	SHT_GNU_LIBLIST	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048184	SHT_CHECKSUM	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048186	SHT_SUNW_move	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048187	SHT_SUNW_COMDAT	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048188	SHT_SUNW_syminfo	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048189	SHT_GNU_verdef	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048190	SHT_GNU_verneed	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048191	SHT_GNU_versym	enum
+/DWARF/mysql_com.h/enum_field_types	4	0	MYSQL_TYPE_DECIMAL	enum
+/DWARF/mysql_com.h/enum_field_types	4	1	MYSQL_TYPE_TINY	enum
+/DWARF/mysql_com.h/enum_field_types	4	2	MYSQL_TYPE_SHORT	enum
+/DWARF/mysql_com.h/enum_field_types	4	3	MYSQL_TYPE_LONG	enum
+/DWARF/mysql_com.h/enum_field_types	4	4	MYSQL_TYPE_FLOAT	enum
+/DWARF/mysql_com.h/enum_field_types	4	5	MYSQL_TYPE_DOUBLE	enum
+/DWARF/mysql_com.h/enum_field_types	4	6	MYSQL_TYPE_NULL	enum
+/DWARF/mysql_com.h/enum_field_types	4	7	MYSQL_TYPE_TIMESTAMP	enum
+/DWARF/mysql_com.h/enum_field_types	4	8	MYSQL_TYPE_LONGLONG	enum
+/DWARF/mysql_com.h/enum_field_types	4	9	MYSQL_TYPE_INT24	enum
+/DWARF/mysql_com.h/enum_field_types	4	10	MYSQL_TYPE_DATE	enum
+/DWARF/mysql_com.h/enum_field_types	4	11	MYSQL_TYPE_TIME	enum
+/DWARF/mysql_com.h/enum_field_types	4	12	MYSQL_TYPE_DATETIME	enum
+/DWARF/mysql_com.h/enum_field_types	4	13	MYSQL_TYPE_YEAR	enum
+/DWARF/mysql_com.h/enum_field_types	4	14	MYSQL_TYPE_NEWDATE	enum
+/DWARF/mysql_com.h/enum_field_types	4	15	MYSQL_TYPE_VARCHAR	enum
+/DWARF/mysql_com.h/enum_field_types	4	16	MYSQL_TYPE_BIT	enum
+/DWARF/mysql_com.h/enum_field_types	4	246	MYSQL_TYPE_NEWDECIMAL	enum
+/DWARF/mysql_com.h/enum_field_types	4	247	MYSQL_TYPE_ENUM	enum
+/DWARF/mysql_com.h/enum_field_types	4	248	MYSQL_TYPE_SET	enum
+/DWARF/mysql_com.h/enum_field_types	4	249	MYSQL_TYPE_TINY_BLOB	enum
+/DWARF/mysql_com.h/enum_field_types	4	250	MYSQL_TYPE_MEDIUM_BLOB	enum
+/DWARF/mysql_com.h/enum_field_types	4	251	MYSQL_TYPE_LONG_BLOB	enum
+/DWARF/mysql_com.h/enum_field_types	4	252	MYSQL_TYPE_BLOB	enum
+/DWARF/mysql_com.h/enum_field_types	4	253	MYSQL_TYPE_VAR_STRING	enum
+/DWARF/mysql_com.h/enum_field_types	4	254	MYSQL_TYPE_STRING	enum
+/DWARF/mysql_com.h/enum_field_types	4	255	MYSQL_TYPE_GEOMETRY	enum
+/DWARF/mysql.h/enum_mysql_stmt_state	4	1	MYSQL_STMT_INIT_DONE	enum
+/DWARF/mysql.h/enum_mysql_stmt_state	4	2	MYSQL_STMT_PREPARE_DONE	enum
+/DWARF/mysql.h/enum_mysql_stmt_state	4	3	MYSQL_STMT_EXECUTE_DONE	enum
+/DWARF/mysql.h/enum_mysql_stmt_state	4	4	MYSQL_STMT_FETCH_DONE	enum
+/DWARF/mysql_com.h/enum_server_command	4	0	COM_SLEEP	enum
+/DWARF/mysql_com.h/enum_server_command	4	1	COM_QUIT	enum
+/DWARF/mysql_com.h/enum_server_command	4	2	COM_INIT_DB	enum
+/DWARF/mysql_com.h/enum_server_command	4	3	COM_QUERY	enum
+/DWARF/mysql_com.h/enum_server_command	4	4	COM_FIELD_LIST	enum
+/DWARF/mysql_com.h/enum_server_command	4	5	COM_CREATE_DB	enum
+/DWARF/mysql_com.h/enum_server_command	4	6	COM_DROP_DB	enum
+/DWARF/mysql_com.h/enum_server_command	4	7	COM_REFRESH	enum
+/DWARF/mysql_com.h/enum_server_command	4	8	COM_SHUTDOWN	enum
+/DWARF/mysql_com.h/enum_server_command	4	9	COM_STATISTICS	enum
+/DWARF/mysql_com.h/enum_server_command	4	10	COM_PROCESS_INFO	enum
+/DWARF/mysql_com.h/enum_server_command	4	11	COM_CONNECT	enum
+/DWARF/mysql_com.h/enum_server_command	4	12	COM_PROCESS_KILL	enum
+/DWARF/mysql_com.h/enum_server_command	4	13	COM_DEBUG	enum
+/DWARF/mysql_com.h/enum_server_command	4	14	COM_PING	enum
+/DWARF/mysql_com.h/enum_server_command	4	15	COM_TIME	enum
+/DWARF/mysql_com.h/enum_server_command	4	16	COM_DELAYED_INSERT	enum
+/DWARF/mysql_com.h/enum_server_command	4	17	COM_CHANGE_USER	enum
+/DWARF/mysql_com.h/enum_server_command	4	18	COM_BINLOG_DUMP	enum
+/DWARF/mysql_com.h/enum_server_command	4	19	COM_TABLE_DUMP	enum
+/DWARF/mysql_com.h/enum_server_command	4	20	COM_CONNECT_OUT	enum
+/DWARF/mysql_com.h/enum_server_command	4	21	COM_REGISTER_SLAVE	enum
+/DWARF/mysql_com.h/enum_server_command	4	22	COM_STMT_PREPARE	enum
+/DWARF/mysql_com.h/enum_server_command	4	23	COM_STMT_EXECUTE	enum
+/DWARF/mysql_com.h/enum_server_command	4	24	COM_STMT_SEND_LONG_DATA	enum
+/DWARF/mysql_com.h/enum_server_command	4	25	COM_STMT_CLOSE	enum
+/DWARF/mysql_com.h/enum_server_command	4	26	COM_STMT_RESET	enum
+/DWARF/mysql_com.h/enum_server_command	4	27	COM_SET_OPTION	enum
+/DWARF/mysql_com.h/enum_server_command	4	28	COM_STMT_FETCH	enum
+/DWARF/mysql_com.h/enum_server_command	4	29	COM_END	enum
+/DWARF/test2.c/membuf	16388	0	m_current	int
+/DWARF/test2.c/membuf	16388	4	m_user	char[256][32]
+/DWARF/test2.c/membuf	16388	8196	m_passwd	char[256][32]
+/DWARF/mysql.h/mysql_option	4	0	MYSQL_OPT_CONNECT_TIMEOUT	enum
+/DWARF/mysql.h/mysql_option	4	1	MYSQL_OPT_COMPRESS	enum
+/DWARF/mysql.h/mysql_option	4	2	MYSQL_OPT_NAMED_PIPE	enum
+/DWARF/mysql.h/mysql_option	4	3	MYSQL_INIT_COMMAND	enum
+/DWARF/mysql.h/mysql_option	4	4	MYSQL_READ_DEFAULT_FILE	enum
+/DWARF/mysql.h/mysql_option	4	5	MYSQL_READ_DEFAULT_GROUP	enum
+/DWARF/mysql.h/mysql_option	4	6	MYSQL_SET_CHARSET_DIR	enum
+/DWARF/mysql.h/mysql_option	4	7	MYSQL_SET_CHARSET_NAME	enum
+/DWARF/mysql.h/mysql_option	4	8	MYSQL_OPT_LOCAL_INFILE	enum
+/DWARF/mysql.h/mysql_option	4	9	MYSQL_OPT_PROTOCOL	enum
+/DWARF/mysql.h/mysql_option	4	10	MYSQL_SHARED_MEMORY_BASE_NAME	enum
+/DWARF/mysql.h/mysql_option	4	11	MYSQL_OPT_READ_TIMEOUT	enum
+/DWARF/mysql.h/mysql_option	4	12	MYSQL_OPT_WRITE_TIMEOUT	enum
+/DWARF/mysql.h/mysql_option	4	13	MYSQL_OPT_USE_RESULT	enum
+/DWARF/mysql.h/mysql_option	4	14	MYSQL_OPT_USE_REMOTE_CONNECTION	enum
+/DWARF/mysql.h/mysql_option	4	15	MYSQL_OPT_USE_EMBEDDED_CONNECTION	enum
+/DWARF/mysql.h/mysql_option	4	16	MYSQL_OPT_GUESS_CONNECTION	enum
+/DWARF/mysql.h/mysql_option	4	17	MYSQL_SET_CLIENT_IP	enum
+/DWARF/mysql.h/mysql_option	4	18	MYSQL_SECURE_AUTH	enum
+/DWARF/mysql.h/mysql_option	4	19	MYSQL_REPORT_DATA_TRUNCATION	enum
+/DWARF/mysql.h/mysql_option	4	20	MYSQL_OPT_RECONNECT	enum
+/DWARF/mysql.h/mysql_option	4	21	MYSQL_OPT_SSL_VERIFY_SERVER_CERT	enum
+/DWARF/mysql.h/mysql_status	4	0	MYSQL_STATUS_READY	enum
+/DWARF/mysql.h/mysql_status	4	1	MYSQL_STATUS_GET_RESULT	enum
+/DWARF/mysql.h/mysql_status	4	2	MYSQL_STATUS_USE_RESULT	enum
+/DWARF/test2.c/parameters	28	0	host	char *
+/DWARF/test2.c/parameters	28	4	user	char *
+/DWARF/test2.c/parameters	28	8	passwd	char *
+/DWARF/test2.c/parameters	28	12	dbname	char *
+/DWARF/test2.c/parameters	28	16	tbname	char *
+/DWARF/test2.c/parameters	28	20	uc	char *
+/DWARF/test2.c/parameters	28	24	pc	char *
+/pthreadtypes.h/pthread_attr_t	36	0	__size	char[36]
+/pthreadtypes.h/pthread_attr_t	36	0	__align	long
+/DWARF/pthreadtypes.h/pthread_mutex_t	24	0	__data	__pthread_mutex_s
+/DWARF/pthreadtypes.h/pthread_mutex_t	24	0	__size	char[24]
+/DWARF/pthreadtypes.h/pthread_mutex_t	24	0	__align	long
+/pthreadtypes.h/pthread_mutex_t	24	0	__data	__pthread_mutex_s
+/pthreadtypes.h/pthread_mutex_t	24	0	__size	char[24]
+/pthreadtypes.h/pthread_mutex_t	24	0	__align	long
+/DWARF/relay_auth.h/relay_auth_module_base_on_mysql	44	0	next	relay_auth_module_base_on_mysql *
+/DWARF/relay_auth.h/relay_auth_module_base_on_mysql	44	4	name	char[32]
+/DWARF/relay_auth.h/relay_auth_module_base_on_mysql	44	36	priv_data	void *
+/DWARF/relay_auth.h/relay_auth_module_base_on_mysql	44	40	getpasswd	_func_int_void_ptr_char_ptr_char_ptr_int *
+/DWARF/my_list.h/st_list	12	0	prev	st_list *
+/DWARF/my_list.h/st_list	12	4	next	st_list *
+/DWARF/my_list.h/st_list	12	8	data	void *
+/DWARF/my_alloc.h/st_mem_root	32	0	free	USED_MEM *
+/DWARF/my_alloc.h/st_mem_root	32	4	used	USED_MEM *
+/DWARF/my_alloc.h/st_mem_root	32	8	pre_alloc	USED_MEM *
+/DWARF/my_alloc.h/st_mem_root	32	12	min_malloc	uint
+/DWARF/my_alloc.h/st_mem_root	32	16	block_size	uint
+/DWARF/my_alloc.h/st_mem_root	32	20	block_num	uint
+/DWARF/my_alloc.h/st_mem_root	32	24	first_block_usage	uint
+/DWARF/my_alloc.h/st_mem_root	32	28	error_handler	_func_void *
+/DWARF/mysql.h/st_mysql	952	0	net	NET
+/DWARF/mysql.h/st_mysql	952	620	connector_fd	gptr
+/DWARF/mysql.h/st_mysql	952	624	host	char *
+/DWARF/mysql.h/st_mysql	952	628	user	char *
+/DWARF/mysql.h/st_mysql	952	632	passwd	char *
+/DWARF/mysql.h/st_mysql	952	636	unix_socket	char *
+/DWARF/mysql.h/st_mysql	952	640	server_version	char *
+/DWARF/mysql.h/st_mysql	952	644	host_info	char *
+/DWARF/mysql.h/st_mysql	952	648	info	char *
+/DWARF/mysql.h/st_mysql	952	652	db	char *
+/DWARF/mysql.h/st_mysql	952	656	charset	charset_info_st *
+/DWARF/mysql.h/st_mysql	952	660	fields	MYSQL_FIELD *
+/DWARF/mysql.h/st_mysql	952	664	field_alloc	MEM_ROOT
+/DWARF/mysql.h/st_mysql	952	696	affected_rows	my_ulonglong
+/DWARF/mysql.h/st_mysql	952	704	insert_id	my_ulonglong
+/DWARF/mysql.h/st_mysql	952	712	extra_info	my_ulonglong
+/DWARF/mysql.h/st_mysql	952	720	thread_id	ulong
+/DWARF/mysql.h/st_mysql	952	724	packet_length	ulong
+/DWARF/mysql.h/st_mysql	952	728	port	uint
+/DWARF/mysql.h/st_mysql	952	732	client_flag	ulong
+/DWARF/mysql.h/st_mysql	952	736	server_capabilities	ulong
+/DWARF/mysql.h/st_mysql	952	740	protocol_version	uint
+/DWARF/mysql.h/st_mysql	952	744	field_count	uint
+/DWARF/mysql.h/st_mysql	952	748	server_status	uint
+/DWARF/mysql.h/st_mysql	952	752	server_language	uint
+/DWARF/mysql.h/st_mysql	952	756	warning_count	uint
+/DWARF/mysql.h/st_mysql	952	760	options	st_mysql_options
+/DWARF/mysql.h/st_mysql	952	892	status	mysql_status
+/DWARF/mysql.h/st_mysql	952	896	free_me	my_bool
+/DWARF/mysql.h/st_mysql	952	897	reconnect	my_bool
+/DWARF/mysql.h/st_mysql	952	898	scramble	char[21]
+/DWARF/mysql.h/st_mysql	952	919	rpl_pivot	my_bool
+/DWARF/mysql.h/st_mysql	952	920	master	st_mysql *
+/DWARF/mysql.h/st_mysql	952	924	next_slave	st_mysql *
+/DWARF/mysql.h/st_mysql	952	928	last_used_slave	st_mysql *
+/DWARF/mysql.h/st_mysql	952	932	last_used_con	st_mysql *
+/DWARF/mysql.h/st_mysql	952	936	stmts	LIST *
+/DWARF/mysql.h/st_mysql	952	940	methods	st_mysql_methods *
+/DWARF/mysql.h/st_mysql	952	944	thd	void *
+/DWARF/mysql.h/st_mysql	952	948	unbuffered_fetch_owner	my_bool *
+/DWARF/mysql.h/st_mysql_bind	60	0	length	ulong *
+/DWARF/mysql.h/st_mysql_bind	60	4	is_null	my_bool *
+/DWARF/mysql.h/st_mysql_bind	60	8	buffer	void *
+/DWARF/mysql.h/st_mysql_bind	60	12	error	my_bool *
+/DWARF/mysql.h/st_mysql_bind	60	16	buffer_type	enum_field_types
+/DWARF/mysql.h/st_mysql_bind	60	20	buffer_length	ulong
+/DWARF/mysql.h/st_mysql_bind	60	24	row_ptr	uchar *
+/DWARF/mysql.h/st_mysql_bind	60	28	offset	ulong
+/DWARF/mysql.h/st_mysql_bind	60	32	length_value	ulong
+/DWARF/mysql.h/st_mysql_bind	60	36	param_number	uint
+/DWARF/mysql.h/st_mysql_bind	60	40	pack_length	uint
+/DWARF/mysql.h/st_mysql_bind	60	44	error_value	my_bool
+/DWARF/mysql.h/st_mysql_bind	60	45	is_unsigned	my_bool
+/DWARF/mysql.h/st_mysql_bind	60	46	long_data_used	my_bool
+/DWARF/mysql.h/st_mysql_bind	60	47	is_null_value	my_bool
+/DWARF/mysql.h/st_mysql_bind	60	48	store_param_func	_func_void_NET_ptr_st_mysql_bind_ptr *
+/DWARF/mysql.h/st_mysql_bind	60	52	fetch_result	_func_void_st_mysql_bind_ptr_MYSQL_FIELD_ptr_uchar_ptr_ptr *
+/DWARF/mysql.h/st_mysql_bind	60	56	skip_result	_func_void_st_mysql_bind_ptr_MYSQL_FIELD_ptr_uchar_ptr_ptr *
+/DWARF/mysql.h/st_mysql_data	52	0	rows	my_ulonglong
+/DWARF/mysql.h/st_mysql_data	52	8	fields	uint
+/DWARF/mysql.h/st_mysql_data	52	12	data	MYSQL_ROWS *
+/DWARF/mysql.h/st_mysql_data	52	16	alloc	MEM_ROOT
+/DWARF/mysql.h/st_mysql_data	52	48	embedded_info	embedded_query_result *
+/DWARF/mysql.h/st_mysql_field	80	0	name	char *
+/DWARF/mysql.h/st_mysql_field	80	4	org_name	char *
+/DWARF/mysql.h/st_mysql_field	80	8	table	char *
+/DWARF/mysql.h/st_mysql_field	80	12	org_table	char *
+/DWARF/mysql.h/st_mysql_field	80	16	db	char *
+/DWARF/mysql.h/st_mysql_field	80	20	catalog	char *
+/DWARF/mysql.h/st_mysql_field	80	24	def	char *
+/DWARF/mysql.h/st_mysql_field	80	28	length	ulong
+/DWARF/mysql.h/st_mysql_field	80	32	max_length	ulong
+/DWARF/mysql.h/st_mysql_field	80	36	name_length	uint
+/DWARF/mysql.h/st_mysql_field	80	40	org_name_length	uint
+/DWARF/mysql.h/st_mysql_field	80	44	table_length	uint
+/DWARF/mysql.h/st_mysql_field	80	48	org_table_length	uint
+/DWARF/mysql.h/st_mysql_field	80	52	db_length	uint
+/DWARF/mysql.h/st_mysql_field	80	56	catalog_length	uint
+/DWARF/mysql.h/st_mysql_field	80	60	def_length	uint
+/DWARF/mysql.h/st_mysql_field	80	64	flags	uint
+/DWARF/mysql.h/st_mysql_field	80	68	decimals	uint
+/DWARF/mysql.h/st_mysql_field	80	72	charsetnr	uint
+/DWARF/mysql.h/st_mysql_field	80	76	type	enum_field_types
+/DWARF/mysql.h/st_mysql_methods	64	0	read_query_result	_func_my_bool_MYSQL_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	4	advanced_command	_func_my_bool_MYSQL_ptr_enum_server_command_char_ptr_ulong_char_ptr_ulong_my_bool_MYSQL_STMT_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	8	read_rows	_func_MYSQL_DATA_ptr_MYSQL_ptr_MYSQL_FIELD_ptr_uint *
+/DWARF/mysql.h/st_mysql_methods	64	12	use_result	_func_MYSQL_RES_ptr_MYSQL_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	16	fetch_lengths	_func_void_ulong_ptr_MYSQL_ROW_uint *
+/DWARF/mysql.h/st_mysql_methods	64	20	flush_use_result	_func_void_MYSQL_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	24	list_fields	_func_MYSQL_FIELD_ptr_MYSQL_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	28	read_prepare_result	_func_my_bool_MYSQL_ptr_MYSQL_STMT_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	32	stmt_execute	_func_int_MYSQL_STMT_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	36	read_binary_rows	_func_int_MYSQL_STMT_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	40	unbuffered_fetch	_func_int_MYSQL_ptr_char_ptr_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	44	free_embedded_thd	_func_void_MYSQL_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	48	read_statistics	_func_char_ptr_MYSQL_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	52	next_result	_func_my_bool_MYSQL_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	56	read_change_user_result	_func_int_MYSQL_ptr_char_ptr_char_ptr *
+/DWARF/mysql.h/st_mysql_methods	64	60	read_rows_from_cursor	_func_int_MYSQL_STMT_ptr *
+/DWARF/mysql.h/st_mysql_options	132	0	connect_timeout	uint
+/DWARF/mysql.h/st_mysql_options	132	4	read_timeout	uint
+/DWARF/mysql.h/st_mysql_options	132	8	write_timeout	uint
+/DWARF/mysql.h/st_mysql_options	132	12	port	uint
+/DWARF/mysql.h/st_mysql_options	132	16	protocol	uint
+/DWARF/mysql.h/st_mysql_options	132	20	client_flag	ulong
+/DWARF/mysql.h/st_mysql_options	132	24	host	char *
+/DWARF/mysql.h/st_mysql_options	132	28	user	char *
+/DWARF/mysql.h/st_mysql_options	132	32	password	char *
+/DWARF/mysql.h/st_mysql_options	132	36	unix_socket	char *
+/DWARF/mysql.h/st_mysql_options	132	40	db	char *
+/DWARF/mysql.h/st_mysql_options	132	44	init_commands	st_dynamic_array *
+/DWARF/mysql.h/st_mysql_options	132	48	my_cnf_file	char *
+/DWARF/mysql.h/st_mysql_options	132	52	my_cnf_group	char *
+/DWARF/mysql.h/st_mysql_options	132	56	charset_dir	char *
+/DWARF/mysql.h/st_mysql_options	132	60	charset_name	char *
+/DWARF/mysql.h/st_mysql_options	132	64	ssl_key	char *
+/DWARF/mysql.h/st_mysql_options	132	68	ssl_cert	char *
+/DWARF/mysql.h/st_mysql_options	132	72	ssl_ca	char *
+/DWARF/mysql.h/st_mysql_options	132	76	ssl_capath	char *
+/DWARF/mysql.h/st_mysql_options	132	80	ssl_cipher	char *
+/DWARF/mysql.h/st_mysql_options	132	84	shared_memory_base_name	char *
+/DWARF/mysql.h/st_mysql_options	132	88	max_allowed_packet	ulong
+/DWARF/mysql.h/st_mysql_options	132	92	use_ssl	my_bool
+/DWARF/mysql.h/st_mysql_options	132	93	compress	my_bool
+/DWARF/mysql.h/st_mysql_options	132	94	named_pipe	my_bool
+/DWARF/mysql.h/st_mysql_options	132	95	rpl_probe	my_bool
+/DWARF/mysql.h/st_mysql_options	132	96	rpl_parse	my_bool
+/DWARF/mysql.h/st_mysql_options	132	97	no_master_reads	my_bool
+/DWARF/mysql.h/st_mysql_options	132	98	separate_thread	my_bool
+/DWARF/mysql.h/st_mysql_options	132	100	methods_to_use	mysql_option
+/DWARF/mysql.h/st_mysql_options	132	104	client_ip	char *
+/DWARF/mysql.h/st_mysql_options	132	108	secure_auth	my_bool
+/DWARF/mysql.h/st_mysql_options	132	109	report_data_truncation	my_bool
+/DWARF/mysql.h/st_mysql_options	132	112	local_infile_init	_func_int_void_ptr_ptr_char_ptr_void_ptr *
+/DWARF/mysql.h/st_mysql_options	132	116	local_infile_read	_func_int_void_ptr_char_ptr_uint *
+/DWARF/mysql.h/st_mysql_options	132	120	local_infile_end	_func_void_void_ptr *
+/DWARF/mysql.h/st_mysql_options	132	124	local_infile_error	_func_int_void_ptr_char_ptr_uint *
+/DWARF/mysql.h/st_mysql_options	132	128	local_infile_userdata	void *
+/DWARF/mysql.h/st_mysql_res	84	0	row_count	my_ulonglong
+/DWARF/mysql.h/st_mysql_res	84	8	fields	MYSQL_FIELD *
+/DWARF/mysql.h/st_mysql_res	84	12	data	MYSQL_DATA *
+/DWARF/mysql.h/st_mysql_res	84	16	data_cursor	MYSQL_ROWS *
+/DWARF/mysql.h/st_mysql_res	84	20	lengths	ulong *
+/DWARF/mysql.h/st_mysql_res	84	24	handle	MYSQL *
+/DWARF/mysql.h/st_mysql_res	84	28	field_alloc	MEM_ROOT
+/DWARF/mysql.h/st_mysql_res	84	60	field_count	uint
+/DWARF/mysql.h/st_mysql_res	84	64	current_field	uint
+/DWARF/mysql.h/st_mysql_res	84	68	row	MYSQL_ROW
+/DWARF/mysql.h/st_mysql_res	84	72	current_row	MYSQL_ROW
+/DWARF/mysql.h/st_mysql_res	84	76	eof	my_bool
+/DWARF/mysql.h/st_mysql_res	84	77	unbuffered_fetch_cancelled	my_bool
+/DWARF/mysql.h/st_mysql_res	84	80	methods	st_mysql_methods *
+/DWARF/mysql.h/st_mysql_rows	12	0	next	st_mysql_rows *
+/DWARF/mysql.h/st_mysql_rows	12	4	data	MYSQL_ROW
+/DWARF/mysql.h/st_mysql_rows	12	8	length	ulong
+/DWARF/mysql.h/st_mysql_stmt	692	0	mem_root	MEM_ROOT
+/DWARF/mysql.h/st_mysql_stmt	692	32	list	LIST
+/DWARF/mysql.h/st_mysql_stmt	692	44	mysql	MYSQL *
+/DWARF/mysql.h/st_mysql_stmt	692	48	params	MYSQL_BIND *
+/DWARF/mysql.h/st_mysql_stmt	692	52	bind	MYSQL_BIND *
+/DWARF/mysql.h/st_mysql_stmt	692	56	fields	MYSQL_FIELD *
+/DWARF/mysql.h/st_mysql_stmt	692	60	result	MYSQL_DATA
+/DWARF/mysql.h/st_mysql_stmt	692	112	data_cursor	MYSQL_ROWS *
+/DWARF/mysql.h/st_mysql_stmt	692	116	affected_rows	my_ulonglong
+/DWARF/mysql.h/st_mysql_stmt	692	124	insert_id	my_ulonglong
+/DWARF/mysql.h/st_mysql_stmt	692	132	read_row_func	_func_int_st_mysql_stmt_ptr_uchar_ptr_ptr *
+/DWARF/mysql.h/st_mysql_stmt	692	136	stmt_id	ulong
+/DWARF/mysql.h/st_mysql_stmt	692	140	flags	ulong
+/DWARF/mysql.h/st_mysql_stmt	692	144	prefetch_rows	ulong
+/DWARF/mysql.h/st_mysql_stmt	692	148	server_status	uint
+/DWARF/mysql.h/st_mysql_stmt	692	152	last_errno	uint
+/DWARF/mysql.h/st_mysql_stmt	692	156	param_count	uint
+/DWARF/mysql.h/st_mysql_stmt	692	160	field_count	uint
+/DWARF/mysql.h/st_mysql_stmt	692	164	state	enum_mysql_stmt_state
+/DWARF/mysql.h/st_mysql_stmt	692	168	last_error	char[512]
+/DWARF/mysql.h/st_mysql_stmt	692	680	sqlstate	char[6]
+/DWARF/mysql.h/st_mysql_stmt	692	686	send_types_to_server	my_bool
+/DWARF/mysql.h/st_mysql_stmt	692	687	bind_param_done	my_bool
+/DWARF/mysql.h/st_mysql_stmt	692	688	bind_result_done	uchar
+/DWARF/mysql.h/st_mysql_stmt	692	689	unbuffered_fetch_cancelled	my_bool
+/DWARF/mysql.h/st_mysql_stmt	692	690	update_max_length	my_bool
+/DWARF/mysql_com.h/st_net	620	0	vio	Vio *
+/DWARF/mysql_com.h/st_net	620	4	buff	uchar *
+/DWARF/mysql_com.h/st_net	620	8	buff_end	uchar *
+/DWARF/mysql_com.h/st_net	620	12	write_pos	uchar *
+/DWARF/mysql_com.h/st_net	620	16	read_pos	uchar *
+/DWARF/mysql_com.h/st_net	620	20	fd	my_socket
+/DWARF/mysql_com.h/st_net	620	24	max_packet	ulong
+/DWARF/mysql_com.h/st_net	620	28	max_packet_size	ulong
+/DWARF/mysql_com.h/st_net	620	32	pkt_nr	uint
+/DWARF/mysql_com.h/st_net	620	36	compress_pkt_nr	uint
+/DWARF/mysql_com.h/st_net	620	40	write_timeout	uint
+/DWARF/mysql_com.h/st_net	620	44	read_timeout	uint
+/DWARF/mysql_com.h/st_net	620	48	retry_count	uint
+/DWARF/mysql_com.h/st_net	620	52	fcntl	int
+/DWARF/mysql_com.h/st_net	620	56	compress	my_bool
+/DWARF/mysql_com.h/st_net	620	60	remain_in_buf	ulong
+/DWARF/mysql_com.h/st_net	620	64	length	ulong
+/DWARF/mysql_com.h/st_net	620	68	buf_length	ulong
+/DWARF/mysql_com.h/st_net	620	72	where_b	ulong
+/DWARF/mysql_com.h/st_net	620	76	return_status	uint *
+/DWARF/mysql_com.h/st_net	620	80	reading_or_writing	uchar
+/DWARF/mysql_com.h/st_net	620	81	save_char	char
+/DWARF/mysql_com.h/st_net	620	82	no_send_ok	my_bool
+/DWARF/mysql_com.h/st_net	620	83	no_send_eof	my_bool
+/DWARF/mysql_com.h/st_net	620	84	no_send_error	my_bool
+/DWARF/mysql_com.h/st_net	620	85	last_error	char[512]
+/DWARF/mysql_com.h/st_net	620	597	sqlstate	char[6]
+/DWARF/mysql_com.h/st_net	620	604	last_errno	uint
+/DWARF/mysql_com.h/st_net	620	608	error	uchar
+/DWARF/mysql_com.h/st_net	620	612	query_cache_query	gptr
+/DWARF/mysql_com.h/st_net	620	616	report_error	my_bool
+/DWARF/mysql_com.h/st_net	620	617	return_errno	my_bool
+/DWARF/my_alloc.h/st_used_mem	12	0	next	st_used_mem *
+/DWARF/my_alloc.h/st_used_mem	12	4	left	uint
+/DWARF/my_alloc.h/st_used_mem	12	8	size	uint

@@ -1,0 +1,196 @@
+{
+  "commit": "96609c6fd8d438d97195371cd0ca1844b5e28d64",
+  "execution_scope": "pure inspected functions only; no device/card/network/server execution",
+  "files": [
+    {
+      "path": "src/goip_simbank/goip_sim_server.py",
+      "sha256": "c8f288b22236247b314303969e89da7d6691e42f126438f8c2d98326462b3193"
+    },
+    {
+      "path": "src/goip_simbank/goip_sim_server_full.py",
+      "sha256": "0f1ccfe3627c0a6bffe9ed57c48f66534f1cea2a790fc7d0718804f55ca724e5"
+    }
+  ],
+  "results": [
+    {
+      "case": "digest",
+      "id": 1,
+      "seq": 0,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 1,
+      "seq": 1,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 1,
+      "seq": 2147483647,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 1,
+      "seq": 2147483648,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 1,
+      "seq": 4294967295,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 100101,
+      "seq": 0,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 100101,
+      "seq": 1,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 100101,
+      "seq": 2147483647,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 100101,
+      "seq": 2147483648,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 100101,
+      "seq": 4294967295,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 2147483647,
+      "seq": 0,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 2147483647,
+      "seq": 1,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 2147483647,
+      "seq": 2147483647,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 2147483647,
+      "seq": 2147483648,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 2147483647,
+      "seq": 4294967295,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 2147483649,
+      "seq": 0,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 2147483649,
+      "seq": 1,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 2147483649,
+      "seq": 2147483647,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 2147483649,
+      "seq": 2147483648,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 2147483649,
+      "seq": 4294967295,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 4294967295,
+      "seq": 0,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 4294967295,
+      "seq": 1,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 4294967295,
+      "seq": 2147483647,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 4294967295,
+      "seq": 2147483648,
+      "match": true
+    },
+    {
+      "case": "digest",
+      "id": 4294967295,
+      "seq": 4294967295,
+      "match": true
+    },
+    {
+      "case": "login_header_digest_bytes",
+      "match": true,
+      "length": 32
+    },
+    {
+      "case": "split_after_four_APDU_bytes",
+      "provided": 36,
+      "whole_packet_bytes": 39,
+      "external_emits_length": 36,
+      "expected": "wait: APDU continuation not known at4 bytes"
+    },
+    {
+      "case": "magic_inside_APDU_data",
+      "whole_packet_bytes": 41,
+      "external_emits_length": 37,
+      "expected": 41
+    },
+    {
+      "case": "partial_magic_first_two_bytes",
+      "loop_find": -1,
+      "external_action": "clear_buffer",
+      "expected": "retain prefix until more bytes"
+    },
+    {
+      "case": "C9_base",
+      "constant_hex": "0x4e608",
+      "decimal": 321032,
+      "universal_from_our_firmware": false
+    }
+  ]
+}

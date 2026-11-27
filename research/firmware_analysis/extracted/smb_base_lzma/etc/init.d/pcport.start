@@ -1,0 +1,21 @@
+#!/bin/sh
+if [ "${ETH1_MODE}" = FIXED ]
+then
+	[ -n "${ETH1_HWADDR}" ] && hwparam="hw ether $ETH1_HWADDR"
+
+	ifconfig eth1 down
+	ifconfig eth1 $hwparam 0.0.0.0 || fatal "bring up eth1"
+	unset hwparam
+
+	if [ -z "${ETH1_NETMASK}" ]; then
+		ETH1_NETMASK=`ipcalc_s -m ${ETH1_IPADDR}`
+	fi
+	if [ -z "${ETH1_BROADCAST}" ]; then
+		ETH1_BROADCAST=`ipcalc_s -b ${ETH1_IPADDR} ${ETH1_NETMASK}`
+	fi
+
+	ifconfig eth1 ${ETH1_IPADDR} netmask ${ETH1_NETMASK} broadcast ${ETH1_BROADCAST}
+#else
+#	ifconfig eth1 0.0.0.0 up
+fi
+echo 1 >> /proc/sys/net/ipv4/route/flush

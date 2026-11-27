@@ -1,0 +1,18 @@
+/* 0000e5a8 FUN_0000e5a8 */
+
+void FUN_0000e5a8(int param_1)
+
+{
+  int iVar1;
+  
+  iVar1 = DAT_0000e608;
+  FUN_0000fbe8(*(undefined4 *)(param_1 + DAT_0000e608));
+  *(undefined4 *)(param_1 + iVar1) = 0;
+  shutdown(*(int *)(param_1 + 8),2);
+  close(*(int *)(param_1 + 8));
+  memset((void *)(param_1 + 0x1434),0,DAT_0000e60c);
+  memset((void *)(param_1 + 0x2d44),0,DAT_0000e610);
+  return;
+}
+
+

@@ -1,0 +1,6 @@
+#inet:unknown:/bin/inetd
+#boa:unknown:/bin/boa
+::sysinit:/etc/init.d/rcS
+::askfirst:/sbin/login
+#/dev/tts/0::respawn:/bin/sh
+#::once:/usr/sbin/udhcpd

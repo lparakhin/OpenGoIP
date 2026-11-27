@@ -1,0 +1,420 @@
+[
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "sha256": "026b4b35e0070f8acebf1c014462cc112ec144235bc419f1f464f408df496d5e",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [
+        "AT+COPS",
+        "AT+COPS=1,2,\"%s\"",
+        "AT+COPS=0",
+        "AT+COPS=?",
+        "AT+COPS=3,0",
+        "AT+COPS?"
+      ],
+      "AT+SIMDATA": [
+        "AT+SIMDATA",
+        "AT+SIMDATA=\"%s\""
+      ],
+      "SIMPIPE": [
+        "AT+GTSET=\"SIMPIPE\",2",
+        "SIMPIPE",
+        "AT+GTSET=\"SIMPIPE\",0",
+        "AT+GTSET=\"SIMPIPE\",1"
+      ]
+    }
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "sha256": "a6aa5e341869ca9bfca7bd27f6cc93ed4a664f77c6591624815da666e664820e",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [
+        "AT+SIMDATA=\"9f0f\"",
+        "AT+SIMDATA=\"9404\"",
+        "AT+SIMDATA=\"611b\"",
+        "AT+SIMDATA=\"6a82\"",
+        "AT+SIMDATA=\"c0000000b06f3c040011f044010201b09000\"",
+        "AT+SIMDATA=\"b200ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000\"",
+        "AT+SIMDATA=\"9000\"",
+        "AT+SIMDATA=\"c0000001186f3b040012f0440102011c9000\"",
+        "AT+SIMDATA=\"b2ffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000\"",
+        "AT+SIMDATA=\"c062198205422100b00183026f3c8a01058b036f0605800200b088009000\"",
+        "AT+SIMDATA=\"c0621982054221001c0a83026f3b8a01058b036f06068002011888009000\"",
+        "AT+SIMDATA=\""
+      ],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "smb_sim",
+    "source": "extracted/smb_app_lzma/bin/smb_sim",
+    "sha256": "c2f7df31bf0640ed157c8cfa548dc3ceb0e03d7a9569d80e8afa983810196932",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "smb_scheduler",
+    "source": "extracted/smb_app_lzma/bin/smb_scheduler",
+    "sha256": "a6faed92f38e3aff491c5772d7b3547beea0eba6078c9f7d954fd3752792b5ce",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "gst_mg",
+    "source": "extracted/gst_app/bin/mg",
+    "sha256": "c4ee5a317a50a0c270c44721a5a38177fa2eb00e11cd94d7231e4720dfcfae34",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "gst_radmcli",
+    "source": "extracted/gst_base/bin/radmcli",
+    "sha256": "27cd30e5c598570380d986228f6301722dfb4b313b71539c40032e377f41fad2",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "smb_radmcli",
+    "source": "extracted/smb_base_lzma/bin/radmcli",
+    "sha256": "6f820dfb4fa4599f83a26c02aa9a1546706a70ede8b4a963bfa25cfdbb69e384",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "gst_httpd",
+    "source": "extracted/gst_base/sbin/httpd",
+    "sha256": "6e3ffa42a6457d7661686805200868eacec5fb38477a2b34d69254d4800a0963",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "smb_httpd",
+    "source": "extracted/smb_base_lzma/sbin/httpd",
+    "sha256": "8693326b7d9a339d3f9e4aa0448ab0c80c29a70ffc21c27241b4bc1ef4aa1fdc",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "gst_smpp_client",
+    "source": "extracted/gst_app/bin/smpp_client",
+    "sha256": "4d01de85c12b7e236e9b4664d5c97111da5f863b499deec925bcf06b88b8bfa8",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "gst_smpp_smsc",
+    "source": "extracted/gst_app/bin/smpp_smsc",
+    "sha256": "570230c52c1cbd3e7fd68060eab6eb0d789a253e433b5de019ba02057bdbd8f0",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "sha256": "2c2da8e593e6af5551bc4de163e7af7b0ee33aa96c31d36e40be7ed3d7b50968",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [
+        "AT+COPS",
+        "AT+COPS=1,2,\"%s\"",
+        "AT+COPS=?",
+        "AT+COPS=0",
+        "AT+COPS?",
+        "AT+COPS=3,0"
+      ],
+      "AT+SIMDATA": [
+        "AT+SIMDATA"
+      ],
+      "SIMPIPE": [
+        "AT+GTSET=\"SIMPIPE\",2",
+        "AT+GTSET=\"SIMPIPE\",1",
+        "SIMPIPE",
+        "AT+GTSET=\"SIMPIPE\",0"
+      ]
+    }
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "sha256": "e6cdf326fb2bbbc401108f7d3f9911da321a28791c915f4632498574c8497ba4",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [
+        "AT+SIMDATA=\"9f0f\"",
+        "AT+SIMDATA=\"9404\"",
+        "AT+SIMDATA=\"611b\"",
+        "AT+SIMDATA=\"6a82\"",
+        "AT+SIMDATA=\"c0000000b06f3c040011f044010201b09000\"",
+        "AT+SIMDATA=\"c0000001186f3b040012f0440102011c9000\"",
+        "AT+SIMDATA=\"c062198205422100b00183026f3c8a01058b036f0605800200b088009000\"",
+        "AT+SIMDATA=\"b200ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000\"",
+        "AT+SIMDATA=\"c0621982054221001c0a83026f3b8a01058b036f06068002011888009000\"",
+        "AT+SIMDATA=\"b2ffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000\"",
+        "AT+SIMDATA=\"9000\"",
+        "AT+SIMDATA=\""
+      ],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "g1_radmcli",
+    "source": "extracted/goip1_root/usr/bin/radmcli",
+    "sha256": "6f820dfb4fa4599f83a26c02aa9a1546706a70ede8b4a963bfa25cfdbb69e384",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "g1_httpd",
+    "source": "extracted/goip1_root/usr/sbin/httpd",
+    "sha256": "ba86eac05999de245756f2e5a8034118d097a1735b20ab9a35f6ec4f76583298",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "g1_smpp_smsc",
+    "source": "extracted/goip1_root/usr/bin/smpp_smsc",
+    "sha256": "cc823fc2ab9df74ea22dc8aaccb01f6fc7ee186d583df15a1ff413ce6b9f66dc",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "g1_mg",
+    "source": "extracted/goip1_root/usr/bin/mg",
+    "sha256": "cc70207cc557f455c9218b5e48d05c5f3a9cb40d5c1c8c65a0eb4b7c02351b05",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "sha256": "25ca15e4bfe35e74dd563ec6a69a5f08751da5ab49b9ff3592d22d7a3f038fac",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [
+        "AT+COPS",
+        "AT+COPS=1,2,\"%s\"",
+        "AT+COPS",
+        "AT+COPS=0",
+        "AT+COPS=?",
+        "AT+COPS=1,2,\"%s\"",
+        "AT+COPS",
+        "AT+COPS=0",
+        "AT+COPS=3,0",
+        "AT+COPS?",
+        "AT+COPS=?",
+        "AT+COPS?",
+        "AT+COPS=1,2,\"%s\"",
+        "AT+COPS"
+      ],
+      "AT+SIMDATA": [
+        "AT+SIMDATA",
+        "AT+SIMDATA"
+      ],
+      "SIMPIPE": [
+        "AT+GTSET=\"SIMPIPE\",2",
+        "AT+GTSET=\"SIMPIPE\",2",
+        "AT+GTSET=\"SIMPIPE\",1",
+        "SIMPIPE",
+        "AT+GTSET=\"SIMPIPE\",2",
+        "AT+GTSET=\"SIMPIPE\",1",
+        "AT+GTSET=\"SIMPIPE\",0",
+        "AT+GTSET=\"SIMPIPE\",2",
+        "AT+GTSET=\"SIMPIPE\",1",
+        "SIMPIPE",
+        "SIMPIPE",
+        "simpipe"
+      ]
+    }
+  },
+  {
+    "program": "gs_smb_module",
+    "source": "extracted/gs_app/bin/smb_module",
+    "sha256": "70b32fc670ce98435f08f9d032e411041e48502537c87e5ab6a0543fde50e62b",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [
+        "AT+SIMDATA=\""
+      ],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "gs_radmcli",
+    "source": "extracted/gs_app/bin/radmcli",
+    "sha256": "bed4318ffd021d9b8b1fce51ba72a8077d049a3850dfcb294e23c5b65d3db793",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "gs_httpd",
+    "source": "extracted/gs_app/sbin/httpd",
+    "sha256": "7db94e66f5ec8c1b09e05112b650dc74ff9622e2fce4431cb582daeb12bb2f25",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  },
+  {
+    "program": "gs_smpp_smsc",
+    "source": "extracted/gs_app/bin/smpp_smsc",
+    "sha256": "4b42b4f4681e4a9da845748a938ac1b2a9c3c7f32f38ae710c86d980c83a9f00",
+    "ascii_hits": {
+      "PLMN": [],
+      "LOCI": [],
+      "AT+CRSM": [],
+      "AT+CPOL": [],
+      "AT+CPLS": [],
+      "AT+COPS": [],
+      "AT+SIMDATA": [],
+      "SIMPIPE": []
+    }
+  }
+]

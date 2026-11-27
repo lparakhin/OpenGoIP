@@ -1,0 +1,197 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set T_CTIME_L:=$(t_ctime_l)>
+  <%set T_CTIME_N:=$(t_ctime_n)>
+  <%set T_CCOUNT_L:=$(t_ccount_l)>
+  <%set T_CCOUNT_N:=$(t_ccount_n)>
+  <%set T_NOANSWER_CON_L:=$(t_noanswer_con_l)>
+  <%set T_NOANSWER_CON_N:=$(t_noanswer_con_n)>
+  <%set T_SHORT_CON_C_L:=$(t_short_con_l)>
+  <%set T_SHORT_CON_N:=$(t_short_con_n)>
+  <%set T_SHORT_CON_T_L:=$(t_short_call_t)>
+  <%set T_NORING_CON_L:=$(t_noring_con_l)>
+  <%set T_NORING_CON_N:=$(t_noring_con_n)>
+  <%set T_NOCONNECT_CON_L:=$(t_noconnect_con_l)>
+  <%set T_NOCONNECT_CON_N:=$(t_noconnect_con_n)>
+  <%set BAL_LOW_L:=$(bal_low_l)>
+  <%set BAL_LOW_N:=$(bal_low_n)>
+  <%set BAL_FAIL_CON_L:=$(bal_fail_con_l)>
+  <%set BAL_FAIL_CON_N:=$(bal_fail_con_n)>
+  <%set T_ACD_LOW_L:=$(t_acd_low_l)>
+  <%set T_ACD_LOW_N:=$(t_acd_low_n)>
+  <%set T_ASR_LOW_L:=$(t_asr_low_l)>
+  <%set T_ASR_LOW_N:=$(t_asr_low_n)>
+  <%call system.exec: /httpd_bin/echoschin, SRULE>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >SIM卡限制策略</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="scheduler" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+	
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">条件</td>
+             <td width="160" class="title1">动作</td>
+            </tr>	
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIM卡呼叫时长累计达到<input type="text" name="t_ctime_l" id="t_ctime_l" value="$(T_CTIME_L)" class="edit1" size="1">分钟</td>
+             <td width="160" class="text">
+  <select name="t_ctime_n" id="t_ctime_n_select" class="select">
+     <option value="0" $(T_CTIME_N='0'?'selected':'')>无</option>
+     <option value="1" $(T_CTIME_N='1'?'selected':'')>换卡</option>
+     <option value="3" $(T_CTIME_N='3'?'selected':'')>禁用并轮转卡</option>
+     <option value="4" $(T_CTIME_N='4'?'selected':'')>换IMEI</option>
+     <option value="7" $(T_CTIME_N='7'?'selected':'')>禁用卡并换IMEI并轮转卡</option>
+     <option value="5" $(T_CTIME_N='5'?'selected':'')>查余额</option>
+     <option value="6" $(T_CTIME_N='6'?'selected':'')>警告</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIM卡呼出次数累计达到<input type="text" name="t_ccount_l" id="t_ccount_l" value="$(T_CCOUNT_L)" class="edit1" size="1">次</td>
+             <td width="160" class="text">
+  <select name="t_ccount_n" id="t_ccount_n_select" class="select">
+     <option value="0" $(T_CCOUNT_N='0'?'selected':'')>无</option>
+     <option value="1" $(T_CCOUNT_N='1'?'selected':'')>换卡</option>
+     <option value="3" $(T_CCOUNT_N='3'?'selected':'')>禁用并轮转卡</option>
+     <option value="4" $(T_CCOUNT_N='4'?'selected':'')>换IMEI</option>
+     <option value="7" $(T_CCOUNT_N='7'?'selected':'')>禁用卡并换IMEI并轮转卡</option>
+     <option value="5" $(T_CCOUNT_N='5'?'selected':'')>查余额</option>
+     <option value="6" $(T_CCOUNT_N='6'?'selected':'')>警告</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIM卡呼出连续失败次数累计达到<input type="text" name="t_noanswer_con_l" id="t_noanswer_con_l" value="$(T_NOANSWER_CON_L)" class="edit1" size="1">次</td>
+             <td width="160" class="text">
+  <select name="t_noanswer_con_n" id="t_noanswer_con_n_select" class="select">
+     <option value="0" $(T_NOANSWER_CON_N='0'?'selected':'')>无</option>
+     <option value="1" $(T_NOANSWER_CON_N='1'?'selected':'')>换卡</option>
+     <option value="2" $(T_NOANSWER_CON_N='2'?'selected':'')>禁用</option>
+     <option value="3" $(T_NOANSWER_CON_N='3'?'selected':'')>禁用并轮转卡</option>
+     <option value="4" $(T_NOANSWER_CON_N='4'?'selected':'')>换IMEI</option>
+     <option value="7" $(T_NOANSWER_CON_N='7'?'selected':'')>禁用卡并换IMEI并轮转卡</option>
+     <option value="5" $(T_NOANSWER_CON_N='5'?'selected':'')>查余额</option>
+     <option value="6" $(T_NOANSWER_CON_N='6'?'selected':'')>警告</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIM呼出连续短通话(时长低于<input type="text" name="t_short_call_t" id="t_short_call_t" value="$(T_SHORT_CON_T_L)" class="edit1" size="1">秒)次数累计达到<input type="text" name="t_short_con_l" id="t_short_con_l" value="$(T_SHORT_CON_C_L)" class="edit1" size="1">次</td>
+             <td width="160" class="text">
+  <select name="t_short_con_n" id="t_short_con_n_select" class="select">
+     <option value="0" $(T_SHORT_CON_N='0'?'selected':'')>无</option>
+     <option value="1" $(T_SHORT_CON_N='1'?'selected':'')>换卡</option>
+     <option value="3" $(T_SHORT_CON_N='3'?'selected':'')>禁用并轮转卡</option>
+     <option value="4" $(T_SHORT_CON_N='4'?'selected':'')>换IMEI</option>
+     <option value="7" $(T_SHORT_CON_N='7'?'selected':'')>禁用卡并换IMEI并轮转卡</option>
+     <option value="5" $(T_SHORT_CON_N='5'?'selected':'')>查余额</option>
+     <option value="6" $(T_SHORT_CON_N='6'?'selected':'')>警告</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIM呼出连续无响铃次数累计达到<input type="text" name="t_noring_con_l" id="t_noring_con_l" value="$(T_NORING_CON_L)" class="edit1" size="1">次</td>
+             <td width="160" class="text">
+  <select name="t_noring_con_n" id="t_noring_con_n_select" class="select">
+     <option value="0" $(T_NORING_CON_N='0'?'selected':'')>无</option>
+     <option value="1" $(T_NORING_CON_N='1'?'selected':'')>换卡</option>
+     <option value="2" $(T_NORING_CON_N='2'?'selected':'')>禁用</option>
+     <option value="3" $(T_NORING_CON_N='3'?'selected':'')>禁用并轮转卡</option>
+     <option value="4" $(T_NORING_CON_N='4'?'selected':'')>换IMEI</option>
+     <option value="7" $(T_NORING_CON_N='7'?'selected':'')>禁用卡并换IMEI并轮转卡</option>
+     <option value="5" $(T_NORING_CON_N='5'?'selected':'')>查余额</option>
+     <option value="6" $(T_NORING_CON_N='6'?'selected':'')>警告</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIM呼出连续无应答次数累计达到<input type="text" name="t_noconnect_con_l" id="t_noconnect_con_l" value="$(T_NOCONNECT_CON_L)" class="edit1" size="1">次</td>
+             <td width="160" class="text">
+  <select name="t_noconnect_con_n" id="t_noconnect_con_n_select" class="select">
+     <option value="0" $(T_NOCONNECT_CON_N='0'?'selected':'')>无</option>
+     <option value="1" $(T_NOCONNECT_CON_N='1'?'selected':'')>换卡</option>
+     <option value="3" $(T_NOCONNECT_CON_N='3'?'selected':'')>禁用并轮转卡</option>
+     <option value="4" $(T_NOCONNECT_CON_N='4'?'selected':'')>换IMEI</option>
+     <option value="7" $(T_NOCONNECT_CON_N='7'?'selected':'')>禁用卡并换IMEI并轮转卡</option>
+     <option value="5" $(T_NOCONNECT_CON_N='5'?'selected':'')>查余额</option>
+     <option value="6" $(T_NOCONNECT_CON_N='6'?'selected':'')>警告</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIM余额低于<input type="text" name="bal_low_l" id="bal_low_l" value="$(BAL_LOW_L)" class="edit1" size="1"></td>
+             <td width="160" class="text">
+  <select name="bal_low_n" id="bal_low_n_select" class="select">
+     <option value="0" $(BAL_LOW_N='0'?'selected':'')>无</option>
+     <option value="1" $(BAL_LOW_N='1'?'selected':'')>换卡</option>
+     <option value="2" $(BAL_LOW_N='2'?'selected':'')>禁用</option>
+     <option value="3" $(BAL_LOW_N='3'?'selected':'')>禁用并轮转卡</option>
+     <option value="4" $(BAL_LOW_N='4'?'selected':'')>换IMEI</option>
+     <option value="7" $(BAL_LOW_N='7'?'selected':'')>禁用卡并换IMEI并轮转卡</option>
+     <option value="6" $(BAL_LOW_N='6'?'selected':'')>警告</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIM查余额连续失败<input type="text" name="bal_fail_con_l" id="bal_fail_con_l" value="$(BAL_FAIL_CON_L)" class="edit1" size="1">次</td>
+             <td width="160" class="text">
+  <select name="bal_fail_con_n" id="bal_fail_con_n_select" class="select">
+     <option value="0" $(BAL_FAIL_CON_N='0'?'selected':'')>无</option>
+     <option value="1" $(BAL_FAIL_CON_N='1'?'selected':'')>换卡</option>
+     <option value="3" $(BAL_FAIL_CON_N='3'?'selected':'')>禁用并轮转卡</option>
+     <option value="4" $(BAL_FAIL_CON_N='4'?'selected':'')>换IMEI</option>
+     <option value="7" $(BAL_FAIL_CON_N='7'?'selected':'')>禁用卡并换IMEI并轮转卡</option>
+     <option value="6" $(BAL_FAIL_CON_N='6'?'selected':'')>警告</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">ACD低于<input type="text" name="t_acd_low_l" id="t_acd_low_l" value="$(T_ACD_LOW_L)" class="edit1" size="1">秒</td>
+             <td width="160" class="text">
+  <select name="t_acd_low_n" id="t_acd_low_n_select" class="select">
+     <option value="0" $(T_ACD_LOW_N='0'?'selected':'')>无</option>
+     <option value="1" $(T_ACD_LOW_N='1'?'selected':'')>换卡</option>
+     <option value="3" $(T_ACD_LOW_N='3'?'selected':'')>禁用并轮转卡</option>
+     <option value="4" $(T_ACD_LOW_N='4'?'selected':'')>换IMEI</option>
+     <option value="7" $(T_ACD_LOW_N='7'?'selected':'')>禁用卡并换IMEI并轮转卡</option>
+     <option value="6" $(T_ACD_LOW_N='6'?'selected':'')>警告</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">ASR低于<input type="text" name="t_asr_low_l" id="t_asr_low_l" value="$(T_ASR_LOW_L)" class="edit1" size="1">%</td>
+             <td width="160" class="text">
+  <select name="t_asr_low_n" id="t_asr_low_n_select" class="select">
+     <option value="0" $(T_ASR_LOW_N='0'?'selected':'')>无</option>
+     <option value="1" $(T_ASR_LOW_N='1'?'selected':'')>换卡</option>
+     <option value="3" $(T_ASR_LOW_N='3'?'selected':'')>禁用并轮转卡</option>
+     <option value="4" $(T_ASR_LOW_N='4'?'selected':'')>换IMEI</option>
+     <option value="7" $(T_ASR_LOW_N='7'?'selected':'')>禁用卡并换IMEI并轮转卡</option>
+     <option value="6" $(T_ASR_LOW_N='6'?'selected':'')>警告</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

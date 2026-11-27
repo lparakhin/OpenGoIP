@@ -1,0 +1,1800 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set SIP_L1_G:=$(line1_setting)>
+  <%if $(TELPORT -ge 2)>
+  <%set SIP_L2_G:=$(line2_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 3)>
+  <%set SIP_L3_G:=$(line3_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 4)>
+  <%set SIP_L4_G:=$(line4_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 5)>
+  <%set SIP_L5_G:=$(line5_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 6)>
+  <%set SIP_L6_G:=$(line6_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 7)>
+  <%set SIP_L7_G:=$(line7_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 8)>
+  <%set SIP_L8_G:=$(line8_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 9)>
+  <%set SIP_L9_G:=$(line9_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 10)>
+  <%set SIP_L10_G:=$(line10_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 11)>
+  <%set SIP_L11_G:=$(line11_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 12)>
+  <%set SIP_L12_G:=$(line12_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 13)>
+  <%set SIP_L13_G:=$(line13_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 14)>
+  <%set SIP_L14_G:=$(line14_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 15)>
+  <%set SIP_L15_G:=$(line15_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 16)>
+  <%set SIP_L16_G:=$(line16_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 17)>
+  <%set SIP_L17_G:=$(line17_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 18)>
+  <%set SIP_L18_G:=$(line18_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 19)>
+  <%set SIP_L19_G:=$(line19_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 20)>
+  <%set SIP_L20_G:=$(line20_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 21)>
+  <%set SIP_L21_G:=$(line21_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 22)>
+  <%set SIP_L22_G:=$(line22_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 23)>
+  <%set SIP_L23_G:=$(line23_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 24)>
+  <%set SIP_L24_G:=$(line24_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 25)>
+  <%set SIP_L25_G:=$(line25_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 26)>
+  <%set SIP_L26_G:=$(line26_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 27)>
+  <%set SIP_L27_G:=$(line27_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 28)>
+  <%set SIP_L28_G:=$(line28_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 29)>
+  <%set SIP_L29_G:=$(line29_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 30)>
+  <%set SIP_L30_G:=$(line30_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 31)>
+  <%set SIP_L31_G:=$(line31_setting)>
+  <%endif>
+  <%if $(TELPORT -ge 32)>
+  <%set SIP_L32_G:=$(line32_setting)>
+  <%endif>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="sip_group_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td colspan="2">
+
+             <div id="sip_group_conf" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line1_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 0)" checked>线路1</td>
+                  <%if $(TELPORT -ge 2)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line2_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 1)">线路2</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 3)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line3_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 2)">线路3</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 4)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line4_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 3)">线路4</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 5)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line5_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 4)">线路5</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 6)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line6_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 5)">线路6</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 7)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line7_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 6)">线路7</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 8)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line8_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 7)">线路8</td>
+                  <%endif>
+                </tr>
+                <tr>
+                  <%if $(TELPORT -ge 9)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line9_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 8)">线路9</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 10)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line10_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 9)">线路10</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 11)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line11_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 10)">线路11</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 12)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line12_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 11)">线路12</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 13)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line13_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 12)">线路13</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 14)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line14_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 13)">线路14</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 15)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line15_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 14)">线路15</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 16)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line16_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 15)">线路16</td>
+                  <%endif>
+                </tr>
+                <tr>
+                  <%if $(TELPORT -ge 17)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line17_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 16)">线路17</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 18)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line18_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 17)">线路18</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 19)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line19_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 18)">线路19</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 20)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line20_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 19)">线路20</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 21)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line21_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 20)">线路21</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 22)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line22_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 21)">线路22</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 23)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line23_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 22)">线路23</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 24)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line24_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 23)">线路24</td>
+                  <%endif>
+                </tr>
+                <tr>
+                  <%if $(TELPORT -ge 25)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line25_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 24)">线路25</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 26)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line26_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 25)">线路26</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 27)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line27_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 26)">线路27</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 28)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line28_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 27)">线路28</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 29)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line29_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 28)">线路29</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 30)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line30_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 29)">线路30</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 31)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line31_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 30)">线路31</td>
+                  <%endif>
+                  <%if $(TELPORT -ge 32)>
+                  <td class="text"><input type=radio name="sip_group_conf_tab" value="line32_group_conf" onclick="toggle2('sip_group_conf_tab', $(TELPORT), 31)">线路32</td>
+                  <%endif>
+                </tr>
+              </table>
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td>
+
+<%if $(TELPORT -ge 1)>
+                  <div id="sip_group_conf_tab_0_div" class="visable">
+
+                 <div id="line1_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line1_setting" id="line1_setting_select" class="select" onchange="toggle_selected('line1_setting', 'hide')">
+     <option value="0" $(SIP_L1_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L1_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L1_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L1_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L1_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L1_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L1_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L1_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L1_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L1_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L1_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L1_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L1_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L1_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L1_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L1_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 2)>
+                  <div id="sip_group_conf_tab_1_div" class="invisible">
+
+                 <div id="line2_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line2_setting" id="line2_setting_select" class="select" onchange="toggle_selected('line2_setting', 'hide')">
+     <option value="0" $(SIP_L2_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L2_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L2_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L2_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L2_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L2_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L2_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L2_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L2_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L2_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L2_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L2_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L2_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L2_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L2_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L2_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 3)>
+                  <div id="sip_group_conf_tab_2_div" class="invisible">
+
+                 <div id="line3_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line3_setting" id="line3_setting_select" class="select" onchange="toggle_selected('line3_setting', 'hide')">
+     <option value="0" $(SIP_L3_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L3_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L3_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L3_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L3_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L3_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L3_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L3_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L3_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L3_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L3_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L3_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L3_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L3_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L3_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L3_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 4)>
+                  <div id="sip_group_conf_tab_3_div" class="invisible">
+
+                 <div id="line4_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line4_setting" id="line4_setting_select" class="select" onchange="toggle_selected('line4_setting', 'hide')">
+     <option value="0" $(SIP_L4_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L4_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L4_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L4_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L4_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L4_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L4_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L4_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L4_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L4_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L4_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L4_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L4_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L4_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L4_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L4_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 5)>
+                  <div id="sip_group_conf_tab_4_div" class="invisible">
+
+                 <div id="line5_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line5_setting" id="line5_setting_select" class="select" onchange="toggle_selected('line5_setting', 'hide')">
+     <option value="0" $(SIP_L5_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L5_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L5_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L5_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L5_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L5_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L5_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L5_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L5_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L5_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L5_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L5_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L5_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L5_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L5_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L5_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 6)>
+                  <div id="sip_group_conf_tab_5_div" class="invisible">
+
+                 <div id="line6_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line6_setting" id="line6_setting_select" class="select" onchange="toggle_selected('line6_setting', 'hide')">
+     <option value="0" $(SIP_L6_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L6_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L6_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L6_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L6_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L6_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L6_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L6_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L6_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L6_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L6_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L6_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L6_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L6_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L6_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L6_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 7)>
+                  <div id="sip_group_conf_tab_6_div" class="invisible">
+
+                 <div id="line7_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line7_setting" id="line7_setting_select" class="select" onchange="toggle_selected('line7_setting', 'hide')">
+     <option value="0" $(SIP_L7_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L7_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L7_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L7_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L7_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L7_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L7_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L7_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L7_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L7_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L7_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L7_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L7_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L7_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L7_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L7_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 8)>
+                  <div id="sip_group_conf_tab_7_div" class="invisible">
+
+                 <div id="line8_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line8_setting" id="line8_setting_select" class="select" onchange="toggle_selected('line8_setting', 'hide')">
+     <option value="0" $(SIP_L8_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L8_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L8_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L8_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L8_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L8_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L8_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L8_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L8_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L8_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L8_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L8_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L8_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L8_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L8_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L8_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 9)>
+                  <div id="sip_group_conf_tab_8_div" class="invisible">
+
+                 <div id="line9_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line9_setting" id="line9_setting_select" class="select" onchange="toggle_selected('line9_setting', 'hide')">
+     <option value="0" $(SIP_L9_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L9_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L9_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L9_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L9_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L9_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L9_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L9_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L9_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L9_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L9_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L9_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L9_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L9_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L9_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L9_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 10)>
+                  <div id="sip_group_conf_tab_9_div" class="invisible">
+
+                 <div id="line10_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line10_setting" id="line10_setting_select" class="select" onchange="toggle_selected('line10_setting', 'hide')">
+     <option value="0" $(SIP_L10_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L10_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L10_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L10_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L10_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L10_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L10_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L10_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L10_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L10_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L10_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L10_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L10_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L10_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L10_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L10_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 11)>
+                  <div id="sip_group_conf_tab_10_div" class="invisible">
+
+                 <div id="line11_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line11_setting" id="line11_setting_select" class="select" onchange="toggle_selected('line11_setting', 'hide')">
+     <option value="0" $(SIP_L11_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L11_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L11_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L11_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L11_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L11_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L11_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L11_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L11_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L11_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L11_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L11_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L11_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L11_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L11_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L11_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 12)>
+                  <div id="sip_group_conf_tab_11_div" class="invisible">
+
+                 <div id="line12_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line12_setting" id="line12_setting_select" class="select" onchange="toggle_selected('line12_setting', 'hide')">
+     <option value="0" $(SIP_L12_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L12_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L12_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L12_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L12_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L12_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L12_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L12_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L12_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L12_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L12_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L12_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L12_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L12_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L12_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L12_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 13)>
+                  <div id="sip_group_conf_tab_12_div" class="invisible">
+
+                 <div id="line13_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line13_setting" id="line13_setting_select" class="select" onchange="toggle_selected('line13_setting', 'hide')">
+     <option value="0" $(SIP_L13_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L13_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L13_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L13_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L13_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L13_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L13_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L13_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L13_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L13_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L13_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L13_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L13_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L13_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L13_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L13_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 14)>
+                  <div id="sip_group_conf_tab_13_div" class="invisible">
+
+                 <div id="line14_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line14_setting" id="line14_setting_select" class="select" onchange="toggle_selected('line14_setting', 'hide')">
+     <option value="0" $(SIP_L14_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L14_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L14_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L14_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L14_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L14_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L14_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L14_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L14_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L14_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L14_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L14_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L14_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L14_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L14_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L14_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 15)>
+                  <div id="sip_group_conf_tab_14_div" class="invisible">
+
+                 <div id="line15_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line15_setting" id="line15_setting_select" class="select" onchange="toggle_selected('line15_setting', 'hide')">
+     <option value="0" $(SIP_L15_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L15_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L15_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L15_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L15_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L15_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L15_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L15_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L15_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L15_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L15_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L15_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L15_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L15_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L15_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L15_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 16)>
+                  <div id="sip_group_conf_tab_15_div" class="invisible">
+
+                 <div id="line16_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line16_setting" id="line16_setting_select" class="select" onchange="toggle_selected('line16_setting', 'hide')">
+     <option value="0" $(SIP_L16_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L16_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L16_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L16_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L16_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L16_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L16_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L16_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L16_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L16_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L16_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L16_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L16_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L16_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L16_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L16_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 17)>
+                  <div id="sip_group_conf_tab_16_div" class="invisible">
+
+                 <div id="line17_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line17_setting" id="line17_setting_select" class="select" onchange="toggle_selected('line17_setting', 'hide')">
+     <option value="0" $(SIP_L17_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L17_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L17_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L17_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L17_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L17_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L17_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L17_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L17_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L17_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L17_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L17_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L17_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L17_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L17_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L17_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 18)>
+                  <div id="sip_group_conf_tab_17_div" class="invisible">
+
+                 <div id="line18_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line18_setting" id="line18_setting_select" class="select" onchange="toggle_selected('line18_setting', 'hide')">
+     <option value="0" $(SIP_L18_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L18_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L18_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L18_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L18_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L18_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L18_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L18_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L18_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L18_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L18_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L18_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L18_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L18_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L18_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L18_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 19)>
+                  <div id="sip_group_conf_tab_18_div" class="invisible">
+
+                 <div id="line19_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line19_setting" id="line19_setting_select" class="select" onchange="toggle_selected('line19_setting', 'hide')">
+     <option value="0" $(SIP_L19_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L19_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L19_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L19_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L19_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L19_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L19_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L19_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L19_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L19_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L19_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L19_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L19_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L19_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L19_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L19_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 20)>
+                  <div id="sip_group_conf_tab_19_div" class="invisible">
+
+                 <div id="line20_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line20_setting" id="line20_setting_select" class="select" onchange="toggle_selected('line20_setting', 'hide')">
+     <option value="0" $(SIP_L20_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L20_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L20_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L20_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L20_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L20_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L20_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L20_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L20_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L20_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L20_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L20_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L20_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L20_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L20_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L20_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 21)>
+                  <div id="sip_group_conf_tab_20_div" class="invisible">
+
+                 <div id="line21_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line21_setting" id="line21_setting_select" class="select" onchange="toggle_selected('line21_setting', 'hide')">
+     <option value="0" $(SIP_L21_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L21_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L21_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L21_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L21_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L21_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L21_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L21_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L21_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L21_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L21_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L21_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L21_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L21_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L21_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L21_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 22)>
+                  <div id="sip_group_conf_tab_21_div" class="invisible">
+
+                 <div id="line22_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line22_setting" id="line22_setting_select" class="select" onchange="toggle_selected('line22_setting', 'hide')">
+     <option value="0" $(SIP_L22_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L22_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L22_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L22_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L22_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L22_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L22_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L22_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L22_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L22_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L22_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L22_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L22_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L22_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L22_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L22_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 23)>
+                  <div id="sip_group_conf_tab_22_div" class="invisible">
+
+                 <div id="line23_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line23_setting" id="line23_setting_select" class="select" onchange="toggle_selected('line23_setting', 'hide')">
+     <option value="0" $(SIP_L23_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L23_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L23_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L23_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L23_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L23_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L23_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L23_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L23_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L23_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L23_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L23_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L23_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L23_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L23_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L23_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 24)>
+                  <div id="sip_group_conf_tab_23_div" class="invisible">
+
+                 <div id="line24_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line24_setting" id="line24_setting_select" class="select" onchange="toggle_selected('line24_setting', 'hide')">
+     <option value="0" $(SIP_L24_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L24_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L24_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L24_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L24_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L24_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L24_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L24_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L24_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L24_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L24_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L24_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L24_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L24_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L24_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L24_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 25)>
+                  <div id="sip_group_conf_tab_24_div" class="invisible">
+
+                 <div id="line25_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line25_setting" id="line25_setting_select" class="select" onchange="toggle_selected('line25_setting', 'hide')">
+     <option value="0" $(SIP_L25_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L25_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L25_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L25_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L25_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L25_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L25_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L25_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L25_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L25_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L25_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L25_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L25_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L25_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L25_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L25_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 26)>
+                  <div id="sip_group_conf_tab_25_div" class="invisible">
+
+                 <div id="line26_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line26_setting" id="line26_setting_select" class="select" onchange="toggle_selected('line26_setting', 'hide')">
+     <option value="0" $(SIP_L26_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L26_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L26_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L26_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L26_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L26_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L26_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L26_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L26_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L26_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L26_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L26_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L26_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L26_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L26_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L26_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 27)>
+                  <div id="sip_group_conf_tab_26_div" class="invisible">
+
+                 <div id="line27_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line27_setting" id="line27_setting_select" class="select" onchange="toggle_selected('line27_setting', 'hide')">
+     <option value="0" $(SIP_L27_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L27_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L27_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L27_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L27_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L27_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L27_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L27_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L27_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L27_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L27_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L27_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L27_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L27_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L27_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L27_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 28)>
+                  <div id="sip_group_conf_tab_27_div" class="invisible">
+
+                 <div id="line28_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line28_setting" id="line28_setting_select" class="select" onchange="toggle_selected('line28_setting', 'hide')">
+     <option value="0" $(SIP_L28_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L28_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L28_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L28_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L28_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L28_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L28_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L28_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L28_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L28_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L28_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L28_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L28_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L28_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L28_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L28_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 29)>
+                  <div id="sip_group_conf_tab_28_div" class="invisible">
+
+                 <div id="line29_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line29_setting" id="line29_setting_select" class="select" onchange="toggle_selected('line29_setting', 'hide')">
+     <option value="0" $(SIP_L29_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L29_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L29_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L29_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L29_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L29_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L29_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L29_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L29_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L29_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L29_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L29_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L29_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L29_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L29_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L29_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 30)>
+                  <div id="sip_group_conf_tab_29_div" class="invisible">
+
+                 <div id="line30_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line30_setting" id="line30_setting_select" class="select" onchange="toggle_selected('line30_setting', 'hide')">
+     <option value="0" $(SIP_L30_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L30_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L30_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L30_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L30_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L30_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L30_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L30_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L30_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L30_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L30_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L30_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L30_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L30_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L30_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L30_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 31)>
+                  <div id="sip_group_conf_tab_30_div" class="invisible">
+
+                 <div id="line31_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line31_setting" id="line31_setting_select" class="select" onchange="toggle_selected('line31_setting', 'hide')">
+     <option value="0" $(SIP_L31_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L31_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L31_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L31_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L31_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L31_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L31_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L31_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L31_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L31_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L31_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L31_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L31_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L31_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L31_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L31_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 32)>
+                  <div id="sip_group_conf_tab_31_div" class="invisible">
+
+                 <div id="line32_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">归属</td>
+                     <td width="160" class="text">
+  <select name="line32_setting" id="line32_setting_select" class="select" onchange="toggle_selected('line32_setting', 'hide')">
+     <option value="0" $(SIP_L32_G='0'?'selected':'')>群1</option>
+     <option value="1" $(SIP_L32_G='1'?'selected':'')>群2</option>
+     <option value="2" $(SIP_L32_G='2'?'selected':'')>群3</option>
+     <option value="3" $(SIP_L32_G='3'?'selected':'')>群4</option>
+<%if $(TELPORT -ge 8)>
+     <option value="4" $(SIP_L32_G='4'?'selected':'')>群5</option>
+     <option value="5" $(SIP_L32_G='5'?'selected':'')>群6</option>
+     <option value="6" $(SIP_L32_G='6'?'selected':'')>群7</option>
+     <option value="7" $(SIP_L32_G='7'?'selected':'')>群8</option>
+<%endif>
+<%if $(TELPORT -ge 16)>
+     <option value="8" $(SIP_L32_G='8'?'selected':'')>群9</option>
+     <option value="9" $(SIP_L32_G='9'?'selected':'')>群10</option>
+     <option value="10" $(SIP_L32_G='10'?'selected':'')>群11</option>
+     <option value="11" $(SIP_L32_G='11'?'selected':'')>群12</option>
+     <option value="12" $(SIP_L32_G='12'?'selected':'')>群13</option>
+     <option value="13" $(SIP_L32_G='13'?'selected':'')>群14</option>
+     <option value="14" $(SIP_L32_G='14'?'selected':'')>群15</option>
+     <option value="15" $(SIP_L32_G='15'?'selected':'')>群16</option>
+<%endif>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+<%endif>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+

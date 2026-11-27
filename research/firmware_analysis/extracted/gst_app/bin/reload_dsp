@@ -1,0 +1,75 @@
+#!/bin/sh
+killall sipcli
+svcctl stop mg
+sleep 2
+killall -9 mg
+killall -9 mg
+sleep 1
+if [ "${DSPRL}" = "0" ] 
+then
+	rmmod vpdsp1
+	sleep 1
+	rmmod vpdsp1
+	rmmod vpdsp1
+	/etc/init.d/audio.start
+	echo DSPSTART0 >> /etc/ipin
+elif [ "${DSPRL}" = "1" ] 
+then
+	rmmod vpdsp2
+	sleep 1
+	rmmod vpdsp2
+	rmmod vpdsp2
+	/etc/init.d/audio2.start
+	echo DSPSTART1 >> /etc/ipin
+elif [ "${DSPRL}" = "2" ] 
+then
+ 	rmmod vpdsp3
+	sleep 1
+ 	rmmod vpdsp3
+ 	rmmod vpdsp3
+	/etc/init.d/audio3.start
+	echo DSPSTART2 >> /etc/ipin
+
+elif [ "${DSPRL}" = "3" ] 
+then
+	rmmod vpdsp4
+	sleep 1
+	rmmod vpdsp4
+	rmmod vpdsp4
+	/etc/init.d/audio4.start
+	echo DSPSTART3 >> /etc/ipin
+elif [ "${DSPRL}" = "4" ] 
+then
+	rmmod vpdsp5
+	sleep 1
+	rmmod vpdsp5
+	rmmod vpdsp5
+	/etc/init.d/audio5.start
+	echo DSPSTART5 >> /etc/ipin
+elif [ "${DSPRL}" = "5" ] 
+then
+	rmmod vpdsp6
+	sleep 1
+	rmmod vpdsp6
+	rmmod vpdsp6
+	/etc/init.d/audio6.start
+	echo DSPSTART6 >> /etc/ipin
+elif [ "${DSPRL}" = "6" ] 
+then
+	rmmod vpdsp7
+	sleep 1
+	rmmod vpdsp7
+	rmmod vpdsp7
+	/etc/init.d/audio7.start
+	echo DSPSTART7 >> /etc/ipin
+elif [ "${DSPRL}" = "7" ] 
+then
+	rmmod vpdsp8
+	sleep 1
+	rmmod vpdsp8
+	rmmod vpdsp8
+	/etc/init.d/audio8.start
+	echo DSPSTART8 >> /etc/ipin
+fi
+
+svcctl start mg

@@ -1,0 +1,3 @@
+#!/bin/sh
+echo System is going to reboot...
+exec /usr/etc/rc.d/init.d/reboot

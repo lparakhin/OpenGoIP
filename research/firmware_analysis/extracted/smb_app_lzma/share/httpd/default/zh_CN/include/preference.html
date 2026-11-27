@@ -1,0 +1,321 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set LANG:=$(lang)>
+  <%set TZ:=$(time_zone)>
+  <%set NTP_SERVER:=$(ntp_server)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set AUTOCFG:=$(auto_config='on'?'1':'0')>
+  <%endif>
+  <%if $(AUTOCFG=1)>
+  <%set AUTOCFG_SERVER:=$(auto_config_server)>
+  <%set AUTOCFG_REFRESH:=$(auto_config_refresh)>
+  <%endif>
+  <%set AUTO_REBOOT:=$(auto_reboot='on'?'1':'0')>
+  <%if $(AUTO_REBOOT=1)>
+  <%set REBOOT_TIME:=$(reboot_time)>
+  <%endif>
+  <%set DDNS_ENABLE:=$(ddns='on'?'1':'0')>
+  <%if $(DDNS_ENABLE=1)>
+  <%set DDNS_ADDR:=$(ddns_addr)>
+  <%set DDNS_PORT:=$(ddns_port)>
+  <%set DDNS_UPDATE_INTERVAL:=$(ddns_update_interval)>
+  <%endif>
+  <%set RADMIN_ENABLE:=$(rmctl='on'?'1':'0')>
+  <%if $(RADMIN_ENABLE=1)>
+  <%set RADMIN_SERVER:=$(rmctl_svr)>
+  <%set RADMIN_PORT:=$(rmctl_port)>
+  <%set RADMIN_ID:=$(rmctl_id)>
+  <%set RADMIN_KEY:=$(rmctl_key)>
+  <%endif>
+  <%if $(httpd.authUser=CUSTOM_USER)>
+  <%set C_RADMIN_ENABLE:=$(c_remote_enable='on'?'1':'0')>
+  <%if $(C_RADMIN_ENABLE=1)>
+    <%set C_RADMIN_SERVER:=$(c_remote_server)>
+    <%set C_RADMIN_PORT:=$(c_remote_server_port)>
+    <%set C_RADMIN_ID:=$(c_remote_server_id)>
+    <%set C_RADMIN_KEY:=$(c_remote_server_key)>
+  <%endif>
+  <%endif>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >用户选项</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="preference" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+
+             <td width="120" height="25" class="title1">语言(Language)</td>
+             <td width="160" class="text">
+  <select name="lang" id="lang_select" class="select" onchange="toggle_selected('lang', 'hide')">
+     <option value="en_US" $(LANG='en_US'?'selected':'')>English</option>
+     <option value="zh_CN" $(LANG='zh_CN'?'selected':'')>简体中文</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+              </table>
+
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">时区</td>
+             <td width="160" class="text">
+              <input type="text" name="time_zone" id="time_zone" value="$(TZ)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">时间服务器</td>
+             <td width="160" class="text">
+              <input type="text" name="ntp_server" id="ntp_server" value="$(NTP_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+             </td>
+            </tr>
+            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>自动配置</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="auto_config" value="on" id="auto_config_enable" disabledbyelement="" onclick="toggle('auto_config_div', 1)" $(AUTOCFG='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="auto_config" value="off" id="auto_config_disable" disabledbyelement="" onclick="toggle('auto_config_div', 0)" $(AUTOCFG!='1'?'checked':'')><span>禁用</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="auto_config_div" class="$(AUTOCFG='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;自动配置服务器</td>
+                 <td width="160" class="text">
+                  <input type="text" name="auto_config_server" id="auto_config_server" value="$(AUTOCFG_SERVER)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;自动配置更新间隔</td>
+                 <td width="160" class="text">
+                  <input type="text" name="auto_config_refresh" id="auto_config_refresh" value="$(AUTOCFG_REFRESH)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+
+             </td>
+            </tr>
+            <tr>
+             <td width="60" height="25"  class="title1">
+             </td>
+             <td width="160" class="text">              <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'web_security_setting_target')">网页访问安全设置<span class="showstate" >&gt;&gt;</span></div>
+             </td>
+            </tr>
+            <tr>
+             <td colspan="2">
+               <div id="web_security_setting_target" class="invisible">
+   <%include web_security_setting.html>
+               </div>
+             </td>
+            </tr>
+
+            <%endif>
+
+          </table>
+             </td>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>定时重启</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="auto_reboot" value="on" id="auto_reboot_enable" disabledbyelement="" onclick="toggle('auto_reboot_div', 1)" $(AUTO_REBOOT='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="auto_reboot" value="off" id="auto_reboot_disable" disabledbyelement="" onclick="toggle('auto_reboot_div', 0)" $(AUTO_REBOOT!='1'?'checked':'')><span>禁用</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="auto_reboot_div" class="$(AUTO_REBOOT='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;重启时间</td>
+                 <td width="160" class="text">
+                  <input type="text" name="reboot_time" id="reboot_time" value="$(REBOOT_TIME)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>DDNS</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="ddns" value="on" id="ddns_enable" disabledbyelement="" onclick="toggle('ddns_div', 1)" $(DDNS_ENABLE='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="ddns" value="off" id="ddns_disable" disabledbyelement="" onclick="toggle('ddns_div', 0)" $(DDNS_ENABLE!='1'?'checked':'')><span>禁用</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="ddns_div" class="$(DDNS_ENABLE='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">DDNS服务器地址</td>
+                 <td width="160" class="text">
+                  <input type="text" name="ddns_addr" id="ddns_addr" value="$(DDNS_ADDR)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">DDNS服务器端口</td>
+                 <td width="160" class="text">
+                  <input type="text" name="ddns_port" id="ddns_port" value="$(DDNS_PORT)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">更新时间</td>
+                 <td width="160" class="text">
+                  <input type="text" name="ddns_update_interval" id="ddns_update_interval" value="$(DDNS_UPDATE_INTERVAL)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>远程控制</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="rmctl" value="on" id="rmctl_enable" disabledbyelement="" onclick="toggle('rmctl_div', 1)" $(RADMIN_ENABLE='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="rmctl" value="off" id="rmctl_disable" disabledbyelement="" onclick="toggle('rmctl_div', 0)" $(RADMIN_ENABLE!='1'?'checked':'')><span>禁用</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="rmctl_div" class="$(RADMIN_ENABLE='1'?'visible':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制服务器</td>
+                 <td width="160" class="text">
+                  <input type="text" name="rmctl_svr" id="rmctl_svr" value="$(RADMIN_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制端口</td>
+                 <td width="160" class="text">
+                  <input type="text" name="rmctl_port" id="rmctl_port" value="$(RADMIN_PORT)" class="edit" onblur="onblur_check_integer(this, 1024, 65535)" onfocus="onfocus_check_integer(this, 1024, 65535)">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制用户</td>
+                 <td width="160" class="text">
+                  <input type="text" name="rmctl_id" id="rmctl_id" value="$(RADMIN_ID)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制密码</td>
+                 <td width="160" class="text">
+                  <input type="password" name="rmctl_key" id="rmctl_key" value="$(RADMIN_KEY)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+
+             </td>
+            </tr>
+
+<%if $(httpd.authUser=CUSTOM_USER)>
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>远程控制</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="c_remote" value="on" id="c_remote_enable" disabledbyelement="" onclick="toggle('c_remote_enable_div', 1)" $(C_RADMIN_ENABLE='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="c_remote" value="off" id="c_remote_disable" disabledbyelement="" onclick="toggle('c_remote_enable_div', 0)" $(C_RADMIN_ENABLE!='1'?'checked':'')><span>禁用</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="c_remote_enable_div" class="$(C_RADMIN_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制2服务器</td>
+                 <td width="160" class="text">
+                  <input type="text" name="c_remote_server" id="c_remote_server" value="$(C_RADMIN_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制2端口</td>
+                 <td width="160" class="text">
+                  <input type="text" name="c_remote_server_port" id="c_remote_server_port" value="$(C_RADMIN_PORT)" class="edit" onblur="onblur_check_integer(this, 1024, 65535)" onfocus="onfocus_check_integer(this, 1024, 65535)">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制2用户</td>
+                 <td width="160" class="text">
+                  <input type="text" name="c_remote_server_id" id="c_remote_server_id" value="$(C_RADMIN_ID)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">远程控制2密码</td>
+                 <td width="160" class="text">
+                  <input type="password" name="c_remote_server_key" id="c_remote_server_key" value="$(C_RADMIN_KEY)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+<%endif>
+
+
+          </table>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

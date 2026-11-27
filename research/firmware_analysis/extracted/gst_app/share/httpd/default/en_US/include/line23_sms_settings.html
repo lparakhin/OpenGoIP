@@ -1,0 +1,198 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L23_SMS_SENDER:=$(line23_sms_sender='on'?'1':'0')>
+  <%if $(L23_SMS_SENDER=1)>
+  <%set L23_SMS_SERVER:=$(line23_sms_server)>
+  <%set L23_SMS_PORT:=$(line23_sms_port)>
+  <%set L23_SMS_CLI_ID:=$(line23_sms_cli_id)>
+  <%set L23_SMS_CLI_PASSWD:=$(line23_sms_cli_passwd)>
+  <%endif>
+  <%call system.exec: /httpd_bin/echocmd, SMS_SVR23>
+  <%set LINE23_SMS_NUM_MAP:=$(line23_sms_num_map)>
+  <%if $(line23_sms_limit!=LINE23_SMS_LIMIT)>
+   <%set LINE23_SMS_LIMIT:=$(line23_sms_limit)>
+   <%call system.exec: /httpd_bin/echocmd, SMS_LIMIT_SET23>
+  <%endif>
+  <%set LINE23_SMS_INTERVAL:=$(line23_sms_interval)>
+
+  <%set L23_SMS_FN:=$(l23_sms_fw_num)>
+  <%set L23_SMS_FGN:=$(l23_sms_fw_gsm_num)>
+
+  <%set LINE23_SMS_VALIDITY_TIME:=$(line23_sms_validity_time)>
+  <%set L23_SMSC_NUM:=$(line23_smsc_num)>
+  <%set LINE23_SMS_MAIL:=$(line23_sms_mail='on'?'1':'0')>
+  <%if $(LINE23_SMS_MAIL=1)>
+  <%set LINE23_MAIL_TO:=$(line23_mail_to)>
+  <%set LINE23_MAIL_SVR:=$(line23_mail_svr)>
+  <%set LINE23_MAIL_ID:=$(line23_mail_id)>
+  <%set LINE23_MAIL_PASSWD:=$(line23_mail_passwd)>
+  <%endif>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line23_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>SMS Server</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line23_sms_sender" value="on" id="line23_sms_sender_enable" onclick="toggle('line23_sms_sender_div', 1)" $(L23_SMS_SENDER='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line23_sms_sender" value="off" id="line23_sms_sender_disable" disabledbyelement="" onclick="toggle('line23_sms_sender_div', 0)" $(L23_SMS_SENDER!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line23_sms_sender_div" class="$(L23_SMS_SENDER='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;SMS Server IP</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line23_sms_server" id="line23_sms_server" value="$(L23_SMS_SERVER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;SMS Server Port</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line23_sms_port" id="line23_sms_port" value="$(L23_SMS_PORT)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;SMS Client ID</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line23_sms_cli_id" id="line23_sms_cli_id" value="$(L23_SMS_CLI_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line23_sms_cli_passwd" id="line23_sms_cli_passwd" value="$(L23_SMS_CLI_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>SMS Number Plan</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line23_sms_num_map" id="line23_sms_num_map" value="$(LINE23_SMS_NUM_MAP)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>SMS Count Limit</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line23_sms_limit" id="line23_sms_limit" value="$(LINE23_SMS_LIMIT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Send Interval (s)</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line23_sms_interval" id="line23_sms_interval" value="$(LINE23_SMS_INTERVAL)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+
+<%if $(GSM_MODULE!='MC8618')>
+              <%if $(GSM_MODULE!='EC25')>
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Validity Period</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line23_sms_validity_time" id="line23_sms_validity_time" value="$(LINE23_SMS_VALIDITY_TIME)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+              <%endif>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Fixed SMSC Number</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line23_smsc_num" id="line23_smsc_num" value="$(L23_SMSC_NUM)" class="edit">
+                     </td>
+                    </tr>
+
+<%endif>
+              <tr>
+                  <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                      <span>SMS To VoIP</span>
+                  </td>
+                  <td width="160" class="text">
+                      <input type="text" name="l23_sms_fw_num" id="l23_sms_fw_num" value="$(L23_SMS_FN)" class="edit">
+                  </td>
+              </tr>
+              <tr>
+                  <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                      <span>SMS To GSM</span>
+                  </td>
+                  <td width="160" class="text">
+                      <input type="text" name="l23_sms_fw_gsm_num" id="l23_sms_fw_gsm_num" value="$(L23_SMS_FGN)" class="edit">
+                  </td>
+              </tr>
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>SMS to Email</span></td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line23_sms_mail" value="on" id="line23_sms_mail_enable" onclick="toggle('line23_sms_mail_div', 1)" $(LINE23_SMS_MAIL='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line23_sms_mail" value="off" id="line23_sms_mail_disable" disabledbyelement="" onclick="toggle('line23_sms_mail_div', 0)" $(LINE23_SMS_MAIL!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line23_sms_mail_div" class="$(LINE23_SMS_MAIL='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                           <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Outgoing Email Server(SMTP)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line23_mail_svr" id="line23_mail_svr" value="$(LINE23_MAIL_SVR)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;User Name</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line23_mail_id" id="line23_mail_id" value="$(LINE23_MAIL_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line23_mail_passwd" id="line23_mail_passwd" value="$(LINE23_MAIL_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Forwarding Email Address</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line23_mail_to" id="line23_mail_to" value="$(LINE23_MAIL_TO)" class="edit">
+                             </td>
+                            </tr>
+ 
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

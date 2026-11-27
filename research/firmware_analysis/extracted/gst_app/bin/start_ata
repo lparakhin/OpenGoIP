@@ -1,0 +1,35 @@
+#!/bin/sh
+
+i=0
+j=1
+while [ "$i" -lt "${TELPORT}" ]
+do
+	eval "setsyscfg LINE${j}_GSM_OPER_C=0"
+
+	i=`expr $i + 1`
+	j=`expr $j + 1`
+done
+
+if [ "${GSM_MODULE}" = "H330" ] 
+then
+	gpio -p ${GSM1_PW_OFF} -w 0
+	gpio -p ${GSM2_PW_OFF} -w 0
+	gpio -p ${GSM3_PW_OFF} -w 0
+	gpio -p ${GSM4_PW_OFF} -w 0
+	gpio -p ${GSM5_PW_OFF} -w 0
+	gpio -p ${GSM6_PW_OFF} -w 0
+	gpio -p ${GSM7_PW_OFF} -w 0
+	gpio -p ${GSM8_PW_OFF} -w 0
+fi
+ 
+killall sipcli ipp smb_module
+	
+setsyscfg ALIVING="1"
+
+if [ "${SMB_RMSIM}" != 0 -a "${RMSIM_ENABLE}" = 1 ] 
+then
+	setsyscfg RMSIMATA=1
+else
+	setsyscfg RMSIMATA=0
+fi
+exec /usr/bin/ata 

@@ -1,0 +1,10 @@
+#!/bin/sh
+
+if [ -z ${NTP_SERVER} ]
+then
+	NTP_SVR="pool.ntp.org"
+else
+	NTP_SVR="${NTP_SERVER}"
+fi
+
+exec /usr/sbin/ntp -h $NTP_SVR -c 4 -i 1800 -p 3900

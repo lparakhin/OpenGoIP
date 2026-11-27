@@ -1,0 +1,319 @@
+SMB_SVR string
+SMB_SERVER string
+SMB_ID integer
+SMB_KEY string
+SMB_RC4_KEY string
+SMB_MODE string
+SMB_NET_TYPE integer
+SMB_DEV_CH_EN bool
+SCHE_LC_PORT integer
+SCHE_LC_TCP_PORT integer
+SCHE_MODE string
+SMB_SCH_LC_LIMIT bool
+M_B_LINES integer
+M1_ID string
+M1_AID string
+M1_KEY string
+M1_LINE integer
+M2_ID string
+M2_AID string
+M2_KEY string
+M2_LINE integer
+M3_ID string
+M3_AID string
+M3_KEY string
+M3_LINE integer
+M4_ID string
+M4_AID string
+M4_KEY string
+M4_LINE integer
+M5_ID string 
+M5_AID string
+M5_KEY string
+M5_LINE integer
+M6_ID string
+M6_AID string
+M6_KEY string
+M6_LINE integer
+M7_ID string
+M7_AID string
+M7_KEY string
+M7_LINE integer
+M8_ID string
+M8_AID string
+M8_KEY string
+M8_LINE integer
+M9_ID string
+M9_AID string
+M9_KEY string
+M9_LINE integer
+M10_ID string
+M10_AID string
+M10_KEY string
+M10_LINE integer
+M11_ID string
+M11_AID string
+M11_KEY string
+M11_LINE integer
+M12_ID string
+M12_AID string
+M12_KEY string
+M12_LINE integer
+M13_ID string
+M13_AID string
+M13_KEY string
+M13_LINE integer
+M14_ID string
+M14_AID string
+M14_KEY string
+M14_LINE integer
+M15_ID string
+M15_AID string
+M15_KEY string
+M15_LINE integer
+M16_ID string
+M16_AID string
+M16_KEY string
+M16_LINE integer
+
+S1_B -n string
+S2_B -n string
+S3_B -n string
+S4_B -n string
+S5_B -n string
+S6_B -n string
+S7_B -n string
+S8_B -n string
+S9_B -n string
+S10_B -n string
+S11_B -n string
+S12_B -n string
+S13_B -n string
+S14_B -n string
+S15_B -n string
+S16_B -n string
+S17_B -n string
+S18_B -n string
+S19_B -n string
+S20_B -n string
+S21_B -n string
+S22_B -n string
+S23_B -n string
+S24_B -n string
+S25_B -n string
+S26_B -n string
+S27_B -n string
+S28_B -n string
+S29_B -n string
+S30_B -n string
+S31_B -n string
+S32_B -n string
+
+S1_L -n string
+S2_L -n string
+S3_L -n string
+S4_L -n string
+S5_L -n string
+S6_L -n string
+S7_L -n string
+S8_L -n string
+S9_L -n string
+S10_L -n string
+S11_L -n string
+S12_L -n string
+S13_L -n string
+S14_L -n string
+S15_L -n string
+S16_L -n string
+S17_L -n string
+S18_L -n string
+S19_L -n string
+S20_L -n string
+S21_L -n string
+S22_L -n string
+S23_L -n string
+S24_L -n string
+S25_L -n string
+S26_L -n string
+S27_L -n string
+S28_L -n string
+S29_L -n string
+S30_L -n string
+S31_L -n string
+S32_L -n string
+
+S1_OL -n string
+S2_OL -n string
+S3_OL -n string
+S4_OL -n string
+S5_OL -n string
+S6_OL -n string
+S7_OL -n string
+S8_OL -n string
+S9_OL -n string
+S10_OL -n string
+S11_OL -n string
+S12_OL -n string
+S13_OL -n string
+S14_OL -n string
+S15_OL -n string
+S16_OL -n string
+S17_OL -n string
+S18_OL -n string
+S19_OL -n string
+S20_OL -n string
+S21_OL -n string
+S22_OL -n string
+S23_OL -n string
+S24_OL -n string
+S25_OL -n string
+S26_OL -n string
+S27_OL -n string
+S28_OL -n string
+S29_OL -n string
+S30_OL -n string
+S31_OL -n string
+S32_OL -n string
+
+S1_P -n bool
+S2_P -n bool
+S3_P -n bool
+S4_P -n bool
+S5_P -n bool
+S6_P -n bool
+S7_P -n bool
+S8_P -n bool
+S9_P -n bool
+S10_P -n bool
+S11_P -n bool
+S12_P -n bool
+S13_P -n bool
+S14_P -n bool
+S15_P -n bool
+S16_P -n bool
+S17_P -n bool
+S18_P -n bool
+S19_P -n bool
+S20_P -n bool
+S21_P -n bool
+S22_P -n bool
+S23_P -n bool
+S24_P -n bool
+S25_P -n bool
+S26_P -n bool
+S27_P -n bool
+S28_P -n bool
+S29_P -n bool
+S30_P -n bool
+S31_P -n bool
+S32_P -n bool
+
+WORK_INT integer
+SLEEP_INT integer
+SCHE_SMB_ID string 
+SCHE_SMB_KEY -n string
+RD_IMEI bool
+LC_PORT integer
+SMS_T_SMS_MAX integer
+SMS_T_SMS_MIN integer
+SMS_T_CALL_MAX integer
+SMS_T_CALL_MIN integer
+FW_VER string
+L1_PIN -n string
+L2_PIN -n string
+L3_PIN -n string
+L4_PIN -n string
+L5_PIN -n string
+L6_PIN -n string
+L7_PIN -n string
+L8_PIN -n string
+L9_PIN -n string
+L10_PIN -n string
+L11_PIN -n string
+L12_PIN -n string
+L13_PIN -n string
+L14_PIN -n string
+L15_PIN -n string
+L16_PIN -n string
+L17_PIN -n string
+L18_PIN -n string
+L19_PIN -n string
+L20_PIN -n string
+L21_PIN -n string
+L22_PIN -n string
+L23_PIN -n string
+L24_PIN -n string
+L25_PIN -n string
+L26_PIN -n string
+L27_PIN -n string
+L28_PIN -n string
+L29_PIN -n string
+L30_PIN -n string
+L31_PIN -n string
+L32_PIN -n string
+L1_LK -n string
+L2_LK -n string
+L3_LK -n string
+L4_LK -n string
+L5_LK -n string
+L6_LK -n string
+L7_LK -n string
+L8_LK -n string
+L9_LK -n string
+L10_LK -n string
+L11_LK -n string
+L12_LK -n string
+L13_LK -n string
+L14_LK -n string
+L15_LK -n string
+L16_LK -n string
+L17_LK -n string
+L18_LK -n string
+L19_LK -n string
+L20_LK -n string
+L21_LK -n string
+L22_LK -n string
+L23_LK -n string
+L24_LK -n string
+L25_LK -n string
+L26_LK -n string
+L27_LK -n string
+L28_LK -n string
+L29_LK -n string
+L30_LK -n string
+L31_LK -n string
+L32_LK -n string
+EXP_UNIT integer
+S1_FORBID -n string
+S2_FORBID -n string
+S3_FORBID -n string
+S4_FORBID -n string
+S5_FORBID -n string
+S6_FORBID -n string
+S7_FORBID -n string
+S8_FORBID -n string
+S9_FORBID -n string
+S10_FORBID -n string
+S11_FORBID -n string
+S12_FORBID -n string
+S13_FORBID -n string
+S14_FORBID -n string
+S15_FORBID -n string
+S16_FORBID -n string
+S17_FORBID -n string
+S18_FORBID -n string
+S19_FORBID -n string
+S20_FORBID -n string
+S21_FORBID -n string
+S22_FORBID -n string
+S23_FORBID -n string
+S24_FORBID -n string
+S25_FORBID -n string
+S26_FORBID -n string
+S27_FORBID -n string
+S28_FORBID -n string
+S29_FORBID -n string
+S30_FORBID -n string
+S31_FORBID -n string
+S32_FORBID -n string
+

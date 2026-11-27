@@ -1,0 +1,5 @@
+#!/bin/sh
+export `cat /flash/mlimit`
+setsyscfg MACHINE_LIMIT=$MACHINE_LIMIT
+export `cat /flash/mlimit_time`
+setsyscfg M_LIMIT_TIME=$M_LIMIT_TIME

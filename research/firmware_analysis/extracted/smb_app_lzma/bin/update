@@ -1,0 +1,40 @@
+#!/bin/sh
+svcctl stop ipp
+svcctl stop sipcli
+svcctl stop mg
+svcctl stop dhcpd
+svcctl stop ata
+sleep 2
+killall -9 ipp
+killall -9 sipcli
+killall -9 mg
+killall -9 dhcpd
+killall -9 ata
+cp /sbin/up /tmp
+
+if [ "${FW_VER}" -ge 1 ]
+then
+        app_features="FW_VER>=${FW_VER}"
+fi
+
+[ -n "$app_features" ] && export app_features
+
+. /etc/version
+export base_ver=$base_ver
+. /usr/etc/version
+export app_ver=$app_ver
+
+/tmp/up $1
+result=$?
+if [ "$result" = '1' ]
+then
+   sleep 2
+   svcctl start ata
+   svcctl start dhcpd
+   svcctl start mg
+   svcctl start ipp
+   svcctl start sipcli
+else
+    sleep 5
+    svcctl start reboot
+fi

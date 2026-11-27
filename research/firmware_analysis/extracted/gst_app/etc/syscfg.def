@@ -1,0 +1,14 @@
+%include /usr/etc/syscfg/user.def
+%include /usr/etc/syscfg/common.def
+%include /usr/etc/syscfg/smb.def
+%include /usr/etc/syscfg/h323.def
+%include /usr/etc/syscfg/sip.def
+%include /usr/etc/syscfg/ata.def
+%include /usr/etc/syscfg/vpdsp.def
+%include /usr/etc/syscfg/cmdsp.def
+%include /usr/etc/syscfg/fvdsp.def
+%include /usr/etc/syscfg/smpp.def
+%include /usr/etc/syscfg/voip_lic.def
+SYSCFG_VERSION string
+DEBUG_LEVEL integer
+VENDOR_KEY string

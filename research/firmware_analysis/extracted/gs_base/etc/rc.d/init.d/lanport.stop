@@ -1,0 +1,15 @@
+#!/bin/sh
+echo lanport.stop ...
+svcctl stop udhcpc
+svcctl stop pppd
+ifconfig eth0 0.0.0.0
+write -n /etc/ipin "UNPLUG"
+sleep 2
+killall -9 udhcpc
+killall -9 pppd
+setsyscfg -a LAN_PORT_STATE=down
+if [ "${VLAN_ENABLE}" = 1 -a -n ${VLAN_ID} ]
+then
+	ifconfig eth0.${VLAN_ID} down
+	vconfig rem eth0.${VLAN_ID}
+fi

@@ -1,0 +1,83 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set RADMIN_ENABLE:=$(remote_enable='on'?'1':'0')>
+  <%if $(RADMIN_ENABLE=1)>
+  <%if $(remote_server!=RADMIN_SERVER)>
+   <%set RADMIN_SERVER:=$(remote_server)>
+   <%call system.exec: /httpd_bin/ramdecho, working>
+  <%endif>
+  <%if $(remote_server_port!=RADMIN_PORT)>
+   <%set RADMIN_PORT:=$(remote_server_port)>
+   <%call system.exec: /httpd_bin/ramdecho, working>
+  <%endif>
+  <%if $(remote_server_id!=RADMIN_ID)>
+   <%set RADMIN_ID:=$(remote_server_id)>
+   <%call system.exec: /httpd_bin/ramdecho, working>
+  <%endif>
+  <%if $(remote_server_key!=RADMIN_KEY)>
+   <%set RADMIN_KEY:=$(remote_server_key)>
+   <%call system.exec: /httpd_bin/ramdecho, working>
+  <%endif>
+  <%endif>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="ata_remote" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">
+             </td>
+             <td width="160" class="text">
+              <input type="checkbox" name="remote_enable" id="remote_enable" onclick="toggle_checkbox('remote_enable', 'hide')" $(RADMIN_ENABLE='1'?'checked':'')><span>Remote Control</span>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="remote_enable_div" class="$(RADMIN_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">Remote Server</td>
+                 <td width="160" class="text">
+                  <input type="text" name="remote_server" id="remote_server" value="$(RADMIN_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">Remote Server Port</td>
+                 <td width="160" class="text">
+                  <input type="text" name="remote_server_port" id="remote_server_port" value="$(RADMIN_PORT)" class="edit" onblur="onblur_check_integer(this, 1024, 65535)" onfocus="onfocus_check_integer(this, 1024, 65535)">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">Remote Server ID</td>
+                 <td width="160" class="text">
+                  <input type="text" name="remote_server_id" id="remote_server_id" value="$(RADMIN_ID)" class="edit">
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">Remote Server Key</td>
+                 <td width="160" class="text">
+                  <input type="password" name="remote_server_key" id="remote_server_key" value="$(RADMIN_KEY)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

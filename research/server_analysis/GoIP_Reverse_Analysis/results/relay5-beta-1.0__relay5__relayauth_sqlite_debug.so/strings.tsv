@@ -1,0 +1,2371 @@
+address	value
+00013a39	_DYNAMIC
+00013a42	_GLOBAL_OFFSET_TABLE_
+00013a58	__gmon_start__
+00013a67	_fini
+00013a6d	__cxa_finalize
+00013a7c	_Jv_RegisterClasses
+00013a90	gt_mutex
+00013a99	stderr
+00013aa0	fprintf
+00013aa8	sqlite3_open
+00013ab5	sqlite3_exec
+00013ac2	sqlite3_free
+00013acf	sqlite3_close
+00013add	g_membuf
+00013ae6	strcmp
+00013aed	memset
+00013af4	strncpy
+00013afc	pthread_mutex_lock
+00013b0f	pthread_mutex_unlock
+00013b24	strdup
+00013b2b	strchr
+00013b32	strlen
+00013b39	relay_auth_module_init
+00013b50	strcpy
+00013b57	pthread_create
+00013b66	main
+00013b6b	sqlite3_version
+00013b7b	sqlite3one
+00013b86	sqlite3_libversion
+00013b99	sqlite3_libversion_number
+00013bb3	sqlite3StrNICmp
+00013bc3	sqlite3_last_insert_rowid
+00013bdd	sqlite3_changes
+00013bed	sqlite3_total_changes
+00013c03	sqlite3SafetyCheck
+00013c16	sqlite3ResetInternalSchema
+00013c31	sqlite3SafetyOn
+00013c41	sqlite3VtabRollback
+00013c55	sqlite3BtreeClose
+00013c67	sqlite3FreeX
+00013c74	sqlite3HashClear
+00013c85	sqlite3Error
+00013c92	sqlite3CloseExtensions
+00013ca9	sqlite3ReleaseThreadData
+00013cc2	sqlite3ValueFree
+00013cd3	sqlite3RollbackAll
+00013ce6	sqlite3BtreeIsInTrans
+00013cfc	sqlite3BtreeRollback
+00013d11	sqlite3ErrStr
+00013d1f	sqlite3UnixSleep
+00013d30	sqlite3InvokeBusyHandler
+00013d49	sqlite3_busy_handler
+00013d5e	sqlite3_progress_handler
+00013d77	sqlite3_busy_timeout
+00013d8c	sqlite3_interrupt
+00013d9e	sqlite3GenericFree
+00013db1	sqlite3_malloc
+00013dc0	sqlite3GenericMalloc
+00013dd5	sqlite3_realloc
+00013de5	sqlite3GenericRealloc
+00013dfb	sqlite3CreateFunc
+00013e0d	sqlite3FindFunction
+00013e21	sqlite3ExpirePreparedStatements
+00013e41	sqlite3_create_function
+00013e59	sqlite3ApiExit
+00013e68	sqlite3_create_function16
+00013e82	sqlite3utf16to8
+00013e92	sqlite3_overload_function
+00013eac	sqlite3InvalidFunction
+00013ec3	sqlite3_trace
+00013ed1	sqlite3_profile
+00013ee1	sqlite3_commit_hook
+00013ef5	sqlite3_update_hook
+00013f09	sqlite3_rollback_hook
+00013f1f	sqlite3BtreeFactory
+00013f33	sqlite3BtreeOpen
+00013f44	sqlite3BtreeSetBusyHandler
+00013f5f	sqlite3BtreeSetCacheSize
+00013f78	sqlite3_errmsg
+00013f87	sqlite3MallocFailed
+00013f9b	sqlite3_value_text
+00013fae	sqlite3_errmsg16
+00013fbf	sqlite3_value_text16
+00013fd4	sqlite3ValueSetStr
+00013fe7	sqlite3_errcode
+00013ff7	sqlite3FindCollSeq
+0001400a	sqlite3Malloc
+00014018	sqlite3HashInit
+00014028	sqlite3SchemaGet
+00014039	sqlite3AutoLoadExtensions
+00014053	sqlite3RegisterBuiltinFunctions
+00014073	sqlite3_open16
+00014082	sqlite3ValueNew
+00014092	sqlite3ValueText
+000140a3	sqlite3_finalize
+000140b4	sqlite3VdbeFinalize
+000140c8	sqlite3_reset
+000140d6	sqlite3VdbeReset
+000140e7	sqlite3VdbeMakeReady
+000140fc	sqlite3_create_collation
+00014115	sqlite3_create_collation16
+00014130	sqlite3_collation_needed
+00014149	sqlite3_collation_needed16
+00014164	sqlite3_global_recover
+0001417b	sqlite3_get_autocommit
+00014192	sqlite3_enable_shared_cache
+000141ae	sqlite3ThreadData
+000141c0	sqlite3_thread_cleanup
+000141d7	sqlite3UnixThreadSpecificData
+000141f5	sqlite3_clear_bindings
+0001420c	sqlite3_bind_parameter_count
+00014229	sqlite3_bind_null
+0001423b	sqlite3_sleep
+00014249	sqlite3_extended_result_codes
+00014267	sqlite3_temp_directory
+0001427e	sqlite3_os_trace
+0001428f	sqlite3MallocX
+0001429e	sqlite3GenericAllocationSize
+000142bb	sqlite3HashInsert
+000142cd	sqlite3UnixDelete
+000142df	unlink
+000142e6	sqlite3UnixFileExists
+000142fc	access
+00014303	open64
+0001430a	sqlite3UnixTempFileName
+00014322	sprintf
+0001432a	sqlite3Randomness
+0001433c	__xstat64
+00014346	sqlite3UnixIsDirWritable
+0001435f	lseek64
+00014367	read
+0001436c	fdatasync
+00014376	fsync
+0001437c	sqlite3UnixSyncDirectory
+00014395	ftruncate64
+000143a1	__fxstat64
+000143ac	sqlite3UnixEnterMutex
+000143c2	sqlite3UnixLeaveMutex
+000143d8	sqlite3HashFind
+000143e8	sqlite3UnixOpenReadOnly
+00014400	sqlite3UnixOpenExclusive
+00014419	sqlite3UnixOpenReadWrite
+00014432	__errno_location
+00014443	fcntl
+00014449	sqlite3UnixFullPathname
+00014461	getcwd
+00014468	sqlite3SetString
+00014479	sqlite3UnixRandomSeed
+0001448f	getpid
+00014496	usleep
+0001449d	sqlite3UnixInMutex
+000144b0	sqlite3UnixCurrentTime
+000144c7	gettimeofday
+000144d4	sqlite3UpperToLower
+000144e8	sqlite3VMPrintf
+000144f8	sqlite3ErrorMsg
+00014508	sqlite3ErrorClear
+0001451a	sqlite3Dequote
+00014529	sqlite3StrICmp
+00014538	sqlite3IsNumber
+00014548	__ctype_b_loc
+00014556	sqlite3AtoF
+00014562	sqlite3atoi64
+00014570	sqlite3GetInt32
+00014580	__strtol_internal
+00014592	sqlite3FitsIn64Bits
+000145a6	sqlite3SafetyOff
+000145b7	sqlite3PutVarint
+000145c8	sqlite3GetVarint
+000145d9	sqlite3GetVarint32
+000145ec	sqlite3VarintLen
+000145fd	sqlite3ThreadDataReadOnly
+00014617	sqlite3FailedMalloc
+0001462b	sqlite3MallocRaw
+0001463c	sqlite3StrNDup
+0001464b	memcpy
+00014652	sqlite3StrDup
+00014660	sqlite3HexToBlob
+00014671	sqlite3Realloc
+00014680	sqlite3ReallocOrFree
+00014695	sqlite3_expired
+000146a5	sqlite3_value_bytes
+000146b9	sqlite3ValueBytes
+000146cb	sqlite3_value_bytes16
+000146e1	sqlite3_value_double
+000146f6	sqlite3VdbeRealValue
+0001470b	sqlite3_value_int
+0001471d	sqlite3VdbeIntValue
+00014731	sqlite3_value_int64
+00014745	sqlite3_value_blob
+00014758	sqlite3_value_text16be
+0001476f	sqlite3_value_text16le
+00014786	sqlite3_value_type
+00014799	sqlite3_result_blob
+000147ad	sqlite3VdbeMemSetStr
+000147c2	sqlite3_result_double
+000147d8	sqlite3VdbeMemSetDouble
+000147f0	sqlite3_result_error
+00014805	sqlite3_result_error16
+0001481c	sqlite3_result_int
+0001482f	sqlite3VdbeMemSetInt64
+00014846	sqlite3_result_int64
+0001485b	sqlite3_result_null
+0001486f	sqlite3VdbeMemSetNull
+00014885	sqlite3_result_text
+00014899	sqlite3_result_text16
+000148af	sqlite3_result_text16be
+000148c7	sqlite3_result_text16le
+000148df	sqlite3_result_value
+000148f4	sqlite3VdbeMemCopy
+00014907	sqlite3_step
+00014914	sqlite3VdbeList
+00014924	sqlite3VdbeExec
+00014934	sqlite3_user_data
+00014946	sqlite3MPrintf
+00014955	sqlite3_aggregate_context
+0001496f	sqlite3_get_auxdata
+00014983	sqlite3_set_auxdata
+00014997	sqlite3_aggregate_count
+000149af	sqlite3_column_count
+000149c4	sqlite3_data_count
+000149d7	sqlite3_column_blob
+000149eb	sqlite3_column_bytes
+00014a00	sqlite3_column_bytes16
+00014a17	sqlite3_column_double
+00014a2d	sqlite3_column_int
+00014a40	sqlite3_column_int64
+00014a55	sqlite3_column_text
+00014a69	sqlite3_column_value
+00014a7e	sqlite3_column_text16
+00014a94	sqlite3_column_type
+00014aa8	sqlite3_column_name
+00014abc	sqlite3_column_name16
+00014ad2	sqlite3_column_decltype
+00014aea	sqlite3_column_decltype16
+00014b04	sqlite3VdbeMemRelease
+00014b1a	sqlite3VdbeChangeEncoding
+00014b34	sqlite3_bind_blob
+00014b46	sqlite3_bind_double
+00014b5a	sqlite3_bind_int64
+00014b6d	sqlite3_bind_int
+00014b7e	sqlite3_bind_text
+00014b90	sqlite3_bind_text16
+00014ba4	sqlite3_bind_value
+00014bb7	sqlite3_bind_parameter_name
+00014bd3	sqlite3_bind_parameter_index
+00014bf0	sqlite3_transfer_bindings
+00014c0a	sqlite3VdbeMemMove
+00014c1d	sqlite3_db_handle
+00014c2f	sqlite3VdbeCreate
+00014c41	sqlite3VdbeTrace
+00014c52	sqlite3VdbeAddOp
+00014c63	sqlite3VdbeMakeLabel
+00014c78	sqlite3VdbeResolveLabel
+00014c90	sqlite3VdbeCurrentAddr
+00014ca7	sqlite3VdbeAddOpList
+00014cbc	sqlite3VdbeChangeP1
+00014cd0	sqlite3VdbeChangeP2
+00014ce4	sqlite3VdbeJumpHere
+00014cf8	sqlite3VdbeDeleteAuxData
+00014d11	sqlite3VdbeChangeToNoop
+00014d29	sqlite3VdbeChangeP3
+00014d3d	sqlite3VdbeOp3
+00014d4c	sqlite3VdbeGetOp
+00014d5d	sqlite3OpcodeNames
+00014d70	sqlite3_snprintf
+00014d81	sqlite3VdbePrintSql
+00014d95	sqlite3VdbeFreeCursor
+00014dab	sqlite3BtreeCloseCursor
+00014dc3	sqlite3VdbeFifoClear
+00014dd8	sqlite3VdbeSetNumCols
+00014dee	sqlite3VdbeSetColName
+00014e04	sqlite3AbortOtherActiveVdbes
+00014e21	sqlite3VdbeSetChanges
+00014e37	sqlite3VdbeHalt
+00014e47	sqlite3BtreeCommitStmt
+00014e5e	sqlite3BtreeRollbackStmt
+00014e77	sqlite3VtabSync
+00014e87	sqlite3BtreeGetFilename
+00014e9f	sqlite3BtreeGetDirname
+00014eb6	sqlite3OsOpenDirectory
+00014ecd	sqlite3BtreeSync
+00014ede	sqlite3OsWrite
+00014eed	sqlite3OsClose
+00014efc	sqlite3BtreeCommit
+00014f0f	sqlite3VtabCommit
+00014f21	sqlite3CommitInternalChanges
+00014f3e	sqlite3BtreeGetJournalname
+00014f59	sqlite3OsSync
+00014f67	sqlite3BtreeSyncDisabled
+00014f80	sqlite3VdbeDelete
+00014f92	sqlite3VdbeCursorMoveto
+00014faa	sqlite3BtreeMoveto
+00014fbd	sqlite3BtreeNext
+00014fce	sqlite3VdbeSerialType
+00014fe4	sqlite3VdbeSerialTypeLen
+00014ffd	sqlite3VdbeSerialPut
+00015012	sqlite3VdbeSerialGet
+00015027	sqlite3VdbeRecordCompare
+00015040	sqlite3MemCompare
+00015052	sqlite3VdbeIdxRowidLen
+00015069	sqlite3VdbeIdxRowid
+0001507d	sqlite3BtreeKeySize
+00015091	sqlite3VdbeMemFromBtree
+000150a9	sqlite3VdbeIdxKeyCompare
+000150c2	sqlite3VdbeCountChanges
+000150da	sqlite3VdbeDb
+000150e8	sqlite3VdbeFifoInit
+000150fc	sqlite3VdbeFifoPush
+00015110	sqlite3VdbeFifoPop
+00015123	sqlite3VdbeMemTranslate
+0001513b	sqlite3VdbeMemDynamicify
+00015154	sqlite3VdbeMemMakeWriteable
+00015170	sqlite3VdbeMemNulTerminate
+0001518b	sqlite3VdbeMemStringify
+000151a3	sqlite3VdbeMemFinalize
+000151ba	sqlite3VdbeIntegerAffinity
+000151d5	sqlite3VdbeMemIntegerify
+000151ee	sqlite3VdbeMemRealify
+00015204	sqlite3VdbeMemNumerify
+0001521b	sqlite3VdbeMemShallowCopy
+00015235	sqlite3VdbeMemHandleBom
+0001524d	sqlite3utf16ByteLen
+00015261	sqlite3BtreeKeyFetch
+00015276	sqlite3BtreeKey
+00015286	sqlite3BtreeDataFetch
+0001529c	sqlite3BtreeData
+000152ad	sqlite3ValueFromExpr
+000152c2	sqlite3ValueApplyAffinity
+000152dc	sqlite3ReadUtf8
+000152ec	sqlite3utf8CharLen
+000152ff	sqlite3utf16Substr
+00015312	sqlite3_prepare
+00015322	sqlite3_create_module
+00015338	sqlite3VtabLock
+00015348	sqlite3VtabUnlock
+0001535a	sqlite3VtabClear
+0001536b	sqlite3VtabBeginParse
+00015381	sqlite3StartTable
+00015393	sqlite3SchemaToIndex
+000153a8	sqlite3NameFromToken
+000153bd	sqlite3AuthCheck
+000153ce	sqlite3VtabFinishParse
+000153e5	sqlite3NestedParse
+000153f8	sqlite3GetVdbe
+00015407	sqlite3ChangeCookie
+0001541b	sqlite3VtabArgInit
+0001542e	sqlite3VtabArgExtend
+00015443	sqlite3VtabCallConnect
+0001545a	sqlite3VtabCallCreate
+00015470	sqlite3FindTable
+00015481	sqlite3_declare_vtab
+00015496	sqlite3RunParser
+000154a7	sqlite3DeleteTable
+000154ba	sqlite3VtabCallDestroy
+000154d1	sqlite3VtabBegin
+000154e2	sqlite3VtabOverloadFunction
+000154fe	sqlite3_set_authorizer
+00015515	sqlite3AuthRead
+00015525	sqlite3AuthContextPush
+0001553c	sqlite3AuthContextPop
+00015552	sqlite3pager_unref
+00015565	sqlite3pager_get
+00015576	sqlite3pager_write
+00015589	sqlite3pager_ref
+0001559a	sqlite3pager_open
+000155ac	sqlite3pager_set_destructor
+000155c8	sqlite3pager_set_reiniter
+000155e2	sqlite3pager_isreadonly
+000155fa	sqlite3pager_read_fileheader
+00015617	sqlite3pager_set_pagesize
+00015631	sqlite3pager_close
+00015644	sqlite3pager_filename
+0001565a	sqlite3pager_set_busyhandler
+00015677	sqlite3pager_set_cachesize
+00015692	sqlite3BtreeSetSafetyLevel
+000156ad	sqlite3pager_set_safety_level
+000156cb	sqlite3pager_nosync
+000156df	sqlite3BtreeSetPageSize
+000156f7	sqlite3BtreeGetPageSize
+0001570f	sqlite3BtreeGetReserve
+00015726	sqlite3BtreeSetAutoVacuum
+00015740	sqlite3BtreeGetAutoVacuum
+0001575a	sqlite3BtreeBeginTrans
+00015771	sqlite3pager_begin
+00015784	sqlite3pager_pagecount
+0001579b	sqlite3pager_movepage
+000157b1	sqlite3pager_commit
+000157c5	sqlite3BtreeBeginStmt
+000157db	sqlite3pager_stmt_begin
+000157f3	sqlite3pager_stmt_commit
+0001580c	sqlite3pager_stmt_rollback
+00015827	sqlite3BtreeCursor
+0001583a	sqlite3BtreeLast
+0001584b	sqlite3BtreeFirst
+0001585d	sqlite3BtreeDataSize
+00015872	sqlite3pager_rollback
+00015888	sqlite3BtreeEof
+00015898	sqlite3BtreePrevious
+000158ad	sqlite3pager_dont_rollback
+000158c8	sqlite3pager_dont_write
+000158e0	sqlite3pager_lookup
+000158f4	sqlite3BtreeInsert
+00015907	sqlite3BtreeDelete
+0001591a	sqlite3BtreeGetMeta
+0001592e	sqlite3BtreeUpdateMeta
+00015945	sqlite3BtreeCreateTable
+0001595d	sqlite3BtreeClearTable
+00015974	sqlite3BtreeDropTable
+0001598a	sqlite3BtreeFlags
+0001599c	sqlite3BtreePager
+000159ae	sqlite3BtreeIntegrityCheck
+000159c9	sqlite3pager_refcount
+000159df	sqlite3pager_dirname
+000159f4	sqlite3pager_journalname
+00015a0d	sqlite3BtreeCopyFile
+00015a22	sqlite3pager_overwrite
+00015a39	sqlite3pager_truncate
+00015a4f	sqlite3BtreeIsInStmt
+00015a64	sqlite3BtreeIsInReadTrans
+00015a7e	sqlite3pager_sync
+00015a90	sqlite3BtreeSchema
+00015aa3	sqlite3BtreeSchemaLocked
+00015abc	sqlite3BtreeLockTable
+00015ad2	sqlite3BeginParse
+00015ae4	sqlite3TableLock
+00015af5	sqlite3FinishCoding
+00015b09	stdout
+00015b10	sqlite3LocateTable
+00015b23	sqlite3ReadSchema
+00015b35	sqlite3FindIndex
+00015b46	sqlite3UnlinkAndDeleteIndex
+00015b62	sqlite3SchemaFree
+00015b74	sqlite3RollbackInternalChanges
+00015b93	sqlite3ExprDelete
+00015ba5	sqlite3SelectDelete
+00015bb9	sqlite3UnlinkAndDeleteTable
+00015bd5	sqlite3OpenMasterTable
+00015bec	sqlite3FindDb
+00015bfa	sqlite3TwoPartName
+00015c0d	sqlite3CheckObjectName
+00015c24	sqlite3AddColumn
+00015c35	sqlite3AddNotNull
+00015c47	sqlite3AffinityType
+00015c5b	sqlite3AddColumnType
+00015c70	sqlite3AddDefaultValue
+00015c87	sqlite3ExprIsConstantOrFunction
+00015ca7	sqlite3ExprDup
+00015cb6	sqlite3TokenCopy
+00015cc7	sqlite3AddCheckConstraint
+00015ce1	sqlite3ExprAnd
+00015cf0	sqlite3LocateCollSeq
+00015d05	sqlite3GetCollSeq
+00015d17	sqlite3AddCollateType
+00015d2d	sqlite3KeywordCode
+00015d40	sqlite3EndTable
+00015d50	sqlite3Select
+00015d5e	sqlite3ExprResolveNames
+00015d76	sqlite3ResultSetOfSelect
+00015d8f	sqlite3SrcListAssignCursors
+00015dab	sqlite3ViewGetColumnNames
+00015dc5	sqlite3SelectDup
+00015dd6	sqlite3RootPageMoved
+00015deb	sqlite3CreateForeignKey
+00015e03	sqlite3ExprListDelete
+00015e19	sqlite3DeferForeignKey
+00015e30	sqlite3IndexKeyinfo
+00015e44	sqlite3OpenTable
+00015e55	sqlite3GenerateIndexKey
+00015e6d	sqlite3DefaultRowEst
+00015e82	sqlite3MinimumFileFormat
+00015e9b	sqlite3ArrayAllocate
+00015eb0	sqlite3IdListDelete
+00015ec4	sqlite3SrcListDelete
+00015ed9	sqlite3DropIndex
+00015eea	sqlite3IdListAppend
+00015efe	sqlite3IdListIndex
+00015f11	sqlite3SrcListAppend
+00015f26	sqlite3SrcListAddAlias
+00015f3d	sqlite3BeginTransaction
+00015f55	sqlite3CommitTransaction
+00015f6e	sqlite3RollbackTransaction
+00015f89	sqlite3OpenTempDatabase
+00015fa1	sqlite3CodeVerifySchema
+00015fb9	sqlite3BeginWriteOperation
+00015fd4	sqlite3CreateIndex
+00015fe7	sqlite3SrcListLookup
+00015ffc	sqlite3FixInit
+0001600b	sqlite3FixSrcList
+0001601d	sqlite3ExprListAppend
+00016033	sqlite3AddPrimaryKey
+00016048	sqlite3DropTable
+00016059	sqlite3DropTriggerPtr
+0001606f	sqlite3CreateView
+00016081	sqlite3FixSelect
+00016092	sqlite3Reindex
+000160a1	sqlite3CheckCollSeq
+000160b5	sqlite3DeleteTrigger
+000160ca	sqlite3IsReadOnly
+000160dc	sqlite3ColumnDefault
+000160f1	sqlite3IndexAffinityStr
+00016109	sqlite3GenerateRowIndexDelete
+00016127	sqlite3GenerateRowDelete
+00016140	sqlite3DeleteFrom
+00016152	sqlite3TriggersExist
+00016167	sqlite3WhereBegin
+00016179	sqlite3WhereEnd
+00016189	sqlite3CodeRowTrigger
+0001619f	sqlite3OpenTableAndIndices
+000161ba	sqlite3ExprAffinity
+000161ce	sqlite3ExprCollSeq
+000161e1	sqlite3CompareAffinity
+000161f8	sqlite3IndexAffinityOk
+0001620f	sqlite3ExprSpan
+0001621f	sqlite3ExprAssignVarNumber
+0001623a	sqlite3ExprFunction
+0001624e	sqlite3Expr
+0001625a	sqlite3RegisterExpr
+0001626e	sqlite3ExprOrFree
+00016280	sqlite3DequoteExpr
+00016293	sqlite3IdListDup
+000162a4	sqlite3SrcListDup
+000162b6	sqlite3ExprListDup
+000162c9	sqlite3ExprIsConstant
+000162df	sqlite3ExprIsInteger
+000162f4	sqlite3IsRowid
+00016303	sqlite3SelectResolve
+00016318	sqlite3ExprCode
+00016328	sqlite3ExprCodeExprList
+00016340	sqlite3CodeSubselect
+00016355	sqlite3ExprCodeAndCache
+0001636d	sqlite3ExprIfTrue
+0001637f	sqlite3ExprIfFalse
+00016392	sqlite3ExprCompare
+000163a5	sqlite3ExprAnalyzeAggregates
+000163c2	sqlite3ExprAnalyzeAggList
+000163dc	__ctype_toupper_loc
+000163f0	__ctype_tolower_loc
+00016404	sqlite3_load_extension
+0001641b	sqlite3_value_numeric_type
+00016436	sqlite3RegisterLikeFunctions
+00016453	sqlite3AlterFunctions
+00016469	sqlite3AttachFunctions
+00016480	sqlite3RegisterDateTimeFunctions
+000164a1	sqlite3IsLikeFunction
+000164b7	sqlite3TableAffinityStr
+000164cf	sqlite3CompleteInsertion
+000164e8	sqlite3GenerateConstraintChecks
+00016508	sqlite3Insert
+00016516	sqlite3_apis
+00016523	sqlite3_complete
+00016534	sqlite3_complete16
+00016547	sqlite3_free_table
+0001655a	sqlite3_get_table
+0001656c	sqlite3_mprintf
+0001657c	sqlite3_prepare16
+0001658e	sqlite3_vmprintf
+0001659f	sqlite3_enable_load_extension
+000165bd	sqlite3_auto_extension
+000165d4	sqlite3_reset_auto_extension
+000165f1	sqlite3OsRead
+000165ff	sqlite3OsSeek
+0001660d	sqlite3OsTruncate
+0001661f	sqlite3OsSetFullSync
+00016634	sqlite3OsFileSize
+00016646	sqlite3OsLock
+00016654	sqlite3OsUnlock
+00016664	sqlite3OsLockState
+00016677	sqlite3OsCheckReservedLock
+00016692	sqlite3pager_pagenumber
+000166aa	sqlite3pager_set_codec
+000166c1	sqlite3InitCallback
+000166d5	sqlite3AnalysisLoad
+000166e9	sqlite3Init
+000166f5	sqlite3SelectNew
+00016706	sqlite3JoinType
+00016716	sqlite3CreateIdExpr
+0001672a	sqlite3IsIdChar
+0001673a	sqlite3GetToken
+0001674a	sqlite3ParserAlloc
+0001675d	sqlite3Parser
+0001676b	sqlite3ParserFree
+0001677d	sqlite3DeleteTriggerStep
+00016796	sqlite3BeginTrigger
+000167aa	sqlite3FinishTrigger
+000167bf	sqlite3FixTriggerStep
+000167d5	sqlite3TriggerSelectStep
+000167ee	sqlite3TriggerInsertStep
+00016807	sqlite3TriggerUpdateStep
+00016820	sqlite3TriggerDeleteStep
+00016839	sqlite3DropTrigger
+0001684c	sqlite3UnlinkAndDeleteTrigger
+0001686a	sqlite3Update
+00016878	sqlite3RunVacuum
+00016889	sqlite3AlterRenameTable
+000168a1	sqlite3AlterFinishAddColumn
+000168bd	sqlite3AlterBeginAddColumn
+000168d8	sqlite3Analyze
+000168e7	sqlite3Detach
+000168f5	sqlite3Attach
+00016903	sqlite3FixExprList
+00016916	sqlite3FixExpr
+00016925	localtime
+0001692f	sqlite3ParserTokenName
+00016946	sqlite3Pragma
+00016954	sqlite3Vacuum
+00016962	libpthread.so.0
+00016972	libc.so.6
+0001697c	_edata
+00016983	__bss_start
+0001698f	_end
+00016994	GLIBC_2.2
+0001699e	GLIBC_2.1
+000169a8	GLIBC_2.0
+000169b2	GLIBC_2.1.3
+000169be	GLIBC_2.3
+0005c9c0	sqlite_exec_cmd
+0005c9d0	%s():%d: execute sql: %s\n
+0005c9ea	%s:%d: sqlite open error\n
+0005ca04	%s:%d: sqlite exec error: %s\n
+0005ca22	update user %d = %s\n
+0005ca37	update passwd %d = %s\n
+0005ca4e	malloc error: %m
+0005ca5f	start_update_data
+0005ca71	select * from %s
+0005ca84	%s():%d: sqlite execute command error\n
+0005caac	relay_auth_module_init() called: %s\n
+0005cad1	test: no password given!\n
+0005caeb	Argument error!\n
+0005cafc	module_base_on_sqlite
+0005cb12	Create thread error!\n
+0005cb28	relay auth module base on sqlite:\n\tname: %s\n\tparams:\n\t\tdbname: %s\n\t\ttbname: %s\n\t\tuser column: %s\n\t\tpassword column: %s\n
+0005cba0	main
+0005cba8	/home/owen/dbl_source/relayauth/doc/test.sql,test,user,passwd
+0005cbe8	%s():%d: relay auth module init error\n
+0005cc10	%s():%d: Get password from user %s: %s\n
+0005cc40	3.3.8
+0005cde4	\n22d
+0005cdf0	
+0005cdfc	
+0005ce20	
+0005ce70	Unable to close due to unfinalised statements
+0005cea0	file is encrypted or is not a database
+0005cec8	bind or column index out of range
+0005ceec	auxiliary database format error
+0005cf0c	kernel lacks large file support
+0005cf2c	library routine called out of sequence
+0005cf54	database locking protocol failure
+0005cf78	database disk image is malformed
+0005cf9c	attempt to write a readonly database
+0005cfc4	callback requested query abort
+0005cfe4	SQL logic error or missing database
+0005d008	Unable to delete/modify user-function due to active statements
+0005d048	Unable to delete/modify collation sequence due to active statements
+0005d08c	unknown error
+0005d09a	not an error
+0005d0a7	authorization denied
+0005d0bc	datatype mismatch
+0005d0ce	constraint failed
+0005d0e0	database schema has changed
+0005d0fc	table contains no data
+0005d113	unable to open database file
+0005d130	database or disk is full
+0005d149	disk I/O error
+0005d158	interrupted
+0005d164	out of memory
+0005d172	database table is locked
+0005d18b	database is locked
+0005d19e	access permission denied
+0005d1b7	bad parameters
+0005d1c6	:memory:
+0005d1cf	unknown encoding
+0005d1e0	BINARY
+0005d1e7	NOCASE
+0005d1f8	PRAGMA encoding = 'UTF-16'
+0005d260	abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
+0005d2b5	/usr/tmp
+0005d2c0	%s/sqlite_
+0005d2cd	/dev/urandom
+0005d300	
+0005d429	223372036854775807
+0005d43d	147483647
+0005d44f	A(knNunable to use function %s in the requested context
+0005d520	
+0005d55c	vtab:%p:%p
+0005d567	keyinfo(%d
+0005d572	%s(%d)
+0005d579	collseq(%.20s)
+0005d588	%s-mj%08X
+0005d597	%!.15g
+0005d5a0	
+0005d6b0	CREATE VIRTUAL TABLE %T
+0005d6c8	sqlite_temp_master
+0005d6db	sqlite_master
+0005d6e9	vtable constructor failed: %s
+0005d707	no such module: %s
+0005d71c	UPDATE %Q.%s SET type='table', name=%Q, tbl_name=%Q, rootpage=0, sql=%Q WHERE rowid=#1
+0005d774	vtable constructor did not declare schema: %s
+0005d7a4	illegal return value (%d) from the authorization function - should be SQLITE_OK, SQLITE_IGNORE, or SQLITE_DENY
+0005d814	access to %s.%s.%s is prohibited
+0005d835	ROWID
+0005d83b	access to %s.%s is prohibited
+0005d859	not authorized
+0005d868	SQLite format 3
+0005d878	invalid page number %d
+0005d88f	2nd reference to page %d
+0005d8a8	Failed to read ptrmap key=%d
+0005d8c5	failed to get page %d
+0005d8db	Page %d: 
+0005d8e5	Child page depth differs
+0005d8fe	On tree page %d cell %d: 
+0005d918	On page %d at right child: 
+0005d934	Main freelist: 
+0005d944	Page %d is never used
+0005d95a	List of tree roots: 
+0005d96f	Unable to malloc %d bytes
+0005d98c	Bad ptr map entry key=%d expected=(%d,%d) got=(%d,%d)
+0005d9c4	freelist leaf count too big on page %d
+0005d9ec	%d of %d pages missing from overflow list starting at %d
+0005da28	unable to get the page. error code=%d
+0005da50	Corruption detected in cell %d on page %d
+0005da7c	Multiple uses for byte %d of page %d
+0005daa4	Fragmented space is %d byte reported as %d on page %d
+0005dadc	initPage() returns error code %d
+0005db00	Unable to acquire a read lock on the database
+0005db30	Pointer map page %d is referenced
+0005db54	Outstanding page count goes from %d to %d during this analysis
+0005db93	no such table: %s.%s
+0005dba8	no such table: %s
+0005dbba	unknown database %T
+0005dbce	duplicate column name: %s
+0005dbe8	TABLE
+0005dbf0	CREATE TEMP TABLE 
+0005dc03	CREATE TABLE 
+0005dc11	tbl_name='%q'
+0005dc2c	CREATE %s %.*s
+0005dc3b	view %s is circularly defined
+0005dc59	no such index: %S
+0005dc6b	BEGIN
+0005dc71	COMMIT
+0005dc78	ROLLBACK
+0005dc81	index
+0005dc8b	sqlite_autoindex_
+0005dc9d	index %s already exists
+0005dcb5	table %s may not be indexed
+0005dcd1	views may not be indexed
+0005dcea	 UNIQUE
+0005dcf2	CREATE%s INDEX %.*s
+0005dd06	INTEGER
+0005dd0e	table %s may not be dropped
+0005dd2a	table %T already exists
+0005dd42	sqlite_sequence
+0005dd54	object name reserved for internal use: %s
+0005dd80	default value of column [%s] is not constant
+0005ddb0	no such collation sequence: %.*s
+0005ddd4	UPDATE %Q.%s SET type='%s', name=%Q, tbl_name=%Q, rootpage=#0, sql=%Q WHERE rowid=#1
+0005de2c	CREATE TABLE %Q.sqlite_sequence(name,seq)
+0005de58	UPDATE %Q.%s SET rootpage=%d WHERE #0 AND rootpage=#0
+0005de90	unknown column "%s" in foreign key definition
+0005dec0	number of columns in foreign key does not match the number of columns in the referenced table
+0005df20	foreign key on %s should reference only one column of table %T
+0005df60	indexed columns are not unique
+0005df80	DELETE FROM %Q.%s WHERE name=%Q
+0005dfa0	index associated with UNIQUE or PRIMARY KEY constraint cannot be dropped
+0005dfec	unable to get a write lock on the temporary database file
+0005e028	unable to open a temporary database file for storing temporary tables
+0005e070	table %s has no column named %s
+0005e090	virtual tables may not be indexed
+0005e0b4	INSERT INTO %Q.%s VALUES('index',%Q,%Q,#0,%Q);
+0005e0e4	there is already a table named %s
+0005e108	conflicting ON CONFLICT clauses specified
+0005e134	AUTOINCREMENT is only allowed on an INTEGER PRIMARY KEY
+0005e16c	table "%s" has more than one primary key
+0005e198	DELETE FROM %Q.%s WHERE tbl_name=%Q and type!='trigger'
+0005e1d0	use DROP VIEW to delete view %s
+0005e1f0	DELETE FROM %s.sqlite_sequence WHERE name=%Q
+0005e220	use DROP TABLE to delete table %s
+0005e244	temporary table name must be unqualified
+0005e270	there is already an index named %s
+0005e294	parameters are not allowed in views
+0005e2b8	unable to identify the object to be reindexed
+0005e2ec	no such collation sequence: %s
+0005e30b	table %s may not be modified
+0005e328	rows deleted
+0005e338	cannot modify %s because it is a view
+0005e360	variable number must be between ?1 and ?%d
+0005e38c	not authorized to use function: %s
+0005e3b0	parameters prohibited in CHECK constraints
+0005e3dc	subqueries prohibited in CHECK constraints
+0005e944	0123456789ABCDEF
+0005eb35	integer
+0005eb47	integer overflow
+0005eb6a	typeof
+0005eb71	length
+0005eb78	substr
+0005eb83	round
+0005eb89	upper
+0005eb8f	lower
+0005eb95	coalesce
+0005eba5	nullif
+0005ebac	sqlite_version
+0005ebbb	quote
+0005ebc1	last_insert_rowid
+0005ebd3	total_changes
+0005ebe1	load_extension
+0005ebf4	total
+0005ebfe	count
+0005ec04	MATCH
+0005ec0c	ESCAPE expression must be a single character
+0005ec39	 may not be NULL
+0005ec4a	PRIMARY KEY must be unique
+0005ec65	columns 
+0005ec6e	column 
+0005ec76	 are not unique
+0005ec86	 is not unique
+0005ec95	rows inserted
+0005eca3	%d values for %d columns
+0005ecbc	table %S has %d columns but %d values were supplied
+0005ecf0	table %S has no column named %s
+0005eef0	extension loading is disabled
+0005ef10	automatic extension loading failed: %s
+0005ef39	MemLoad
+0005ef47	SetCookie
+0005ef51	IfMemPos
+0005ef5a	Sequence
+0005ef6a	RowKey
+0005ef71	OpenWrite
+0005ef7e	VRowid
+0005ef85	CollSeq
+0005ef8d	OpenRead
+0005ef96	Expire
+0005ef9d	AutoCommit
+0005efa8	IntegrityCk
+0005efb9	Function
+0005efc7	Return
+0005efce	NewRowid
+0005efd7	IfMemNeg
+0005efe0	Variable
+0005efe9	String
+0005eff0	RealAffinity
+0005effd	ParseSchema
+0005f009	VOpen
+0005f00f	Close
+0005f015	CreateIndex
+0005f021	IsUnique
+0005f02a	IdxIsNull
+0005f034	NotFound
+0005f03d	Int64
+0005f043	MustBeInt
+0005f052	IdxLT
+0005f058	AddImm
+0005f05f	Statement
+0005f069	RowData
+0005f071	MemMax
+0005f078	NotExists
+0005f082	MemIncr
+0005f08a	Gosub
+0005f090	Integer
+0005f098	MemInt
+0005f0a4	VColumn
+0005f0ac	CreateTable
+0005f0bd	IdxRowid
+0005f0c6	MakeIdxRec
+0005f0d1	ResetCount
+0005f0dc	FifoWrite
+0005f0e6	Callback
+0005f0ef	ContextPush
+0005f0fb	DropTrigger
+0005f107	DropIndex
+0005f111	IdxGE
+0005f117	IdxDelete
+0005f121	NotNull
+0005f12f	Vacuum
+0005f136	BitAnd
+0005f13d	BitOr
+0005f143	ShiftLeft
+0005f14d	ShiftRight
+0005f15c	Subtract
+0005f165	Multiply
+0005f16e	Divide
+0005f175	Remainder
+0005f17f	Concat
+0005f186	Negative
+0005f18f	MoveLe
+0005f196	BitNot
+0005f19d	String8
+0005f1ab	DropTable
+0005f1b5	MakeRecord
+0005f1c0	AggFinal
+0005f1d2	TableLock
+0005f1dc	FifoRead
+0005f1e5	Clear
+0005f1eb	IdxGT
+0005f1f1	MoveLt
+0005f1f8	VerifyCookie
+0005f205	AggStep
+0005f212	SetNumColumns
+0005f220	AbsValue
+0005f229	Transaction
+0005f235	VFilter
+0005f23d	VDestroy
+0005f246	ContextPop
+0005f251	IdxInsert
+0005f25b	Distinct
+0005f264	ReadCookie
+0005f26f	ForceInt
+0005f278	LoadAnalysis
+0005f285	Explain
+0005f28d	IfMemZero
+0005f297	OpenPseudo
+0005f2a2	OpenEphemeral
+0005f2b0	MemStore
+0005f2b9	Rewind
+0005f2c0	HexBlob
+0005f2c8	MoveGe
+0005f2cf	VBegin
+0005f2d6	VUpdate
+0005f2de	VCreate
+0005f2e6	MemMove
+0005f2ee	MemNull
+0005f2f6	NullRow
+0005f2fe	NotUsed_136
+0005f30a	NotUsed_137
+0005f316	NotUsed_138
+0005f322	ToText
+0005f329	ToBlob
+0005f330	ToNumeric
+0005f33a	ToInt
+0005f340	ToReal
+0005f5a0	��� �c�
+0005f5ae	malformed database schema
+0005f5c8	unsupported file format
+0005f5e0	database schema is locked: %s
+0005f603	opcode
+0005f613	order
+0005f61e	detail
+0005f640	CREATE TABLE sqlite_master(\n  type text,\n  name text,\n  tbl_name text,\n  rootpage integer,\n  sql text\n)
+0005f6c0	CREATE TEMP TABLE sqlite_temp_master(\n  type text,\n  name text,\n  tbl_name text,\n  rootpage integer,\n  sql text\n)
+0005f734	attached databases must use the same text encoding as main database
+0005f778	SELECT name, rootpage, sql FROM '%q'.%s
+0005f7a0	-x0
+0005f7c0	0123456789ABCDEF0123456789abcdef
+0005f880	                                                                         
+0005fa31	column%d
+0005fa3a	EXCEPT
+0005fa41	INTERSECT
+0005fa4b	UNION
+0005fa51	UNION ALL
+0005fa5b	ORDER
+0005fa61	GROUP
+0005fa67	%z:%d
+0005fa6d	sqlite_subquery_%p_
+0005fa81	no tables specified
+0005fa98	unknown or unsupported join type: %T%s%T%s%T
+0005fac8	RIGHT and FULL OUTER JOINs are not currently supported
+0005fb00	%s BY column number %d out of range - should be between 1 and %d
+0005fb44	a GROUP BY clause is required before HAVING
+0005fb70	aggregate functions are not allowed in the GROUP BY clause
+0005fbac	cannot join using column %s - column not present in both tables
+0005fbec	a NATURAL join may not have an ON or USING clause
+0005fc20	cannot have both ON and USING clauses in the same join
+0005fc58	ORDER BY term number %d does not match any result column
+0005fc94	ORDER BY position %d should be between 1 and %d
+0005fcc4	DISTINCT in aggregate must be followed by an expression
+0005fcfc	only a single result allowed for a SELECT that is part of an expression
+0005fd44	LIMIT clause should come after %s not before
+0005fd74	ORDER BY clause should come after %s not before
+0005fda4	SELECTs to the left and right of %s do not have the same number of result columns
+0005fdf8	sqlite3_get_table() called with two or more incompatible queries
+0005fe40	
+0005fea0	ABORTABLEFTEMPORARYADDATABASELECTHENDEFAULTRANSACTIONATURALTERAISEACHECKEYAFTEREFERENCESCAPELSEXCEPTRIGGEREGEXPLAINITIALLYANALYZEXCLUSIVEXISTSTATEMENTANDEFERRABLEATTACHAVINGLOBEFOREIGNOREINDEXAUTOINCREMENTBEGINNERENAMEBETWEENOTNULLIKEBYCASCADEFERREDELETECASECASTCOLLATECOLUMNCOMMITCONFLICTCONSTRAINTERSECTCREATECROSSCURRENT_DATECURRENT_TIMESTAMPLANDESCDETACHDISTINCTDROPRAGMATCHFAILIMITFROMFULLGROUPDATEIFIMMEDIATEINSERTINSTEADINTOFFSETISNULLJOINORDEREPLACEOUTERESTRICTPRIMARYQUERYRIGHTROLLBACKROWHENUNIONUNIQUEUSINGVACUUMVALUESVIEWHEREVIRTUAL
+000600c0	\Pk[
+00060140	
+000601c0	\t\n\t\t\t\n\r\n\t\t
+00060340	Y=�!o�[cY�0$_,`J�m5*(l\t4>hx*&i'9�b�AY:@C\*vd�a�\n Zn\rY;;;"#p?j/+%yrYwef){-.gBsu1Y2]Y3�k^t6|7z8
+00060590	interrupt
+0006059a	unrecognized token: "%T"
+000605b4	temporary trigger may not have qualified name
+000605e4	cannot create triggers on virtual tables
+00060610	cannot create %s trigger on view: %S
+00060638	cannot create INSTEAD OF trigger on table: %S
+00060668	cannot create trigger on system table
+0006068e	trigger %T already exists
+000606a8	BEFORE
+000606af	AFTER
+000606b5	CREATE TRIGGER 
+000606c5	aaada
+000606cb	type='trigger' AND name='%q'
+000606e8	no such trigger: %S
+000607a8	rows updated
+000607b5	_rowid_
+000607c0	
+000607c9	
+00060a28	rollback
+00060a31	commit
+00060a38	cannot 
+00060a40	database table is locked: 
+00060a5e	read-only table
+00060a70	SELECT name, rootpage, sql FROM '%q'.%s WHERE %s
+00060aa4	 transaction - SQL statements in progress
+00060ad0	Unsupported module operation: xNext
+00060af4	Unsupported module operation: xRowid
+00060b1c	Unsupported module operation: xColumn
+00060b44	cannot start a transaction within a transaction
+00060b74	cannot rollback - no transaction is active
+00060ba0	cannot commit - no transaction is active
+00060bc9	IG
+00060bcb	TABLE %s
+00060bd4	%z WITH INDEX %s
+00060be5	%z VIRTUAL TABLE INDEX %d:%s
+00060c02	%z ORDER BY
+00060c0e	%z AS %s
+00060c19	at most %d tables in a join
+00060c35	%z USING PRIMARY KEY
+00060c5b	Aundefined module %s for table %s
+00060c88	%.*s%Q%s
+00060c91	sqlite_rename_table
+00060ca5	sqlite_rename_trigger
+00060cbb	%s OR name=%Q
+00060cc9	tbl_name=%Q
+00060cd5	table %s may not be altered
+00060cf1	Cannot add a UNIQUE column
+00060d0c	Cannot add a column to a view
+00060d44	there is already another table or index with this name: %s
+00060d80	virtual tables may not be altered
+00060da4	UPDATE %Q.%s SET sql = CASE WHEN type = 'trigger' THEN sqlite_rename_trigger(sql, %Q)ELSE sqlite_rename_table(sql, %Q) END, tbl_name = %Q, name = CASE WHEN type='table' THEN %Q WHEN name LIKE 'sqlite_autoindex%%' AND type='index' THEN 'sqlite_autoindex_' || %Q || substr(name, %d+18,10) ELSE name END WHERE tbl_name=%Q AND (type='table' OR type='index' OR type='trigger');
+00060f1c	UPDATE sqlite_temp_master SET sql = sqlite_rename_trigger(sql, %Q), tbl_name = %Q WHERE %s;
+00060f78	UPDATE %Q.sqlite_sequence set name = %Q WHERE name = %Q
+00060fb0	Cannot add a column with non-constant default
+00060fe0	Cannot add a NOT NULL column with default value NULL
+00061018	Cannot add a PRIMARY KEY column
+00061038	UPDATE %Q.%s SET sql = substr(sql,1,%d) || ', ' || %Q || substr(sql,%d,length(sql)) WHERE type = 'table' AND name = %Q
+000610af	sqlite_stat1
+000610c0	DELETE FROM %Q.sqlite_stat1 WHERE tbl=%Q
+000610ec	CREATE TABLE %Q.sqlite_stat1(tbl,idx,stat)
+00061118	SELECT idx, stat FROM %Q.sqlite_stat1
+0006113e	unable to open database: %s
+0006115a	database %s is already in use
+00061178	no such database: %s
+0006118d	database %s is locked
+000611a3	cannot detach database %s
+000611bd	sqlite_detach
+000611cb	sqlite_attach
+000611dc	cannot ATTACH database within transaction
+00061208	too many attached databases - max %d
+00061230	cannot DETACH database within transaction
+0006125c	%s %T cannot reference objects in database %s
+00061500	explain
+00061508	create
+0006150f	temporary
+00061571	eekday 
+00061579	unixepoch
+00061583	start of 
+0006158d	month
+00061593	localtime
+000615ab	minute
+000615b2	second
+000615b9	%04d-%02d-%02d %02d:%02d:%02d
+000615eb	%02.3f
+000615f7	%.16g
+000615fd	julianday
+00061607	datetime
+00061610	strftime
+00061619	current_time
+00061626	current_timestamp
+00061638	current_date
+00062500	
+000625a0	���oFGHITKLMNOPQRST���*+JKLMNOPQRSTOPQRST=>?@ABCDEFGHI�KLMNOPQRST��X��Z[\]^_`a������h����*+��.KLMNOPQRST=>?@ABCDEFGHIKLMNOPQRST*+,�������
+00063d7c	parser stack overflow
+00063d92	incomplete SQL statement
+00063dc0	onoffalseyestruefull
+00063dd5	
+00063ddc	
+00063de3	
+00064010	temporary storage cannot be changed from within a transaction
+00064050	Safety level may not be changed inside a transaction
+00064085	vdbe_trace
+00064090	sql_trace
+0006409a	vdbe_listing
+000640a7	full_column_names
+000640b9	short_column_names
+000640cc	count_changes
+000640da	empty_result_callbacks
+000640f1	legacy_file_format
+00064104	fullfsync
+0006410e	ignore_check_constraints
+00064127	writable_schema
+00064137	omit_readlock
+00064145	read_uncommitted
+00064156	rowid 
+0006415d	 missing from index 
+00064172	wrong # of entries in index 
+0006418f	UTF-8
+0006419a	UTF-16le
+000641a3	UTF16le
+000641ab	UTF-16be
+000641b4	UTF16be
+000641bc	UTF-16
+000641c3	UTF16
+000641c9	default_cache_size
+000641e0	page_size
+000641ea	auto_vacuum
+000641f6	temp_store
+00064201	temp_store_directory
+00064216	synchronous
+00064222	not a writable directory
+0006423b	table_info
+00064254	notnull
+0006425c	dflt_value
+0006426a	index_info
+00064275	seqno
+0006427b	index_list
+0006428a	database_list
+00064298	collation_list
+000642a7	foreign_key_list
+000642b8	case_sensitive_like
+000642cc	integrity_check
+000642dc	unsupported encoding: %s
+000642f5	schema_version
+00064304	user_version
+00064311	*** in database %s ***\n
+00064340	abcdefghijklmnopqrstuvwxyz0123456789
+00064365	
+0006436d	ATTACH '%q' AS vacuum_db;
+00064387	BEGIN EXCLUSIVE;
+00064398	PRAGMA vacuum_db.synchronous=OFF
+000643bc	SELECT 'CREATE TABLE vacuum_db.' || substr(sql,14,100000000)   FROM sqlite_master WHERE type='table' AND name!='sqlite_sequence'   AND rootpage>0
+00064450	SELECT 'CREATE INDEX vacuum_db.' || substr(sql,14,100000000)  FROM sqlite_master WHERE sql LIKE 'CREATE INDEX %' 
+000644c4	SELECT 'CREATE UNIQUE INDEX vacuum_db.' || substr(sql,21,100000000)   FROM sqlite_master WHERE sql LIKE 'CREATE UNIQUE INDEX %'
+00064544	SELECT 'INSERT INTO vacuum_db.' || quote(name) || ' SELECT * FROM ' || quote(name) || ';'FROM sqlite_master WHERE type = 'table' AND name!='sqlite_sequence'   AND rootpage>0
+000645f4	SELECT 'DELETE FROM vacuum_db.' || quote(name) || ';' FROM vacuum_db.sqlite_master WHERE name='sqlite_sequence' 
+00064668	SELECT 'INSERT INTO vacuum_db.' || quote(name) || ' SELECT * FROM ' || quote(name) || ';' FROM vacuum_db.sqlite_master WHERE name=='sqlite_sequence';
+00064700	INSERT INTO vacuum_db.sqlite_master   SELECT type, name, tbl_name, rootpage, sql    FROM sqlite_master   WHERE type='view' OR type='trigger'      OR (type='table' AND rootpage=0)
+000647b4	cannot VACUUM from within a transaction
+00064819	zR
+.comment::00000000	
+.comment::00000001	GCC: (GNU) 3.4.6 20060404 (Red Hat 3.4.6-2)
+.comment::0000002d	
+.comment::0000002e	GCC: (GNU) 3.4.6 20060404 (Red Hat 3.4.6-3)
+.comment::0000005a	
+.comment::0000005b	GCC: (GNU) 3.4.6 20060404 (Red Hat 3.4.6-3)
+.comment::00000087	
+.comment::00000088	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000000b8	
+.comment::000000b9	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000000e9	
+.comment::000000ea	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000011a	
+.comment::0000011b	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000014b	
+.comment::0000014c	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000017c	
+.comment::0000017d	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000001ad	
+.comment::000001ae	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000001de	
+.comment::000001df	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000020f	
+.comment::00000210	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000240	
+.comment::00000241	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000271	
+.comment::00000272	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000002a2	
+.comment::000002a3	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000002d3	
+.comment::000002d4	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000304	
+.comment::00000305	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000335	
+.comment::00000336	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000366	
+.comment::00000367	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000397	
+.comment::00000398	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000003c8	
+.comment::000003c9	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000003f9	
+.comment::000003fa	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000042a	
+.comment::0000042b	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000045b	
+.comment::0000045c	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000048c	
+.comment::0000048d	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000004bd	
+.comment::000004be	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000004ee	
+.comment::000004ef	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000051f	
+.comment::00000520	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000550	
+.comment::00000551	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000581	
+.comment::00000582	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000005b2	
+.comment::000005b3	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000005e3	
+.comment::000005e4	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000614	
+.comment::00000615	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000645	
+.comment::00000646	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000676	
+.comment::00000677	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000006a7	
+.comment::000006a8	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000006d8	
+.comment::000006d9	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000709	
+.comment::0000070a	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000073a	
+.comment::0000073b	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000076b	
+.comment::0000076c	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000079c	
+.comment::0000079d	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000007cd	
+.comment::000007ce	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::000007fe	
+.comment::000007ff	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::0000082f	
+.comment::00000830	GCC: (GNU) 3.4.2 20041017 (Red Hat 3.4.2-6.fc3)
+.comment::00000860	
+.comment::00000861	GCC: (GNU) 3.4.6 20060404 (Red Hat 3.4.6-3)
+.comment::0000088d	
+.comment::0000088e	GCC: (GNU) 3.4.6 20060404 (Red Hat 3.4.6-3)
+.comment::000008ba	
+.comment::000008bb	GCC: (GNU) 3.4.6 20060404 (Red Hat 3.4.6-3)
+.comment::000008e7	
+.comment::000008e8	GCC: (GNU) 3.4.6 20060404 (Red Hat 3.4.6-3)
+.comment::00000914	
+.comment::00000915	GCC: (GNU) 3.4.6 20060404 (Red Hat 3.4.6-3)
+.comment::00000941	
+.comment::00000942	GCC: (GNU) 3.4.6 20060404 (Red Hat 3.4.6-3)
+.comment::0000096e	
+.comment::0000096f	GCC: (GNU) 3.4.6 20060404 (Red Hat 3.4.6-2)
+.debug_frame::00000009	
+.debug_frame::0000012d	
+.debug_frame::0000078d	
+.debug_frame::00000c85	
+.debug_frame::00000cc1	
+.debug_frame::00001125	
+.debug_frame::00001909	
+.debug_frame::00001f1d	
+.debug_frame::00001fd5	
+.debug_frame::000023c9	
+.debug_frame::000024cd	
+.debug_frame::0000251d	
+.debug_frame::00002855	
+.debug_frame::0000292d	
+.debug_frame::00003a8d	
+.debug_frame::00004489	
+.debug_frame::00004579	
+.debug_frame::000046cd	
+.debug_frame::00004d5d	
+.debug_frame::00005235	
+.debug_frame::000053dd	
+.debug_frame::00005575	
+.debug_frame::00005645	
+.debug_frame::000057c5	
+.debug_frame::00006071	
+.debug_frame::000061f5	
+.debug_frame::00006321	
+.debug_frame::00006945	
+.debug_frame::000069d1	
+.debug_frame::00006a99	
+.debug_frame::00006d89	
+.debug_frame::00006e4d	
+.debug_frame::000070c5	
+.debug_frame::0000748d	
+.debug_frame::0000761d	
+.debug_frame::00007795	
+.debug_frame::00007975	
+.debug_frame::000079d1	
+.debug_frame::00007c99	
+.debug_frame::00007ec1	
+.debug_frame::0000803d	
+.debug_str::00000000	unsigned int
+.shstrtab::00000001	.symtab
+.shstrtab::00000009	.strtab
+.shstrtab::00000011	.shstrtab
+.shstrtab::0000001b	.hash
+.shstrtab::00000021	.dynsym
+.shstrtab::00000029	.dynstr
+.shstrtab::00000031	.gnu.version
+.shstrtab::0000003e	.gnu.version_r
+.shstrtab::0000004d	.rel.dyn
+.shstrtab::00000056	.rel.plt
+.shstrtab::0000005f	.init
+.shstrtab::00000065	.text
+.shstrtab::0000006b	.fini
+.shstrtab::00000071	.rodata
+.shstrtab::00000079	.eh_frame_hdr
+.shstrtab::00000087	.eh_frame
+.shstrtab::00000091	.ctors
+.shstrtab::00000098	.dtors
+.shstrtab::0000009f	.jcr
+.shstrtab::000000a4	.dynamic
+.shstrtab::000000ad	.got
+.shstrtab::000000b2	.got.plt
+.shstrtab::000000bb	.data
+.shstrtab::000000c1	.bss
+.shstrtab::000000c6	.comment
+.shstrtab::000000cf	.debug_aranges
+.shstrtab::000000de	.debug_pubnames
+.shstrtab::000000ee	.debug_info
+.shstrtab::000000fa	.debug_abbrev
+.shstrtab::00000108	.debug_line
+.shstrtab::00000114	.debug_frame
+.shstrtab::00000121	.debug_str
+.shstrtab::0000012c	.debug_loc
+.shstrtab::00000137	.debug_macinfo
+.shstrtab::00000146	.debug_ranges
+.strtab::00000001	call_gmon_start
+.strtab::00000011	crtstuff.c
+.strtab::0000001c	__CTOR_LIST__
+.strtab::0000002a	__DTOR_LIST__
+.strtab::00000038	__JCR_LIST__
+.strtab::00000045	p.0
+.strtab::00000049	completed.1
+.strtab::00000055	__do_global_dtors_aux
+.strtab::0000006b	frame_dummy
+.strtab::00000077	__CTOR_END__
+.strtab::00000084	__DTOR_END__
+.strtab::00000091	__FRAME_END__
+.strtab::0000009f	__JCR_END__
+.strtab::000000ab	__do_global_ctors_aux
+.strtab::000000c1	test.c
+.strtab::000000c8	__FUNCTION__.0
+.strtab::000000d7	sqlite_exec_cmd
+.strtab::000000e7	update_select_callback
+.strtab::000000fe	rambos_getPasswdByUsername
+.strtab::00000119	parse_argument
+.strtab::00000128	__FUNCTION__.1
+.strtab::00000137	start_update_data
+.strtab::00000149	dump_module
+.strtab::00000155	__FUNCTION__.2
+.strtab::00000164	main.c
+.strtab::0000016b	binCollFunc
+.strtab::00000177	nocaseCollatingFunc
+.strtab::0000018b	delays.2
+.strtab::00000194	totals.3
+.strtab::0000019d	sqliteDefaultBusyCallback
+.strtab::000001b7	outOfMemBe.0
+.strtab::000001c4	misuseBe.1
+.strtab::000001cf	createCollation
+.strtab::000001df	openDatabase
+.strtab::000001ec	os_unix.c
+.strtab::000001f6	inMutex
+.strtab::000001fe	sqlite3UnixIoMethod
+.strtab::00000212	unixClose
+.strtab::0000021c	unixOpenDirectory
+.strtab::0000022e	unixRead
+.strtab::00000237	unixWrite
+.strtab::00000241	unixSeek
+.strtab::0000024a	unixTruncate
+.strtab::00000257	unixSync
+.strtab::00000260	unixSetFullSync
+.strtab::00000270	unixFileHandle
+.strtab::0000027f	unixFileSize
+.strtab::0000028c	unixLock
+.strtab::00000295	unixUnlock
+.strtab::000002a0	unixLockState
+.strtab::000002ae	unixCheckReservedLock
+.strtab::000002c4	openHash
+.strtab::000002cd	lockHash
+.strtab::000002d6	releaseLockInfo
+.strtab::000002e6	releaseOpenCnt
+.strtab::000002f5	azDirs.2
+.strtab::000002fe	zChars.3
+.strtab::00000307	full_fsync
+.strtab::00000312	allocateUnixFile
+.strtab::00000323	zeroData.0
+.strtab::0000032e	pTsd.1
+.strtab::00000335	random.c
+.strtab::0000033e	prng.0
+.strtab::00000345	util.c
+.strtab::0000034c	mallocHasFailed
+.strtab::0000035c	hexToInt
+.strtab::00000365	vdbeapi.c
+.strtab::0000036f	nullMem.0
+.strtab::00000379	columnMem
+.strtab::00000383	columnMallocFailure
+.strtab::00000397	columnName
+.strtab::000003a2	vdbeUnbind
+.strtab::000003ad	bindText
+.strtab::000003b6	createVarMap
+.strtab::000003c3	vdbeaux.c
+.strtab::000003cd	resizeOpArray
+.strtab::000003db	freeEphemeralFunction
+.strtab::000003f1	freeP3
+.strtab::000003f8	releaseMemArray
+.strtab::00000408	masks.1
+.strtab::00000410	closeAllCursors
+.strtab::00000420	Cleanup
+.strtab::00000428	aSize.0
+.strtab::00000430	vdbefifo.c
+.strtab::0000043b	allocatePage
+.strtab::00000448	vdbemem.c
+.strtab::00000452	utf.c
+.strtab::00000458	xtra_utf8_bytes
+.strtab::00000468	xtra_utf8_bits
+.strtab::00000477	legacy.c
+.strtab::00000480	vtab.c
+.strtab::00000487	addModuleArgument
+.strtab::00000499	addArgumentToVtab
+.strtab::000004ab	vtabCallConstructor
+.strtab::000004bf	addToVTrans
+.strtab::000004cb	callFinaliser
+.strtab::000004d9	auth.c
+.strtab::000004e0	sqliteAuthBadReturnCode
+.strtab::000004f8	btree.c
+.strtab::00000500	zMagicHeader
+.strtab::0000050d	get2byte
+.strtab::00000516	get4byte
+.strtab::0000051f	put2byte
+.strtab::00000528	put4byte
+.strtab::00000531	queryTableLock
+.strtab::00000540	lockTable
+.strtab::0000054a	unlockAllTables
+.strtab::0000055a	ptrmapPageno
+.strtab::00000567	releasePage
+.strtab::00000573	ptrmapPut
+.strtab::0000057d	ptrmapGet
+.strtab::00000587	findCell
+.strtab::00000590	findOverflowCell
+.strtab::000005a1	parseCellPtr
+.strtab::000005ae	cellSizePtr
+.strtab::000005ba	ptrmapPutOvflPtr
+.strtab::000005cb	ptrmapPutOvfl
+.strtab::000005d9	defragmentPage
+.strtab::000005e8	allocateSpace
+.strtab::000005f6	decodeFlags
+.strtab::00000602	initPage
+.strtab::0000060b	zeroPage
+.strtab::00000614	getPage
+.strtab::0000061c	getAndInitPage
+.strtab::0000062b	pageDestructor
+.strtab::0000063a	pageReinit
+.strtab::00000645	unlockBtreeIfUnused
+.strtab::00000659	lockBtreeWithRetry
+.strtab::0000066c	relocatePage
+.strtab::00000679	dfltCompare
+.strtab::00000685	getCellInfo
+.strtab::00000691	getPayload
+.strtab::0000069c	fetchPayload
+.strtab::000006a9	moveToChild
+.strtab::000006b5	isRootPage
+.strtab::000006c0	moveToParent
+.strtab::000006cd	moveToLeftmost
+.strtab::000006dc	moveToRightmost
+.strtab::000006ec	moveToRoot
+.strtab::000006f7	restoreOrClearCursorPositionX
+.strtab::00000715	checkReadLocks
+.strtab::00000724	saveAllCursors
+.strtab::00000733	freePage
+.strtab::0000073c	clearCell
+.strtab::00000746	fillInCell
+.strtab::00000751	reparentPage
+.strtab::0000075e	reparentChildPages
+.strtab::00000771	dropCell
+.strtab::0000077a	insertCell
+.strtab::00000785	assemblePage
+.strtab::00000792	balance
+.strtab::0000079a	balance_nonroot
+.strtab::000007aa	clearDatabasePage
+.strtab::000007bc	checkAppendMsg
+.strtab::000007cb	checkRef
+.strtab::000007d4	checkPtrmap
+.strtab::000007e0	checkList
+.strtab::000007ea	checkTreePage
+.strtab::000007f8	build.c
+.strtab::00000800	freeIndex
+.strtab::0000080a	sqliteResetColumnNames
+.strtab::00000821	identLength
+.strtab::0000082d	identPut
+.strtab::00000836	destroyRootPage
+.strtab::00000846	sqlite3RefillIndex
+.strtab::00000859	reindexTable
+.strtab::00000866	reindexDatabases
+.strtab::00000877	callback.c
+.strtab::00000882	aEnc.0
+.strtab::00000889	delete.c
+.strtab::00000892	expr.c
+.strtab::00000899	comparisonAffinity
+.strtab::000008ac	binaryCompareCollSeq
+.strtab::000008c1	codeCompare
+.strtab::000008cd	walkExprList
+.strtab::000008da	walkExprTree
+.strtab::000008e7	exprNodeIsConstant
+.strtab::000008fa	lookupName
+.strtab::00000905	nameResolverStep
+.strtab::00000916	codeInteger
+.strtab::00000922	one.0
+.strtab::00000928	analyzeAggregate
+.strtab::00000939	func.c
+.strtab::00000940	globInfo
+.strtab::00000949	likeInfoNorm
+.strtab::00000956	likeInfoAlt
+.strtab::00000962	sqlite3GetFuncCollSeq
+.strtab::00000978	minmaxFunc
+.strtab::00000983	typeofFunc
+.strtab::0000098e	lengthFunc
+.strtab::00000999	absFunc
+.strtab::000009a1	substrFunc
+.strtab::000009ac	roundFunc
+.strtab::000009b6	upperFunc
+.strtab::000009c0	lowerFunc
+.strtab::000009ca	ifnullFunc
+.strtab::000009d5	randomFunc
+.strtab::000009e0	last_insert_rowid
+.strtab::000009f2	changes
+.strtab::000009fa	total_changes
+.strtab::00000a08	patternCompare
+.strtab::00000a17	likeFunc
+.strtab::00000a20	nullifFunc
+.strtab::00000a2b	versionFunc
+.strtab::00000a37	hexdigits.2
+.strtab::00000a43	quoteFunc
+.strtab::00000a4d	loadExt
+.strtab::00000a55	sumStep
+.strtab::00000a5d	sumFinalize
+.strtab::00000a69	avgFinalize
+.strtab::00000a75	totalFinalize
+.strtab::00000a83	countStep
+.strtab::00000a8d	countFinalize
+.strtab::00000a9b	minmaxStep
+.strtab::00000aa6	minMaxFinalize
+.strtab::00000ab5	setLikeOptFlag
+.strtab::00000ac4	aFuncs.0
+.strtab::00000acd	aAggs.1
+.strtab::00000ad5	hash.c
+.strtab::00000adc	strHash
+.strtab::00000ae4	strCompare
+.strtab::00000aef	binHash
+.strtab::00000af7	binCompare
+.strtab::00000b02	hashFunction
+.strtab::00000b0f	insertElement
+.strtab::00000b1d	rehash
+.strtab::00000b24	findElementGivenHash
+.strtab::00000b39	insert.c
+.strtab::00000b42	selectReadsTable
+.strtab::00000b53	loadext.c
+.strtab::00000b5d	aAutoExtension
+.strtab::00000b6c	nAutoExtension
+.strtab::00000b7b	opcodes.c
+.strtab::00000b85	os.c
+.strtab::00000b8a	pager.c
+.strtab::00000b92	aJournalMagic
+.strtab::00000ba0	read32bits
+.strtab::00000bab	put32bits
+.strtab::00000bb5	write32bits
+.strtab::00000bc1	pager_error
+.strtab::00000bcd	readMasterJournal
+.strtab::00000bdf	seekJournalHdr
+.strtab::00000bee	writeJournalHdr
+.strtab::00000bfe	readJournalHdr
+.strtab::00000c0d	page_add_to_stmt_list
+.strtab::00000c23	pager_lookup
+.strtab::00000c30	pager_unwritelock
+.strtab::00000c42	pager_cksum
+.strtab::00000c4e	makeClean
+.strtab::00000c58	pager_playback_one_page
+.strtab::00000c70	pager_truncate
+.strtab::00000c7f	pager_playback
+.strtab::00000c8e	sqlite3pager_opentemp
+.strtab::00000ca4	clearHistory
+.strtab::00000cb1	unlinkHashChain
+.strtab::00000cc1	unlinkPage
+.strtab::00000ccc	memoryTruncate
+.strtab::00000cdb	pager_wait_on_lock
+.strtab::00000cee	_page_ref
+.strtab::00000cf8	syncJournal
+.strtab::00000d04	merge_pagelist
+.strtab::00000d13	pager_write_pagelist
+.strtab::00000d28	pager_get_all_dirty_pages
+.strtab::00000d42	pager_open_journal
+.strtab::00000d55	makeDirty
+.strtab::00000d5f	prepare.c
+.strtab::00000d69	corruptSchema
+.strtab::00000d77	master_schema.0
+.strtab::00000d87	temp_master_schema.1
+.strtab::00000d9c	sqlite3InitOne
+.strtab::00000dab	printf.c
+.strtab::00000db4	aPrefix
+.strtab::00000dbc	aDigits
+.strtab::00000dc4	fmtinfo
+.strtab::00000dcc	et_getdigit
+.strtab::00000dd8	mout
+.strtab::00000ddd	spaces.0
+.strtab::00000de6	base_vprintf
+.strtab::00000df3	printf_realloc
+.strtab::00000e02	select.c
+.strtab::00000e0b	clearSelect
+.strtab::00000e17	keywords.0
+.strtab::00000e22	columnIndex
+.strtab::00000e2e	setToken
+.strtab::00000e37	addWhereTerm
+.strtab::00000e44	setJoinExpr
+.strtab::00000e50	pushOntoSorter
+.strtab::00000e5f	codeOffset
+.strtab::00000e6a	codeDistinct
+.strtab::00000e77	selectInnerLoop
+.strtab::00000e87	keyInfoFromExprList
+.strtab::00000e9b	generateSortTail
+.strtab::00000eac	columnType
+.strtab::00000eb7	generateColumnNames
+.strtab::00000ecb	selectOpName
+.strtab::00000ed8	computeLimitRegisters
+.strtab::00000eee	createSortingIndex
+.strtab::00000f01	multiSelectCollSeq
+.strtab::00000f14	substExprList
+.strtab::00000f22	substExpr
+.strtab::00000f2c	processOrderGroupBy
+.strtab::00000f40	prepSelectStmt
+.strtab::00000f4f	matchOrderbyToColumn
+.strtab::00000f64	resetAccumulator
+.strtab::00000f75	finalizeAggFunctions
+.strtab::00000f8a	updateAccumulator
+.strtab::00000f9c	multiSelect
+.strtab::00000fa8	table.c
+.strtab::00000fb0	sqlite3_get_table_cb
+.strtab::00000fc5	tokenize.c
+.strtab::00000fd0	zText.0
+.strtab::00000fd8	aHash.1
+.strtab::00000fe0	aNext.2
+.strtab::00000fe8	aLen.3
+.strtab::00000fef	aOffset.4
+.strtab::00000ff9	aCode.5
+.strtab::00001001	keywordCode
+.strtab::0000100d	getToken
+.strtab::00001016	trigger.c
+.strtab::00001020	insertTrig.1
+.strtab::0000102d	sqlitePersistTriggerStep
+.strtab::00001046	tableOfTrigger
+.strtab::00001055	dropTrigger.0
+.strtab::00001063	checkColumnOverLap
+.strtab::00001076	targetSrcList
+.strtab::00001084	update.c
+.strtab::0000108d	vdbe.c
+.strtab::00001094	_storeTypeInfo
+.strtab::000010a3	popStack
+.strtab::000010ac	allocateCursor
+.strtab::000010bb	applyNumericAffinity
+.strtab::000010d0	applyAffinity
+.strtab::000010de	and_logic.0
+.strtab::000010ea	or_logic.1
+.strtab::000010f5	where.c
+.strtab::000010fd	whereClauseInit
+.strtab::0000110d	whereClauseClear
+.strtab::0000111e	whereClauseInsert
+.strtab::00001130	whereSplit
+.strtab::0000113b	getMask
+.strtab::00001143	exprSelectTableUsage
+.strtab::00001158	exprListTableUsage
+.strtab::0000116b	exprTableUsage
+.strtab::0000117a	operatorMask
+.strtab::00001187	findTerm
+.strtab::00001190	ops.0
+.strtab::00001196	exprAnalyze
+.strtab::000011a2	exprAnalyzeAll
+.strtab::000011b1	sortableByRowid
+.strtab::000011c1	estLog
+.strtab::000011c8	disableTerm
+.strtab::000011d4	buildIndexProbe
+.strtab::000011e4	codeEqualityTerm
+.strtab::000011f5	codeAllEqualityTerms
+.strtab::0000120a	whereInfoFree
+.strtab::00001218	alter.c
+.strtab::00001220	renameTableFunc
+.strtab::00001230	renameTriggerFunc
+.strtab::00001242	whereTempTriggers
+.strtab::00001254	reloadTableSchema
+.strtab::00001266	analyze.c
+.strtab::00001270	openStatTable
+.strtab::0000127e	analyzeOneTable
+.strtab::0000128e	loadAnalysis
+.strtab::0000129b	analyzeDatabase
+.strtab::000012ab	analyzeTable
+.strtab::000012b8	analysisLoader
+.strtab::000012c7	attach.c
+.strtab::000012d0	resolveAttachExpr
+.strtab::000012e2	attachFunc
+.strtab::000012ed	detachFunc
+.strtab::000012f8	codeAttach
+.strtab::00001303	enc.0
+.strtab::00001309	complete.c
+.strtab::00001314	trans.0
+.strtab::0000131c	date.c
+.strtab::00001323	getDigits
+.strtab::0000132d	parseHhMmSs
+.strtab::00001339	computeJD
+.strtab::00001343	computeYMD
+.strtab::0000134e	computeHMS
+.strtab::00001359	computeYMD_HMS
+.strtab::00001368	clearYMD_HMS_TZ
+.strtab::00001378	localtimeOffset
+.strtab::00001388	isDate
+.strtab::0000138f	juliandayFunc
+.strtab::0000139d	datetimeFunc
+.strtab::000013aa	timeFunc
+.strtab::000013b3	dateFunc
+.strtab::000013bc	strftimeFunc
+.strtab::000013c9	ctimeFunc
+.strtab::000013d3	cdateFunc
+.strtab::000013dd	ctimestampFunc
+.strtab::000013ec	parse.c
+.strtab::000013f4	yy_action
+.strtab::000013fe	yyFallback
+.strtab::00001409	yy_lookahead
+.strtab::00001416	yy_default
+.strtab::00001421	yy_shift_ofst
+.strtab::0000142f	yyRuleInfo
+.strtab::0000143a	yy_reduce_ofst
+.strtab::00001449	yy_destructor
+.strtab::00001457	yy_pop_parser_stack
+.strtab::0000146b	yy_find_shift_action
+.strtab::00001480	yy_find_reduce_action
+.strtab::00001496	yy_shift
+.strtab::0000149f	yy_accept
+.strtab::000014a9	yy_parse_failed
+.strtab::000014b9	yy_syntax_error
+.strtab::000014c9	pragma.c
+.strtab::000014d2	zText.8
+.strtab::000014da	iOffset.9
+.strtab::000014e4	iLength.10
+.strtab::000014ef	iValue.11
+.strtab::000014f9	getSafetyLevel
+.strtab::00001508	getBoolean
+.strtab::00001513	invalidateTempStorage
+.strtab::00001529	returnSingleInt
+.strtab::00001539	getCacheSize.0
+.strtab::00001548	aPragma.12
+.strtab::00001553	noDflt.1
+.strtab::0000155c	endCode.2
+.strtab::00001566	idxErr.3
+.strtab::0000156f	cntIdx.4
+.strtab::00001578	encnames.5
+.strtab::00001583	setCookie.6
+.strtab::0000158f	readCookie.7
+.strtab::0000159c	vacuum.c
+.strtab::000015a5	execSql
+.strtab::000015ad	execExecSql
+.strtab::000015b9	zChars.1
+.strtab::000015c2	aCopy.0
+.strtab::000015ca	__divdi3
+.strtab::000015d3	__dso_handle
+.strtab::000015e0	__umoddi3
+.strtab::000015ea	__udivdi3
+.strtab::000015f4	__fixunsdfdi
+.strtab::00001601	__moddi3
+.strtab::0000160a	sqlite3_result_value
+.strtab::0000161f	sqlite3DropTrigger
+.strtab::00001632	sqlite3BtreeCreateTable
+.strtab::0000164a	sqlite3ValueBytes
+.strtab::0000165c	sqlite3BtreeFactory
+.strtab::00001670	sqlite3MinimumFileFormat
+.strtab::00001689	sqlite3VdbeMemFinalize
+.strtab::000016a0	sqlite3BtreePager
+.strtab::000016b2	sqlite3MallocX
+.strtab::000016c1	sqlite3pager_sync
+.strtab::000016d3	sqlite3GenerateIndexKey
+.strtab::000016eb	sqlite3Init
+.strtab::000016f7	sqlite3OsSeek
+.strtab::00001705	sqlite3pager_unref
+.strtab::00001718	sqlite3pager_filename
+.strtab::0000172e	usleep@@GLIBC_2.0
+.strtab::00001740	sqlite3GetVdbe
+.strtab::0000174f	sqlite3BtreeDelete
+.strtab::00001762	sqlite3ApiExit
+.strtab::00001771	sqlite3CheckCollSeq
+.strtab::00001785	sqlite3AuthContextPush
+.strtab::0000179c	sqlite3_set_authorizer
+.strtab::000017b3	sqlite3ValueFree
+.strtab::000017c4	sqlite3_bind_int
+.strtab::000017d5	sqlite3VdbeMemHandleBom
+.strtab::000017ed	sqlite3VdbeChangeToNoop
+.strtab::00001805	sqlite3IsIdChar
+.strtab::00001815	sqlite3ReadUtf8
+.strtab::00001825	sqlite3pager_rollback
+.strtab::0000183b	sqlite3ExprSpan
+.strtab::0000184b	sqlite3HexToBlob
+.strtab::0000185c	sqlite3ExprAssignVarNumber
+.strtab::00001877	sqlite3DeferForeignKey
+.strtab::0000188e	sqlite3StartTable
+.strtab::000018a0	sqlite3BtreeClearTable
+.strtab::000018b7	sqlite3_result_int
+.strtab::000018ca	sqlite3DropTable
+.strtab::000018db	sqlite3VdbeReset
+.strtab::000018ec	sqlite3BtreeInsert
+.strtab::000018ff	sqlite3GetVarint32
+.strtab::00001912	strchr@@GLIBC_2.0
+.strtab::00001924	sqlite3BtreeDataFetch
+.strtab::0000193a	sqlite3MemCompare
+.strtab::0000194c	sqlite3OpcodeNames
+.strtab::0000195f	sqlite3Parser
+.strtab::0000196d	sqlite3KeywordCode
+.strtab::00001980	sqlite3_create_collation16
+.strtab::0000199b	sqlite3StrDup
+.strtab::000019a9	sqlite3VdbeSerialTypeLen
+.strtab::000019c2	sqlite3ParserTokenName
+.strtab::000019d9	sqlite3TableAffinityStr
+.strtab::000019f1	sqlite3VdbeMemMakeWriteable
+.strtab::00001a0d	fdatasync@@GLIBC_2.0
+.strtab::00001a22	sqlite3_bind_blob
+.strtab::00001a34	sqlite3HashInit
+.strtab::00001a44	sqlite3_version
+.strtab::00001a54	sqlite3Pragma
+.strtab::00001a62	sqlite3ReallocOrFree
+.strtab::00001a77	sqlite3VtabArgInit
+.strtab::00001a8a	sqlite3BtreeMoveto
+.strtab::00001a9d	sqlite3SelectNew
+.strtab::00001aae	sqlite3_column_type
+.strtab::00001ac2	sqlite3AlterFinishAddColumn
+.strtab::00001ade	sqlite3CommitTransaction
+.strtab::00001af7	sqlite3LocateTable
+.strtab::00001b0a	sqlite3_result_null
+.strtab::00001b1e	sqlite3GenericAllocationSize
+.strtab::00001b3b	sqlite3_expired
+.strtab::00001b4b	sqlite3pager_set_busyhandler
+.strtab::00001b68	sqlite3_value_type
+.strtab::00001b7b	sqlite3_result_blob
+.strtab::00001b8f	sqlite3_close
+.strtab::00001b9d	sqlite3BtreeGetMeta
+.strtab::00001bb1	sqlite3ExprCodeAndCache
+.strtab::00001bc9	gt_mutex
+.strtab::00001bd2	sqlite3pager_stmt_begin
+.strtab::00001bea	sqlite3_value_blob
+.strtab::00001bfd	getpid@@GLIBC_2.0
+.strtab::00001c0f	_DYNAMIC
+.strtab::00001c18	sqlite3BtreeKeySize
+.strtab::00001c2c	strdup@@GLIBC_2.0
+.strtab::00001c3e	sqlite3_load_extension
+.strtab::00001c55	sqlite3VdbeFinalize
+.strtab::00001c69	__ctype_tolower_loc@@GLIBC_2.3
+.strtab::00001c88	sqlite3SchemaGet
+.strtab::00001c99	sqlite3OsRead
+.strtab::00001ca7	sqlite3VtabFinishParse
+.strtab::00001cbe	sqlite3_value_text
+.strtab::00001cd1	sqlite3_result_error
+.strtab::00001ce6	sqlite3BtreeBeginStmt
+.strtab::00001cfc	sqlite3VdbeMemSetDouble
+.strtab::00001d14	sqlite3FitsIn64Bits
+.strtab::00001d28	sqlite3Attach
+.strtab::00001d36	sqlite3_set_auxdata
+.strtab::00001d4a	sqlite3_column_bytes
+.strtab::00001d5f	sqlite3pager_read_fileheader
+.strtab::00001d7c	sqlite3BtreeGetAutoVacuum
+.strtab::00001d96	sqlite3IsLikeFunction
+.strtab::00001dac	sqlite3VdbeSetNumCols
+.strtab::00001dc2	sqlite3Dequote
+.strtab::00001dd1	sqlite3SrcListAddAlias
+.strtab::00001de8	sqlite3VdbeChangeEncoding
+.strtab::00001e02	sqlite3_bind_value
+.strtab::00001e15	sqlite3GenerateRowDelete
+.strtab::00001e2e	sqlite3CompareAffinity
+.strtab::00001e45	sqlite3_value_numeric_type
+.strtab::00001e60	sqlite3ExprCode
+.strtab::00001e70	sqlite3ExpirePreparedStatements
+.strtab::00001e90	sqlite3OsLock
+.strtab::00001e9e	sqlite3VtabCallConnect
+.strtab::00001eb5	sqlite3FixInit
+.strtab::00001ec4	write@@GLIBC_2.0
+.strtab::00001ed5	localtime@@GLIBC_2.0
+.strtab::00001eea	sqlite3ResultSetOfSelect
+.strtab::00001f03	sqlite3_open
+.strtab::00001f10	sqlite3BtreeNext
+.strtab::00001f21	sqlite3FreeX
+.strtab::00001f2e	sqlite3BtreeEof
+.strtab::00001f3e	strcmp@@GLIBC_2.0
+.strtab::00001f50	sqlite3_db_handle
+.strtab::00001f62	sqlite3utf16Substr
+.strtab::00001f75	close@@GLIBC_2.0
+.strtab::00001f86	sqlite3_vmprintf
+.strtab::00001f97	sqlite3pager_set_safety_level
+.strtab::00001fb5	sqlite3VtabBeginParse
+.strtab::00001fcb	sqlite3BtreeGetDirname
+.strtab::00001fe2	sqlite3pager_stmt_rollback
+.strtab::00001ffd	sqlite3VdbeChangeP2
+.strtab::00002011	fprintf@@GLIBC_2.0
+.strtab::00002024	sqlite3SchemaFree
+.strtab::00002036	sqlite3RegisterExpr
+.strtab::0000204a	sqlite3_value_text16
+.strtab::0000205f	sqlite3CodeVerifySchema
+.strtab::00002077	sqlite3_create_function
+.strtab::0000208f	sqlite3AddNotNull
+.strtab::000020a1	sqlite3VdbeFifoPush
+.strtab::000020b5	sqlite3_result_double
+.strtab::000020cb	sqlite3BeginTrigger
+.strtab::000020df	sqlite3VarintLen
+.strtab::000020f0	sqlite3VtabCallCreate
+.strtab::00002106	sqlite3PutVarint
+.strtab::00002117	sqlite3VdbeCreate
+.strtab::00002129	sqlite3_value_text16le
+.strtab::00002140	sqlite3ValueText
+.strtab::00002151	sqlite3BtreeLockTable
+.strtab::00002167	sqlite3CloseExtensions
+.strtab::0000217e	sqlite3NestedParse
+.strtab::00002191	sqlite3ExprIfFalse
+.strtab::000021a4	pthread_create@@GLIBC_2.1
+.strtab::000021be	sqlite3ParserAlloc
+.strtab::000021d1	unlink@@GLIBC_2.0
+.strtab::000021e3	sqlite3_result_text16le
+.strtab::000021fb	sqlite3UnixEnterMutex
+.strtab::00002211	sqlite3_bind_null
+.strtab::00002223	sqlite3AddPrimaryKey
+.strtab::00002238	sqlite3pager_write
+.strtab::0000224b	sqlite3SrcListAppend
+.strtab::00002260	sqlite3_changes
+.strtab::00002270	sqlite3_auto_extension
+.strtab::00002287	sqlite3OsOpenDirectory
+.strtab::0000229e	open64@@GLIBC_2.2
+.strtab::000022b0	sqlite3_extended_result_codes
+.strtab::000022ce	sqlite3VdbeHalt
+.strtab::000022de	sqlite3_value_int
+.strtab::000022f0	sqlite3VdbeFreeCursor
+.strtab::00002306	sqlite3UnixOpenReadWrite
+.strtab::0000231f	sqlite3IsRowid
+.strtab::0000232e	sqlite3VdbeGetOp
+.strtab::0000233f	sqlite3UnixIsDirWritable
+.strtab::00002358	sqlite3EndTable
+.strtab::00002368	sqlite3pager_stmt_commit
+.strtab::00002381	sqlite3pager_refcount
+.strtab::00002397	sqlite3HashClear
+.strtab::000023a8	sqlite3Reindex
+.strtab::000023b7	sqlite3WhereBegin
+.strtab::000023c9	sqlite3VdbeMemShallowCopy
+.strtab::000023e3	sqlite3ReleaseThreadData
+.strtab::000023fc	sqlite3_prepare16
+.strtab::0000240e	sqlite3pager_set_codec
+.strtab::00002425	sqlite3OsCheckReservedLock
+.strtab::00002440	sqlite3SelectDup
+.strtab::00002451	sqlite3Error
+.strtab::0000245e	sqlite3FixSelect
+.strtab::0000246f	sqlite3UpperToLower
+.strtab::00002483	g_membuf
+.strtab::0000248c	sqlite3VdbeMemNulTerminate
+.strtab::000024a7	sqlite3GenerateRowIndexDelete
+.strtab::000024c5	sqlite3IdListDelete
+.strtab::000024d9	sqlite3StrNDup
+.strtab::000024e8	sqlite3DropTriggerPtr
+.strtab::000024fe	sqlite3UnlinkAndDeleteIndex
+.strtab::0000251a	sqlite3_rollback_hook
+.strtab::00002530	sqlite3_bind_double
+.strtab::00002544	sqlite3FixSrcList
+.strtab::00002556	sqlite3FindDb
+.strtab::00002564	sqlite3Realloc
+.strtab::00002573	sqlite3HashInsert
+.strtab::00002585	sqlite3_finalize
+.strtab::00002596	sqlite3DropIndex
+.strtab::000025a7	sqlite3ThreadData
+.strtab::000025b9	sqlite3BtreeCopyFile
+.strtab::000025ce	__errno_location@@GLIBC_2.0
+.strtab::000025ea	sqlite3VdbeFifoPop
+.strtab::000025fd	sqlite3VdbeSetColName
+.strtab::00002613	sqlite3AlterFunctions
+.strtab::00002629	sqlite3_declare_vtab
+.strtab::0000263e	sqlite3_column_text
+.strtab::00002652	sqlite3BtreeGetPageSize
+.strtab::0000266a	sqlite3DeleteTable
+.strtab::0000267d	sqlite3_result_int64
+.strtab::00002692	sqlite3pager_dirname
+.strtab::000026a7	sqlite3ExprAnalyzeAggList
+.strtab::000026c1	sqlite3UnlinkAndDeleteTable
+.strtab::000026dd	sqlite3WhereEnd
+.strtab::000026ed	sqlite3VdbeMemSetNull
+.strtab::00002703	sqlite3IndexAffinityStr
+.strtab::0000271b	sqlite3UnixTempFileName
+.strtab::00002733	sqlite3BtreeIsInReadTrans
+.strtab::0000274d	sqlite3VdbeMemNumerify
+.strtab::00002764	sqlite3VtabSync
+.strtab::00002774	access@@GLIBC_2.0
+.strtab::00002786	sqlite3_progress_handler
+.strtab::0000279f	sqlite3Select
+.strtab::000027ad	sqlite3FindCollSeq
+.strtab::000027c0	_init
+.strtab::000027c6	sqlite3VtabBegin
+.strtab::000027d7	sqlite3Insert
+.strtab::000027e5	sqlite3AtoF
+.strtab::000027f1	sqlite3BtreeKeyFetch
+.strtab::00002806	sqlite3AuthCheck
+.strtab::00002817	sqlite3pager_truncate
+.strtab::0000282d	sqlite3ExprIfTrue
+.strtab::0000283f	sqlite3pager_dont_rollback
+.strtab::0000285a	sqlite3BtreeFlags
+.strtab::0000286c	sqlite3VdbeMemSetStr
+.strtab::00002881	sqlite3AffinityType
+.strtab::00002895	sqlite3_result_error16
+.strtab::000028ac	sqlite3pager_open
+.strtab::000028be	sqlite3VdbeMemRelease
+.strtab::000028d4	malloc@@GLIBC_2.0
+.strtab::000028e6	sqlite3ResetInternalSchema
+.strtab::00002901	sqlite3ExprDup
+.strtab::00002910	sqlite3UnixOpenExclusive
+.strtab::00002929	sqlite3StrICmp
+.strtab::00002938	sqlite3_collation_needed
+.strtab::00002951	sqlite3_apis
+.strtab::0000295e	sqlite3OsWrite
+.strtab::0000296d	sqlite3_busy_handler
+.strtab::00002982	sqlite3MallocFailed
+.strtab::00002996	sqlite3ExprFunction
+.strtab::000029aa	sqlite3UnixSyncDirectory
+.strtab::000029c3	sqlite3BtreeSchema
+.strtab::000029d6	sqlite3_enable_shared_cache
+.strtab::000029f2	sqlite3StrNICmp
+.strtab::00002a02	sqlite3_user_data
+.strtab::00002a14	sqlite3UnixFullPathname
+.strtab::00002a2c	sqlite3IsNumber
+.strtab::00002a3c	sqlite3ColumnDefault
+.strtab::00002a51	sqlite3_column_bytes16
+.strtab::00002a68	sqlite3FinishTrigger
+.strtab::00002a7d	sqlite3_errmsg16
+.strtab::00002a8e	sqlite3SchemaToIndex
+.strtab::00002aa3	sqlite3_column_count
+.strtab::00002ab8	sqlite3VdbeRealValue
+.strtab::00002acd	sqlite3VdbeJumpHere
+.strtab::00002ae1	sqlite3_sleep
+.strtab::00002aef	stdout@@GLIBC_2.0
+.strtab::00002b01	sqlite3CreateForeignKey
+.strtab::00002b19	sqlite3pager_lookup
+.strtab::00002b2d	stderr@@GLIBC_2.0
+.strtab::00002b3f	sqlite3BtreeDropTable
+.strtab::00002b55	sqlite3TriggerDeleteStep
+.strtab::00002b6e	sqlite3BtreeSyncDisabled
+.strtab::00002b87	sqlite3VdbeDelete
+.strtab::00002b99	sqlite3_transfer_bindings
+.strtab::00002bb3	sqlite3_column_blob
+.strtab::00002bc7	sqlite3MPrintf
+.strtab::00002bd6	sqlite3BeginWriteOperation
+.strtab::00002bf1	sqlite3_column_value
+.strtab::00002c06	sqlite3DeleteTriggerStep
+.strtab::00002c1f	sqlite3_trace
+.strtab::00002c2d	sqlite3FixExprList
+.strtab::00002c40	sqlite3_reset
+.strtab::00002c4e	sqlite3_create_module
+.strtab::00002c64	sqlite3_errmsg
+.strtab::00002c73	sqlite3OpenMasterTable
+.strtab::00002c8a	sqlite3InitCallback
+.strtab::00002c9e	sqlite3FindTable
+.strtab::00002caf	sqlite3_malloc
+.strtab::00002cbe	sqlite3pager_set_reiniter
+.strtab::00002cd8	sqlite3pager_begin
+.strtab::00002ceb	sqlite3VdbeIdxRowidLen
+.strtab::00002d02	sqlite3IdListAppend
+.strtab::00002d16	sqlite3ExprAnalyzeAggregates
+.strtab::00002d33	sqlite3GetVarint
+.strtab::00002d44	sqlite3VdbeMemMove
+.strtab::00002d57	sqlite3OpenTempDatabase
+.strtab::00002d6f	sqlite3_value_text16be
+.strtab::00002d86	sqlite3UnixInMutex
+.strtab::00002d99	sqlite3OsUnlock
+.strtab::00002da9	sqlite3BtreeIsInTrans
+.strtab::00002dbf	time@@GLIBC_2.0
+.strtab::00002dcf	sqlite3ExprResolveNames
+.strtab::00002de7	sqlite3ExprListDelete
+.strtab::00002dfd	sqlite3UnixSleep
+.strtab::00002e0e	sqlite3_step
+.strtab::00002e1b	sqlite3VtabOverloadFunction
+.strtab::00002e37	sqlite3pager_get
+.strtab::00002e48	sqlite3SetString
+.strtab::00002e59	sqlite3FindFunction
+.strtab::00002e6d	sqlite3VdbeOp3
+.strtab::00002e7c	pthread_mutex_lock@@GLIBC_2.0
+.strtab::00002e9a	sqlite3RootPageMoved
+.strtab::00002eaf	sqlite3BtreeIsInStmt
+.strtab::00002ec4	sqlite3BtreeSetBusyHandler
+.strtab::00002edf	sqlite3VdbeList
+.strtab::00002eef	sqlite3_value_bytes
+.strtab::00002f03	sqlite3BtreeLast
+.strtab::00002f14	sqlite3UnixCurrentTime
+.strtab::00002f2b	sqlite3_value_int64
+.strtab::00002f3f	sqlite3VMPrintf
+.strtab::00002f4f	sqlite3pager_pagecount
+.strtab::00002f66	sqlite3BtreeGetJournalname
+.strtab::00002f81	sqlite3AddCheckConstraint
+.strtab::00002f9b	sqlite3ExprDelete
+.strtab::00002fad	sqlite3VdbeSerialGet
+.strtab::00002fc2	sqlite3DeleteTrigger
+.strtab::00002fd7	sqlite3CreateFunc
+.strtab::00002fe9	sqlite3BtreeSetAutoVacuum
+.strtab::00003003	sqlite3LocateCollSeq
+.strtab::00003018	sqlite3_open16
+.strtab::00003027	sqlite3UnixRandomSeed
+.strtab::0000303d	sqlite3AutoLoadExtensions
+.strtab::00003057	strlen@@GLIBC_2.0
+.strtab::00003069	sqlite3AlterBeginAddColumn
+.strtab::00003084	sqlite3VdbeMakeReady
+.strtab::00003099	sleep@@GLIBC_2.0
+.strtab::000030aa	sqlite3pager_movepage
+.strtab::000030c0	sqlite3_bind_parameter_count
+.strtab::000030dd	sqlite3OpenTable
+.strtab::000030ee	ftruncate64@@GLIBC_2.1
+.strtab::00003105	sqlite3VdbeAddOp
+.strtab::00003116	sqlite3OpenTableAndIndices
+.strtab::00003131	sqlite3Update
+.strtab::0000313f	sqlite3_enable_load_extension
+.strtab::0000315d	sqlite3_last_insert_rowid
+.strtab::00003177	sqlite3ExprAffinity
+.strtab::0000318b	sqlite3ParserFree
+.strtab::0000319d	sqlite3_busy_timeout
+.strtab::000031b2	sqlite3pager_isreadonly
+.strtab::000031ca	sqlite3pager_close
+.strtab::000031dd	sqlite3utf16ByteLen
+.strtab::000031f1	sqlite3_errcode
+.strtab::00003201	sqlite3_complete
+.strtab::00003212	sqlite3_column_int64
+.strtab::00003227	sqlite3VdbeChangeP3
+.strtab::0000323b	__strtol_internal@@GLIBC_2.0
+.strtab::00003258	sqlite3Analyze
+.strtab::00003267	sqlite3_os_trace
+.strtab::00003278	sqlite3VdbeIntegerAffinity
+.strtab::00003293	sqlite3VdbeMemRealify
+.strtab::000032a9	sqlite3VdbeAddOpList
+.strtab::000032be	sqlite3_get_table
+.strtab::000032d0	sqlite3_result_text16
+.strtab::000032e6	sqlite3RollbackTransaction
+.strtab::00003301	sqlite3RunVacuum
+.strtab::00003312	sqlite3SelectDelete
+.strtab::00003326	sqlite3AddColumnType
+.strtab::0000333b	sqlite3_result_text
+.strtab::0000334f	sqlite3TriggersExist
+.strtab::00003364	sqlite3_complete16
+.strtab::00003377	sqlite3BtreeSync
+.strtab::00003388	sqlite3DeleteFrom
+.strtab::0000339a	sqlite3_column_name16
+.strtab::000033b0	sqlite3AlterRenameTable
+.strtab::000033c8	sqlite3pager_set_destructor
+.strtab::000033e4	sqlite3VdbeMemTranslate
+.strtab::000033fc	sqlite3Detach
+.strtab::0000340a	sqlite3AddCollateType
+.strtab::00003420	sqlite3OsLockState
+.strtab::00003433	sqlite3VdbeFifoClear
+.strtab::00003448	sqlite3VdbeMakeLabel
+.strtab::0000345d	sqlite3VtabUnlock
+.strtab::0000346f	__xstat64@@GLIBC_2.2
+.strtab::00003484	sqlite3VdbeSetChanges
+.strtab::0000349a	sqlite3ValueApplyAffinity
+.strtab::000034b4	__bss_start
+.strtab::000034c0	fsync@@GLIBC_2.0
+.strtab::000034d1	sqlite3VdbeRecordCompare
+.strtab::000034ea	sqlite3pager_nosync
+.strtab::000034fe	main
+.strtab::00003503	sqlite3BtreeCommit
+.strtab::00003516	sqlite3RunParser
+.strtab::00003527	sqlite3_commit_hook
+.strtab::0000353b	sqlite3one
+.strtab::00003546	sqlite3_bind_int64
+.strtab::00003559	sqlite3VdbeIntValue
+.strtab::0000356d	sqlite3SafetyCheck
+.strtab::00003580	sqlite3_free_table
+.strtab::00003593	sqlite3ExprAnd
+.strtab::000035a2	sqlite3VdbeTrace
+.strtab::000035b3	sqlite3VdbeSerialType
+.strtab::000035c9	sqlite3ExprCollSeq
+.strtab::000035dc	sqlite3VdbeMemCopy
+.strtab::000035ef	sqlite3BtreeCommitStmt
+.strtab::00003606	sqlite3_create_function16
+.strtab::00003620	sqlite3ExprIsInteger
+.strtab::00003635	sqlite3GenericFree
+.strtab::00003648	sqlite3UnixOpenReadOnly
+.strtab::00003660	sqlite3ErrStr
+.strtab::0000366e	sqlite3AttachFunctions
+.strtab::00003685	sqlite3pager_ref
+.strtab::00003696	sqlite3_column_decltype16
+.strtab::000036b0	sqlite3FinishCoding
+.strtab::000036c4	sqlite3IndexAffinityOk
+.strtab::000036db	sqlite3SrcListDup
+.strtab::000036ed	sqlite3JoinType
+.strtab::000036fd	sqlite3_column_double
+.strtab::00003713	sqlite3SrcListDelete
+.strtab::00003728	sqlite3_interrupt
+.strtab::0000373a	sqlite3ExprCodeExprList
+.strtab::00003752	realloc@@GLIBC_2.0
+.strtab::00003765	sqlite3BtreeRollbackStmt
+.strtab::0000377e	sqlite3RollbackAll
+.strtab::00003791	sqlite3CodeRowTrigger
+.strtab::000037a7	sqlite3_column_int
+.strtab::000037ba	sqlite3NameFromToken
+.strtab::000037cf	sqlite3_profile
+.strtab::000037df	sqlite3GenericRealloc
+.strtab::000037f5	sqlite3pager_overwrite
+.strtab::0000380c	sqlite3VtabLock
+.strtab::0000381c	sqlite3_collation_needed16
+.strtab::00003837	sqlite3VtabCallDestroy
+.strtab::0000384e	sqlite3_column_name
+.strtab::00003862	sqlite3VtabArgExtend
+.strtab::00003877	sqlite3_thread_cleanup
+.strtab::0000388e	relay_auth_module_init
+.strtab::000038a5	_fini
+.strtab::000038ab	sqlite3BtreeFirst
+.strtab::000038bd	fcntl@@GLIBC_2.0
+.strtab::000038ce	sqlite3_global_recover
+.strtab::000038e5	sqlite3VtabRollback
+.strtab::000038f9	sqlite3VdbePrintSql
+.strtab::0000390d	sqlite3ExprIsConstant
+.strtab::00003923	memcpy@@GLIBC_2.0
+.strtab::00003935	sqlite3SrcListAssignCursors
+.strtab::00003951	sqlite3OsClose
+.strtab::00003960	sqlite3SafetyOn
+.strtab::00003970	sqlite3VdbeMemSetInt64
+.strtab::00003987	sqlite3IsReadOnly
+.strtab::00003999	sqlite3_column_text16
+.strtab::000039af	sqlite3ExprOrFree
+.strtab::000039c1	sqlite3ValueFromExpr
+.strtab::000039d6	__ctype_toupper_loc@@GLIBC_2.3
+.strtab::000039f5	sqlite3_value_double
+.strtab::00003a0a	sqlite3BtreeGetFilename
+.strtab::00003a22	sqlite3CompleteInsertion
+.strtab::00003a3b	sqlite3_aggregate_context
+.strtab::00003a55	sqlite3ExprListAppend
+.strtab::00003a6b	sqlite3pager_dont_write
+.strtab::00003a83	sqlite3UnlinkAndDeleteTrigger
+.strtab::00003aa1	sqlite3BeginParse
+.strtab::00003ab3	sqlite3IdListIndex
+.strtab::00003ac6	sqlite3VdbeCountChanges
+.strtab::00003ade	sqlite3CreateIdExpr
+.strtab::00003af2	sqlite3IdListDup
+.strtab::00003b03	sqlite3TriggerSelectStep
+.strtab::00003b1c	gettimeofday@@GLIBC_2.0
+.strtab::00003b34	sqlite3BeginTransaction
+.strtab::00003b4c	sqlite3ReadSchema
+.strtab::00003b5e	__cxa_finalize@@GLIBC_2.1.3
+.strtab::00003b7a	sqlite3VdbeResolveLabel
+.strtab::00003b92	sqlite3ExprListDup
+.strtab::00003ba5	sqlite3BtreeSetSafetyLevel
+.strtab::00003bc0	sqlite3VdbeDb
+.strtab::00003bce	sqlite3RegisterDateTimeFunctions
+.strtab::00003bef	sqlite3BtreeUpdateMeta
+.strtab::00003c06	snprintf@@GLIBC_2.0
+.strtab::00003c1a	sqlite3ThreadDataReadOnly
+.strtab::00003c34	sqlite3pager_journalname
+.strtab::00003c4d	sqlite3BtreeCloseCursor
+.strtab::00003c65	sqlite3AddColumn
+.strtab::00003c76	sqlite3_data_count
+.strtab::00003c89	sqlite3BtreeSchemaLocked
+.strtab::00003ca2	sqlite3MallocRaw
+.strtab::00003cb3	sqlite3DequoteExpr
+.strtab::00003cc6	sqlite3_temp_directory
+.strtab::00003cdd	sqlite3GenericMalloc
+.strtab::00003cf2	sqlite3_prepare
+.strtab::00003d02	sqlite3UnixThreadSpecificData
+.strtab::00003d20	sqlite3BtreeClose
+.strtab::00003d32	sqlite3BtreeSetPageSize
+.strtab::00003d4a	sqlite3DefaultRowEst
+.strtab::00003d5f	sqlite3ValueNew
+.strtab::00003d6f	sqlite3VdbeDeleteAuxData
+.strtab::00003d88	sqlite3GetCollSeq
+.strtab::00003d9a	sqlite3VdbeMemStringify
+.strtab::00003db2	sqlite3OsSync
+.strtab::00003dc0	sqlite3FixExpr
+.strtab::00003dcf	sqlite3_mprintf
+.strtab::00003ddf	sqlite3UnixDelete
+.strtab::00003df1	sqlite3_reset_auto_extension
+.strtab::00003e0e	sqlite3BtreeData
+.strtab::00003e1f	sqlite3OsFileSize
+.strtab::00003e31	sqlite3_realloc
+.strtab::00003e41	sqlite3_libversion
+.strtab::00003e54	sqlite3VdbeMemDynamicify
+.strtab::00003e6d	sqlite3BtreeKey
+.strtab::00003e7d	sqlite3_bind_text16
+.strtab::00003e91	sqlite3ExprIsConstantOrFunction
+.strtab::00003eb1	sqlite3RollbackInternalChanges
+.strtab::00003ed0	_edata
+.strtab::00003ed7	sqlite3VdbeExec
+.strtab::00003ee7	_GLOBAL_OFFSET_TABLE_
+.strtab::00003efd	free@@GLIBC_2.0
+.strtab::00003f0d	sqlite3TriggerUpdateStep
+.strtab::00003f26	_end
+.strtab::00003f2b	sqlite3_free
+.strtab::00003f38	sqlite3VtabClear
+.strtab::00003f49	sqlite3GetInt32
+.strtab::00003f59	sqlite3CheckObjectName
+.strtab::00003f70	sqlite3CodeSubselect
+.strtab::00003f85	sqlite3utf8CharLen
+.strtab::00003f98	sqlite3_bind_text
+.strtab::00003faa	getcwd@@GLIBC_2.0
+.strtab::00003fbc	sqlite3ExprCompare
+.strtab::00003fcf	sqlite3SrcListLookup
+.strtab::00003fe4	memset@@GLIBC_2.0
+.strtab::00003ff6	sqlite3VdbeChangeP1
+.strtab::0000400a	sqlite3_aggregate_count
+.strtab::00004022	sqlite3VdbeMemIntegerify
+.strtab::0000403b	sqlite3Expr
+.strtab::00004047	sqlite3_get_auxdata
+.strtab::0000405b	sqlite3_libversion_number
+.strtab::00004075	sqlite3VtabCommit
+.strtab::00004087	sqlite3pager_set_cachesize
+.strtab::000040a2	sqlite3ViewGetColumnNames
+.strtab::000040bc	sqlite3HashFind
+.strtab::000040cc	sqlite3Randomness
+.strtab::000040de	sqlite3SelectResolve
+.strtab::000040f3	sqlite3IndexKeyinfo
+.strtab::00004107	sqlite3_snprintf
+.strtab::00004118	sqlite3UnixFileExists
+.strtab::0000412e	strncpy@@GLIBC_2.0
+.strtab::00004141	sqlite3FailedMalloc
+.strtab::00004155	lseek64@@GLIBC_2.2
+.strtab::00004168	sqlite3pager_commit
+.strtab::0000417c	sqlite3_get_autocommit
+.strtab::00004193	sqlite3SafetyOff
+.strtab::000041a4	sqlite3BtreeDataSize
+.strtab::000041b9	sqlite3BtreeBeginTrans
+.strtab::000041d0	sqlite3AuthContextPop
+.strtab::000041e6	sqlite3pager_pagenumber
+.strtab::000041fe	sqlite3BtreeGetReserve
+.strtab::00004215	sqlite3pager_set_pagesize
+.strtab::0000422f	sqlite3AnalysisLoad
+.strtab::00004243	sqlite3_create_collation
+.strtab::0000425c	sqlite3utf16to8
+.strtab::0000426c	pthread_mutex_unlock@@GLIBC_2.0
+.strtab::0000428c	sqlite3ChangeCookie
+.strtab::000042a0	sqlite3TableLock
+.strtab::000042b1	sqlite3InvalidFunction
+.strtab::000042c8	sqlite3TriggerInsertStep
+.strtab::000042e1	sqlite3OsSetFullSync
+.strtab::000042f6	sqlite3CreateIndex
+.strtab::00004309	sqlite3BtreePrevious
+.strtab::0000431e	sqlite3FixTriggerStep
+.strtab::00004334	sqlite3VdbeIdxRowid
+.strtab::00004348	sqlite3BtreeCursor
+.strtab::0000435b	sqlite3FindIndex
+.strtab::0000436c	sqlite3VdbeMemFromBtree
+.strtab::00004384	sqlite3InvokeBusyHandler
+.strtab::0000439d	sqlite3TokenCopy
+.strtab::000043ae	sqlite3VdbeCurrentAddr
+.strtab::000043c5	sprintf@@GLIBC_2.0
+.strtab::000043d8	sqlite3_result_text16be
+.strtab::000043f0	sqlite3TwoPartName
+.strtab::00004403	sqlite3OsTruncate
+.strtab::00004415	sqlite3BtreeSetCacheSize
+.strtab::0000442e	sqlite3_bind_parameter_name
+.strtab::0000444a	sqlite3BtreeOpen
+.strtab::0000445b	sqlite3RegisterLikeFunctions
+.strtab::00004478	sqlite3AddDefaultValue
+.strtab::0000448f	sqlite3CommitInternalChanges
+.strtab::000044ac	sqlite3_clear_bindings
+.strtab::000044c3	sqlite3VdbeIdxKeyCompare
+.strtab::000044dc	_Jv_RegisterClasses
+.strtab::000044f0	sqlite3ErrorClear
+.strtab::00004502	__ctype_b_loc@@GLIBC_2.3
+.strtab::0000451b	sqlite3RegisterBuiltinFunctions
+.strtab::0000453b	sqlite3_value_bytes16
+.strtab::00004551	sqlite3_total_changes
+.strtab::00004567	sqlite3ArrayAllocate
+.strtab::0000457c	sqlite3AuthRead
+.strtab::0000458c	sqlite3Vacuum
+.strtab::0000459a	sqlite3GenerateConstraintChecks
+.strtab::000045ba	sqlite3_column_decltype
+.strtab::000045d2	sqlite3_update_hook
+.strtab::000045e6	sqlite3GetToken
+.strtab::000045f6	sqlite3VdbeSerialPut
+.strtab::0000460b	sqlite3BtreeIntegrityCheck
+.strtab::00004626	sqlite3CreateView
+.strtab::00004638	sqlite3AbortOtherActiveVdbes
+.strtab::00004655	sqlite3ValueSetStr
+.strtab::00004668	read@@GLIBC_2.0
+.strtab::00004678	sqlite3_overload_function
+.strtab::00004692	sqlite3_bind_parameter_index
+.strtab::000046af	__fxstat64@@GLIBC_2.2
+.strtab::000046c5	sqlite3Malloc
+.strtab::000046d3	sqlite3VdbeFifoInit
+.strtab::000046e7	sqlite3_exec
+.strtab::000046f4	sqlite3BtreeRollback
+.strtab::00004709	sqlite3VdbeCursorMoveto
+.strtab::00004721	sqlite3atoi64
+.strtab::0000472f	sqlite3ErrorMsg
+.strtab::0000473f	__gmon_start__
+.strtab::0000474e	strcpy@@GLIBC_2.0
+.strtab::00004760	sqlite3UnixLeaveMutex

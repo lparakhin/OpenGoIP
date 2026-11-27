@@ -1,0 +1,46 @@
+#!/bin/sh
+cd /tmp
+while true
+do
+setsyscfg HTTPD_WORK=0
+rm mon_httpd
+
+if [ -z ${HTTP_PORT} ]
+then
+        HTTP_PORT="80"
+else
+        HTTP_PORT="${HTTP_PORT}"
+fi
+
+wget http://127.0.0.1:$HTTP_PORT/images/mon_httpd &
+sleep 30
+chmod 755 mon_httpd
+killall wget
+./mon_httpd
+if [ "${HTTPD_WORK}" = "0" ]
+then
+	rm mon_httpd
+	setsyscfg HTTPD_WORK=0
+	wget http://127.0.0.1:$HTTP_PORT/images/mon_httpd &
+	sleep 30
+	chmod 755 mon_httpd
+	killall wget
+	./mon_httpd
+	if [ "${HTTPD_WORK}" = "0" ]
+	then
+		rm mon_httpd
+		setsyscfg HTTPD_WORK=0
+		wget http://127.0.0.1:$HTTP_PORT/images/mon_httpd &
+		sleep 30
+		chmod 755 mon_httpd
+		killall wget
+		./mon_httpd
+		if [ "${HTTPD_WORK}" = "0" ]
+		then
+			killall -9 httpd
+			killall -9 httpd
+		fi
+	fi
+fi
+sleep 120
+done

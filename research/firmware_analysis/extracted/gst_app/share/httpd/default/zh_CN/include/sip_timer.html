@@ -1,0 +1,64 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set UNANSWER_EXP:=$(unanswer_exp)>
+  <%set NON_INVITE_TS_EXP:=$(non_invite_exp)>
+  <%set INVITE_TS_EXP:=$(invite_exp)>
+  <%set RETRANSMIT_T1:=$(retrans_t1)>
+  <%set RETRANSMIT_T2:=$(retrans_t2)>
+  <%set CNT_DELAY_REPLY:=$(cnt_delay_reply)>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="sip_timers" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">无应答超时(32-180秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="unanswer_exp" id="unanswer_exp" value="$(UNANSWER_EXP)" class="edit" onblur="onblur_check_integer(this, 32, 180)" onfocus="onfocus_check_integer(this, 32, 180)">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">NICT超时(2-180秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="non_invite_exp" id="non_invite_exp" value="$(NON_INVITE_TS_EXP)" class="edit" onblur="onblur_check_integer(this, 2, 180)" onfocus="onfocus_check_integer(this, 2, 180)">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">ICT超时(5-360秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="invite_exp" id="invite_exp" value="$(INVITE_TS_EXP)" class="edit" onblur="onblur_check_integer(this, 5, 360)" onfocus="onfocus_check_integer(this, 5, 360)">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">重传超时T1(200-2000毫秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="retrans_t1" id="retrans_t1" value="$(RETRANSMIT_T1)" class="edit" onblur="onblur_check_integer(this, 200, 2000)" onfocus="onfocus_check_integer(this, 200, 2000)">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">重传超时T2(2000-8000毫秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="retrans_t2" id="retrans_t2" value="$(RETRANSMIT_T2)" class="edit" onblur="onblur_check_integer(this, 2000, 8000)" onfocus="onfocus_check_integer(this, 2000, 8000)">
+             </td>
+            </tr>
+			<tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1" title="延迟接通已经应答的呼出电话">延迟接通(秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="cnt_delay_reply" id="cnt_delay_reply" value="$(CNT_DELAY_REPLY)" class="edit">
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

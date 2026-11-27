@@ -1,0 +1,130 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set GNUM_TYPE:=$(gnum_type)>
+  <%set GNUM_USSD:=$(gnum_ussd)>
+  <%set GNUM_SMS_NUM:=$(gnum_sms_num)>
+  <%set GNUM_SMS_CONTENT:=$(gnum_sms_content)>
+  <%set GNUM_RE_NUM:=$(gnum_sms_return_num)>
+  <%set GNUM_PREFIX:=$(gnum_prefix)>
+  <%set AUTO_RETURN_SMS:=$(auto_return_sms='on'?'1':'0')>
+  <%if $(AUTO_RETURN_SMS=1)>
+   <%set AUTO_RETURN_SMS_MATCH:=$(auto_return_sms_match)>
+   <%set AUTO_RETURN_SMS_CONTENT:=$(auto_return_sms_content)>
+  <%endif>
+    <%call system.exec: /httpd_bin/echoschin, SIMNUM>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >获取号码设置</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="num" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+	
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">获取方式</td>
+             <td width="160" class="text">
+  <select name="gnum_type" id="gnum_type_select" class="select" onchange="toggle_selected('gnum_type', 'hide')">
+     <option value="0" $(GNUM_TYPE='0'?'selected':'')>USSD</option>
+     <option value="1" $(GNUM_TYPE='1'?'selected':'')>SMS</option>
+  </select>
+             </td>
+            </tr>
+
+
+            <tr>
+             <td colspan="2">
+            <div id="gnum_type_0_div" class="$(GNUM_TYPE!='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;USSD指令</td>
+             <td width="160" class="text">
+               <input type="text" name="gnum_ussd" id="gnum_ussd" value="$(GNUM_USSD)" class="edit">
+             </td>
+            </tr>
+
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="gnum_type_1_div" class="$(GNUM_TYPE='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;短信号码</td>
+             <td width="160" class="text">
+               <input type="text" name="gnum_sms_num" id="gnum_sms_num" value="$(GNUM_SMS_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;短信内容</td>
+             <td width="160" class="text">
+               <input type="text" name="gnum_sms_content" id="gnum_sms_content" value="$(GNUM_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;回复的号码</td>
+             <td width="160" class="text">
+               <input type="text" name="gnum_sms_return_num" id="gnum_sms_return_num" value="$(GNUM_RE_NUM)" class="edit">
+             </td>
+            </tr>
+            
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">号码识别前缀</td>
+             <td width="160" class="text">
+               <input type="text" name="gnum_prefix" id="gnum_prefix" value="$(GNUM_PREFIX)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">自动回复短信</td>
+             <td width="160" class="text">
+               <input type="radio" name="auto_return_sms" value="on" id="auto_return_sms_enable" $(AUTO_RETURN_SMS='1'?'checked':'') onclick="toggle('auto_return_sms_div', 1)"><span>启用</span>
+               <input type="radio" name="auto_return_sms" value="off" id="auto_return_sms_disable" $(AUTO_RETURN_SMS!='1'?'checked':'') onclick="toggle('auto_return_sms_div', 0)"><span>禁用</span> 
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+           <div id="auto_return_sms_div" class="$(AUTO_RETURN_SMS='1'?'visible':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;自动回复短信判断条件</td>
+             <td width="160" class="text">
+               <input type="text" name="auto_return_sms_match" id="auto_return_sms_match" value="$(AUTO_RETURN_SMS_MATCH)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1" title="用?代替短信号码">&nbsp;&nbsp;自动回复短信内容</td>
+             <td width="160" class="text">
+               <input type="text" name="auto_return_sms_content" id="auto_return_sms_content" value="$(AUTO_RETURN_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+            </table>
+            </div>
+             </td>
+            </tr>
+ 
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

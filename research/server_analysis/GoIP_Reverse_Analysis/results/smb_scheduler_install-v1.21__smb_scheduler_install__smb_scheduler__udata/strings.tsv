@@ -1,0 +1,148 @@
+address	value
+08048114	/lib/ld-linux.so.2
+080482cd	__gmon_start__
+080482dc	libc.so.6
+080482e6	_IO_stdin_used
+080482f5	readdir
+080482fd	sprintf
+08048305	fopen
+0804830b	strncmp
+08048313	closedir
+0804831c	isspace
+08048324	fgets
+0804832a	memset
+08048331	strstr
+08048338	fputs
+0804833e	fclose
+08048345	opendir
+0804834d	sscanf
+08048354	stderr
+0804835b	rename
+08048362	fprintf
+0804836a	__libc_start_main
+0804837c	GLIBC_2.1
+08048386	GLIBC_2.0
+08048f60	/etc/httpd/conf/httpd.conf
+08048f7b	/etc/apache2/httpd.conf
+08048f93	/etc/httpd/conf.d/
+08048fa6	/etc/apache2/conf.d/
+08048fbb	smb_scheduler
+08048fce	%s/%s
+08048fd6	file %s cannot be opened\n
+08048ff0	filename :%s\n
+08049001	/tmp/.localaaaaa
+08049012	DocumentRoot
+0804901f	%[^"]
+08049025	DocumentRoot :'%s'\n
+08049039	<Directory
+08049044	dir name=%s, root_dir=%s, %d\n
+08049062	</Directory>
+08049070	    php_admin_value open_basedir %s\n
+08049095	php_admin_value
+080490a5	---->can't open %s\n
+.comment::00000000	
+.comment::00000001	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-46)
+.comment::0000002e	
+.comment::0000002f	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-46)
+.comment::0000005c	
+.comment::0000005d	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-48)
+.comment::0000008a	
+.comment::0000008b	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-48)
+.comment::000000b8	
+.comment::000000b9	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-48)
+.comment::000000e6	
+.comment::000000e7	GCC: (GNU) 4.1.2 20080704 (Red Hat 4.1.2-46)
+.shstrtab::00000001	.symtab
+.shstrtab::00000009	.strtab
+.shstrtab::00000011	.shstrtab
+.shstrtab::0000001b	.interp
+.shstrtab::00000023	.note.ABI-tag
+.shstrtab::00000031	.gnu.hash
+.shstrtab::0000003b	.dynsym
+.shstrtab::00000043	.dynstr
+.shstrtab::0000004b	.gnu.version
+.shstrtab::00000058	.gnu.version_r
+.shstrtab::00000067	.rel.dyn
+.shstrtab::00000070	.rel.plt
+.shstrtab::00000079	.init
+.shstrtab::0000007f	.text
+.shstrtab::00000085	.fini
+.shstrtab::0000008b	.rodata
+.shstrtab::00000093	.eh_frame
+.shstrtab::0000009d	.ctors
+.shstrtab::000000a4	.dtors
+.shstrtab::000000ab	.jcr
+.shstrtab::000000b0	.dynamic
+.shstrtab::000000b9	.got
+.shstrtab::000000be	.got.plt
+.shstrtab::000000c7	.data
+.shstrtab::000000cd	.bss
+.shstrtab::000000d2	.comment
+.strtab::00000001	call_gmon_start
+.strtab::00000011	crtstuff.c
+.strtab::0000001c	__CTOR_LIST__
+.strtab::0000002a	__DTOR_LIST__
+.strtab::00000038	__JCR_LIST__
+.strtab::00000045	dtor_idx.5793
+.strtab::00000053	completed.5791
+.strtab::00000062	__do_global_dtors_aux
+.strtab::00000078	frame_dummy
+.strtab::00000084	__CTOR_END__
+.strtab::00000091	__FRAME_END__
+.strtab::0000009f	__JCR_END__
+.strtab::000000ab	__do_global_ctors_aux
+.strtab::000000c1	update.c
+.strtab::000000ca	__preinit_array_start
+.strtab::000000e0	__fini_array_end
+.strtab::000000f1	_GLOBAL_OFFSET_TABLE_
+.strtab::00000107	__preinit_array_end
+.strtab::0000011b	__fini_array_start
+.strtab::0000012e	__init_array_end
+.strtab::0000013f	__init_array_start
+.strtab::00000152	_DYNAMIC
+.strtab::0000015b	data_start
+.strtab::00000166	fputs@@GLIBC_2.0
+.strtab::00000177	sprintf@@GLIBC_2.0
+.strtab::0000018a	__libc_csu_fini
+.strtab::0000019a	_start
+.strtab::000001a1	file1
+.strtab::000001a7	__gmon_start__
+.strtab::000001b6	_Jv_RegisterClasses
+.strtab::000001ca	_fp_hw
+.strtab::000001d1	dir2
+.strtab::000001d6	isspace@@GLIBC_2.0
+.strtab::000001e9	_fini
+.strtab::000001ef	fgets@@GLIBC_2.0
+.strtab::00000200	rename@@GLIBC_2.0
+.strtab::00000212	memset@@GLIBC_2.0
+.strtab::00000224	__libc_start_main@@GLIBC_2.0
+.strtab::00000241	readdir@@GLIBC_2.0
+.strtab::00000254	_IO_stdin_used
+.strtab::00000263	file2
+.strtab::00000269	__data_start
+.strtab::00000276	opendir@@GLIBC_2.0
+.strtab::00000289	debug
+.strtab::0000028f	fclose@@GLIBC_2.1
+.strtab::000002a1	check_file
+.strtab::000002ac	stderr@@GLIBC_2.0
+.strtab::000002be	fopen@@GLIBC_2.1
+.strtab::000002cf	__dso_handle
+.strtab::000002dc	__DTOR_END__
+.strtab::000002e9	__libc_csu_init
+.strtab::000002f9	printf@@GLIBC_2.0
+.strtab::0000030b	closedir@@GLIBC_2.0
+.strtab::0000031f	cfg2
+.strtab::00000324	fprintf@@GLIBC_2.0
+.strtab::00000337	strstr@@GLIBC_2.0
+.strtab::00000349	__bss_start
+.strtab::00000355	check_dir
+.strtab::0000035f	_end
+.strtab::00000364	puts@@GLIBC_2.0
+.strtab::00000374	sscanf@@GLIBC_2.0
+.strtab::00000386	strncmp@@GLIBC_2.0
+.strtab::00000399	cfg1
+.strtab::0000039e	dir1
+.strtab::000003a3	_edata
+.strtab::000003aa	__i686.get_pc_thunk.bx
+.strtab::000003c1	main
+.strtab::000003c6	_init

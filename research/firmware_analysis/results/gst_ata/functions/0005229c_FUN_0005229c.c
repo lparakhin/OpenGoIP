@@ -1,0 +1,21 @@
+/* 0005229c FUN_0005229c */
+
+void FUN_0005229c(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+
+{
+  int *piVar1;
+  int iVar2;
+  int iVar3;
+  char acStack_120 [260];
+  
+  if (*(int *)(DAT_00052300 + -0xfec) <= param_1) {
+    piVar1 = __errno_location();
+    iVar3 = *piVar1;
+    iVar2 = snprintf(acStack_120,0xff,DAT_00052304,param_2,param_3,param_4);
+    FUN_00051ae8(acStack_120,iVar2);
+    *piVar1 = iVar3;
+  }
+  return;
+}
+
+

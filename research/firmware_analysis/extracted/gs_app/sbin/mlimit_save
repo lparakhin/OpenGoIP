@@ -1,0 +1,9 @@
+#!/bin/sh
+cd /tmp
+echo MACHINE_LIMIT=${MACHINE_LIMIT} > mlimit
+echo M_LIMIT_TIME=${M_LIMIT_TIME} >> mlimit
+registry -w data0 mlimit
+sync
+sync
+sync
+sync

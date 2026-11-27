@@ -1,0 +1,95 @@
+<table height="100%" cellSpacing="0" cellPadding="0" width="100%" height="100%" border="0">
+	<tr>
+		<td width="572" vAlign="top" bgColor="#ffffff">
+			<form id="config_form" method="post" action="config.html?type=$(type)">
+			<%if $(type='preference') || $(type='') >
+			<div id="config_page_0_div" style="padding:5px">
+				<%include preference.html>
+			</div>
+			<%endif>
+			<%if $(type='network') >
+			<div id="config_page_1_div" style="padding:5px">
+				<%include network.html>
+			</div>
+			<%endif>
+			<%if $(httpd.authUser!='user') && $(type='calling')>
+			<div id="config_page_2_div" style="padding:5px">
+				<%include calling.html>
+			</div>
+			<%endif>
+                        <%if $(httpd.authUser!='user') && $(type='advance_calling')>
+                        <div id="config_page_6_div" style="padding:5px">
+                                <%include advance_calling.html>
+                        </div>
+                        <%endif>
+                        <%if $(httpd.authUser!='user') && $(type='media')>
+                        <div id="config_page_7_div" style="padding:5px">
+                                <%include media.html>
+                        </div>
+                        <%endif>
+			<%if $(type='ata_setting') >
+			<div id="config_page_3_div" style="padding:5px">
+			        <%include ata_setting.html>
+			</div>
+			<%endif>
+                        <%if $(type='ata_in_setting') >
+                        <div id="config_page_11_div" style="padding:5px">
+                                <%include ata_in_setting.html>
+                        </div>
+                        <%endif>
+			<%if $(type='call_out_auth') >
+			<div id="config_page_3_div" style="padding:5px">
+				<%include call_out_auth.html>
+			</div>
+			<%endif>
+			<%if $(type='call_in_auth') >
+			<div id="config_page_3_div" style="padding:5px">
+				<%include call_in_auth.html>
+			</div>
+			<%endif>
+			<%if $(type='sim_forward') >
+			<div id="config_page_3_div" style="padding:5px">
+				<%include sim_forward.html>
+			</div>
+			<%endif>
+                        <%if $(type='sim') >
+                        <div id="config_page_8_div" style="padding:5px">
+                                <%include sim_setting.html>
+                        </div>
+                        <%endif>
+                        <%if $(type='running_rule') >
+                        <div id="config_page_8_div" style="padding:5px">
+                                <%include running_rule.html>
+                        </div>  
+                        <%endif>
+                        <%if $(type='imei') >
+                        <div id="config_page_11_div" style="padding:5px">
+                                <%include imei.html>
+                        </div>
+                        <%endif>
+                        <%if $(type='sms') >
+                        <div id="config_page_9_div" style="padding:5px">
+                                <%include sms_setting.html>
+                        </div>
+                        <%endif>
+			<%if $(WIRELESS!='CDMA') && $(type='gsm_oper_setting')>
+			<div id="config_page_4_div" style="padding:5px">
+			        <%include gsmx_oper_setting.html>
+			</div>
+			<%endif>
+			<%if $(BASEST='1') && $(type='gsm_bst_setting')>
+			<div id="config_page_5_div" style="padding:5px">
+			        <%include gsmx-basest-setting.html>
+			</div>
+			<%endif>
+
+			<div align="left" style="padding:20px">
+				<input type="submit" value="±£´æ¸Ä¶¯" class="button">
+			</div>
+			</form>
+			<%if $(httpd.requestMethod='POST') >
+			<%call syscfg.save>
+			<%endif>
+		</td>
+	</tr>
+</table>

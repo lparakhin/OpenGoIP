@@ -1,0 +1,105 @@
+/* 00017214 FUN_00017214 */
+
+undefined4 FUN_00017214(void)
+
+{
+  undefined4 uVar1;
+  undefined4 local_60;
+  int local_5c;
+  int local_58;
+  undefined4 local_50;
+  undefined4 local_4c;
+  undefined4 local_40;
+  undefined4 local_3c;
+  undefined4 local_38;
+  undefined4 local_34;
+  undefined4 local_30;
+  undefined4 local_2c;
+  
+  memset(&local_60,0,0x38);
+  uVar1 = DAT_00017488;
+  local_60 = 0x19;
+  local_5c = DAT_00017484;
+  local_50 = 0x1e;
+  local_4c = 0x1e;
+  FUN_00017100(&local_60);
+  memset(&local_60,0,0x38);
+  local_60 = 0x1a;
+  local_5c = 0x1e0;
+  local_58 = 0x1b8;
+  local_50 = 10;
+  local_4c = 10;
+  local_40 = uVar1;
+  local_3c = uVar1;
+  FUN_00017100(&local_60);
+  memset(&local_60,0,0x38);
+  local_60 = 0x1b;
+  local_40 = 500;
+  local_3c = 500;
+  local_5c = 0x26c;
+  local_58 = 0x1e0;
+  local_50 = 10;
+  local_4c = 10;
+  FUN_00017100(&local_60);
+  memset(&local_60,0,0x38);
+  local_60 = 0x1c;
+  local_5c = 0x26c;
+  local_40 = 300;
+  local_3c = 200;
+  local_58 = 0x1e0;
+  local_50 = 10;
+  local_4c = 10;
+  FUN_00017100(&local_60);
+  memset(&local_60,0,0x38);
+  local_60 = 0x1d;
+  local_5c = 0x1e0;
+  local_58 = 0x1b8;
+  local_50 = 10;
+  local_4c = 10;
+  local_40 = uVar1;
+  local_3c = uVar1;
+  FUN_00017100(&local_60);
+  memset(&local_60,0,0x38);
+  local_5c = DAT_0001748c;
+  local_58 = DAT_0001748c + 0x26c;
+  local_50 = 0xd;
+  local_4c = 0xd;
+  local_60 = 0x1e;
+  FUN_00017100(&local_60);
+  memset(&local_60,0,0x38);
+  local_60 = 0x1f;
+  local_40 = 200;
+  local_3c = 200;
+  local_38 = 200;
+  local_34 = 200;
+  local_30 = 200;
+  local_5c = 300;
+  local_58 = 400;
+  local_50 = 10;
+  local_4c = 10;
+  local_2c = 1000;
+  FUN_00017100(&local_60);
+  memset(&local_60,0,0x38);
+  local_60 = 0x20;
+  local_5c = DAT_00017490;
+  local_40 = 100;
+  local_3c = 100;
+  local_38 = 100;
+  local_58 = 0x1b8;
+  local_50 = 10;
+  local_4c = 10;
+  local_34 = 1000;
+  FUN_00017100(&local_60);
+  memset(&local_60,0,0x38);
+  local_60 = 0x21;
+  local_5c = 800;
+  local_40 = 300;
+  local_58 = 900;
+  local_50 = 10;
+  local_4c = 10;
+  local_3c = 2000;
+  FUN_00017100(&local_60);
+  return 0;
+}
+
+

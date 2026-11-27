@@ -1,0 +1,178 @@
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+<script lang="javascript">
+
+function URLencode(sStr) {
+	return escape(sStr).
+		replace(/\+/g, '%2B').
+		replace(/\"/g,'%22').
+		replace(/\'/g, '%27').
+		replace(/\//g,'%2F');
+}
+
+function show_all_config_pages()
+{
+	if (document.getElementById){
+		var i=0;
+		var id="config_page";
+		var max=16
+
+		for(i=0; i<max; i++){
+			if(document.getElementById(id+"_"+i+"_div")){
+				document.getElementById(id+"_"+i+"_div").style.display="block"
+			}
+		}
+	}
+}
+
+var the_config_form=false
+	
+function process_config_form()
+{
+	var myajax=ajaxpack.ajaxobj;
+
+	if (myajax.readyState == 4){ //if request of file completed
+		if (myajax.status==200){ 
+			window.alert("Configuration saved!")
+		}
+		else {
+			//window.alert("Cannot save configuration, error code: " + myajax.status)
+			the_config_form.disabled = false
+			the_config_form.submit()
+		}
+		if(the_config_form){
+			the_config_form.disabled = false
+				if(document.getElementById("mainframe")){
+					document.getElementById("mainframe").style.cursor="";
+				}
+		}
+	}
+}
+
+function ajax_post_config_form(theform, url)
+{
+	var poststr="";
+	var i
+
+	for(i=0; i<theform.elements.length; i++){
+		var elem = theform.elements[i]
+
+		if(elem.name!=""){
+			switch(elem.type){
+				case "radio":
+					if(elem.checked){
+						poststr+=elem.name+"="+URLencode(elem.value)+"&"
+					}
+				break;
+				case "checkbox":
+					if(elem.checked){
+						poststr+=elem.name+"="+"on"+"&"
+					}
+				break;
+				default:
+				poststr+=elem.name+"="+URLencode(elem.value)+"&";
+			}
+		}
+	}
+	poststr+="ajax_request=true";
+	ajaxpack.postAjaxRequest(url, poststr, process_config_form, "application/x-www-form-urlencoded");
+}
+
+function save_config()
+{
+	var theform
+
+	theform=document.forms["config_form"]
+	theform.submit()
+}
+
+</script>
+
+<table cellSpacing="0" cellPadding="0" width="100%" border="0">
+	<tr>
+		<td colspan="2" align="left" height="15"></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="left" height="40">
+			<a href="status.html"><div class="title5">Status</div></a></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="left" height="40"><a href="config.html?type=preference"><div class="title4">Configurations</div></a></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="right" height="40" valign="top">
+			<table border="0" width="82%" cellspacing="0" cellpadding="0" height="40">
+				<tr>
+					<td height="30"><a href="config.html?type=preference"><div id="preference" class="title3">Preferences</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=network"><div id="network" class="title3">Network</div></a></td>
+				</tr>
+				<%if $(httpd.authUser!='user')>
+				<tr>
+					<td height="30"><a href="config.html?type=calling"><div id="calling" class="title3">Basic VoIP</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=advance_calling"><div id="advance_calling" class="title3">Advance VoIP</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=media"><div id="media" class="title3">Media</div></a></td>
+				</tr>
+
+				<%endif>
+				<tr>
+					<td height="30"><a href="config.html?type=ata_setting"><div id="ata_setting" class="title3">Call Out</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=call_out_auth"><div id="call_out_auth" class="title3">Call Out Auth</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=ata_in_setting"><div id="ata_in_setting" class="title3">Call In</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=call_in_auth"><div id="call_in_auth" class="title3">Call In Auth</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=sim"><div id="sim" class="title3">SIM</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=sim_forward"><div id="sim_forward" class="title3">SIM Forward</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=imei"><div id="imei" class="title3">IMEI</div></a></td>
+				</tr>
+
+				<tr>
+					<td height="30"><a href="config.html?type=sms"><div id="sms" class="title3">SMS</div></a></td>
+				</tr>
+				<%if $(WIRELESS!='CDMA')>
+				<tr>
+					<td height="30"><a href="config.html?type=gsm_oper_setting"><div id="gsm_oper_setting" class="title3">GSM Carrier</div></a></td>
+				</tr>
+				<%endif>
+            			<%if $(BASEST=1)>
+				<tr>
+					<td height="30"><a href="config.html?type=gsm_bst_setting"><div id="gsm_bst_setting" class="title3">GSM Base Station</div></a></td>
+				</tr>
+				<%endif>
+                                <tr>
+                                        <td height="30"><a href="config.html?type=running_rule"><div id="running_rule" class="title3">Event Triggers</div></a></td>
+                                </tr>
+
+			</table>
+		</td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td height="40"><a href="tools.html"><div class="title5">Tools</div></a></td>
+	</tr>
+</table>
+<script lang="javascript">
+	<%if $(type='') >
+		document.getElementById('preference').className="title4";
+	<%else>
+		document.getElementById('$(type)').className="title4";
+	<%endif>
+</script>

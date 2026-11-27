@@ -1,0 +1,45 @@
+{
+  "length": 1785856,
+  "sha256": "92037db6f9b54e2455384941a89b6007ebafa60506555d54f0bb47d55819d638",
+  "md5_tail_verified": true,
+  "signature_authenticated": false,
+  "records": [
+    {
+      "descriptor_offset": 28,
+      "descriptor_size": 84,
+      "type_observed": 3,
+      "offset": 4096,
+      "length": 319488,
+      "length_field2": 319488,
+      "magic_hex": "68737173",
+      "sha256": "fee4676b1665fc5262cb55ac05acd143562d5a83f8eb8c909c5f637fd4d64054",
+      "metadata_ascii": [
+        "CPU",
+        "5VT1310",
+        "MODEL",
+        "SMBT-32",
+        "FW_VER",
+        "APP-1.01-4-10-1"
+      ],
+      "file": "part_0_type_03.squashfs"
+    },
+    {
+      "descriptor_offset": 112,
+      "descriptor_size": 72,
+      "type_observed": 2,
+      "offset": 323584,
+      "length": 1462272,
+      "length_field2": 1462272,
+      "magic_hex": "68737173",
+      "sha256": "0b04d74a5a9ccaebdcf4812fa4990b2e6caeff97005dc14177f49e88252352c0",
+      "metadata_ascii": [
+        "CPU",
+        "5VT1310",
+        "MODEL",
+        "SMBT-32",
+        "BASE-1.01-11"
+      ],
+      "file": "part_1_type_02.squashfs"
+    }
+  ]
+}

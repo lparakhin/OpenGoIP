@@ -1,0 +1,35 @@
+[
+  {
+    "root": "goip1_jffs2",
+    "path": "etc/ssh/ssh_host_key",
+    "bytes": 529,
+    "sha256": "43cd512ea696b010b7229c1e686b073fc412b04eb745aff282995c8d63cda131",
+    "expanded_file_packaged": false
+  },
+  {
+    "root": "goip1_jffs2",
+    "path": "etc/ssh/ssh_host_dsa_key",
+    "bytes": 668,
+    "sha256": "9f1272879f57bc62ac3ec496d0e1d2053c41fbd09d9b4d6a09c26940df9fba7b",
+    "expanded_file_packaged": false
+  },
+  {
+    "root": "goip1_jffs2",
+    "path": "etc/ssh/ssh_host_rsa_key",
+    "bytes": 887,
+    "sha256": "c631d949b51b9ac789549e33729e055b0496ac0ebea063f826579ede4b0428d4",
+    "expanded_file_packaged": false
+  },
+  {
+    "root": "gs_base",
+    "path": "sbin/up",
+    "bytes": 152422,
+    "sha256": "d18ff85fd527a448d46b8f4ffdeeee9f0c9e8a3069b4c1dee85108e2495658d3"
+  },
+  {
+    "root": "gs_base",
+    "path": "bin/fget",
+    "bytes": 128678,
+    "sha256": "28bfcafd1130b0ccad46ba815a3eab1ee4db8ce282e646dc2b1196a3483e57e5"
+  }
+]

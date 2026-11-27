@@ -1,0 +1,60 @@
+[
+  {
+    "file": "Quectel_GSM_QuecCell_V1_1.pdf",
+    "url": "https://quectel.com/content/uploads/2021/03/Quectel_GSM_QuecCell_AT_Commands_Manual_V1.1.pdf",
+    "bytes": 653941,
+    "status": "downloaded",
+    "sha256": "6a43276a9f547d7548823b306a23f7ffa3f140250a24d5cc9c7246d2aecca533",
+    "pdf_pages": 28,
+    "hosting": "manufacturer"
+  },
+  {
+    "file": "Quectel_M35_AT_V1_0.pdf",
+    "url": "https://www.discoverytelecom.eu/upload/iblock/7c7/m35_at_command.pdf",
+    "bytes": 2714083,
+    "status": "downloaded",
+    "sha256": "fe3ccca5c7f243562e747740e387d8ca6191d20ae404c9bd4c9946d18988ae1f",
+    "pdf_pages": 186,
+    "hosting": "third_party_mirror_of_manufacturer_document"
+  },
+  {
+    "file": "Fibocom_H3_Family_AT.pdf",
+    "url": "https://storage.sea.com.ua/uploads/images/besprovodnie_komponenti/news/h350_at_commands_user_manual.pdf",
+    "bytes": 2106480,
+    "status": "downloaded",
+    "sha256": "c0b0c43d2490fa6f7d617587b2d31752e107889345fbe5636d890de0c090d622",
+    "pdf_pages": 306,
+    "hosting": "third_party_mirror_of_manufacturer_document"
+  },
+  {
+    "file": "Quectel_EC25_EC21_AT_V1_3.pdf",
+    "url": "https://wiki.pine64.org/images/3/32/Quectel_EC25%26EC21_AT_Commands_Manual_V1.3.pdf",
+    "bytes": 1367798,
+    "sha256": "a5ae7adb1b5cb9ff93c4998140e5c3674a76cacc1c56a165bc044f685c45d07c",
+    "status": "downloaded",
+    "pdf_pages": 241,
+    "hosting": "third_party_mirror_of_manufacturer_document"
+  },
+  {
+    "file": null,
+    "title": "Fibocom G600&G610 AT Command User Manual V1.3.9",
+    "url": "https://abcdocz.com/doc/308632/g600andamp%3Bg610-gprs-module-at-command-user-manual-version-...",
+    "status": "web_text_verified_pdf_not_downloaded",
+    "printed_pages": 261
+  },
+  {
+    "file": null,
+    "title": "Fibocom G600&G610 AT Command User Manual (ADD) V1.2.5, 2012-08-15",
+    "url": "https://manualzz.com/doc/6501439/fibocom-g600--g610-gprs-module-user-manual",
+    "status": "web_text_verified_pdf_not_downloaded",
+    "printed_pages": 146
+  },
+  {
+    "file": null,
+    "title": "Quectel EC25&EC21 QuecCell V1.1, 2016-09-02",
+    "url": "https://manuals.plus/m/fb8e1a7453b1624ae0919f6e2920e7869804058e5bd0e2a57a39ba15983edff8",
+    "pdf_url": "https://manuals.plus/m/fb8e1a7453b1624ae0919f6e2920e7869804058e5bd0e2a57a39ba15983edff8.pdf",
+    "status": "web_pdf_verified_local_fetch_403",
+    "pdf_pages": 16
+  }
+]

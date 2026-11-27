@@ -1,0 +1,3802 @@
+[
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266303,
+    "token": "AT+CGMM",
+    "literal": "AT+CGMM",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266311,
+    "token": "AT+CREG",
+    "literal": "AT+CREG?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266323,
+    "token": "AT+CSQ",
+    "literal": "AT+CSQ",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266331,
+    "token": "AT+CPAS",
+    "literal": "AT+CPAS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266423,
+    "token": "AT+COPS",
+    "literal": "AT+COPS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266539,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=15",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266563,
+    "token": "AT+CMGS",
+    "literal": "AT+CMGS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266631,
+    "token": "AT+CUSD",
+    "literal": "AT+CUSD=1,\"%.256s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266659,
+    "token": "AT+VTS",
+    "literal": "AT+VTS=%c",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266671,
+    "token": "AT+VTS",
+    "literal": "AT+VTS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266679,
+    "token": "AT+CMGS",
+    "literal": "AT+CMGS=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266759,
+    "token": "AT+QCCID",
+    "literal": "AT+QCCID",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266771,
+    "token": "AT+GETICCID",
+    "literal": "AT+GETICCID",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266783,
+    "token": "AT+CCID",
+    "literal": "AT+CCID?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 266795,
+    "token": "AT+CIMI",
+    "literal": "AT+CIMI",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 267811,
+    "token": "AT+QLOCKF",
+    "literal": "AT+QLOCKF=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 267823,
+    "token": "AT+QENG",
+    "literal": "AT+QENG?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 267843,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 267855,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 268511,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 268539,
+    "token": "AT+QLOCKF",
+    "literal": "AT+QLOCKF=1,2,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 268559,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=1,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 268603,
+    "token": "AT+CGATT",
+    "literal": "AT+CGATT=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 268635,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=1,2,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 268655,
+    "token": "AT+COPS",
+    "literal": "AT+COPS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 268903,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 269655,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=1,7,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 269675,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"GTIMEI\",\"%s%.6d\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 269703,
+    "token": "AT+GSN",
+    "literal": "AT+GSN",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 269715,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=1,7,\"%s%.7d\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 269739,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=0,7",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 269751,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"GTIMEI\",\"%.14s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 270851,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 271071,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SMSNUM\",2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 271111,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"SIM/Type\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 271135,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 271171,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 271183,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=15",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 271759,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 272115,
+    "token": "AT%S",
+    "literal": "AT%s",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 272243,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 272415,
+    "token": "AT+CSQ",
+    "literal": "AT+CSQ",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 272423,
+    "token": "AT+CUSD",
+    "literal": "AT+CUSD=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274083,
+    "token": "AT+CGATT",
+    "literal": "AT+CGATT?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274235,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=1,2,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274255,
+    "token": "AT+COPS",
+    "literal": "AT+COPS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274379,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SMSNUM\",2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274399,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"SIM/Type\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274423,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274447,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274483,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274495,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=15",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274727,
+    "token": "AT+CREG",
+    "literal": "AT+CREG=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274819,
+    "token": "AT+CPIN",
+    "literal": "AT+CPIN?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 274831,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 275815,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 276143,
+    "token": "AT+CPIN",
+    "literal": "AT+CPIN=%s",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 276155,
+    "token": "AT+CPIN",
+    "literal": "AT+CPIN=\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 276471,
+    "token": "AT+CBAND",
+    "literal": "AT+CBAND",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 276683,
+    "token": "AT+CNUM",
+    "literal": "AT+CNUM?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 276695,
+    "token": "AT+CNUM",
+    "literal": "AT+CNUM",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 277023,
+    "token": "AT+CNMA",
+    "literal": "AT+CNMA",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 277039,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 277099,
+    "token": "AT+HTTPREAD",
+    "literal": "AT+HTTPREAD=0,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 277211,
+    "token": "AT+CMGR",
+    "literal": "AT+CMGR=",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 277251,
+    "token": "AT+GSN",
+    "literal": "AT+GSN",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 277283,
+    "token": "AT+VTS",
+    "literal": "AT+VTS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 277291,
+    "token": "AT+CMGR",
+    "literal": "AT+CMGR",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 277439,
+    "token": "AT+CLCK",
+    "literal": "AT+CLCK=\"SC\",0,%s",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 277459,
+    "token": "AT+CLCK",
+    "literal": "AT+CLCK=\"SC\",0, \"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 277483,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=3,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 277495,
+    "token": "AT+COPS",
+    "literal": "AT+COPS?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 278955,
+    "token": "AT+CLIP",
+    "literal": "AT+CLIP=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 279287,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"GTIMEI\",\"%.14s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 279315,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=1,7,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 279335,
+    "token": "AT+GSN",
+    "literal": "AT+GSN",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 279347,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=1,7,\"%s%.7d\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 279371,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=0,7",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 279383,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SMSNUM\",2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 279403,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"SIM/Type\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 279427,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 279451,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 279487,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 279499,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=15",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 280743,
+    "token": "AT+CEER",
+    "literal": "AT+CEER",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 280983,
+    "token": "AT+CRS",
+    "literal": "AT+CRS=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 281303,
+    "token": "AT+CLCC",
+    "literal": "AT+CLCC=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 282471,
+    "token": "AT+CHLD",
+    "literal": "AT+CHLD=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 282635,
+    "token": "AT+CHLD",
+    "literal": "AT+CHLD=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 282771,
+    "token": "AT+VTS",
+    "literal": "AT+VTS=\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 282791,
+    "token": "AT+VTS",
+    "literal": "AT+VTS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 282911,
+    "token": "AT+CHLD",
+    "literal": "AT+CHLD=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 284479,
+    "token": "AT+MIPCALL",
+    "literal": "AT+MIPCALL=1,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 284499,
+    "token": "AT+HTTPSET",
+    "literal": "AT+HTTPSET=\"URL\",\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 284523,
+    "token": "AT+HTTPACT",
+    "literal": "AT+HTTPACT=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 284787,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 284963,
+    "token": "AT+IPR",
+    "literal": "AT+IPR=%d&W",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 284975,
+    "token": "AT+IPR",
+    "literal": "AT+IPR=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285071,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"GTIMEI\",\"%.14s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285099,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=1,7,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285119,
+    "token": "AT+GSN",
+    "literal": "AT+GSN",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285127,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=0,7",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285139,
+    "token": "AT+MMICG",
+    "literal": "AT+MMICG=3",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285151,
+    "token": "AT+MAVOL",
+    "literal": "AT+MAVOL=1,1,2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285167,
+    "token": "AT+MAVOL",
+    "literal": "AT+MAVOL=1,1,4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285183,
+    "token": "AT+MAVOL",
+    "literal": "AT+MAVOL=1,1,3",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285199,
+    "token": "AT+CLVL",
+    "literal": "AT+CLVL=25",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285211,
+    "token": "AT+CLVL",
+    "literal": "AT+CLVL=10",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285223,
+    "token": "AT+QMIC",
+    "literal": "AT+QMIC=0,8",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285235,
+    "token": "AT+QMIC",
+    "literal": "AT+QMIC=0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285247,
+    "token": "AT+QSIDET",
+    "literal": "AT+QSIDET=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285259,
+    "token": "AT+QTONEDET",
+    "literal": "AT+QTONEDET=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285275,
+    "token": "AT+VGR",
+    "literal": "AT+VGR=4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285303,
+    "token": "AT+VTA",
+    "literal": "AT+VTA=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285315,
+    "token": "AT+VTD",
+    "literal": "AT+VTD=0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285327,
+    "token": "AT+VTD",
+    "literal": "AT+VTD=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285339,
+    "token": "AT+ESLT",
+    "literal": "AT+ESLT=5,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285351,
+    "token": "AT+ESLT",
+    "literal": "AT+ESLT=4,100",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285367,
+    "token": "AT+ESLT",
+    "literal": "AT+ESLT=4,50",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285419,
+    "token": "AT+CMEE",
+    "literal": "AT+CMEE=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285431,
+    "token": "AT+CMEE",
+    "literal": "AT+CMEE=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285443,
+    "token": "AT+CPIN",
+    "literal": "AT+CPIN?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285455,
+    "token": "AT+ZMEID",
+    "literal": "AT+ZMEID",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285487,
+    "token": "AT+ZCVF",
+    "literal": "AT+ZCVF=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285499,
+    "token": "AT+DDET",
+    "literal": "AT+DDET=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285511,
+    "token": "AT+CGMR",
+    "literal": "AT+CGMR",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285527,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"SIM/Type\",0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285551,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285583,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"SIM/Type\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285607,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285631,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285671,
+    "token": "AT+ESIMS",
+    "literal": "AT+ESIMS?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285743,
+    "token": "AT+CNMI",
+    "literal": "AT+CNMI=2,2,2,0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285763,
+    "token": "AT+CNMI",
+    "literal": "AT+CNMI=2,2,2,1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285799,
+    "token": "AT+CSMS",
+    "literal": "AT+CSMS=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285811,
+    "token": "AT+CLCC",
+    "literal": "AT+CLCC=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285823,
+    "token": "AT+CALM",
+    "literal": "AT+CALM=0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285835,
+    "token": "AT+CALM",
+    "literal": "AT+CALM=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285863,
+    "token": "AT+CGATT",
+    "literal": "AT+CGATT=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285875,
+    "token": "AT+CMGF",
+    "literal": "AT+CMGF=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285887,
+    "token": "AT+CLIP",
+    "literal": "AT+CLIP=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285899,
+    "token": "AT+CREG",
+    "literal": "AT+CREG=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285911,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285931,
+    "token": "AT+COPS",
+    "literal": "AT+COPS?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285943,
+    "token": "AT+CSCA",
+    "literal": "AT+CSCA?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285955,
+    "token": "AT+CMGD",
+    "literal": "AT+CMGD=1,4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285967,
+    "token": "AT+CUSD",
+    "literal": "AT+CUSD=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285979,
+    "token": "AT+CSSN",
+    "literal": "AT+CSSN=0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 285999,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286011,
+    "token": "AT+QENG",
+    "literal": "AT+QENG=1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286023,
+    "token": "AT+CPMS",
+    "literal": "AT+CPMS=\"ME\",\"ME\",\"ME\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286371,
+    "token": "AT+VTS",
+    "literal": "AT+VTS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286399,
+    "token": "AT+CGREG",
+    "literal": "AT+CGREG?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286411,
+    "token": "AT+CGATT",
+    "literal": "AT+CGATT?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286459,
+    "token": "AT+CBAND",
+    "literal": "AT+CBAND=\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286499,
+    "token": "AT+CLIR",
+    "literal": "AT+CLIR=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286511,
+    "token": "AT+CLIR",
+    "literal": "AT+CLIR=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286591,
+    "token": "AT+CMGL",
+    "literal": "AT+CMGL=4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286623,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=1,2,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286643,
+    "token": "AT+COPS",
+    "literal": "AT+COPS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 286731,
+    "token": "AT+CNMI",
+    "literal": "AT+CNMI=1,2,2,1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 289175,
+    "token": "AT+CUSD",
+    "literal": "AT+CUSD=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 289771,
+    "token": "AT+CCWA",
+    "literal": "AT+CCWA=1,%d,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 289803,
+    "token": "AT+CCFC",
+    "literal": "AT+CCFC=%d,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 290803,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=15",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 290819,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 290919,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 290931,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=1,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 293155,
+    "token": "AT+CMGR",
+    "literal": "AT+CMGR=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 293243,
+    "token": "AT+CMGD",
+    "literal": "AT+CMGD=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 293255,
+    "token": "AT+CMGL",
+    "literal": "AT+CMGL=4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 293267,
+    "token": "AT+CMGD",
+    "literal": "AT+CMGD=1,4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 296103,
+    "token": "AT+CMGS",
+    "literal": "AT+CMGS=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 296131,
+    "token": "AT%SMSSS",
+    "literal": "AT%SMSSS=0,0,0,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 296151,
+    "token": "AT%SMSSS",
+    "literal": "AT%SMSSS=0,0,6,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_ata",
+    "source": "extracted/gs_app/bin/ata",
+    "file_offset": 296171,
+    "token": "AT%SMSSS",
+    "literal": "AT%SMSSS=0,0,1,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gs_smb_module",
+    "source": "extracted/gs_app/bin/smb_module",
+    "file_offset": 58476,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333484,
+    "token": "AT+VTS",
+    "literal": "AT+VTS=%c",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333494,
+    "token": "AT+VTS",
+    "literal": "AT+VTS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333523,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=15",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333534,
+    "token": "AT+CMGS",
+    "literal": "AT+CMGS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333574,
+    "token": "AT+CUSD",
+    "literal": "AT+CUSD=1,\"%.256s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333615,
+    "token": "AT+CEER",
+    "literal": "AT+CEER",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333656,
+    "token": "AT+CMGS",
+    "literal": "AT+CMGS=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333716,
+    "token": "AT+COPS",
+    "literal": "AT+COPS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333777,
+    "token": "AT+CCID",
+    "literal": "AT+CCID",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333785,
+    "token": "AT+QCCID",
+    "literal": "AT+QCCID",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333794,
+    "token": "AT+GETICCID",
+    "literal": "AT+GETICCID",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333806,
+    "token": "AT+CCID",
+    "literal": "AT+CCID?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333815,
+    "token": "AT+CIMI",
+    "literal": "AT+CIMI",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333823,
+    "token": "AT+CGMM",
+    "literal": "AT+CGMM",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333831,
+    "token": "AT+CREG",
+    "literal": "AT+CREG?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333840,
+    "token": "AT+CSQ",
+    "literal": "AT+CSQ",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333847,
+    "token": "AT+CPAS",
+    "literal": "AT+CPAS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333855,
+    "token": "AT+CGREG",
+    "literal": "AT+CGREG?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 333865,
+    "token": "AT+CGATT",
+    "literal": "AT+CGATT?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 334209,
+    "token": "AT+QWTTS",
+    "literal": "AT+QWTTS=1,1,2,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 334229,
+    "token": "AT+QWTTS",
+    "literal": "AT+QWTTS=6,6,2,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335123,
+    "token": "AT+CNUM",
+    "literal": "AT+CNUM=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335133,
+    "token": "AT+CNUM",
+    "literal": "AT+CNUM=%s",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335144,
+    "token": "AT+QNUMW",
+    "literal": "AT+QNUMW=1,\"%s\",%d,\"simnum\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335172,
+    "token": "AT+CPBW",
+    "literal": "AT+CPBW=1,\"%s\",%d,\"simnum\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335199,
+    "token": "AT+CPBS",
+    "literal": "AT+CPBS=\"ON\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335652,
+    "token": "AT+QLOCKF",
+    "literal": "AT+QLOCKF=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335664,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335702,
+    "token": "AT+QLOCKF",
+    "literal": "AT+QLOCKF=1,2,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335719,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=1,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335755,
+    "token": "AT+CGATT",
+    "literal": "AT+CGATT=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335783,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=1,2,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335800,
+    "token": "AT+QENG",
+    "literal": "AT+QENG?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335816,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 335854,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 336713,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 337400,
+    "token": "AT+QGSN",
+    "literal": "AT+QGSN",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 337408,
+    "token": "AT+GSN",
+    "literal": "AT+GSN",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 337438,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=1,7,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 337455,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"GTIMEI\",\"%s%.6d\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 337482,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"GTIMEI\",\"%.14s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 338503,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 338648,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SMSNUM\",2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 338687,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"SIM/Reset\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 338709,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"SIM/Type\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 338730,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 338763,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 338902,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 339415,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=1,8,\"00%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 339466,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 339486,
+    "token": "AT+GTRAT",
+    "literal": "AT+GTRAT=1,2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 339499,
+    "token": "AT+GTRAT",
+    "literal": "AT+GTRAT=1,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 339512,
+    "token": "AT+GTRAT",
+    "literal": "AT+GTRAT=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 339523,
+    "token": "AT+GTRAT",
+    "literal": "AT+GTRAT=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 339898,
+    "token": "AT%S",
+    "literal": "AT%s",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 339985,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 340163,
+    "token": "AT+CUSD",
+    "literal": "AT+CUSD=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 340259,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"SIM/Reset\",0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 340281,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"SIM/Type\",0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 340302,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 341497,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 341794,
+    "token": "AT+CGDCONT",
+    "literal": "AT+CGDCONT=1,\"%s\",\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 341817,
+    "token": "AT+QICSGP",
+    "literal": "AT+QICSGP=1,1,\"%s\",\"%s\",\"%s\",%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 342431,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 342479,
+    "token": "AT+CHUP",
+    "literal": "AT+CHUP",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 342526,
+    "token": "AT+CHLD",
+    "literal": "AT+CHLD=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 342762,
+    "token": "AT+CREG",
+    "literal": "AT+CREG=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 342781,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"ims\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 342960,
+    "token": "AT+CPIN",
+    "literal": "AT+CPIN?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 343730,
+    "token": "AT+CNUM",
+    "literal": "AT+CNUM?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 343739,
+    "token": "AT+CNUM",
+    "literal": "AT+CNUM",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 343747,
+    "token": "AT+QNUMR",
+    "literal": "AT+QNUMR?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 344100,
+    "token": "AT+CPIN",
+    "literal": "AT+CPIN=%s",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 344111,
+    "token": "AT+CPIN",
+    "literal": "AT+CPIN=\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 344391,
+    "token": "AT+CBAND",
+    "literal": "AT+CBAND",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 344579,
+    "token": "AT+CSCA",
+    "literal": "AT+CSCA?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 344588,
+    "token": "AT+CMGD",
+    "literal": "AT+CMGD=1,4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 344907,
+    "token": "AT+CNMA",
+    "literal": "AT+CNMA",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 344915,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 344968,
+    "token": "AT+HTTPREAD",
+    "literal": "AT+HTTPREAD=0,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 345012,
+    "token": "AT+QHTTPREADFILE",
+    "literal": "AT+QHTTPREADFILE=\"RAM:html%d\",80",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 345079,
+    "token": "AT+QFDEL",
+    "literal": "AT+QFDEL=\"RAM:html%d\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 345136,
+    "token": "AT+CMGR",
+    "literal": "AT+CMGR=",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 345145,
+    "token": "AT+CMGD",
+    "literal": "AT+CMGD=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 345162,
+    "token": "AT+CMGR",
+    "literal": "AT+CMGR",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 345252,
+    "token": "AT+CLCK",
+    "literal": "AT+CLCK=\"SC\",0,%s",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 345270,
+    "token": "AT+CLCK",
+    "literal": "AT+CLCK=\"SC\",0, \"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 345302,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=3,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 345314,
+    "token": "AT+COPS",
+    "literal": "AT+COPS?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 345457,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=0,8",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 346960,
+    "token": "AT+CLIP",
+    "literal": "AT+CLIP=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 349076,
+    "token": "AT+CHLD",
+    "literal": "AT+CHLD=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 349086,
+    "token": "AT+CHLD",
+    "literal": "AT+CHLD=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 349161,
+    "token": "AT+CHLD",
+    "literal": "AT+CHLD=1%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 349226,
+    "token": "AT+CHLD",
+    "literal": "AT+CHLD=3",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 349427,
+    "token": "AT+CLCC",
+    "literal": "AT+CLCC=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 349692,
+    "token": "AT+VTS",
+    "literal": "AT+VTS=\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368171,
+    "token": "AT+QHTTPCFG",
+    "literal": "AT+QHTTPCFG=\"contextid\",1 ",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368198,
+    "token": "AT+QHTTPCFG",
+    "literal": "AT+QHTTPCFG=\"responseheader\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368229,
+    "token": "AT+QICSGP",
+    "literal": "AT+QICSGP=1,1,\"%s\",\"\",\"\" ,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368257,
+    "token": "AT+QIACT",
+    "literal": "AT+QIACT=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368268,
+    "token": "AT+QIACT",
+    "literal": "AT+QIACT?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368283,
+    "token": "AT+QHTTPURL",
+    "literal": "AT+QHTTPURL=%d,80",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368311,
+    "token": "AT+QHTTPGET",
+    "literal": "AT+QHTTPGET=80",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368326,
+    "token": "AT+MIPCALL",
+    "literal": "AT+MIPCALL=1,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368344,
+    "token": "AT+HTTPSET",
+    "literal": "AT+HTTPSET=\"URL\",\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368366,
+    "token": "AT+HTTPACT",
+    "literal": "AT+HTTPACT=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368716,
+    "token": "AT+ZMEID",
+    "literal": "AT+ZMEID",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368725,
+    "token": "AT+IPR",
+    "literal": "AT+IPR=%d&W",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368737,
+    "token": "AT+IPR",
+    "literal": "AT+IPR=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368762,
+    "token": "AT+CNMI",
+    "literal": "AT+CNMI=2,2,2,1,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368780,
+    "token": "AT+CNMI",
+    "literal": "AT+CNMI=2,2,2,0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368798,
+    "token": "AT+CNMI",
+    "literal": "AT+CNMI=2,2,2,1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368828,
+    "token": "AT+CNMI",
+    "literal": "AT+CNMI=2,1,2,1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368921,
+    "token": "AT+CGMR",
+    "literal": "AT+CGMR",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368934,
+    "token": "AT+CMEE",
+    "literal": "AT+CMEE=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 368966,
+    "token": "AT+CBAND",
+    "literal": "AT+CBAND=\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369226,
+    "token": "AT+VTD",
+    "literal": "AT+VTD=0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369237,
+    "token": "AT+VTD",
+    "literal": "AT+VTD=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369246,
+    "token": "AT+QOEM",
+    "literal": "AT+QOEM=\"dbltek\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369265,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"cdmasms/cmtformat\",0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369295,
+    "token": "AT+QURCCFG",
+    "literal": "AT+QURCCFG=\"URCPORT\",\"UART1\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369324,
+    "token": "AT+QNVW",
+    "literal": "AT+QNVW=3532,0,\"00\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369344,
+    "token": "AT+CGREG",
+    "literal": "AT+CGREG=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369355,
+    "token": "AT+QDAI",
+    "literal": "AT+QDAI=1,1,0,4,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369373,
+    "token": "AT+QSTK",
+    "literal": "AT+QSTK=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369404,
+    "token": "AT+VTA",
+    "literal": "AT+VTA=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369413,
+    "token": "AT+QTONEDET",
+    "literal": "AT+QTONEDET=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369427,
+    "token": "AT+ZCVF",
+    "literal": "AT+ZCVF=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369437,
+    "token": "AT+DDET",
+    "literal": "AT+DDET=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369447,
+    "token": "AT+MMICG",
+    "literal": "AT+MMICG=4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369458,
+    "token": "AT+MAVOL",
+    "literal": "AT+MAVOL=1,1,4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369473,
+    "token": "AT+CLVL",
+    "literal": "AT+CLVL=5",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369483,
+    "token": "AT+MMICG",
+    "literal": "AT+MMICG=11",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369495,
+    "token": "AT+QMIC",
+    "literal": "AT+QMIC=6300,6300",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369513,
+    "token": "AT+QRXGAIN",
+    "literal": "AT+QRXGAIN=26000",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369530,
+    "token": "AT+QMIC",
+    "literal": "AT+QMIC=0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369542,
+    "token": "AT+CLVL",
+    "literal": "AT+CLVL=35",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369553,
+    "token": "AT+QMIC",
+    "literal": "AT+QMIC=0,7",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369565,
+    "token": "AT+CLVL",
+    "literal": "AT+CLVL=36",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369576,
+    "token": "AT+QMIC",
+    "literal": "AT+QMIC=0,8",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369588,
+    "token": "AT+QSIDET",
+    "literal": "AT+QSIDET=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369600,
+    "token": "AT+VGR",
+    "literal": "AT+VGR=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369609,
+    "token": "AT+VGR",
+    "literal": "AT+VGR=4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369644,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"nwscanmode\",3",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369667,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"nwscanmode\",5",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369690,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"nwscanmode\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369713,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"nwscanmode\",8",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369736,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"nwscanmode\",0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369879,
+    "token": "AT+CLIR",
+    "literal": "AT+CLIR=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369889,
+    "token": "AT+CLIR",
+    "literal": "AT+CLIR=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369916,
+    "token": "AT+CSMS",
+    "literal": "AT+CSMS=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369926,
+    "token": "AT+CMGF",
+    "literal": "AT+CMGF=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369936,
+    "token": "AT+CSSN",
+    "literal": "AT+CSSN=0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369948,
+    "token": "AT+CMGL",
+    "literal": "AT+CMGL=4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369958,
+    "token": "AT+CALM",
+    "literal": "AT+CALM=0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369970,
+    "token": "AT+CALM",
+    "literal": "AT+CALM=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 369980,
+    "token": "AT+CVHU",
+    "literal": "AT+CVHU=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 370005,
+    "token": "AT+CEER",
+    "literal": "AT+CEER=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 370015,
+    "token": "AT+QICSGP",
+    "literal": "AT+QICSGP=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 370027,
+    "token": "AT+CUSD",
+    "literal": "AT+CUSD=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 370037,
+    "token": "AT+QENG",
+    "literal": "AT+QENG=1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 370049,
+    "token": "AT+CPMS",
+    "literal": "AT+CPMS=\"ME\",\"ME\",\"ME\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 371618,
+    "token": "AT+QHTTPGET",
+    "literal": "AT+QHTTPGET=70",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 374152,
+    "token": "AT+CCWA",
+    "literal": "AT+CCWA=1,%d,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 374167,
+    "token": "AT+CCFC",
+    "literal": "AT+CCFC=%d,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 378205,
+    "token": "AT+CMGR",
+    "literal": "AT+CMGR=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 380593,
+    "token": "AT%SMSSS",
+    "literal": "AT%SMSSS=0,0,0,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 380610,
+    "token": "AT%SMSSS",
+    "literal": "AT%SMSSS=0,0,6,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_ata",
+    "source": "extracted/gst_app/bin/ata",
+    "file_offset": 380627,
+    "token": "AT%SMSSS",
+    "literal": "AT%SMSSS=0,0,1,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 54806,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"9f0f\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 54824,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"9404\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 54842,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"611b\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 54860,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"6a82\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 54889,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"c0000000b06f3c040011f044010201b09000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 54944,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"b200ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 55321,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"9000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 55339,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"c0000001186f3b040012f0440102011c9000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 55389,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"b2ffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 55476,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"c062198205422100b00183026f3c8a01058b036f0605800200b088009000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 55560,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"c0621982054221001c0a83026f3b8a01058b036f06068002011888009000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "gst_smb_module",
+    "source": "extracted/gst_app/bin/smb_module",
+    "file_offset": 56234,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 247900,
+    "token": "AT+CGMM",
+    "literal": "AT+CGMM",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 247908,
+    "token": "AT+CREG",
+    "literal": "AT+CREG?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 247920,
+    "token": "AT+CSQ",
+    "literal": "AT+CSQ",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 247928,
+    "token": "AT+CPAS",
+    "literal": "AT+CPAS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 248004,
+    "token": "AT+COPS",
+    "literal": "AT+COPS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 248116,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=15",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 248140,
+    "token": "AT+CMGS",
+    "literal": "AT+CMGS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 248208,
+    "token": "AT+CUSD",
+    "literal": "AT+CUSD=1,\"%.256s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 248244,
+    "token": "AT+VTS",
+    "literal": "AT+VTS=%c",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 248256,
+    "token": "AT+VTS",
+    "literal": "AT+VTS",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 248264,
+    "token": "AT+CMGS",
+    "literal": "AT+CMGS=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 249232,
+    "token": "AT+QLOCKF",
+    "literal": "AT+QLOCKF=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 249244,
+    "token": "AT+QENG",
+    "literal": "AT+QENG?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 249264,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 249276,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 249892,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 249920,
+    "token": "AT+QLOCKF",
+    "literal": "AT+QLOCKF=1,2,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 249940,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=1,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 249980,
+    "token": "AT+CGATT",
+    "literal": "AT+CGATT=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 250012,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=1,2,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 250356,
+    "token": "AT+GTBCCH",
+    "literal": "AT+GTBCCH=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 251044,
+    "token": "AT+EGMR",
+    "literal": "AT+EGMR=1,7,\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 251064,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"GTIMEI\",\"%s%.6d\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 251092,
+    "token": "AT+QGSN",
+    "literal": "AT+QGSN",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 251100,
+    "token": "AT+GSN",
+    "literal": "AT+GSN",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 251108,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"GTIMEI\",\"%.14s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 252036,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 252252,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SMSNUM\",2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 252292,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"SIM/Type\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 252316,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 252352,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 252516,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 253244,
+    "token": "AT%S",
+    "literal": "AT%s",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 253348,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 253532,
+    "token": "AT+CUSD",
+    "literal": "AT+CUSD=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 254708,
+    "token": "AT+CGATT",
+    "literal": "AT+CGATT?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 254856,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 255024,
+    "token": "AT+CIMI",
+    "literal": "AT+CIMI",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 255032,
+    "token": "AT+CCID",
+    "literal": "AT+CCID",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 255040,
+    "token": "AT+QCCID",
+    "literal": "AT+QCCID",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 255052,
+    "token": "AT+CCID",
+    "literal": "AT+CCID?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 255184,
+    "token": "AT+CREG",
+    "literal": "AT+CREG=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 255208,
+    "token": "AT+CPIN",
+    "literal": "AT+CPIN?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 255220,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 256548,
+    "token": "AT+CPIN",
+    "literal": "AT+CPIN=\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 256824,
+    "token": "AT+CBAND",
+    "literal": "AT+CBAND",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 256968,
+    "token": "AT+CNUM",
+    "literal": "AT+CNUM",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 257052,
+    "token": "AT+CSCA",
+    "literal": "AT+CSCA?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 257064,
+    "token": "AT+CMGD",
+    "literal": "AT+CMGD=1,4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 257076,
+    "token": "AT+QNUMR",
+    "literal": "AT+QNUMR?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 257312,
+    "token": "AT+CMGR",
+    "literal": "AT+CMGR=",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 257344,
+    "token": "AT+COPS",
+    "literal": "AT+COPS?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 257364,
+    "token": "AT+CMGR",
+    "literal": "AT+CMGR",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 257548,
+    "token": "AT+CLCK",
+    "literal": "AT+CLCK=\"SC\",0, \"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 257572,
+    "token": "AT+COPS",
+    "literal": "AT+COPS=3,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 257768,
+    "token": "AT+CNMA",
+    "literal": "AT+CNMA",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 258724,
+    "token": "AT+CLIP",
+    "literal": "AT+CLIP=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 259496,
+    "token": "AT+CEER",
+    "literal": "AT+CEER",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 260428,
+    "token": "AT+CLCC",
+    "literal": "AT+CLCC=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 261224,
+    "token": "AT+CHLD",
+    "literal": "AT+CHLD=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 261432,
+    "token": "AT+VTS",
+    "literal": "AT+VTS=\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 261496,
+    "token": "AT+CHLD",
+    "literal": "AT+CHLD=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 261856,
+    "token": "AT+CHLD",
+    "literal": "AT+CHLD=3",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279672,
+    "token": "AT+IPR",
+    "literal": "AT+IPR=%d&W",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279684,
+    "token": "AT+IPR",
+    "literal": "AT+IPR=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279724,
+    "token": "AT+MMICG",
+    "literal": "AT+MMICG=6",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279736,
+    "token": "AT+MMICG",
+    "literal": "AT+MMICG=5",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279748,
+    "token": "AT+MMICG",
+    "literal": "AT+MMICG=12",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279760,
+    "token": "AT+MAVOL",
+    "literal": "AT+MAVOL=1,1,4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279776,
+    "token": "AT+MMICG",
+    "literal": "AT+MMICG=3",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279788,
+    "token": "AT+MAVOL",
+    "literal": "AT+MAVOL=1,1,3",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279804,
+    "token": "AT+CLVL",
+    "literal": "AT+CLVL=35",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279816,
+    "token": "AT+QMIC",
+    "literal": "AT+QMIC=0,6",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279828,
+    "token": "AT+QSIDET",
+    "literal": "AT+QSIDET=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279840,
+    "token": "AT+QTONEDET",
+    "literal": "AT+QTONEDET=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279872,
+    "token": "AT+VTD",
+    "literal": "AT+VTD=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279884,
+    "token": "AT+VTA",
+    "literal": "AT+VTA=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279916,
+    "token": "AT+CMEE",
+    "literal": "AT+CMEE=2",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279940,
+    "token": "AT+QCFG",
+    "literal": "AT+QCFG=\"SIM/Type\",0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 279964,
+    "token": "AT+GTSET",
+    "literal": "AT+GTSET=\"SIMPIPE\",0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280024,
+    "token": "AT+CNMI",
+    "literal": "AT+CNMI=1,2,2,0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280044,
+    "token": "AT+CNMI",
+    "literal": "AT+CNMI=1,2,2,1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280064,
+    "token": "AT+CSMS",
+    "literal": "AT+CSMS=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280076,
+    "token": "AT+CALM",
+    "literal": "AT+CALM=0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280088,
+    "token": "AT+CALM",
+    "literal": "AT+CALM=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280100,
+    "token": "AT+CMEE",
+    "literal": "AT+CMEE=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280112,
+    "token": "AT+CMGF",
+    "literal": "AT+CMGF=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280124,
+    "token": "AT+CUSD",
+    "literal": "AT+CUSD=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280136,
+    "token": "AT+CSSN",
+    "literal": "AT+CSSN=0,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280148,
+    "token": "AT+QENG",
+    "literal": "AT+QENG=1,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280160,
+    "token": "AT+CPMS",
+    "literal": "AT+CPMS=\"ME\",\"ME\",\"ME\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280340,
+    "token": "AT+CGREG",
+    "literal": "AT+CGREG?",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280352,
+    "token": "AT+CBAND",
+    "literal": "AT+CBAND=\"%s\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280392,
+    "token": "AT+CLIR",
+    "literal": "AT+CLIR=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280404,
+    "token": "AT+CLIR",
+    "literal": "AT+CLIR=0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280448,
+    "token": "AT+CMGL",
+    "literal": "AT+CMGL=4",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 280548,
+    "token": "AT+CFUN",
+    "literal": "AT+CFUN=1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 283628,
+    "token": "AT+CCWA",
+    "literal": "AT+CCWA=1,%d,1",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 283644,
+    "token": "AT+CCFC",
+    "literal": "AT+CCFC=%d,%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 286864,
+    "token": "AT+CMGR",
+    "literal": "AT+CMGR=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 286952,
+    "token": "AT+CMGD",
+    "literal": "AT+CMGD=%d",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 289500,
+    "token": "AT%SMSSS",
+    "literal": "AT%SMSSS=0,0,0,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 289520,
+    "token": "AT%SMSSS",
+    "literal": "AT%SMSSS=0,0,6,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_ata",
+    "source": "extracted/goip1_root/usr/bin/ata",
+    "file_offset": 289540,
+    "token": "AT%SMSSS",
+    "literal": "AT%SMSSS=0,0,1,0",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 58976,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"9f0f\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 58996,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"9404\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 59016,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"611b\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 59036,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"6a82\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 59068,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"c0000000b06f3c040011f044010201b09000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 59136,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"c0000001186f3b040012f0440102011c9000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 59200,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"c062198205422100b00183026f3c8a01058b036f0605800200b088009000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 59284,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"b200ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 59664,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"c0621982054221001c0a83026f3b8a01058b036f06068002011888009000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 59740,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"b2ffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 59816,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"9000\"",
+    "evidence": "static_literal_only_not_capability_test"
+  },
+  {
+    "program": "g1_smb_module",
+    "source": "extracted/goip1_root/usr/bin/smb_module",
+    "file_offset": 60680,
+    "token": "AT+SIMDATA",
+    "literal": "AT+SIMDATA=\"",
+    "evidence": "static_literal_only_not_capability_test"
+  }
+]

@@ -1,0 +1,164 @@
+address	value
+000104e1	_DYNAMIC
+000104ea	__gmon_start__
+000104f9	_fini
+000104ff	__cxa_finalize
+0001050e	_Jv_RegisterClasses
+00010522	gt_mutex
+0001052b	stderr
+00010532	fprintf
+0001053a	pthread_mutex_lock
+0001054d	g_membuf
+00010556	strcmp
+0001055d	strncpy
+00010565	pthread_mutex_unlock
+0001057a	strdup
+00010581	strchr
+00010588	free
+0001058d	malloc
+00010594	mysql_init
+0001059f	mysql_real_connect
+000105b2	memset
+000105b9	snprintf
+000105c2	mysql_query
+000105ce	mysql_store_result
+000105e1	mysql_fetch_row
+000105f1	sleep
+000105f7	relay_auth_module_init
+0001060e	fwrite
+00010615	pthread_create
+00010624	main
+00010629	libpthread.so.0
+00010639	libmysqlclient.so.15
+0001064e	libc.so.6
+00010658	_edata
+0001065f	__bss_start
+0001066b	_end
+00010670	GLIBC_2.0
+0001067a	GLIBC_2.1
+00010684	libmysqlclient_15
+00010696	GLIBC_2.1.3
+00011460	Geting Password by User: %s\n
+0001147d	malloc error: %m
+0001148e	start_update_data
+000114a0	%s():%d: mysql init error\n
+000114bb	/tmp/mysql.sock
+000114cc	%s():%d: mysql connect error:%m\n
+000114ed	select * from %s
+000114fe	%s():%d: mysql query error\n
+0001151c	%s():%d: mysql store result error
+00011540	relay_auth_module_init() called: %s\n
+00011565	test: no password given!\n
+0001157f	Argument error!\n
+00011590	module_base_on_mysql
+000115a5	Create thread error!\n
+000115bc	relay auth module base on sqlite:\n\tname: %s\n\tparams:\n\t\thost: %s\n\t\tuser: %s\n\t\tpasswd: %s\n\t\tdbname: %s\n\t\ttbname: %s\n\t\tuser column: %s\n\t\tpassword column: %s\n
+00011657	main
+0001165c	localhost,root,111111,test2,test,user,passwd
+0001168c	%s():%d: relay auth module init error\n
+000116b4	%s():%d: Get password from user %s: %s\n
+.comment::00000000	
+.comment::00000001	GCC: (GNU) 4.1.1 (Gentoo 4.1.1-r3)
+.comment::00000024	
+.comment::00000025	GCC: (GNU) 4.1.1 (Gentoo 4.1.1-r3)
+.comment::00000048	
+.comment::00000049	GCC: (GNU) 4.1.1 (Gentoo 4.1.1-r3)
+.comment::0000006c	
+.comment::0000006d	GCC: (GNU) 4.1.1 (Gentoo 4.1.1-r3)
+.comment::00000090	
+.comment::00000091	GCC: (GNU) 4.1.1 (Gentoo 4.1.1-r3)
+.debug_frame::00000009	
+.debug_str::00000000	write_timeout
+.shstrtab::00000001	.symtab
+.shstrtab::00000009	.strtab
+.shstrtab::00000011	.shstrtab
+.shstrtab::0000001b	.hash
+.shstrtab::00000021	.dynsym
+.shstrtab::00000029	.dynstr
+.shstrtab::00000031	.gnu.version
+.shstrtab::0000003e	.gnu.version_r
+.shstrtab::0000004d	.rel.dyn
+.shstrtab::00000056	.rel.plt
+.shstrtab::0000005f	.init
+.shstrtab::00000065	.text
+.shstrtab::0000006b	.fini
+.shstrtab::00000071	.rodata
+.shstrtab::00000079	.eh_frame
+.shstrtab::00000083	.ctors
+.shstrtab::0000008a	.dtors
+.shstrtab::00000091	.jcr
+.shstrtab::00000096	.dynamic
+.shstrtab::0000009f	.got
+.shstrtab::000000a4	.got.plt
+.shstrtab::000000ad	.data
+.shstrtab::000000b3	.bss
+.shstrtab::000000b8	.comment
+.shstrtab::000000c1	.debug_aranges
+.shstrtab::000000d0	.debug_pubnames
+.shstrtab::000000e0	.debug_info
+.shstrtab::000000ec	.debug_abbrev
+.shstrtab::000000fa	.debug_line
+.shstrtab::00000106	.debug_frame
+.shstrtab::00000113	.debug_str
+.shstrtab::0000011e	.debug_loc
+.shstrtab::00000129	.debug_macinfo
+.strtab::00000001	initfini.c
+.strtab::0000000c	/var/tmp/portage/sys-libs/glibc-2.5/work/build-default-i686-pc-linux-gnu-nptl/csu/crti.S
+.strtab::00000065	call_gmon_start
+.strtab::00000075	crtstuff.c
+.strtab::00000080	__CTOR_LIST__
+.strtab::0000008e	__DTOR_LIST__
+.strtab::0000009c	__JCR_LIST__
+.strtab::000000a9	completed.5691
+.strtab::000000b8	p.5689
+.strtab::000000bf	__do_global_dtors_aux
+.strtab::000000d5	frame_dummy
+.strtab::000000e1	__CTOR_END__
+.strtab::000000ee	__DTOR_END__
+.strtab::000000fb	__FRAME_END__
+.strtab::00000109	__JCR_END__
+.strtab::00000115	__do_global_ctors_aux
+.strtab::0000012b	/var/tmp/portage/sys-libs/glibc-2.5/work/build-default-i686-pc-linux-gnu-nptl/csu/crtn.S
+.strtab::00000184	test2.c
+.strtab::0000018c	rambom_getPasswdByUsername
+.strtab::000001a7	parse_argument
+.strtab::000001b6	__FUNCTION__.4525
+.strtab::000001c8	start_update_data
+.strtab::000001da	dump_module
+.strtab::000001e6	__FUNCTION__.4617
+.strtab::000001f8	__dso_handle
+.strtab::00000205	__i686.get_pc_thunk.bx
+.strtab::0000021c	_GLOBAL_OFFSET_TABLE_
+.strtab::00000232	strchr@@GLIBC_2.0
+.strtab::00000244	mysql_store_result@@libmysqlclient_15
+.strtab::0000026a	gt_mutex
+.strtab::00000273	_DYNAMIC
+.strtab::0000027c	strdup@@GLIBC_2.0
+.strtab::0000028e	strcmp@@GLIBC_2.0
+.strtab::000002a0	fprintf@@GLIBC_2.0
+.strtab::000002b3	pthread_create@@GLIBC_2.1
+.strtab::000002cd	mysql_init@@libmysqlclient_15
+.strtab::000002eb	g_membuf
+.strtab::000002f4	mysql_real_connect@@libmysqlclient_15
+.strtab::0000031a	_init
+.strtab::00000320	malloc@@GLIBC_2.0
+.strtab::00000332	stderr@@GLIBC_2.0
+.strtab::00000344	pthread_mutex_lock@@GLIBC_2.0
+.strtab::00000362	sleep@@GLIBC_2.0
+.strtab::00000373	__bss_start
+.strtab::0000037f	main
+.strtab::00000384	mysql_fetch_row@@libmysqlclient_15
+.strtab::000003a7	relay_auth_module_init
+.strtab::000003be	_fini
+.strtab::000003c4	mysql_query@@libmysqlclient_15
+.strtab::000003e3	__cxa_finalize@@GLIBC_2.1.3
+.strtab::000003ff	snprintf@@GLIBC_2.0
+.strtab::00000413	_edata
+.strtab::0000041a	free@@GLIBC_2.0
+.strtab::0000042a	_end
+.strtab::0000042f	memset@@GLIBC_2.0
+.strtab::00000441	strncpy@@GLIBC_2.0
+.strtab::00000454	pthread_mutex_unlock@@GLIBC_2.0
+.strtab::00000474	fwrite@@GLIBC_2.0
+.strtab::00000486	_Jv_RegisterClasses
+.strtab::0000049a	__gmon_start__

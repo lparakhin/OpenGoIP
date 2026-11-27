@@ -1,0 +1,19 @@
+#!/bin/sh
+
+if [ -z "${AREA}" -a "${AREA_CODE}" = "1" ]
+then
+	cd /tmp
+	hwinfo -r hwinfo hwinfo
+	echo AREA=CHN >> hwinfo
+	hwinfo -w hwinfo hwinfo
+	cp hwinfo /flash/
+	sync
+elif [ -z "${AREA}" -a "${AREA_CODE}" = "0" ]
+then
+	cd /tmp
+	hwinfo -r hwinfo hwinfo
+	echo AREA=OVS >> hwinfo
+	hwinfo -w hwinfo hwinfo
+	cp hwinfo /flash/
+	sync
+fi

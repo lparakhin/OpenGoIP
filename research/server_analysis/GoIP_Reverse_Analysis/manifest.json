@@ -1,0 +1,152 @@
+[
+  {
+    "source": "goip_install-v1.30.1/goip_install/goip/.#goipcron.1.1.1.1",
+    "sha256": "415603a5a9c97fc5cb277b8c09c32bb2fb3d1e8dae4e44445552043e43539dd5",
+    "size": 89631,
+    "analysis_name": "goip_install-v1.30.1__goip_install__goip__.#goipcron.1.1.1.1"
+  },
+  {
+    "source": "goip_install-v1.30.1/goip_install/goip/goipcron",
+    "sha256": "78d132e4ffb9541153838dd565438be882240b9c094349e59bef7870b6ef4ab2",
+    "size": 103922,
+    "analysis_name": "goip_install-v1.30.1__goip_install__goip__goipcron"
+  },
+  {
+    "source": "goip_install-v1.30.1/goip_install/goip/goipcron_x64",
+    "sha256": "d7e44b5530a9d3a51f313022da57485853e81f78face79ba4965e406da1cd203",
+    "size": 114932,
+    "analysis_name": "goip_install-v1.30.1__goip_install__goip__goipcron_x64"
+  },
+  {
+    "source": "goip_install-v1.30.1/goip_install/goip/inc/goipcron",
+    "sha256": "381b016cb4e4d2b8b205719cac906ab93ab3a09ef8f6e0ecdce4d959e78095c5",
+    "size": 110558,
+    "analysis_name": "goip_install-v1.30.1__goip_install__goip__inc__goipcron"
+  },
+  {
+    "source": "radmsrv_install-v1.09/radmsrv/radmsrv",
+    "sha256": "33147e00e41a56bfbe8e97eb0926a74e183c8fe1f65a213efde23f4e0da31d54",
+    "size": 1195413,
+    "analysis_name": "radmsrv_install-v1.09__radmsrv__radmsrv"
+  },
+  {
+    "source": "radmsrv_install-v1.09/radmsrv/radmsrv1",
+    "sha256": "33147e00e41a56bfbe8e97eb0926a74e183c8fe1f65a213efde23f4e0da31d54",
+    "size": 1195413,
+    "analysis_name": "radmsrv_install-v1.09__radmsrv__radmsrv"
+  },
+  {
+    "source": "relay5-beta-1.0/relay5/relayauth_mysql.so",
+    "sha256": "f8fbf149c6038448045bab03ecc74cc6ff652a6c083c493af66f82406893307f",
+    "size": 63913,
+    "analysis_name": "relay5-beta-1.0__relay5__relayauth_mysql.so"
+  },
+  {
+    "source": "relay5-beta-1.0/relay5/relayauth_sqlite.so",
+    "sha256": "c7ac66f5996c4c64bfa7dec27d2b460e30bab928c8bf30af69369ae4410ae496",
+    "size": 1010702,
+    "analysis_name": "relay5-beta-1.0__relay5__relayauth_sqlite.so"
+  },
+  {
+    "source": "relay5-beta-1.0/relay5/relayauth_sqlite_debug.so",
+    "sha256": "efef9a297a2f7b82918933cd3690d3bc48eac726e3505a56cecc867b5d79670d",
+    "size": 1010866,
+    "analysis_name": "relay5-beta-1.0__relay5__relayauth_sqlite_debug.so"
+  },
+  {
+    "source": "relay5-beta-1.0/relay5/sqld",
+    "sha256": "9e13daed1644143f4794144ac8ed86ec8f95e64e0659b08cd8896432c8e8544c",
+    "size": 7475,
+    "analysis_name": "relay5-beta-1.0__relay5__sqld"
+  },
+  {
+    "source": "relay5-beta-1.0/relay5/sqlwebd5",
+    "sha256": "6a4dbac36dee961c7e36eeacafa0d9bfc96bd9965ddbd3647cc424ed70788539",
+    "size": 1759672,
+    "analysis_name": "relay5-beta-1.0__relay5__sqlwebd5"
+  },
+  {
+    "source": "relay5-beta-1.0/relay5/vbwsrv-1.0.1",
+    "sha256": "4b84966ca0b87b7b7647af20e4750ad83445b7f51451550087d6f6b32ea8bc96",
+    "size": 574740,
+    "analysis_name": "relay5-beta-1.0__relay5__vbwsrv-1.0.1"
+  },
+  {
+    "source": "relay_install-2.0610/relay/relayauth_mysql.so",
+    "sha256": "f8fbf149c6038448045bab03ecc74cc6ff652a6c083c493af66f82406893307f",
+    "size": 63913,
+    "analysis_name": "relay5-beta-1.0__relay5__relayauth_mysql.so"
+  },
+  {
+    "source": "relay_install-2.0610/relay/relayauth_sqlite.so",
+    "sha256": "c7ac66f5996c4c64bfa7dec27d2b460e30bab928c8bf30af69369ae4410ae496",
+    "size": 1010702,
+    "analysis_name": "relay5-beta-1.0__relay5__relayauth_sqlite.so"
+  },
+  {
+    "source": "relay_install-2.0610/relay/relayauth_sqlite_debug.so",
+    "sha256": "efef9a297a2f7b82918933cd3690d3bc48eac726e3505a56cecc867b5d79670d",
+    "size": 1010866,
+    "analysis_name": "relay5-beta-1.0__relay5__relayauth_sqlite_debug.so"
+  },
+  {
+    "source": "relay_install-2.0610/relay/relaysrv",
+    "sha256": "0551b437c1fde937701af6dd8c96c73a8c322d2dea1d91f3aed51a1132ef5526",
+    "size": 524759,
+    "analysis_name": "relay_install-2.0610__relay__relaysrv"
+  },
+  {
+    "source": "relay_install-2.0610/relay/relaysrv-5.0.1",
+    "sha256": "cfa145f9788d5b30cbebdb7ade7eb0012c38ad09295ec4fda8c2bb0477dad143",
+    "size": 524759,
+    "analysis_name": "relay_install-2.0610__relay__relaysrv-5.0.1"
+  },
+  {
+    "source": "relay_install-2.0610/relay/relaysrv0",
+    "sha256": "cfa145f9788d5b30cbebdb7ade7eb0012c38ad09295ec4fda8c2bb0477dad143",
+    "size": 524759,
+    "analysis_name": "relay_install-2.0610__relay__relaysrv-5.0.1"
+  },
+  {
+    "source": "relay_install-2.0610/relay/sqld",
+    "sha256": "9e13daed1644143f4794144ac8ed86ec8f95e64e0659b08cd8896432c8e8544c",
+    "size": 7475,
+    "analysis_name": "relay5-beta-1.0__relay5__sqld"
+  },
+  {
+    "source": "relay_install-2.0610/relay/sqlwebd",
+    "sha256": "9886c8e467d7328f2993c89fcdb1f0e94c7ad137550b0c03dabb31b89a19e081",
+    "size": 1754967,
+    "analysis_name": "relay_install-2.0610__relay__sqlwebd"
+  },
+  {
+    "source": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/inc/smb_scheduler",
+    "sha256": "5030ed4e5612a01f40f0fc0703c744f0a1f0685665759328e973d13ba6a37981",
+    "size": 170536,
+    "analysis_name": "smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler"
+  },
+  {
+    "source": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/inc/xchanged",
+    "sha256": "9dcfe7c31aaa5915941333d21c577b47197047f6cae8d5d42c196f2f9734a811",
+    "size": 201145,
+    "analysis_name": "smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__xchanged"
+  },
+  {
+    "source": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/smb_scheduler",
+    "sha256": "18d224ced9debb2898cc590ad7c5da7d01954d92f818266e2ddb00c3e6286af9",
+    "size": 148875,
+    "analysis_name": "smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__smb_scheduler"
+  },
+  {
+    "source": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/udata",
+    "sha256": "aba77db020eedccf012603beaffa8904ad83d85c29551358ff35eff238b120ab",
+    "size": 8724,
+    "analysis_name": "smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__udata"
+  },
+  {
+    "source": "goip_install-v1.30.1/goip_install/goip/inc/goipcron.exe",
+    "sha256": "fd315dee81d1a7fc5eb01e579f46860adb121fa7da4867e532ddf2ff7909d8e8",
+    "size": 61550,
+    "analysis_name": "goip_install-v1.30.1__goip_install__goip__inc__goipcron.exe"
+  }
+]

@@ -1,0 +1,116 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set BAL_TYPE:=$(bal_type)>
+  <%set BAL_USSD:=$(bal_ussd)>
+  <%set BAL_SMS_NUM:=$(bal_sms_num)>
+  <%set BAL_SMS_RE_NUM:=$(bal_sms_re_num)>
+  <%set BAL_SMS_CONTENT:=$(bal_sms_content)>
+  <%set BAL_SMS_PREFIX:=$(bal_sms_prefix)>
+  <%set BAL_SMS_ZERO_STR:=$(bal_sms_zero_str)>
+  <%set BAL_USSD_PREFIX:=$(bal_ussd_prefix)>
+  <%set BAL_USSD_ZERO_STR:=$(bal_ussd_zero_str)>
+  <%call system.exec: /httpd_bin/echoschin, BAL>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >自动查余额设置</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="bal" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+	
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">查询方式</td>
+             <td width="160" class="text">
+  <select name="bal_type" id="bal_type_select" class="select" onchange="toggle_selected('bal_type', 'hide')">
+     <option value="0" $(BAL_TYPE='0'?'selected':'')>USSD</option>
+     <option value="1" $(BAL_TYPE='1'?'selected':'')>SMS</option>
+  </select>
+             </td>
+            </tr>
+
+
+            <tr>
+             <td colspan="2">
+            <div id="bal_type_0_div" class="$(BAL_TYPE!='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;USSD指令</td>
+             <td width="160" class="text">
+               <input type="text" name="bal_ussd" id="bal_ussd" value="$(BAL_USSD)" class="edit">
+             </td>
+            </tr>
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="bal_type_1_div" class="$(BAL_TYPE='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;短信号码</td>
+             <td width="160" class="text">
+               <input type="text" name="bal_sms_num" id="bal_sms_num" value="$(BAL_SMS_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">&nbsp;&nbsp;短信内容</td>
+             <td width="160" class="text">
+               <input type="text" name="bal_sms_content" id="bal_sms_content" value="$(BAL_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">余额短信号码</td>
+             <td width="160" class="text">
+               <input type="text" name="bal_sms_re_num" id="bal_sms_re_num" value="$(BAL_SMS_RE_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">余额短信识别前缀</td>
+             <td width="160" class="text">
+               <input type="text" name="bal_sms_prefix" id="bal_sms_prefix" value="$(BAL_SMS_PREFIX)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">欠费短信判断字符串</td>
+             <td width="160" class="text">
+               <input type="text" name="bal_sms_zero_str" id="bal_sms_zero_str" value="$(BAL_SMS_ZERO_STR)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">余额USSD识别前缀</td>
+             <td width="160" class="text">
+               <input type="text" name="bal_ussd_prefix" id="bal_ussd_prefix" value="$(BAL_USSD_PREFIX)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">欠费USSD判断字符串</td>
+             <td width="160" class="text">
+               <input type="text" name="bal_ussd_zero_str" id="bal_ussd_zero_str" value="$(BAL_USSD_ZERO_STR)" class="edit">
+             </td>
+            </tr>
+
+ 
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

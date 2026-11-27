@@ -1,0 +1,230 @@
+openjdk version "25.0.4" 2026-07-21
+OpenJDK Runtime Environment (build 25.0.4+7-1-24.04-Ubuntu)
+OpenJDK 64-Bit Server VM (build 25.0.4+7-1-24.04-Ubuntu, mixed mode)
+INFO  Using log config file: jar:file:/tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /root/.config/ghidra/ghidra_12.2_PUBLIC/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /root/.config/ghidra/ghidra_12.2_PUBLIC/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (1360 ms) (ClassSearcher)  
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 124 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 124 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 125 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (3360 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Swift/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/FunctionID/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Decompiler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/PyGhidra/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/8051/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/DATA/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/BSim/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/Atmel/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/FileFormats/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/PIC/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/BytePatterns/ghidra_scripts
+    /workspace/scratch/a743920937ed/goip_reverse/scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/VersionTracking/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/PDB/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/JVM/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Base/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Creating project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_11 (HeadlessAnalyzer)  
+INFO  Creating project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_11 (DefaultProject)  
+INFO  REPORT: Processing input files:  (HeadlessAnalyzer)  
+INFO       project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_11 (HeadlessAnalyzer)  
+INFO  IMPORTING: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_sqlite_debug.so (HeadlessAnalyzer)  
+INFO  Using Loader: Executable and Linking Format (ELF) (ProgramLoader)  
+INFO  Using Language/Compiler: x86:LE:32:default:gcc (ProgramLoader)  
+INFO  Using Library Search Path: [., /bin, /lib, /lib64, /lib/x86_64-linux-gnu, /lib/aarch64-linux-gnu, /usr/bin, /usr/lib, /usr/X11R6/bin, /usr/X11R6/lib, /usr/java/packages/lib, /usr/lib/x86_64-linux-gnu/jni, /usr/lib/x86_64-linux-gnu, /usr/lib/jni] (ProgramLoader)  
+INFO  Additional info:
+Loading file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_sqlite_debug.so?MD5=c445dd1c202c62f95958f72d88ef6c23...
+------------------------------------------------
+
+Linking the External Programs of 'relay5-beta-1.0__relay5__relayauth_sqlite_debug.so' to imported libraries...
+  [libpthread.so.0] -> not found in project
+  [libc.so.6] -> not found in project
+------------------------------------------------
+
+Resolving External Symbols of [/relay5-beta-1.0__relay5__relayauth_sqlite_debug.so] - 43 unresolved symbols, no external libraries configured - skipping
+ (ProgramLoader)  
+INFO  IMPORTING: Loaded 0 additional files (HeadlessAnalyzer)  
+INFO  ANALYZING all memory and code: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_sqlite_debug.so (HeadlessAnalyzer)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+INFO  Added 23901 source map entries (DWARFImporter)  
+INFO  DWARF ver[2], 42 compUnits, 34008 DIES, import - total elapsed: 3289ms (DWARFImportSummary)  
+INFO  DWARF data type import - elapsed: 1006ms (DWARFImportSummary)  
+INFO  DWARF func & symbol import - elapsed: 1599ms (DWARFImportSummary)  
+INFO  DWARF types imported: 662 (DWARFImportSummary)  
+INFO  DWARF enums from macros - elapsed: 3ms (DWARFImportSummary)  
+INFO  DWARF compile dirs: [/home/owen/dbl_source/production/prodb/bld, /home/owen/dbl_source/relayauth/test] (DWARFImportSummary)  
+INFO  DWARF producers: [GNU C 3.4.2 20041017 (Red Hat 3.4.2-6.fc3), GNU C 3.4.6 20060404 (Red Hat 3.4.6-3)] (DWARFImportSummary)  
+INFO  DWARF source languages: [DW_LANG_C89] (DWARFImportSummary)  
+INFO  DWARF compUnit: test.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/main.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/os_unix.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/random.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/util.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/vdbeapi.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/vdbeaux.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/vdbefifo.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/vdbemem.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/utf.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/legacy.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/vtab.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/auth.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/btree.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/build.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/callback.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/delete.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/expr.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/func.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/hash.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/insert.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/loadext.c (DWARFImportSummary)  
+INFO  DWARF compUnit: opcodes.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/os.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/pager.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/prepare.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/printf.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/select.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/table.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/tokenize.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/trigger.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/update.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/vdbe.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/where.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/alter.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/analyze.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/attach.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/complete.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/date.c (DWARFImportSummary)  
+INFO  DWARF compUnit: parse.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/pragma.c (DWARFImportSummary)  
+INFO  DWARF compUnit: ../sqlite-3.3.8/src/vacuum.c (DWARFImportSummary)  
+ERROR DWARF un-recoverable expressions: (DWARFImportSummary)  
+ERROR   DW_OP_breg7 -> 1 (DWARFImportSummary)  
+ERROR   DW_OP_reg7 -> 361 (DWARFImportSummary)  
+ERROR   DW_OP_reg12 -> 4 (DWARFImportSummary)  
+ERROR   DW_OP_reg6; DW_OP_piece; DW_OP_reg7; DW_OP_piece -> 6 (DWARFImportSummary)  
+ERROR   DW_OP_reg15 -> 1 (DWARFImportSummary)  
+ERROR   DW_OP_reg11 -> 5 (DWARFImportSummary)  
+ERROR   DW_OP_fbreg -> 42 (DWARFImportSummary)  
+ERROR   DW_OP_reg2 -> 383 (DWARFImportSummary)  
+ERROR   DW_OP_reg0 -> 715 (DWARFImportSummary)  
+ERROR   DW_OP_reg2; DW_OP_piece; DW_OP_reg3; DW_OP_piece -> 2 (DWARFImportSummary)  
+ERROR   DW_OP_reg6 -> 549 (DWARFImportSummary)  
+ERROR   DW_OP_reg16 -> 1 (DWARFImportSummary)  
+ERROR   DW_OP_reg14 -> 1 (DWARFImportSummary)  
+ERROR   DW_OP_reg1; DW_OP_piece; DW_OP_reg2; DW_OP_piece -> 3 (DWARFImportSummary)  
+ERROR   DW_OP_reg3 -> 795 (DWARFImportSummary)  
+ERROR   DW_OP_reg1 -> 139 (DWARFImportSummary)  
+ERROR   DW_OP_breg4 -> 8 (DWARFImportSummary)  
+ERROR   DW_OP_reg13 -> 3 (DWARFImportSummary)  
+ERROR   DW_OP_reg0; DW_OP_piece; DW_OP_reg1; DW_OP_piece -> 8 (DWARFImportSummary)  
+ERROR   DW_OP_reg3; DW_OP_piece; DW_OP_reg4; DW_OP_piece -> 8 (DWARFImportSummary)  
+INFO  Packed database cache: /var/tmp/root-ghidra/packed-db-cache (PackedDatabaseCache)  
+INFO  Applied data type archive: generic_clib (ApplyDataArchiveAnalyzer)  
+INFO  -----------------------------------------------------
+    ASCII Strings                              0.524 secs
+    Apply Data Archives                        0.225 secs
+    Call Convention ID                         9.086 secs
+    Call-Fixup Installer                       0.015 secs
+    Create Address Tables                      0.081 secs
+    Create Address Tables - One Time           0.086 secs
+    Create Function                            0.065 secs
+    DWARF                                      3.618 secs
+    Data Reference                             0.832 secs
+    Decompiler Switch Analysis                24.718 secs
+    Demangler GNU                              0.215 secs
+    Disassemble Entry Points                   2.666 secs
+    Disassemble Entry Points - One Time        0.002 secs
+    ELF Scalar Operand References              1.177 secs
+    Embedded Media                             0.007 secs
+    External Entry References                  0.006 secs
+    Function ID                                0.039 secs
+    Function Start Pre Search                  0.013 secs
+    Function Start Search                      0.076 secs
+    Function Start Search After Code           0.068 secs
+    Function Start Search After Data           0.031 secs
+    GCC Exception Handlers                     0.624 secs
+    Non-Returning Functions - Discovered       0.256 secs
+    Non-Returning Functions - Known            0.008 secs
+    Reference                                  1.028 secs
+    Shared Return Calls                        0.156 secs
+    Source Language Support                    0.007 secs
+    Stack                                      3.643 secs
+    Subroutine References                      0.131 secs
+    Subroutine References - One Time           0.000 secs
+    Variadic Function Signature Override       2.106 secs
+    X86 Function Callee Purge                  0.126 secs
+    x86 Constant Reference Analyzer            2.357 secs
+-----------------------------------------------------
+     Total Time   53 secs
+-----------------------------------------------------
+ (AutoAnalysisManager)  
+INFO  REPORT: Analysis succeeded for file: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_sqlite_debug.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: ExportGoip.java '/workspace/scratch/a743920937ed/goip_reverse/results'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /workspace/scratch/a743920937ed/goip_reverse/scripts/ExportGoip.java (HeadlessAnalyzer)  
+WARN  Decompiling 0005e408, pcode error at 0005e80c: Failed to resolve varnode <Sreg>, index=7 (DecompileCallback)  
+WARN  Decompiling 0006a000, pcode error at 0006a000: Unable to disassemble EXTERNAL block location: 0006a000 (DecompileCallback)  
+WARN  Decompiling 0006a004, pcode error at 0006a004: Unable to disassemble EXTERNAL block location: 0006a004 (DecompileCallback)  
+WARN  Decompiling 0006a008, pcode error at 0006a008: Unable to disassemble EXTERNAL block location: 0006a008 (DecompileCallback)  
+WARN  Decompiling 0006a00c, pcode error at 0006a00c: Unable to disassemble EXTERNAL block location: 0006a00c (DecompileCallback)  
+WARN  Decompiling 0006a010, pcode error at 0006a010: Unable to disassemble EXTERNAL block location: 0006a010 (DecompileCallback)  
+WARN  Decompiling 0006a014, pcode error at 0006a014: Unable to disassemble EXTERNAL block location: 0006a014 (DecompileCallback)  
+WARN  Decompiling 0006a018, pcode error at 0006a018: Unable to disassemble EXTERNAL block location: 0006a018 (DecompileCallback)  
+WARN  Decompiling 0006a01c, pcode error at 0006a01c: Unable to disassemble EXTERNAL block location: 0006a01c (DecompileCallback)  
+WARN  Decompiling 0006a020, pcode error at 0006a020: Unable to disassemble EXTERNAL block location: 0006a020 (DecompileCallback)  
+WARN  Decompiling 0006a024, pcode error at 0006a024: Unable to disassemble EXTERNAL block location: 0006a024 (DecompileCallback)  
+WARN  Decompiling 0006a028, pcode error at 0006a028: Unable to disassemble EXTERNAL block location: 0006a028 (DecompileCallback)  
+WARN  Decompiling 0006a02c, pcode error at 0006a02c: Unable to disassemble EXTERNAL block location: 0006a02c (DecompileCallback)  
+WARN  Decompiling 0006a030, pcode error at 0006a030: Unable to disassemble EXTERNAL block location: 0006a030 (DecompileCallback)  
+WARN  Decompiling 0006a034, pcode error at 0006a034: Unable to disassemble EXTERNAL block location: 0006a034 (DecompileCallback)  
+WARN  Decompiling 0006a038, pcode error at 0006a038: Unable to disassemble EXTERNAL block location: 0006a038 (DecompileCallback)  
+WARN  Decompiling 0006a03c, pcode error at 0006a03c: Unable to disassemble EXTERNAL block location: 0006a03c (DecompileCallback)  
+WARN  Decompiling 0006a040, pcode error at 0006a040: Unable to disassemble EXTERNAL block location: 0006a040 (DecompileCallback)  
+WARN  Decompiling 0006a04c, pcode error at 0006a04c: Unable to disassemble EXTERNAL block location: 0006a04c (DecompileCallback)  
+WARN  Decompiling 0006a050, pcode error at 0006a050: Unable to disassemble EXTERNAL block location: 0006a050 (DecompileCallback)  
+WARN  Decompiling 0006a054, pcode error at 0006a054: Unable to disassemble EXTERNAL block location: 0006a054 (DecompileCallback)  
+WARN  Decompiling 0006a058, pcode error at 0006a058: Unable to disassemble EXTERNAL block location: 0006a058 (DecompileCallback)  
+WARN  Decompiling 0006a05c, pcode error at 0006a05c: Unable to disassemble EXTERNAL block location: 0006a05c (DecompileCallback)  
+WARN  Decompiling 0006a060, pcode error at 0006a060: Unable to disassemble EXTERNAL block location: 0006a060 (DecompileCallback)  
+WARN  Decompiling 0006a064, pcode error at 0006a064: Unable to disassemble EXTERNAL block location: 0006a064 (DecompileCallback)  
+WARN  Decompiling 0006a068, pcode error at 0006a068: Unable to disassemble EXTERNAL block location: 0006a068 (DecompileCallback)  
+WARN  Decompiling 0006a06c, pcode error at 0006a06c: Unable to disassemble EXTERNAL block location: 0006a06c (DecompileCallback)  
+WARN  Decompiling 0006a070, pcode error at 0006a070: Unable to disassemble EXTERNAL block location: 0006a070 (DecompileCallback)  
+WARN  Decompiling 0006a074, pcode error at 0006a074: Unable to disassemble EXTERNAL block location: 0006a074 (DecompileCallback)  
+WARN  Decompiling 0006a078, pcode error at 0006a078: Unable to disassemble EXTERNAL block location: 0006a078 (DecompileCallback)  
+WARN  Decompiling 0006a07c, pcode error at 0006a07c: Unable to disassemble EXTERNAL block location: 0006a07c (DecompileCallback)  
+WARN  Decompiling 0006a080, pcode error at 0006a080: Unable to disassemble EXTERNAL block location: 0006a080 (DecompileCallback)  
+WARN  Decompiling 0006a084, pcode error at 0006a084: Unable to disassemble EXTERNAL block location: 0006a084 (DecompileCallback)  
+WARN  Decompiling 0006a088, pcode error at 0006a088: Unable to disassemble EXTERNAL block location: 0006a088 (DecompileCallback)  
+WARN  Decompiling 0006a08c, pcode error at 0006a08c: Unable to disassemble EXTERNAL block location: 0006a08c (DecompileCallback)  
+WARN  Decompiling 0006a090, pcode error at 0006a090: Unable to disassemble EXTERNAL block location: 0006a090 (DecompileCallback)  
+WARN  Decompiling 0006a094, pcode error at 0006a094: Unable to disassemble EXTERNAL block location: 0006a094 (DecompileCallback)  
+WARN  Decompiling 0006a098, pcode error at 0006a098: Unable to disassemble EXTERNAL block location: 0006a098 (DecompileCallback)  
+WARN  Decompiling 0006a09c, pcode error at 0006a09c: Unable to disassemble EXTERNAL block location: 0006a09c (DecompileCallback)  
+WARN  Decompiling 0006a0a0, pcode error at 0006a0a0: Unable to disassemble EXTERNAL block location: 0006a0a0 (DecompileCallback)  
+WARN  Decompiling 0006a0a4, pcode error at 0006a0a4: Unable to disassemble EXTERNAL block location: 0006a0a4 (DecompileCallback)  
+WARN  Decompiling 0006a0a8, pcode error at 0006a0a8: Unable to disassemble EXTERNAL block location: 0006a0a8 (DecompileCallback)  
+WARN  Decompiling 0006a0ac, pcode error at 0006a0ac: Unable to disassemble EXTERNAL block location: 0006a0ac (DecompileCallback)  
+WARN  Decompiling 0006a0b0, pcode error at 0006a0b0: Unable to disassemble EXTERNAL block location: 0006a0b0 (DecompileCallback)  
+WARN  Decompiling 0006a0b4, pcode error at 0006a0b4: Unable to disassemble EXTERNAL block location: 0006a0b4 (DecompileCallback)  
+WARN  Decompiling 0006a0b8, pcode error at 0006a0b8: Unable to disassemble EXTERNAL block location: 0006a0b8 (DecompileCallback)  
+INFO  ExportGoip.java> GOIP_EXPORT functions=934 decompiled=933 failed=1 (GhidraScript)  
+INFO  ANALYZING changes made by post scripts: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_sqlite_debug.so (HeadlessAnalyzer)  
+INFO  REPORT: Post-analysis succeeded for file: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_sqlite_debug.so (HeadlessAnalyzer)  
+INFO  /relay5-beta-1.0__relay5__relayauth_sqlite_debug.so: file created (root) (LocalFileSystem)  
+INFO  REPORT: Save succeeded for: /relay5-beta-1.0__relay5__relayauth_sqlite_debug.so (GoIP_11:/relay5-beta-1.0__relay5__relayauth_sqlite_debug.so) (HeadlessAnalyzer)  
+INFO  REPORT: Import succeeded (HeadlessAnalyzer)  

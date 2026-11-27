@@ -1,0 +1,46 @@
+#!/bin/sh
+
+sleep 90
+
+upgrd=0
+i=0
+while [ "$i" -lt "${TELPORT}" ]
+do
+	i=`expr $i + 1`
+	ver=`getsyscfg LINE${i}_M_V`
+	if [ "$ver" = "M25MAR01A20_RSIM" ]
+	then    
+		svcctl stop ata
+		upgrd=`expr $upgrd + 1`
+		m25upgrd -c $i & 
+	fi
+done
+
+if [ $upgrd = 0 ]
+then
+	exit
+fi
+
+sleep 60
+i=0
+j=0
+while true
+do
+	i=0
+	j=0
+	while [ "$i" -lt "${TELPORT}" ]
+	do
+		i=`expr $i + 1`
+		updone=`getsyscfg LINE${i}_OTA_D`
+		if [ "$updone" = "1" ]
+		then    
+			j=`expr $j + 1`
+		fi
+	done
+	if [ $j = $upgrd ] 
+	then
+		svcctl start ata
+		exit
+	fi
+	sleep 30
+done

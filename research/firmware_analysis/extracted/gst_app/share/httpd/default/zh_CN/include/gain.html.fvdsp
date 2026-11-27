@@ -1,0 +1,288 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set FV_LINE0_VOL:=$(line1_output_gain)>
+  <%set FV_LINE0_VOL_E:=$(line1_input_gain)>
+  <%set FV_LINE1_VOL:=$(line2_output_gain)>
+  <%set FV_LINE1_VOL_E:=$(line2_input_gain)>
+  <%set FV_LINE2_VOL:=$(line3_output_gain)>
+  <%set FV_LINE2_VOL_E:=$(line3_input_gain)>
+  <%set FV_LINE3_VOL:=$(line4_output_gain)>
+  <%set FV_LINE3_VOL_E:=$(line4_input_gain)>
+  <%call syscfg.save>
+  <%call system.exec: /httpd_bin/backup_syscfg>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >Gain Settings</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="gain_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+	    <tr>
+	      <td width="120" class="title1">
+	        <input type="button" value="*Auto Config" class="button" onclick="auto_cfg()">
+	      </td>
+              <td>
+	    </tr>
+
+            <%if $(TELPORT -ge 1)>
+            <tr>
+             <td colspan="2">
+             <div id="line1_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">Line 1 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line1_output_gain" id="line1_output_gain_select" class="select">
+     <option value="0x2b" $(FV_LINE0_VOL='0x2b'?'selected':'')>-8dB</option>
+     <option value="0x2c" $(FV_LINE0_VOL='0x2c'?'selected':'')>-7dB</option>
+     <option value="0x2d" $(FV_LINE0_VOL='0x2d'?'selected':'')>-6dB</option>
+     <option value="0x2e" $(FV_LINE0_VOL='0x2e'?'selected':'')>-5dB</option>
+     <option value="0x2f" $(FV_LINE0_VOL='0x2f'?'selected':'')>-4dB</option>
+     <option value="0x30" $(FV_LINE0_VOL='0x30'?'selected':'')>-3dB</option>
+     <option value="0x31" $(FV_LINE0_VOL='0x31'?'selected':'')>-2dB</option>
+     <option value="0x32" $(FV_LINE0_VOL='0x32'?'selected':'')>-1dB</option>
+     <option value="0x33" $(FV_LINE0_VOL='0x33'?'selected':'')>0dB</option>
+     <option value="0x34" $(FV_LINE0_VOL='0x34'?'selected':'')>+1dB</option>
+     <option value="0x35" $(FV_LINE0_VOL='0x35'?'selected':'')>+2dB</option>
+     <option value="0x36" $(FV_LINE0_VOL='0x36'?'selected':'')>+3dB</option>
+     <option value="0x37" $(FV_LINE0_VOL='0x37'?'selected':'')>+4dB</option>
+     <option value="0x38" $(FV_LINE0_VOL='0x38'?'selected':'')>+5dB</option>
+     <option value="0x39" $(FV_LINE0_VOL='0x39'?'selected':'')>+6dB</option>
+     <option value="0x3a" $(FV_LINE0_VOL='0x3a'?'selected':'')>+7dB</option>
+     <option value="0x3b" $(FV_LINE0_VOL='0x3b'?'selected':'')>+8dB</option>
+  </select>
+                 </td>
+
+                 <td width="120" height="25" class="title1">Line 1 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line1_input_gain" id="line1_input_gain_select" class="select">
+     <option value="0x1c" $(FV_LINE0_VOL_E='0x1c'?'selected':'')>-6.00dB</option>
+     <option value="0x1d" $(FV_LINE0_VOL_E='0x1d'?'selected':'')>-5.25dB</option>
+     <option value="0x1e" $(FV_LINE0_VOL_E='0x1e'?'selected':'')>-4.50dB</option>
+     <option value="0x1f" $(FV_LINE0_VOL_E='0x1f'?'selected':'')>-3.75dB</option>
+     <option value="0x20" $(FV_LINE0_VOL_E='0x20'?'selected':'')>-3.00dB</option>
+     <option value="0x21" $(FV_LINE0_VOL_E='0x21'?'selected':'')>-2.25dB</option>
+     <option value="0x22" $(FV_LINE0_VOL_E='0x22'?'selected':'')>-1.50dB</option>
+     <option value="0x23" $(FV_LINE0_VOL_E='0x23'?'selected':'')>-0.75dB</option>
+     <option value="0x24" $(FV_LINE0_VOL_E='0x24'?'selected':'')>0.00dB</option>
+     <option value="0x25" $(FV_LINE0_VOL_E='0x25'?'selected':'')>+0.75dB</option>
+     <option value="0x26" $(FV_LINE0_VOL_E='0x26'?'selected':'')>+1.50dB</option>
+     <option value="0x27" $(FV_LINE0_VOL_E='0x27'?'selected':'')>+2.25dB</option>
+     <option value="0x28" $(FV_LINE0_VOL_E='0x28'?'selected':'')>+3.00dB</option>
+     <option value="0x29" $(FV_LINE0_VOL_E='0x29'?'selected':'')>+3.75dB</option>
+     <option value="0x2a" $(FV_LINE0_VOL_E='0x2a'?'selected':'')>+4.50dB</option>
+     <option value="0x2b" $(FV_LINE0_VOL_E='0x2b'?'selected':'')>+5.25dB</option>
+     <option value="0x2c" $(FV_LINE0_VOL_E='0x2c'?'selected':'')>+6.00dB</option>
+  </select>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 2)>
+            <tr>
+             <td colspan="2">
+             <div id="line2_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">Line 2 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line2_output_gain" id="line2_output_gain_select" class="select">
+     <option value="0x2b" $(FV_LINE1_VOL='0x2b'?'selected':'')>-8dB</option>
+     <option value="0x2c" $(FV_LINE1_VOL='0x2c'?'selected':'')>-7dB</option>
+     <option value="0x2d" $(FV_LINE1_VOL='0x2d'?'selected':'')>-6dB</option>
+     <option value="0x2e" $(FV_LINE1_VOL='0x2e'?'selected':'')>-5dB</option>
+     <option value="0x2f" $(FV_LINE1_VOL='0x2f'?'selected':'')>-4dB</option>
+     <option value="0x30" $(FV_LINE1_VOL='0x30'?'selected':'')>-3dB</option>
+     <option value="0x31" $(FV_LINE1_VOL='0x31'?'selected':'')>-2dB</option>
+     <option value="0x32" $(FV_LINE1_VOL='0x32'?'selected':'')>-1dB</option>
+     <option value="0x33" $(FV_LINE1_VOL='0x33'?'selected':'')>0dB</option>
+     <option value="0x34" $(FV_LINE1_VOL='0x34'?'selected':'')>+1dB</option>
+     <option value="0x35" $(FV_LINE1_VOL='0x35'?'selected':'')>+2dB</option>
+     <option value="0x36" $(FV_LINE1_VOL='0x36'?'selected':'')>+3dB</option>
+     <option value="0x37" $(FV_LINE1_VOL='0x37'?'selected':'')>+4dB</option>
+     <option value="0x38" $(FV_LINE1_VOL='0x38'?'selected':'')>+5dB</option>
+     <option value="0x39" $(FV_LINE1_VOL='0x39'?'selected':'')>+6dB</option>
+     <option value="0x3a" $(FV_LINE1_VOL='0x3a'?'selected':'')>+7dB</option>
+     <option value="0x3b" $(FV_LINE1_VOL='0x3b'?'selected':'')>+8dB</option>
+  </select>
+                 </td>
+
+                 <td width="120" height="25" class="title1">Line 2 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line2_input_gain" id="line2_input_gain_select" class="select">
+     <option value="0x1c" $(FV_LINE1_VOL_E='0x1c'?'selected':'')>-6.00dB</option>
+     <option value="0x1d" $(FV_LINE1_VOL_E='0x1d'?'selected':'')>-5.25dB</option>
+     <option value="0x1e" $(FV_LINE1_VOL_E='0x1e'?'selected':'')>-4.50dB</option>
+     <option value="0x1f" $(FV_LINE1_VOL_E='0x1f'?'selected':'')>-3.75dB</option>
+     <option value="0x20" $(FV_LINE1_VOL_E='0x20'?'selected':'')>-3.00dB</option>
+     <option value="0x21" $(FV_LINE1_VOL_E='0x21'?'selected':'')>-2.25dB</option>
+     <option value="0x22" $(FV_LINE1_VOL_E='0x22'?'selected':'')>-1.50dB</option>
+     <option value="0x23" $(FV_LINE1_VOL_E='0x23'?'selected':'')>-0.75dB</option>
+     <option value="0x24" $(FV_LINE1_VOL_E='0x24'?'selected':'')>0.00dB</option>
+     <option value="0x25" $(FV_LINE1_VOL_E='0x25'?'selected':'')>+0.75dB</option>
+     <option value="0x26" $(FV_LINE1_VOL_E='0x26'?'selected':'')>+1.50dB</option>
+     <option value="0x27" $(FV_LINE1_VOL_E='0x27'?'selected':'')>+2.25dB</option>
+     <option value="0x28" $(FV_LINE1_VOL_E='0x28'?'selected':'')>+3.00dB</option>
+     <option value="0x29" $(FV_LINE1_VOL_E='0x29'?'selected':'')>+3.75dB</option>
+     <option value="0x2a" $(FV_LINE1_VOL_E='0x2a'?'selected':'')>+4.50dB</option>
+     <option value="0x2b" $(FV_LINE1_VOL_E='0x2b'?'selected':'')>+5.25dB</option>
+     <option value="0x2c" $(FV_LINE1_VOL_E='0x2c'?'selected':'')>+6.00dB</option>
+  </select>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 3)>
+            <tr>
+             <td colspan="2">
+             <div id="line3_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">Line 3 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line3_output_gain" id="line3_output_gain_select" class="select">
+     <option value="0x2b" $(FV_LINE2_VOL='0x2b'?'selected':'')>-8dB</option>
+     <option value="0x2c" $(FV_LINE2_VOL='0x2c'?'selected':'')>-7dB</option>
+     <option value="0x2d" $(FV_LINE2_VOL='0x2d'?'selected':'')>-6dB</option>
+     <option value="0x2e" $(FV_LINE2_VOL='0x2e'?'selected':'')>-5dB</option>
+     <option value="0x2f" $(FV_LINE2_VOL='0x2f'?'selected':'')>-4dB</option>
+     <option value="0x30" $(FV_LINE2_VOL='0x30'?'selected':'')>-3dB</option>
+     <option value="0x31" $(FV_LINE2_VOL='0x31'?'selected':'')>-2dB</option>
+     <option value="0x32" $(FV_LINE2_VOL='0x32'?'selected':'')>-1dB</option>
+     <option value="0x33" $(FV_LINE2_VOL='0x33'?'selected':'')>0dB</option>
+     <option value="0x34" $(FV_LINE2_VOL='0x34'?'selected':'')>+1dB</option>
+     <option value="0x35" $(FV_LINE2_VOL='0x35'?'selected':'')>+2dB</option>
+     <option value="0x36" $(FV_LINE2_VOL='0x36'?'selected':'')>+3dB</option>
+     <option value="0x37" $(FV_LINE2_VOL='0x37'?'selected':'')>+4dB</option>
+     <option value="0x38" $(FV_LINE2_VOL='0x38'?'selected':'')>+5dB</option>
+     <option value="0x39" $(FV_LINE2_VOL='0x39'?'selected':'')>+6dB</option>
+     <option value="0x3a" $(FV_LINE2_VOL='0x3a'?'selected':'')>+7dB</option>
+     <option value="0x3b" $(FV_LINE2_VOL='0x3b'?'selected':'')>+8dB</option>
+  </select>
+                 </td>
+
+                 <td width="120" height="25" class="title1">Line 3 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line3_input_gain" id="line3_input_gain_select" class="select">
+     <option value="0x1c" $(FV_LINE2_VOL_E='0x1c'?'selected':'')>-6.00dB</option>
+     <option value="0x1d" $(FV_LINE2_VOL_E='0x1d'?'selected':'')>-5.25dB</option>
+     <option value="0x1e" $(FV_LINE2_VOL_E='0x1e'?'selected':'')>-4.50dB</option>
+     <option value="0x1f" $(FV_LINE2_VOL_E='0x1f'?'selected':'')>-3.75dB</option>
+     <option value="0x20" $(FV_LINE2_VOL_E='0x20'?'selected':'')>-3.00dB</option>
+     <option value="0x21" $(FV_LINE2_VOL_E='0x21'?'selected':'')>-2.25dB</option>
+     <option value="0x22" $(FV_LINE2_VOL_E='0x22'?'selected':'')>-1.50dB</option>
+     <option value="0x23" $(FV_LINE2_VOL_E='0x23'?'selected':'')>-0.75dB</option>
+     <option value="0x24" $(FV_LINE2_VOL_E='0x24'?'selected':'')>0.00dB</option>
+     <option value="0x25" $(FV_LINE2_VOL_E='0x25'?'selected':'')>+0.75dB</option>
+     <option value="0x26" $(FV_LINE2_VOL_E='0x26'?'selected':'')>+1.50dB</option>
+     <option value="0x27" $(FV_LINE2_VOL_E='0x27'?'selected':'')>+2.25dB</option>
+     <option value="0x28" $(FV_LINE2_VOL_E='0x28'?'selected':'')>+3.00dB</option>
+     <option value="0x29" $(FV_LINE2_VOL_E='0x29'?'selected':'')>+3.75dB</option>
+     <option value="0x2a" $(FV_LINE2_VOL_E='0x2a'?'selected':'')>+4.50dB</option>
+     <option value="0x2b" $(FV_LINE2_VOL_E='0x2b'?'selected':'')>+5.25dB</option>
+     <option value="0x2c" $(FV_LINE2_VOL_E='0x2c'?'selected':'')>+6.00dB</option>
+  </select>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 4)>
+            <tr>
+             <td colspan="2">
+             <div id="line4_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">Line 4 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line4_output_gain" id="line4_output_gain_select" class="select">
+     <option value="0x2b" $(FV_LINE3_VOL='0x2b'?'selected':'')>-8dB</option>
+     <option value="0x2c" $(FV_LINE3_VOL='0x2c'?'selected':'')>-7dB</option>
+     <option value="0x2d" $(FV_LINE3_VOL='0x2d'?'selected':'')>-6dB</option>
+     <option value="0x2e" $(FV_LINE3_VOL='0x2e'?'selected':'')>-5dB</option>
+     <option value="0x2f" $(FV_LINE3_VOL='0x2f'?'selected':'')>-4dB</option>
+     <option value="0x30" $(FV_LINE3_VOL='0x30'?'selected':'')>-3dB</option>
+     <option value="0x31" $(FV_LINE3_VOL='0x31'?'selected':'')>-2dB</option>
+     <option value="0x32" $(FV_LINE3_VOL='0x32'?'selected':'')>-1dB</option>
+     <option value="0x33" $(FV_LINE3_VOL='0x33'?'selected':'')>0dB</option>
+     <option value="0x34" $(FV_LINE3_VOL='0x34'?'selected':'')>+1dB</option>
+     <option value="0x35" $(FV_LINE3_VOL='0x35'?'selected':'')>+2dB</option>
+     <option value="0x36" $(FV_LINE3_VOL='0x36'?'selected':'')>+3dB</option>
+     <option value="0x37" $(FV_LINE3_VOL='0x37'?'selected':'')>+4dB</option>
+     <option value="0x38" $(FV_LINE3_VOL='0x38'?'selected':'')>+5dB</option>
+     <option value="0x39" $(FV_LINE3_VOL='0x39'?'selected':'')>+6dB</option>
+     <option value="0x3a" $(FV_LINE3_VOL='0x3a'?'selected':'')>+7dB</option>
+     <option value="0x3b" $(FV_LINE3_VOL='0x3b'?'selected':'')>+8dB</option>
+  </select>
+                 </td>
+
+                 <td width="120" height="25" class="title1">Line 4 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line4_input_gain" id="line4_input_gain_select" class="select">
+     <option value="0x1c" $(FV_LINE3_VOL_E='0x1c'?'selected':'')>-6.00dB</option>
+     <option value="0x1d" $(FV_LINE3_VOL_E='0x1d'?'selected':'')>-5.25dB</option>
+     <option value="0x1e" $(FV_LINE3_VOL_E='0x1e'?'selected':'')>-4.50dB</option>
+     <option value="0x1f" $(FV_LINE3_VOL_E='0x1f'?'selected':'')>-3.75dB</option>
+     <option value="0x20" $(FV_LINE3_VOL_E='0x20'?'selected':'')>-3.00dB</option>
+     <option value="0x21" $(FV_LINE3_VOL_E='0x21'?'selected':'')>-2.25dB</option>
+     <option value="0x22" $(FV_LINE3_VOL_E='0x22'?'selected':'')>-1.50dB</option>
+     <option value="0x23" $(FV_LINE3_VOL_E='0x23'?'selected':'')>-0.75dB</option>
+     <option value="0x24" $(FV_LINE3_VOL_E='0x24'?'selected':'')>0.00dB</option>
+     <option value="0x25" $(FV_LINE3_VOL_E='0x25'?'selected':'')>+0.75dB</option>
+     <option value="0x26" $(FV_LINE3_VOL_E='0x26'?'selected':'')>+1.50dB</option>
+     <option value="0x27" $(FV_LINE3_VOL_E='0x27'?'selected':'')>+2.25dB</option>
+     <option value="0x28" $(FV_LINE3_VOL_E='0x28'?'selected':'')>+3.00dB</option>
+     <option value="0x29" $(FV_LINE3_VOL_E='0x29'?'selected':'')>+3.75dB</option>
+     <option value="0x2a" $(FV_LINE3_VOL_E='0x2a'?'selected':'')>+4.50dB</option>
+     <option value="0x2b" $(FV_LINE3_VOL_E='0x2b'?'selected':'')>+5.25dB</option>
+     <option value="0x2c" $(FV_LINE3_VOL_E='0x2c'?'selected':'')>+6.00dB</option>
+  </select>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%endif>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+<script lang="javascript" src="/script/addconfig.js"></script>
+<script lang="javascript">
+function auto_cfg()
+{
+
+	if(!confirm("Auto config from line 1?")) return;
+	auto_config("line", "_input_gain_select", $(TELPORT), 0);
+	auto_config("line", "_output_gain_select", $(TELPORT), 0);
+}
+</script>

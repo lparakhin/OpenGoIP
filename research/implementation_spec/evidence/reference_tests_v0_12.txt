@@ -1,0 +1,47 @@
+test_aux_is_not_role (test_protocol_reference.ControlTests.test_aux_is_not_role) ... ok
+test_bad_size_and_aux (test_protocol_reference.ControlTests.test_bad_size_and_aux) ... ok
+test_empty_matrix (test_protocol_reference.ControlTests.test_empty_matrix) ... ok
+test_imei_and_text (test_protocol_reference.ControlTests.test_imei_and_text) ... ok
+test_limit_layouts (test_protocol_reference.ControlTests.test_limit_layouts) ... ok
+test_no_guess_control100 (test_protocol_reference.ControlTests.test_no_guess_control100) ... ok
+test_disconnect_rejects_old_response (test_protocol_reference.FenceTests.test_disconnect_rejects_old_response) ... ok
+test_rebind_rejects_callbacks (test_protocol_reference.FenceTests.test_rebind_rejects_callbacks) ... ok
+test_reset_atr_exchange (test_protocol_reference.FenceTests.test_reset_atr_exchange) ... ok
+test_second_reset_rejects_old_atr (test_protocol_reference.FenceTests.test_second_reset_rejects_old_atr) ... ok
+test_unknown_does_not_replay (test_protocol_reference.FenceTests.test_unknown_does_not_replay) ... ok
+test_all_registration_splits (test_protocol_reference.RadmTests.test_all_registration_splits) ... ok
+test_backpressure_does_not_advance_state (test_protocol_reference.RadmTests.test_backpressure_does_not_advance_state) ... ok
+test_bad_registration (test_protocol_reference.RadmTests.test_bad_registration) ... ok
+test_byte_feed_and_continuation (test_protocol_reference.RadmTests.test_byte_feed_and_continuation) ... ok
+test_partial_eof (test_protocol_reference.RadmTests.test_partial_eof) ... ok
+test_queue_short_writes (test_protocol_reference.RadmTests.test_queue_short_writes) ... ok
+test_reverse_direction_starts_fresh (test_protocol_reference.RadmTests.test_reverse_direction_starts_fresh) ... ok
+test_vector (test_protocol_reference.RadmTests.test_vector) ... ok
+test_at_argument_order (test_protocol_reference.SmsTests.test_at_argument_order) ... ok
+test_errors (test_protocol_reference.SmsTests.test_errors) ... ok
+test_event_missing_fields (test_protocol_reference.SmsTests.test_event_missing_fields) ... ok
+test_length_bytes (test_protocol_reference.SmsTests.test_length_bytes) ... ok
+test_no_multitoken (test_protocol_reference.SmsTests.test_no_multitoken) ... ok
+test_sent_is_not_delivered (test_protocol_reference.SmsTests.test_sent_is_not_delivered) ... ok
+test_sms_tail (test_protocol_reference.SmsTests.test_sms_tail) ... ok
+test_ussn_deliver (test_protocol_reference.SmsTests.test_ussn_deliver) ... ok
+test_wrong_result (test_protocol_reference.SmsTests.test_wrong_result) ... ok
+test_bad_magic_and_failed_state (test_sim_wire_reference.WireTests.test_bad_magic_and_failed_state) ... ok
+test_coalesced_independent_rc4_frames (test_sim_wire_reference.WireTests.test_coalesced_independent_rc4_frames) ... ok
+test_digest_does_not_cover_payload (test_sim_wire_reference.WireTests.test_digest_does_not_cover_payload) ... ok
+test_digest_material (test_sim_wire_reference.WireTests.test_digest_material) ... ok
+test_header_offsets (test_sim_wire_reference.WireTests.test_header_offsets) ... ok
+test_long_key_rejected (test_sim_wire_reference.WireTests.test_long_key_rejected) ... ok
+test_one_byte_at_a_time (test_sim_wire_reference.WireTests.test_one_byte_at_a_time) ... ok
+test_oversize (test_sim_wire_reference.WireTests.test_oversize) ... ok
+test_rc4_published_vector (test_sim_wire_reference.WireTests.test_rc4_published_vector) ... ok
+test_reset_seq_is_id_profile (test_sim_wire_reference.WireTests.test_reset_seq_is_id_profile) ... ok
+test_rewrite_id_preserves_forwarded_digest_but_not_verification (test_sim_wire_reference.WireTests.test_rewrite_id_preserves_forwarded_digest_but_not_verification) ... ok
+test_short_control_frame (test_sim_wire_reference.WireTests.test_short_control_frame) ... ok
+test_split_every_position (test_sim_wire_reference.WireTests.test_split_every_position) ... ok
+test_truncated_eof (test_sim_wire_reference.WireTests.test_truncated_eof) ... ok
+
+----------------------------------------------------------------------
+Ran 42 tests in 0.023s
+
+OK

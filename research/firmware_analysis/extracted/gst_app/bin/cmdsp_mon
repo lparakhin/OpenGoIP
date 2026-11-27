@@ -1,0 +1,27 @@
+#!/bin/sh
+setsyscfg CMDSP_F=0
+
+i=0
+
+while true
+do
+	sleep 30
+	if [ "${CMDSP_F}" != "0" -a $i -lt 15 ]
+	then
+		echo DSPD > /etc/ipin
+		svcctl stop mg
+		svcctl stop mg
+		sleep 1
+		rmmod cm5001
+		rmmod cm5001
+		sleep 1
+		rmmod cm5001
+		setsyscfg CMDSP_F=0
+		/etc/init.d/cm5001.start
+		sleep 1
+		setsyscfg CMDSP_F=0
+		svcctl start mg	
+		echo DSPU > /etc/ipin
+		i=`expr $i + 1`
+	fi
+done

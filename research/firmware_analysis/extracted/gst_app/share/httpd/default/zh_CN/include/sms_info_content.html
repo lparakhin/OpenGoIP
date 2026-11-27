@@ -1,0 +1,321 @@
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+<script lang="javascript" src="/script/progress_bar.js"></script>
+<script lang="javascript">
+
+function getElementText(elem)
+{
+	if(elem.childNodes.length > 0){
+		if(elem.childNodes.length > 1){
+			return elem.childNodes[1].nodeValue
+		}
+		else {
+			return elem.firstChild.nodeValue
+		}
+	}
+	return ""
+}
+
+function sms_return(msg, i, ok_flag)
+{
+	stageobj=document.getElementById("send"+i);
+	if(stageobj){
+		if(!ok_flag) stageobj.innerHTML = "线路"+i+"发送失败: "+msg;
+		else stageobj.innerHTML = "线路"+i+"返回: "+msg;
+	}
+}
+
+var trycount = 0
+var sms_key="$(smskey)"
+
+function processGetPost(){
+	var myajax=ajaxpack.ajaxobj,line_min,line_max,i;
+	if (myajax.readyState == 4){ //if request of file completed
+		if (myajax.status==200){ 
+			var errors,error,stagetags,stage,keys,key;
+
+			for(i=1;i<=$(TELPORT);i++){
+				errors=myajax.responseXML.getElementsByTagName("error"+i);
+				if(errors.length){
+					error = getElementText(errors[0])
+				}
+				stagetags=myajax.responseXML.getElementsByTagName("status"+i);
+				if(stagetags.length){
+					stage = getElementText(stagetags[0])
+				}
+				if(error != ""){
+					sms_return(error, i);
+				}
+				else if(stage == "DONE"){
+					sms_return("Send successful!", i, 1);
+				}
+			}
+		}
+		trycount++;
+		for(i=1;i<=$(TELPORT);i++){
+			var stageobj=document.getElementById("send"+i);
+			if(stageobj && stageobj.innerText == "线路"+i+"正在发送...") {
+				if(trycount > 10) sms_return("Can not get response from line", i);
+				else break;
+			}
+		}
+		if(i<=$(TELPORT)) setTimeout('getSmsInfo()', 3000);
+	}
+}
+
+function getSmsInfo()
+{
+	ajaxpack.getAjaxRequest("send_sms_status.xml", "line=$(line)", processGetPost, "text/xml")
+}
+setTimeout('getSmsInfo()', 3000);
+
+</script>
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+         <td colspan="2" class="title2" height="25">发送短信</td>
+        </tr>
+	<tr>
+		<td width="120" height="25" class="title1" align="right">线路</td>
+		<td width="180" class="text">$(line='-1'?' 所有':line)</td>
+	</tr>
+	<tr>
+		<td width="120" height="25" class="title1" align="right">发送号码</td>
+		<td width="180" class="text">$(telnum)</td>
+	</tr>
+	<tr>
+		<td width="120" height="25" class="title1" align="right">发送内容</td>
+		<td width="180" class="text" style="word-break : break-all; ">$(smscontent)</td>
+	</tr>
+
+</table>
+        <table cellSpacing="0" cellPadding="0" width="100%" border="0">
+<%if $(TELPORT -ge 1)>
+<%if $(line1=1) || $(line=1) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send1"><img src="/images/progress.gif" border="0">线路1正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<%if $(line2=1) || $(line=2) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send2"><img src="/images/progress.gif" border="0">线路2正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<%if $(line3=1) || $(line=3) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send3"><img src="/images/progress.gif" border="0">线路3正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<%if $(line4=1) || $(line=4) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send4"><img src="/images/progress.gif" border="0">线路4正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<%if $(line5=1) || $(line=5) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send5"><img src="/images/progress.gif" border="0">线路5正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<%if $(line6=1) || $(line=6) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send6"><img src="/images/progress.gif" border="0">线路6正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<%if $(line7=1) || $(line=7) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send7"><img src="/images/progress.gif" border="0">线路7正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<%if $(line8=1) || $(line=8) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send8"><img src="/images/progress.gif" border="0">线路8正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 9)>
+<%if $(line9=1) || $(line=9) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send9"><img src="/images/progress.gif" border="0">线路9正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 10)>
+<%if $(line10=1) || $(line=10) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send10"><img src="/images/progress.gif" border="0">线路10正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 11)>
+<%if $(line11=1) || $(line=11) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send11"><img src="/images/progress.gif" border="0">线路11正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 12)>
+<%if $(line12=1) || $(line=12) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send12"><img src="/images/progress.gif" border="0">线路12正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 13)>
+<%if $(line13=1) || $(line=13) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send13"><img src="/images/progress.gif" border="0">线路13正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 14)>
+<%if $(line14=1) || $(line=14) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send14"><img src="/images/progress.gif" border="0">线路14正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 15)>
+<%if $(line15=1) || $(line=15) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send15"><img src="/images/progress.gif" border="0">线路15正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 16)>
+<%if $(line16=1) || $(line=16) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send16"><img src="/images/progress.gif" border="0">线路16正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 17)>
+<%if $(line17=1) || $(line=17) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send17"><img src="/images/progress.gif" border="0">线路17正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 18)>
+<%if $(line18=1) || $(line=18) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send18"><img src="/images/progress.gif" border="0">线路18正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 19)>
+<%if $(line19=1) || $(line=19) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send19"><img src="/images/progress.gif" border="0">线路19正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 20)>
+<%if $(line20=1) || $(line=20) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send20"><img src="/images/progress.gif" border="0">线路20正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 21)>
+<%if $(line21=1) || $(line=21) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send21"><img src="/images/progress.gif" border="0">线路21正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 22)>
+<%if $(line22=1) || $(line=22) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send22"><img src="/images/progress.gif" border="0">线路22正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 23)>
+<%if $(line23=1) || $(line=23) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send23"><img src="/images/progress.gif" border="0">线路23正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 24)>
+<%if $(line24=1) || $(line=24) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send24"><img src="/images/progress.gif" border="0">线路24正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 25)>
+<%if $(line25=1) || $(line=25) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send25"><img src="/images/progress.gif" border="0">线路25正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 26)>
+<%if $(line26=1) || $(line=26) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send26"><img src="/images/progress.gif" border="0">线路26正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 27)>
+<%if $(line27=1) || $(line=27) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send27"><img src="/images/progress.gif" border="0">线路27正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 28)>
+<%if $(line28=1) || $(line=28) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send28"><img src="/images/progress.gif" border="0">线路28正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 29)>
+<%if $(line29=1) || $(line=29) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send29"><img src="/images/progress.gif" border="0">线路29正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 30)>
+<%if $(line30=1) || $(line=30) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send30"><img src="/images/progress.gif" border="0">线路30正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 31)>
+<%if $(line31=1) || $(line=31) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send31"><img src="/images/progress.gif" border="0">线路31正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 32)>
+<%if $(line32=1) || $(line=32) || $(line=-1)>
+        <tr>
+        <td height="30" class="title1" id="send32"><img src="/images/progress.gif" border="0">线路32正在发送...</td>
+        </tr>
+<%endif>
+<%endif>
+                <tr>
+                        <td height="30">
+                                <input type="button" value="返回" class="button" onclick=javascript:history.go(-1)>
+                        </td>
+                </tr>
+        </table>
+

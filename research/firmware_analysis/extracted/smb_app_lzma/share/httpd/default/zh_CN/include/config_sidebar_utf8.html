@@ -1,0 +1,161 @@
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+<script lang="javascript">
+
+function URLencode(sStr) {
+	return escape(sStr).
+		replace(/\+/g, '%2B').
+		replace(/\"/g,'%22').
+		replace(/\'/g, '%27').
+		replace(/\//g,'%2F');
+}
+
+function show_all_config_pages()
+{
+	if (document.getElementById){
+		var i=0;
+		var id="config_page";
+		var max=3
+
+		for(i=0; i<max; i++){
+			if(document.getElementById(id+"_"+i+"_div")){
+				document.getElementById(id+"_"+i+"_div").style.display="block"
+			}
+		}
+	}
+}
+
+var the_config_form=false
+	
+function process_config_form()
+{
+	var myajax=ajaxpack.ajaxobj;
+
+	if (myajax.readyState == 4){ //if request of file completed
+		if (myajax.status==200){ 
+			window.alert("保存配置成功!")
+		}
+		else {
+			//window.alert("保存配置失败, 错误代码: " + myajax.status)
+			the_config_form.disabled = false
+			the_config_form.submit()
+		}
+		if(the_config_form){
+			the_config_form.disabled = false
+				if(document.getElementById("mainframe")){
+					document.getElementById("mainframe").style.cursor="";
+				}
+		}
+	}
+}
+
+function ajax_post_config_form(theform)
+{
+	var poststr="";
+	var i
+
+	for(i=0; i<theform.elements.length; i++){
+		var elem = theform.elements[i]
+
+		if(elem.name!=""){
+			switch(elem.type){
+				case "radio":
+					if(elem.checked){
+						poststr+=elem.name+"="+URLencode(elem.value)+"&"
+					}
+				break;
+				case "checkbox":
+					if(elem.checked){
+						poststr+=elem.name+"="+"on"+"&"
+					}
+				break;
+				default:
+				poststr+=elem.name+"="+URLencode(elem.value)+"&";
+			}
+		}
+	}
+	poststr+="ajax_request=true";
+	ajaxpack.postAjaxRequest(theform.action, poststr, process_config_form, "application/x-www-form-urlencoded");
+}
+
+function save_config()
+{
+	var theform
+
+	theform=document.forms["config_form"]
+	theform.submit()
+}
+
+</script>
+
+<table cellSpacing="0" cellPadding="0" width="100%" border="0">
+	<tr>
+		<td colspan="2" align="left" height="15"></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="left" height="40">
+			<a href="status.html"><div class="title5">状态</div></a></td>
+	</tr>
+<%if $(SMB_MODE='svr')>
+	 <tr>
+        <td width="20"></td>
+        <td align="left" height="40"><a href="smb_status.html"><div class="title5">运行状态</div></a></td>
+     </tr>   
+<%endif>
+	 <tr>
+        <td width="20"></td>
+        <td align="left" height="40"><a href="power.html"><div class="title5">SIM卡管理</div></a></td>
+     </tr>   
+	<tr>
+		<td width="20"></td>
+		<td align="left" height="40"><div class="title4" style="cursor:pointer;cursor:hand" onclick="show_all_config_pages()">配置</div></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="right" height="40" valign="top">
+			<table border="0" width="82%" cellspacing="0" cellpadding="0" height="40">
+				<tr>
+					<td height="30"><a href="config.html?type=preference"><div id="preference" class="title3">用户选项</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=network"><div id="network" class="title3"><nobr>网络配置</nobr></div></a></td>
+				</tr>
+				<%if $(httpd.authUser!='user') >
+				<tr>
+					<td height="30"><a href="config.html?type=setting"><div id="setting" class="title3"><nobr>基本配置</nobr></div></a></td>
+				</tr>
+				<%if $(SMB_MODE='svr')>
+				<tr>
+					<td height="30"><a href="config.html?type=scheduler"><div id="scheduler" class="title3">运行策略</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=sim_limit"><div id="sim_limit" class="title3">SIM卡限制策略</div></a></td>
+				</tr>
+
+				<tr>
+					<td height="30"><a href="config.html?type=bal&code=utf8"><div id="bal" class="title3">获取余额</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=num&code=utf8"><div id="num" class="title3">获取号码</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="config.html?type=human&code=utf8"><div id="human" class="title3"><nobr>模拟人工动作</nobr></div></a></td>
+				</tr>
+				<%endif>
+
+				<%endif>
+			</table>
+		</td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td height="40"><a href="tools.html"><div class="title5">工具</div></a></td>
+	</tr>
+</table>
+<script lang="javascript">
+	<%if $(type='') >
+		document.getElementById('setting').className="title4";
+	<%else>
+		document.getElementById('$(type)').className="title4";
+	<%endif>
+</script>

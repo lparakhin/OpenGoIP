@@ -1,0 +1,66 @@
+LANG string 
+USER_PASSWORD string
+ADMIN_PASSWORD string
+SUPER_PASSWORD string
+SUPER_USER string
+NTP_SERVER string
+TZ string
+TONE_MODE string
+TONE_DES0 string
+TONE_DES1 string
+TONE_DES2 string
+TONE_DES3 string
+WD_TIMER -n integer
+CMD_SVR string
+ETH0_DF_ADDR string
+ETH1_DF_ADDR string
+AUTOCFG_URL_PATTERN string
+AUTOCFG_COMMON_FILE string
+AUTOCFG_FILE_PATTERN string
+AUTOCFG_DEFAULT_FILE string
+AUTOCFG_CRYPT string
+AUTOCFG_KEY string
+LINE_INFO_SVR string
+SMS_PASSWORD string
+DDNS_ENABLE bool
+DDNS_ADDR string
+DDNS_PORT integer
+DDNS_BACKUP_ADDR string
+DDNS_BACKUP_PORT integer
+DDNS_UPDATE_INTERVAL integer
+WAN_ADDR -n string
+MON_DOMAIN1 -n string
+MON_DOMAIN2 -n string
+MON_DOMAIN3 -n string
+MON_DOMAIN4 -n string
+MON_DOMAIN5 -n string
+MON_DOMAIN6 -n string
+MON_DOMAIN7 -n string
+MON_DOMAIN8 -n string
+MON_DOMAIN9 -n string
+MON_DADDR1 -n string
+MON_DADDR2 -n string
+MON_DADDR3 -n string
+MON_DADDR4 -n string
+MON_DADDR5 -n string
+MON_DADDR6 -n string
+MON_DADDR7 -n string
+MON_DADDR8 -n string
+MON_DADDR9 -n string
+LINE1_SMS_MAIL bool
+LINE1_MAIL_SVR string
+LINE1_MAIL_ID string
+LINE1_MAIL_PASSWD string
+LINE1_MAIL_TO string
+MAIL_RELAY_ID -n integer
+MAIL_RELAY_POS -n integer
+REBOOT_KEY -n string
+USER_VOIP_D -n bool
+LAST_LOGIN_IP string
+LAST_LOGIN_TIME string
+CRT_LOGIN_IP string
+CRT_LOGIN_TIME string
+TRY_LOGIN_IP string
+TRY_LOGIN_TIME string
+USER_LEVEL_ENABLE bool
+SMS_LEVEL_ENABLE bool

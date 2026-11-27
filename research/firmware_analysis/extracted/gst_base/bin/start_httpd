@@ -1,0 +1,44 @@
+#!/bin/sh
+
+#[ "${HTTPD_STARTED}" = "1" ] && svcctl start reboot
+#setsyscfg HTTPD_STARTED=1
+#setsyscfg WD_TIMER=100
+syscfgctl apply
+HTTP_PORT=`getsyscfg HTTP_PORT`
+
+httpd_n="httpd"
+
+if [ "${SIMX4}" = 1 -a "${SMB_RMSIM}" != 0 -a "${RMSIM_ENABLE}" = 1 ]
+then
+	httpd_n="httpd2"
+fi
+
+dir="/usr/share/$httpd_n"
+
+if [ -f "/usr/share/$httpd_n/${VENID}/${LANG}/status.html" ]
+then
+	index="${VENID}/${LANG}/status.html"
+elif [ -f "/usr/share/$httpd_n/${VENID}/status.html" ]
+then
+	index="${VENID}/status.html"
+elif [ -f "/usr/share/$httpd_n/default/${LANG}/status.html" ]
+then
+	index="default/${LANG}/status.html"
+elif [ -f "/usr/share/$httpd_n/default/en_US/status.html" ]
+then
+	setsyscfg LANG=en_US
+	index="default/en_US/status.html"
+else
+	index="en_US/tools.html"
+	dir="/home/$httpd_n"
+fi
+
+if [ -z ${HTTP_PORT} ]
+then
+	HTTP_PORT="80"
+else
+	HTTP_PORT="${HTTP_PORT}"
+fi
+
+exec /sbin/httpd -r $dir -i $index -p $HTTP_PORT
+

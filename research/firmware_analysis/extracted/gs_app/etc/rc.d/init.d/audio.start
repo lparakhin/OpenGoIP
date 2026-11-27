@@ -1,0 +1,117 @@
+#!/bin/sh
+
+if [ -n "${RSTN}" ]; then
+	PARAMS="rstn_pin=${RSTN}"
+else
+	PARAMS="rstn_pin=1"
+fi
+
+if [ -n "${HINT}" ]; then
+	PARAMS="$PARAMS hint_pin=${HINT}"
+else
+	PARAMS="$PARAMS hint_pin=2"
+fi
+
+if [ -n "${ACKN}" ]; then
+	PARAMS="$PARAMS ackn_pin=${ACKN}"
+else
+	PARAMS="$PARAMS ackn_pin=3"
+fi
+
+if [ -n "${AFE}" ]; then
+	PARAMS="$PARAMS afe=${AFE}"
+else 
+	PARAMS="$PARAMS afe=2"
+fi
+
+[ -n "${BUS_TYPE}" ] && PARAMS="$PARAMS bus_type=${BUS_TYPE}"
+[ -n "${BASE_ADDR}" ] && PARAMS="$PARAMS base_addr=${BASE_ADDR}"
+
+[ -n "${VPDSP_JB_MODE}" ] && PARAMS="$PARAMS jb_mode=${VPDSP_JB_MODE}"
+if [ "${VPDSP_JB_MODE}" = "2" ]
+then
+	[ -n "${VPDSP_ADPT_MIN_JITTER}" ] && PARAMS="$PARAMS jb_min=${VPDSP_ADPT_MIN_JITTER}"
+	[ -n "${VPDSP_ADPT_MAX_JITTER}" ] && PARAMS="$PARAMS jb_delay=${VPDSP_ADPT_MAX_JITTER}"
+elif [ "${VPDSP_JB_MODE}" = "1" ]
+then
+	[ -n "${VPDSP_SEQ_MIN_JITTER}" ] && PARAMS="$PARAMS jb_min=${VPDSP_SEQ_MIN_JITTER}"
+	[ -n "${VPDSP_SEQ_MAX_JITTER}" ] && PARAMS="$PARAMS jb_delay=${VPDSP_SEQ_MAX_JITTER}"
+elif [ "${VPDSP_JB_MODE}" = "0" ]
+then
+	[ -n "${VPDSP_MIN_JITTER}" ] && PARAMS="$PARAMS jb_min=${VPDSP_MIN_JITTER}"
+fi
+
+#[ "${TELPORT}" -gt 6 ] && PARAMS="$PARAMS poll_inval=10"
+
+echo insmod -x /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS 
+
+insmod -x /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS  && ok=1
+
+[ "$ok" != 1 ] && insmod -x /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS  && ok=1
+[ "$ok" != 1 ] && insmod -x /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS  && ok=1
+[ "$ok" != 1 ] && insmod -x /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS  && ok=1
+[ "$ok" != 1 ] && insmod -x /usr/lib/modules/vpdsp_drv.o freq=96 channels=4 $PARAMS  && ok=1
+if [ "$ok" != 1 ]
+then
+	echo "DSP failure"
+	#svcctl start reboot
+	halt insmod vpdsp_drv.o
+fi
+unset ok
+
+gpio -p ${RSTN} -r
+
+if [ "$err" = 1 ]; then
+	halt
+fi
+
+vpdsptool -d /dev/vpdsp0 -afegc 16e
+vpdsptool -d /dev/vpdsp0 -afegc 2d
+vpdsptool -d /dev/vpdsp0 -cgc 0d
+vpdsptool -d /dev/vpdsp0 -cgc 0e
+
+vpdsptool -d /dev/vpdsp1 -afegc 16e
+vpdsptool -d /dev/vpdsp1 -afegc 2d
+vpdsptool -d /dev/vpdsp1 -cgc 0d
+vpdsptool -d /dev/vpdsp1 -cgc 0e
+
+vpdsptool -d /dev/vpdsp2 -cgc 0e
+vpdsptool -d /dev/vpdsp2 -cgc 0d
+
+vpdsptool -d /dev/vpdsp3 -cgc 0e
+vpdsptool -d /dev/vpdsp3 -cgc 0d
+
+vpdsptool -d /dev/vpdsp0 -ec 0
+vpdsptool -d /dev/vpdsp1 -ec 0
+vpdsptool -d /dev/vpdsp2 -ec 0
+vpdsptool -d /dev/vpdsp3 -ec 0
+
+# G.168 programming command
+[ -n "${VPDSP_G168_PARAM}" ] && vpdsptool -cmd 0xa04d,7,0,0,${VPDSP_G168_PARAM} -c /dev/vpdspctl0
+
+vpdsptool -d /dev/vpdsp0 -dtmfdtparam 0xD500,0x0F00,0xF000,0x0A00,0x0F00,0xF000,10,0
+vpdsptool -d /dev/vpdsp1 -dtmfdtparam 0xD500,0x0F00,0xF000,0x0A00,0x0F00,0xF000,10,0
+vpdsptool -d /dev/vpdsp2 -dtmfdtparam 0xD500,0x0F00,0xF000,0x0A00,0x0F00,0xF000,10,0
+vpdsptool -d /dev/vpdsp3 -dtmfdtparam 0xD500,0x0F00,0xF000,0x0A00,0x0F00,0xF000,10,0
+
+vpdsptool -d /dev/vpdsp0 -dtmfparam 100,9,10,9,10
+vpdsptool -d /dev/vpdsp1 -dtmfparam 100,9,10,9,10
+vpdsptool -d /dev/vpdsp2 -dtmfparam 100,9,10,9,10
+vpdsptool -d /dev/vpdsp3 -dtmfparam 100,9,10,9,10
+
+TONE_MODE=${TONE_MODE}
+if [ -z $TONE_MODE ]; then
+	TONE_MODE=US
+fi
+
+if [ "${TONE_MODE}" = "CUSTOM" ]
+then 
+	vpdsptool -tonedesc "1,${TONE_DES0}"
+	vpdsptool -tonedesc "2,${TONE_DES1}"
+	vpdsptool -tonedesc "3,${TONE_DES2}"
+	vpdsptool -tonedesc "4,${TONE_DES3}"
+else
+	vpdsptool -tonedestxt  /usr/etc/tonedes/tone_${TONE_MODE}
+fi
+
+[ "${TELPORT}" -le 4 ] && setsyscfg -a VPDSP_STATE=up

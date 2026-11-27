@@ -1,0 +1,14 @@
+SquashFS version [3.1] / inode count [845] suggests a SquashFS image of the same endianess
+Non-standard SquashFS Magic: shsq
+Trying to decompress using default gzip decompressor...
+Trying to decompress with lzma...
+Detected lzma compression
+Parallel unsquashfs: Using 1 processor
+805 inodes (851 blocks) to write
+
+
+created 734 files
+created 40 directories
+created 71 symlinks
+created 0 devices
+created 0 fifos

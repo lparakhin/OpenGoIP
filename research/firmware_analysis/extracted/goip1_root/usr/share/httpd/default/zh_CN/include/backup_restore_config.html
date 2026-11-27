@@ -1,0 +1,43 @@
+<form method="post" action="config.dat">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+	<tr>
+		<td colspan="3" class="title2" height="25">备份配置</td>
+	</tr>
+	<tr>
+		<td class="title1" align="right" height="30" width="35%">密码(可选): </td>
+		<td width="5%"></td>
+		<td width="60%"><input type="password" class="edit" name="password"></td>
+	</tr>
+	<tr>
+		<td class="title1" align="right" height="30" width="35%"></td>
+		<td width="5%"></td>
+		<td width="60%"><input type="submit" class="button" value="备份"></td>
+	</tr>
+</table>
+</form>
+<form method="post" action="restore_config.html" enctype="multipart/form-data">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+	<tr>
+		<td colspan="3" class="title2" height="25">恢复配置</td>
+	</tr>
+	<tr>
+		<td class="title1" align="right" height="30" width="35%">来自文件: </td>
+		<td width="5%"></td>
+		<td>
+			<input type="file" name="configdata" class="button" width="60%">
+		</td>
+	</tr>
+	<tr>
+		<td class="title1" align="right" height="30" width="35%">密码(可选): </td>
+		<td width="5%"></td>
+		<td width="60%"><input type="password" class="edit" name="password"></td>
+	</tr>
+	<tr>
+		<td class="title1" align="right" height="30" width="35%"></td>
+		<td width="5%"></td>
+		<td width="60%">
+			<input type="submit" class="button" value="恢复">
+		</td>
+	</tr>
+</table>
+</form>

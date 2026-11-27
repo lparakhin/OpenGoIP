@@ -1,0 +1,322 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set SIP_L1_G:=$(line1_setting)>
+  <%set SIP_L2_G:=$(line2_setting)>
+  <%set SIP_L3_G:=$(line3_setting)>
+  <%set SIP_L4_G:=$(line4_setting)>
+  <%if $(TELPORT -ge 5)>
+  <%endif>
+  <%set SIP_L5_G:=$(line5_setting)>
+  <%if $(TELPORT -ge 6)>
+  <%endif>
+  <%set SIP_L6_G:=$(line6_setting)>
+  <%if $(TELPORT -ge 7)>
+  <%endif>
+  <%set SIP_L7_G:=$(line7_setting)>
+  <%if $(TELPORT -ge 8)>
+  <%endif>
+  <%set SIP_L8_G:=$(line8_setting)>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="sip_group_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td colspan="2">
+
+             <div id="sip_group_conf" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td class="text" width="280">
+                  <input type=radio name="sip_group_conf_tab" value="line1_group_conf" onclick="toggle2('sip_group_conf_tab', 8, 0)" checked>Line 1&nbsp;
+                  <input type=radio name="sip_group_conf_tab" value="line2_group_conf" onclick="toggle2('sip_group_conf_tab', 8, 1)">Line 2&nbsp;
+                  <input type=radio name="sip_group_conf_tab" value="line3_group_conf" onclick="toggle2('sip_group_conf_tab', 8, 2)">Line 3&nbsp;
+                  <input type=radio name="sip_group_conf_tab" value="line4_group_conf" onclick="toggle2('sip_group_conf_tab', 8, 3)">Line 4&nbsp;
+                 </td>
+                </tr>
+                <tr>
+                 <td class="text" width="280">
+                  <%if $(TELPORT -ge 5)>
+                  <input type=radio name="sip_group_conf_tab" value="line5_group_conf" onclick="toggle2('sip_group_conf_tab', 8, 4)">Line 5&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 6)>
+                  <input type=radio name="sip_group_conf_tab" value="line6_group_conf" onclick="toggle2('sip_group_conf_tab', 8, 5)">Line 6&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 7)>
+                  <input type=radio name="sip_group_conf_tab" value="line7_group_conf" onclick="toggle2('sip_group_conf_tab', 8, 6)">Line 7&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 8)>
+                  <input type=radio name="sip_group_conf_tab" value="line8_group_conf" onclick="toggle2('sip_group_conf_tab', 8, 7)">Line 8&nbsp;
+                  <%endif>
+
+                 </td>
+                </tr>
+                <tr>
+                 <td>
+                  <div id="sip_group_conf_tab_0_div" class="visable">
+
+                 <div id="line1_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">In Group</td>
+                     <td width="160" class="text">
+  <select name="line1_setting" id="line1_setting_select" class="select" onchange="toggle_selected('line1_setting', 'hide')">
+     <option value="0" $(SIP_L1_G='0'?'selected':'')>Group 1</option>
+     <option value="1" $(SIP_L1_G='1'?'selected':'')>Group 2</option>
+     <option value="2" $(SIP_L1_G='2'?'selected':'')>Group 3</option>
+     <option value="3" $(SIP_L1_G='3'?'selected':'')>Group 4</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="sip_group_conf_tab_1_div" class="invisible">
+
+                 <div id="line2_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">In Group</td>
+                     <td width="160" class="text">
+  <select name="line2_setting" id="line2_setting_select" class="select" onchange="toggle_selected('line2_setting', 'hide')">
+     <option value="0" $(SIP_L2_G='0'?'selected':'')>Group 1</option>
+     <option value="1" $(SIP_L2_G='1'?'selected':'')>Group 2</option>
+     <option value="2" $(SIP_L2_G='2'?'selected':'')>Group 3</option>
+     <option value="3" $(SIP_L2_G='3'?'selected':'')>Group 4</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="sip_group_conf_tab_2_div" class="invisible">
+
+                 <div id="line3_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">In Group</td>
+                     <td width="160" class="text">
+  <select name="line3_setting" id="line3_setting_select" class="select" onchange="toggle_selected('line3_setting', 'hide')">
+     <option value="0" $(SIP_L3_G='0'?'selected':'')>Group 1</option>
+     <option value="1" $(SIP_L3_G='1'?'selected':'')>Group 2</option>
+     <option value="2" $(SIP_L3_G='2'?'selected':'')>Group 3</option>
+     <option value="3" $(SIP_L3_G='3'?'selected':'')>Group 4</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="sip_group_conf_tab_3_div" class="invisible">
+
+                 <div id="line4_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">In Group</td>
+                     <td width="160" class="text">
+  <select name="line4_setting" id="line4_setting_select" class="select" onchange="toggle_selected('line4_setting', 'hide')">
+     <option value="0" $(SIP_L4_G='0'?'selected':'')>Group 1</option>
+     <option value="1" $(SIP_L4_G='1'?'selected':'')>Group 2</option>
+     <option value="2" $(SIP_L4_G='2'?'selected':'')>Group 3</option>
+     <option value="3" $(SIP_L4_G='3'?'selected':'')>Group 4</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="sip_group_conf_tab_4_div" class="invisible">
+
+                 <div id="line5_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">In Group</td>
+                     <td width="160" class="text">
+  <select name="line5_setting" id="line5_setting_select" class="select" onchange="toggle_selected('line5_setting', 'hide')">
+     <option value="0" $(SIP_L5_G='0'?'selected':'')>Group 1</option>
+     <option value="1" $(SIP_L5_G='1'?'selected':'')>Group 2</option>
+     <option value="2" $(SIP_L5_G='2'?'selected':'')>Group 3</option>
+     <option value="3" $(SIP_L5_G='3'?'selected':'')>Group 4</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="sip_group_conf_tab_5_div" class="invisible">
+
+                 <div id="line6_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">In Group</td>
+                     <td width="160" class="text">
+  <select name="line6_setting" id="line6_setting_select" class="select" onchange="toggle_selected('line6_setting', 'hide')">
+     <option value="0" $(SIP_L6_G='0'?'selected':'')>Group 1</option>
+     <option value="1" $(SIP_L6_G='1'?'selected':'')>Group 2</option>
+     <option value="2" $(SIP_L6_G='2'?'selected':'')>Group 3</option>
+     <option value="3" $(SIP_L6_G='3'?'selected':'')>Group 4</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="sip_group_conf_tab_6_div" class="invisible">
+
+                 <div id="line7_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">In Group</td>
+                     <td width="160" class="text">
+  <select name="line7_setting" id="line7_setting_select" class="select" onchange="toggle_selected('line7_setting', 'hide')">
+     <option value="0" $(SIP_L7_G='0'?'selected':'')>Group 1</option>
+     <option value="1" $(SIP_L7_G='1'?'selected':'')>Group 2</option>
+     <option value="2" $(SIP_L7_G='2'?'selected':'')>Group 3</option>
+     <option value="3" $(SIP_L7_G='3'?'selected':'')>Group 4</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="sip_group_conf_tab_7_div" class="invisible">
+
+                 <div id="line8_group_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">In Group</td>
+                     <td width="160" class="text">
+  <select name="line8_setting" id="line8_setting_select" class="select" onchange="toggle_selected('line8_setting', 'hide')">
+     <option value="0" $(SIP_L8_G='0'?'selected':'')>Group 1</option>
+     <option value="1" $(SIP_L8_G='1'?'selected':'')>Group 2</option>
+     <option value="2" $(SIP_L8_G='2'?'selected':'')>Group 3</option>
+     <option value="3" $(SIP_L8_G='3'?'selected':'')>Group 4</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

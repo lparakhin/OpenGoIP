@@ -1,0 +1,166 @@
+<%if $(httpd.requestMethod='POST')>
+  <%call system.exec: /httpd_bin/echocmd, SETSIMNUM28 $(line28_gsm_num)>
+  <%if $(line28_sim_exp!=LINE28_SIM_EXP)>
+  <%set LINE28_SIM_EXP:=$(line28_sim_exp)>
+  <%call system.exec: /httpd_bin/echocmd, CFGSIMEXP28>
+  <%endif>
+  <%set L28_EXP_DROP:=$(line28_exp_drop='on'?'1':'0')>
+  <%set LINE28_TALK_T_ADJ:=$(line28_talk_t_adj)>
+  <%if $(line28_sim_call_limit!=L28_SIM_CALL_LIMIT)>
+  <%set L28_SIM_CALL_LIMIT:=$(line28_sim_call_limit)>
+  <%call system.exec: /httpd_bin/echocmd, CFGCLIMIT28>
+  <%endif>
+  <%if $(line28_call_c_limit!=LINE28_CALL_C_LIMIT)>
+  <%set LINE28_CALL_C_LIMIT:=$(line28_call_c_limit)>
+  <%call system.exec: /httpd_bin/echocmd, CFGCCLIMIT28>
+  <%endif>
+  <%set LINE28_CALL_C_LIMIT_NOCNTED:=$(line28_call_c_limit_nocnted='on'?'1':'0')>
+  <%set L28_SIM_EXP_UNIT:=$(line28_sim_exp_unit)>
+  <%set L27_F_C_PF:=$(l28_f_c_pf)>
+  <%set L28_SIM_STRP_NUM:=$(line28_sim_strp_num)>
+  <%set L28_SIM_STRP_TIME:=$(line28_sim_strp_time)>
+  <%set L28_SIM_ID:=$(line28_sim_id)>
+<%if $(GSM_MODULE!='MC8618')>
+<%if $(AREA!='CHN') || $(IMEI_CHANGE!='0')>
+  <%set LINE28_GSM_IMEI:=$(line28_gsm_imei)>
+<%endif>
+<%endif>
+  <%set L28_GSM_PIN:=$(line28_gsm_pin)>
+  <%set L28_GSM_PIN2:=$(line28_gsm_pin2)>
+  <%set L28_CALLER_ANONYMOUS:=$(line28_gsm_caller_anonymous='on'?'1':'0')>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line28_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIM Number (Required by the Hunt Group Mode)</td>
+             <td width="160" class="text">
+             <input type="text" name="line28_gsm_num" id="line28_gsm_num" value="$(L28_GSM_NUMBER)" class="edit">
+             </td>
+            </tr>
+
+<%if $(GSM_MODULE!='MC8618')>
+<%if $(AREA!='CHN') || $(IMEI_CHANGE!='0')>
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_gsm_imei" id="line28_gsm_imei" value="$(LINE28_GSM_IMEI)" class="edit">
+             </td>
+            </tr>
+<%endif>
+<%endif>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Unlock PIN</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_gsm_pin" id="line28_gsm_pin" value="$(L28_GSM_PIN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Unlock PIN2</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_gsm_pin2" id="line28_gsm_pin2" value="$(L28_GSM_PIN2)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Call Count Limit</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_call_c_limit" id="line28_call_c_limit" value="$(LINE28_CALL_C_LIMIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+              <span>&nbsp;&nbsp;&nbsp;include Noconnected Call</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="line28_call_c_limit_nocnted" value="on" id="line28_call_c_limit_nocnted_enable" $(LINE28_CALL_C_LIMIT_NOCNTED='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="line28_call_c_limit_nocnted" value="off" id="line28_call_c_limit_nocnted_disable" $(LINE28_CALL_C_LIMIT_NOCNTED!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Talk Time Limit (m)</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_sim_exp" id="line28_sim_exp" value="$(LINE28_SIM_EXP)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+              <span>&nbsp;&nbsp;&nbsp;Drop Call when Talk Time Limit expires</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="line28_exp_drop" value="on" id="line28_exp_drop_enable" $(L28_EXP_DROP='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="line28_exp_drop" value="off" id="line28_exp_drop_disable" $(L28_EXP_DROP!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Talk Time Limit (m)/Call</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_sim_call_limit" id="line28_sim_call_limit" value="$(L28_SIM_CALL_LIMIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Talk Time Adjust(s)/Call</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_talk_t_adj" id="line28_talk_t_adj" value="$(LINE28_TALK_T_ADJ)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Billing Increment (s)</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_sim_exp_unit" id="line28_sim_exp_unit" value="$(L28_SIM_EXP_UNIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Toll-Free Prefix</td>
+             <td width="160" class="text">
+              <input type="text" name="l28_f_c_pf" id="l28_f_c_pf" value="$(L27_F_C_PF)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert Number</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_sim_strp_num" id="line28_sim_strp_num" value="$(L28_SIM_STRP_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert ID</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_sim_id" id="line28_sim_id" value="$(L28_SIM_ID)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert Trigger (m)</td>
+             <td width="160" class="text">
+              <input type="text" name="line28_sim_strp_time" id="line28_sim_strp_time" value="$(L28_SIM_STRP_TIME)" class="edit">
+             </td>
+            </tr>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+<span>Hide My Number</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line28_gsm_caller_anonymous" value="on" id="line28_gsm_caller_anonymous_enable" disabledbyelement="" onclick="toggle('line28_gsm_caller_anonymous_div', 1)" $(L28_CALLER_ANONYMOUS='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line28_gsm_caller_anonymous" value="off" id="line28_gsm_caller_anonymous_disable" disabledbyelement="" onclick="toggle('line28_gsm_caller_anonymous_div', 0)" $(L28_CALLER_ANONYMOUS!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

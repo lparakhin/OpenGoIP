@@ -1,0 +1,6 @@
+#!/bin/sh
+svcctl stop smb
+svcctl stop ipp
+svcctl stop sipcli
+svcctl stop mg
+sleep 2

@@ -1,0 +1,35 @@
+#!/bin/sh
+
+echo MRB1 > /etc/ipin
+echo MRB2 > /etc/ipin
+echo MRB3 > /etc/ipin
+echo MRB4 > /etc/ipin
+echo MRB5 > /etc/ipin
+echo MRB6 > /etc/ipin
+echo MRB7 > /etc/ipin
+echo MRB8 > /etc/ipin
+echo MRB9 > /etc/ipin
+echo MRB10 > /etc/ipin
+echo MRB11 > /etc/ipin
+echo MRB12 > /etc/ipin
+echo MRB13 > /etc/ipin
+echo MRB14 > /etc/ipin
+echo MRB15 > /etc/ipin
+echo MRB16 > /etc/ipin
+echo MRB17 > /etc/ipin
+echo MRB18 > /etc/ipin
+echo MRB19 > /etc/ipin
+echo MRB20 > /etc/ipin
+echo MRB21 > /etc/ipin
+echo MRB22 > /etc/ipin
+echo MRB23 > /etc/ipin
+echo MRB24 > /etc/ipin
+echo MRB25 > /etc/ipin
+echo MRB26 > /etc/ipin
+echo MRB27 > /etc/ipin
+echo MRB28 > /etc/ipin
+echo MRB29 > /etc/ipin
+echo MRB30 > /etc/ipin
+echo MRB31 > /etc/ipin
+echo MRB32 > /etc/ipin
+

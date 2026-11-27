@@ -1,0 +1,15 @@
+/* 0000f968 FUN_0000f968 */
+
+undefined4 FUN_0000f968(short *param_1,int param_2,undefined4 param_3,undefined4 param_4)
+
+{
+  if (*param_1 == 2) {
+    if (0xe < param_2 - 1U) {
+      return 1;
+    }
+    FUN_0000cc08(0,DAT_0000f9a8 /* "is_valid_addr" */,DAT_0000f9ac /* "sockaddr.c" */,0xb4,param_4);
+  }
+  return 0;
+}
+
+

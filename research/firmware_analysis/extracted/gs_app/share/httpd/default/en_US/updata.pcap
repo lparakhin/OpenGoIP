@@ -1,0 +1,4 @@
+<%output disable>
+<%set httpd.contentType:=application/octet-stream>
+<%call httpd.addHeader: "Content-disposition: attachment;filename=updata.pcap">
+<%call httpd.sendFile: /tmp/updata.pcap>

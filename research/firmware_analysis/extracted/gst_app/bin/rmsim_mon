@@ -1,0 +1,27 @@
+#!/bin/sh
+
+if [ "${SMB_RMSIM}" != 0 -a "${RMSIM_ENABLE}" = 1 ]
+then
+	if [ "${RMSIMATA}" = "0" ]
+	then
+	ep "RMSIME"
+	sleep 2
+	ep "ALLMRB"
+	sleep 2
+	killall ata
+	fi
+else
+	if [ "${RMSIMATA}" = "1" ]
+	then
+	ep "RMSIMD"
+	sleep 2
+	ep "ALLMRB"
+	sleep 2
+	killall ata
+	fi 
+fi 
+
+while true
+do
+	sleep 3600
+done

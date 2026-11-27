@@ -1,0 +1,3138 @@
+{
+  "source": "part_0_type_04.bin",
+  "sha256": "715e317226dd2aa453ce88e502a836bb6aecc73957f439ea0c168d14d00a987c",
+  "declared_bytes": 2023424,
+  "flags": 3,
+  "regular_files": [
+    {
+      "path": "au/busy.au",
+      "bytes": 24752,
+      "sha256": "ad0f5b61c62c2b8936bb84c1348f7e91952fec50f3c77d1f4e20740022d79572"
+    },
+    {
+      "path": "au/busy.zh_CN",
+      "bytes": 11952,
+      "sha256": "99519c04ec18ffd9ee076b60c36e325ca05daebb66140c16650143fdfdc6f5e8"
+    },
+    {
+      "path": "au/digit/0.au",
+      "bytes": 7040,
+      "sha256": "78ee4d9bbdce95a8ecae2d4478eefaf4519aaf4a125c82ea1187b2be092cdb21"
+    },
+    {
+      "path": "au/digit/0.zh_CN",
+      "bytes": 4538,
+      "sha256": "47f77ddcd9b6eee7570f02d6498c61a35886f77c06d698d8f97ce9b7af0fa3f1"
+    },
+    {
+      "path": "au/digit/1.au",
+      "bytes": 4640,
+      "sha256": "694b726a090ea2683b0c97b1b6dc616bbf6e31eaf5674f82333a3f7acd7aec88"
+    },
+    {
+      "path": "au/digit/1.zh_CN",
+      "bytes": 4256,
+      "sha256": "5a4c9bfd34ef0e5314ad87d739524048e6ad4b76d4920047a4fcb29202470df6"
+    },
+    {
+      "path": "au/digit/2.au",
+      "bytes": 4800,
+      "sha256": "b38351f0c53bc2860f787fed876cb2f72f9fc743db37904db739a2983f102df2"
+    },
+    {
+      "path": "au/digit/2.zh_CN",
+      "bytes": 3346,
+      "sha256": "4503ef4fa97a50123ddaec32821d79bf33871c1e3f830fe2bd1565eb8df8faa0"
+    },
+    {
+      "path": "au/digit/3.au",
+      "bytes": 5440,
+      "sha256": "6ccaf4975ac0a2a2366d0a5d3d316dd0f0b3ce550ca95e8920c5fb240fd8b3d9"
+    },
+    {
+      "path": "au/digit/3.zh_CN",
+      "bytes": 4186,
+      "sha256": "43bb2189099b0cd4bfcf13a6df93ca8f4668090b7bc4789207f505b55a42bbc0"
+    },
+    {
+      "path": "au/digit/4.au",
+      "bytes": 4480,
+      "sha256": "e0bbf42a08a017e0f0a8ea941b98c5b3e8a316de1834570a746cf30f9a90f881"
+    },
+    {
+      "path": "au/digit/4.zh_CN",
+      "bytes": 4530,
+      "sha256": "ed7df312dedf609150b971edcb694021f52f025697a13ef04c64fb34f8276384"
+    },
+    {
+      "path": "au/digit/5.au",
+      "bytes": 4960,
+      "sha256": "c22954a590d3bcfa076e29eaf47f0e5ea3d1b907cb80db885ea7019595cdcbc5"
+    },
+    {
+      "path": "au/digit/5.zh_CN",
+      "bytes": 4486,
+      "sha256": "7a230c572461645724a35c75983c7f5b84426dd38cacb3edcd576a646c265049"
+    },
+    {
+      "path": "au/digit/6.au",
+      "bytes": 4320,
+      "sha256": "62274119b30f7fd58273d3766089781b02fac83279ccf6815b23c101ddc4958c"
+    },
+    {
+      "path": "au/digit/6.zh_CN",
+      "bytes": 4474,
+      "sha256": "898e7d032d40e5c33ada07cf5ebbe6acdc2b2d87f4671de0d3050b3f3c332ec0"
+    },
+    {
+      "path": "au/digit/7.au",
+      "bytes": 5280,
+      "sha256": "6d5bd8f220222cd72496c2a6465d74874b06e57d6d6f8b013550b260028fb6d5"
+    },
+    {
+      "path": "au/digit/7.zh_CN",
+      "bytes": 4746,
+      "sha256": "cc20e0b48ada39bf692c2c06415b0bc3d381def0bd55fa54cfd0592299e8c58e"
+    },
+    {
+      "path": "au/digit/8.au",
+      "bytes": 3840,
+      "sha256": "fe70eee4b0bcc8a7abf32d03dc24ae91d0bc8c93e1c01169c85edefa747983ec"
+    },
+    {
+      "path": "au/digit/8.zh_CN",
+      "bytes": 4508,
+      "sha256": "4f5e5ed906cf23d77dae00eb8053e14fa66fff97dd22177764c87de620f3889e"
+    },
+    {
+      "path": "au/digit/9.au",
+      "bytes": 6080,
+      "sha256": "0512b89cbf6af043ac004e4e9fa5359f53e8ab5f6fc08e12176fac6f327e120c"
+    },
+    {
+      "path": "au/digit/9.zh_CN",
+      "bytes": 4204,
+      "sha256": "387b7c0233a2cbf71c12e8e6dc5b8907aa5448168206ee3089927ea7f430f6c3"
+    },
+    {
+      "path": "au/digit/dot.au",
+      "bytes": 4800,
+      "sha256": "d38f0aa80e970e2815ecd0ebb6ea34ce6933dbe350bcb707c59c2b83ca7b959f"
+    },
+    {
+      "path": "au/digit/dot.zh_CN",
+      "bytes": 4534,
+      "sha256": "1671216d6e8a9eef2669ad25ccbc929d802055a0326c9b1a645d919042608281"
+    },
+    {
+      "path": "au/enter.RS",
+      "bytes": 33140,
+      "sha256": "afaa5a2804175167788bda910026446d4cdd85312f1d652be3b7486618fe9f94"
+    },
+    {
+      "path": "au/enter.au",
+      "bytes": 31992,
+      "sha256": "75cde348c24fd97dc3efcb69b442e7aa9d5407e0245534c857f91606573e06e7"
+    },
+    {
+      "path": "au/enter.zh_CN",
+      "bytes": 29380,
+      "sha256": "663cc3e96ca2d0cace7801e87449119ac07810936883638ad34cc265e2647823"
+    },
+    {
+      "path": "au/login_fail.au",
+      "bytes": 16084,
+      "sha256": "7dbd4c6ae296f8d7dd0dea7324096fcdb97cc76690a97b0e41dc91e2b01a8964"
+    },
+    {
+      "path": "au/passwd.au",
+      "bytes": 18290,
+      "sha256": "7d21b52a87ccb466761c6de392dd60876b17c89a252c9079662765b394afc9be"
+    },
+    {
+      "path": "au/wrong_pw.au",
+      "bytes": 12578,
+      "sha256": "79638aa9c3af38bd5368c60fca339e859abdf61483be0194f05408392394615d"
+    },
+    {
+      "path": "au/wrong_pw.zh_CN",
+      "bytes": 8660,
+      "sha256": "9eb84390465c1808892f3e20aac5e4e8c4a104e68d89b3c2d8464dc1975a9553"
+    },
+    {
+      "path": "bin/ata",
+      "bytes": 463563,
+      "sha256": "25ca15e4bfe35e74dd563ec6a69a5f08751da5ab49b9ff3592d22d7a3f038fac"
+    },
+    {
+      "path": "bin/ata_mon",
+      "bytes": 117,
+      "sha256": "5d567cbb338abc1c971fc8fa9104c4bf8ca544dd1e40ce5370cbaedc037044c9"
+    },
+    {
+      "path": "bin/autoupgrd",
+      "bytes": 36,
+      "sha256": "ba6dddfdd02213b9fe7e74ae4d642c8db74ea6d9a667664ee8e4aeca12bf376e"
+    },
+    {
+      "path": "bin/backup_config",
+      "bytes": 201,
+      "sha256": "84776be7ba1c4dbe77ddc440c4e93b830ad22abbd6911b6fa29f79bd41e9f42d"
+    },
+    {
+      "path": "bin/decrypt.RC4",
+      "bytes": 4469,
+      "sha256": "df533cfcc2534362538534fa3b0ec2536bdef7efc7ba37e7f73015b802091558"
+    },
+    {
+      "path": "bin/dial_test",
+      "bytes": 44,
+      "sha256": "d03c57b96ad44ac0434f9db79f26bb1f532cd092771fc8870901a69917c1a5de"
+    },
+    {
+      "path": "bin/echocmd",
+      "bytes": 40,
+      "sha256": "765b0cbab77547ad73d43c1e3e0b170d82ff03f2f7397a7efd11d1af76bc256b"
+    },
+    {
+      "path": "bin/getuptime",
+      "bytes": 47,
+      "sha256": "b3f05f923999527a06e64652dfab6b044ddd8dec018f7978d052532e01f50447"
+    },
+    {
+      "path": "bin/httpd_mon",
+      "bytes": 748,
+      "sha256": "884d7228c06e59878077ddd2d16385a322a95bdf9a27914d047d3c4312ef1dc7"
+    },
+    {
+      "path": "bin/mg",
+      "bytes": 257594,
+      "sha256": "22de38d62bf8aaead5dac079a1c893385882db082ff15e85b24dcac5241cf1bb"
+    },
+    {
+      "path": "bin/pptpcd",
+      "bytes": 99166,
+      "sha256": "0085aa0559842a404a867797dca0365608918e3b56dcb94e91757c055fda141a"
+    },
+    {
+      "path": "bin/radmcli",
+      "bytes": 86073,
+      "sha256": "bed4318ffd021d9b8b1fce51ba72a8077d049a3850dfcb294e23c5b65d3db793"
+    },
+    {
+      "path": "bin/reload_dsp",
+      "bytes": 375,
+      "sha256": "838998a12f4b18720fefc6c461aa01f7af8f1eb37c3a776a456bc5c697756e34"
+    },
+    {
+      "path": "bin/reset_gain",
+      "bytes": 6522,
+      "sha256": "0ad3c7a979a540d795069eca509d4f6153e8dce45bf3bbcbfec83dce6c25608c"
+    },
+    {
+      "path": "bin/restore_config",
+      "bytes": 192,
+      "sha256": "aa519370a115856e17734d2085c495c53c8f124a6e950e30e15f92b906ffad4e"
+    },
+    {
+      "path": "bin/set_gain",
+      "bytes": 3417,
+      "sha256": "3c1444bb25522ad9250aae52f64b5129cfd8280431a45025dfcea58d7710ce19"
+    },
+    {
+      "path": "bin/sh",
+      "bytes": 75186,
+      "sha256": "c4c18a6c29ed5521b8ad8fa642af72cfd517c469328b00c2f0fdd38e541026dd"
+    },
+    {
+      "path": "bin/sipcli",
+      "bytes": 965229,
+      "sha256": "30229dd943da0bef12529c4541d5c8a6863f84dc7fa4cf6798914fe3c6736315"
+    },
+    {
+      "path": "bin/smb_module",
+      "bytes": 96196,
+      "sha256": "70b32fc670ce98435f08f9d032e411041e48502537c87e5ab6a0543fde50e62b"
+    },
+    {
+      "path": "bin/smpp_smsc",
+      "bytes": 14820,
+      "sha256": "4b42b4f4681e4a9da845748a938ac1b2a9c3c7f32f38ae710c86d980c83a9f00"
+    },
+    {
+      "path": "bin/start_ata",
+      "bytes": 316,
+      "sha256": "68266eb4ae8906e8e003918b00aaced834c05e2a4fdacdb4af2079b5e59306c9"
+    },
+    {
+      "path": "bin/start_ddnscli",
+      "bytes": 2268,
+      "sha256": "e72323c23b8b073a7a59c8faf45b39b2317bd5f8ee8c56c88d560cb0cbe02769"
+    },
+    {
+      "path": "bin/start_httpd",
+      "bytes": 515,
+      "sha256": "f35d2e5aaffb7ac6e34b1f1882bd19ef9b6124d3612afbff1891c5239beef867"
+    },
+    {
+      "path": "bin/start_imeimon",
+      "bytes": 105,
+      "sha256": "a300696b23411f09cd54ab6c087dee265c159a142fbe5134e26269c626171d76"
+    },
+    {
+      "path": "bin/start_mg",
+      "bytes": 2403,
+      "sha256": "80735e2d33d903b486204e93e3b72c8f7c1f623b6e37bac37c923f186729f117"
+    },
+    {
+      "path": "bin/start_ping2",
+      "bytes": 51,
+      "sha256": "000ab0ad84de1e7df94e50d13032f960a7399cd068c59dbbffa14d8a21667f00"
+    },
+    {
+      "path": "bin/start_pptp",
+      "bytes": 1935,
+      "sha256": "55ec2ee32ff51797510603d0709b23f244aa4acf86ed830d027f5534e288369b"
+    },
+    {
+      "path": "bin/start_radm",
+      "bytes": 462,
+      "sha256": "a6aa4c10eadacc9cc4caa8eecc9f41c8d8bc4cb70986a78a78450513a099da59"
+    },
+    {
+      "path": "bin/start_radm2",
+      "bytes": 483,
+      "sha256": "2ca7b984ae4e68e89e8d428948910e919521680b442547d82330807f71d44900"
+    },
+    {
+      "path": "bin/start_sip",
+      "bytes": 8911,
+      "sha256": "97352dd6c260e2550216cb8523fdda5676a8fd5751db8cc1b29178c5d3f3ee4d"
+    },
+    {
+      "path": "bin/start_sip_port_change",
+      "bytes": 275,
+      "sha256": "88b96c4b5823bae7f493c05e883d941b27cef2495f1bec4c6f88a778b22feb30"
+    },
+    {
+      "path": "bin/start_smb",
+      "bytes": 41,
+      "sha256": "9ca04708ea1ec550fb555b648b66b0090c345906f62779ea814f0deffdfc2540"
+    },
+    {
+      "path": "bin/start_waddrmon",
+      "bytes": 605,
+      "sha256": "916f5c656ad5b485d75cfcfb641b58938fc3ca73b5a7d30ff65f6e387ad33d99"
+    },
+    {
+      "path": "bin/update",
+      "bytes": 641,
+      "sha256": "8257ca1e92d8345db34fb363f3651ff329fb586aefecfd19d3a8b3bfd6708db8"
+    },
+    {
+      "path": "etc/PATCH",
+      "bytes": 13,
+      "sha256": "c64f8028a49f1b93fda13aadd1d515f00ded4a542d1c97ad58e7033a535fe158"
+    },
+    {
+      "path": "etc/VERSION",
+      "bytes": 13,
+      "sha256": "022c7aa43a107920a07fafa6181e37bb6aeede6bb9d087f245766e1da4b5d344"
+    },
+    {
+      "path": "etc/rc.d/init.d/audio.start",
+      "bytes": 3445,
+      "sha256": "ce04c50a8f18f2d440d6c954d23757967d28ea77fd40dd1edf824cb41c7bb9a3"
+    },
+    {
+      "path": "etc/rc.d/init.d/audio2.start",
+      "bytes": 3810,
+      "sha256": "1b02cbfbc7ed307cbbe3ff685ee71f6a6ce1eed9174774ded88a3b704638ac6e"
+    },
+    {
+      "path": "etc/rc.d/init.d/autocfg.refresh",
+      "bytes": 1911,
+      "sha256": "8c521d096a33b3dc02b18fcbd48603af30065171df0629ed2fa7ab32dd14845b"
+    },
+    {
+      "path": "etc/rc.d/init.d/autocfg.start",
+      "bytes": 1999,
+      "sha256": "633b0abf6eb1b87735f87cfe1917bb3c236e710299ad0b2ec47d517170dd5803"
+    },
+    {
+      "path": "etc/rc.d/init.d/dhcpd.start",
+      "bytes": 1341,
+      "sha256": "08e071baf2b02bec7d71e223433a1f31e1db9a1d9a6e07d0d893b07dca3c15ed"
+    },
+    {
+      "path": "etc/rc.d/init.d/dhcpd.stop",
+      "bytes": 49,
+      "sha256": "dd2b2cd44ba9db7e8a0221ab04cafce3b73854659382f7d9829557f4cda01f0f"
+    },
+    {
+      "path": "etc/rc.d/init.d/dns.start",
+      "bytes": 105,
+      "sha256": "6bbcee657237d14d66f53765b294153f327c0da0f328b42132c05f33956e0b8d"
+    },
+    {
+      "path": "etc/rc.d/init.d/nat.start",
+      "bytes": 1135,
+      "sha256": "da56628d4db5487927c2e64dba6871436b7463c540d2503cf9dff096925a555c"
+    },
+    {
+      "path": "etc/rc.d/init.d/network.start",
+      "bytes": 676,
+      "sha256": "783bd256d8d97402599c28cbef5f6601de54abaa81dcfc258331119432055583"
+    },
+    {
+      "path": "etc/rc.d/init.d/reboot",
+      "bytes": 84,
+      "sha256": "b23c4170fa803a230bae32098a6239b14a9bee0a57a7650c6839088a8fbbc76c"
+    },
+    {
+      "path": "etc/rc.d/init.d/syscfg.check",
+      "bytes": 221,
+      "sha256": "cc12bd3bbc0591a21ec6446ec98392991a3b2d2f0488c794c63afadec60cc1b9"
+    },
+    {
+      "path": "etc/rc.d/init.d/telnetd.start",
+      "bytes": 31,
+      "sha256": "032996088784f653845fe850fe6acde5ca7c83afdce6ec339b903c6f1f6db25d"
+    },
+    {
+      "path": "etc/rc.d/init.d/telnetd.stop",
+      "bytes": 26,
+      "sha256": "8507b29f0eae15fd2bd520250874d3ec9673cd37fb7d3f001070a58432fb6ce2"
+    },
+    {
+      "path": "etc/rc.d/init.d/update.start",
+      "bytes": 118,
+      "sha256": "a68e253c1c075644375400c6cb4755f9f44797cdec60a57f3496e3be56c5264d"
+    },
+    {
+      "path": "etc/rc.d/rc",
+      "bytes": 2296,
+      "sha256": "d8cfe0d86621e2dcbb9334b851e128b59218b812c6510eeff8bbad0d93504d33"
+    },
+    {
+      "path": "etc/rc.d/rcS",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "etc/svc.conf",
+      "bytes": 2589,
+      "sha256": "90e876fff259c1d60116583052f46d5b54bd722aa6be0f9c6175f4c2340381df"
+    },
+    {
+      "path": "etc/syscfg/.#ata.def.1.76",
+      "bytes": 34260,
+      "sha256": "ffb54840a0d7e3203c6eb864f2bc807156f1da3020588c455c15cae81ebf2d1d"
+    },
+    {
+      "path": "etc/syscfg/.#ata.def.1.96",
+      "bytes": 41813,
+      "sha256": "6b854b6576d1cdf6567baac45718e2f6a9657a8b3fd43879a2210d58e2449d22"
+    },
+    {
+      "path": "etc/syscfg/ata.def",
+      "bytes": 43094,
+      "sha256": "28387c70a5dc6d17ee2bcc48dd6b90783512cda9254de7ced0a1eb882d906bd6"
+    },
+    {
+      "path": "etc/syscfg/common.def",
+      "bytes": 1786,
+      "sha256": "6231e64d5d14f99c80d929d35bfd7c6c8bfd6369b63429e4ea085fbf14b3f32e"
+    },
+    {
+      "path": "etc/syscfg/sip.def",
+      "bytes": 12905,
+      "sha256": "9a2f69c8453d1ce198b99bd37d356b8d057f948aad7ccbe59c69d0d719bed157"
+    },
+    {
+      "path": "etc/syscfg/smb.def",
+      "bytes": 118,
+      "sha256": "5a0cf0d7bbf93ffb0c868d80860a868254f8e49a9e7353be243bc59dc571a531"
+    },
+    {
+      "path": "etc/syscfg/smpp.def",
+      "bytes": 83,
+      "sha256": "d043add617cb0ec9a310dffe52e626c37275d7298a905bc9d28dfd6e82c75a20"
+    },
+    {
+      "path": "etc/syscfg/user.def",
+      "bytes": 1258,
+      "sha256": "535e053a445d25bd65029a249abe381dd240a6b0970680e646cec5ccc891c6fa"
+    },
+    {
+      "path": "etc/syscfg/voip_lic.def",
+      "bytes": 92,
+      "sha256": "586ac139c6d538f4463882b7f118ff6bbe3434484cea01e6dd163591b24761d0"
+    },
+    {
+      "path": "etc/syscfg/vpdsp.def",
+      "bytes": 1265,
+      "sha256": "216ef94dfb44f80854ee555f7a0b4d7f6238d6f00616771d271443cdac0f1d13"
+    },
+    {
+      "path": "etc/syscfg.constant",
+      "bytes": 28,
+      "sha256": "f80760554aa29627fa8b813480a4e4454b61229e2c28db931efd51c7177074a0"
+    },
+    {
+      "path": "etc/syscfg.constant.Bernie",
+      "bytes": 23,
+      "sha256": "039f0339938a7fd9b2e24794cfe111bfef0ae014c23f57c359275b5de9c68aa1"
+    },
+    {
+      "path": "etc/syscfg.constant.VOIspeed-GSM",
+      "bytes": 33,
+      "sha256": "264baa9c9322948e61aa4489263f97fa1922663d7903b4ec9c5f684fe5f6acf9"
+    },
+    {
+      "path": "etc/syscfg.constant.gsm2biz",
+      "bytes": 84,
+      "sha256": "0bd597d06174ffd933ba3d42a138357be7c54565fecb9c54848dc8b6a42f411a"
+    },
+    {
+      "path": "etc/syscfg.constant.localtel",
+      "bytes": 1682,
+      "sha256": "5e396868cc5d3294db6b4a8e6ba13b80b9c4bff6cef4db272e12232f70389679"
+    },
+    {
+      "path": "etc/syscfg.constant.logic",
+      "bytes": 20,
+      "sha256": "f62dc807103e2f6a3935e1f969d5139ea938494298d9b2563f3b37cae7310ce2"
+    },
+    {
+      "path": "etc/syscfg.constant.mob1",
+      "bytes": 2051,
+      "sha256": "f93e7493216586b089070df90968ba63a63ea12dcf98b4bc7749931e7ad41fd3"
+    },
+    {
+      "path": "etc/syscfg.constant.skyline",
+      "bytes": 64,
+      "sha256": "7be6d68100081cd16f7f079f3345ffd06cb54177c914868da8914f2adc66f10b"
+    },
+    {
+      "path": "etc/syscfg.constant.skyline2",
+      "bytes": 87,
+      "sha256": "f8ed6486944a7090645bb2ad9fba43e2c166af312aadb2b28fc49e2c30469073"
+    },
+    {
+      "path": "etc/syscfg.def",
+      "bytes": 353,
+      "sha256": "613d94e880a8825d8d2c9f55b6fdd2ac292ab0804c9947b6b1a025ac34bfd79a"
+    },
+    {
+      "path": "etc/syscfg.default",
+      "bytes": 7637,
+      "sha256": "cd926f2e32243972cf2d97156ac6b2b5a5d61df152fe2cee7b31697e290e0417"
+    },
+    {
+      "path": "etc/syscfg.default.BWF",
+      "bytes": 130,
+      "sha256": "0c80e5b791141373eb0ea5ffcbc139dc4c2eaeacb8202dcfa380228fec8c046e"
+    },
+    {
+      "path": "etc/syscfg.default.Bernie",
+      "bytes": 83,
+      "sha256": "08d5301c246910a7d830684d4da584ef23e1bf93f4dd84553dc4300121def688"
+    },
+    {
+      "path": "etc/syscfg.default.GAF",
+      "bytes": 13,
+      "sha256": "1b8341d3c2ded36e0af15b2f3615645344a71cf74391ee322d4394e64eadbde5"
+    },
+    {
+      "path": "etc/syscfg.default.Hybertone",
+      "bytes": 340,
+      "sha256": "afd7a1f7fc2ffff01df88b830d119af3b113a30ab07833bb223f426db731beee"
+    },
+    {
+      "path": "etc/syscfg.default.JANCZ",
+      "bytes": 257,
+      "sha256": "1416093dd5a53a7ef4a091b03135593380f4495cf9a9c467e8b078f5c74edb31"
+    },
+    {
+      "path": "etc/syscfg.default.Touch-telecom",
+      "bytes": 243,
+      "sha256": "fdd0b7582ac8b114a3ed8e19f8e9c79f74f3892bdd3160f105098f5b5e48fcdf"
+    },
+    {
+      "path": "etc/syscfg.default.dbl",
+      "bytes": 135,
+      "sha256": "61045adc2ef3d3409ddaf17168f375b09190f9eed36f692dcc7c1a14baa73f83"
+    },
+    {
+      "path": "etc/syscfg.default.dble",
+      "bytes": 148,
+      "sha256": "4de6fd01e4a24badd0a92ff258fb64448bed8982fa856ac076945dfcfe66d338"
+    },
+    {
+      "path": "etc/syscfg.default.gsm2biz",
+      "bytes": 438,
+      "sha256": "80e3870cc1c2175d205ce32c600e405442e9f57bdb5e6da0732a5b0032d20fda"
+    },
+    {
+      "path": "etc/syscfg.default.haihua",
+      "bytes": 30,
+      "sha256": "4a4d1943de8e2dbe368abd94c552e50fb9b1adc7fe0b44d72678c83afd55ddde"
+    },
+    {
+      "path": "etc/syscfg.default.hbt",
+      "bytes": 125,
+      "sha256": "faa44ec563605ab812ec81e9bc8212c3e75cb4e6faf46832fd95b211c4ab9a1e"
+    },
+    {
+      "path": "etc/syscfg.default.localtel",
+      "bytes": 31,
+      "sha256": "c51ac52f4d11806353f4325259a444cf37d6b32997b1622ab65d41051d0e552b"
+    },
+    {
+      "path": "etc/syscfg.default.logic",
+      "bytes": 154,
+      "sha256": "0630d42756787804e792a2b848c790d2a0dce183245ab73b4a58973c1a80cf08"
+    },
+    {
+      "path": "etc/syscfg.default.mob1",
+      "bytes": 162,
+      "sha256": "e9b6cf89bee920365c16dc5cc240d0aa61eea836e0ba2c32c041c0b5c274d324"
+    },
+    {
+      "path": "etc/syscfg.default.oxmundi",
+      "bytes": 13,
+      "sha256": "1b8341d3c2ded36e0af15b2f3615645344a71cf74391ee322d4394e64eadbde5"
+    },
+    {
+      "path": "etc/syscfg.default.perse",
+      "bytes": 13,
+      "sha256": "1b8341d3c2ded36e0af15b2f3615645344a71cf74391ee322d4394e64eadbde5"
+    },
+    {
+      "path": "etc/syscfg.default.reallyvoice",
+      "bytes": 204,
+      "sha256": "2cc8086e9bc502a1033a84336c37f35393842d829853eb60cc02f1d8e1ad403d"
+    },
+    {
+      "path": "etc/syscfg.default.remotecon",
+      "bytes": 112,
+      "sha256": "58c017cc3ef35d546ff99992dc288b3f2db414d558363d90922f31dcce383c1d"
+    },
+    {
+      "path": "etc/syscfg.default.setion",
+      "bytes": 264,
+      "sha256": "b15b5fccd53087519cdce46efe4703c97256b937d33566d04b71b11bdd442734"
+    },
+    {
+      "path": "etc/syscfg.default.skyline",
+      "bytes": 163,
+      "sha256": "9834851808206b7c4a60691d1fae4eb2ace28d23728b8fbfdca84f54d6c02c59"
+    },
+    {
+      "path": "etc/syscfg.default.skyline2",
+      "bytes": 176,
+      "sha256": "4d70e1981982439dcb32c5effef17e61260c8f3e2421251a61bd472ffb830fd5"
+    },
+    {
+      "path": "etc/syscfg.default.speak2phone",
+      "bytes": 29,
+      "sha256": "b2e742f86e88c8d0bd079c94fe55e53e9ce8412d3a3e771f3586ed961b221cd7"
+    },
+    {
+      "path": "etc/syscfg.default.touchtelecom",
+      "bytes": 28,
+      "sha256": "e0d29bf005b5c49886150b0b243e0a6498f01ff79f902b446abd8844ef3fe50f"
+    },
+    {
+      "path": "etc/syscfg.default.vadcore",
+      "bytes": 529,
+      "sha256": "cecf9e94432c7672e8ca411d782219dccd8e24837fa333a126528e78f30f7ac3"
+    },
+    {
+      "path": "etc/tonedes/tone_AU",
+      "bytes": 1598,
+      "sha256": "9a5c1fd081a59a0b089d7ee8d11dac17b0701c330a7444535bfe3b8d7350074a"
+    },
+    {
+      "path": "etc/tonedes/tone_BZ",
+      "bytes": 1577,
+      "sha256": "61bb8948541d459ebcb8d16e38fbd5b9cfd17cf7e679202d8853b96c4f4dc812"
+    },
+    {
+      "path": "etc/tonedes/tone_CN",
+      "bytes": 1577,
+      "sha256": "421234b1abfefb16b4f110753a63056534863c395ffd2ecab971afa8d5fe8caa"
+    },
+    {
+      "path": "etc/tonedes/tone_CZ",
+      "bytes": 1595,
+      "sha256": "6676803c2c6914c4fb99aafda4bdbf845df214dde180c9d3829d2a2485c41c8c"
+    },
+    {
+      "path": "etc/tonedes/tone_DT",
+      "bytes": 1587,
+      "sha256": "7d23ec3492bca89c90100c5335eec97a9700efc70a3815c38bbc91d8ebf647b8"
+    },
+    {
+      "path": "etc/tonedes/tone_GM",
+      "bytes": 1577,
+      "sha256": "0086231b35a8897efa45486b8e708eda458265271825988848a8c2db399148e0"
+    },
+    {
+      "path": "etc/tonedes/tone_HK",
+      "bytes": 1598,
+      "sha256": "f5ad1ad5c5ba13593a274d760a439f94f193faaf33c66b12abec06180a324162"
+    },
+    {
+      "path": "etc/tonedes/tone_KR",
+      "bytes": 1595,
+      "sha256": "6c16e19bddc662cb6133b9b2f46c8f058d200be79fdf7490121fd6d7edfd32df"
+    },
+    {
+      "path": "etc/tonedes/tone_NZ",
+      "bytes": 1592,
+      "sha256": "2fbb69bb5c1496163349ce738774959fc3fa646926b9eeedbbfb45e2620286ef"
+    },
+    {
+      "path": "etc/tonedes/tone_PH",
+      "bytes": 1581,
+      "sha256": "0d31ca392870b2a4a23376d3d56312d6a6220420df2790992ab694795ca0d04a"
+    },
+    {
+      "path": "etc/tonedes/tone_SI",
+      "bytes": 1603,
+      "sha256": "1aa3d91b8e249d91dce10b82baecd77e9058849e52fb585b00f62c958635f1dd"
+    },
+    {
+      "path": "etc/tonedes/tone_TW",
+      "bytes": 1587,
+      "sha256": "ed02426ca309652455d9b01fe55d896c3cd8232e9215f71be0211c712475931d"
+    },
+    {
+      "path": "etc/tonedes/tone_UK",
+      "bytes": 1596,
+      "sha256": "22e6f34a54d0ac5b9820fdd5db1589674d8ff8f8bfeeba03f0050692b877fdec"
+    },
+    {
+      "path": "etc/tonedes/tone_US",
+      "bytes": 1598,
+      "sha256": "db5b0bb69f1185aa6fe52542ec4deb6b4f65355bda432e88af59fcd8645a345b"
+    },
+    {
+      "path": "lib/modules/serial.o",
+      "bytes": 39376,
+      "sha256": "297d4585a76fe9bb4c002dc7b275e980ef921602d51c482acce4bd750d77f049"
+    },
+    {
+      "path": "lib/modules/tun.o",
+      "bytes": 7680,
+      "sha256": "0e1ce8081a63da99cc8c31ef0cf8bf191784907c167634d548704df3acfa9c05"
+    },
+    {
+      "path": "lib/modules/uart_FPGA.o",
+      "bytes": 11356,
+      "sha256": "5da0123fd09ee1e29ea5d2b90c6e65f7149474f088776dde7361d13bb872e9b5"
+    },
+    {
+      "path": "lib/modules/uart_FPGA2.o",
+      "bytes": 12335,
+      "sha256": "3b638e342f41072250541fdafa069baac4cab420bcfdc9d42a845356cecabab8"
+    },
+    {
+      "path": "lib/modules/vpdsp_drv.o",
+      "bytes": 141540,
+      "sha256": "8e2d396eed4f0d31bdc38b24a7d849c80f7818d27308f6e3e831b16c04cfc484"
+    },
+    {
+      "path": "sbin/HWINFO",
+      "bytes": 33,
+      "sha256": "ac3d1b63dcfd15cc2a4d396454105f696eb724d42562b709a2437a20eec4f8f1"
+    },
+    {
+      "path": "sbin/KILL",
+      "bytes": 146,
+      "sha256": "315a17dbb381a25797a946a01c2a6ef14d55aecb3b8bf8a1a2f176a5d293c96c"
+    },
+    {
+      "path": "sbin/MUPGRD",
+      "bytes": 2952,
+      "sha256": "193c7f932e9c620e1c2fc13f7f1b186268a56763e948d4c515b6f8fd00228c54"
+    },
+    {
+      "path": "sbin/PING",
+      "bytes": 18,
+      "sha256": "cef4b59683d35f67cda8897165fe198f7333a5e5dfc0c61b8ea36a40c2d8ceca"
+    },
+    {
+      "path": "sbin/PING2",
+      "bytes": 43,
+      "sha256": "916f715c5475bcd6eccc4ce874efcbe90e3830ece517dc39757f3a812cb45ece"
+    },
+    {
+      "path": "sbin/dmesg",
+      "bytes": 24,
+      "sha256": "247b52dbacb3b81a6676e9956ef6e111e5600bf060a67ea0f8d289d2dcc31e2b"
+    },
+    {
+      "path": "sbin/dnscli",
+      "bytes": 60680,
+      "sha256": "487d376b985df8d3577fae639794c97146a3f11c345c5c74aac2fbe25b22b409"
+    },
+    {
+      "path": "sbin/ep",
+      "bytes": 30,
+      "sha256": "ce4d3005268d4d5dd81a9bc8e3d20c124b6d68ddd9992e8e01759ddc600fc979"
+    },
+    {
+      "path": "sbin/gethostbyname",
+      "bytes": 1614,
+      "sha256": "fc64a9815e140c19e657742f767fa9cd38db408ade8e19be9ad6e99af16bb3da"
+    },
+    {
+      "path": "sbin/gpio",
+      "bytes": 4866,
+      "sha256": "80e9e9dc8a9d744a3facfd587a627d24a0406582efcbc87de0007e6e8fad250b"
+    },
+    {
+      "path": "sbin/gsmdb",
+      "bytes": 69,
+      "sha256": "ecd1f9a96123aa70a020b8d548e6993d87a58a46e7e8540ff19657207c5ed0ed"
+    },
+    {
+      "path": "sbin/httpd",
+      "bytes": 117046,
+      "sha256": "7db94e66f5ec8c1b09e05112b650dc74ff9622e2fce4431cb582daeb12bb2f25"
+    },
+    {
+      "path": "sbin/ifconfig",
+      "bytes": 36,
+      "sha256": "868d99f969c21a26366f872c75b021edf045ee777aef780cb9a589f90271851b"
+    },
+    {
+      "path": "sbin/infogsm1",
+      "bytes": 93,
+      "sha256": "5f2d836f3d646194058afb337b3219f787c6ab5edf4c90cf1ca4890ba6d3a172"
+    },
+    {
+      "path": "sbin/infogsm2",
+      "bytes": 93,
+      "sha256": "7f9ff41050a8525a9fcd149b8f3e026b48ccd57857a877807b783dfd5bb877c4"
+    },
+    {
+      "path": "sbin/infogsm3",
+      "bytes": 93,
+      "sha256": "e45ac2fe856ca2dbaa22846f4fcd6c050ad7c0f24ea7c27a565d53fd99e9a125"
+    },
+    {
+      "path": "sbin/infogsm4",
+      "bytes": 93,
+      "sha256": "214171a2b1e7bbe658fd8e5bdc73fcb70e19b0a1eb9a05f72487aeffacc19051"
+    },
+    {
+      "path": "sbin/infogsm5",
+      "bytes": 93,
+      "sha256": "b756f519eff3b3007d673b0ce3c0583920f163aa9e7879b9425b37912f1ef409"
+    },
+    {
+      "path": "sbin/infogsm6",
+      "bytes": 93,
+      "sha256": "3d25fd2a7b8d2c188fcce1a8181b4797dbbe2ca916c0b6c0143c86cff559089b"
+    },
+    {
+      "path": "sbin/infogsm7",
+      "bytes": 93,
+      "sha256": "ca075bb88d435c1a5fd404392fa5acabbc37a5ee8c212c1fb9a344039e606eb7"
+    },
+    {
+      "path": "sbin/infogsm8",
+      "bytes": 93,
+      "sha256": "79bc1f51834fc38073c1aa05762e7de59dc2b887cbe4d401d752804f2da43be1"
+    },
+    {
+      "path": "sbin/infogsmall",
+      "bytes": 93,
+      "sha256": "44595adca4d91013f0a7629206850200f92d8ba7d8305661e794a827c1e7e6dc"
+    },
+    {
+      "path": "sbin/infogsmclose",
+      "bytes": 85,
+      "sha256": "882f43062f730c173d85d9c292caeeb0d50fe48e4073c5bc3d4e8903660de5cf"
+    },
+    {
+      "path": "sbin/infogsmsip",
+      "bytes": 93,
+      "sha256": "f170108f10d75e6905cdec031ef30b14751c8194a3defef5977fbea6b76951aa"
+    },
+    {
+      "path": "sbin/infosip",
+      "bytes": 93,
+      "sha256": "d6e3e84b42b2539b439e9183e32bddb828a9ea5095d8ca8d5233f053a77d6de6"
+    },
+    {
+      "path": "sbin/licdns",
+      "bytes": 2643,
+      "sha256": "9159e2bf7db29b80dffb099272cf052bc77a6225b6d88763e6c25fc8a54a9340"
+    },
+    {
+      "path": "sbin/meminfo",
+      "bytes": 41,
+      "sha256": "fdc123dcf256a64796ff4b65690c1ceb94707d9061c2da1f0d5a5957385c0000"
+    },
+    {
+      "path": "sbin/mlimit_load",
+      "bytes": 31,
+      "sha256": "1477ac9901606fbf87e14778a074e281ec34e99db32f962614f8625a9c000116"
+    },
+    {
+      "path": "sbin/mlimit_reset",
+      "bytes": 229,
+      "sha256": "b890798fa600ce4cff16c47ef0064042244eba80ad6a204926e85e6315400c93"
+    },
+    {
+      "path": "sbin/mlimit_save",
+      "bytes": 152,
+      "sha256": "a9d4542fd9233b9d7ed84b5ffc634fef3d55122b716fd78a2267155beb7b8f43"
+    },
+    {
+      "path": "sbin/mon_waddr",
+      "bytes": 4760,
+      "sha256": "656e2aea51c14ed94e5ae906918d0b25a58bb26b0fb78aeff725fadec6982974"
+    },
+    {
+      "path": "sbin/ping",
+      "bytes": 29,
+      "sha256": "31d56895ec7ef32e602ca5fd388441d1ed211b4393e59bf332338b444734dbc3"
+    },
+    {
+      "path": "sbin/ping2",
+      "bytes": 9964,
+      "sha256": "88f4cca7d6b0b41b09a768c23be0e55ab5ba9120439b4295caed99d4fd36ba0e"
+    },
+    {
+      "path": "sbin/rbm",
+      "bytes": 35,
+      "sha256": "163cc0d396ef14ff0031a8e344c93553c31d2fd2752b89c270c68da749634f8b"
+    },
+    {
+      "path": "sbin/reboot",
+      "bytes": 23,
+      "sha256": "5f1e2916df69e441120108d7e5741635ded0fbb496d82add222f6aca6b6e936b"
+    },
+    {
+      "path": "sbin/reset_monitor",
+      "bytes": 280,
+      "sha256": "e9c02ffa3bb99811baaad4d36c93ef493bee1911adc3b4342c23c02b03c7e29d"
+    },
+    {
+      "path": "sbin/route",
+      "bytes": 32,
+      "sha256": "901053cb1d00568f749787fef52b92acba25965c6a1eedae8579094d7694cf5c"
+    },
+    {
+      "path": "sbin/rstdt",
+      "bytes": 3974,
+      "sha256": "8146597ebd3d4e8c41b2417441c6c29b047f81396ea264fe32031639ee280dd0"
+    },
+    {
+      "path": "sbin/set_venid",
+      "bytes": 109,
+      "sha256": "59479aa4c222b4d1939d2580eb42cc7ae96c8662d43a201010e962df7e407eba"
+    },
+    {
+      "path": "sbin/sipdb",
+      "bytes": 40,
+      "sha256": "fe7831230de210a9333e7cab667fb805fac6cf7c47220fb6cf144f209d3f30eb"
+    },
+    {
+      "path": "sbin/smail",
+      "bytes": 11208,
+      "sha256": "f422bb17b64c6112420cd87f521bf8849b2dbb482bc4602316247eecef6b13f0"
+    },
+    {
+      "path": "sbin/sysinfo",
+      "bytes": 26,
+      "sha256": "0c6c189ee39618de7cd6d7ef0d8e6b7fae4e75b45716fd00edc2e15fc652c330"
+    },
+    {
+      "path": "sbin/telnetd",
+      "bytes": 9348,
+      "sha256": "bcbe30ba19e7e1597dfa7bf54b1b34fae0b73fd87c5226bcf36993e80d27fdd6"
+    },
+    {
+      "path": "sbin/top",
+      "bytes": 21,
+      "sha256": "1172cbb9e488c4b683fbfca812095544bfd5af88c1ca599868ee9ffc494fd916"
+    },
+    {
+      "path": "sbin/vpdsptool",
+      "bytes": 45897,
+      "sha256": "00ebd43111e5a29bd798035dd1952cde964b3a4dc73900d0c56291909f59bd3b"
+    },
+    {
+      "path": "share/httpd/default/en_US/api.xml",
+      "bytes": 2545,
+      "sha256": "581644c850dd192d02e9c7712a7aa382d60b3749bbeb45a3e1b778460d0a3cbd"
+    },
+    {
+      "path": "share/httpd/default/en_US/change_password.csp",
+      "bytes": 1277,
+      "sha256": "4a66c39b206ee9cb30f2572ab16020f4849896c0eeb5c73a85eca96a512fb40f"
+    },
+    {
+      "path": "share/httpd/default/en_US/config.dat",
+      "bytes": 289,
+      "sha256": "878e49b91bc7a701601029d0270ca7338254e79ca4ede6d4475394988797f804"
+    },
+    {
+      "path": "share/httpd/default/en_US/config.html",
+      "bytes": 284,
+      "sha256": "19ff4f0a18ed39a62267603ed483b27fdc15b0c1fe6473cd4308e3ff0588adab"
+    },
+    {
+      "path": "share/httpd/default/en_US/dial.xml",
+      "bytes": 1206,
+      "sha256": "bb23b1da72a4364fa942f805937201cc5f2121b717a7fbab78832bfb4e7b93f4"
+    },
+    {
+      "path": "share/httpd/default/en_US/frame.GAF.html",
+      "bytes": 2559,
+      "sha256": "1714904fabdfceed395178fa94df70362fc7ce7c029c32caff59952eb046c1de"
+    },
+    {
+      "path": "share/httpd/default/en_US/frame.GoipTrading.html",
+      "bytes": 1870,
+      "sha256": "c55f18d4ede59856a19f038a755b4a7437fffea68393141cd48089d1111ddaa6"
+    },
+    {
+      "path": "share/httpd/default/en_US/frame.Hybertone.html",
+      "bytes": 2328,
+      "sha256": "b7f6563fbdadd8e92b8ba959fa09f9bd97f67778a918d09a69a9f1a3eaa0f0fa"
+    },
+    {
+      "path": "share/httpd/default/en_US/frame.TECNOMAFER.html",
+      "bytes": 2152,
+      "sha256": "23a0952bf2c5a6825ed8e0de40983ecf9d6aa52b77bae78e92dd2b3c85ee259b"
+    },
+    {
+      "path": "share/httpd/default/en_US/frame.VOIspeed-GSM.html",
+      "bytes": 1281,
+      "sha256": "fb59fd57a5f5cce28640e12bf9d1248e8240f507fa48015e7a6698504858a4d4"
+    },
+    {
+      "path": "share/httpd/default/en_US/frame.etross.html",
+      "bytes": 2144,
+      "sha256": "6b0d8c8783989a86273b0a45e6cfaf469ec89187cfd4feac1fbd5f3c23772cf9"
+    },
+    {
+      "path": "share/httpd/default/en_US/frame.html",
+      "bytes": 4614,
+      "sha256": "13c8df04d154fd262b12c93b5432378ae6990b86562948ea3caaac784b2c7ecd"
+    },
+    {
+      "path": "share/httpd/default/en_US/frame.nus.html",
+      "bytes": 1250,
+      "sha256": "3dca19ad6bf796a7918ebc531f30f8848712bfafa490dcb5257be282686e3cee"
+    },
+    {
+      "path": "share/httpd/default/en_US/frame.ren.html",
+      "bytes": 1937,
+      "sha256": "b0b0fb60fa97c9b32a49856a4d3c8c733963f4df588557f9de8d975d93f18a4b"
+    },
+    {
+      "path": "share/httpd/default/en_US/frame.saiyang.html",
+      "bytes": 1242,
+      "sha256": "4673291db013c1942d691fb3b17fed4f1701b14792ee885b5bf11ba5e7f88440"
+    },
+    {
+      "path": "share/httpd/default/en_US/frame.sundom.html",
+      "bytes": 1258,
+      "sha256": "9ade9f41cc2a66dc684e40505fd22b4ac6f3df52132d708a5a03ff994cdb8673"
+    },
+    {
+      "path": "share/httpd/default/en_US/gain.html",
+      "bytes": 209,
+      "sha256": "f070f81e4d5cacccc67cf653a4d96cfd9af1c2935c464662418c505fd84db1b5"
+    },
+    {
+      "path": "share/httpd/default/en_US/gsm_status.xml",
+      "bytes": 612,
+      "sha256": "bb51689d8cbb80b61adb8234bf7397975e3a519ad2330572f68e374c94333aed"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/advance_calling.html",
+      "bytes": 31773,
+      "sha256": "a57dad0b0093edcace42753b1f2d9b24dbaacbbf869b672fd93d9c9d80c8ec3d"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/ata_in_setting.html",
+      "bytes": 60343,
+      "sha256": "e67fdefedeb9fe59921e80c03909f123b27024dce48d47983221116b6655e65b"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/ata_remote_setting.html",
+      "bytes": 2733,
+      "sha256": "de49978b3d087f9d4aa43f86da3998ec045cceef50d6e66c1475ec1b5670844f"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/ata_setting.html",
+      "bytes": 32227,
+      "sha256": "b77279fe97486bb6eabe7de51fe71d486fcde88ac8f27f690a8760766af182ab"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/auth.csp",
+      "bytes": 1430,
+      "sha256": "6ff96a5d31cf1ac74588c3683f700f34514cad468744147aced3aee834c95d97"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/authsms.csp",
+      "bytes": 811,
+      "sha256": "7c8785bb81a68c893582a42f8ff97c09b75a47332b1223d81535fbc110b1eab4"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/backup_restore_config.html",
+      "bytes": 1376,
+      "sha256": "df888eeb08403c19a408a8d48a91338ad714e4a7d49f99e2777fc7e0c4d94040"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/call_in_auth.html",
+      "bytes": 31971,
+      "sha256": "5f4ab2a57057201d1166bdb37b1467b401c987b617f419bdb7401975ae49bbbf"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/call_out_auth.html",
+      "bytes": 42335,
+      "sha256": "0166433dbe48df02e110f90cd1f20e55c317fcd6bf9affdcd495da564225e348"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/callback.html",
+      "bytes": 6380,
+      "sha256": "103877a4d9f303437897b7323b8a394527f55f58fa02e8caf23b453796793960"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/calling.html",
+      "bytes": 128734,
+      "sha256": "caec487350f3148696c9cd7fbd1726b9dd481fba3f3b74394f27338c0ce8ab44"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/change_password.html",
+      "bytes": 5697,
+      "sha256": "2c778ad6be5f43208b8bfcc1ad91dac5fd0b11382d14dd9f85e607e5ae1ed89b"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/codec_preference.html",
+      "bytes": 5481,
+      "sha256": "3815fa1db4b706282189f255b30f061ab6caf5e1536c62e7d3b929119c50a123"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/config_content.html",
+      "bytes": 3004,
+      "sha256": "aaad81d295e1e556ff1246450a408b7c121ed77d6287b0138f0ccadc0e14b761"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/config_sidebar.html",
+      "bytes": 5346,
+      "sha256": "61371641e612e07f072eb097468caef4f09eb7755c21cb0ef7e4e34704779798"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/custom_remote_setting.html",
+      "bytes": 2905,
+      "sha256": "b336c237f819ba35400db4e1ed9afc867ceba168c29cc2d11264aa0d230fb091"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/dial.html",
+      "bytes": 13851,
+      "sha256": "d9c28e688d689764ed8e4568a4c31b1051b43e86fb51321d4dcd3bfa9dc89c13"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/gain.html",
+      "bytes": 27643,
+      "sha256": "39b77a0b0a4757d838108c788c54b13c8de1d1d4c6b901165c8eee4ebf7c7bef"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/gain_content.html",
+      "bytes": 230,
+      "sha256": "445476f72c1073b51ee09001cb1111186f3da071bc8e49e2297a210aac7b32c5"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/gsm_sip_code_map.html",
+      "bytes": 10663,
+      "sha256": "a35e4fc14a5dec16b8d6bdd3ea01ff355ccf94bb778475c352cca38f6ed226e9"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/gsmx-basest-setting.html",
+      "bytes": 55585,
+      "sha256": "590d545cb464292b353b24e88c15d297adfee1a6a5cbafde34f8adc773a001b5"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/gsmx_oper_setting.html",
+      "bytes": 37427,
+      "sha256": "03ee983ec78b565fa971421536d90b844ecc0b0db6bd4b1b27b870240a5c1188"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/imei.html",
+      "bytes": 5522,
+      "sha256": "a837d767109a3020ce2ff8b4a8adfef2746f3791aa1a9cf70f8f677012553544"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/lan_port.html",
+      "bytes": 1112,
+      "sha256": "92e23fe2bf38ce71120722c935eddc9594215998ac8e25c3e6dd7f7b6a04a01a"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line1_gsm_cf_list.html",
+      "bytes": 7951,
+      "sha256": "e565384a54875554abd96a396a7c2ddd3f29c7edf310a05002f31d2e84ee0460"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line1_pstn_trust_list.html",
+      "bytes": 5858,
+      "sha256": "0e727c248c453f90555e33106fe0eda65433f9fa59f857706e31fea21175b277"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line1_sim_settings.html",
+      "bytes": 7330,
+      "sha256": "9a8e9a70e2161a3393edc52bc08c942f7b1db4c2da87174a358aac599bcc6a9a"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line1_sms_settings.html",
+      "bytes": 9063,
+      "sha256": "66b2a186642ee452c784b54f08d0a1937c916fb80f9e9f60c5c274829107f540"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line1_voip_trust_list.html",
+      "bytes": 5855,
+      "sha256": "0ce488965c3f6a4d4bde53d8cc3c98327fb0f7103ce50a557c6f2898383aeff3"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line2_gsm_cf_list.html",
+      "bytes": 7951,
+      "sha256": "d45a9d54112443cebbbbc3358e79bab345b3283034225fdc91adde11611ec5c5"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line2_pstn_trust_list.html",
+      "bytes": 5858,
+      "sha256": "216c62fe217f7b10f622e3f5d686f180bf8d348e838a21f541c3a330bfb35d9b"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line2_sim_settings.html",
+      "bytes": 7330,
+      "sha256": "12c323c4987316fa79301b7ca555edcdb9c34af1292d773e588b203b29dd0016"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line2_sms_settings.html",
+      "bytes": 9013,
+      "sha256": "100c955233d62e7b242aabbf90e4bd04ad271762f8f2cb514adbb9ffa2a8f7f1"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line2_voip_trust_list.html",
+      "bytes": 5856,
+      "sha256": "9d176361eb22855f0262f54880aab751987f43eeaefa2204e029a740d744d3b1"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line3_gsm_cf_list.html",
+      "bytes": 7951,
+      "sha256": "13a0d4d299189cbede29edbce3d79eafd457333c2ce483bfaa11604e8bba39cc"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line3_pstn_trust_list.html",
+      "bytes": 5857,
+      "sha256": "d8a1accadee30d5ffdc31d3b506161de005a60dadf572d8acab34c9bc65a69ae"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line3_sim_settings.html",
+      "bytes": 7330,
+      "sha256": "c05fbdf0ea6522c47ae068f81eae6ca4f4422f7906b76cc077a2c7a8947559e3"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line3_sms_settings.html",
+      "bytes": 9013,
+      "sha256": "3c8ff5e47efaa3ab0251b75c35a3d81994f5406bbb6bdc4a5250adafb57d43dc"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line3_voip_trust_list.html",
+      "bytes": 5856,
+      "sha256": "6d3af6f2d9ff841c982d27095063311fa716b0b228d7a4a2ec2365f3be21ab2b"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line4_gsm_cf_list.html",
+      "bytes": 7951,
+      "sha256": "195e76f70f69560d36dcb6222fd16b38556629c8f2015d546147ebfcaf85b109"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line4_pstn_trust_list.html",
+      "bytes": 5857,
+      "sha256": "fee7f587c4e8083f1bc6ec4c5300545b948b5d51da3a57c04d1259faf73c3f19"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line4_sim_settings.html",
+      "bytes": 7330,
+      "sha256": "19f6bbf9c1df26f02fef17e3faaf0cc330f384739097e7eb2e7e9529775d68e9"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line4_sms_settings.html",
+      "bytes": 9013,
+      "sha256": "2548eeba0357428f660f6d0cbcc69312025282de03200cac23bdc987cefdbaf9"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line4_voip_trust_list.html",
+      "bytes": 5856,
+      "sha256": "5499619f8329fc8643d11aa80eeee67379fa3bc37f63798ca89186ce3de0f71e"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line5_gsm_cf_list.html",
+      "bytes": 7951,
+      "sha256": "8935c8f358146e6673a781a286bc688a5b1a9eee0f3821984875662bf7a5c0c9"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line5_pstn_trust_list.html",
+      "bytes": 5856,
+      "sha256": "6f2819a1af41161a1a9f896e590954ef1f34bc0f70c5f945d0893ff52daa3be7"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line5_sim_settings.html",
+      "bytes": 7330,
+      "sha256": "9ea266e82311af65178a3e2627deaa9852df2cca6e42204b85c9d6798b4f10d9"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line5_sms_settings.html",
+      "bytes": 9013,
+      "sha256": "2b4abfdc949d57540796357e62ef3c6e782601ec7ffb90ff2d55eb360623a510"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line5_voip_trust_list.html",
+      "bytes": 5856,
+      "sha256": "c38c75b37a6e69124d05f785b6ed09907a52ed7d026b19ded526f0889b83f34f"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line6_gsm_cf_list.html",
+      "bytes": 7951,
+      "sha256": "fb7ece94e97a63a37b4226088d3fdb8914c7503f62fa59fe13bc2f0662e46f14"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line6_pstn_trust_list.html",
+      "bytes": 5856,
+      "sha256": "60ed18b3edb8161aee0a5835d57e0523c325988cea84eb08cabd80926ab0eb70"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line6_sim_settings.html",
+      "bytes": 7330,
+      "sha256": "1a997c9833f7b00aceb84be7453860c3c10c991cdba902346371b136170d33a5"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line6_sms_settings.html",
+      "bytes": 9013,
+      "sha256": "881c644c3ba95fcc8fd4038bc74a623c3351a47f752cc76fe1666d6ccbab5bb6"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line6_voip_trust_list.html",
+      "bytes": 5855,
+      "sha256": "52bfca5b0b7eb7c72a2822b663ae3c6ee070caca4ce1c543faa2583f699ce6dd"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line7_gsm_cf_list.html",
+      "bytes": 7951,
+      "sha256": "2aa973a254080d0ec4926af4d3c26bb1cd8c5c828cabedc0a05318f91190e770"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line7_pstn_trust_list.html",
+      "bytes": 5858,
+      "sha256": "169c669609248a581bcaa64db4b856a21972e674c649bd6ed8f9cea8c8ae8e0d"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line7_sim_settings.html",
+      "bytes": 7330,
+      "sha256": "8238e51524e5ca7e6ade87fb55ede55c2dfa706fa5c61489a0f5bf8709387089"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line7_sms_settings.html",
+      "bytes": 9013,
+      "sha256": "83dc5fd1a2d330bab2dd39bcd718936d50f31f497e99664ca847faec976e7997"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line7_voip_trust_list.html",
+      "bytes": 5856,
+      "sha256": "98f4d0da5f6df76736c8d6a6006b8563fef2ad9f8da7ca5fed9fe6cf284a9fee"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line8_gsm_cf_list.html",
+      "bytes": 7951,
+      "sha256": "a2798823ac2205f27d3e683b3ab91893fec7bc295e198aaf14a99f0e5a6d77cb"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line8_pstn_trust_list.html",
+      "bytes": 5858,
+      "sha256": "03ce79a26550009165a81615306059ec16a9bee31e22c8cd4f77692e66bdbe09"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line8_sim_settings.html",
+      "bytes": 7330,
+      "sha256": "6502a3e5fc8ff588bd8baf5aa1ad528d439b455aa19f78363c0d7d02b2ec53ff"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line8_sms_settings.html",
+      "bytes": 9013,
+      "sha256": "f30698461ede6a44d4f528ec21422c42be4f75b4e35bf4f0bebf342b73b24f25"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line8_voip_trust_list.html",
+      "bytes": 5855,
+      "sha256": "13abce462b0809dd9e87029941a3ddf7e16da2dfcaf03bbb9d6843a0afb243fe"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line_grouping.html",
+      "bytes": 12089,
+      "sha256": "aa604f04195c7a60881fe42294d1532e1cbf5b88b0f35830b5d97c03c36e1273"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line_prefix.html",
+      "bytes": 8883,
+      "sha256": "837acdfe5a2418c4df6b4c5d4013cd79d8f5f3ae91dbfb937a2c2e84bb4d070b"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/line_prefix_h323.html",
+      "bytes": 9729,
+      "sha256": "56f7957d22269c9c420ba8625ee53f689476aee5aaef1f633c41c2108ccc73c8"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/media.html",
+      "bytes": 25634,
+      "sha256": "c77e8afd07fe7c778c09297ac2fdab290da3c7fc4e194fb4691823b28b3b726d"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/module_ctl.html",
+      "bytes": 4308,
+      "sha256": "92948b345de55b5663215186704b861293610c6831c6cb90a1757d94c45baa1d"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/network.html",
+      "bytes": 18291,
+      "sha256": "ebe6390fb6e505710f3ee89af069503372998132d2ae6a425effc1966c7ec8cf"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/num.html",
+      "bytes": 31476,
+      "sha256": "9843773f3815896a5a845c0a3ec83e4493e5d281e00bbed73d267f5abc5ddad7"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/other_setting.html",
+      "bytes": 591,
+      "sha256": "7bbdbc92bb47243aa3caa08ee2ae6310510c77d0c778629641273e773a08800c"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/pc_port.html",
+      "bytes": 1111,
+      "sha256": "61ed104081159045ede5ca7067b1d568dec456564d7b24619d1155004eb74f97"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/ping.html",
+      "bytes": 2126,
+      "sha256": "954d67701ee2f10100c3c84f3e9dc2f118399fe86a7cc64c6fc8b895d21d3f69"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/preference.html",
+      "bytes": 21834,
+      "sha256": "903a0faa4464cced66c8dac87a24f6991b7273a182e2dbc3287f5b11c379f742"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/reboot_content.html",
+      "bytes": 2069,
+      "sha256": "1f018f3266df4390b15d1dc487be8692fa43f2a7cff3a07732845c3949257739"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/reset_content.html",
+      "bytes": 2149,
+      "sha256": "8928fbfad57be3a3dc2e3fb001d2ca8c51e5186cdd3a7defae70548d86841104"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/running_rule.html",
+      "bytes": 5619,
+      "sha256": "ac13715449e1c9d5d5fbfd63a053a06bf308a0f1af3eaf49218ff50d563fb623"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sidebar.html",
+      "bytes": 526,
+      "sha256": "b217cb6538c2a4b71366fd6b0989cb5579c76e5cdc9253d9419b92639104a324"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sim_forward.html",
+      "bytes": 5281,
+      "sha256": "f16ae7e93be2baaf324cb5256ffa431b6fec86681b5662f97adfc481b185cd9c"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sim_setting.html",
+      "bytes": 11125,
+      "sha256": "1d5bfeadd319ad142f589eb2726c9c3486b3834cf2358d78cf5bae34a5599e37"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sip_timer.html",
+      "bytes": 2780,
+      "sha256": "9d7448fb6ab079968ef217bb86f897412fb22864b2f8f5d76574d4c2dbc1ed8b"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sms.csp",
+      "bytes": 3914,
+      "sha256": "a99b01c1a10cc8930acb514e87258a1d617dc1909644d0a332564b6892468b76"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sms.html",
+      "bytes": 9293,
+      "sha256": "cffb9a85071d33b12f74e4c25a9f153d5412152d2c9130f65ccc78b10c0b6533"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sms_content.html",
+      "bytes": 492,
+      "sha256": "6247e95107dd2ed740dbd44d71e6b55b35aefdab220423ffa6840ce1b152fcbf"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sms_info_content.html",
+      "bytes": 4580,
+      "sha256": "ed1de67c4f4da57bf2e8ccbc6f3619c0a61d58ebaa39abab4aa396d964287724"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sms_outbox.html",
+      "bytes": 24802,
+      "sha256": "ebf242e278edf0d83a900805dc968d4fee185c183e556eef82da76c224a1a7d2"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sms_setting.html",
+      "bytes": 13472,
+      "sha256": "65dc08e7f31d10687887983e1d99ba0a14ef6aa5e2958ff6e667bf129de38dc0"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sms_sidebar.html",
+      "bytes": 1199,
+      "sha256": "ceea58d2e4c591f93ffacd372148718d5b2cff98a45085439993806b411a39da"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/sms_store.html",
+      "bytes": 24559,
+      "sha256": "c81fdbcf7019079c0e849a15f183339a620b302bcb2d202e58cdedcdf0068797"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/status.html",
+      "bytes": 45438,
+      "sha256": "d1bc0d0e48ed37e81857764164e0756051752f73a3257d3d0cf83a5a1cd4c368"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/status_callforward.html",
+      "bytes": 8031,
+      "sha256": "a451fcf81540a4f5c05ec5d843867ecbad5034d099ed06bea4c2f793bb8397be"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/status_content.html",
+      "bytes": 2637,
+      "sha256": "92b40524d4490babfcc6d7b1bf5c1f738b22f49d823beec5d9ca92f5473fd9ed"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/status_gsm.html",
+      "bytes": 26808,
+      "sha256": "aa7bb4eaaf70d65186612cf01f7fc9c4967c65785deadc34562b6f1b3b502817"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/status_list.html",
+      "bytes": 48954,
+      "sha256": "1aae95337cedd6af41bbead4e416dadc04a102891961157a042ecfd16356c96e"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/status_sidebar.html",
+      "bytes": 1826,
+      "sha256": "6551acb22d8c555710bb3c5736b797661fa855ce88fa0da45e48dbec436c97ec"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/tools_content.html",
+      "bytes": 1660,
+      "sha256": "90df9ecc17420bdca03dd309f26259e24742e050a2c1d3ddd88c862b7a6f6741"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/tools_sidebar.html",
+      "bytes": 3514,
+      "sha256": "8dd9ff358121622a797498da8c6148844f64a654ab96d63fed410d13fa4a77d2"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/upgrade.csp",
+      "bytes": 951,
+      "sha256": "b3e6b35658d6045d98a3c25e73d83b25bbc21b294ff7c76b2928ef0f67f7341a"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/upgrade.html",
+      "bytes": 1020,
+      "sha256": "e13c4daa4fbc1f258e4db53926ae0035cfe430ddcd958550b3af947dec275eeb"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/upgrd_info_content.html",
+      "bytes": 6048,
+      "sha256": "c109f5e7322c3b73e13b6f9df804a174bded45d84e9ef86746c51c02da355cca"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/ussd.html",
+      "bytes": 6801,
+      "sha256": "1db1eec55ab4571574cc8a0e5a948d36ad1ebe5d76798f5bab2d3433286a9d35"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/ussd_info_content.html",
+      "bytes": 13411,
+      "sha256": "7836d1603dfb517dec64e97ff6df1eb5b3831ee44fc660c202ffd697c8f4b6ef"
+    },
+    {
+      "path": "share/httpd/default/en_US/include/web_security_setting.html",
+      "bytes": 2246,
+      "sha256": "a5381ae4eb51cd5be1df541debbcad07c70f9d8d8bca4d9bf6efad0f1a1d6e14"
+    },
+    {
+      "path": "share/httpd/default/en_US/logout.html",
+      "bytes": 242,
+      "sha256": "45fd38fcb99abfd7774fa85dfe9c45c34c2f70e3f4d5081c78c836c7af477063"
+    },
+    {
+      "path": "share/httpd/default/en_US/module_ctl_info.html",
+      "bytes": 273,
+      "sha256": "781ea6b4b2667bc053a7f67d5907103fd2ed07f3ad99fae4534b6970857026d1"
+    },
+    {
+      "path": "share/httpd/default/en_US/reboot.html",
+      "bytes": 467,
+      "sha256": "d11bc7b18b6fd2403ffe0671b946047057307a40a04edbb894622290ff1efaad"
+    },
+    {
+      "path": "share/httpd/default/en_US/reboot_status.xml",
+      "bytes": 169,
+      "sha256": "60e72b87937a7fa182ced4aefdf9ef210e5864f3debd3881a0022595238e674d"
+    },
+    {
+      "path": "share/httpd/default/en_US/reset.csp",
+      "bytes": 264,
+      "sha256": "4070f776c95824ad33939cdc747afa36856af517cd02cdc62a4e6d5bf113196f"
+    },
+    {
+      "path": "share/httpd/default/en_US/reset_config.html",
+      "bytes": 236,
+      "sha256": "5c5117fae128457575fb9e3086861335c0f0f999e6748411c50dd7756cb4b7f8"
+    },
+    {
+      "path": "share/httpd/default/en_US/restore_config.html",
+      "bytes": 649,
+      "sha256": "1924084c1de2ce3b9592bded8b450df01550652ae22ef303f29ff5c9a4bb6ac1"
+    },
+    {
+      "path": "share/httpd/default/en_US/send.html",
+      "bytes": 4807,
+      "sha256": "dfd9e6e2c51fb2c54e86e7b9ecf09fae485059440e9f429c8339a3d3a6e5c560"
+    },
+    {
+      "path": "share/httpd/default/en_US/send_sms_status.xml",
+      "bytes": 1183,
+      "sha256": "93d509e38d06c3aee872bea8686974dac90ad87f1e314ac3502faeb328bb4378"
+    },
+    {
+      "path": "share/httpd/default/en_US/send_status.xml",
+      "bytes": 1169,
+      "sha256": "a1f6b74c9c32628e136d4bd5575d7102c61e15c9888650397cf7eff60f75e191"
+    },
+    {
+      "path": "share/httpd/default/en_US/sms.html",
+      "bytes": 281,
+      "sha256": "7da7b37f485be1debc5633dd91ae3df049db2dfc71c602c1d6048d26f2dee002"
+    },
+    {
+      "path": "share/httpd/default/en_US/sms_info.html",
+      "bytes": 340,
+      "sha256": "9317ea3e7fe0169d1020da9fe91a4d03e39c19c2b471713969b051bc19bd369a"
+    },
+    {
+      "path": "share/httpd/default/en_US/status.html",
+      "bytes": 284,
+      "sha256": "19c103d2ac674960001c76f18ab1723acc4fb4442c0084fe439f97ba0d57baa1"
+    },
+    {
+      "path": "share/httpd/default/en_US/status.xml",
+      "bytes": 76497,
+      "sha256": "6b6df373fbb7530ff09593ae2bbef1c426f2dfa02445cc2854c1def2ab3b0b73"
+    },
+    {
+      "path": "share/httpd/default/en_US/tools.html",
+      "bytes": 282,
+      "sha256": "6fa57f6e6a3f1c4941c4bce6e346aacb63053b3a36c7a4621c2174f088c912e4"
+    },
+    {
+      "path": "share/httpd/default/en_US/updata.pcap",
+      "bytes": 190,
+      "sha256": "8e6a94f47d6d45ff2e6cb380522f296d36498e12930b9e6bff1b57f6a167c19e"
+    },
+    {
+      "path": "share/httpd/default/en_US/upgrade_status.xml",
+      "bytes": 354,
+      "sha256": "34326fbd5809f21092d47eededa80547fedbdccb7bff00c6b1a5b74fe21ac1e0"
+    },
+    {
+      "path": "share/httpd/default/en_US/upgrd_info.html",
+      "bytes": 205,
+      "sha256": "f1633658d9080f33c32a64c42f509ced5727998c7252c42b8830135208993431"
+    },
+    {
+      "path": "share/httpd/default/en_US/ussd_info.html",
+      "bytes": 246,
+      "sha256": "a754cf86969b210a1c8900c112930ac4efc79f17fac806702139ac9c20c9e1d2"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/BWF.csp",
+      "bytes": 94,
+      "sha256": "c5d98fbd56db109d3efa81d7abbd7bf73630db65f5304f4ac9c81a0b1ec1a121"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/Bernie.csp",
+      "bytes": 96,
+      "sha256": "8c4d62b898757655d8ce4dc333e358a1fe7f905b18ce053d6f0bd9f1d8fc644a"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/CB.csp",
+      "bytes": 35,
+      "sha256": "251a24d354b2315239ce7ea6c3375f6dc8d2e0f7774f7567b4cd5080b20e2d92"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/CS.csp",
+      "bytes": 64,
+      "sha256": "bcab1fd3c49f4d7fa4ba8b7e5818bb1bf2d958ddf02b575cad512c9e61871b6a"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/R2G.csp",
+      "bytes": 36,
+      "sha256": "7bc6fc20a2fc83305062713a8d78dc101416749c0ec43adad1dc4fcd1586b6fc"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/VID.csp",
+      "bytes": 36,
+      "sha256": "3421fbf273b41b273edbd197f9f1f332d9b56979c2a573d9c311d216653195dc"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/botian.csp",
+      "bytes": 39,
+      "sha256": "8029968b4b3daffc56bdf4a875045d1ed7e7ec0298e42271e9a23f89602f7c1b"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/gsm2biz.csp",
+      "bytes": 40,
+      "sha256": "4121c494b811f6a497e6437f0ad2841ec1e3be02eaed6aa847f4c129561a52da"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/hicall.csp",
+      "bytes": 39,
+      "sha256": "b9d2172584edd0ec52c068296115ba40a9ea319a316647c9d4108133c2a281cb"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/nus.csp",
+      "bytes": 36,
+      "sha256": "93891d3f84591378bc1e12343cf93b4b0f89bb07fea18cafc5683a20f9480e2a"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/okworld.csp",
+      "bytes": 40,
+      "sha256": "03abae3bcc1dd37d0f29cea7ef8d0501ebd5f43a547254aa7d1f35271b976a2f"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/oxmundi.csp",
+      "bytes": 40,
+      "sha256": "71305613989cf5a404a890aa83de100ce110715bf8b53fa9f78e1dcc7ec24c97"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/perse.csp",
+      "bytes": 38,
+      "sha256": "03cf71aeae9ca618eb57a9b61d31ac896b58c24fcc7c8fac21be8f267d317e79"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/qcli.csp",
+      "bytes": 37,
+      "sha256": "809cf08949623f004a285505257b2a447169fafec159f85da94852d4e5de5f87"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/ren.csp",
+      "bytes": 36,
+      "sha256": "a4f3e20cebb3b2ec3516420216b682b38858e2d68220a61e0bc9690500c5de6b"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/smsgrp.csp",
+      "bytes": 68,
+      "sha256": "1d86cfd5375f208c28ff9c93d84c6cb6bbcf2626517c5bde5f55084e359023e1"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/sundom.csp",
+      "bytes": 39,
+      "sha256": "4e24ae769d533cd0b62831bef062d5000f540bc83c130770d933e28d04b95837"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/sunline.csp",
+      "bytes": 40,
+      "sha256": "2eb3ca16cc1a15a36d2049b6905e64bc3bf577b145bbf7e3de9dd5bd767c483b"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/tc.csp",
+      "bytes": 39,
+      "sha256": "b9d2172584edd0ec52c068296115ba40a9ea319a316647c9d4108133c2a281cb"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/telcent.csp",
+      "bytes": 40,
+      "sha256": "d6d7be93231cf87fc5ed717bdc74736467f8fc044df775bcba0c65c50775c25b"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/touchtelecom.csp",
+      "bytes": 57,
+      "sha256": "ea20118b909def97235f39ecb811c4951ab622895051f3615c9773db581f0728"
+    },
+    {
+      "path": "share/httpd/default/en_US/vendor/xs4.csp",
+      "bytes": 36,
+      "sha256": "feb5c72e0d20f98d79f027b8b42e525a2aeaae54d8a8dfd8797761774ad2c2ab"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/change_password.csp",
+      "bytes": 1277,
+      "sha256": "4a66c39b206ee9cb30f2572ab16020f4849896c0eeb5c73a85eca96a512fb40f"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/config.dat",
+      "bytes": 289,
+      "sha256": "878e49b91bc7a701601029d0270ca7338254e79ca4ede6d4475394988797f804"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/config.html",
+      "bytes": 284,
+      "sha256": "19ff4f0a18ed39a62267603ed483b27fdc15b0c1fe6473cd4308e3ff0588adab"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/frame.GAF.html",
+      "bytes": 2628,
+      "sha256": "ac66da5643a44a643d6069d7c47b4a2bcf394579f2fd9f583db67c85829f36bc"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/frame.GoipTrading.html",
+      "bytes": 1896,
+      "sha256": "cfc4fecc095fa19801875919ba9ec5e4c5cf5ff9b1ef7e56dad3c70f7c696f1d"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/frame.Hybertone.html",
+      "bytes": 2354,
+      "sha256": "ee9ee0588f51b5cd387c30822fcb07214149842be081049fe12e19cbb78e159d"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/frame.TECNOMAFER.html",
+      "bytes": 2174,
+      "sha256": "cc6379af14ed19e6e738e664363f4e015db5a8e0124b557ba52033a473f95463"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/frame.etross.html",
+      "bytes": 2170,
+      "sha256": "3f2fedfef88a448e85912099ea18218a42cb4f93a44b23a396d2e6890dd1a6ab"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/frame.html",
+      "bytes": 4751,
+      "sha256": "b1db06dfeefd219c228f0fd4b41b75727a44b6513568abb15a8aa4b5068b8785"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/frame.nus.html",
+      "bytes": 1276,
+      "sha256": "4699a7a808e3d9f0ca297e9e0f309f52544bcf89f350fa4bbb6b7031d6bdba6d"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/frame.ren.html",
+      "bytes": 1963,
+      "sha256": "c60e8c973219966b878b633cb1d8f799823b33be0efc2202fb87eb0253e4d926"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/frame.saiyang.html",
+      "bytes": 1270,
+      "sha256": "ac5fe3645c75644fe66d59e9d1ac147e4b5469bbc83e0354ed0ce0976bd2de92"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/frame.sundom.html",
+      "bytes": 1284,
+      "sha256": "58043b5a182829ad0d81763aad27996f44705925373f24954d6810bad5b92163"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/gain.html",
+      "bytes": 209,
+      "sha256": "f070f81e4d5cacccc67cf653a4d96cfd9af1c2935c464662418c505fd84db1b5"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/advance_calling.html",
+      "bytes": 31418,
+      "sha256": "f8fb80f1ff746fe390a104877de52d2f435dcd200d7ada4bdeb2c4192ff3bd82"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/ata_in_setting.html",
+      "bytes": 104239,
+      "sha256": "9c0d1fab1e3c3abfe843fc88a04a4ae3390ba1bfd3ec3b7464b80aed9efdefa4"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/ata_remote_setting.html",
+      "bytes": 2713,
+      "sha256": "3cc47d62c6d90575e3cc2c5eff25c8a0e52420b84660dd21e647bf9ac3f74c89"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/ata_setting.html",
+      "bytes": 39338,
+      "sha256": "35951ae70aff1c0e7f84a3bc17d741f927fd45890ce1b42571386523b98ba25b"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/auth.csp",
+      "bytes": 1433,
+      "sha256": "a654b8ef23b852e69f2daff8f4a3e60f92a9638aca684140b6f8556ff1ab1980"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/authsms.csp",
+      "bytes": 811,
+      "sha256": "7c8785bb81a68c893582a42f8ff97c09b75a47332b1223d81535fbc110b1eab4"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/backup_restore_config.html",
+      "bytes": 1354,
+      "sha256": "ec8f5dd19271d278b5b91f75bc8dcf56e49c0fa01a7f80394e308e1caaf60cd8"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/call_in_auth.html",
+      "bytes": 31353,
+      "sha256": "cdff34f926098eedde436fce03b5b05057cf05b4ae84fa809bf26305235485b6"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/call_out_auth.html",
+      "bytes": 28706,
+      "sha256": "feae62cbe0e1ca41051fe4030a7256300c380a165c29b8d8cf6dbb4f69b4b55d"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/callback.html",
+      "bytes": 6338,
+      "sha256": "7705cd4c231eacddaa3237de3d8631617f4dc3844f09c84d9472eb9ca46634e1"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/calling.html",
+      "bytes": 125356,
+      "sha256": "56caf34efd2fea348fcc8d2c8fd7d938c35fa7f4e75bb46c6849ea9eb7d68def"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/change_password.html",
+      "bytes": 5513,
+      "sha256": "24b67634ce394200dabeb34f3094f79394375bcb8724453573ff50cb45ec647d"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/codec_preference.html",
+      "bytes": 5483,
+      "sha256": "0a36550b515efea958e13fca8ebb166a84c3dc79b53cf8f9a465cb8cc3806f77"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/config_content.html",
+      "bytes": 3678,
+      "sha256": "bc59e4129ccd0c1cbb825bec71323efa47e4f9ef3448d013553214b24189738a"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/config_sidebar.html",
+      "bytes": 6177,
+      "sha256": "d8b6659ab5bcc51f897023bb37e6d28ea2924160a05c5730e3142d28d4bd64f4"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/custom_remote_setting.html",
+      "bytes": 2872,
+      "sha256": "595d33aaaf5480617db5f80b94af60548574478baece7ec1160ee8eacc1d1d6d"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/dial.html",
+      "bytes": 16635,
+      "sha256": "3460b21441cdad5f52c8f9dbb151f68af5c944cbfae7549e338f04e07e41effa"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/gain.html",
+      "bytes": 27645,
+      "sha256": "378779d2107ad327b137accb95e85e59adbb59f099387c4a1e6f14a2283a36b2"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/gain_content.html",
+      "bytes": 230,
+      "sha256": "445476f72c1073b51ee09001cb1111186f3da071bc8e49e2297a210aac7b32c5"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/gsmx-basest-setting.html",
+      "bytes": 55211,
+      "sha256": "d7a026061308e7d8497eaf07dbbf97c7b6f2c5c67a0e03ac3e52cf7726100272"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/gsmx_oper_setting.html",
+      "bytes": 37339,
+      "sha256": "2f7cdba1f22e1f9b2e448b3cd2c9303d831b0b7c1608fc8dc295c4cf7193c88f"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/imei.html",
+      "bytes": 5507,
+      "sha256": "5431b7f2898b4abadec8207f4a4b4ecc0f69c95821cff1ffa2624ccc1b45f624"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/lan_port.html",
+      "bytes": 1096,
+      "sha256": "f61cd06d37af2d964efc8b0da807273392f4f7e470ee56f2d1a26ce21b3e0ef4"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line1_gsm_cf_list.html",
+      "bytes": 7923,
+      "sha256": "7a7579fb3a7b4bcc26c876c7e500022970b22bddacb154480bc290231957dc5a"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line1_pstn_trust_list.html",
+      "bytes": 6533,
+      "sha256": "0aa045efcc7266bf4eb0d57700e449d2c7f616f83447afc521b4a096a1dc4071"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line1_sim_settings.html",
+      "bytes": 6918,
+      "sha256": "8ec84ff830dee2f36a382932884ef70c4c99869616a9c2a5d59e3c2e3a6f4361"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line1_sms_settings.html",
+      "bytes": 8873,
+      "sha256": "31295c1f3722e1af3c8f1f951332dbbba3818f8a7c35adc3ee2d13946f0dcfbf"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line1_voip_trust_list.html",
+      "bytes": 6531,
+      "sha256": "fb15058cb86bd7b4c7c199aab6ab91ef5a1ec84fa3db54af088292ac5e554715"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line2_gsm_cf_list.html",
+      "bytes": 7923,
+      "sha256": "7f05be165cd8093a244ef31f47a8473dbd90724f47f2a529c9ad98d3a6896836"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line2_pstn_trust_list.html",
+      "bytes": 6531,
+      "sha256": "bbecf6b12f035603e6e67c42bc9d1e446721e7c16c61f185617109414ddb55eb"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line2_sim_settings.html",
+      "bytes": 6918,
+      "sha256": "0b0edbfc55aef630b959b2e83b2a5fd62bd95e22c70fe97754f9d765455cefc6"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line2_sms_settings.html",
+      "bytes": 8824,
+      "sha256": "f025bfc19f74ca7841f3dfe14193fbd1b2dfe72de3680358858de3f488eaaec9"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line2_voip_trust_list.html",
+      "bytes": 6531,
+      "sha256": "f1cd6e8f95a448cf43ced65aa82daebde74b813bb30df3a4ae504075db45d432"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line3_gsm_cf_list.html",
+      "bytes": 7923,
+      "sha256": "f969ebba6598241602ff1013542d3dee6737fcbf070338a8e6a5c24c2291a7a3"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line3_pstn_trust_list.html",
+      "bytes": 6532,
+      "sha256": "c1c4295576714b125f51071317402cf8ed2518d11fe6c97a6bcfa0bcfa5c3c59"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line3_sim_settings.html",
+      "bytes": 6918,
+      "sha256": "1a2cd8b49daffd0357f0aa0fe2c84b2e7bc3473b6204a17a6d0c6fbfdbdd4136"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line3_sms_settings.html",
+      "bytes": 8824,
+      "sha256": "e7947d1a87779e6e7c195d729d9a0d3875b94becc9d44f6164597818b495922b"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line3_voip_trust_list.html",
+      "bytes": 6531,
+      "sha256": "2e751ec9eaf79e52bea0dd31b483890b78ac3840905267cc753c866a38d49ac9"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line4_gsm_cf_list.html",
+      "bytes": 7923,
+      "sha256": "bf0c776410a034527a621af5a78ef0be5f44738a3a26b548a7ba9d8b89eae2ed"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line4_pstn_trust_list.html",
+      "bytes": 6532,
+      "sha256": "b74a36a46cdcf2e59c39bfb140104bc158bf60261f997ae8a82442649c956954"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line4_sim_settings.html",
+      "bytes": 6918,
+      "sha256": "02bbd47bb3e0510225da0735adba97b5c6c47a28b79a9775e38420fd96a037aa"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line4_sms_settings.html",
+      "bytes": 8824,
+      "sha256": "7f1b5bdb874ed5166dc6c1c5cef98c7a61f46873248ef1a603a911d9badc34c0"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line4_voip_trust_list.html",
+      "bytes": 6532,
+      "sha256": "9556b44368eb3ecd6ddb6ec3fc8c87023fe3c059584fd1cce8c9202ba8e0a4a5"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line5_gsm_cf_list.html",
+      "bytes": 7923,
+      "sha256": "7afe6a6285a01398dc957312b1e351f7a56ee56e5dbe929ebf8cb0a9f2a2d8fb"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line5_pstn_trust_list.html",
+      "bytes": 6531,
+      "sha256": "a79f9ca00e089c404bb50e52115e2c5f545bcba10f98fb527fd5c4ecc4e47edb"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line5_sim_settings.html",
+      "bytes": 6918,
+      "sha256": "2ab42690214968d54b33be3eca4772ce74dd93852e4a89822d8ecc9c787b170f"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line5_sms_settings.html",
+      "bytes": 8824,
+      "sha256": "54472e15bbf49bebcea6fc6d882beec6ad0159dc8c55efdd58aebfedc521810c"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line5_voip_trust_list.html",
+      "bytes": 6531,
+      "sha256": "fc8527eefcbb8e1da78c8c7b184c47d5af257b7f8bccbbce60bf02b39f7ddefc"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line6_gsm_cf_list.html",
+      "bytes": 7923,
+      "sha256": "813454e90f340d1780c82d2002dbd772ce13083e0107dea976eb2a542b35ee68"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line6_pstn_trust_list.html",
+      "bytes": 6531,
+      "sha256": "d84a95c18e0a11042cf27a40531b92918b958fc2bf6f85a32b31ba1594622978"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line6_sim_settings.html",
+      "bytes": 6918,
+      "sha256": "eb00a4c9e3e1b279f6a955c03ecfd5fdb8dd7b1d872e5570fcbc123de7dec6af"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line6_sms_settings.html",
+      "bytes": 8824,
+      "sha256": "a14b42ad590a7d5690fc6d37fdc290af5592254e43742bf7687bf9bcde65da51"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line6_voip_trust_list.html",
+      "bytes": 6531,
+      "sha256": "f12b0fd7d40ea63fdb7f65440b9f79c1d1cb9cd361ad19fa52b965fc9e96b64b"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line7_gsm_cf_list.html",
+      "bytes": 7923,
+      "sha256": "1d6584e8163dcbb0699dfca09ff2cec2a71371665e61f73e0008154c699c95a4"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line7_pstn_trust_list.html",
+      "bytes": 6531,
+      "sha256": "2e7566b4c8243f9674699c9dc51ce101d52e70ba0f7d0f0c9f6ab602b9acbe22"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line7_sim_settings.html",
+      "bytes": 6918,
+      "sha256": "f772f3f99ed1aa02239f45ec0df456e8fc5a320d958e2f1769135441366dd026"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line7_sms_settings.html",
+      "bytes": 8824,
+      "sha256": "8af7c8d87b0818d09ce12c60cd8aae349cb6826359caed75a8103701528f0b00"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line7_voip_trust_list.html",
+      "bytes": 6531,
+      "sha256": "88ed538fbb422b1ff80db79e9cbe707fdc641e5ba296e1b534df559f2a4be12b"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line8_gsm_cf_list.html",
+      "bytes": 7923,
+      "sha256": "9153328c2f337ec09e421da280f952c4185a2a27e9eb162a8ac9b20922ece1e7"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line8_pstn_trust_list.html",
+      "bytes": 6533,
+      "sha256": "f123886b9f7c5820bcb31d2a89377a3d277d6d66154175a73e998a0f4122b60e"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line8_sim_settings.html",
+      "bytes": 6918,
+      "sha256": "dd59663d8b7a01ea4491ccd321a35388b25a131d83c162f3c8e921f53df83fdd"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line8_sms_settings.html",
+      "bytes": 8824,
+      "sha256": "ac6339797d252abb011f4a246ffe33b2c7a8e6994db99284a3418dfa9a51dc01"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line8_voip_trust_list.html",
+      "bytes": 6532,
+      "sha256": "c1cf16f312a80e21d6b34e4a610b5a3b651c2f2b2cd89060d37deaf2c7c5046d"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line_grouping.html",
+      "bytes": 11921,
+      "sha256": "cc2e5507692217e44d15fbd9e6938e53474ec8b01d321584f793170ed7aa792f"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line_prefix.html",
+      "bytes": 8624,
+      "sha256": "58b11969574697fbe51fd75a85a6009545ec1c109ab425a6dd1ff87e69c2db5b"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/line_prefix_h323.html",
+      "bytes": 9665,
+      "sha256": "90ce385515301cbdb961a08c7b2cc65aaca43911791c8dbec1877d62c60f5285"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/media.html",
+      "bytes": 25388,
+      "sha256": "0ccc32532921b3ab560aa1883905ef888a1f3420a4336cfaec1b95b41a6d7214"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/module_ctl.html",
+      "bytes": 4273,
+      "sha256": "f7ce85d7dee57529971a1d5714ff83abffe1efe2c204af8b1e9c675363c8b3ce"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/network.html",
+      "bytes": 18902,
+      "sha256": "115972b34a62a7847bfc0037468b6cf367d91f0430e5e7ccd27618ae6823043a"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/num.html",
+      "bytes": 30760,
+      "sha256": "b187e62b8f4b68b04e98ba197fb3078e39612e5621186fa9a3d635902f2379aa"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/other_setting.html",
+      "bytes": 594,
+      "sha256": "84b32dc7bfba944815f84f9f8c85caed92909c085d72977b6555de32f08ae463"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/pc_port.html",
+      "bytes": 1095,
+      "sha256": "281ce1bca14b644799f75e7cd95cdbdb58bd8ccd0af608bcc4d894447526b285"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/ping.html",
+      "bytes": 2108,
+      "sha256": "df8cbf5046cd595b88996ca280192584f8bf20fcc17841a21db5ca0b52120119"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/preference.html",
+      "bytes": 20961,
+      "sha256": "eb9bd2071afb4e0f075080d8abc4400fa29696e8154734b1d1d4fe3529e99a9a"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/reboot_content.html",
+      "bytes": 2056,
+      "sha256": "a66dd1d246c7b7e2db55e94b274ac99ffef24710a620a3e0c323c2e4454d2859"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/reset_content.html",
+      "bytes": 2087,
+      "sha256": "a450162c237fb915486f8f213e6d7da5ee755826ec952470983088b0b567f189"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/running_rule.html",
+      "bytes": 5454,
+      "sha256": "5c437c7d63701cc6347bfe50e48e62a69f3abb75f0aef58a6d12ad76abacdb62"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sidebar.html",
+      "bytes": 513,
+      "sha256": "e28a7a1f8c8b1fde6076af52c591891380d8d164264050eb33c10f1156f29cfb"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sim_forward.html",
+      "bytes": 5294,
+      "sha256": "ebe681a11cb8dd339865a072f9ca5ed0a5460c29834d07ffc4ce1993c9ab9102"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sim_setting.html",
+      "bytes": 11059,
+      "sha256": "74fa4a58dc94161594dbb6470a379c0156f85b365f258b80666c51f952145d1a"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sip_timer.html",
+      "bytes": 2472,
+      "sha256": "26944734f1e3008a9ef3f2b2f1b6e174e7cd2107b6a1be8c59aff3eee5843bf1"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sms.csp",
+      "bytes": 3914,
+      "sha256": "37398e6baa0212abcf37935c525bbd3c7bc175a73c3ef42b606234e6ff2150eb"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sms.html",
+      "bytes": 9381,
+      "sha256": "670fcc3b6293cdc9b6362f4bd614c5123a993493267c0fbb18850a4518534401"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sms_content.html",
+      "bytes": 492,
+      "sha256": "6247e95107dd2ed740dbd44d71e6b55b35aefdab220423ffa6840ce1b152fcbf"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sms_info_content.html",
+      "bytes": 4795,
+      "sha256": "81b13758ec0d15c92b827a99e07b7ab854942ec1aca0b3cb6ebd8857d132a01f"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sms_outbox.html",
+      "bytes": 25557,
+      "sha256": "39c6dd4c71ffc5118947972a7a78364e5f37d1dbb0fd88217a05869c3c64cfe7"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sms_setting.html",
+      "bytes": 13441,
+      "sha256": "4d0b8acbb6cb669fd89a67aeb109209b24aaf5921b2a53243a5296427f5bed29"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sms_sidebar.html",
+      "bytes": 1161,
+      "sha256": "54ed32e6420e0358f7e92c632d7af771bf9694ec1ae7eb45e13ae2b0935e2f18"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/sms_store.html",
+      "bytes": 25308,
+      "sha256": "86b9629fb612072bd1d43faf80f083db6807b75e91a4fb5125396bd4015fc963"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/status.html",
+      "bytes": 45025,
+      "sha256": "e6c120df860b5b9034781a7ebe6660a14ca0e53eec8ee46c0f4961db5d6554ad"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/status_callforward.html",
+      "bytes": 8818,
+      "sha256": "d0f1d0e176d042200f7cee865e456da8c6e3ef89b113aaac0fdf62a2b2aee0a9"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/status_content.html",
+      "bytes": 2600,
+      "sha256": "a86819a183b946253023bd5fab81a62e70697a139aa75135b00bc59f27b031ec"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/status_gsm.html",
+      "bytes": 34284,
+      "sha256": "7a1e8d4a0f81a5a802f292edf17e54cfadd1d6d98c3bb1d11f2c157a3d303220"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/status_list.html",
+      "bytes": 48369,
+      "sha256": "1594786b525a9172cdd5cb07560663f2dddf1baed8863892ff79986f88c7e470"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/status_sidebar.html",
+      "bytes": 1876,
+      "sha256": "6a56f205d922653495add84db546957c14330d933c719201a423150a1d13e7de"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/tools_content.html",
+      "bytes": 1690,
+      "sha256": "fdfa437f21e2209a5b4744cbc783dbe140b64a4fc4bf39166eec3b0c595b30de"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/tools_sidebar.html",
+      "bytes": 3614,
+      "sha256": "4e6d8ba4e9b3e334f4c1b82b6bcb0d7622954e2c22198c14edc736b2cd7f002e"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/tools_sidebar_utf8.html",
+      "bytes": 3771,
+      "sha256": "0f8137943169fa9726f6b493ac7943fce4d1c6c73478efdd951a843b28686519"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/upgrade.csp",
+      "bytes": 951,
+      "sha256": "b3e6b35658d6045d98a3c25e73d83b25bbc21b294ff7c76b2928ef0f67f7341a"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/upgrade.html",
+      "bytes": 997,
+      "sha256": "1fae61c092a8fce9df455c2d2df8379ffb98735908a2f80d2e9fe2d7be17d161"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/upgrd_info_content.html",
+      "bytes": 7012,
+      "sha256": "3eff6841b2e8b81353d13ed97ac01f1ca57f4bd15684f4e705bfcc01c600e0e6"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/ussd.html",
+      "bytes": 6958,
+      "sha256": "0f5b6da44dfde051aa4f0ede15b51f5c83050e70ec9bbb1dfa4afd44158101f8"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/ussd_info_content.html",
+      "bytes": 13688,
+      "sha256": "b9ec6c214cc534f356b5a9408db3534af93de4706b4655d4f90498b7116d1c26"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/include/web_security_setting.html",
+      "bytes": 2218,
+      "sha256": "51cdbfecc02dbb07c1c7b1ba035c32f5f8ef3c03000b87a8b3e046ccbc83cf75"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/module_ctl_info.html",
+      "bytes": 273,
+      "sha256": "781ea6b4b2667bc053a7f67d5907103fd2ed07f3ad99fae4534b6970857026d1"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/reboot.html",
+      "bytes": 457,
+      "sha256": "a4df11f8f79e61f23e4f05922195f2eac679776770c4c32a5047cfd1264b6bc0"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/reboot_status.xml",
+      "bytes": 169,
+      "sha256": "60e72b87937a7fa182ced4aefdf9ef210e5864f3debd3881a0022595238e674d"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/reset.csp",
+      "bytes": 264,
+      "sha256": "4070f776c95824ad33939cdc747afa36856af517cd02cdc62a4e6d5bf113196f"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/reset_config.html",
+      "bytes": 236,
+      "sha256": "5c5117fae128457575fb9e3086861335c0f0f999e6748411c50dd7756cb4b7f8"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/restore_config.html",
+      "bytes": 649,
+      "sha256": "1924084c1de2ce3b9592bded8b450df01550652ae22ef303f29ff5c9a4bb6ac1"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/send_sms_status.xml",
+      "bytes": 1183,
+      "sha256": "93d509e38d06c3aee872bea8686974dac90ad87f1e314ac3502faeb328bb4378"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/sms.html",
+      "bytes": 302,
+      "sha256": "80f47639043a5833cdcdf11edb181e1c023b38a15d69d9c474d12ac5a568b002"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/sms_info.html",
+      "bytes": 345,
+      "sha256": "da4395eb1b75712d164065b98980425c99628825aa9457d19846a4f5e58998ac"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/status.html",
+      "bytes": 284,
+      "sha256": "19c103d2ac674960001c76f18ab1723acc4fb4442c0084fe439f97ba0d57baa1"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/tools.html",
+      "bytes": 374,
+      "sha256": "3f3d194c4c9ca77c41081287678a1e5339f85ed4a391ba5b95e5280023a8f70c"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/updata.pcap",
+      "bytes": 190,
+      "sha256": "8e6a94f47d6d45ff2e6cb380522f296d36498e12930b9e6bff1b57f6a167c19e"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/upgrade.html",
+      "bytes": 3800,
+      "sha256": "4a0c5b35a85ab4e440027150e25a171e82accae2203c671f226db3113b7a671f"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/upgrade_status.xml",
+      "bytes": 354,
+      "sha256": "34326fbd5809f21092d47eededa80547fedbdccb7bff00c6b1a5b74fe21ac1e0"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/upgrd_info.html",
+      "bytes": 205,
+      "sha256": "f1633658d9080f33c32a64c42f509ced5727998c7252c42b8830135208993431"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/ussd_info.html",
+      "bytes": 251,
+      "sha256": "1bb5d4ec4a228f1b478ac6867b55bbf07b2af05ee6cf1cf06ca230c8211c2bb4"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/BWF.csp",
+      "bytes": 94,
+      "sha256": "c5d98fbd56db109d3efa81d7abbd7bf73630db65f5304f4ac9c81a0b1ec1a121"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/Bernie.csp",
+      "bytes": 96,
+      "sha256": "8c4d62b898757655d8ce4dc333e358a1fe7f905b18ce053d6f0bd9f1d8fc644a"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/CB.csp",
+      "bytes": 35,
+      "sha256": "251a24d354b2315239ce7ea6c3375f6dc8d2e0f7774f7567b4cd5080b20e2d92"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/CS.csp",
+      "bytes": 64,
+      "sha256": "bcab1fd3c49f4d7fa4ba8b7e5818bb1bf2d958ddf02b575cad512c9e61871b6a"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/NetComm.csp",
+      "bytes": 117,
+      "sha256": "ae03757549ac481d88f2d45a632f3625142dd69ba07cee1682965223875780fd"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/R2G.csp",
+      "bytes": 36,
+      "sha256": "7bc6fc20a2fc83305062713a8d78dc101416749c0ec43adad1dc4fcd1586b6fc"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/VID.csp",
+      "bytes": 36,
+      "sha256": "3421fbf273b41b273edbd197f9f1f332d9b56979c2a573d9c311d216653195dc"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/botian.csp",
+      "bytes": 39,
+      "sha256": "8029968b4b3daffc56bdf4a875045d1ed7e7ec0298e42271e9a23f89602f7c1b"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/gsm2biz.csp",
+      "bytes": 40,
+      "sha256": "4121c494b811f6a497e6437f0ad2841ec1e3be02eaed6aa847f4c129561a52da"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/hicall.csp",
+      "bytes": 39,
+      "sha256": "b9d2172584edd0ec52c068296115ba40a9ea319a316647c9d4108133c2a281cb"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/nus.csp",
+      "bytes": 36,
+      "sha256": "93891d3f84591378bc1e12343cf93b4b0f89bb07fea18cafc5683a20f9480e2a"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/okworld.csp",
+      "bytes": 40,
+      "sha256": "03abae3bcc1dd37d0f29cea7ef8d0501ebd5f43a547254aa7d1f35271b976a2f"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/oxmundi.csp",
+      "bytes": 40,
+      "sha256": "71305613989cf5a404a890aa83de100ce110715bf8b53fa9f78e1dcc7ec24c97"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/perse.csp",
+      "bytes": 38,
+      "sha256": "03cf71aeae9ca618eb57a9b61d31ac896b58c24fcc7c8fac21be8f267d317e79"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/qcli.csp",
+      "bytes": 37,
+      "sha256": "809cf08949623f004a285505257b2a447169fafec159f85da94852d4e5de5f87"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/ren.csp",
+      "bytes": 36,
+      "sha256": "a4f3e20cebb3b2ec3516420216b682b38858e2d68220a61e0bc9690500c5de6b"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/smsgrp.csp",
+      "bytes": 68,
+      "sha256": "1d86cfd5375f208c28ff9c93d84c6cb6bbcf2626517c5bde5f55084e359023e1"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/sundom.csp",
+      "bytes": 39,
+      "sha256": "4e24ae769d533cd0b62831bef062d5000f540bc83c130770d933e28d04b95837"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/sunline.csp",
+      "bytes": 40,
+      "sha256": "2eb3ca16cc1a15a36d2049b6905e64bc3bf577b145bbf7e3de9dd5bd767c483b"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/tc.csp",
+      "bytes": 39,
+      "sha256": "b9d2172584edd0ec52c068296115ba40a9ea319a316647c9d4108133c2a281cb"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/telcent.csp",
+      "bytes": 40,
+      "sha256": "d6d7be93231cf87fc5ed717bdc74736467f8fc044df775bcba0c65c50775c25b"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/touchtelecom.csp",
+      "bytes": 57,
+      "sha256": "ea20118b909def97235f39ecb811c4951ab622895051f3615c9773db581f0728"
+    },
+    {
+      "path": "share/httpd/default/zh_CN/vendor/xs4.csp",
+      "bytes": 36,
+      "sha256": "feb5c72e0d20f98d79f027b8b42e525a2aeaae54d8a8dfd8797761774ad2c2ab"
+    },
+    {
+      "path": "share/httpd/httpd.conf",
+      "bytes": 434,
+      "sha256": "37717283849e4107df26a64f9aa51d936b7c52c24290524ecae87ecbfe7575b8"
+    },
+    {
+      "path": "share/httpd/images/BWF8.jpg",
+      "bytes": 8238,
+      "sha256": "862c15787153ac3d54c764aeea94d06c6bfc0bd14af18603a516a919127f6df5"
+    },
+    {
+      "path": "share/httpd/images/Bernie.jpg",
+      "bytes": 6004,
+      "sha256": "df022e7296529099ffd94e52fe65630891bc6df7bd0d038522bcaa3192a4c6ca"
+    },
+    {
+      "path": "share/httpd/images/CB.jpg",
+      "bytes": 7288,
+      "sha256": "4a1b8f004a40066f6a5a16398152a4974d6e1f33890f0499b98ba4e9522be300"
+    },
+    {
+      "path": "share/httpd/images/CS.jpg",
+      "bytes": 10473,
+      "sha256": "fff003178a147b79f7653a383a360d81762d1ca8322073a72577ebf1f9f94b24"
+    },
+    {
+      "path": "share/httpd/images/GAF.jpg",
+      "bytes": 8596,
+      "sha256": "f5d932b6897994ed13c80695f22e8697327827196879c498d2efda59bca8a1f3"
+    },
+    {
+      "path": "share/httpd/images/R2G.jpg",
+      "bytes": 7162,
+      "sha256": "73873116f0309c8b59d3023bf70741b64bd4454da3238a5abc56d9a46cf409ca"
+    },
+    {
+      "path": "share/httpd/images/chs.gif",
+      "bytes": 163,
+      "sha256": "9ddd673394c145e0a4a484a3ed5527661c70154f973a1d001b8c9170ccee75e7"
+    },
+    {
+      "path": "share/httpd/images/eng.gif",
+      "bytes": 938,
+      "sha256": "aac0a71a7df9217782082beff55f6a9dc7281a273ad23b80a41b88cc7729bb3e"
+    },
+    {
+      "path": "share/httpd/images/etross.jpg",
+      "bytes": 13504,
+      "sha256": "a20b1c731f45c541471ff5a2fff3c0bce18217ffe12f85616d3dea800cc73ad8"
+    },
+    {
+      "path": "share/httpd/images/gsm2biz.jpg",
+      "bytes": 11924,
+      "sha256": "d2ac7a23660e3fb07d2740043ebb16c1069fba3411094212df263f590e25fee7"
+    },
+    {
+      "path": "share/httpd/images/hybertone.jpg",
+      "bytes": 8959,
+      "sha256": "6bded2b4d4bcf95ba8248eeeb932ec918a264b6c9e15641ee987532a315f56af"
+    },
+    {
+      "path": "share/httpd/images/mon_httpd",
+      "bytes": 33,
+      "sha256": "2020bd2135e60f85b990eff8dfee1b9e622ce5988f0e5d64ab6b0b7b69b267b6"
+    },
+    {
+      "path": "share/httpd/images/perse.jpg",
+      "bytes": 6238,
+      "sha256": "e0f54b6d7e82694e5f6e1de79027ddf1f7d715ba5d7015d1d8ee860d299ffdef"
+    },
+    {
+      "path": "share/httpd/images/progress.gif",
+      "bytes": 913,
+      "sha256": "5a3bb1567ffd3cf6269b276f47563078b2d0a846156bca648d9624eb9ef6af1d"
+    },
+    {
+      "path": "share/httpd/images/ren.jpg",
+      "bytes": 7298,
+      "sha256": "5aac00fbca8e48a4189a657ed895aaba66546603047fe434c31c9782f2a79a9e"
+    },
+    {
+      "path": "share/httpd/images/smsgrp.jpg",
+      "bytes": 4754,
+      "sha256": "1b1b17183c2b47a99a186fa6034391c10d8504837946967b75bd8d62309c65d7"
+    },
+    {
+      "path": "share/httpd/images/title.jpg",
+      "bytes": 14868,
+      "sha256": "21db78ecbc7a4a4f9eb419a47826b7adcd6a588f91fc3ee6c1d707fe8ccddcbc"
+    },
+    {
+      "path": "share/httpd/images/vadcore.jpg",
+      "bytes": 8800,
+      "sha256": "b04b28089405ef1b64b39840470ed7f454c119bd2092683562bae3be3e4c87d3"
+    },
+    {
+      "path": "share/httpd/script/addconfig.js",
+      "bytes": 2333,
+      "sha256": "ad986df0163277a2cfe63dee890d89f7524caba7356f4328401c7bdcab85f86c"
+    },
+    {
+      "path": "share/httpd/script/ajaxroutine.js",
+      "bytes": 1779,
+      "sha256": "5a2932ad05810185b76a90cee1b02a3a7acfb5b28580e6a067fed92cea7eef51"
+    },
+    {
+      "path": "share/httpd/script/dynamic.js",
+      "bytes": 9476,
+      "sha256": "447395343d1680b0e6b2ab7c8c4b77c971b243714dcb93b7be5f728c4d1b66fb"
+    },
+    {
+      "path": "share/httpd/script/progress_bar.js",
+      "bytes": 1063,
+      "sha256": "7c016cc8692465e36bbf463996e77f004f8235329bfe5e1b444187cef57be0c1"
+    },
+    {
+      "path": "share/httpd/style/VOIspeed-GSM.css",
+      "bytes": 2723,
+      "sha256": "e9c6ac249d21673dcb668a63e5435270f990527ff24f521961ebf9997702a8e4"
+    },
+    {
+      "path": "share/httpd/style/default.css",
+      "bytes": 2715,
+      "sha256": "d05bae0a5a2c697aa03d42ec0b972ead2e2831ab85173870dc1aadd077bcb651"
+    },
+    {
+      "path": "share/httpd/style/hybertone.css",
+      "bytes": 2683,
+      "sha256": "4cc15d11320798bb7d3c63694bc644e47b30f80f7134a1729ded3be9ff3750a7"
+    },
+    {
+      "path": "share/httpd/style/zed3.css",
+      "bytes": 4289,
+      "sha256": "5e65198b6deaf3ed82d4dd5a9483a1ef108cb7c8ab056583f38072cbc049e513"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/frame.html",
+      "bytes": 1464,
+      "sha256": "89907a224285bec7258a28e05d958277e3bd257939a9f57940a5a5b1c0455453"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/calling.html",
+      "bytes": 63792,
+      "sha256": "4d1fedafb07357bd04304487ad1104f4bbbfad8aca9dc630146fd520c32fee0c"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/preference.html",
+      "bytes": 8787,
+      "sha256": "b2be1e8bf626f585ee7ac71e34ed926a64b8465d66ab925d9ee90bfb66e7ec95"
+    },
+    {
+      "path": "share/udhcpc/default.bound",
+      "bytes": 3979,
+      "sha256": "dc0d088dfc738b4a73e62ca3f7a9c8a970dbc8164f3e2dfd797e76b15d97f21d"
+    },
+    {
+      "path": "share/udhcpc/default.deconfig",
+      "bytes": 203,
+      "sha256": "e784a69168dcf7acd0de76cefe7d1420417bbc289a889b58d948a5662db48a3c"
+    },
+    {
+      "path": "share/udhcpc/default.renew",
+      "bytes": 3901,
+      "sha256": "9dfbed3e996d4ace22dd20a761957c4f011694e18e888d0b2180393892b05fde"
+    },
+    {
+      "path": "share/udhcpc/default.script",
+      "bytes": 359,
+      "sha256": "ef49538601015d6015f40c4f913ad1d11874d8740095cc6af16d015983a97b43"
+    }
+  ],
+  "symlinks": [
+    {
+      "path": "au/digit/0.zh_TW",
+      "target": "0.zh_CN\u0000"
+    },
+    {
+      "path": "au/digit/1.zh_TW",
+      "target": "1.zh_CN\u0000"
+    },
+    {
+      "path": "au/digit/2.zh_TW",
+      "target": "2.zh_CN\u0000"
+    },
+    {
+      "path": "au/digit/3.zh_TW",
+      "target": "3.zh_CN\u0000"
+    },
+    {
+      "path": "au/digit/4.zh_TW",
+      "target": "4.zh_CN\u0000"
+    },
+    {
+      "path": "au/digit/5.zh_TW",
+      "target": "5.zh_CN\u0000"
+    },
+    {
+      "path": "au/digit/6.zh_TW",
+      "target": "6.zh_CN\u0000"
+    },
+    {
+      "path": "au/digit/7.zh_TW",
+      "target": "7.zh_CN\u0000"
+    },
+    {
+      "path": "au/digit/8.zh_TW",
+      "target": "8.zh_CN\u0000"
+    },
+    {
+      "path": "au/digit/9.zh_TW",
+      "target": "9.zh_CN\u0000"
+    },
+    {
+      "path": "au/digit/dot.zh_TW",
+      "target": "dot.zh_CN\u0000"
+    },
+    {
+      "path": "au/login_fail.zh_CN",
+      "target": "login_fail.au"
+    },
+    {
+      "path": "au/passwd.zh_CN",
+      "target": "passwd.au"
+    },
+    {
+      "path": "sbin/sh",
+      "target": "/tmp/sh\u0000"
+    },
+    {
+      "path": "share/httpd/default/en_US/ping.log",
+      "target": "/tmp/ping.log\u0000"
+    },
+    {
+      "path": "share/httpd/images/GoipTrading.jpg",
+      "target": "title.jpg"
+    },
+    {
+      "path": "share/httpd/images/TECNOMAFER.jpg",
+      "target": "title.jpg"
+    },
+    {
+      "path": "share/httpd/images/VOIspeed-GSM.jpg",
+      "target": "title.jpg"
+    },
+    {
+      "path": "share/httpd/images/oxmundi.jpg",
+      "target": "title.jpg"
+    },
+    {
+      "path": "share/httpd/images/xs4.jpg",
+      "target": "title.jpg"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/change_password.csp",
+      "target": "../../default/en_US/change_password.csp\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/config.html",
+      "target": "../../default/en_US/config.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/gain.html",
+      "target": "../../default/en_US/gain.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/advance_calling.html",
+      "target": "../../../default/en_US/include/advance_calling.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/ata_remote_setting.html",
+      "target": "../../../default/en_US/include/ata_remote_setting.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/ata_setting.html",
+      "target": "../../../default/en_US/include/ata_setting.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/auth.csp",
+      "target": "../../../default/en_US/include/auth.csp\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/backup_restore_config.html",
+      "target": "../../../default/en_US/include/backup_restore_config.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/change_password.html",
+      "target": "../../../default/en_US/include/change_password.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/codec_preference.html",
+      "target": "../../../default/en_US/include/codec_preference.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/config_content.html",
+      "target": "../../../default/en_US/include/config_content.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/config_sidebar.html",
+      "target": "../../../default/en_US/include/config_sidebar.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/gain.html",
+      "target": "../../../default/en_US/include/gain.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/gain_content.html",
+      "target": "../../../default/en_US/include/gain_content.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/lan_port.html",
+      "target": "../../../default/en_US/include/lan_port.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line0_gsm_cf_list.html",
+      "target": "../../../default/en_US/include/line0_gsm_cf_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line1_gsm_cf_list.html",
+      "target": "../../../default/en_US/include/line1_gsm_cf_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line1_gsm_comlete_info.html",
+      "target": "../../../default/en_US/include/line1_gsm_comlete_info.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line1_pstn_trust_list.html",
+      "target": "../../../default/en_US/include/line1_pstn_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line1_sim_settings.html",
+      "target": "../../../default/en_US/include/line1_sim_settings.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line1_voip_trust_list.html",
+      "target": "../../../default/en_US/include/line1_voip_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line2_gsm_cf_list.html",
+      "target": "../../../default/en_US/include/line2_gsm_cf_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line2_gsm_comlete_info.html",
+      "target": "../../../default/en_US/include/line2_gsm_comlete_info.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line2_pstn_trust_list.html",
+      "target": "../../../default/en_US/include/line1_pstn_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line2_sim_settings.html",
+      "target": "../../../default/en_US/include/line1_sim_settings.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line2_voip_trust_list.html",
+      "target": "../../../default/en_US/include/line1_voip_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line3_gsm_cf_list.html",
+      "target": "../../../default/en_US/include/line3_gsm_cf_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line3_gsm_comlete_info.html",
+      "target": "../../../default/en_US/include/line3_gsm_comlete_info.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line3_pstn_trust_list.html",
+      "target": "../../../default/en_US/include/line1_pstn_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line3_sim_settings.html",
+      "target": "../../../default/en_US/include/line1_sim_settings.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line3_voip_trust_list.html",
+      "target": "../../../default/en_US/include/line1_voip_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line4_gsm_cf_list.html",
+      "target": "../../../default/en_US/include/line4_gsm_cf_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line4_gsm_comlete_info.html",
+      "target": "../../../default/en_US/include/line4_gsm_comlete_info.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line4_pstn_trust_list.html",
+      "target": "../../../default/en_US/include/line1_pstn_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line4_sim_settings.html",
+      "target": "../../../default/en_US/include/line1_sim_settings.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line4_voip_trust_list.html",
+      "target": "../../../default/en_US/include/line1_voip_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line5_gsm_cf_list.html",
+      "target": "../../../default/en_US/include/line5_gsm_cf_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line5_gsm_comlete_info.html",
+      "target": "../../../default/en_US/include/line5_gsm_comlete_info.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line5_pstn_trust_list.html",
+      "target": "../../../default/en_US/include/line5_pstn_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line5_sim_settings.html",
+      "target": "../../../default/en_US/include/line5_sim_settings.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line5_voip_trust_list.html",
+      "target": "../../../default/en_US/include/line5_voip_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line6_gsm_cf_list.html",
+      "target": "../../../default/en_US/include/line6_gsm_cf_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line6_gsm_comlete_info.html",
+      "target": "../../../default/en_US/include/line6_gsm_comlete_info.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line6_pstn_trust_list.html",
+      "target": "../../../default/en_US/include/line6_pstn_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line6_sim_settings.html",
+      "target": "../../../default/en_US/include/line6_sim_settings.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line6_voip_trust_list.html",
+      "target": "../../../default/en_US/include/line6_voip_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line7_gsm_cf_list.html",
+      "target": "../../../default/en_US/include/line7_gsm_cf_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line7_gsm_comlete_info.html",
+      "target": "../../../default/en_US/include/line7_gsm_comlete_info.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line7_pstn_trust_list.html",
+      "target": "../../../default/en_US/include/line7_pstn_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line7_sim_settings.html",
+      "target": "../../../default/en_US/include/line7_sim_settings.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line7_voip_trust_list.html",
+      "target": "../../../default/en_US/include/line7_voip_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line8_gsm_cf_list.html",
+      "target": "../../../default/en_US/include/line8_gsm_cf_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line8_gsm_comlete_info.html",
+      "target": "../../../default/en_US/include/line8_gsm_comlete_info.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line8_pstn_trust_list.html",
+      "target": "../../../default/en_US/include/line7_pstn_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line8_sim_settings.html",
+      "target": "../../../default/en_US/include/line8_sim_settings.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/line8_voip_trust_list.html",
+      "target": "../../../default/en_US/include/line8_voip_trust_list.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/media.html",
+      "target": "../../../default/en_US/include/media.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/network.html",
+      "target": "../../../default/en_US/include/network.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/pc_port.html",
+      "target": "../../../default/en_US/include/pc_port.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/reboot_content.html",
+      "target": "../../../default/en_US/include/reboot_content.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/reset_content.html",
+      "target": "../../../default/en_US/include/reset_content.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/sip_timer.html",
+      "target": "../../../default/en_US/include/sip_timer.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/status.html",
+      "target": "../../../default/en_US/include/status.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/status_content.html",
+      "target": "../../../default/en_US/include/status_content.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/status_sidebar.html",
+      "target": "../../../default/en_US/include/status_sidebar.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/tools_content.html",
+      "target": "../../../default/en_US/include/tools_content.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/tools_sidebar.html",
+      "target": "../../../default/en_US/include/tools_sidebar.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/upgrade.csp",
+      "target": "../../../default/en_US/include/upgrade.csp\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/upgrade.html",
+      "target": "../../../default/en_US/include/upgrade.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/include/upgrd_info_content.html",
+      "target": "../../../default/en_US/include/upgrd_info_content.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/reboot.html",
+      "target": "../../default/en_US/reboot.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/reboot_status.xml",
+      "target": "../../default/en_US/reboot_status.xml\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/reset.csp",
+      "target": "../../default/en_US/reset.csp\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/reset_config.html",
+      "target": "../../default/en_US/reset_config.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/status.html",
+      "target": "../../default/en_US/status.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/tools.html",
+      "target": "../../default/en_US/tools.html\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/upgrade_status.xml",
+      "target": "../../default/en_US/upgrade_status.xml\u0000"
+    },
+    {
+      "path": "share/httpd/vadcore/en_US/upgrd_info.html",
+      "target": "../../default/en_US/upgrd_info.html\u0000"
+    }
+  ],
+  "special_nodes": []
+}

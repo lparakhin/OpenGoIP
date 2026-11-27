@@ -1,0 +1,6 @@
+#!/bin/sh
+svcctl start reboot
+while true
+do
+	sleep 3600
+done

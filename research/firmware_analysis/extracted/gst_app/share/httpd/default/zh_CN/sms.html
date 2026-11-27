@@ -1,0 +1,11 @@
+<%output disable>
+  <%include include/authsms.csp>
+<%output enable>
+<%local sidebar:=include/sms_sidebar.html>
+<%local content:=include/sms_content.html>
+<%local code:=utf8>
+<%local frame:=$('frame.'#VENID#'.html')>
+<%include $(frame)>
+<%if $(vendor_page='')>
+<%include frame.html>
+<%endif>

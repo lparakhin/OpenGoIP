@@ -1,0 +1,167 @@
+<%if $(httpd.requestMethod='POST')>
+  <%call system.exec: /httpd_bin/echocmd, SETSIMNUM19 $(line19_gsm_num)>
+  <%if $(line19_sim_exp!=LINE19_SIM_EXP)>
+  <%set LINE19_SIM_EXP:=$(line19_sim_exp)>
+  <%call system.exec: /httpd_bin/echocmd, CFGSIMEXP19>
+  <%endif>
+  <%set L19_EXP_DROP:=$(line19_exp_drop='on'?'1':'0')>
+  <%set LINE19_TALK_T_ADJ:=$(line19_talk_t_adj)>
+  <%if $(line19_sim_call_limit!=L19_SIM_CALL_LIMIT)>
+  <%set L19_SIM_CALL_LIMIT:=$(line19_sim_call_limit)>
+  <%call system.exec: /httpd_bin/echocmd, CFGCLIMIT19>
+  <%endif>
+  <%if $(line19_call_c_limit!=LINE19_CALL_C_LIMIT)>
+  <%set LINE19_CALL_C_LIMIT:=$(line19_call_c_limit)>
+  <%call system.exec: /httpd_bin/echocmd, CFGCCLIMIT19>
+  <%endif>
+  <%set LINE19_CALL_C_LIMIT_NOCNTED:=$(line19_call_c_limit_nocnted='on'?'1':'0')>
+  <%set L19_SIM_EXP_UNIT:=$(line19_sim_exp_unit)>
+  <%set L18_F_C_PF:=$(l19_f_c_pf)>
+  <%set L19_SIM_STRP_NUM:=$(line19_sim_strp_num)>
+  <%set L19_SIM_STRP_TIME:=$(line19_sim_strp_time)>
+  <%set L19_SIM_ID:=$(line19_sim_id)>
+<%if $(GSM_MODULE!='MC8618')>
+<%if $(AREA!='CHN') || $(IMEI_CHANGE!='0')>
+  <%set LINE19_GSM_IMEI:=$(line19_gsm_imei)>
+<%endif>
+<%endif>
+  <%set L19_GSM_PIN:=$(line19_gsm_pin)>
+  <%set L19_GSM_PIN2:=$(line19_gsm_pin2)>
+  <%set L19_CALLER_ANONYMOUS:=$(line19_gsm_caller_anonymous='on'?'1':'0')>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line19_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">$(GSM_MODULE!='MC8618'?'SIM':'UIM')卡电话号码</td>
+             <td width="160" class="text">
+             <input type="text" name="line19_gsm_num" id="line19_gsm_num" value="$(L19_GSM_NUMBER)" class="edit">
+             </td>
+            </tr>
+
+<%if $(GSM_MODULE!='MC8618')>
+<%if $(AREA!='CHN') || $(IMEI_CHANGE!='0')>
+            <tr>
+             <td width="160" height="25" class="title1">IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_gsm_imei" id="line19_gsm_imei" value="$(LINE19_GSM_IMEI)" class="edit">
+             </td>
+            </tr>
+<%endif>
+<%endif>
+
+            <tr>
+             <td width="160" height="25" class="title1">解锁PIN码</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_gsm_pin" id="line19_gsm_pin" value="$(L19_GSM_PIN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">解锁PIN2码</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_gsm_pin2" id="line19_gsm_pin2" value="$(L19_GSM_PIN2)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">呼叫次数限制</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_call_c_limit" id="line19_call_c_limit" value="$(LINE19_CALL_C_LIMIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+              <span>&nbsp;&nbsp;&nbsp;包含未接通的呼叫</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="line19_call_c_limit_nocnted" value="on" id="line19_call_c_limit_nocnted_enable" $(LINE19_CALL_C_LIMIT_NOCNTED='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="line19_call_c_limit_nocnted" value="off" id="line19_call_c_limit_nocnted_disable" $(LINE19_CALL_C_LIMIT_NOCNTED!='1'?'checked':'')><span>禁用</span>             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">$(GSM_MODULE!='MC8618'?'SIM':'UIM')卡总限制时间(分)</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_sim_exp" id="line19_sim_exp" value="$(LINE19_SIM_EXP)" class="edit">
+             </td>
+            </tr>
+
+           <tr>
+             <td width="160" height="25" class="title1">
+              <span>&nbsp;&nbsp;&nbsp;时间用尽时挂掉通话</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="line19_exp_drop" value="on" id="line19_exp_drop_enable" $(L19_EXP_DROP='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="line19_exp_drop" value="off" id="line19_exp_drop_disable" $(L19_EXP_DROP!='1'?'checked':'')><span>禁用</span>             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">$(GSM_MODULE!='MC8618'?'SIM':'UIM')卡每个通话时间限制(分)</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_sim_call_limit" id="line19_sim_call_limit" value="$(L19_SIM_CALL_LIMIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">每个通话计时校正(秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_talk_t_adj" id="line19_talk_t_adj" value="$(LINE19_TALK_T_ADJ)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">计费单位(秒)</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_sim_exp_unit" id="line19_sim_exp_unit" value="$(L19_SIM_EXP_UNIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">免费电话前缀</td>
+             <td width="160" class="text"> 
+              <input type="text" name="l19_f_c_pf" id="l19_f_c_pf" value="$(L18_F_C_PF)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">$(GSM_MODULE!='MC8618'?'SIM':'UIM')卡资费汇报号码</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_sim_strp_num" id="line19_sim_strp_num" value="$(L19_SIM_STRP_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">$(GSM_MODULE!='MC8618'?'SIM':'UIM')卡资费汇报识别号</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_sim_id" id="line19_sim_id" value="$(L19_SIM_ID)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">$(GSM_MODULE!='MC8618'?'SIM':'UIM')卡剩余资费汇报时间(分)</td>
+             <td width="160" class="text">
+              <input type="text" name="line19_sim_strp_time" id="line19_sim_strp_time" value="$(L19_SIM_STRP_TIME)" class="edit">
+             </td>
+            </tr>
+
+                <%if $(GSM_MODULE!='MC8618')>
+                    <tr>
+                     <td width="160" height="25" class="title1">
+<span>主叫号匿名</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line19_gsm_caller_anonymous" value="on" id="line19_gsm_caller_anonymous_enable" disabledbyelement="" onclick="toggle('line19_gsm_caller_anonymous_div', 1)" $(L19_CALLER_ANONYMOUS='1'?'checked':'')><span>启用</span>
+                      <input type="radio" name="line19_gsm_caller_anonymous" value="off" id="line19_gsm_caller_anonymous_disable" disabledbyelement="" onclick="toggle('line19_gsm_caller_anonymous_div', 0)" $(L19_CALLER_ANONYMOUS!='1'?'checked':'')><span>禁用</span>                     </td>
+                    </tr>
+                <%endif>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

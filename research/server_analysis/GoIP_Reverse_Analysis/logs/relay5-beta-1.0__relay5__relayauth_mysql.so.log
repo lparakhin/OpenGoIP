@@ -1,0 +1,150 @@
+openjdk version "25.0.4" 2026-07-21
+OpenJDK Runtime Environment (build 25.0.4+7-1-24.04-Ubuntu)
+OpenJDK 64-Bit Server VM (build 25.0.4+7-1-24.04-Ubuntu, mixed mode)
+INFO  Using log config file: jar:file:/tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /root/.config/ghidra/ghidra_12.2_PUBLIC/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /root/.config/ghidra/ghidra_12.2_PUBLIC/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (1215 ms) (ClassSearcher)  
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 124 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 124 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 125 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (3049 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Swift/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/FunctionID/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Decompiler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/PyGhidra/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/8051/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/DATA/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/BSim/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/Atmel/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/FileFormats/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/PIC/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/BytePatterns/ghidra_scripts
+    /workspace/scratch/a743920937ed/goip_reverse/scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/VersionTracking/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/PDB/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/JVM/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Base/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Creating project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_9 (HeadlessAnalyzer)  
+INFO  Creating project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_9 (DefaultProject)  
+INFO  REPORT: Processing input files:  (HeadlessAnalyzer)  
+INFO       project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_9 (HeadlessAnalyzer)  
+INFO  IMPORTING: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_mysql.so (HeadlessAnalyzer)  
+INFO  Using Loader: Executable and Linking Format (ELF) (ProgramLoader)  
+INFO  Using Language/Compiler: x86:LE:32:default:gcc (ProgramLoader)  
+INFO  Using Library Search Path: [., /bin, /lib, /lib64, /lib/x86_64-linux-gnu, /lib/aarch64-linux-gnu, /usr/bin, /usr/lib, /usr/X11R6/bin, /usr/X11R6/lib, /usr/java/packages/lib, /usr/lib/x86_64-linux-gnu/jni, /usr/lib/x86_64-linux-gnu, /usr/lib/jni] (ProgramLoader)  
+INFO  Additional info:
+Loading file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_mysql.so?MD5=6a4ae37e3f6b1c619428973c4851b665...
+------------------------------------------------
+
+Linking the External Programs of 'relay5-beta-1.0__relay5__relayauth_mysql.so' to imported libraries...
+  [libpthread.so.0] -> not found in project
+  [libmysqlclient.so.15] -> not found in project
+  [libc.so.6] -> not found in project
+------------------------------------------------
+
+Resolving External Symbols of [/relay5-beta-1.0__relay5__relayauth_mysql.so] - 20 unresolved symbols, no external libraries configured - skipping
+ (ProgramLoader)  
+INFO  IMPORTING: Loaded 0 additional files (HeadlessAnalyzer)  
+INFO  ANALYZING all memory and code: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_mysql.so (HeadlessAnalyzer)  
+WARN  Mismatched DWARF Attribute and Form: DW_AT_macro_info->DW_FORM_data4 (DWARFAbbreviation)  
+INFO  Added 134 source map entries (DWARFImporter)  
+INFO  DWARF ver[2], 3 compUnits, 642 DIES, import - total elapsed: 215ms (DWARFImportSummary)  
+INFO  DWARF data type import - elapsed: 106ms (DWARFImportSummary)  
+INFO  DWARF func & symbol import - elapsed: 55ms (DWARFImportSummary)  
+INFO  DWARF types imported: 154 (DWARFImportSummary)  
+INFO  DWARF enums from macros - elapsed: 2ms (DWARFImportSummary)  
+INFO  DWARF compile dirs: [/home/lizg/dbl_source/relayauth/test2, /var/tmp/portage/sys-libs/glibc-2.5/work/glibc-2.5/csu] (DWARFImportSummary)  
+INFO  DWARF producers: [GNU AS 2.16.1, GNU C 4.1.1 (Gentoo 4.1.1-r3)] (DWARFImportSummary)  
+INFO  DWARF source languages: [DW_LANG_C89, DW_LANG_Mips_Assembler] (DWARFImportSummary)  
+INFO  DWARF compUnit: /var/tmp/portage/sys-libs/glibc-2.5/work/build-default-i686-pc-linux-gnu-nptl/csu/crti.S (DWARFImportSummary)  
+INFO  DWARF compUnit: test2.c (DWARFImportSummary)  
+INFO  DWARF compUnit: /var/tmp/portage/sys-libs/glibc-2.5/work/build-default-i686-pc-linux-gnu-nptl/csu/crtn.S (DWARFImportSummary)  
+ERROR DWARF un-recoverable expressions: (DWARFImportSummary)  
+ERROR   DW_OP_fbreg -> 31 (DWARFImportSummary)  
+ERROR   DW_OP_breg5; DW_OP_deref; DW_OP_plus_uconst -> 1 (DWARFImportSummary)  
+ERROR   DW_OP_breg5; DW_OP_deref -> 1 (DWARFImportSummary)  
+ERROR   DW_OP_breg4 -> 6 (DWARFImportSummary)  
+INFO  Packed database cache: /var/tmp/root-ghidra/packed-db-cache (PackedDatabaseCache)  
+INFO  Applied data type archive: generic_clib (ApplyDataArchiveAnalyzer)  
+INFO  -----------------------------------------------------
+    ASCII Strings                              0.446 secs
+    Apply Data Archives                        0.281 secs
+    Call Convention ID                         0.837 secs
+    Call-Fixup Installer                       0.004 secs
+    Create Address Tables                      0.004 secs
+    Create Function                            0.061 secs
+    DWARF                                      0.301 secs
+    Data Reference                             0.040 secs
+    Decompiler Switch Analysis                 1.141 secs
+    Demangler GNU                              0.035 secs
+    Disassemble Entry Points                   0.148 secs
+    ELF Scalar Operand References              0.051 secs
+    Embedded Media                             0.002 secs
+    External Entry References                  0.001 secs
+    Function ID                                0.029 secs
+    Function Start Pre Search                  0.006 secs
+    Function Start Search                      0.008 secs
+    Function Start Search After Code           0.002 secs
+    Function Start Search After Data           0.001 secs
+    GCC Exception Handlers                     0.030 secs
+    Non-Returning Functions - Discovered       0.004 secs
+    Non-Returning Functions - Known            0.003 secs
+    Reference                                  0.060 secs
+    Shared Return Calls                        0.012 secs
+    Source Language Support                    0.002 secs
+    Stack                                      0.158 secs
+    Subroutine References                      0.008 secs
+    Subroutine References - One Time           0.000 secs
+    Variadic Function Signature Override       1.678 secs
+    X86 Function Callee Purge                  0.006 secs
+    x86 Constant Reference Analyzer            0.175 secs
+-----------------------------------------------------
+     Total Time   5 secs
+-----------------------------------------------------
+ (AutoAnalysisManager)  
+INFO  REPORT: Analysis succeeded for file: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_mysql.so (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: ExportGoip.java '/workspace/scratch/a743920937ed/goip_reverse/results'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /workspace/scratch/a743920937ed/goip_reverse/scripts/ExportGoip.java (HeadlessAnalyzer)  
+WARN  Decompiling 00017000, pcode error at 00017000: Unable to disassemble EXTERNAL block location: 00017000 (DecompileCallback)  
+WARN  Decompiling 00017004, pcode error at 00017004: Unable to disassemble EXTERNAL block location: 00017004 (DecompileCallback)  
+WARN  Decompiling 00017008, pcode error at 00017008: Unable to disassemble EXTERNAL block location: 00017008 (DecompileCallback)  
+WARN  Decompiling 0001700c, pcode error at 0001700c: Unable to disassemble EXTERNAL block location: 0001700c (DecompileCallback)  
+WARN  Decompiling 00017010, pcode error at 00017010: Unable to disassemble EXTERNAL block location: 00017010 (DecompileCallback)  
+WARN  Decompiling 00017014, pcode error at 00017014: Unable to disassemble EXTERNAL block location: 00017014 (DecompileCallback)  
+WARN  Decompiling 00017018, pcode error at 00017018: Unable to disassemble EXTERNAL block location: 00017018 (DecompileCallback)  
+WARN  Decompiling 0001701c, pcode error at 0001701c: Unable to disassemble EXTERNAL block location: 0001701c (DecompileCallback)  
+WARN  Decompiling 00017020, pcode error at 00017020: Unable to disassemble EXTERNAL block location: 00017020 (DecompileCallback)  
+WARN  Decompiling 00017028, pcode error at 00017028: Unable to disassemble EXTERNAL block location: 00017028 (DecompileCallback)  
+WARN  Decompiling 0001702c, pcode error at 0001702c: Unable to disassemble EXTERNAL block location: 0001702c (DecompileCallback)  
+WARN  Decompiling 00017030, pcode error at 00017030: Unable to disassemble EXTERNAL block location: 00017030 (DecompileCallback)  
+WARN  Decompiling 00017034, pcode error at 00017034: Unable to disassemble EXTERNAL block location: 00017034 (DecompileCallback)  
+WARN  Decompiling 00017038, pcode error at 00017038: Unable to disassemble EXTERNAL block location: 00017038 (DecompileCallback)  
+WARN  Decompiling 0001703c, pcode error at 0001703c: Unable to disassemble EXTERNAL block location: 0001703c (DecompileCallback)  
+WARN  Decompiling 00017040, pcode error at 00017040: Unable to disassemble EXTERNAL block location: 00017040 (DecompileCallback)  
+WARN  Decompiling 00017044, pcode error at 00017044: Unable to disassemble EXTERNAL block location: 00017044 (DecompileCallback)  
+WARN  Decompiling 00017048, pcode error at 00017048: Unable to disassemble EXTERNAL block location: 00017048 (DecompileCallback)  
+WARN  Decompiling 0001704c, pcode error at 0001704c: Unable to disassemble EXTERNAL block location: 0001704c (DecompileCallback)  
+WARN  Decompiling 00017050, pcode error at 00017050: Unable to disassemble EXTERNAL block location: 00017050 (DecompileCallback)  
+WARN  Decompiling 00017054, pcode error at 00017054: Unable to disassemble EXTERNAL block location: 00017054 (DecompileCallback)  
+WARN  Decompiling 00017058, pcode error at 00017058: Unable to disassemble EXTERNAL block location: 00017058 (DecompileCallback)  
+INFO  ExportGoip.java> GOIP_EXPORT functions=58 decompiled=58 failed=0 (GhidraScript)  
+INFO  ANALYZING changes made by post scripts: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_mysql.so (HeadlessAnalyzer)  
+INFO  REPORT: Post-analysis succeeded for file: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__relayauth_mysql.so (HeadlessAnalyzer)  
+INFO  /relay5-beta-1.0__relay5__relayauth_mysql.so: file created (root) (LocalFileSystem)  
+INFO  REPORT: Save succeeded for: /relay5-beta-1.0__relay5__relayauth_mysql.so (GoIP_9:/relay5-beta-1.0__relay5__relayauth_mysql.so) (HeadlessAnalyzer)  
+INFO  REPORT: Import succeeded (HeadlessAnalyzer)  

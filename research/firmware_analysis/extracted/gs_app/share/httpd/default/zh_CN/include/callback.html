@@ -1,0 +1,175 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set SMS_MODE:=$(sms_mode)>
+  <%if $(SMS_MODE='DIAL')>
+  <%set SMS_DIAL_ENABLE:=$(sms_dial)>
+  <%set SMS_PREFIX:=$(sms_dial_prefix)>
+  <%endif>
+  <%if $(SMS_MODE='RELAY')>
+  <%set SMS_FW_NUM:=$(sms_fw_num)>
+  <%set SMS_FW_GSM_NUM:=$(sms_fw_gsm_num)>
+  <%endif>
+  <%if $(ENDPOINT_TYPE='SIP')>
+  <%set SIP_CID_FW_MODE:=$(cid_fw_mode)>
+  <%endif>
+  <%if $(SIP_CID_FW_MODE='1')>
+  <%set CID_FW_PREFIX:=$(cid_fw_prefix)>
+  <%endif>
+  <%if $(ENDPOINT_TYPE='H323')>
+  <%set H323_CID_FW:=$(h323_cid_fw='on'?'1':'0')>
+  <%endif>
+
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line1_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+
+             <td width="120" height="25" class="title1">SMS回拨模式</td>
+             <td width="160" class="text">
+  <select name="sms_mode" id="sms_mode_select" class="select" onchange="toggle_selected('sms_mode', 'hide')">
+     <option value="DISABLE" $(SMS_MODE='DISABLE'?'selected':'')>禁用</option>
+     <option value="DIAL" $(SMS_MODE='DIAL'?'selected':'')>拨号</option>
+     <option value="RELAY" $(SMS_MODE='RELAY'?'selected':'')>中转</option>
+  </select>
+             </td>
+		
+            </tr>
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+                   <div class="invisible"><br><span class="stitle">SMS Mode - Dial</span></div>
+
+                <div id="sms_mode_DIAL_div" class="$(SMS_MODE='DIAL'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">SMS拨号</td>
+                     <td width="160" class="text">
+  <select name="sms_dial" id="sms_dial_select" class="select" onchange="toggle_selected('sms_dial', 'hide')">
+     <option value="1" $(SMS_DIAL_ENABLE='1'?'selected':'')>模式1</option>
+     <option value="2" $(SMS_DIAL_ENABLE='2'?'selected':'')>模式2</option>
+     <option value="3" $(SMS_DIAL_ENABLE='3'?'selected':'')>模式3</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">SMS拨号前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sms_dial_prefix" id="sms_dial_prefix" value="$(SMS_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br><span class="stitle">SMS Mode - Relay</span></div>
+
+                <div id="sms_mode_RELAY_div" class="$(SMS_MODE='RELAY'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">SMS中转VoIP号码</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sms_fw_num" id="sms_fw_num" value="$(SMS_FW_NUM)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">SMS中转GSM号码</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sms_fw_gsm_num" id="sms_fw_gsm_num" value="$(SMS_FW_GSM_NUM)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br></div>
+                 </td>
+                </tr>
+
+              </table>
+
+             </td>
+            </tr>
+
+            <%if $(ENDPOINT_TYPE='SIP')>
+            <tr>
+
+             <td width="120" height="25" class="title1">CID穿透模式</td>
+             <td width="160" class="text">
+  <select name="cid_fw_mode" id="cid_fw_mode_select" class="select" onchange="toggle_selected('cid_fw_mode', 'hide')">
+     <option value="3" $(SIP_CID_FW_MODE='3'?'selected':'')>禁用</option>
+     <option value="0" $(SIP_CID_FW_MODE='0'?'selected':'')>使用Remote Party ID</option>
+     <option value="1" $(SIP_CID_FW_MODE='1'?'selected':'')>使用CID作为SIP主叫号码</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+
+                <div id="cid_fw_mode_1_div" class="$(SIP_CID_FW_MODE='1'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;CID前缀</td>
+                     <td width="160" class="text">
+                      <input type="text" name="cid_fw_prefix" id="cid_fw_prefix" value="$(CID_FW_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                 </td>
+                </tr>
+
+              </table>
+
+             </td>
+            </tr>
+            <%endif>
+            <%if $(ENDPOINT_TYPE='H323')>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>CID穿透</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="h323_cid_fw" value="on" id="h323_cid_fw_enable" disabledbyelement="" onclick="toggle('h323_cid_fw_div', 1)" $(H323_CID_FW='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="h323_cid_fw" value="off" id="h323_cid_fw_disable" disabledbyelement="" onclick="toggle('h323_cid_fw_div', 0)" $(H323_CID_FW!='1'?'checked':'')><span>禁用</span>             </td>
+            </tr>
+            <%endif>
+          </table>
+
+         </div>
+         </td>
+        </tr>
+
+      </table>
+

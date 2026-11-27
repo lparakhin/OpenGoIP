@@ -1,0 +1,199 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set UNASNUM_C:=$(unasunm_c)>
+  <%set NOROUTE_C:=$(noroute_c)>
+  <%set CHUNACPT_C:=$(chunacpt_c)>
+  <%set OPDTB_C:=$(opdtb_c)>
+  <%set CLC_C:=$(clc_c)>
+  <%set BUSY_C:=$(busy_c)>
+  <%set NORSP_C:=$(norsp_s)>
+  <%set NOANS_C:=$(noans_c)>
+  <%set CRJ_C:=$(crj_c)>
+  <%set NUMC_C:=$(num_c)>
+  <%set DSTOORD_C:=$(dstoord_c)>
+  <%set INVNUM_C:=$(invnum_c)>
+  <%set FRJT_C:=$(frjt_c)>
+  <%set OFFLINE_C:=$(offine_c)>
+  <%set NOCC_C:=$(nocc_c)>
+  <%set NETOORD_C:=$(netoord_c)>
+  <%set TMPF_C:=$(tmpf_c)>
+  <%set SWEC_C:=$(swec_c)>
+  <%set ACSID_C:=$(acsid_c)>
+  <%set NOTAVB_C:=$(notavb_c)>
+  <%set RESUNA_C:=$(resuna_c)>
+  <%set NO_ANS_CODE:=$(no_ans_code)>
+  <%call system.exec: /httpd_bin/echocmd, CFGSIPCODE>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="sip_timers" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">GSM Reason</td>
+             <td width="160" class="title1">SIP Response Code</td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Unassigned (unallocated) number</td>
+             <td width="160" class="text">
+              <input type="text" name="unasunm_c" id="unasunm_c" value="$(UNASNUM_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">No route to destination</td>
+             <td width="160" class="text">
+              <input type="text" name="noroute_c" id="noroute_c" value="$(NOROUTE_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Channel unacceptable</td>
+             <td width="160" class="text">
+              <input type="text" name="chunacpt_c" id="chunacpt_c" value="$(CHUNACPT_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Operator determined barring</td>
+             <td width="160" class="text">
+              <input type="text" name="opdtb_c" id="opdtb_c" value="$(OPDTB_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Normal call clearing</td>
+             <td width="160" class="text">
+              <input type="text" name="clc_c" id="clc_c" value="$(CLC_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">User busy</td>
+             <td width="160" class="text">
+              <input type="text" name="busy_c" id="busy_c" value="$(BUSY_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">No user responding</td>
+             <td width="160" class="text">
+              <input type="text" name="norsp_s" id="norsp_s" value="$(NORSP_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">User alerting, no answer</td>
+             <td width="160" class="text">
+              <input type="text" name="noans_c" id="noans_c" value="$(NOANS_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Call rejected</td>
+             <td width="160" class="text">
+              <input type="text" name="crj_c" id="crj_c" value="$(CRJ_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Number changed</td>
+             <td width="160" class="text">
+              <input type="text" name="num_c" id="num_c" value="$(NUMC_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Destination out of order</td>
+             <td width="160" class="text">
+              <input type="text" name="dstoord_c" id="dstoord_c" value="$(DSTOORD_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Invalid number format (incomplete number)</td>
+             <td width="160" class="text">
+              <input type="text" name="invnum_c" id="invnum_c" value="$(INVNUM_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Facility rejected</td>
+             <td width="160" class="text">
+              <input type="text" name="frjt_c" id="frjt_c" value="$(FRJT_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Normal, unspecified</td>
+             <td width="160" class="text">
+              <input type="text" name="offine_c" id="offine_c" value="$(OFFLINE_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">No circuit/channel available</td>
+             <td width="160" class="text">
+              <input type="text" name="nocc_c" id="nocc_c" value="$(NOCC_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Network out of order</td>
+             <td width="160" class="text">
+              <input type="text" name="netoord_c" id="netoord_c" value="$(NETOORD_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Temporary failure</td>
+             <td width="160" class="text">
+              <input type="text" name="tmpf_c" id="tmpf_c" value="$(TMPF_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Switching equipment congestion</td>
+             <td width="160" class="text">
+              <input type="text" name="swec_c" id="swec_c" value="$(SWEC_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Access information discarded</td>
+             <td width="160" class="text">
+              <input type="text" name="acsid_c" id="acsid_c" value="$(ACSID_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Requested circuit/channel not available</td>
+             <td width="160" class="text">
+              <input type="text" name="notavb_c" id="notavb_c" value="$(NOTAVB_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Resources unavailable, unspecified</td>
+             <td width="160" class="text">
+              <input type="text" name="resuna_c" id="resuna_c" value="$(RESUNA_C)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Others</td>
+             <td width="160" class="text">
+              <input type="text" name="no_ans_code" id="no_ans_code" value="$(NO_ANS_CODE)" class="edit" onblur="onblur_check_integer(this, 400, 699)" onfocus="onfocus_check_integer(this, 400, 699)">
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

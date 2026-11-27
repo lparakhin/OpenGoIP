@@ -1,0 +1,892 @@
+<%if $(httpd.requestMethod='GET')>
+  <%if $(action='del')>
+    <%call system.exec: /httpd_bin/delosms, $(line), $(pos)>
+    <%call syscfg.apply>
+    <%if $(httpd.authUser='sms') >
+     <%call httpd.relativeRedirect: sms.html?type=sms_outbox&code=utf8&line=$(line)>
+    <%else>
+     <%call httpd.relativeRedirect: tools.html?type=sms_outbox&code=utf8&line=$(line)>
+    <%endif>
+  <%endif>
+<%endif>
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+<style type="text/css">
+    .table_fix {
+        table-layout: fixed;
+
+        /*width: 100%;*/
+    }
+    .sms_content{
+        /*color: #666666;*/
+        font-family: helvetica,arial;
+        text-indent: 2em;
+        padding-bottom: 20px;
+    }
+    .button1 {
+        width: 80px;
+        height: 25px;
+        font-size: small;
+        /*font-weight: bold;*/
+        /*letter-spacing: 4px;!*中文使用*!*/
+        background-color: inherit;
+        border-radius: 7.5px;
+        color: #003366;
+        cursor: pointer;
+    }
+    .button1:hover{
+        /*text-decoration: underline;*/
+        color: blue;
+    }
+    .button2 {
+        /*width: 80%;*/
+        /*height: 80%;*/
+        font-size: inherit;
+        /*font-weight: bold;*/
+        /*letter-spacing: 4px;*/
+        background-color: inherit;
+        border-radius: 7.5px;
+        color: #003366;
+        cursor: pointer;
+    }
+
+    .row11 {
+        /*width: 25%;*/
+        white-space: nowrap;
+        text-align: left;
+        vertical-align: bottom;
+        border-bottom:1px solid grey;
+        height: 40px;
+        /*font-weight: bold;*/
+        color: #003366;
+        font-size: inherit;
+    }
+    .row12 {
+        /*width: 25%;*/
+        text-align: right;
+        vertical-align: bottom;
+        border-bottom:1px solid grey;
+        height: 40px;
+        /*font-weight: bold;*/
+        color: #003366;
+        font-size: inherit;
+    }
+</style>
+<div>
+	<div>
+	<table border="0" cellpadding="0" cellspacing="0" width="100%">
+	<tr>
+		<td colspan="3" class="title2" height="25">SMS OutBox</td>
+	</tr>
+
+	<tr>
+		<td colspan="3" class="text">
+             <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+		<td class="text"><input type=radio name="line" value="1" onclick="toggle2('sms_outbox_tab', $(TELPORT), 0)" checked>Line 1</td>
+                <%if $(TELPORT -ge 2)>
+                <td class="text"><input type=radio name="line" value="2" onclick="toggle2('sms_outbox_tab', $(TELPORT), 1)">Line 2</td>
+                <%endif>
+                <%if $(TELPORT -ge 3)>
+                <td class="text"><input type=radio name="line" value="3" onclick="toggle2('sms_outbox_tab', $(TELPORT), 2)">Line 3</td>
+                <%endif>
+                <%if $(TELPORT -ge 4)>
+                <td class="text"><input type=radio name="line" value="4" onclick="toggle2('sms_outbox_tab', $(TELPORT), 3)">Line 4</td>
+                <%endif>
+                <%if $(TELPORT -ge 5)>
+                <td class="text"><input type=radio name="line" value="5" onclick="toggle2('sms_outbox_tab', $(TELPORT), 4)">Line 5</td>
+                <%endif>
+                <%if $(TELPORT -ge 6)>
+                <td class="text"><input type=radio name="line" value="6" onclick="toggle2('sms_outbox_tab', $(TELPORT), 5)">Line 6</td>
+                <%endif>
+                <%if $(TELPORT -ge 7)>
+                <td class="text"><input type=radio name="line" value="7" onclick="toggle2('sms_outbox_tab', $(TELPORT), 6)">Line 7</td>
+                <%endif>
+                <%if $(TELPORT -ge 8)>
+                <td class="text"><input type=radio name="line" value="8" onclick="toggle2('sms_outbox_tab', $(TELPORT), 7)">Line 8</td>
+                <%endif>
+                </tr>
+                <tr>
+                <%if $(TELPORT -ge 9)>
+                <td class="text"><input type=radio name="line" value="9" onclick="toggle2('sms_outbox_tab', $(TELPORT), 8)">Line 9</td>
+                <%endif>
+                <%if $(TELPORT -ge 10)>
+                <td class="text"><input type=radio name="line" value="10" onclick="toggle2('sms_outbox_tab', $(TELPORT), 9)">Line 10</td>
+                <%endif>
+                <%if $(TELPORT -ge 11)>
+                <td class="text"><input type=radio name="line" value="11" onclick="toggle2('sms_outbox_tab', $(TELPORT), 10)">Line 11</td>
+                <%endif>
+                <%if $(TELPORT -ge 12)>
+                <td class="text"><input type=radio name="line" value="12" onclick="toggle2('sms_outbox_tab', $(TELPORT), 11)">Line 12</td>
+                <%endif>
+                <%if $(TELPORT -ge 13)>
+                <td class="text"><input type=radio name="line" value="13" onclick="toggle2('sms_outbox_tab', $(TELPORT), 12)">Line 13</td>
+                <%endif>
+                <%if $(TELPORT -ge 14)>
+                <td class="text"><input type=radio name="line" value="14" onclick="toggle2('sms_outbox_tab', $(TELPORT), 13)">Line 14</td>
+                <%endif>
+                <%if $(TELPORT -ge 15)>
+                <td class="text"><input type=radio name="line" value="15" onclick="toggle2('sms_outbox_tab', $(TELPORT), 14)">Line 15</td>
+                <%endif>
+                <%if $(TELPORT -ge 16)>
+                <td class="text"><input type=radio name="line" value="16" onclick="toggle2('sms_outbox_tab', $(TELPORT), 15)">Line 16</td>
+                <%endif>
+                </tr>
+                <tr>
+                <%if $(TELPORT -ge 17)>
+                <td class="text"><input type=radio name="line" value="17" onclick="toggle2('sms_outbox_tab', $(TELPORT), 16)">Line 17</td>
+                <%endif>
+                <%if $(TELPORT -ge 18)>
+                <td class="text"><input type=radio name="line" value="18" onclick="toggle2('sms_outbox_tab', $(TELPORT), 17)">Line 18</td>
+                <%endif>
+                <%if $(TELPORT -ge 19)>
+                <td class="text"><input type=radio name="line" value="19" onclick="toggle2('sms_outbox_tab', $(TELPORT), 18)">Line 19</td>
+                <%endif>
+                <%if $(TELPORT -ge 20)>
+                <td class="text"><input type=radio name="line" value="20" onclick="toggle2('sms_outbox_tab', $(TELPORT), 19)">Line 20</td>
+                <%endif>
+                <%if $(TELPORT -ge 21)>
+                <td class="text"><input type=radio name="line" value="21" onclick="toggle2('sms_outbox_tab', $(TELPORT), 20)">Line 21</td>
+                <%endif>
+                <%if $(TELPORT -ge 22)>
+                <td class="text"><input type=radio name="line" value="22" onclick="toggle2('sms_outbox_tab', $(TELPORT), 21)">Line 22</td>
+                <%endif>
+                <%if $(TELPORT -ge 23)>
+                <td class="text"><input type=radio name="line" value="23" onclick="toggle2('sms_outbox_tab', $(TELPORT), 22)">Line 23</td>
+                <%endif>
+                <%if $(TELPORT -ge 24)>
+                <td class="text"><input type=radio name="line" value="24" onclick="toggle2('sms_outbox_tab', $(TELPORT), 23)">Line 24</td>
+                <%endif>
+                </tr>
+                <tr>
+                <%if $(TELPORT -ge 25)>
+                <td class="text"><input type=radio name="line" value="25" onclick="toggle2('sms_outbox_tab', $(TELPORT), 24)">Line 25</td>
+                <%endif>
+                <%if $(TELPORT -ge 26)>
+                <td class="text"><input type=radio name="line" value="26" onclick="toggle2('sms_outbox_tab', $(TELPORT), 25)">Line 26</td>
+                <%endif>
+                <%if $(TELPORT -ge 27)>
+                <td class="text"><input type=radio name="line" value="27" onclick="toggle2('sms_outbox_tab', $(TELPORT), 26)">Line 27</td>
+                <%endif>
+                <%if $(TELPORT -ge 28)>
+                <td class="text"><input type=radio name="line" value="28" onclick="toggle2('sms_outbox_tab', $(TELPORT), 27)">Line 28</td>
+                <%endif>
+                <%if $(TELPORT -ge 29)>
+                <td class="text"><input type=radio name="line" value="29" onclick="toggle2('sms_outbox_tab', $(TELPORT), 28)">Line 29</td>
+                <%endif>
+                <%if $(TELPORT -ge 30)>
+                <td class="text"><input type=radio name="line" value="30" onclick="toggle2('sms_outbox_tab', $(TELPORT), 29)">Line 30</td>
+                <%endif>
+                <%if $(TELPORT -ge 31)>
+                <td class="text"><input type=radio name="line" value="31" onclick="toggle2('sms_outbox_tab', $(TELPORT), 30)">Line 31</td>
+                <%endif>
+                <%if $(TELPORT -ge 32)>
+                <td class="text"><input type=radio name="line" value="32" onclick="toggle2('sms_outbox_tab', $(TELPORT), 31)">Line 32</td>
+                <%endif>
+                </tr>
+              </table>
+		</td>
+
+	</tr>
+
+	</table>
+	</div>
+
+
+        <%if $(TELPORT -ge 1)>
+        <div id="sms_outbox_tab_0_div" class="visable">
+                <table border="0" name="l1_sms_outbox" id="l1_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line1" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=1&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line1" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 2)>
+        <div id="sms_outbox_tab_1_div" class="invisible">
+                <table border="0" name="l2_sms_outbox" id="l2_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line2" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=2&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line2" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 3)>
+        <div id="sms_outbox_tab_2_div" class="invisible">
+                <table border="0" name="l3_sms_outbox" id="l3_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line3" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=3&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line3" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 4)>
+        <div id="sms_outbox_tab_3_div" class="invisible">
+                <table border="0" name="l4_sms_outbox" id="l4_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line4" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=4&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line4" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 5)>
+        <div id="sms_outbox_tab_4_div" class="invisible">
+                <table border="0" name="l5_sms_outbox" id="l5_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line5" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=5&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line5" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 6)>
+        <div id="sms_outbox_tab_5_div" class="invisible">
+                <table border="0" name="l6_sms_outbox" id="l6_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line6" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=6&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line6" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 7)>
+        <div id="sms_outbox_tab_6_div" class="invisible">
+                <table border="0" name="l7_sms_outbox" id="l7_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line7" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=7&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line7" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 8)>
+        <div id="sms_outbox_tab_7_div" class="invisible">
+                <table border="0" name="l8_sms_outbox" id="l8_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line8" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=8&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line8" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 9)>
+        <div id="sms_outbox_tab_8_div" class="invisible">
+                <table border="0" name="l9_sms_outbox" id="l9_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line9" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=9&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line9" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 10)>
+        <div id="sms_outbox_tab_9_div" class="invisible">
+                <table border="0" name="l10_sms_outbox" id="l10_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line10" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=10&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line10" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 11)>
+        <div id="sms_outbox_tab_10_div" class="invisible">
+                <table border="0" name="l11_sms_outbox" id="l11_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line11" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=11&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line11" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 12)>
+        <div id="sms_outbox_tab_11_div" class="invisible">
+                <table border="0" name="l12_sms_outbox" id="l12_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line12" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=12&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line12" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 13)>
+        <div id="sms_outbox_tab_12_div" class="invisible">
+                <table border="0" name="l13_sms_outbox" id="l13_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line13" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=13&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line13" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 14)>
+        <div id="sms_outbox_tab_13_div" class="invisible">
+                <table border="0" name="l14_sms_outbox" id="l14_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line14" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=14&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line14" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 15)>
+        <div id="sms_outbox_tab_14_div" class="invisible">
+                <table border="0" name="l15_sms_outbox" id="l15_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line15" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=15&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line15" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 16)>
+        <div id="sms_outbox_tab_15_div" class="invisible">
+                <table border="0" name="l16_sms_outbox" id="l16_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line16" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=16&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line16" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 17)>
+        <div id="sms_outbox_tab_16_div" class="invisible">
+                <table border="0" name="l17_sms_outbox" id="l17_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line17" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=17&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line17" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 18)>
+        <div id="sms_outbox_tab_17_div" class="invisible">
+                <table border="0" name="l18_sms_outbox" id="l18_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line18" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=18&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line18" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 19)>
+        <div id="sms_outbox_tab_18_div" class="invisible">
+                <table border="0" name="l19_sms_outbox" id="l19_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line19" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=19&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line19" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 20)>
+        <div id="sms_outbox_tab_19_div" class="invisible">
+                <table border="0" name="l20_sms_outbox" id="l20_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line20" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=20&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line20" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 21)>
+        <div id="sms_outbox_tab_20_div" class="invisible">
+                <table border="0" name="l21_sms_outbox" id="l21_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line21" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=21&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line21" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 22)>
+        <div id="sms_outbox_tab_21_div" class="invisible">
+                <table border="0" name="l22_sms_outbox" id="l22_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line22" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=22&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line22" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 23)>
+        <div id="sms_outbox_tab_22_div" class="invisible">
+                <table border="0" name="l23_sms_outbox" id="l23_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line23" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=23&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line23" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 24)>
+        <div id="sms_outbox_tab_23_div" class="invisible">
+                <table border="0" name="l24_sms_outbox" id="l24_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line24" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=24&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line24" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 25)>
+        <div id="sms_outbox_tab_24_div" class="invisible">
+                <table border="0" name="l25_sms_outbox" id="l25_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line25" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=25&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line25" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 26)>
+        <div id="sms_outbox_tab_25_div" class="invisible">
+                <table border="0" name="l26_sms_outbox" id="l26_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line26" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=26&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line26" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 27)>
+        <div id="sms_outbox_tab_26_div" class="invisible">
+                <table border="0" name="l27_sms_outbox" id="l27_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line27" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=27&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line27" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 28)>
+        <div id="sms_outbox_tab_27_div" class="invisible">
+                <table border="0" name="l28_sms_outbox" id="l28_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line28" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=28&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line28" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 29)>
+        <div id="sms_outbox_tab_28_div" class="invisible">
+                <table border="0" name="l29_sms_outbox" id="l29_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line29" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=29&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line29" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 30)>
+        <div id="sms_outbox_tab_29_div" class="invisible">
+                <table border="0" name="l30_sms_outbox" id="l30_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line30" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=30&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line30" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 31)>
+        <div id="sms_outbox_tab_30_div" class="invisible">
+                <table border="0" name="l31_sms_outbox" id="l31_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line31" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=31&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line31" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+        <%if $(TELPORT -ge 32)>
+        <div id="sms_outbox_tab_31_div" class="invisible">
+                <table border="0" name="l32_sms_outbox" id="l32_sms_outbox" cellpadding="0" cellspacing="0" width="100%">
+
+
+                </table>
+                <table border="0" cellpadding="0" cellspacing="0" width="100" align="left" >
+                        <tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line32" class="button2" value="Delete all messages" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=32&pos=-1'"></td></tr><tr>
+                                <td width="50" height="25" class="title1" align="left"><input type="button" name="line32" class="button2" value="Clear all messages for all Lines" onclick="if(confirm('Sure to Delete?')) window.location.href='?action=del&type=sms_outbox&line=-1&pos=-1'"></td>
+
+                        </tr>
+
+                </table>
+        </div>
+        <%endif>
+
+</div>
+<script language="javascript">
+
+function sms_row_insert(sms_outbox, sms, pos, line)
+{ 
+   for(var j=0;j<20;j++){
+       var row1=sms_outbox.insertRow(sms_outbox.rows.length);
+       var col;
+       var sms_time, sms_num, sms_msg, posb;
+       var sms_now = sms[pos];
+
+       posb=sms_now.indexOf(",");
+       if(posb == -1 ) {
+           if(++pos > 19) pos = 19;
+           continue;
+       }
+       sms_time=sms_now.slice(0, posb++ );
+
+       posn=sms_now.indexOf(",", posb);
+       if(posn == -1 ) {
+           if(++pos > 19) pos = 19;
+           continue;
+       }
+       sms_num=sms_now.slice(posb, posn++ );
+
+       sms_msg=sms_now.slice(posn);
+
+       col = row1.insertCell(0);
+       col.setAttribute('class','row11');
+       col.innerHTML = "Time:"+sms_time;
+       col = row1.insertCell(1);
+       col.setAttribute('class','row11');
+       col.innerHTML = "To:"+sms_num;
+       col = row1.insertCell(2);
+       col.setAttribute('class','row12');
+       col.innerHTML = "<input type='button' name='delete_"+line+"_"+pos+"' class='button1' value='Delete'  onclick='if(confirm(\"确认删除?\")) window.location.href=\"?action=del&type=sms_outbox&line="+line+"&pos="+pos+"\"'>";
+       row2 = sms_outbox.insertRow();
+       col = row2.insertCell(0);
+       col.setAttribute('colspan','3');
+       col.setAttribute('class','sms_content');
+       col.innerHTML = sms_msg;
+       if(++pos > 19) pos = 19;
+   }
+}
+var sms;
+pos=0;
+
+<%if $(TELPORT -ge 1)>
+sms= ["$(L1_SMSO1)","$(L1_SMSO2)","$(L1_SMSO3)","$(L1_SMSO4)","$(L1_SMSO5)","$(L1_SMSO6)","$(L1_SMSO7)","$(L1_SMSO8)","$(L1_SMSO9)","$(L1_SMSO10)","$(L1_SMSO11)","$(L1_SMSO12)","$(L1_SMSO13)","$(L1_SMSO14)","$(L1_SMSO15)","$(L1_SMSO16)","$(L1_SMSO17)","$(L1_SMSO18)","$(L1_SMSO19)","$(L1_SMSO20)"];
+sms_row_insert(l1_sms_outbox, sms, pos, 1);
+<%endif>
+<%if $(TELPORT -ge 2)>
+sms= ["$(L2_SMSO1)","$(L2_SMSO2)","$(L2_SMSO3)","$(L2_SMSO4)","$(L2_SMSO5)","$(L2_SMSO6)","$(L2_SMSO7)","$(L2_SMSO8)","$(L2_SMSO9)","$(L2_SMSO10)","$(L2_SMSO11)","$(L2_SMSO12)","$(L2_SMSO13)","$(L2_SMSO14)","$(L2_SMSO15)","$(L2_SMSO16)","$(L2_SMSO17)","$(L2_SMSO18)","$(L2_SMSO19)","$(L1_SMSO20)"];
+sms_row_insert(l2_sms_outbox, sms, pos, 2);
+<%endif>
+<%if $(TELPORT -ge 3)>
+sms= ["$(L3_SMSO1)","$(L3_SMSO2)","$(L3_SMSO3)","$(L3_SMSO4)","$(L3_SMSO5)","$(L3_SMSO6)","$(L3_SMSO7)","$(L3_SMSO8)","$(L3_SMSO9)","$(L3_SMSO10)","$(L3_SMSO11)","$(L3_SMSO12)","$(L3_SMSO13)","$(L3_SMSO14)","$(L3_SMSO15)","$(L3_SMSO16)","$(L3_SMSO17)","$(L3_SMSO18)","$(L3_SMSO19)","$(L3_SMSO20)"];
+sms_row_insert(l3_sms_outbox, sms, pos, 3);
+<%endif>
+<%if $(TELPORT -ge 4)>
+sms= ["$(L4_SMSO1)","$(L4_SMSO2)","$(L4_SMSO3)","$(L4_SMSO4)","$(L4_SMSO5)","$(L4_SMSO6)","$(L4_SMSO7)","$(L4_SMSO8)","$(L4_SMSO9)","$(L4_SMSO10)","$(L4_SMSO11)","$(L4_SMSO12)","$(L4_SMSO13)","$(L4_SMSO14)","$(L4_SMSO15)","$(L4_SMSO16)","$(L4_SMSO17)","$(L4_SMSO18)","$(L4_SMSO19)","$(L4_SMSO20)"];
+sms_row_insert(l4_sms_outbox, sms, pos, 4);
+<%endif>
+<%if $(TELPORT -ge 5)>
+sms= ["$(L5_SMSO1)","$(L5_SMSO2)","$(L5_SMSO3)","$(L5_SMSO4)","$(L5_SMSO5)","$(L5_SMSO6)","$(L5_SMSO7)","$(L5_SMSO8)","$(L5_SMSO9)","$(L5_SMSO10)","$(L5_SMSO11)","$(L5_SMSO12)","$(L5_SMSO13)","$(L5_SMSO14)","$(L5_SMSO15)","$(L5_SMSO16)","$(L5_SMSO17)","$(L5_SMSO18)","$(L5_SMSO19)","$(L5_SMSO20)"];
+sms_row_insert(l5_sms_outbox, sms, pos, 5);
+<%endif>
+<%if $(TELPORT -ge 6)>
+sms= ["$(L6_SMSO1)","$(L6_SMSO2)","$(L6_SMSO3)","$(L6_SMSO4)","$(L6_SMSO5)","$(L6_SMSO6)","$(L6_SMSO7)","$(L6_SMSO8)","$(L6_SMSO9)","$(L6_SMSO10)","$(L6_SMSO11)","$(L6_SMSO12)","$(L6_SMSO13)","$(L6_SMSO14)","$(L6_SMSO15)","$(L6_SMSO16)","$(L6_SMSO17)","$(L6_SMSO18)","$(L6_SMSO19)","$(L6_SMSO20)"];
+sms_row_insert(l6_sms_outbox, sms, pos, 6);
+<%endif>
+<%if $(TELPORT -ge 7)>
+sms= ["$(L7_SMSO1)","$(L7_SMSO2)","$(L7_SMSO3)","$(L7_SMSO4)","$(L7_SMSO5)","$(L7_SMSO6)","$(L7_SMSO7)","$(L7_SMSO8)","$(L7_SMSO9)","$(L7_SMSO10)","$(L7_SMSO11)","$(L7_SMSO12)","$(L7_SMSO13)","$(L7_SMSO14)","$(L7_SMSO15)","$(L7_SMSO16)","$(L7_SMSO17)","$(L7_SMSO18)","$(L7_SMSO19)","$(L7_SMSO20)"];
+sms_row_insert(l7_sms_outbox, sms, pos, 7);
+<%endif>
+<%if $(TELPORT -ge 8)>
+sms= ["$(L8_SMSO1)","$(L8_SMSO2)","$(L8_SMSO3)","$(L8_SMSO4)","$(L8_SMSO5)","$(L8_SMSO6)","$(L8_SMSO7)","$(L8_SMSO8)","$(L8_SMSO9)","$(L8_SMSO10)","$(L8_SMSO11)","$(L8_SMSO12)","$(L8_SMSO13)","$(L8_SMSO14)","$(L8_SMSO15)","$(L8_SMSO16)","$(L8_SMSO17)","$(L8_SMSO18)","$(L8_SMSO19)","$(L8_SMSO20)"];
+sms_row_insert(l8_sms_outbox, sms, pos, 8);
+<%endif>
+<%if $(TELPORT -ge 9)>
+sms= ["$(L9_SMSO1)","$(L9_SMSO2)","$(L9_SMSO3)","$(L9_SMSO4)","$(L9_SMSO5)","$(L9_SMSO6)","$(L9_SMSO7)","$(L9_SMSO8)","$(L9_SMSO9)","$(L9_SMSO10)","$(L9_SMSO11)", "$(L9_SMSO12)","$(L9_SMSO13)","$(L9_SMSO14)","$(L9_SMSO15)","$(L9_SMSO16)","$(L9_SMSO17)","$(L9_SMSO18)","$(L9_SMSO19)","$(L9_SMSO20)"];
+sms_row_insert(l9_sms_outbox, sms, pos, 9);
+<%endif>
+<%if $(TELPORT -ge 10)>
+sms= ["$(L10_SMSO1)","$(L10_SMSO2)","$(L10_SMSO3)","$(L10_SMSO4)","$(L10_SMSO5)","$(L10_SMSO6)","$(L10_SMSO7)","$(L10_SMSO8)","$(L10_SMSO9)","$(L10_SMSO10)","$(L10_SMSO11)","$(L10_SMSO12)","$(L10_SMSO13)","$(L10_SMSO14)","$(L10_SMSO15)","$(L10_SMSO16)","$(L10_SMSO17)","$(L10_SMSO18)","$(L10_SMSO19)","$(L10_SMSO20)"];
+sms_row_insert(l10_sms_outbox, sms, pos, 10);
+<%endif>
+<%if $(TELPORT -ge 11)>
+sms= ["$(L11_SMSO1)","$(L11_SMSO2)","$(L11_SMSO3)","$(L11_SMSO4)","$(L11_SMSO5)","$(L11_SMSO6)","$(L11_SMSO7)","$(L11_SMSO8)","$(L11_SMSO9)","$(L11_SMSO10)","$(L11_SMSO11)","$(L11_SMSO12)","$(L11_SMSO13)","$(L11_SMSO14)","$(L11_SMSO15)","$(L11_SMSO16)","$(L11_SMSO17)","$(L11_SMSO18)","$(L11_SMSO19)","$(L11_SMSO20)"];
+sms_row_insert(l11_sms_outbox, sms, pos, 11);
+<%endif>
+<%if $(TELPORT -ge 12)>
+sms= ["$(L12_SMSO1)","$(L12_SMSO2)","$(L12_SMSO3)","$(L12_SMSO4)","$(L12_SMSO5)","$(L12_SMSO6)","$(L12_SMSO7)","$(L12_SMSO8)","$(L12_SMSO9)","$(L12_SMSO10)","$(L12_SMSO11)","$(L12_SMSO12)","$(L12_SMSO13)","$(L12_SMSO14)","$(L12_SMSO15)","$(L12_SMSO16)","$(L12_SMSO17)","$(L12_SMSO18)","$(L12_SMSO19)","$(L12_SMSO20)"];
+sms_row_insert(l12_sms_outbox, sms, pos, 12);
+<%endif>
+<%if $(TELPORT -ge 13)>
+sms= ["$(L13_SMSO1)","$(L13_SMSO2)","$(L13_SMSO3)","$(L13_SMSO4)","$(L13_SMSO5)","$(L13_SMSO6)","$(L13_SMSO7)","$(L13_SMSO8)","$(L13_SMSO9)","$(L13_SMSO10)","$(L13_SMSO11)","$(L13_SMSO12)","$(L13_SMSO13)","$(L13_SMSO14)","$(L13_SMSO15)","$(L13_SMSO16)","$(L13_SMSO17)","$(L13_SMSO18)","$(L13_SMSO19)","$(L13_SMSO20)"];
+sms_row_insert(l13_sms_outbox, sms, pos, 13);
+<%endif>
+<%if $(TELPORT -ge 14)>
+sms= ["$(L14_SMSO1)","$(L14_SMSO2)","$(L14_SMSO3)","$(L14_SMSO4)","$(L14_SMSO5)","$(L14_SMSO6)","$(L14_SMSO7)","$(L14_SMSO8)","$(L14_SMSO9)","$(L14_SMSO10)","$(L14_SMSO11)","$(L14_SMSO12)","$(L14_SMSO13)","$(L14_SMSO14)","$(L14_SMSO15)","$(L14_SMSO16)","$(L14_SMSO17)","$(L14_SMSO18)","$(L14_SMSO19)","$(L14_SMSO20)"];
+sms_row_insert(l14_sms_outbox, sms, pos, 14);
+<%endif>
+<%if $(TELPORT -ge 15)>
+sms= ["$(L15_SMSO1)","$(L15_SMSO2)","$(L15_SMSO3)","$(L15_SMSO4)","$(L15_SMSO5)","$(L15_SMSO6)","$(L15_SMSO7)","$(L15_SMSO8)","$(L15_SMSO9)","$(L15_SMSO10)","$(L15_SMSO11)","$(L15_SMSO12)","$(L15_SMSO13)","$(L15_SMSO14)","$(L15_SMSO15)","$(L15_SMSO16)","$(L15_SMSO17)","$(L15_SMSO18)","$(L15_SMSO19)","$(L15_SMSO20)"];
+sms_row_insert(l15_sms_outbox, sms, pos, 15);
+<%endif>
+<%if $(TELPORT -ge 16)>
+sms= ["$(L16_SMSO1)","$(L16_SMSO2)","$(L16_SMSO3)","$(L16_SMSO4)","$(L16_SMSO5)","$(L16_SMSO6)","$(L16_SMSO7)","$(L16_SMSO8)","$(L16_SMSO9)","$(L16_SMSO10)","$(L16_SMSO11)","$(L16_SMSO12)","$(L16_SMSO13)","$(L16_SMSO14)","$(L16_SMSO15)","$(L16_SMSO16)","$(L16_SMSO17)","$(L16_SMSO18)","$(L16_SMSO19)","$(L16_SMSO20)"];
+sms_row_insert(l16_sms_outbox, sms, pos, 16);
+<%endif>
+<%if $(TELPORT -ge 17)>
+sms= ["$(L17_SMSO1)","$(L17_SMSO2)","$(L17_SMSO3)","$(L17_SMSO4)","$(L17_SMSO5)","$(L17_SMSO6)","$(L17_SMSO7)","$(L17_SMSO8)","$(L17_SMSO9)","$(L17_SMSO10)","$(L17_SMSO11)","$(L17_SMSO12)","$(L17_SMSO13)","$(L17_SMSO14)","$(L17_SMSO15)","$(L17_SMSO16)","$(L17_SMSO17)","$(L17_SMSO18)","$(L17_SMSO19)","$(L17_SMSO20)"];
+sms_row_insert(l17_sms_outbox, sms, pos, 17);
+<%endif>
+<%if $(TELPORT -ge 18)>
+sms= ["$(L18_SMSO1)","$(L18_SMSO2)","$(L18_SMSO3)","$(L18_SMSO4)","$(L18_SMSO5)","$(L18_SMSO6)","$(L18_SMSO7)","$(L18_SMSO8)","$(L18_SMSO9)","$(L18_SMSO10)","$(L18_SMSO11)","$(L18_SMSO12)","$(L18_SMSO13)","$(L18_SMSO14)","$(L18_SMSO15)","$(L18_SMSO16)","$(L18_SMSO17)","$(L18_SMSO18)","$(L18_SMSO19)","$(L18_SMSO20)"];
+sms_row_insert(l18_sms_outbox, sms, pos, 18);
+<%endif>
+<%if $(TELPORT -ge 19)>
+sms= ["$(L19_SMSO1)","$(L19_SMSO2)","$(L19_SMSO3)","$(L19_SMSO4)","$(L19_SMSO5)","$(L19_SMSO6)","$(L19_SMSO7)","$(L19_SMSO8)","$(L19_SMSO9)","$(L19_SMSO10)","$(L19_SMSO11)","$(L19_SMSO12)","$(L19_SMSO13)","$(L19_SMSO14)","$(L19_SMSO15)","$(L19_SMSO16)","$(L19_SMSO17)","$(L19_SMSO18)","$(L19_SMSO19)","$(L19_SMSO20)"];
+sms_row_insert(l19_sms_outbox, sms, pos, 19);
+<%endif>
+<%if $(TELPORT -ge 20)>
+sms= ["$(L20_SMSO1)","$(L20_SMSO2)","$(L20_SMSO3)","$(L20_SMSO4)","$(L20_SMSO5)","$(L20_SMSO6)","$(L20_SMSO7)","$(L20_SMSO8)","$(L20_SMSO9)","$(L20_SMSO10)","$(L20_SMSO11)","$(L20_SMSO12)","$(L20_SMSO13)","$(L20_SMSO14)","$(L20_SMSO15)","$(L20_SMSO16)","$(L20_SMSO17)","$(L20_SMSO18)","$(L20_SMSO19)","$(L20_SMSO20)"];
+sms_row_insert(l20_sms_outbox, sms, pos, 20);
+<%endif>
+<%if $(TELPORT -ge 21)>
+sms= ["$(L21_SMSO1)","$(L21_SMSO2)","$(L21_SMSO3)","$(L21_SMSO4)","$(L21_SMSO5)","$(L21_SMSO6)","$(L21_SMSO7)","$(L21_SMSO8)","$(L21_SMSO9)","$(L21_SMSO10)","$(L21_SMSO11)","$(L21_SMSO12)","$(L21_SMSO13)","$(L21_SMSO14)","$(L21_SMSO15)","$(L21_SMSO16)","$(L21_SMSO17)","$(L21_SMSO18)","$(L21_SMSO19)","$(L21_SMSO20)"];
+sms_row_insert(l21_sms_outbox, sms, pos, 21);
+<%endif>
+<%if $(TELPORT -ge 22)>
+sms= ["$(L22_SMSO1)","$(L22_SMSO2)","$(L22_SMSO3)","$(L22_SMSO4)","$(L22_SMSO5)","$(L22_SMSO6)","$(L22_SMSO7)","$(L22_SMSO8)","$(L22_SMSO9)","$(L22_SMSO10)","$(L22_SMSO11)","$(L22_SMSO12)","$(L22_SMSO13)","$(L22_SMSO14)","$(L22_SMSO15)","$(L22_SMSO16)","$(L22_SMSO17)","$(L22_SMSO18)","$(L22_SMSO19)","$(L22_SMSO20)"];
+sms_row_insert(l22_sms_outbox, sms, pos, 22);
+<%endif>
+<%if $(TELPORT -ge 23)>
+sms= ["$(L23_SMSO1)","$(L23_SMSO2)","$(L23_SMSO3)","$(L23_SMSO4)","$(L23_SMSO5)","$(L23_SMSO6)","$(L23_SMSO7)","$(L23_SMSO8)","$(L23_SMSO9)","$(L23_SMSO10)","$(L23_SMSO11)","$(L23_SMSO12)","$(L23_SMSO13)","$(L23_SMSO14)","$(L23_SMSO15)","$(L23_SMSO16)","$(L23_SMSO17)","$(L23_SMSO18)","$(L23_SMSO19)","$(L23_SMSO20)"];
+sms_row_insert(l23_sms_outbox, sms, pos, 23);
+<%endif>
+<%if $(TELPORT -ge 24)>
+sms= ["$(L24_SMSO1)","$(L24_SMSO2)","$(L24_SMSO3)","$(L24_SMSO4)","$(L24_SMSO5)","$(L24_SMSO6)","$(L24_SMSO7)","$(L24_SMSO8)","$(L24_SMSO9)","$(L24_SMSO10)","$(L24_SMSO11)","$(L24_SMSO12)","$(L24_SMSO13)","$(L24_SMSO14)","$(L24_SMSO15)","$(L24_SMSO16)","$(L24_SMSO17)","$(L24_SMSO18)","$(L24_SMSO19)","$(L24_SMSO20)"];
+sms_row_insert(l24_sms_outbox, sms, pos, 24);
+<%endif>
+<%if $(TELPORT -ge 25)>
+sms= ["$(L25_SMSO1)","$(L25_SMSO2)","$(L25_SMSO3)","$(L25_SMSO4)","$(L25_SMSO5)","$(L25_SMSO6)","$(L25_SMSO7)","$(L25_SMSO8)","$(L25_SMSO9)","$(L25_SMSO10)","$(L25_SMSO11)","$(L25_SMSO12)","$(L25_SMSO13)","$(L25_SMSO14)","$(L25_SMSO15)","$(L25_SMSO16)","$(L25_SMSO17)","$(L25_SMSO18)","$(L25_SMSO19)","$(L25_SMSO20)"];
+sms_row_insert(l25_sms_outbox, sms, pos, 25);
+<%endif>
+<%if $(TELPORT -ge 26)>
+sms= ["$(L26_SMSO1)","$(L26_SMSO2)","$(L26_SMSO3)","$(L26_SMSO4)","$(L26_SMSO5)","$(L26_SMSO6)","$(L26_SMSO7)","$(L26_SMSO8)","$(L26_SMSO9)","$(L26_SMSO10)","$(L26_SMSO11)","$(L26_SMSO12)","$(L26_SMSO13)","$(L26_SMSO14)","$(L26_SMSO15)","$(L26_SMSO16)","$(L26_SMSO17)","$(L26_SMSO18)","$(L26_SMSO19)","$(L26_SMSO20)"];
+sms_row_insert(l26_sms_outbox, sms, pos, 26);
+<%endif>
+<%if $(TELPORT -ge 27)>
+sms= ["$(L27_SMSO1)","$(L27_SMSO2)","$(L27_SMSO3)","$(L27_SMSO4)","$(L27_SMSO5)","$(L27_SMSO6)","$(L27_SMSO7)","$(L27_SMSO8)","$(L27_SMSO9)","$(L27_SMSO10)","$(L27_SMSO11)","$(L27_SMSO12)","$(L27_SMSO13)","$(L27_SMSO14)","$(L27_SMSO15)","$(L27_SMSO16)","$(L27_SMSO17)","$(L27_SMSO18)","$(L27_SMSO19)","$(L27_SMSO20)"];
+sms_row_insert(l27_sms_outbox, sms, pos, 27);
+<%endif>
+<%if $(TELPORT -ge 28)>
+sms= ["$(L28_SMSO1)","$(L28_SMSO2)","$(L28_SMSO3)","$(L28_SMSO4)","$(L28_SMSO5)","$(L28_SMSO6)","$(L28_SMSO7)","$(L28_SMSO8)","$(L28_SMSO9)","$(L28_SMSO10)","$(L28_SMSO11)","$(L28_SMSO12)","$(L28_SMSO13)","$(L28_SMSO14)","$(L28_SMSO15)","$(L28_SMSO16)","$(L28_SMSO17)","$(L28_SMSO18)","$(L28_SMSO19)","$(L28_SMSO20)"];
+sms_row_insert(l28_sms_outbox, sms, pos, 28);
+<%endif>
+<%if $(TELPORT -ge 29)>
+sms= ["$(L29_SMSO1)","$(L29_SMSO2)","$(L29_SMSO3)","$(L29_SMSO4)","$(L29_SMSO5)","$(L29_SMSO6)","$(L29_SMSO7)","$(L29_SMSO8)","$(L29_SMSO9)","$(L29_SMSO10)","$(L29_SMSO11)","$(L29_SMSO12)","$(L29_SMSO13)","$(L29_SMSO14)","$(L29_SMSO15)","$(L29_SMSO16)","$(L29_SMSO17)","$(L29_SMSO18)","$(L29_SMSO19)","$(L29_SMSO20)"];
+sms_row_insert(l29_sms_outbox, sms, pos, 29);
+<%endif>
+<%if $(TELPORT -ge 30)>
+sms= ["$(L30_SMSO1)","$(L30_SMSO2)","$(L30_SMSO3)","$(L30_SMSO4)","$(L30_SMSO5)","$(L30_SMSO6)","$(L30_SMSO7)","$(L30_SMSO8)","$(L30_SMSO9)","$(L30_SMSO10)","$(L30_SMSO11)","$(L30_SMSO12)","$(L30_SMSO13)","$(L30_SMSO14)","$(L30_SMSO15)","$(L30_SMSO16)","$(L30_SMSO17)","$(L30_SMSO18)","$(L30_SMSO19)","$(L30_SMSO20)"];
+sms_row_insert(l30_sms_outbox, sms, pos, 30);
+<%endif>
+<%if $(TELPORT -ge 31)>
+sms= ["$(L31_SMSO1)","$(L31_SMSO2)","$(L31_SMSO3)","$(L31_SMSO4)","$(L31_SMSO5)","$(L31_SMSO6)","$(L31_SMSO7)","$(L31_SMSO8)","$(L31_SMSO9)","$(L31_SMSO10)","$(L31_SMSO11)","$(L31_SMSO12)","$(L31_SMSO13)","$(L31_SMSO14)","$(L31_SMSO15)","$(L31_SMSO16)","$(L31_SMSO17)","$(L31_SMSO18)","$(L31_SMSO19)","$(L31_SMSO20)"];
+sms_row_insert(l31_sms_outbox, sms, pos, 31);
+<%endif>
+<%if $(TELPORT -ge 32)>
+sms= ["$(L32_SMSO1)","$(L32_SMSO2)","$(L32_SMSO3)","$(L32_SMSO4)","$(L32_SMSO5)","$(L32_SMSO6)","$(L32_SMSO7)","$(L32_SMSO8)","$(L32_SMSO9)","$(L32_SMSO10)","$(L32_SMSO11)","$(L32_SMSO12)","$(L32_SMSO13)","$(L32_SMSO14)","$(L32_SMSO15)","$(L32_SMSO16)","$(L32_SMSO17)","$(L32_SMSO18)","$(L32_SMSO19)","$(L32_SMSO20)"];
+sms_row_insert(l32_sms_outbox, sms, pos, 32);
+<%endif>
+
+<%if $(type='sms_outbox')>
+var line_obj = document.getElementsByName("line");
+<%if $(line!='')>
+line_obj[$(line)-1].checked=true;
+toggle2('sms_outbox_tab', $(TELPORT), $(line)-1);
+<%else>
+line_obj[0].checked=true;
+toggle2('sms_outbox_tab', $(TELPORT), 0);
+<%endif>
+<%endif>
+</script>

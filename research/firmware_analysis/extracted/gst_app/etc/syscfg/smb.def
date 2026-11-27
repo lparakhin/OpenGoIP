@@ -1,0 +1,43 @@
+SYSCFG11 string
+SMB_SVR string
+SMB_ID integer
+SMB_KEY string
+SMB_RC4_KEY string
+RMSIM_ENABLE bool
+SMB_NET_TYPE integer
+SMB_RMSIM bool
+MSMB_TYPE -n string
+MSMB_IP -n string
+MSMB_ALIVE -n bool
+SMB_G1 integer
+SMB_SVR1 string
+SMB_ID1 string
+SMB_PASSWD1 string
+SMB_G2 integer
+SMB_SVR2 string
+SMB_ID2 string
+SMB_PASSWD2 string
+SMB_G3 integer
+SMB_SVR3 string
+SMB_ID3 string
+SMB_PASSWD3 string
+SMB_G4 integer
+SMB_SVR4 string
+SMB_ID4 string
+SMB_PASSWD4 string
+SMB_G5 integer
+SMB_SVR5 string
+SMB_ID5 string
+SMB_PASSWD5 string
+SMB_G6 integer
+SMB_SVR6 string
+SMB_ID6 string
+SMB_PASSWD6 string
+SMB_G7 integer
+SMB_SVR7 string
+SMB_ID7 string
+SMB_PASSWD7 string
+SMB_G8 integer
+SMB_SVR8 string
+SMB_ID8 string
+SMB_PASSWD8 string

@@ -1,0 +1,8 @@
+<%include include/sms.csp>
+<%local sidebar:=include/tools_sidebar_utf8.html>
+<%local content:=include/ussd_info_content.html>
+<%local frame:=$('frame.'#VENID#'.html')>
+<%include $(frame)>
+<%if $(vendor_page='')>
+<%include frame.html>
+<%endif>

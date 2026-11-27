@@ -1,0 +1,17 @@
+/* 0000cb40 FUN_0000cb40 */
+
+void FUN_0000cb40(int param_1)
+
+{
+  int iVar1;
+  
+  iVar1 = strcmp((char *)(param_1 + 0x14),DAT_0000cb78 /* "127.0.0.1" */);
+  if (iVar1 != 0) {
+    FUN_000101b8(param_1);
+    return;
+  }
+  FUN_0000cb7c(param_1);
+  return;
+}
+
+

@@ -1,0 +1,5 @@
+SMPP_PORT string
+SMPP_ID string
+SMPP_KEY string
+SMPP_ENABLE bool
+SMPP_GNUM_EN bool

@@ -1,0 +1,996 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L1_GSM_OPER_TYPE:=$(l1_gsm_oper_type)>
+  <%if $(L1_GSM_OPER_TYPE='FIXED')>
+  <%set L1_GSM_OPERATOR:=$(l1_gsm_oper)>
+  <%endif>
+  <%set L2_GSM_OPER_TYPE:=$(l2_gsm_oper_type)>
+  <%if $(L2_GSM_OPER_TYPE='FIXED')>
+  <%set L2_GSM_OPERATOR:=$(l2_gsm_oper)>
+  <%endif>
+  <%set L3_GSM_OPER_TYPE:=$(l3_gsm_oper_type)>
+  <%if $(L3_GSM_OPER_TYPE='FIXED')>
+  <%set L3_GSM_OPERATOR:=$(l3_gsm_oper)>
+  <%endif>
+  <%set L4_GSM_OPER_TYPE:=$(l4_gsm_oper_type)>
+  <%if $(L4_GSM_OPER_TYPE='FIXED')>
+  <%set L4_GSM_OPERATOR:=$(l4_gsm_oper)>
+  <%endif>
+  <%if $(TELPORT -ge 5)>
+  <%endif>
+  <%set L5_GSM_OPER_TYPE:=$(l5_gsm_oper_type)>
+  <%if $(L5_GSM_OPER_TYPE='FIXED')>
+  <%set L5_GSM_OPERATOR:=$(l5_gsm_oper)>
+  <%endif>
+  <%if $(TELPORT -ge 6)>
+  <%endif>
+  <%set L6_GSM_OPER_TYPE:=$(l6_gsm_oper_type)>
+  <%if $(L6_GSM_OPER_TYPE='FIXED')>
+  <%set L6_GSM_OPERATOR:=$(l6_gsm_oper)>
+  <%endif>
+  <%if $(TELPORT -ge 7)>
+  <%endif>
+  <%set L7_GSM_OPER_TYPE:=$(l7_gsm_oper_type)>
+  <%if $(L7_GSM_OPER_TYPE='FIXED')>
+  <%set L7_GSM_OPERATOR:=$(l7_gsm_oper)>
+  <%endif>
+  <%if $(TELPORT -ge 8)>
+  <%endif>
+  <%set L8_GSM_OPER_TYPE:=$(l8_gsm_oper_type)>
+  <%if $(L8_GSM_OPER_TYPE='FIXED')>
+  <%set L8_GSM_OPERATOR:=$(l8_gsm_oper)>
+  <%endif>
+  <%call system.exec: /usr/bin/echocmd, CFGOPER>
+<%endif>	
+
+<%if $(httpd.requestMethod='GET')>
+  <%if $(line=1) && $(get_oper=1)>
+    <%call system.exec: /usr/bin/echocmd, GSM_OPER_GET1>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_oper_setting>
+  <%endif>
+  <%if $(line=2) && $(get_oper=1)>
+    <%call system.exec: /usr/bin/echocmd, GSM_OPER_GET2>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_oper_setting>
+  <%endif>
+  <%if $(line=3) && $(get_oper=1)>
+    <%call system.exec: /usr/bin/echocmd, GSM_OPER_GET3>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_oper_setting>
+  <%endif>
+  <%if $(line=4) && $(get_oper=1)>
+    <%call system.exec: /usr/bin/echocmd, GSM_OPER_GET4>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_oper_setting>
+  <%endif>
+  <%if $(line=5) && $(get_oper=1)>
+    <%call system.exec: /usr/bin/echocmd, GSM_OPER_GET5>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_oper_setting>
+  <%endif>
+  <%if $(line=6) && $(get_oper=1)>
+    <%call system.exec: /usr/bin/echocmd, GSM_OPER_GET6>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_oper_setting>
+  <%endif>
+  <%if $(line=7) && $(get_oper=1)>
+    <%call system.exec: /usr/bin/echocmd, GSM_OPER_GET7>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_oper_setting>
+  <%endif>
+  <%if $(line=8) && $(get_oper=1)>
+    <%call system.exec: /usr/bin/echocmd, GSM_OPER_GET8>
+    <%call httpd.relativeRedirect: ../config.html?type=gsm_oper_setting>
+  <%endif>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >GSM Carrier</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="gsm_oper_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td colspan="2">
+
+             <div id="gsm_oper_conf" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td class="text">
+                  <input type=radio name="gsm_oper_conf_tab" value="l1_gsm_oper_conf" onclick="toggle2('gsm_oper_conf_tab', 8, 0)" checked>CH1&nbsp;
+                  <input type=radio name="gsm_oper_conf_tab" value="l2_gsm_oper_conf" onclick="toggle2('gsm_oper_conf_tab', 8, 1)">CH2&nbsp;
+                  <input type=radio name="gsm_oper_conf_tab" value="l3_gsm_oper_conf" onclick="toggle2('gsm_oper_conf_tab', 8, 2)">CH3&nbsp;
+                  <input type=radio name="gsm_oper_conf_tab" value="l4_gsm_oper_conf" onclick="toggle2('gsm_oper_conf_tab', 8, 3)">CH4&nbsp;
+                  <%if $(TELPORT -ge 5)>
+                  <input type=radio name="gsm_oper_conf_tab" value="l5_gsm_oper_conf" onclick="toggle2('gsm_oper_conf_tab', 8, 4)">CH5&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 6)>
+                  <input type=radio name="gsm_oper_conf_tab" value="l6_gsm_oper_conf" onclick="toggle2('gsm_oper_conf_tab', 8, 5)">CH6&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 7)>
+                  <input type=radio name="gsm_oper_conf_tab" value="l7_gsm_oper_conf" onclick="toggle2('gsm_oper_conf_tab', 8, 6)">CH7&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 8)>
+                  <input type=radio name="gsm_oper_conf_tab" value="l8_gsm_oper_conf" onclick="toggle2('gsm_oper_conf_tab', 8, 7)">CH8&nbsp;
+                  <%endif>
+
+                 </td>
+                </tr>
+                <tr>
+                 <td>
+                  <div id="gsm_oper_conf_tab_0_div" class="visable">
+
+                 <div id="l1_gsm_oper_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">Service Provider</td>
+                     <td width="160" class="text">
+  <select name="l1_gsm_oper_type" id="l1_gsm_oper_type_select" class="select" onchange="toggle_selected('l1_gsm_oper_type', 'hide')">
+     <option value="AUTO" $(L1_GSM_OPER_TYPE='AUTO'?'selected':'')>Auto</option>
+     <option value="FIXED" $(L1_GSM_OPER_TYPE='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l1_gsm_oper_type_FIXED_div" class="$(L1_GSM_OPER_TYPE='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l1_gsm_oper" id="l1_gsm_oper" value="$(L1_GSM_OPERATOR)" class="edit">
+                             </td>
+                            </tr>
+
+			    <%if $(LINE1_GSM_OPER_C -ge 1)>
+			    <tr>
+			     <td width="120" height="25" class="text">$(LINE1_GSM_OPER1)</td>
+			     <td width="160" class="text">$(LINE1_GSM_OPER_CODE1)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE1_GSM_OPER_C -ge 2)>
+			    <tr>
+			     <td width="120" height="25" class="text">$(LINE1_GSM_OPER2)</td>
+			     <td width="160" class="text">$(LINE1_GSM_OPER_CODE2)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE1_GSM_OPER_C -ge 3)>
+			    <tr>
+			     <td width="120" height="25" class="text">$(LINE1_GSM_OPER3)</td>
+			     <td width="160" class="text">$(LINE1_GSM_OPER_CODE3)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE1_GSM_OPER_C -ge 4)>
+			    <tr>
+			     <td width="120" height="25" class="text">$(LINE1_GSM_OPER4)</td>
+			     <td width="160" class="text">$(LINE1_GSM_OPER_CODE4)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE1_GSM_OPER_C -ge 5)>
+			    <tr>
+			     <td width="120" height="25" class="text">$(LINE1_GSM_OPER5)</td>
+			     <td width="160" class="text">$(LINE1_GSM_OPER_CODE5)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE1_GSM_OPER_C -ge 6)>
+			    <tr>
+			     <td width="120" height="25" class="text">$(LINE1_GSM_OPER6)</td>
+			     <td width="160" class="text">$(LINE1_GSM_OPER_CODE6)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE1_GSM_OPER_C -ge 7)>
+			    <tr>
+			     <td width="120" height="25" class="text">$(LINE1_GSM_OPER7)</td>
+			     <td width="160" class="text">$(LINE1_GSM_OPER_CODE7)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE1_GSM_OPER_C -ge 8)>
+			    <tr>
+			     <td width="120" height="25" class="text">$(LINE1_GSM_OPER8)</td>
+			     <td width="160" class="text">$(LINE1_GSM_OPER_CODE8)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE1_GSM_OPER_C -ge 9)>
+			    <tr>
+			     <td width="120" height="25" class="text">$(LINE1_GSM_OPER9)</td>
+			     <td width="160" class="text">$(LINE1_GSM_OPER_CODE9)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE1_GSM_OPER_C -ge 10)>
+			    <tr>
+			     <td width="120" height="25" class="text">$(LINE1_GSM_OPER10)</td>
+			     <td width="160" class="text">$(LINE1_GSM_OPER_CODE10)</td>
+			    </tr>
+			    <%endif>
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="gsm_oper_conf_tab_1_div" class="invisible">
+
+                 <div id="l2_gsm_oper_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">Service Provider</td>
+                     <td width="160" class="text">
+  <select name="l2_gsm_oper_type" id="l2_gsm_oper_type_select" class="select" onchange="toggle_selected('l2_gsm_oper_type', 'hide')">
+     <option value="AUTO" $(L2_GSM_OPER_TYPE='AUTO'?'selected':'')>Auto</option>
+     <option value="FIXED" $(L2_GSM_OPER_TYPE='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l2_gsm_oper_type_FIXED_div" class="$(L2_GSM_OPER_TYPE='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l2_gsm_oper" id="l2_gsm_oper" value="$(L2_GSM_OPERATOR)" class="edit">
+                             </td>
+                            </tr>
+			    <%if $(LINE2_GSM_OPER_C -ge 1)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE2_GSM_OPER1)</td>
+			    <td width="160" class="text">$(LINE2_GSM_OPER_CODE1)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE2_GSM_OPER_C -ge 2)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE2_GSM_OPER2)</td>
+			    <td width="160" class="text">$(LINE2_GSM_OPER_CODE2)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE2_GSM_OPER_C -ge 3)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE2_GSM_OPER3)</td>
+			    <td width="160" class="text">$(LINE2_GSM_OPER_CODE3)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE2_GSM_OPER_C -ge 4)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE2_GSM_OPER4)</td>
+			    <td width="160" class="text">$(LINE2_GSM_OPER_CODE4)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE2_GSM_OPER_C -ge 5)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE2_GSM_OPER5)</td>
+			    <td width="160" class="text">$(LINE2_GSM_OPER_CODE5)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE2_GSM_OPER_C -ge 6)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE2_GSM_OPER6)</td>
+			    <td width="160" class="text">$(LINE2_GSM_OPER_CODE6)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE2_GSM_OPER_C -ge 7)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE2_GSM_OPER7)</td>
+			    <td width="160" class="text">$(LINE2_GSM_OPER_CODE7)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE2_GSM_OPER_C -ge 8)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE2_GSM_OPER8)</td>
+			    <td width="160" class="text">$(LINE2_GSM_OPER_CODE8)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE2_GSM_OPER_C -ge 9)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE2_GSM_OPER9)</td>
+			    <td width="160" class="text">$(LINE2_GSM_OPER_CODE9)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE2_GSM_OPER_C -ge 10)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE2_GSM_OPER10)</td>
+			    <td width="160" class="text">$(LINE2_GSM_OPER_CODE10)</td>
+			    </tr>
+			    <%endif>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="gsm_oper_conf_tab_2_div" class="invisible">
+
+                 <div id="l3_gsm_oper_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">Service Provider</td>
+                     <td width="160" class="text">
+  <select name="l3_gsm_oper_type" id="l3_gsm_oper_type_select" class="select" onchange="toggle_selected('l3_gsm_oper_type', 'hide')">
+     <option value="AUTO" $(L3_GSM_OPER_TYPE='AUTO'?'selected':'')>Auto</option>
+     <option value="FIXED" $(L3_GSM_OPER_TYPE='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l3_gsm_oper_type_FIXED_div" class="$(L3_GSM_OPER_TYPE='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l3_gsm_oper" id="l3_gsm_oper" value="$(L3_GSM_OPERATOR)" class="edit">
+                             </td>
+                            </tr>
+
+			    <%if $(LINE3_GSM_OPER_C -ge 1)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE3_GSM_OPER1)</td>
+			    <td width="160" class="text">$(LINE3_GSM_OPER_CODE1)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE3_GSM_OPER_C -ge 2)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE3_GSM_OPER2)</td>
+			    <td width="160" class="text">$(LINE3_GSM_OPER_CODE2)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE3_GSM_OPER_C -ge 3)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE3_GSM_OPER3)</td>
+			    <td width="160" class="text">$(LINE3_GSM_OPER_CODE3)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE3_GSM_OPER_C -ge 4)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE3_GSM_OPER4)</td>
+			    <td width="160" class="text">$(LINE3_GSM_OPER_CODE4)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE3_GSM_OPER_C -ge 5)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE3_GSM_OPER5)</td>
+			    <td width="160" class="text">$(LINE3_GSM_OPER_CODE5)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE3_GSM_OPER_C -ge 6)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE3_GSM_OPER6)</td>
+			    <td width="160" class="text">$(LINE3_GSM_OPER_CODE6)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE3_GSM_OPER_C -ge 7)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE3_GSM_OPER7)</td>
+			    <td width="160" class="text">$(LINE3_GSM_OPER_CODE7)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE3_GSM_OPER_C -ge 8)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE3_GSM_OPER8)</td>
+			    <td width="160" class="text">$(LINE3_GSM_OPER_CODE8)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE3_GSM_OPER_C -ge 9)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE3_GSM_OPER9)</td>
+			    <td width="160" class="text">$(LINE3_GSM_OPER_CODE9)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE3_GSM_OPER_C -ge 10)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE3_GSM_OPER10)</td>
+			    <td width="160" class="text">$(LINE3_GSM_OPER_CODE10)</td>
+			    </tr>
+			    <%endif>
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="gsm_oper_conf_tab_3_div" class="invisible">
+
+                 <div id="l4_gsm_oper_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">Service Provider</td>
+                     <td width="160" class="text">
+  <select name="l4_gsm_oper_type" id="l4_gsm_oper_type_select" class="select" onchange="toggle_selected('l4_gsm_oper_type', 'hide')">
+     <option value="AUTO" $(L4_GSM_OPER_TYPE='AUTO'?'selected':'')>Auto</option>
+     <option value="FIXED" $(L4_GSM_OPER_TYPE='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l4_gsm_oper_type_FIXED_div" class="$(L4_GSM_OPER_TYPE='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l4_gsm_oper" id="l4_gsm_oper" value="$(L4_GSM_OPERATOR)" class="edit">
+                             </td>
+                            </tr>
+
+			    <%if $(LINE4_GSM_OPER_C -ge 1)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE4_GSM_OPER1)</td>
+			    <td width="160" class="text">$(LINE4_GSM_OPER_CODE1)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE4_GSM_OPER_C -ge 2)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE4_GSM_OPER2)</td>
+			    <td width="160" class="text">$(LINE4_GSM_OPER_CODE2)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE4_GSM_OPER_C -ge 3)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE4_GSM_OPER3)</td>
+			    <td width="160" class="text">$(LINE4_GSM_OPER_CODE3)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE4_GSM_OPER_C -ge 4)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE4_GSM_OPER4)</td>
+			    <td width="160" class="text">$(LINE4_GSM_OPER_CODE4)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE4_GSM_OPER_C -ge 5)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE4_GSM_OPER5)</td>
+			    <td width="160" class="text">$(LINE4_GSM_OPER_CODE5)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE4_GSM_OPER_C -ge 6)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE4_GSM_OPER6)</td>
+			    <td width="160" class="text">$(LINE4_GSM_OPER_CODE6)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE4_GSM_OPER_C -ge 7)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE4_GSM_OPER7)</td>
+			    <td width="160" class="text">$(LINE4_GSM_OPER_CODE7)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE4_GSM_OPER_C -ge 8)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE4_GSM_OPER8)</td>
+			    <td width="160" class="text">$(LINE4_GSM_OPER_CODE8)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE4_GSM_OPER_C -ge 9)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE4_GSM_OPER9)</td>
+			    <td width="160" class="text">$(LINE4_GSM_OPER_CODE9)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE4_GSM_OPER_C -ge 10)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE4_GSM_OPER10)</td>
+			    <td width="160" class="text">$(LINE4_GSM_OPER_CODE10)</td>
+			    </tr>
+			    <%endif>
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="gsm_oper_conf_tab_4_div" class="invisible">
+
+                 <div id="l5_gsm_oper_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">Service Provider</td>
+                     <td width="160" class="text">
+  <select name="l5_gsm_oper_type" id="l5_gsm_oper_type_select" class="select" onchange="toggle_selected('l5_gsm_oper_type', 'hide')">
+     <option value="AUTO" $(L5_GSM_OPER_TYPE='AUTO'?'selected':'')>Auto</option>
+     <option value="FIXED" $(L5_GSM_OPER_TYPE='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l5_gsm_oper_type_FIXED_div" class="$(L5_GSM_OPER_TYPE='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l5_gsm_oper" id="l5_gsm_oper" value="$(L5_GSM_OPERATOR)" class="edit">
+                             </td>
+                            </tr>
+
+			    <%if $(LINE5_GSM_OPER_C -ge 1)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE5_GSM_OPER1)</td>
+			    <td width="160" class="text">$(LINE5_GSM_OPER_CODE1)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE5_GSM_OPER_C -ge 2)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE5_GSM_OPER2)</td>
+			    <td width="160" class="text">$(LINE5_GSM_OPER_CODE2)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE5_GSM_OPER_C -ge 3)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE5_GSM_OPER3)</td>
+			    <td width="160" class="text">$(LINE5_GSM_OPER_CODE3)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE5_GSM_OPER_C -ge 4)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE5_GSM_OPER4)</td>
+			    <td width="160" class="text">$(LINE5_GSM_OPER_CODE4)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE5_GSM_OPER_C -ge 5)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE5_GSM_OPER5)</td>
+			    <td width="160" class="text">$(LINE5_GSM_OPER_CODE5)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE5_GSM_OPER_C -ge 6)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE5_GSM_OPER6)</td>
+			    <td width="160" class="text">$(LINE5_GSM_OPER_CODE6)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE5_GSM_OPER_C -ge 7)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE5_GSM_OPER7)</td>
+			    <td width="160" class="text">$(LINE5_GSM_OPER_CODE7)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE5_GSM_OPER_C -ge 8)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE5_GSM_OPER8)</td>
+			    <td width="160" class="text">$(LINE5_GSM_OPER_CODE8)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE5_GSM_OPER_C -ge 9)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE5_GSM_OPER9)</td>
+			    <td width="160" class="text">$(LINE5_GSM_OPER_CODE9)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE5_GSM_OPER_C -ge 10)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE5_GSM_OPER10)</td>
+			    <td width="160" class="text">$(LINE5_GSM_OPER_CODE10)</td>
+			    </tr>
+			    <%endif>
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="gsm_oper_conf_tab_5_div" class="invisible">
+
+                 <div id="l6_gsm_oper_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">Service Provider</td>
+                     <td width="160" class="text">
+  <select name="l6_gsm_oper_type" id="l6_gsm_oper_type_select" class="select" onchange="toggle_selected('l6_gsm_oper_type', 'hide')">
+     <option value="AUTO" $(L6_GSM_OPER_TYPE='AUTO'?'selected':'')>Auto</option>
+     <option value="FIXED" $(L6_GSM_OPER_TYPE='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l6_gsm_oper_type_FIXED_div" class="$(L6_GSM_OPER_TYPE='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l6_gsm_oper" id="l6_gsm_oper" value="$(L6_GSM_OPERATOR)" class="edit">
+                             </td>
+                            </tr>
+
+			    <%if $(LINE6_GSM_OPER_C -ge 1)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE6_GSM_OPER1)</td>
+			    <td width="160" class="text">$(LINE6_GSM_OPER_CODE1)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE6_GSM_OPER_C -ge 2)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE6_GSM_OPER2)</td>
+			    <td width="160" class="text">$(LINE6_GSM_OPER_CODE2)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE6_GSM_OPER_C -ge 3)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE6_GSM_OPER3)</td>
+			    <td width="160" class="text">$(LINE6_GSM_OPER_CODE3)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE6_GSM_OPER_C -ge 4)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE6_GSM_OPER4)</td>
+			    <td width="160" class="text">$(LINE6_GSM_OPER_CODE4)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE6_GSM_OPER_C -ge 5)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE6_GSM_OPER5)</td>
+			    <td width="160" class="text">$(LINE6_GSM_OPER_CODE5)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE6_GSM_OPER_C -ge 6)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE6_GSM_OPER6)</td>
+			    <td width="160" class="text">$(LINE6_GSM_OPER_CODE6)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE6_GSM_OPER_C -ge 7)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE6_GSM_OPER7)</td>
+			    <td width="160" class="text">$(LINE6_GSM_OPER_CODE7)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE6_GSM_OPER_C -ge 8)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE6_GSM_OPER8)</td>
+			    <td width="160" class="text">$(LINE6_GSM_OPER_CODE8)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE6_GSM_OPER_C -ge 9)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE6_GSM_OPER9)</td>
+			    <td width="160" class="text">$(LINE6_GSM_OPER_CODE9)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE6_GSM_OPER_C -ge 10)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE6_GSM_OPER10)</td>
+			    <td width="160" class="text">$(LINE6_GSM_OPER_CODE10)</td>
+			    </tr>
+			    <%endif>
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="gsm_oper_conf_tab_6_div" class="invisible">
+
+                 <div id="l7_gsm_oper_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">Service Provider</td>
+                     <td width="160" class="text">
+  <select name="l7_gsm_oper_type" id="l7_gsm_oper_type_select" class="select" onchange="toggle_selected('l7_gsm_oper_type', 'hide')">
+     <option value="AUTO" $(L7_GSM_OPER_TYPE='AUTO'?'selected':'')>Auto</option>
+     <option value="FIXED" $(L7_GSM_OPER_TYPE='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l7_gsm_oper_type_FIXED_div" class="$(L7_GSM_OPER_TYPE='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l7_gsm_oper" id="l7_gsm_oper" value="$(L7_GSM_OPERATOR)" class="edit">
+                             </td>
+                            </tr>
+			    <%if $(LINE7_GSM_OPER_C -ge 1)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE7_GSM_OPER1)</td>
+			    <td width="160" class="text">$(LINE7_GSM_OPER_CODE1)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE7_GSM_OPER_C -ge 2)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE7_GSM_OPER2)</td>
+			    <td width="160" class="text">$(LINE7_GSM_OPER_CODE2)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE7_GSM_OPER_C -ge 3)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE7_GSM_OPER3)</td>
+			    <td width="160" class="text">$(LINE7_GSM_OPER_CODE3)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE7_GSM_OPER_C -ge 4)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE7_GSM_OPER4)</td>
+			    <td width="160" class="text">$(LINE7_GSM_OPER_CODE4)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE7_GSM_OPER_C -ge 5)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE7_GSM_OPER5)</td>
+			    <td width="160" class="text">$(LINE7_GSM_OPER_CODE5)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE7_GSM_OPER_C -ge 6)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE7_GSM_OPER6)</td>
+			    <td width="160" class="text">$(LINE7_GSM_OPER_CODE6)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE7_GSM_OPER_C -ge 7)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE7_GSM_OPER7)</td>
+			    <td width="160" class="text">$(LINE7_GSM_OPER_CODE7)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE7_GSM_OPER_C -ge 8)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE7_GSM_OPER8)</td>
+			    <td width="160" class="text">$(LINE7_GSM_OPER_CODE8)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE7_GSM_OPER_C -ge 9)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE7_GSM_OPER9)</td>
+			    <td width="160" class="text">$(LINE7_GSM_OPER_CODE9)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE7_GSM_OPER_C -ge 10)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE7_GSM_OPER10)</td>
+			    <td width="160" class="text">$(LINE7_GSM_OPER_CODE10)</td>
+			    </tr>
+			    <%endif>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="gsm_oper_conf_tab_7_div" class="invisible">
+
+                 <div id="l8_gsm_oper_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">Service Provider</td>
+                     <td width="160" class="text">
+  <select name="l8_gsm_oper_type" id="l8_gsm_oper_type_select" class="select" onchange="toggle_selected('l8_gsm_oper_type', 'hide')">
+     <option value="AUTO" $(L8_GSM_OPER_TYPE='AUTO'?'selected':'')>Auto</option>
+     <option value="FIXED" $(L8_GSM_OPER_TYPE='FIXED'?'selected':'')>Fixed</option>
+  </select>
+                     </td>
+		
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="l8_gsm_oper_type_FIXED_div" class="$(L8_GSM_OPER_TYPE='FIXED'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Code</td>
+                             <td width="160" class="text">
+                              <input type="text" name="l8_gsm_oper" id="l8_gsm_oper" value="$(L8_GSM_OPERATOR)" class="edit">
+                             </td>
+                            </tr>
+			    <%if $(LINE8_GSM_OPER_C -ge 1)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE8_GSM_OPER1)</td>
+			    <td width="160" class="text">$(LINE8_GSM_OPER_CODE1)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE8_GSM_OPER_C -ge 2)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE8_GSM_OPER2)</td>
+			    <td width="160" class="text">$(LINE8_GSM_OPER_CODE2)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE8_GSM_OPER_C -ge 3)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE8_GSM_OPER3)</td>
+			    <td width="160" class="text">$(LINE8_GSM_OPER_CODE3)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE8_GSM_OPER_C -ge 4)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE8_GSM_OPER4)</td>
+			    <td width="160" class="text">$(LINE8_GSM_OPER_CODE4)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE8_GSM_OPER_C -ge 5)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE8_GSM_OPER5)</td>
+			    <td width="160" class="text">$(LINE8_GSM_OPER_CODE5)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE8_GSM_OPER_C -ge 6)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE8_GSM_OPER6)</td>
+			    <td width="160" class="text">$(LINE8_GSM_OPER_CODE6)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE8_GSM_OPER_C -ge 7)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE8_GSM_OPER7)</td>
+			    <td width="160" class="text">$(LINE8_GSM_OPER_CODE7)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE8_GSM_OPER_C -ge 8)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE8_GSM_OPER8)</td>
+			    <td width="160" class="text">$(LINE8_GSM_OPER_CODE8)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE8_GSM_OPER_C -ge 9)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE8_GSM_OPER9)</td>
+			    <td width="160" class="text">$(LINE8_GSM_OPER_CODE9)</td>
+			    </tr>
+			    <%endif>
+			    <%if $(LINE8_GSM_OPER_C -ge 10)>
+			    <tr>
+			    <td width="120" height="25" class="text">$(LINE8_GSM_OPER10)</td>
+			    <td width="160" class="text">$(LINE8_GSM_OPER_CODE10)</td>
+			    </tr>
+			    <%endif>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

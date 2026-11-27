@@ -1,0 +1,1 @@
+smpp_smsc functions=137 decompiled=137 language=ARM:LE:32:v8

@@ -1,0 +1,21 @@
+<%if $(httpd.requestMethod='POST')>
+	<%if $(test_cnsim='on')>
+		<%set TEST_CNSIM:=1>
+	<%else>
+		<%set TEST_CNSIM:=0>
+	<%endif>
+	<%call syscfg.save>
+<%endif>
+<div class="title2">SIMTEST</div>
+<form action="simtest.html" method="post">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+	<tr>
+		<td><input type="checkbox" name="test_cnsim" $(TEST_CNSIM='1'?'checked':'')></td>
+		<td>开启国内SIM卡测试（30分钟后或重启后，本功能失效）</td>
+	</tr>
+	<tr>
+		<td colspan="2"><input type="submit" value="提交"></td>
+	</tr>
+</table>
+</form>
+	

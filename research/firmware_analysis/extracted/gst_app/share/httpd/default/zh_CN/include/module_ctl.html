@@ -1,0 +1,394 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set M1_DOWN:=$(module1_down='on'?'1':'0')>
+  <%if $(TELPORT -ge 2)>
+  <%set M2_DOWN:=$(module2_down='on'?'1':'0')>
+  <%set M3_DOWN:=$(module3_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 4)>
+  <%set M4_DOWN:=$(module4_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 5)>
+  <%set M5_DOWN:=$(module5_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 6)>
+  <%set M6_DOWN:=$(module6_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 7)>
+  <%set M7_DOWN:=$(module7_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 8)>
+  <%set M8_DOWN:=$(module8_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 9)>
+  <%set M9_DOWN:=$(module9_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 10)>
+  <%set M10_DOWN:=$(module10_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 11)>
+  <%set M11_DOWN:=$(module11_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 12)>
+  <%set M12_DOWN:=$(module12_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 13)>
+  <%set M13_DOWN:=$(module13_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 14)>
+  <%set M14_DOWN:=$(module14_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 15)>
+  <%set M15_DOWN:=$(module15_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 16)>
+  <%set M16_DOWN:=$(module16_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 17)>
+  <%set M17_DOWN:=$(module17_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 18)>
+  <%set M18_DOWN:=$(module18_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 19)>
+  <%set M19_DOWN:=$(module19_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 20)>
+  <%set M20_DOWN:=$(module20_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 21)>
+  <%set M21_DOWN:=$(module21_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 22)>
+  <%set M22_DOWN:=$(module22_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 23)>
+  <%set M23_DOWN:=$(module23_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 24)>
+  <%set M24_DOWN:=$(module24_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 25)>
+  <%set M25_DOWN:=$(module25_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 26)>
+  <%set M26_DOWN:=$(module26_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 27)>
+  <%set M27_DOWN:=$(module27_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 28)>
+  <%set M28_DOWN:=$(module28_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 29)>
+  <%set M29_DOWN:=$(module29_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 30)>
+  <%set M30_DOWN:=$(module30_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 31)>
+  <%set M31_DOWN:=$(module31_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 32)>
+  <%set M32_DOWN:=$(module32_down='on'?'1':'0')>
+  <%endif>
+
+  <%call syscfg.save>
+  <%call system.exec: /httpd_bin/backup_syscfg>
+  <%call system.exec: /httpd_bin/echocmd, MCTL>
+<%endif>	
+
+<form action="module_ctl_info.html" method="post">
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >模块控制</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="module_ctl" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module1_down" id="module1_down" onclick="toggle_checkbox('module1_down', 'hide')" $(M1_DOWN!='0'?'checked':'')><span>模块1 关闭</span>
+             </td>
+            </tr>
+
+            <%if $(TELPORT -ge 2)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module2_down" id="module2_down" onclick="toggle_checkbox('module2_down', 'hide')" $(M2_DOWN!='0'?'checked':'')><span>模块2 关闭</span>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module3_down" id="module3_down" onclick="toggle_checkbox('module3_down', 'hide')" $(M3_DOWN!='0'?'checked':'')><span>模块3 关闭</span>
+             </td>
+            </tr>
+            <%endif>
+
+            <%if $(TELPORT -ge 4)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module4_down" id="module4_down" onclick="toggle_checkbox('module4_down', 'hide')" $(M4_DOWN!='0'?'checked':'')><span>模块4 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 5)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module5_down" id="module5_down" onclick="toggle_checkbox('module5_down', 'hide')" $(M5_DOWN!='0'?'checked':'')><span>模块5 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 6)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module6_down" id="module6_down" onclick="toggle_checkbox('module6_down', 'hide')" $(M6_DOWN!='0'?'checked':'')><span>模块6 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 7)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module7_down" id="module7_down" onclick="toggle_checkbox('module7_down', 'hide')" $(M7_DOWN!='0'?'checked':'')><span>模块7 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 8)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module8_down" id="module8_down" onclick="toggle_checkbox('module8_down', 'hide')" $(M8_DOWN!='0'?'checked':'')><span>模块8 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 9)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module9_down" id="module9_down" onclick="toggle_checkbox('module9_down', 'hide')" $(M9_DOWN!='0'?'checked':'')><span>模块9 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 10)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module10_down" id="module10_down" onclick="toggle_checkbox('module10_down', 'hide')" $(M10_DOWN!='0'?'checked':'')><span>模块10 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 11)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module11_down" id="module11_down" onclick="toggle_checkbox('module11_down', 'hide')" $(M11_DOWN!='0'?'checked':'')><span>模块11 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 12)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module12_down" id="module12_down" onclick="toggle_checkbox('module12_down', 'hide')" $(M12_DOWN!='0'?'checked':'')><span>模块12 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 13)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module13_down" id="module13_down" onclick="toggle_checkbox('module13_down', 'hide')" $(M13_DOWN!='0'?'checked':'')><span>模块13 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 14)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module14_down" id="module14_down" onclick="toggle_checkbox('module14_down', 'hide')" $(M14_DOWN!='0'?'checked':'')><span>模块14 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 15)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module15_down" id="module15_down" onclick="toggle_checkbox('module15_down', 'hide')" $(M15_DOWN!='0'?'checked':'')><span>模块15 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 16)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module16_down" id="module16_down" onclick="toggle_checkbox('module16_down', 'hide')" $(M16_DOWN!='0'?'checked':'')><span>模块16 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 17)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module17_down" id="module17_down" onclick="toggle_checkbox('module17_down', 'hide')" $(M17_DOWN!='0'?'checked':'')><span>模块17 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 18)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module18_down" id="module18_down" onclick="toggle_checkbox('module18_down', 'hide')" $(M18_DOWN!='0'?'checked':'')><span>模块18 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 19)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module19_down" id="module19_down" onclick="toggle_checkbox('module19_down', 'hide')" $(M19_DOWN!='0'?'checked':'')><span>模块19 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 20)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module20_down" id="module20_down" onclick="toggle_checkbox('module20_down', 'hide')" $(M20_DOWN!='0'?'checked':'')><span>模块20 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 21)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module21_down" id="module21_down" onclick="toggle_checkbox('module21_down', 'hide')" $(M21_DOWN!='0'?'checked':'')><span>模块21 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 22)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module22_down" id="module22_down" onclick="toggle_checkbox('module22_down', 'hide')" $(M22_DOWN!='0'?'checked':'')><span>模块22 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 23)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module23_down" id="module23_down" onclick="toggle_checkbox('module23_down', 'hide')" $(M23_DOWN!='0'?'checked':'')><span>模块23 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 24)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module24_down" id="module24_down" onclick="toggle_checkbox('module24_down', 'hide')" $(M24_DOWN!='0'?'checked':'')><span>模块24 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 25)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module25_down" id="module25_down" onclick="toggle_checkbox('module25_down', 'hide')" $(M25_DOWN!='0'?'checked':'')><span>模块25 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 26)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module26_down" id="module26_down" onclick="toggle_checkbox('module26_down', 'hide')" $(M26_DOWN!='0'?'checked':'')><span>模块26 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 27)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module27_down" id="module27_down" onclick="toggle_checkbox('module27_down', 'hide')" $(M27_DOWN!='0'?'checked':'')><span>模块27 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 28)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module28_down" id="module28_down" onclick="toggle_checkbox('module28_down', 'hide')" $(M28_DOWN!='0'?'checked':'')><span>模块28 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 29)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module29_down" id="module29_down" onclick="toggle_checkbox('module29_down', 'hide')" $(M29_DOWN!='0'?'checked':'')><span>模块29 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 30)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module30_down" id="module30_down" onclick="toggle_checkbox('module30_down', 'hide')" $(M30_DOWN!='0'?'checked':'')><span>模块30 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 31)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module31_down" id="module31_down" onclick="toggle_checkbox('module31_down', 'hide')" $(M31_DOWN!='0'?'checked':'')><span>模块31 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 32)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module32_down" id="module32_down" onclick="toggle_checkbox('module32_down', 'hide')" $(M32_DOWN!='0'?'checked':'')><span>模块32 关闭</span>
+             </td>
+            </tr>
+
+            <%endif>
+
+            <%if $(TELPORT -ge 2)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="all_modules_down" id="all_modules_down" onclick="choose_all(this.checked)"><span>所有线路</span>       
+             </td>
+            </tr>
+            <%endif>
+
+            <tr>
+             <td width="160" class="text">	
+		<input type="submit" name="Save" class="button" value="保存">
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+
+      </table>
+</form>
+<script lang="javascript">
+function choose_all(checked)
+{           
+        var i;
+	for(i=1;i<=$(TELPORT);i++) if(document.getElementById("module"+i+"_down")) document.getElementById("module"+i+"_down").checked=checked;
+}            
+</script>

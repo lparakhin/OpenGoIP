@@ -1,0 +1,267 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set GPRS_DISABLE:=$(gprs_disable='on'?'0':'1')>
+  <%set EXPIRY_MODULE_DISABLE:=$(expiry_module_disable='on'?'0':'1')>
+<%if $(ENDPOINT_TYPE='SIP')>
+  <%set EXPIRY_M:=$(expiry_m='on'?'1':'0')>
+<%endif>
+  <%set SIM_NUM_DISABLE:=$(sim_num_disable='on'?'0':'1')>
+  <%call system.exec: /usr/bin/echocmd, CFGCSIMSET>
+<%endif>
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >SIM</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="sim_setting" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">GPRS Registration</td>
+             <td width="160" class="text">
+              <input type="radio" name="gprs_disable" value="on" id="gprs_enable" $(GPRS_DISABLE!='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="gprs_disable" value="off" id="gprs_disable" $(GPRS_DISABLE='1'?'checked':'')><span>Disable</span>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="180" height="25" class="title1">Module Registration when Limit run out</td>
+             <td width="160" class="text">
+              <input type="radio" name="expiry_module_disable" value="on" id="expiry_module_enable" $(EXPIRY_MODULE_DISABLE!='1'?'checked':'')><span>Enable</span>         
+              <input type="radio" name="expiry_module_disable" value="off" id="expiry_module_disable" $(EXPIRY_MODULE_DISABLE='1'?'checked':'')><span>Disable</span>      
+             </td>
+            </tr>
+
+        <%if $(ENDPOINT_TYPE='SIP')>
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SIP Registration when Limit run out</td>
+             <td width="160" class="text">
+              <input type="radio" name="expiry_m" value="on" id="expiry_m_enable" $(EXPIRY_M='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="expiry_m" value="off" id="expiry_m_disable" $(EXPIRY_M!='1'?'checked':'')><span>Disable</spa
+n>
+             </td>
+            </tr>
+        <%endif>
+
+            <tr>
+             <td width="180" height="25" class="title1">Try to Get $(GSM_MODULE!='MC8618'?'SIM':'UIM') Number from $(GSM_MODULE!='MC8618'?'SIM':'UIM') Card</td>               
+             <td width="160" class="text">
+              <input type="radio" name="sim_num_disable" value="on" id="sim_num_enable" $(SIM_NUM_DISABLE!='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="sim_num_disable" value="off" id="sim_num_disable" $(SIM_NUM_DISABLE='1'?'checked':'')><span>Disable</span>
+
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="line_sim_conf" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td class="text">
+                  <input type=radio name="line_sim_conf_tab" value="line1_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 0)" checked>CH1&nbsp;
+                  <%if $(TELPORT -ge 2)>
+                  <input type=radio name="line_sim_conf_tab" value="line2_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 1)">CH2&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 3)>
+                  <input type=radio name="line_sim_conf_tab" value="line3_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 2)">CH3&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 4)>
+                  <input type=radio name="line_sim_conf_tab" value="line4_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 3)">CH4&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 5)>
+                  <input type=radio name="line_sim_conf_tab" value="line5_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 4)">CH5&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 6)>
+                  <input type=radio name="line_sim_conf_tab" value="line6_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 5)">CH6&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 7)>
+                  <input type=radio name="line_sim_conf_tab" value="line7_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 6)">CH7&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 8)>
+                  <input type=radio name="line_sim_conf_tab" value="line8_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 7)">CH8&nbsp;
+                  <%endif>
+
+                 </td>
+                </tr>
+                <tr>
+                 <td>
+                  <div id="line_sim_conf_tab_0_div" class="visable">
+
+                 <div id="line1_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line1_sim_settings_target" class="visible">
+   <%include line1_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                    <tr>    
+                     <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1"></td>
+			<td width="160" class="title1">
+                        <input type="button" value="*Auto Config Other lines" class="button" onclick="auto_cfg()">
+                     </td>     
+                    </tr>
+                  </table>
+                 </div>
+                  </div>
+                  <div id="line_sim_conf_tab_1_div" class="invisible">
+
+                 <div id="line2_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line2_sim_settings_target" class="visible">
+   <%include line2_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="line_sim_conf_tab_2_div" class="invisible">
+
+                 <div id="line3_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line3_sim_settings_target" class="visible">
+   <%include line3_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="line_sim_conf_tab_3_div" class="invisible">
+
+                 <div id="line4_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line4_sim_settings_target" class="visible">
+   <%include line4_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="line_sim_conf_tab_4_div" class="invisible">
+
+                 <div id="line5_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line5_sim_settings_target" class="visible">
+   <%include line5_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="line_sim_conf_tab_5_div" class="invisible">
+
+                 <div id="line6_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line6_sim_settings_target" class="visible">
+   <%include line6_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="line_sim_conf_tab_6_div" class="invisible">
+
+                 <div id="line7_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line7_sim_settings_target" class="visible">
+   <%include line7_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                  <div id="line_sim_conf_tab_7_div" class="invisible">
+
+                 <div id="line8_sim_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line8_sim_settings_target" class="visible">
+   <%include line8_sim_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+
+          </table>
+		  	</tr>
+		   </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+<script lang="javascript" src="/script/addconfig.js"></script>
+<script lang="javascript">
+function auto_cfg()
+{
+
+	if(!confirm("Auto config from line 1:\nSMS Alert ID increase step by 1 from line 1\nGSM Number and IMEI not change\nOther configs the same as line 1.")) return;
+        auto_config("line", "_call_c_limit", $(TELPORT), 0);
+        auto_config("line", "_call_c_limit_nocnted", $(TELPORT), 0, 1);
+	auto_config("line", "_sim_exp", $(TELPORT), 0);
+	auto_config("line", "_sim_call_limit", $(TELPORT), 0);
+	auto_config("line", "_exp_drop", $(TELPORT), 0, 1);
+	auto_config("line", "_sim_exp_unit", $(TELPORT), 0);
+	auto_config("line", "_sim_strp_num", $(TELPORT), 0);
+	auto_config("line", "_sim_strp_time", $(TELPORT), 0);
+	auto_config("line", "_sim_id", $(TELPORT), 1);
+	auto_config("line", "_gsm_pin", $(TELPORT), 0);
+	auto_config("line", "_gsm_pin2", $(TELPORT), 0);
+	auto_config("line", "_gsm_caller_anonymous", $(TELPORT), 0, 1);
+}
+</script>

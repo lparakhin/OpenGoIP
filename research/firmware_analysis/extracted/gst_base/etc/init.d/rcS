@@ -1,0 +1,10 @@
+#! /bin/sh
+/bin/mount -t proc proc /proc
+if [ -d /sys ]; then
+   /bin/mount -t sysfs sys /sys
+fi
+/bin/mount -t squashfs /dev/mtdblock/3 /usr 
+/bin/mount -t ramfs /dev/rd0 /var
+/bin/mount -t jffs2 /dev/mtdblock/8 /flash -o rw
+
+exec /etc/init.d/rc

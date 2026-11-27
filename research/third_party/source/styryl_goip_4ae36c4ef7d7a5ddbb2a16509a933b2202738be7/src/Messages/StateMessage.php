@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Pikart\Goip\Messages;
+
+use Pikart\Goip\Message;
+
+class StateMessage extends Message
+{
+    public function ack(): ?string
+    {
+        return 'STATE ' . $this->request()->get('state') . ' OK';
+    }
+
+    public function state(): ?int
+    {
+        return $this->request()
+            ->getAsInt('state');
+    }
+
+    public function gsmRemainState(): ?string
+    {
+        return $this->request()
+            ->get('gsm_remain_state');
+    }
+}

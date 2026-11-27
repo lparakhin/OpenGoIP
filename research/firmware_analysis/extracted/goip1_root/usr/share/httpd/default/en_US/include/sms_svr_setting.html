@@ -1,0 +1,73 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L1_SMS_SENDER:=$(line1_sms_sender='on'?'1':'0')>
+  <%if $(L1_SMS_SENDER=1)>
+  <%set L1_SMS_SERVER:=$(line1_sms_server)>
+  <%set L1_SMS_PORT:=$(line1_sms_port)>
+  <%set L1_SMS_CLI_ID:=$(line1_sms_cli_id)>
+  <%set L1_SMS_CLI_PASSWD:=$(line1_sms_cli_passwd)>
+  <%endif>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line1_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>SMS Server</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line1_sms_sender" value="on" id="line1_sms_sender_enable" onclick="toggle('line1_sms_sender_div', 1)" $(L1_SMS_SENDER='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line1_sms_sender" value="off" id="line1_sms_sender_disable" disabledbyelement="" onclick="toggle('line1_sms_sender_div', 0)" $(L1_SMS_SENDER!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line1_sms_sender_div" class="$(L1_SMS_SENDER='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;SMS Server IP</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_sms_server" id="line1_sms_server" value="$(L1_SMS_SERVER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;SMS Server Port</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_sms_port" id="line1_sms_port" value="$(L1_SMS_PORT)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;SMS Client ID</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_sms_cli_id" id="line1_sms_cli_id" value="$(L1_SMS_CLI_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line1_sms_cli_passwd" id="line1_sms_cli_passwd" value="$(L1_SMS_CLI_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

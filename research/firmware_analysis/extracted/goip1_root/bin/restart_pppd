@@ -1,0 +1,6 @@
+#!/bin/sh
+
+killall pppoecd
+killall start_pppd
+
+/bin/start_pppd &

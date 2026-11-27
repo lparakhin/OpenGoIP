@@ -1,0 +1,11 @@
+#!/bin/sh
+cd /tmp
+setsyscfg MACHINE_LIMIT=$1
+setsyscfg M_LIMIT_TIME=$1
+echo MACHINE_LIMIT=${MACHINE_LIMIT} > /flash/mlimit
+echo M_LIMIT_TIME=${MACHINE_LIMIT} > /flash/mlimit_time
+echo M_LIMIT$1 >> /etc/ipin
+sync
+sync
+sync
+sync

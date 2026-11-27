@@ -1,0 +1,1139 @@
+<%if $(httpd.requestMethod='POST')>
+  <%if $(TELPORT -g 1)>
+  <%set SIP_CONFIG_MODE:=$(sip_config_mode)>
+  <%endif>
+  <%if $(SIP_CONFIG_MODE='SINGLE_MODE')>
+  <%set SIP_PHONE_NUMBER:=$(sip_phone_number)>
+  <%set SIP_DISPLAY_NAME:=$(sip_display_name)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_PROXY:=$(sip_proxy)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_REGISTRAR:=$(sip_registrar)>
+  <%endif>
+  <%set SIP_REGISTER_EXPIRED:=$(sip_register_expired)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_OUTBOUND_PROXY:=$(sip_outbound_proxy)>
+  <%endif>
+  <%set SIP_HOME_DOMAIN:=$(sip_home_domain)>
+  <%set SIP_AUTH_ID:=$(sip_auth_id)>
+  <%set SIP_AUTH_PASSWD:=$(sip_auth_passwd)>
+  <%set SIP_FORWARD_TYPE:=$(sip_fwd_type)>
+  <%set SIP_FORWARD_NUMBER:=$(sip_fwd_num)>
+  <%set SIP_SMODE_USE_BSVR:=$(sip_backup_server='on'?'1':'0')>
+  <%if $(SIP_SMODE_USE_BSVR=1)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_BACKUP_PROXY:=$(sip_backup_proxy)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_BACKUP_REGISTRAR:=$(sip_backup_registrar)>
+  <%endif>
+  <%set SIP_BACKUP_HOME_DOMAIN:=$(sip_backup_home_domain)>
+  <%endif>
+  <%endif>
+  <%if $(TELPORT -g 1)>
+  <%endif>
+  <%if $(SIP_CONFIG_MODE='LINE_MODE')>
+  <%set SIP_CONTACT0_DIAL_DIGITS:=$(sip_line1_number)>
+  <%set SIP_CONTACT0_DISPLAY_NAME:=$(sip_line1_display_name)>
+  <%set SIP_CONTACT0_GW_PREFIX:=$(sip_line1_gw_prefix)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT0_PROXY:=$(sip_line1_proxy)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT0_SERVER:=$(sip_line1_registrar)>
+  <%endif>
+  <%set SIP_CONTACT0_REGISTER_EXPIRED:=$(sip_line1_register_expired)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT0_OUTBOUND_PROXY:=$(sip_line1_outbound_proxy)>
+  <%endif>
+  <%set SIP_CONTACT0_HOME_DOMAIN:=$(sip_line1_home_domain)>
+  <%set SIP_CONTACT0_LOGIN:=$(sip_line1_auth_id)>
+  <%set SIP_CONTACT0_PASSWD:=$(sip_line1_auth_passwd)>
+  <%set SIP_CONTACT0_FORWARD_TYPE:=$(sip_line1_fwd_type)>
+  <%set SIP_CONTACT0_FORWARD_NUMBER:=$(sip_line1_fwd_num)>
+  <%set SIP_LINE0_USE_BSVR:=$(sip_line1_backup_server='on'?'1':'0')>
+  <%if $(SIP_LINE0_USE_BSVR=1)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT10_PROXY:=$(sip_line1_backup_proxy)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT10_SERVER:=$(sip_line1_backup_registrar)>
+  <%endif>
+  <%set SIP_CONTACT10_HOME_DOMAIN:=$(sip_line1_backup_home_domain)>
+  <%endif>
+  <%if $(TELPORT -ge 2)>
+  <%endif>
+  <%set SIP_CONTACT1_DIAL_DIGITS:=$(sip_line2_number)>
+  <%set SIP_CONTACT1_DISPLAY_NAME:=$(sip_line2_display_name)>
+  <%set SIP_CONTACT1_GW_PREFIX:=$(sip_line2_gw_prefix)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT1_PROXY:=$(sip_line2_proxy)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT1_SERVER:=$(sip_line2_registrar)>
+  <%endif>
+  <%set SIP_CONTACT1_REGISTER_EXPIRED:=$(sip_line2_register_expired)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT1_OUTBOUND_PROXY:=$(sip_line2_outbound_proxy)>
+  <%endif>
+  <%set SIP_CONTACT1_HOME_DOMAIN:=$(sip_line2_home_domain)>
+  <%set SIP_CONTACT1_LOGIN:=$(sip_line2_auth_id)>
+  <%set SIP_CONTACT1_PASSWD:=$(sip_line2_auth_passwd)>
+  <%set SIP_CONTACT1_FORWARD_TYPE:=$(sip_line2_fwd_type)>
+  <%set SIP_CONTACT1_FORWARD_NUMBER:=$(sip_line2_fwd_num)>
+  <%set SIP_LINE1_USE_BSVR:=$(sip_line2_backup_server='on'?'1':'0')>
+  <%if $(SIP_LINE1_USE_BSVR=1)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT11_PROXY:=$(sip_line2_backup_proxy)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT11_SERVER:=$(sip_line2_backup_registrar)>
+  <%endif>
+  <%set SIP_CONTACT11_HOME_DOMAIN:=$(sip_line2_backup_home_domain)>
+  <%endif>
+  <%if $(TELPORT -ge 3)>
+  <%endif>
+  <%set SIP_CONTACT2_DIAL_DIGITS:=$(sip_line3_number)>
+  <%set SIP_CONTACT2_DISPLAY_NAME:=$(sip_line3_display_name)>
+  <%set SIP_CONTACT2_GW_PREFIX:=$(sip_line3_gw_prefix)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT2_PROXY:=$(sip_line3_proxy)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT2_SERVER:=$(sip_line3_registrar)>
+  <%endif>
+  <%set SIP_CONTACT2_REGISTER_EXPIRED:=$(sip_line3_register_expired)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT2_OUTBOUND_PROXY:=$(sip_line3_outbound_proxy)>
+  <%endif>
+  <%set SIP_CONTACT2_HOME_DOMAIN:=$(sip_line3_home_domain)>
+  <%set SIP_CONTACT2_LOGIN:=$(sip_line3_auth_id)>
+  <%set SIP_CONTACT2_PASSWD:=$(sip_line3_auth_passwd)>
+  <%set SIP_CONTACT2_FORWARD_TYPE:=$(sip_line3_fwd_type)>
+  <%set SIP_CONTACT2_FORWARD_NUMBER:=$(sip_line3_fwd_num)>
+  <%set SIP_LINE2_USE_BSVR:=$(sip_line3_backup_server='on'?'1':'0')>
+  <%if $(SIP_LINE2_USE_BSVR=1)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT12_PROXY:=$(sip_line3_backup_proxy)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT12_SERVER:=$(sip_line3_backup_registrar)>
+  <%endif>
+  <%set SIP_CONTACT12_HOME_DOMAIN:=$(sip_line3_backup_home_domain)>
+  <%endif>
+  <%if $(TELPORT -ge 4)>
+  <%endif>
+  <%set SIP_CONTACT3_DIAL_DIGITS:=$(sip_line4_number)>
+  <%set SIP_CONTACT3_DISPLAY_NAME:=$(sip_line4_display_name)>
+  <%set SIP_CONTACT3_GW_PREFIX:=$(sip_line4_gw_prefix)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT3_PROXY:=$(sip_line4_proxy)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT3_SERVER:=$(sip_line4_registrar)>
+  <%endif>
+  <%set SIP_CONTACT3_REGISTER_EXPIRED:=$(sip_line4_register_expired)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT3_OUTBOUND_PROXY:=$(sip_line4_outbound_proxy)>
+  <%endif>
+  <%set SIP_CONTACT3_HOME_DOMAIN:=$(sip_line4_home_domain)>
+  <%set SIP_CONTACT3_LOGIN:=$(sip_line4_auth_id)>
+  <%set SIP_CONTACT3_PASSWD:=$(sip_line4_auth_passwd)>
+  <%set SIP_CONTACT3_FORWARD_TYPE:=$(sip_line4_fwd_type)>
+  <%set SIP_CONTACT3_FORWARD_NUMBER:=$(sip_line4_fwd_num)>
+  <%set SIP_LINE3_USE_BSVR:=$(sip_line4_backup_server='on'?'1':'0')>
+  <%if $(SIP_LINE3_USE_BSVR=1)>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT13_PROXY:=$(sip_line4_backup_proxy)>
+  <%endif>
+  <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+  <%set SIP_CONTACT13_SERVER:=$(sip_line4_backup_registrar)>
+  <%endif>
+  <%set SIP_CONTACT13_HOME_DOMAIN:=$(sip_line4_backup_home_domain)>
+  <%endif>
+  <%endif>
+  <%if $(SIP_CONFIG_MODE='TRUNK_GW_MODE')>
+  <%set SIP_TRUNK_GW1:=$(sip_trunk_gw1)>
+  <%set SIP_TRUNK_GW2:=$(sip_trunk_gw2)>
+  <%set SIP_TRUNK_GW3:=$(sip_trunk_gw3)>
+  <%set SIP_TRUNK_NUMBER:=$(sip_trunk_number)>
+  <%set SIP_TRUNK_REGISTER_EXPIRED:=$(sip_trunk_register_expired)>
+  <%set SIP_TRUNK_AUTH_ID:=$(sip_trunk_auth_id)>
+  <%set SIP_TRUNK_AUTH_PASSWD:=$(sip_trunk_auth_passwd)>
+  <%endif>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >Call Settings</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="call_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td colspan="2">
+
+             <div id="basic_calling" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <%if $(TELPORT -g 1)>
+                <tr>
+
+                 <td width="120" height="25" class="title1">Config Mode</td>
+                 <td width="160" class="text">
+  <select name="sip_config_mode" id="sip_config_mode_select" class="select" onchange="toggle_selected('sip_config_mode', 'hide')">
+     <option value="SINGLE_MODE" $(SIP_CONFIG_MODE='SINGLE_MODE'?'selected':'')>Single Server Mode</option>
+	<%if $(TELPORT -g 1)>
+     <option value="LINE_MODE" $(SIP_CONFIG_MODE='LINE_MODE'?'selected':'')>Multiple Server Mode</option>
+	<%endif>
+     <option value="TRUNK_GW_MODE" $(SIP_CONFIG_MODE='TRUNK_GW_MODE'?'selected':'')>Trunk Gateway Mode</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div class="invisible"><br><span class="stitle">Config Mode - Single Server Mode</span></div>
+
+                    <div id="sip_config_mode_SINGLE_MODE_div" class="$(SIP_CONFIG_MODE='SINGLE_MODE'?'visable':'invisible')">
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td width="120" height="25" class="title1">Phone Number</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_phone_number" id="sip_phone_number" value="$(SIP_PHONE_NUMBER)" class="edit">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">Display Name</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_display_name" id="sip_display_name" value="$(SIP_DISPLAY_NAME)" class="edit">
+                         </td>
+                        </tr>
+
+                        <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                        <tr>
+                         <td width="120" height="25" class="title1">SIP Proxy</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_proxy" id="sip_proxy" value="$(SIP_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <%endif>
+                        <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                        <tr>
+                         <td width="120" height="25" class="title1">SIP Registrar Server</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_registrar" id="sip_registrar" value="$(SIP_REGISTRAR)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <%endif>
+                        <tr>
+                         <td width="120" height="25" class="title1">Register Expiry(s)</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_register_expired" id="sip_register_expired" value="$(SIP_REGISTER_EXPIRED)" class="edit" onblur="onblur_check_integer(this, 0, 36400)" onfocus="onfocus_check_integer(this, 0, 36400)">
+                         </td>
+                        </tr>
+
+                        <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                        <tr>
+                         <td width="120" height="25" class="title1">Outbound Proxy</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_outbound_proxy" id="sip_outbound_proxy" value="$(SIP_OUTBOUND_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <%endif>
+                        <tr>
+                         <td width="120" height="25" class="title1">Home Domain</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_home_domain" id="sip_home_domain" value="$(SIP_HOME_DOMAIN)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">Authentication ID</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_auth_id" id="sip_auth_id" value="$(SIP_AUTH_ID)" class="edit">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">Password</td>
+                         <td width="160" class="text">
+                          <input type="password" name="sip_auth_passwd" id="sip_auth_passwd" value="$(SIP_AUTH_PASSWD)" class="edit">
+                         </td>
+                        </tr>
+
+                        <tr>
+
+                         <td width="120" height="25" class="title1">Call Forward Type</td>
+                         <td width="160" class="text">
+  <select name="sip_fwd_type" id="sip_fwd_type_select" class="select" onchange="toggle_selected('sip_fwd_type', 'hide')">
+     <option value="0" $(SIP_FORWARD_TYPE='0'?'selected':'')>Not Forward</option>
+     <option value="1" $(SIP_FORWARD_TYPE='1'?'selected':'')>Unconditional Forward</option>
+     <option value="2" $(SIP_FORWARD_TYPE='2'?'selected':'')>Busy Forward</option>
+     <option value="3" $(SIP_FORWARD_TYPE='3'?'selected':'')>No Answer Forward</option>
+     <option value="4" $(SIP_FORWARD_TYPE='4'?'selected':'')>Busy or No Answer Forward</option>
+  </select>
+                         </td>
+		
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                          </table>
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">Call Forward Number</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_fwd_num" id="sip_fwd_num" value="$(SIP_FORWARD_NUMBER)" class="edit">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">
+<span>Backup Server</span>                         </td>
+                         <td width="160" class="text">
+                          <input type="radio" name="sip_backup_server" value="on" id="sip_backup_server_enable" disabledbyelement="" onclick="toggle('sip_backup_server_div', 1)" $(SIP_SMODE_USE_BSVR='1'?'checked':'')><span>Enable</span>
+                          <input type="radio" name="sip_backup_server" value="off" id="sip_backup_server_disable" disabledbyelement="" onclick="toggle('sip_backup_server_div', 0)" $(SIP_SMODE_USE_BSVR!='1'?'checked':'')><span>Disable</span>                         </td>
+                        </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="sip_backup_server_div" class="$(SIP_SMODE_USE_BSVR='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup SIP Proxy</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_backup_proxy" id="sip_backup_proxy" value="$(SIP_BACKUP_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup SIP Registrar Server</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_backup_registrar" id="sip_backup_registrar" value="$(SIP_BACKUP_REGISTRAR)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup Home Domain</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_backup_home_domain" id="sip_backup_home_domain" value="$(SIP_BACKUP_HOME_DOMAIN)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                      </table>
+                    </div>
+
+                    <%if $(TELPORT -g 1)>                       <div class="invisible"><br><span class="stitle">Config Mode - Multiple Server Mode</span></div>
+
+                    <div id="sip_config_mode_LINE_MODE_div" class="$(SIP_CONFIG_MODE='LINE_MODE'?'visable':'invisible')">
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                         <td class="text" width="280">
+                          <input type=radio name="sip_line_mode_tab" value="sip_line1_conf" onclick="toggle2('sip_line_mode_tab', 4, 0)" checked>Line 1&nbsp;
+                          <%if $(TELPORT -ge 2)>
+                          <input type=radio name="sip_line_mode_tab" value="sip_line2_conf" onclick="toggle2('sip_line_mode_tab', 4, 1)">Line 2&nbsp;
+                          <%endif>
+                          <%if $(TELPORT -ge 3)>
+                          <input type=radio name="sip_line_mode_tab" value="sip_line3_conf" onclick="toggle2('sip_line_mode_tab', 4, 2)">Line 3&nbsp;
+                          <%endif>
+                          <%if $(TELPORT -ge 4)>
+                          <input type=radio name="sip_line_mode_tab" value="sip_line4_conf" onclick="toggle2('sip_line_mode_tab', 4, 3)">Line 4&nbsp;
+                          <%endif>
+
+                         </td>
+                        </tr>
+                        <tr>
+                         <td>
+                          <div id="sip_line_mode_tab_0_div" class="visable">
+
+                         <div id="sip_line1_conf" class="visable">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Phone Number</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line1_number" id="sip_line1_number" value="$(SIP_CONTACT0_DIAL_DIGITS)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Display Name</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line1_display_name" id="sip_line1_display_name" value="$(SIP_CONTACT0_DISPLAY_NAME)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Gateway Prefix</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line1_gw_prefix" id="sip_line1_gw_prefix" value="$(SIP_CONTACT0_GW_PREFIX)" class="edit">
+                             </td>
+                            </tr>
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">SIP Proxy</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line1_proxy" id="sip_line1_proxy" value="$(SIP_CONTACT0_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">SIP Registrar Server</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line1_registrar" id="sip_line1_registrar" value="$(SIP_CONTACT0_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <tr>
+                             <td width="120" height="25" class="title1">Register Expiry(s)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line1_register_expired" id="sip_line1_register_expired" value="$(SIP_CONTACT0_REGISTER_EXPIRED)" class="edit" onblur="onblur_check_integer(this, 60, 36400)" onfocus="onfocus_check_integer(this, 60, 36400)">
+                             </td>
+                            </tr>
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">Outbound Proxy</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line1_outbound_proxy" id="sip_line1_outbound_proxy" value="$(SIP_CONTACT0_OUTBOUND_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <tr>
+                             <td width="120" height="25" class="title1">Home Domain</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line1_home_domain" id="sip_line1_home_domain" value="$(SIP_CONTACT0_HOME_DOMAIN)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Authentication ID</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line1_auth_id" id="sip_line1_auth_id" value="$(SIP_CONTACT0_LOGIN)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="sip_line1_auth_passwd" id="sip_line1_auth_passwd" value="$(SIP_CONTACT0_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+
+                             <td width="120" height="25" class="title1">Call Forward Type</td>
+                             <td width="160" class="text">
+  <select name="sip_line1_fwd_type" id="sip_line1_fwd_type_select" class="select" onchange="toggle_selected('sip_line1_fwd_type', 'hide')">
+     <option value="0" $(SIP_CONTACT0_FORWARD_TYPE='0'?'selected':'')>Not Forward</option>
+     <option value="1" $(SIP_CONTACT0_FORWARD_TYPE='1'?'selected':'')>Unconditional Forward</option>
+     <option value="2" $(SIP_CONTACT0_FORWARD_TYPE='2'?'selected':'')>Busy Forward</option>
+     <option value="3" $(SIP_CONTACT0_FORWARD_TYPE='3'?'selected':'')>No Answer Forward</option>
+     <option value="4" $(SIP_CONTACT0_FORWARD_TYPE='4'?'selected':'')>Busy or No Answer Forward</option>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                              </table>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Call Forward Number</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line1_fwd_num" id="sip_line1_fwd_num" value="$(SIP_CONTACT0_FORWARD_NUMBER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">
+<span>Backup Server</span>                             </td>
+                             <td width="160" class="text">
+                              <input type="radio" name="sip_line1_backup_server" value="on" id="sip_line1_backup_server_enable" disabledbyelement="" onclick="toggle('sip_line1_backup_server_div', 1)" $(SIP_LINE0_USE_BSVR='1'?'checked':'')><span>Enable</span>
+                              <input type="radio" name="sip_line1_backup_server" value="off" id="sip_line1_backup_server_disable" disabledbyelement="" onclick="toggle('sip_line1_backup_server_div', 0)" $(SIP_LINE0_USE_BSVR!='1'?'checked':'')><span>Disable</span>                             </td>
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                            <div id="sip_line1_backup_server_div" class="$(SIP_LINE0_USE_BSVR='1'?'visable':'invisible')">
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup SIP Proxy</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line1_backup_proxy" id="sip_line1_backup_proxy" value="$(SIP_CONTACT10_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                                <%endif>
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup SIP Registrar Server</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line1_backup_registrar" id="sip_line1_backup_registrar" value="$(SIP_CONTACT10_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                                <%endif>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup Home Domain</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line1_backup_home_domain" id="sip_line1_backup_home_domain" value="$(SIP_CONTACT10_HOME_DOMAIN)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                              </table>
+                            </div>
+                             </td>
+                            </tr>
+
+                          </table>
+                         </div>
+                          </div>
+                          <div id="sip_line_mode_tab_1_div" class="invisible">
+
+                         <div id="sip_line2_conf" class="visable">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Phone Number</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line2_number" id="sip_line2_number" value="$(SIP_CONTACT1_DIAL_DIGITS)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Display Name</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line2_display_name" id="sip_line2_display_name" value="$(SIP_CONTACT1_DISPLAY_NAME)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Gateway Prefix</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line2_gw_prefix" id="sip_line2_gw_prefix" value="$(SIP_CONTACT1_GW_PREFIX)" class="edit">
+                             </td>
+                            </tr>
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">SIP Proxy</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line2_proxy" id="sip_line2_proxy" value="$(SIP_CONTACT1_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">SIP Registrar Server</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line2_registrar" id="sip_line2_registrar" value="$(SIP_CONTACT1_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <tr>
+                             <td width="120" height="25" class="title1">Register Expiry(s)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line2_register_expired" id="sip_line2_register_expired" value="$(SIP_CONTACT1_REGISTER_EXPIRED)" class="edit" onblur="onblur_check_integer(this, 60, 36400)" onfocus="onfocus_check_integer(this, 60, 36400)">
+                             </td>
+                            </tr>
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">Outbound Proxy</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line2_outbound_proxy" id="sip_line2_outbound_proxy" value="$(SIP_CONTACT1_OUTBOUND_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <tr>
+                             <td width="120" height="25" class="title1">Home Domain</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line2_home_domain" id="sip_line2_home_domain" value="$(SIP_CONTACT1_HOME_DOMAIN)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Authentication ID</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line2_auth_id" id="sip_line2_auth_id" value="$(SIP_CONTACT1_LOGIN)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="sip_line2_auth_passwd" id="sip_line2_auth_passwd" value="$(SIP_CONTACT1_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+
+                             <td width="120" height="25" class="title1">Call Forward Type</td>
+                             <td width="160" class="text">
+  <select name="sip_line2_fwd_type" id="sip_line2_fwd_type_select" class="select" onchange="toggle_selected('sip_line2_fwd_type', 'hide')">
+     <option value="0" $(SIP_CONTACT1_FORWARD_TYPE='0'?'selected':'')>Not Forward</option>
+     <option value="1" $(SIP_CONTACT1_FORWARD_TYPE='1'?'selected':'')>Unconditional Forward</option>
+     <option value="2" $(SIP_CONTACT1_FORWARD_TYPE='2'?'selected':'')>Busy Forward</option>
+     <option value="3" $(SIP_CONTACT1_FORWARD_TYPE='3'?'selected':'')>No Answer Forward</option>
+     <option value="4" $(SIP_CONTACT1_FORWARD_TYPE='4'?'selected':'')>Busy or No Answer Forward</option>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                              </table>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Call Forward Number</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line2_fwd_num" id="sip_line2_fwd_num" value="$(SIP_CONTACT1_FORWARD_NUMBER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">
+<span>Backup Server</span>                             </td>
+                             <td width="160" class="text">
+                              <input type="radio" name="sip_line2_backup_server" value="on" id="sip_line2_backup_server_enable" disabledbyelement="" onclick="toggle('sip_line2_backup_server_div', 1)" $(SIP_LINE1_USE_BSVR='1'?'checked':'')><span>Enable</span>
+                              <input type="radio" name="sip_line2_backup_server" value="off" id="sip_line2_backup_server_disable" disabledbyelement="" onclick="toggle('sip_line2_backup_server_div', 0)" $(SIP_LINE1_USE_BSVR!='1'?'checked':'')><span>Disable</span>                             </td>
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                            <div id="sip_line2_backup_server_div" class="$(SIP_LINE1_USE_BSVR='1'?'visable':'invisible')">
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup SIP Proxy</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line2_backup_proxy" id="sip_line2_backup_proxy" value="$(SIP_CONTACT11_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                                <%endif>
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup SIP Registrar Server</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line2_backup_registrar" id="sip_line2_backup_registrar" value="$(SIP_CONTACT11_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                                <%endif>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup Home Domain</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line2_backup_home_domain" id="sip_line2_backup_home_domain" value="$(SIP_CONTACT11_HOME_DOMAIN)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                              </table>
+                            </div>
+                             </td>
+                            </tr>
+
+                          </table>
+                         </div>
+                          </div>
+                          <div id="sip_line_mode_tab_2_div" class="invisible">
+
+                         <div id="sip_line3_conf" class="visable">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Phone Number</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line3_number" id="sip_line3_number" value="$(SIP_CONTACT2_DIAL_DIGITS)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Display Name</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line3_display_name" id="sip_line3_display_name" value="$(SIP_CONTACT2_DISPLAY_NAME)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Gateway Prefix</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line3_gw_prefix" id="sip_line3_gw_prefix" value="$(SIP_CONTACT2_GW_PREFIX)" class="edit">
+                             </td>
+                            </tr>
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">SIP Proxy</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line3_proxy" id="sip_line3_proxy" value="$(SIP_CONTACT2_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">SIP Registrar Server</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line3_registrar" id="sip_line3_registrar" value="$(SIP_CONTACT2_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <tr>
+                             <td width="120" height="25" class="title1">Register Expiry(s)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line3_register_expired" id="sip_line3_register_expired" value="$(SIP_CONTACT2_REGISTER_EXPIRED)" class="edit" onblur="onblur_check_integer(this, 60, 36400)" onfocus="onfocus_check_integer(this, 60, 36400)">
+                             </td>
+                            </tr>
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">Outbound Proxy</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line3_outbound_proxy" id="sip_line3_outbound_proxy" value="$(SIP_CONTACT2_OUTBOUND_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <tr>
+                             <td width="120" height="25" class="title1">Home Domain</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line3_home_domain" id="sip_line3_home_domain" value="$(SIP_CONTACT2_HOME_DOMAIN)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Authentication ID</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line3_auth_id" id="sip_line3_auth_id" value="$(SIP_CONTACT2_LOGIN)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="sip_line3_auth_passwd" id="sip_line3_auth_passwd" value="$(SIP_CONTACT2_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+
+                             <td width="120" height="25" class="title1">Call Forward Type</td>
+                             <td width="160" class="text">
+  <select name="sip_line3_fwd_type" id="sip_line3_fwd_type_select" class="select" onchange="toggle_selected('sip_line3_fwd_type', 'hide')">
+     <option value="0" $(SIP_CONTACT2_FORWARD_TYPE='0'?'selected':'')>Not Forward</option>
+     <option value="1" $(SIP_CONTACT2_FORWARD_TYPE='1'?'selected':'')>Unconditional Forward</option>
+     <option value="2" $(SIP_CONTACT2_FORWARD_TYPE='2'?'selected':'')>Busy Forward</option>
+     <option value="3" $(SIP_CONTACT2_FORWARD_TYPE='3'?'selected':'')>No Answer Forward</option>
+     <option value="4" $(SIP_CONTACT2_FORWARD_TYPE='4'?'selected':'')>Busy or No Answer Forward</option>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                              </table>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Call Forward Number</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line3_fwd_num" id="sip_line3_fwd_num" value="$(SIP_CONTACT2_FORWARD_NUMBER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">
+<span>Backup Server</span>                             </td>
+                             <td width="160" class="text">
+                              <input type="radio" name="sip_line3_backup_server" value="on" id="sip_line3_backup_server_enable" disabledbyelement="" onclick="toggle('sip_line3_backup_server_div', 1)" $(SIP_LINE2_USE_BSVR='1'?'checked':'')><span>Enable</span>
+                              <input type="radio" name="sip_line3_backup_server" value="off" id="sip_line3_backup_server_disable" disabledbyelement="" onclick="toggle('sip_line3_backup_server_div', 0)" $(SIP_LINE2_USE_BSVR!='1'?'checked':'')><span>Disable</span>                             </td>
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                            <div id="sip_line3_backup_server_div" class="$(SIP_LINE2_USE_BSVR='1'?'visable':'invisible')">
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup SIP Proxy</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line3_backup_proxy" id="sip_line3_backup_proxy" value="$(SIP_CONTACT12_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                                <%endif>
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup SIP Registrar Server</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line3_backup_registrar" id="sip_line3_backup_registrar" value="$(SIP_CONTACT12_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                                <%endif>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup Home Domain</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line3_backup_home_domain" id="sip_line3_backup_home_domain" value="$(SIP_CONTACT12_HOME_DOMAIN)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                              </table>
+                            </div>
+                             </td>
+                            </tr>
+
+                          </table>
+                         </div>
+                          </div>
+                          <div id="sip_line_mode_tab_3_div" class="invisible">
+
+                         <div id="sip_line4_conf" class="visable">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Phone Number</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line4_number" id="sip_line4_number" value="$(SIP_CONTACT3_DIAL_DIGITS)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Display Name</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line4_display_name" id="sip_line4_display_name" value="$(SIP_CONTACT3_DISPLAY_NAME)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Gateway Prefix</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line4_gw_prefix" id="sip_line4_gw_prefix" value="$(SIP_CONTACT3_GW_PREFIX)" class="edit">
+                             </td>
+                            </tr>
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">SIP Proxy</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line4_proxy" id="sip_line4_proxy" value="$(SIP_CONTACT3_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">SIP Registrar Server</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line4_registrar" id="sip_line4_registrar" value="$(SIP_CONTACT3_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <tr>
+                             <td width="120" height="25" class="title1">Register Expiry(s)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line4_register_expired" id="sip_line4_register_expired" value="$(SIP_CONTACT3_REGISTER_EXPIRED)" class="edit" onblur="onblur_check_integer(this, 60, 36400)" onfocus="onfocus_check_integer(this, 60, 36400)">
+                             </td>
+                            </tr>
+
+                            <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                            <tr>
+                             <td width="120" height="25" class="title1">Outbound Proxy</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line4_outbound_proxy" id="sip_line4_outbound_proxy" value="$(SIP_CONTACT3_OUTBOUND_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <%endif>
+                            <tr>
+                             <td width="120" height="25" class="title1">Home Domain</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line4_home_domain" id="sip_line4_home_domain" value="$(SIP_CONTACT3_HOME_DOMAIN)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Authentication ID</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line4_auth_id" id="sip_line4_auth_id" value="$(SIP_CONTACT3_LOGIN)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="sip_line4_auth_passwd" id="sip_line4_auth_passwd" value="$(SIP_CONTACT3_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+
+                             <td width="120" height="25" class="title1">Call Forward Type</td>
+                             <td width="160" class="text">
+  <select name="sip_line4_fwd_type" id="sip_line4_fwd_type_select" class="select" onchange="toggle_selected('sip_line4_fwd_type', 'hide')">
+     <option value="0" $(SIP_CONTACT3_FORWARD_TYPE='0'?'selected':'')>Not Forward</option>
+     <option value="1" $(SIP_CONTACT3_FORWARD_TYPE='1'?'selected':'')>Unconditional Forward</option>
+     <option value="2" $(SIP_CONTACT3_FORWARD_TYPE='2'?'selected':'')>Busy Forward</option>
+     <option value="3" $(SIP_CONTACT3_FORWARD_TYPE='3'?'selected':'')>No Answer Forward</option>
+     <option value="4" $(SIP_CONTACT3_FORWARD_TYPE='4'?'selected':'')>Busy or No Answer Forward</option>
+  </select>
+                             </td>
+		
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                              </table>
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">Call Forward Number</td>
+                             <td width="160" class="text">
+                              <input type="text" name="sip_line4_fwd_num" id="sip_line4_fwd_num" value="$(SIP_CONTACT3_FORWARD_NUMBER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">
+<span>Backup Server</span>                             </td>
+                             <td width="160" class="text">
+                              <input type="radio" name="sip_line4_backup_server" value="on" id="sip_line4_backup_server_enable" disabledbyelement="" onclick="toggle('sip_line4_backup_server_div', 1)" $(SIP_LINE3_USE_BSVR='1'?'checked':'')><span>Enable</span>
+                              <input type="radio" name="sip_line4_backup_server" value="off" id="sip_line4_backup_server_disable" disabledbyelement="" onclick="toggle('sip_line4_backup_server_div', 0)" $(SIP_LINE3_USE_BSVR!='1'?'checked':'')><span>Disable</span>                             </td>
+                            </tr>
+
+                            <tr>
+                             <td colspan="2">
+
+                            <div id="sip_line4_backup_server_div" class="$(SIP_LINE3_USE_BSVR='1'?'visable':'invisible')">
+                              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup SIP Proxy</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line4_backup_proxy" id="sip_line4_backup_proxy" value="$(SIP_CONTACT13_PROXY)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                                <%endif>
+                                <%if $(SUPER_USER='') || $(httpd.authUser=SUPER_USER)>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup SIP Registrar Server</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line4_backup_registrar" id="sip_line4_backup_registrar" value="$(SIP_CONTACT13_SERVER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                                <%endif>
+                                <tr>
+                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;Backup Home Domain</td>
+                                 <td width="160" class="text">
+                                  <input type="text" name="sip_line4_backup_home_domain" id="sip_line4_backup_home_domain" value="$(SIP_CONTACT13_HOME_DOMAIN)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                                 </td>
+                                </tr>
+
+                              </table>
+                            </div>
+                             </td>
+                            </tr>
+
+                          </table>
+                         </div>
+                          </div>
+
+                         </td>
+                        </tr>
+
+                      </table>
+                    </div>
+
+                    <%endif>                       <div class="invisible"><br><span class="stitle">Config Mode - Trunk Gateway Mode</span></div>
+
+                    <div id="sip_config_mode_TRUNK_GW_MODE_div" class="$(SIP_CONFIG_MODE='TRUNK_GW_MODE'?'visable':'invisible')">
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td width="120" height="25" class="title1">SIP Trunk Gateway1</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_trunk_gw1" id="sip_trunk_gw1" value="$(SIP_TRUNK_GW1)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">SIP Trunk Gateway2</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_trunk_gw2" id="sip_trunk_gw2" value="$(SIP_TRUNK_GW2)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">SIP Trunk Gateway3</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_trunk_gw3" id="sip_trunk_gw3" value="$(SIP_TRUNK_GW3)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">Phone Number</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_trunk_number" id="sip_trunk_number" value="$(SIP_TRUNK_NUMBER)" class="edit">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">Register Expiry(s)</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_trunk_register_expired" id="sip_trunk_register_expired" value="$(SIP_TRUNK_REGISTER_EXPIRED)" class="edit" onblur="onblur_check_integer(this, 0, 36400)" onfocus="onfocus_check_integer(this, 0, 36400)">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">Authentication ID</td>
+                         <td width="160" class="text">
+                          <input type="text" name="sip_trunk_auth_id" id="sip_trunk_auth_id" value="$(SIP_TRUNK_AUTH_ID)" class="edit">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">Password</td>
+                         <td width="160" class="text">
+                          <input type="password" name="sip_trunk_auth_passwd" id="sip_trunk_auth_passwd" value="$(SIP_TRUNK_AUTH_PASSWD)" class="edit">
+                         </td>
+                        </tr>
+
+                      </table>
+                    </div>
+                       <div class="invisible"><br></div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </td>
+                </tr>
+
+                <%endif>
+              </table>
+             </div>
+
+             </td>
+            </tr>
+          </table>
+             </td>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25"  class="title1">
+             </td>
+             <td width="160" class="text">              <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'advance_calling_target')">Advanced Settings<span class="showstate" >&gt;&gt;</span></div>
+             </td>
+            </tr>
+            <tr>
+             <td colspan="2">
+               <div id="advance_calling_target" class="invisible">
+   <%include advance_calling.html>
+               </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25"  class="title1">
+             </td>
+             <td width="160" class="text">              <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'media_target')">Media Settings<span class="showstate" >&gt;&gt;</span></div>
+             </td>
+            </tr>
+            <tr>
+             <td colspan="2">
+               <div id="media_target" class="invisible">
+   <%include media.html>
+               </div>
+             </td>
+            </tr>
+          </table>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

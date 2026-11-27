@@ -1,0 +1,58 @@
+#!/bin/sh
+# Sample udhcpc bound script
+
+. $OLD_CONF
+
+if [ "$ip" != "$o_ip" ]
+then
+	ifconfig $interface $ip 
+fi
+
+if [ "$broadcast" != "$o_broadcast" ]
+then
+	if [ -n "$broadcast" ]
+	then
+		ifconfig $interface broadcast $broadcast
+	fi
+fi
+
+if [ "$subnet" != "$o_subnet" ]
+then
+	if [ -n "$subnet" ]
+	then
+		ifconfig $interface netmask $subnet
+	fi
+fi
+
+if [ "$router" != "$o_router" ]
+then
+	if [ -n "$router" ]
+	then
+		echo "deleting routers"
+		while route del default gw 0.0.0.0 dev $interface
+		do :
+		done
+
+		for i in $router
+		do
+			route add default gw $i dev $interface
+		done
+	fi
+fi
+
+> $OLD_CONF
+echo "o_ip=$ip" >> $OLD_CONF
+echo "o_subnet=$subnet" >> $OLD_CONF
+echo "o_broadcast=$broadcast" >> $OLD_CONF
+echo "o_router=$router" >> $OLD_CONF
+
+if [ "${DHCP_FIXED_DNS}" = "0" -o -z "${DNS}" ]
+then
+> $RESOLV_CONF
+[ -n "$domain" ] && echo domain $domain >> $RESOLV_CONF
+for i in $dns
+do
+	echo adding dns $i
+	echo nameserver $i >> $RESOLV_CONF
+done
+fi

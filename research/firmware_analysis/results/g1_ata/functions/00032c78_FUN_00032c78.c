@@ -1,0 +1,25 @@
+/* 00032c78 FUN_00032c78 */
+
+void FUN_00032c78(int param_1,undefined4 param_2)
+
+{
+  char *__format;
+  int iVar1;
+  int iVar2;
+  char acStack_210 [512];
+  
+  memset(acStack_210,0,0x200);
+  __format = DAT_00032d1c;
+  if ((((*(int *)(param_1 + 0x5c4) != 0) &&
+       (iVar1 = *(int *)(*(int *)(param_1 + 0x5c4) + 0x16c), iVar1 != 0)) &&
+      ((*(uint *)(iVar1 + 100) & 1) != 0)) && (*(int *)(iVar1 + 0x464) == 0)) {
+    iVar2 = *(int *)(iVar1 + 0x44) + -1;
+    *(int *)(iVar1 + 0x44) = iVar2;
+    iVar2 = snprintf(acStack_210,0x200,__format,iVar2,*(undefined4 *)(iVar1 + 0x10),
+                     *(undefined4 *)(iVar1 + 0xc),param_2);
+    FUN_000399c0(iVar1,acStack_210,iVar2,2);
+  }
+  return;
+}
+
+

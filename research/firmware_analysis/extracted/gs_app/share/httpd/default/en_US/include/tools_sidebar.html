@@ -1,0 +1,100 @@
+<script lang="javascript">
+function confirm_reset()
+{
+	return window.confirm("Are you sure to reset to factory default?");
+}
+function confirm_reboot()
+{
+	return window.confirm("Are you sure to reboot the device?");
+}
+</script>
+<table cellSpacing="0" cellPadding="0" width="100%" border="0">
+	<tr>
+		<td colspan="2" align="left" height="15"></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="left" height="40">
+			<a href="status.html"><div class="title5">Status</div></a></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="left" height="40"><a href="config.html"><div class="title5">Configurations</div></a></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td height="40"><div class="title4">Tools</div></td>
+	</tr>
+	<tr>
+		<td width="20"></td>
+		<td align="right" valign="top">
+			<table border="0" width="82%" cellspacing="0" cellpadding="0">
+				<%if $(httpd.authUser!='user')>
+				<tr>
+					<td height="30"><a href="tools.html?type=upgrade"><div class="title3" id="upgrade">Online Upgrade</div></a></td>
+				</tr>
+				<%endif>
+				<tr>
+					<td height="30"><a href="tools.html?type=password"><div class="title3" id="password">User Management</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="tools.html?type=ussd"><div class="title3" id="ussd">Send USSD</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="tools.html?type=sms"><div class="title3" id="sms">Send SMS</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="tools.html?type=sms_inbox"><div class="title3" id="sms_inbox">SMS InBox</div></a></td>
+				</tr>
+                                <tr>
+                                        <td height="30"><a href="tools.html?type=sms_outbox"><div class="title3" id="sms_outbox">SMS OutBox</div></a></td>
+                                </tr>
+				<tr>
+					<td height="30"><a href="tools.html?type=channel"><div class="title3" id="channel">GSM Channel Control</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="tools.html?type=ping"><div class="title3" id="ping">Ping Test</div></a></td>
+				</tr>
+				<tr>
+					<td height="30"><a href="tools.html?type=dial"><div class="title3" id="dial">Dial Test</div></a></td>
+				</tr>
+                                <tr>
+                                        <td height="30"><a href="tools.html?type=num"><div id="num" class="title3" id="num">Get Number</div></a></td>
+                                </tr>
+				<%if $(httpd.authUser=SUPER_USER) || $(SUPER_USER='')>
+				<%if $(httpd.authUser!='user')>
+				<tr>
+					<td height="30"><a href="tools.html?type=config"><div class="title3" id="config">Backup/Restore</div></a></td>
+				</tr>
+				<%endif>
+				<%endif>
+
+				<tr>
+					<td height="10"></td>
+				</tr>
+				<%if $(httpd.authUser=SUPER_USER) || $(SUPER_USER='')>
+				<%if $(httpd.authUser!='user')>
+				<tr>
+					<form action="reset_config.html" method="post" onsubmit="return confirm_reset()">
+						<td height="30"><div class="title3"><input type="submit" value="Reset Config" class="savebutton"></div></td>
+					</form>
+				</tr>
+				<%endif>
+				<%endif>
+				<tr>
+					<form action="reboot.html" method="post" onsubmit="return confirm_reboot()">
+						<td height="30"><div class="title3"><input type="submit" value="Reboot" class="savebutton"></div></td>
+					</form>
+				</tr>
+			</table>
+		</td>
+	</tr>
+</table>
+<script lang="javascript">
+	<%if $(type='') >
+		document.getElementById('upgrade').className="title4";
+	<%else>
+		document.getElementById('$(type)').className="title4";
+	<%endif>
+</script>
+

@@ -1,0 +1,7 @@
+#!/bin/sh
+echo MACHINE_LIMIT=${MACHINE_LIMIT} > /flash/mlimit
+echo M_LIMIT_TIME=${M_LIMIT_TIME} > /flash/mlimit_time
+sync
+sync
+sync
+sync

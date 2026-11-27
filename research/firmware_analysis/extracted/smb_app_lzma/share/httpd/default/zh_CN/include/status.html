@@ -1,0 +1,126 @@
+<%if $(httpd.requestMethod='POST')>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >运行状态</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="status" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td colspan="2" class="title1" height="25" >SIM Bank状态</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="smb_info" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">序列号</td>
+                 <td width="160" class="text">$(SN)</td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">软件版本号</td>
+                 <td width="160" class="text">$(@version)</td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">硬件型号</td>
+                 <td width="160" class="text">$(MODEL)</td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">本地时间</td>
+                 <td width="160" class="text">$(@time)</td>
+                </tr>
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+          </table>
+             </td>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td colspan="2" class="title1" height="25" >网络信息</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="network_info" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">LAN口</td>
+	 	 <td width="160" class="text">$(ETH1_MODE='FIXED'?@eth0_ip:@br0_ip)</td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">PC口</td>
+                 <td width="160" class="text">$(ETH1_MODE='FIXED'?@eth1_ip:'In Bridge Mode')</td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">PPPoE</td>
+                 <td width="160" class="text">$(ETH0_MODE='PPPOE'?@ppp0_ip:'Disabled')</td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">默认路由</td>
+                 <td width="160" class="text">$(@default_route)</td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">域名服务器</td>
+                 <td width="160" class="text">$(@dns)</td>
+                </tr>
+                <%if $(PPTP_ENABLE=1)>
+                <tr>
+
+                 <td width="120" height="25" class="title1">VPN 状态</td>
+                 <td width="160" class="text">$(VPN_STATUS)</td>
+                </tr>
+
+                <%endif>
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+          </table>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

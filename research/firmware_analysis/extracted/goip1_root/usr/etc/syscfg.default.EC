@@ -1,0 +1,2 @@
+EXEC_SH_LIMIT="1"
+LANG="en_US"

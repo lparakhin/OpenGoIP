@@ -1,0 +1,922 @@
+{
+  "DAT_0000db58": {
+    "target": "00012f1c",
+    "text": "udp_connect"
+  },
+  "DAT_0000db5c": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_0000b3d8": {
+    "target": "0001292c",
+    "text": "app_atexit"
+  },
+  "DAT_0000b3dc": {
+    "target": "00012828",
+    "text": "app.c"
+  },
+  "DAT_0000b3d4": {
+    "target": "00012920",
+    "text": "exiting ..."
+  },
+  "DAT_0000d8c8": {
+    "target": "00012ee4",
+    "text": "tcp_connect"
+  },
+  "DAT_0000d8cc": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_0000d8d0": {
+    "target": "00012ef8",
+    "text": "close %d"
+  },
+  "DAT_0000b014": {
+    "target": "00012818",
+    "text": "sigio_handler"
+  },
+  "DAT_0000b018": {
+    "target": "00012828",
+    "text": "app.c"
+  },
+  "DAT_0000b010": {
+    "target": "0001280c",
+    "text": "SIGPIPE!"
+  },
+  "DAT_0000a2f8": {
+    "target": "000124f8",
+    "text": "RADM_WLIST"
+  },
+  "DAT_0000a2fc": {
+    "target": "00012504",
+    "text": "RADMIN_KEY"
+  },
+  "DAT_0000a300": {
+    "target": "00012510",
+    "text": "dbl#admin"
+  },
+  "DAT_0000a304": {
+    "target": "0001251c",
+    "text": "RADMIN_ID"
+  },
+  "DAT_0000a30c": {
+    "target": "0001252c",
+    "text": "RADMIN_SERVER"
+  },
+  "DAT_0000a310": {
+    "target": "0001253c",
+    "text": "RADMIN_PORT"
+  },
+  "DAT_0000a318": {
+    "target": "00012548",
+    "text": "radmcli: arg=%s\n"
+  },
+  "DAT_0000a320": {
+    "target": "00012560",
+    "text": "-al"
+  },
+  "DAT_0000a324": {
+    "target": "00012564",
+    "text": "-ll"
+  },
+  "DAT_0000a338": {
+    "target": "0001258c",
+    "text": "cannot parse arg: %s\n"
+  },
+  "DAT_0000a328": {
+    "target": "00012568",
+    "text": "invailid address: %s\n"
+  },
+  "DAT_0000a33c": {
+    "target": "000125a4",
+    "text": "usage: radmc -r <remote_ip>:<port> -al <RADMIN_local_ip>:<port> -ll <RLOGIN_local_ip>:<port> -k <encrypt_key> -i <id> -t <timeout>\n"
+  },
+  "DAT_0000a340": {
+    "target": "00012628",
+    "text": "version:2.0\nremote addr: %s:%d\n"
+  },
+  "DAT_0000a344": {
+    "target": "00012648",
+    "text": "radmc"
+  },
+  "DAT_0000a348": {
+    "target": "00012650",
+    "text": "cannot create radmc\n"
+  },
+  "DAT_0000def0": {
+    "target": "00012f34",
+    "text": "unix_listen"
+  },
+  "DAT_0000def4": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_00009ed0": {
+    "target": "000124bc",
+    "text": "1234567890"
+  },
+  "DAT_00009ed4": {
+    "target": "000124c8",
+    "text": "1234567890."
+  },
+  "DAT_000108c8": {
+    "target": "00013304",
+    "text": "?%s"
+  },
+  "DAT_0000c9e4": {
+    "target": "00012ca4",
+    "text": "calloc"
+  },
+  "DAT_0000c9e8": {
+    "target": "00012cac",
+    "text": "strdup"
+  },
+  "DAT_0000c768": {
+    "target": "00012acc",
+    "text": "fstat"
+  },
+  "DAT_0000c76c": {
+    "target": "00012ad4",
+    "text": "mmap"
+  },
+  "DAT_0000c774": {
+    "target": "00012adc",
+    "text": "no symbols were associated to this file\n"
+  },
+  "DAT_0000c778": {
+    "target": "00012b08",
+    "text": "the symbol table didn't have an associated string table, wtf??\n"
+  },
+  "DAT_0000c784": {
+    "target": "00012bb4",
+    "text": "munmap"
+  },
+  "DAT_0000c780": {
+    "target": "00012b88",
+    "text": "there were no symbols in the symbol table!\n"
+  },
+  "DAT_0000c77c": {
+    "target": "00012b48",
+    "text": "the associated string table for the symbol table is not valid!\n"
+  },
+  "DAT_0000e81c": {
+    "target": "00012f8c",
+    "text": "get_ifi_info"
+  },
+  "DAT_0000e820": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_0000ed54": {
+    "target": "00013054",
+    "text": "%s: < "
+  },
+  "DAT_0000ed58": {
+    "target": "0001305c",
+    "text": "UP "
+  },
+  "DAT_0000ed5c": {
+    "target": "00013060",
+    "text": "BCAST "
+  },
+  "DAT_0000ed60": {
+    "target": "00013068",
+    "text": "MCAST "
+  },
+  "DAT_0000ed64": {
+    "target": "00013070",
+    "text": "LOOP "
+  },
+  "DAT_0000ed68": {
+    "target": "00013078",
+    "text": "P2P "
+  },
+  "DAT_0000ed70": {
+    "target": "00013084",
+    "text": "\tIP addr: %s\n"
+  },
+  "DAT_0000ed74": {
+    "target": "00013094",
+    "text": "\tBroadcast addr: %s\n"
+  },
+  "DAT_0000ed78": {
+    "target": "000130ac",
+    "text": "\tDestination addr: %s\n"
+  },
+  "DAT_0000ed7c": {
+    "target": "000130c4",
+    "text": "\tSubnet mask: %s\n"
+  },
+  "DAT_0000e0e0": {
+    "target": "00012f50",
+    "text": "unix_datagram_listen"
+  },
+  "DAT_0000e0e4": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_0000a428": {
+    "target": "00012674",
+    "text": "radmc_release\n"
+  },
+  "DAT_0000d6d4": {
+    "target": "00012ebc",
+    "text": "Logged Call Stack\n"
+  },
+  "DAT_0000d6dc": {
+    "target": "00012ed0",
+    "text": "???"
+  },
+  "DAT_0000d6e0": {
+    "target": "00012ed4",
+    "text": "\t%d: %s[%p]\n"
+  },
+  "DAT_0000c5a0": {
+    "target": "00012a98",
+    "text": " couldn't open \"%s\"\n"
+  },
+  "DAT_0000f364": {
+    "target": "000131b0",
+    "text": "getifaddr"
+  },
+  "DAT_0000f368": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_00009b2c": {
+    "target": "000123dc",
+    "text": "%s():%d: CHECK POINT\n"
+  },
+  "DAT_00009b30": {
+    "target": "00012408",
+    "text": "psock_read_callback"
+  },
+  "DAT_000107a4": {
+    "target": "000132f0",
+    "text": ".syscfg-client-%d"
+  },
+  "DAT_0000b554": {
+    "target": "00012938",
+    "text": "DEBUG_SERVER"
+  },
+  "DAT_0000b578": {
+    "target": "00012948",
+    "text": "signal error: %s!!!!!!!!!!!!!!\n"
+  },
+  "DAT_0000b094": {
+    "target": "00012830",
+    "text": "send_debug_message"
+  },
+  "DAT_0000b090": {
+    "target": "00012828",
+    "text": "app.c"
+  },
+  "DAT_0000b098": {
+    "target": "00012844",
+    "text": "sending info to debug server..."
+  },
+  "DAT_0000da94": {
+    "target": "00012f10",
+    "text": "tcp_listen"
+  },
+  "DAT_0000da98": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_00009648": {
+    "target": "00012350",
+    "text": "working"
+  },
+  "DAT_00009650": {
+    "target": "00012358",
+    "text": "idle"
+  },
+  "DAT_00009654": {
+    "target": "00012360",
+    "text": "try to send fifo:%s\n"
+  },
+  "DAT_00009658": {
+    "target": "00012378",
+    "text": "can not open fifo"
+  },
+  "DAT_0000c504": {
+    "target": "00012a68",
+    "text": "app_opt_isset"
+  },
+  "DAT_0000c508": {
+    "target": "00012828",
+    "text": "app.c"
+  },
+  "DAT_0000c510": {
+    "target": "00012a78",
+    "text": "%s not set"
+  },
+  "DAT_0000c514": {
+    "target": "00012a84",
+    "text": "true"
+  },
+  "DAT_0000c524": {
+    "target": "00012a8c",
+    "text": "%s is set"
+  },
+  "DAT_0000b2bc": {
+    "target": "000128c0",
+    "text": "Aborted"
+  },
+  "DAT_0000b2c0": {
+    "target": "000128c8",
+    "text": "Illegal instruction"
+  },
+  "DAT_0000b2c4": {
+    "target": "000128dc",
+    "text": "Sigment fault"
+  },
+  "DAT_0000b2c8": {
+    "target": "000128ec",
+    "text": "Kill by %d"
+  },
+  "DAT_0000b2cc": {
+    "target": "000128f8",
+    "text": "%s!\n"
+  },
+  "DAT_0000d448": {
+    "target": "00012e54",
+    "text": "  %s(): %s: %d: %s\n"
+  },
+  "DAT_00010954": {
+    "target": "00013308",
+    "text": "%s=%s"
+  },
+  "DAT_0001095c": {
+    "target": "00013310",
+    "text": "!OK"
+  },
+  "DAT_0000ccf4": {
+    "target": "00012d08",
+    "text": "tcp_gets(): %d\n"
+  },
+  "DAT_0000ccf8": {
+    "target": "00012d18",
+    "text": "tcp_gets(): %s\n"
+  },
+  "DAT_0000cb54": {
+    "target": "00012cb4",
+    "text": "/proc/%d/maps"
+  },
+  "DAT_0000cb64": {
+    "target": "00012cc4",
+    "text": "cannot open %s\n"
+  },
+  "DAT_0000cb6c": {
+    "target": "00012ce8",
+    "text": "%p-%p %s %*x %*s %*d %s"
+  },
+  "DAT_0000cb68": {
+    "target": "00012cd4",
+    "text": "invalid line:\n%s"
+  },
+  "DAT_0000f584": {
+    "target": "000131e8",
+    "text": "USE_INTERFACE"
+  },
+  "DAT_0000f574": {
+    "target": "000131d8",
+    "text": "getsockifaddr"
+  },
+  "DAT_0000f578": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_0000f58c": {
+    "target": "000131f8",
+    "text": "port=%d"
+  },
+  "DAT_0000f594": {
+    "target": "00013200",
+    "text": "cannot get sockport: %s"
+  },
+  "DAT_0000d598": {
+    "target": "00012ea0",
+    "text": "  CHECKPOINT: %s(): %s: %d\n"
+  },
+  "DAT_000106e4": {
+    "target": "000132dc",
+    "text": "unix_bind(): %s\n"
+  },
+  "DAT_0000dfe4": {
+    "target": "00012f40",
+    "text": "unix_connect"
+  },
+  "DAT_0000dfe8": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_000103d4": {
+    "target": "00013238",
+    "text": ":%d"
+  },
+  "DAT_0000a9dc": {
+    "target": "000127ac",
+    "text": "radmc_timeout_callback"
+  },
+  "DAT_0000a9e0": {
+    "target": "00012694",
+    "text": "radmc.c"
+  },
+  "DAT_000105ac": {
+    "target": "0001323c",
+    "text": "is_valid_addr"
+  },
+  "DAT_000105b0": {
+    "target": "0001324c",
+    "text": "sockaddr.c"
+  },
+  "DAT_0000d4c0": {
+    "target": "00012e68",
+    "text": "  SYSERROR: %s(): %s: %d: %s\n"
+  },
+  "DAT_00010a38": {
+    "target": "00013314",
+    "text": "%list"
+  },
+  "DAT_00010a44": {
+    "target": "00013310",
+    "text": "!OK"
+  },
+  "DAT_0000c2ec": {
+    "target": "00012a44",
+    "text": "HOME"
+  },
+  "DAT_0000c2f0": {
+    "target": "00012a4c",
+    "text": "%s/.%src"
+  },
+  "DAT_0000c2f4": {
+    "target": "00012a58",
+    "text": "/etc/%s.conf"
+  },
+  "DAT_00009ce0": {
+    "target": "0001244c",
+    "text": "gethostbyname(%s):%m\n"
+  },
+  "DAT_00009ce4": {
+    "target": "00012464",
+    "text": "can not get ip from:%s\n"
+  },
+  "DAT_00009ce8": {
+    "target": "0001247c",
+    "text": "white server:%s, %u\n"
+  },
+  "DAT_00009cec": {
+    "target": "00012494",
+    "text": "got white server:%s\n"
+  },
+  "DAT_0000cc60": {
+    "target": "00012d00",
+    "text": "????"
+  },
+  "DAT_0000aacc": {
+    "target": "0001279c",
+    "text": "radmc_keepalive"
+  },
+  "DAT_0000aad4": {
+    "target": "000127c4",
+    "text": "radmc_create"
+  },
+  "DAT_0000aad8": {
+    "target": "00012694",
+    "text": "radmc.c"
+  },
+  "DAT_000096e0": {
+    "target": "0001238c",
+    "text": "/etc/ramdcli"
+  },
+  "DAT_000096ec": {
+    "target": "0001239c",
+    "text": "Failed to open fifo"
+  },
+  "DAT_000096f4": {
+    "target": "000123b0",
+    "text": "fwd_count_timeout"
+  },
+  "DAT_00009704": {
+    "target": "000123c4",
+    "text": "fwd_count_timer_init\n"
+  },
+  "DAT_00011024": {
+    "target": "00013350",
+    "text": "call_back"
+  },
+  "DAT_0000d1f4": {
+    "target": "00012d28",
+    "text": "fspipsev.net"
+  },
+  "DAT_0000d1f8": {
+    "target": "00012d38",
+    "text": "61.141.247.7"
+  },
+  "DAT_0000d200": {
+    "target": "00012d48",
+    "text": "bugreport: E%.03d cannot connect to server!\n"
+  },
+  "DAT_0000d20c": {
+    "target": "00012d78",
+    "text": "bugreport: E%.03d: connection error\n"
+  },
+  "DAT_0000d210": {
+    "target": "00012da0",
+    "text": "220"
+  },
+  "DAT_0000d218": {
+    "target": "00012dcc",
+    "text": "HELO fspipsev.net\r\n"
+  },
+  "DAT_0000d21c": {
+    "target": "00012de0",
+    "text": "250"
+  },
+  "DAT_0000d220": {
+    "target": "00012de4",
+    "text": "MAIL FROM:<bug@fspipsev.net>\r\n"
+  },
+  "DAT_0000d224": {
+    "target": "00012e04",
+    "text": "RCPT TO:<bug@fspipsev.net>\r\n"
+  },
+  "DAT_0000d228": {
+    "target": "00012e24",
+    "text": "DATA\r\n"
+  },
+  "DAT_0000d22c": {
+    "target": "00012e2c",
+    "text": "354"
+  },
+  "DAT_0000d214": {
+    "target": "00012da4",
+    "text": "bugreport: E%.03d: server error: %s\n"
+  },
+  "DAT_0000d23c": {
+    "target": "00012e30",
+    "text": ".\r\n"
+  },
+  "DAT_0000d240": {
+    "target": "00012e34",
+    "text": "QUIT\r\n"
+  },
+  "DAT_0000c02c": {
+    "target": "000129b8",
+    "text": "Warning: option \"--%s\" should not have an argument\n"
+  },
+  "DAT_0000c028": {
+    "target": "00012994",
+    "text": "option \"%s\" require an argument\n"
+  },
+  "DAT_0000c034": {
+    "target": "000129ec",
+    "text": "option \"-%c\" require an argument\n"
+  },
+  "DAT_0000c038": {
+    "target": "00012a10",
+    "text": "Warning: no argument needed!\n"
+  },
+  "DAT_0000f224": {
+    "target": "00013184",
+    "text": "GATE_METRIC"
+  },
+  "DAT_0000f228": {
+    "target": "00013190",
+    "text": "GATE_TIMEOUT"
+  },
+  "DAT_0000f214": {
+    "target": "00013170",
+    "text": "trace_gateway_addr"
+  },
+  "DAT_0000f218": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_0000f230": {
+    "target": "000131a0",
+    "text": "failed: %d"
+  },
+  "DAT_0000e460": {
+    "target": "00012f80",
+    "text": "broadcast"
+  },
+  "DAT_0000e464": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_0000b18c": {
+    "target": "00012864",
+    "text": "%d: %s:[%p]\n"
+  },
+  "DAT_0000b190": {
+    "target": "00012874",
+    "text": "/dev/ttyS0"
+  },
+  "DAT_0000c61c": {
+    "target": "00012ab0",
+    "text": "/proc/%u/exe"
+  },
+  "DAT_0000c620": {
+    "target": "00012ac0",
+    "text": "readlink"
+  },
+  "DAT_0000d9d4": {
+    "target": "00012f04",
+    "text": "tcp_bind"
+  },
+  "DAT_0000d9d8": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_0000b378": {
+    "target": "00012900",
+    "text": "/dev/audio"
+  },
+  "DAT_0000b37c": {
+    "target": "0001290c",
+    "text": "USERNAME"
+  },
+  "DAT_0000b380": {
+    "target": "00012918",
+    "text": "USER"
+  },
+  "DAT_0000ddcc": {
+    "target": "00012f28",
+    "text": "udp_bind"
+  },
+  "DAT_0000ddd0": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_0000d314": {
+    "target": "00012e3c",
+    "text": "log buffer overflow!\n"
+  },
+  "DAT_0000ff64": {
+    "target": "00013218",
+    "text": "scheduler_callback"
+  },
+  "DAT_0000a864": {
+    "target": "000126ac",
+    "text": "cannot create socket: %m\n"
+  },
+  "DAT_0000a85c": {
+    "target": "00012710",
+    "text": "radmc_reconnect"
+  },
+  "DAT_0000a860": {
+    "target": "00012694",
+    "text": "radmc.c"
+  },
+  "DAT_0000a868": {
+    "target": "00012720",
+    "text": "cannot connect to %s:%d: %m\n"
+  },
+  "DAT_0000a870": {
+    "target": "00012740",
+    "text": "RADMIN: %s\n"
+  },
+  "DAT_0000a874": {
+    "target": "0001274c",
+    "text": "TELNET: %s\n"
+  },
+  "DAT_0000a878": {
+    "target": "00012758",
+    "text": "send error: %m, exit!!!!\n"
+  },
+  "DAT_0000d52c": {
+    "target": "00012e88",
+    "text": "  FAILED: %s(): %s: %d\n"
+  },
+  "DAT_00009dcc": {
+    "target": "0001244c",
+    "text": "gethostbyname(%s):%m\n"
+  },
+  "DAT_00009dd4": {
+    "target": "000124ac",
+    "text": "can not get ip\n"
+  },
+  "DAT_0000eb80": {
+    "target": "00013000",
+    "text": "findsaddr"
+  },
+  "DAT_0000eb84": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_0000eb7c": {
+    "target": "00012ff0",
+    "text": "open %s: %m\n"
+  },
+  "DAT_0000eb90": {
+    "target": "00013028",
+    "text": "Iface"
+  },
+  "DAT_0000eb8c": {
+    "target": "0001300c",
+    "text": "%s %x %x %*s %*s %*s %*s %x"
+  },
+  "DAT_0000eb9c": {
+    "target": "00013044",
+    "text": "junk in buffer"
+  },
+  "DAT_0000eb94": {
+    "target": "00013030",
+    "text": "no matching route!"
+  },
+  "DAT_00009fc8": {
+    "target": "000124d4",
+    "text": "getsyscfg: %s\n"
+  },
+  "DAT_00009fcc": {
+    "target": "000124e4",
+    "text": "build id=%s\n"
+  },
+  "DAT_0000c1a4": {
+    "target": "00012a30",
+    "text": "invalid line %d\n"
+  },
+  "DAT_0000ac38": {
+    "target": "000127f0",
+    "text": "RLOGIN local addr: %s:%d\n"
+  },
+  "DAT_0000ac34": {
+    "target": "00012650",
+    "text": "cannot create radmc\n"
+  },
+  "DAT_0000ac30": {
+    "target": "000127d4",
+    "text": "RADMIN local addr: %s:%d\n"
+  },
+  "DAT_0000f0b0": {
+    "target": "000130e8",
+    "text": "echo_gateway_addr"
+  },
+  "DAT_0000f0b4": {
+    "target": "00012ef0",
+    "text": "net.c"
+  },
+  "DAT_0000f0bc": {
+    "target": "000130fc",
+    "text": "ECHOSVR_ADDR"
+  },
+  "DAT_0000f0c0": {
+    "target": "0001310c",
+    "text": "GKADDR"
+  },
+  "DAT_0000f0c4": {
+    "target": "00013114",
+    "text": "202.96.136.145"
+  },
+  "DAT_0000f0c8": {
+    "target": "00013124",
+    "text": ":54210"
+  },
+  "DAT_0000f0cc": {
+    "target": "0001312c",
+    "text": "echo server address is not correct."
+  },
+  "DAT_0000f0d4": {
+    "target": "00013150",
+    "text": "Echo addr: %s\n"
+  },
+  "DAT_0000f0f4": {
+    "target": "00013160",
+    "text": "ECHOGWADDRRP"
+  },
+  "DAT_0000b790": {
+    "target": "0001298c",
+    "text": "app_run"
+  },
+  "DAT_0000b794": {
+    "target": "00012828",
+    "text": "app.c"
+  },
+  "DAT_00009948": {
+    "target": "000123dc",
+    "text": "%s():%d: CHECK POINT\n"
+  },
+  "DAT_0000994c": {
+    "target": "000123f4",
+    "text": "tsock_read_callback"
+  },
+  "DAT_0000a628": {
+    "target": "0001269c",
+    "text": "recv error:%m"
+  },
+  "DAT_0000a630": {
+    "target": "000126ac",
+    "text": "cannot create socket: %m\n"
+  },
+  "DAT_0000a648": {
+    "target": "000124f8",
+    "text": "RADM_WLIST"
+  },
+  "DAT_0000a64c": {
+    "target": "000126e8",
+    "text": "in white server !!!, set RADM_WLIST:%s\n"
+  },
+  "DAT_0000a638": {
+    "target": "000126c8",
+    "text": "cannot connect to %s:%d\n"
+  },
+  "DAT_0000a620": {
+    "target": "00012684",
+    "text": "radmc_callback"
+  },
+  "DAT_0000a624": {
+    "target": "00012694",
+    "text": "radmc.c"
+  },
+  "DAT_0000c884": {
+    "target": "00012bf8",
+    "text": "invalid data encoding\n"
+  },
+  "DAT_0000c888": {
+    "target": "00012c10",
+    "text": "invalid ELF file version\n"
+  },
+  "DAT_0000c890": {
+    "target": "00012c48",
+    "text": "wrong version number in ELF file\n"
+  },
+  "DAT_0000c898": {
+    "target": "00012c88",
+    "text": "section header not found\n"
+  },
+  "DAT_0000c894": {
+    "target": "00012c6c",
+    "text": "program header not found\n"
+  },
+  "DAT_0000c88c": {
+    "target": "00012c2c",
+    "text": "not an executable ELF file\n"
+  },
+  "DAT_0000c880": {
+    "target": "00012bdc",
+    "text": "file class not supported\n"
+  },
+  "DAT_0000c87c": {
+    "target": "00012bc4",
+    "text": "not a valid ELF file\n"
+  },
+  "DAT_0000b6b0": {
+    "target": "00012968",
+    "text": "dispatch_sock_events"
+  },
+  "DAT_0000b6b4": {
+    "target": "00012828",
+    "text": "app.c"
+  },
+  "DAT_0000b6bc": {
+    "target": "00012980",
+    "text": "error: %d"
+  },
+  "DAT_0000a990": {
+    "target": "0001274c",
+    "text": "TELNET: %s\n"
+  },
+  "DAT_0000a994": {
+    "target": "00012788",
+    "text": "send RLOGIN: %s\n"
+  },
+  "DAT_0000a988": {
+    "target": "00012740",
+    "text": "RADMIN: %s\n"
+  },
+  "DAT_0000a98c": {
+    "target": "00012774",
+    "text": "send RADMIN: %s\n"
+  },
+  "DAT_0000a998": {
+    "target": "0001279c",
+    "text": "radmc_keepalive"
+  },
+  "DAT_0000a99c": {
+    "target": "00012694",
+    "text": "radmc.c"
+  },
+  "DAT_0000a9a0": {
+    "target": "00012758",
+    "text": "send error: %m, exit!!!!\n"
+  },
+  "DAT_0000b214": {
+    "target": "00012880",
+    "text": "sig_alrm_handler"
+  },
+  "DAT_0000b218": {
+    "target": "00012828",
+    "text": "app.c"
+  },
+  "DAT_0000b21c": {
+    "target": "00012894",
+    "text": "SIGALRM caught!!!!!!"
+  },
+  "DAT_0000b224": {
+    "target": "000128ac",
+    "text": "signal error: %s\n"
+  }
+}

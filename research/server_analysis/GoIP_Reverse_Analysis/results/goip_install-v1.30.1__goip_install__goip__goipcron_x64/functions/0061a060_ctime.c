@@ -1,0 +1,15 @@
+/* FUNCTION ctime @ 0061a060 */
+
+/* WARNING: Control flow encountered bad instruction data */
+/* WARNING: Unknown calling convention -- yet parameter storage is locked */
+
+char * ctime(time_t *__timer)
+
+{
+                    /* WARNING: Bad instruction - Truncating control flow here */
+                    /* ctime@@GLIBC_2.2.5 */
+  halt_baddata();
+}
+
+
+

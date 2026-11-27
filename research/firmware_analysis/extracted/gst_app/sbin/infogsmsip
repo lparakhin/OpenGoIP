@@ -1,0 +1,6 @@
+#!/bin/sh
+
+killall sysinfo
+echo GSM_DEBUG=33 > /etc/ipin
+echo SIP_DEBUG=1 > /etc/ipin
+sysinfo

@@ -1,0 +1,701 @@
+<%if $(httpd.requestMethod='POST')>
+	<%if $(line1_output_gain!=LINE0_VOL)>
+  		<%set LINE0_VOL:=$(line1_output_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -vgc, $(line1_output_gain)d>
+	<%endif>
+	<%if $(line1_input_gain!=LINE0_VOL_E)>
+  		<%set LINE0_VOL_E:=$(line1_input_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -vgc, $(line1_input_gain)e>
+	<%endif>
+	<%if $(line2_output_gain!=LINE1_VOL)>
+  		<%set LINE1_VOL:=$(line2_output_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp1, -vgc, $(line2_output_gain)d>
+	<%endif>
+	<%if $(line2_input_gain!=LINE1_VOL_E)>
+  		<%set LINE1_VOL_E:=$(line2_input_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp1, -vgc, $(line2_input_gain)e>
+	<%endif>
+	<%if $(line3_output_gain!=LINE2_VOL)>
+  		<%set LINE2_VOL:=$(line3_output_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp2, -vgc, $(line3_output_gain)d>
+	<%endif>
+	<%if $(line3_input_gain!=LINE2_VOL_E)>
+  		<%set LINE2_VOL_E:=$(line3_input_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp2, -vgc, $(line3_input_gain)e>
+	<%endif>
+	<%if $(line4_output_gain!=LINE3_VOL)>
+  		<%set LINE3_VOL:=$(line4_output_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp3, -vgc, $(line4_output_gain)d>
+	<%endif>
+	<%if $(line4_input_gain!=LINE3_VOL_E)>
+  		<%set LINE3_VOL_E:=$(line4_input_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp3, -vgc, $(line4_input_gain)e>
+	<%endif>
+	<%if $(line5_output_gain!=LINE4_VOL)>
+  		<%set LINE4_VOL:=$(line5_output_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp4, -vgc, $(line5_output_gain)d>
+	<%endif>
+	<%if $(line5_input_gain!=LINE4_VOL_E)>
+  		<%set LINE4_VOL_E:=$(line5_input_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp4, -vgc, $(line5_input_gain)e>
+	<%endif>
+	<%if $(line6_output_gain!=LINE5_VOL)>
+  		<%set LINE5_VOL:=$(line6_output_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp5, -vgc, $(line6_output_gain)d>
+	<%endif>
+	<%if $(line6_input_gain!=LINE5_VOL_E)>
+  		<%set LINE5_VOL_E:=$(line6_input_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp5, -vgc, $(line6_input_gain)e>
+	<%endif>
+	<%if $(line7_output_gain!=LINE6_VOL)>
+  		<%set LINE6_VOL:=$(line7_output_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp6, -vgc, $(line7_output_gain)d>
+	<%endif>
+	<%if $(line7_input_gain!=LINE6_VOL_E)>
+  		<%set LINE6_VOL_E:=$(line7_input_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp6, -vgc, $(line7_input_gain)e>
+	<%endif>
+	<%if $(line8_output_gain!=LINE7_VOL)>
+  		<%set LINE7_VOL:=$(line8_output_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp7, -vgc, $(line8_output_gain)d>
+	<%endif>
+	<%if $(line8_input_gain!=LINE7_VOL_E)>
+  		<%set LINE7_VOL_E:=$(line8_input_gain)>
+		<%call system.exec: /usr/sbin/vpdsptool, -d, /dev/vpdsp7, -vgc, $(line8_input_gain)e>
+	<%endif>
+
+   <%call syscfg.save>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >Gain Settings</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="gain_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td colspan="2" class="title1" height="25" >Line 1</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="line1_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 1 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line1_output_gain" id="line1_output_gain_select" class="select" onchange="toggle_selected('line1_output_gain', 'hide')">
+     <option value="-5" $(LINE0_VOL='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE0_VOL='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE0_VOL='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE0_VOL='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE0_VOL='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE0_VOL='0'?'selected':'')>0</option>
+     <option value="1" $(LINE0_VOL='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE0_VOL='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE0_VOL='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE0_VOL='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE0_VOL='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 1 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line1_input_gain" id="line1_input_gain_select" class="select" onchange="toggle_selected('line1_input_gain', 'hide')">
+     <option value="-5" $(LINE0_VOL_E='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE0_VOL_E='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE0_VOL_E='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE0_VOL_E='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE0_VOL_E='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE0_VOL_E='0'?'selected':'')>0</option>
+     <option value="1" $(LINE0_VOL_E='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE0_VOL_E='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE0_VOL_E='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE0_VOL_E='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE0_VOL_E='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%if $(TELPORT -ge 2)>
+            <tr>
+             <td colspan="2" class="title1" height="25" >Line 2</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="line2_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 2 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line2_output_gain" id="line2_output_gain_select" class="select" onchange="toggle_selected('line2_output_gain', 'hide')">
+     <option value="-5" $(LINE1_VOL='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE1_VOL='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE1_VOL='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE1_VOL='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE1_VOL='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE1_VOL='0'?'selected':'')>0</option>
+     <option value="1" $(LINE1_VOL='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE1_VOL='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE1_VOL='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE1_VOL='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE1_VOL='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 2 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line2_input_gain" id="line2_input_gain_select" class="select" onchange="toggle_selected('line2_input_gain', 'hide')">
+     <option value="-5" $(LINE1_VOL_E='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE1_VOL_E='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE1_VOL_E='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE1_VOL_E='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE1_VOL_E='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE1_VOL_E='0'?'selected':'')>0</option>
+     <option value="1" $(LINE1_VOL_E='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE1_VOL_E='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE1_VOL_E='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE1_VOL_E='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE1_VOL_E='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 3)>
+            <tr>
+             <td colspan="2" class="title1" height="25" >Line 3</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="line3_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 3 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line3_output_gain" id="line3_output_gain_select" class="select" onchange="toggle_selected('line3_output_gain', 'hide')">
+     <option value="-5" $(LINE2_VOL='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE2_VOL='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE2_VOL='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE2_VOL='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE2_VOL='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE2_VOL='0'?'selected':'')>0</option>
+     <option value="1" $(LINE2_VOL='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE2_VOL='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE2_VOL='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE2_VOL='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE2_VOL='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 3 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line3_input_gain" id="line3_input_gain_select" class="select" onchange="toggle_selected('line3_input_gain', 'hide')">
+     <option value="-5" $(LINE2_VOL_E='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE2_VOL_E='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE2_VOL_E='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE2_VOL_E='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE2_VOL_E='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE2_VOL_E='0'?'selected':'')>0</option>
+     <option value="1" $(LINE2_VOL_E='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE2_VOL_E='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE2_VOL_E='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE2_VOL_E='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE2_VOL_E='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 4)>
+            <tr>
+             <td colspan="2" class="title1" height="25" >Line 4</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="line4_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 4 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line4_output_gain" id="line4_output_gain_select" class="select" onchange="toggle_selected('line4_output_gain', 'hide')">
+     <option value="-5" $(LINE3_VOL='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE3_VOL='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE3_VOL='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE3_VOL='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE3_VOL='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE3_VOL='0'?'selected':'')>0</option>
+     <option value="1" $(LINE3_VOL='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE3_VOL='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE3_VOL='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE3_VOL='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE3_VOL='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 4 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line4_input_gain" id="line4_input_gain_select" class="select" onchange="toggle_selected('line4_input_gain', 'hide')">
+     <option value="-5" $(LINE3_VOL_E='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE3_VOL_E='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE3_VOL_E='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE3_VOL_E='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE3_VOL_E='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE3_VOL_E='0'?'selected':'')>0</option>
+     <option value="1" $(LINE3_VOL_E='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE3_VOL_E='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE3_VOL_E='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE3_VOL_E='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE3_VOL_E='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 5)>
+            <tr>
+             <td colspan="2" class="title1" height="25" >Line 5</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="line5_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 5 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line5_output_gain" id="line5_output_gain_select" class="select" onchange="toggle_selected('line5_output_gain', 'hide')">
+     <option value="-5" $(LINE4_VOL='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE4_VOL='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE4_VOL='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE4_VOL='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE4_VOL='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE4_VOL='0'?'selected':'')>0</option>
+     <option value="1" $(LINE4_VOL='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE4_VOL='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE4_VOL='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE4_VOL='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE4_VOL='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 5 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line5_input_gain" id="line5_input_gain_select" class="select" onchange="toggle_selected('line5_input_gain', 'hide')">
+     <option value="-5" $(LINE4_VOL_E='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE4_VOL_E='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE4_VOL_E='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE4_VOL_E='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE4_VOL_E='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE4_VOL_E='0'?'selected':'')>0</option>
+     <option value="1" $(LINE4_VOL_E='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE4_VOL_E='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE4_VOL_E='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE4_VOL_E='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE4_VOL_E='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 6)>
+            <tr>
+             <td colspan="2" class="title1" height="25" >Line 6</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="line6_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 6 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line6_output_gain" id="line6_output_gain_select" class="select" onchange="toggle_selected('line6_output_gain', 'hide')">
+     <option value="-5" $(LINE5_VOL='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE5_VOL='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE5_VOL='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE5_VOL='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE5_VOL='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE5_VOL='0'?'selected':'')>0</option>
+     <option value="1" $(LINE5_VOL='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE5_VOL='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE5_VOL='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE5_VOL='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE5_VOL='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 6 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line6_input_gain" id="line6_input_gain_select" class="select" onchange="toggle_selected('line6_input_gain', 'hide')">
+     <option value="-5" $(LINE5_VOL_E='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE5_VOL_E='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE5_VOL_E='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE5_VOL_E='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE5_VOL_E='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE5_VOL_E='0'?'selected':'')>0</option>
+     <option value="1" $(LINE5_VOL_E='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE5_VOL_E='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE5_VOL_E='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE5_VOL_E='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE5_VOL_E='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 7)>
+            <tr>
+             <td colspan="2" class="title1" height="25" >Line 7</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="line7_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 7 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line7_output_gain" id="line7_output_gain_select" class="select" onchange="toggle_selected('line7_output_gain', 'hide')">
+     <option value="-5" $(LINE6_VOL='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE6_VOL='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE6_VOL='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE6_VOL='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE6_VOL='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE6_VOL='0'?'selected':'')>0</option>
+     <option value="1" $(LINE6_VOL='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE6_VOL='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE6_VOL='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE6_VOL='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE6_VOL='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 7 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line7_input_gain" id="line7_input_gain_select" class="select" onchange="toggle_selected('line7_input_gain', 'hide')">
+     <option value="-5" $(LINE6_VOL_E='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE6_VOL_E='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE6_VOL_E='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE6_VOL_E='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE6_VOL_E='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE6_VOL_E='0'?'selected':'')>0</option>
+     <option value="1" $(LINE6_VOL_E='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE6_VOL_E='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE6_VOL_E='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE6_VOL_E='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE6_VOL_E='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 8)>
+            <tr>
+             <td colspan="2" class="title1" height="25" >Line 8</td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="line8_gain_settings" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 8 Output Gain</td>
+                 <td width="160" class="text">
+  <select name="line8_output_gain" id="line8_output_gain_select" class="select" onchange="toggle_selected('line8_output_gain', 'hide')">
+     <option value="-5" $(LINE7_VOL='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE7_VOL='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE7_VOL='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE7_VOL='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE7_VOL='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE7_VOL='0'?'selected':'')>0</option>
+     <option value="1" $(LINE7_VOL='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE7_VOL='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE7_VOL='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE7_VOL='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE7_VOL='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+                <tr>
+
+                 <td width="120" height="25" class="title1">Line 8 Input Gain</td>
+                 <td width="160" class="text">
+  <select name="line8_input_gain" id="line8_input_gain_select" class="select" onchange="toggle_selected('line8_input_gain', 'hide')">
+     <option value="-5" $(LINE7_VOL_E='-5'?'selected':'')>-5</option>
+     <option value="-4" $(LINE7_VOL_E='-4'?'selected':'')>-4</option>
+     <option value="-3" $(LINE7_VOL_E='-3'?'selected':'')>-3</option>
+     <option value="-2" $(LINE7_VOL_E='-2'?'selected':'')>-2</option>
+     <option value="-1" $(LINE7_VOL_E='-1'?'selected':'')>-1</option>
+     <option value="0" $(LINE7_VOL_E='0'?'selected':'')>0</option>
+     <option value="1" $(LINE7_VOL_E='1'?'selected':'')>+1</option>
+     <option value="2" $(LINE7_VOL_E='2'?'selected':'')>+2</option>
+     <option value="3" $(LINE7_VOL_E='3'?'selected':'')>+3</option>
+     <option value="4" $(LINE7_VOL_E='4'?'selected':'')>+4</option>
+     <option value="5" $(LINE7_VOL_E='5'?'selected':'')>+5</option>
+  </select>
+                 </td>
+		
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                  </table>
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+             </td>
+            </tr>
+
+            <%endif>
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

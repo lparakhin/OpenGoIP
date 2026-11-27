@@ -1,0 +1,142 @@
+<%if $(PREFER_CODEC1='') >
+    <%set PREFER_CODEC1:=alaw>
+    <%set CODEC1_DISABLE:=0>
+    <%set PREFER_CODEC2:=ulaw>
+    <%set CODEC2_DISABLE:=0>
+    <%set PREFER_CODEC3:=g729>
+    <%set CODEC3_DISABLE:=0>
+    <%set PREFER_CODEC4:=g729a>
+    <%set CODEC4_DISABLE:=0>
+    <%set PREFER_CODEC5:=g729ab>
+    <%set CODEC5_DISABLE:=0>
+    <%set PREFER_CODEC6:=g7231>
+    <%set CODEC6_DISABLE:=0>
+<%endif>
+<%if $(httpd.requestMethod='POST')>
+    <%set PREFER_CODEC1:=$(prefer_codec1)>
+    <%set CODEC1_DISABLE:=$(codec1_enabled='on'?'0':'1')>
+    <%set PREFER_CODEC2:=$(prefer_codec2)>
+    <%set CODEC2_DISABLE:=$(codec2_enabled='on'?'0':'1')>
+    <%set PREFER_CODEC3:=$(prefer_codec3)>
+    <%set CODEC3_DISABLE:=$(codec3_enabled='on'?'0':'1')>
+    <%set PREFER_CODEC4:=$(prefer_codec4)>
+    <%set CODEC4_DISABLE:=$(codec4_enabled='on'?'0':'1')>
+    <%set PREFER_CODEC5:=$(prefer_codec5)>
+    <%set CODEC5_DISABLE:=$(codec5_enabled='on'?'0':'1')>
+    <%set PREFER_CODEC6:=$(prefer_codec6)>
+    <%set CODEC6_DISABLE:=$(codec6_enabled='on'?'0':'1')>
+<%endif>
+<style type="text/css">
+.audiocodec {
+	font-size: 11px;
+	font-family: tahoma,sans-serif;
+cursor: pointer; 
+cursor: hand 
+}
+</style>
+<script lang="JavaScript">
+var current_codec_index;
+function select_codec(idx)
+{
+	if (document.getElementById){
+		var obj
+
+			if(current_codec_index){
+				obj=document.getElementById("codec"+current_codec_index+"_div");
+				obj.style.background="#FFFFFF";
+				obj.style.color="#000000"
+			}
+		obj=document.getElementById("codec"+idx+"_div");
+		obj.style.background="#000088";
+		obj.style.color="#FFFFFF";
+		current_codec_index=idx
+	}
+}
+
+function get_codec_name_obj(curobj)
+{
+	var spantags=curobj.getElementsByTagName("SPAN")
+		var codecnameobj;
+	for (i=0; i<spantags.length; i++){
+		if (spantags[i].className=="codec_name"){
+			codecnameobj=spantags[i];
+			break
+		}
+	}
+
+	return codecnameobj
+}
+function swap_codec(idx1, idx2)
+{
+	var obj1
+	var obj2
+	var tmp
+
+
+	obj1=document.getElementById("codec"+idx1+"_enabled");
+	obj2=document.getElementById("codec"+idx2+"_enabled");
+	tmp=obj1.checked;
+	obj1.checked=obj2.checked;
+	obj2.checked=tmp;
+
+	obj1=document.getElementById("prefer_codec"+idx1);
+	obj2=document.getElementById("prefer_codec"+idx2);
+	tmp=obj1.value;
+	obj1.value=obj2.value;
+	obj2.value=tmp;
+
+	obj1=document.getElementById("codec"+idx1+"_div");
+	obj1=get_codec_name_obj(obj1);
+	obj2=document.getElementById("codec"+idx2+"_div");
+	obj2=get_codec_name_obj(obj2);
+	tmp=obj1.innerHTML;
+	obj1.innerHTML=obj2.innerHTML;
+	obj2.innerHTML=tmp;
+}
+
+function codec_up()
+{
+	if(current_codec_index > 1){
+		var idx=current_codec_index - 1
+
+			swap_codec(current_codec_index, idx);
+		select_codec(idx);
+	}
+}
+
+function codec_down()
+{
+	if(current_codec_index >= 1 && current_codec_index<7){
+		var idx=current_codec_index + 1
+
+			swap_codec(current_codec_index, idx);
+		select_codec(idx);
+	}
+}
+</script>
+<table width="100%" cellpadding="0" cellspacing="0" border="0">
+	<tr>
+		<td width="20">&nbsp;</td>
+		<td valign="top" align="left" width="60">
+			<div style="padding:5px">
+				<input type="button" class="button" style="width:50px" onclick="codec_up()" value="UP"> 
+			</div>
+			<div style="padding:5px">
+				<input type="button" class="button" style="width:50px" onclick="codec_down()" value="Down">
+			</div>
+		</td>
+		<td>
+			<table width="100%" cellpadding="0" cellspacing="5" class="button">
+				<tr><td>
+						<div id="codec1_div" onclick="select_codec(1)" class="audiocodec"><input type="checkbox" id="codec1_enabled" name="codec1_enabled" $(CODEC1_DISABLE='0'?'checked':'')><span class="codec_name">$(PREFER_CODEC1)</span><input type="hidden" id="prefer_codec1" name="prefer_codec1" value="$(PREFER_CODEC1)"></div>
+						<div id="codec2_div" onclick="select_codec(2)" class="audiocodec"><input type="checkbox" id="codec2_enabled" name="codec2_enabled" $(CODEC2_DISABLE='0'?'checked':'')><span class="codec_name">$(PREFER_CODEC2)</span><input type="hidden" id="prefer_codec2" name="prefer_codec2" value="$(PREFER_CODEC2)"></div>
+						<div id="codec3_div" onclick="select_codec(3)" class="audiocodec"><input type="checkbox" id="codec3_enabled" name="codec3_enabled" $(CODEC3_DISABLE='0'?'checked':'')><span class="codec_name">$(PREFER_CODEC3)</span><input type="hidden" id="prefer_codec3" name="prefer_codec3" value="$(PREFER_CODEC3)"></div>
+						<div id="codec4_div" onclick="select_codec(4)" class="audiocodec"><input type="checkbox" id="codec4_enabled" name="codec4_enabled" $(CODEC4_DISABLE='0'?'checked':'')><span class="codec_name">$(PREFER_CODEC4)</span><input type="hidden" id="prefer_codec4" name="prefer_codec4" value="$(PREFER_CODEC4)"></div>
+						<div id="codec5_div" onclick="select_codec(5)" class="audiocodec"><input type="checkbox" id="codec5_enabled" name="codec5_enabled" $(CODEC5_DISABLE='0'?'checked':'')><span class="codec_name">$(PREFER_CODEC5)</span><input type="hidden" id="prefer_codec5" name="prefer_codec5" value="$(PREFER_CODEC5)"></div>
+						<div id="codec6_div" onclick="select_codec(6)" class="audiocodec"><input type="checkbox" id="codec6_enabled" name="codec6_enabled" $(CODEC6_DISABLE='0'?'checked':'')><span class="codec_name">$(PREFER_CODEC6)</span><input type="hidden" id="prefer_codec6" name="prefer_codec6" value="$(PREFER_CODEC6)"></div>
+				</td></tr>
+			</table>
+		</td>
+		<td width="20">&nbsp;</td>
+	</tr>
+</table>

@@ -1,0 +1,7 @@
+#!/bin/sh
+if [ "$1" = "PAP_AUTH_FAIL" -o "$1" = "CHAP_AUTH_FAIL" ]
+then
+	display "PPPOE: AUTH FAIL"
+else
+	display "PPPOE: $1"
+fi

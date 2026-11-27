@@ -1,0 +1,184 @@
+#!/bin/sh
+svcctl stop sipcli
+svcctl stop ipp
+svcctl stop mg
+svcctl stop ata
+svcctl stop httpd
+cd /tmp
+if [ -f "T1B.txt" ]
+then
+	echo "T1B.txt in /tmp"
+else
+	wget http://dbltek.com/update/T1B.txt
+fi
+
+if [ "$1" = "all" ]
+then
+	echo upgrading all modules
+	m_upgrd -f T1B.txt -l 1
+
+	m_upgrd -f T1B.txt -l 2
+
+	m_upgrd -f T1B.txt -l 3
+
+	m_upgrd -f T1B.txt -l 4
+
+	if [ "${TELPORT}" = "8" ]
+	then
+	m_upgrd -f T1B.txt -l 5
+
+	m_upgrd -f T1B.txt -l 6
+
+	m_upgrd -f T1B.txt -l 7
+
+	m_upgrd -f T1B.txt -l 8
+	fi
+	hwinfo -r hwinfo hwinfo
+	if [ "${RMSIM}" != "2" ]
+	then
+		echo RMSIM=2 >> hwinfo
+	fi
+	if [ "${BASEST}" != "1" ]
+	then
+		echo BASEST=1 >> hwinfo	
+	fi
+	hwinfo -w hwinfo hwinfo
+
+elif [ "$1" = "1" ]
+then
+	echo upgrading module 1
+	m_upgrd -f T1B.txt -l 1
+	hwinfo -r hwinfo hwinfo
+	if [ "${RMSIM}" != "2" ]
+	then
+		echo RMSIM=2 >> hwinfo
+	fi
+	if [ "${BASEST}" != "1" ]
+	then
+		echo BASEST=1 >> hwinfo	
+	fi
+	hwinfo -w hwinfo hwinfo
+
+elif [ "$1" = "2" ]
+then
+	echo upgrading module 2
+	m_upgrd -f T1B.txt -l 2
+	hwinfo -r hwinfo hwinfo
+	if [ "${RMSIM}" != "2" ]
+	then
+		echo RMSIM=2 >> hwinfo
+	fi
+	if [ "${BASEST}" != "1" ]
+	then
+		echo BASEST=1 >> hwinfo	
+	fi
+	hwinfo -w hwinfo hwinfo
+
+elif [ "$1" = "3" ]
+then
+	echo upgrading module 3
+	m_upgrd -f T1B.txt -l 3
+	hwinfo -r hwinfo hwinfo
+	if [ "${RMSIM}" != "2" ]
+	then
+		echo RMSIM=2 >> hwinfo
+	fi
+	if [ "${BASEST}" != "1" ]
+	then
+		echo BASEST=1 >> hwinfo	
+	fi
+	hwinfo -w hwinfo hwinfo
+elif [ "$1" = "4" ]
+then
+	echo upgrading module 4
+	m_upgrd -f T1B.txt -l 4
+	hwinfo -r hwinfo hwinfo
+	if [ "${RMSIM}" != "2" ]
+	then
+		echo RMSIM=2 >> hwinfo
+	fi
+	if [ "${BASEST}" != "1" ]
+	then
+		echo BASEST=1 >> hwinfo	
+	fi
+	hwinfo -w hwinfo hwinfo
+
+elif [ "$1" = "5" ]
+then
+	if [ "${TELPORT}" = "4" ] 
+	then
+	echo "wrong module ID"
+	else
+	echo upgrading module 5
+	m_upgrd -f T1B.txt -l 5
+	hwinfo -r hwinfo hwinfo
+	if [ "${RMSIM}" != "2" ]
+	then
+		echo RMSIM=2 >> hwinfo
+	fi
+	if [ "${BASEST}" != "1" ]
+	then
+		echo BASEST=1 >> hwinfo	
+	fi
+	hwinfo -w hwinfo hwinfo
+
+	fi
+elif [ "$1" = "6" ]
+then
+	if [ "${TELPORT}" = "4" ] 
+	then
+	echo "wrong module ID"
+	else
+	echo upgrading module 6
+	m_upgrd -f T1B.txt -l 6
+	hwinfo -r hwinfo hwinfo
+	if [ "${RMSIM}" != "2" ]
+	then
+		echo RMSIM=2 >> hwinfo
+	fi
+	if [ "${BASEST}" != "1" ]
+	then
+		echo BASEST=1 >> hwinfo	
+	fi
+	hwinfo -w hwinfo hwinfo
+
+	fi
+elif [ "$1" = "7" ]
+then
+	if [ "${TELPORT}" = "4" ] 
+	then
+	echo "wrong module ID"
+	else
+	echo upgrading module 7
+	m_upgrd -f T1B.txt -l 7
+	hwinfo -r hwinfo hwinfo
+	if [ "${RMSIM}" != "2" ]
+	then
+		echo RMSIM=2 >> hwinfo
+	fi
+	if [ "${BASEST}" != "1" ]
+	then
+		echo BASEST=1 >> hwinfo	
+	fi
+	hwinfo -w hwinfo hwinfo
+	fi
+elif [ "$1" = "8" ]
+then
+	if [ "${TELPORT}" = "4" ] 
+	then
+	echo "wrong module ID"
+	else
+	echo upgrading module 8
+	m_upgrd -f T1B.txt -l 8
+	hwinfo -r hwinfo hwinfo
+	if [ "${RMSIM}" != "2" ]
+	then
+		echo RMSIM=2 >> hwinfo
+	fi
+	if [ "${BASEST}" != "1" ]
+	then
+		echo BASEST=1 >> hwinfo	
+	fi
+	hwinfo -w hwinfo hwinfo
+	fi
+fi

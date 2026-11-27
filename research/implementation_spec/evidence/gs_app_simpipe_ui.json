@@ -1,0 +1,14 @@
+{
+  "source": "firmware_research/extracted/gs_app/share/httpd/default/en_US/include/preference.html",
+  "source_sha256": "903a0faa4464cced66c8dac87a24f6991b7273a182e2dbc3287f5b11c379f742",
+  "lines": [
+    {
+      "line": 428,
+      "text": "                  <input type=\"radio\" name=\"simpipe\" value=\"off\" id=\"simpipe_disable\" disabledbyelement=\"\" $(SIMPIPE='2'?'checked':'')><span>Long Command</span>"
+    },
+    {
+      "line": 429,
+      "text": "                  <input type=\"radio\" name=\"simpipe\" value=\"on\" id=\"simpipe_enable\" disabledbyelement=\"\" $(SIMPIPE='1'?'checked':'')><span>Short Command</span>             </td>"
+    }
+  ]
+}

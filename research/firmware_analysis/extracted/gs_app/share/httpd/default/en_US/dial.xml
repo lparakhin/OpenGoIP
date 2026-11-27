@@ -1,0 +1,37 @@
+<%output disable>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0" encoding="utf-8"?>
+<dial-status>
+<%if $(TELPORT -ge 1)>
+ <line1_gsm_status>$(LINE1_GSM_STATUS)</line1_gsm_status>
+ <line1_state>$(LINE1_STATE)</line1_state>
+<%endif>
+<%if $(TELPORT -ge 2)>
+ <line2_gsm_status>$(LINE2_GSM_STATUS)</line2_gsm_status>
+ <line2_state>$(LINE2_STATE)</line2_state>
+<%endif>
+<%if $(TELPORT -ge 3)>
+ <line3_gsm_status>$(LINE3_GSM_STATUS)</line3_gsm_status>
+ <line3_state>$(LINE3_STATE)</line3_state>
+<%endif>
+<%if $(TELPORT -ge 4)>
+ <line4_gsm_status>$(LINE4_GSM_STATUS)</line4_gsm_status>
+ <line4_state>$(LINE4_STATE)</line4_state>
+<%endif>
+<%if $(TELPORT -ge 5)>
+ <line5_gsm_status>$(LINE5_GSM_STATUS)</line5_gsm_status>
+ <line5_state>$(LINE5_STATE)</line5_state>
+<%endif>
+<%if $(TELPORT -ge 6)>
+ <line6_gsm_status>$(LINE6_GSM_STATUS)</line6_gsm_status>
+ <line6_state>$(LINE6_STATE)</line6_state>
+<%endif>
+<%if $(TELPORT -ge 7)>
+ <line7_gsm_status>$(LINE7_GSM_STATUS)</line7_gsm_status>
+ <line7_state>$(LINE7_STATE)</line7_state>
+<%endif>
+<%if $(TELPORT -ge 8)>
+ <line8_gsm_status>$(LINE8_GSM_STATUS)</line8_gsm_status>
+ <line8_state>$(LINE8_STATE)</line8_state>
+<%endif>
+</dial-status>

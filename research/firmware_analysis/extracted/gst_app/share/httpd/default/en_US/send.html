@@ -1,0 +1,683 @@
+<%output disable>
+<%if $(u!='admin') || $(p!=ADMIN_PASSWORD)>
+<%output enable>
+ERROR,user or password error
+<%output disable>
+<%else>
+  <%if $(l='1') || $(l='-1') || $(l1='1')>
+    <%if $(LINE1_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE1_GSM_STATUS!="LOGIN")>
+      <%set LINE1_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L1 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE1_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE1_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L1 Send SMS to:$(n); ID:$(LINE1_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS01, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L1 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='2') || $(l='-1') || $(l2='2')>
+    <%if $(LINE2_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE2_GSM_STATUS!="LOGIN")>
+      <%set LINE2_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L2 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE2_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE2_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L2 Send SMS to:$(n); ID:$(LINE2_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS02, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L2 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='3') || $(l='-1') || $(l3='3')>
+    <%if $(LINE3_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE3_GSM_STATUS!="LOGIN")>
+      <%set LINE3_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L3 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE3_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE3_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L3 Send SMS to:$(n); ID:$(LINE3_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS03, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L3 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='4') || $(l='-1') || $(l4='4')>
+    <%if $(LINE4_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE4_GSM_STATUS!="LOGIN")>
+      <%set LINE4_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L4 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE4_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE4_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L4 Send SMS to:$(n); ID:$(LINE4_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS04, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L4 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='5') || $(l='-1') || $(l5='5')>
+    <%if $(LINE5_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE5_GSM_STATUS!="LOGIN")>
+      <%set LINE5_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L5 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE5_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE5_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L5 Send SMS to:$(n); ID:$(LINE5_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS05, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L5 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='6') || $(l='-1') || $(l6='6')>
+    <%if $(LINE6_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE6_GSM_STATUS!="LOGIN")>
+      <%set LINE6_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L6 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE6_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE6_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L6 Send SMS to:$(n); ID:$(LINE6_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS06, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L6 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='7') || $(l='-1') || $(l7='7')>
+    <%if $(LINE7_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE7_GSM_STATUS!="LOGIN")>
+      <%set LINE7_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L7 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE7_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE7_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L7 Send SMS to:$(n); ID:$(LINE7_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS07, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L7 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='8') || $(l='-1') || $(l8='8')>
+    <%if $(LINE8_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE8_GSM_STATUS!="LOGIN")>
+      <%set LINE8_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L8 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE8_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE8_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L8 Send SMS to:$(n); ID:$(LINE8_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS08, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L8 busy
+<%output disable>
+    <%endif>
+  <%endif>
+<%if $(TELPORT -ge 9)>
+  <%if $(l='9') || $(l='-1') || $(l9='9')>
+    <%if $(LINE9_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE9_GSM_STATUS!="LOGIN")>
+      <%set LINE9_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L9 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE9_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE9_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L9 Send SMS to:$(n); ID:$(LINE9_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS09, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L9 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='10') || $(l='-1') || $(l10='10')>
+    <%if $(LINE10_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE10_GSM_STATUS!="LOGIN")>
+      <%set LINE10_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L10 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE10_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE10_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L10 Send SMS to:$(n); ID:$(LINE10_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS10, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L10 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='11') || $(l='-1') || $(l11='11')>
+    <%if $(LINE11_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE11_GSM_STATUS!="LOGIN")>
+      <%set LINE11_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L11 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE11_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE11_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L11 Send SMS to:$(n); ID:$(LINE11_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS11, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L11 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='12') || $(l='-1') || $(l12='12')>
+    <%if $(LINE12_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE12_GSM_STATUS!="LOGIN")>
+      <%set LINE12_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L12 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE12_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE12_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L12 Send SMS to:$(n); ID:$(LINE12_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS12, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L12 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='13') || $(l='-1') || $(l13='13')>
+    <%if $(LINE13_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE13_GSM_STATUS!="LOGIN")>
+      <%set LINE13_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L13 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE13_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE13_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L13 Send SMS to:$(n); ID:$(LINE13_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS13, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L13 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='14') || $(l='-1') || $(l14='14')>
+    <%if $(LINE14_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE14_GSM_STATUS!="LOGIN")>
+      <%set LINE14_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L14 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE14_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE14_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L14 Send SMS to:$(n); ID:$(LINE14_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS14, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L14 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='15') || $(l='-1') || $(l15='15')>
+    <%if $(LINE15_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE15_GSM_STATUS!="LOGIN")>
+      <%set LINE15_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L15 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE15_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE15_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L15 Send SMS to:$(n); ID:$(LINE15_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS15, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L15 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='16') || $(l='-1') || $(l16='16')>
+    <%if $(LINE16_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE16_GSM_STATUS!="LOGIN")>
+      <%set LINE16_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L16 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE16_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE16_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L16 Send SMS to:$(n); ID:$(LINE16_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS16, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L16 busy
+<%output disable>
+    <%endif>
+  <%endif>
+<%if $(TELPORT -ge 17)>
+  <%if $(l='17') || $(l='-1') || $(l17='17')>
+    <%if $(LINE17_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE17_GSM_STATUS!="LOGIN")>
+      <%set LINE17_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L17 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE17_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE17_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L17 Send SMS to:$(n); ID:$(LINE17_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS17, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L17 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='18') || $(l='-1') || $(l18='18')>
+    <%if $(LINE18_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE18_GSM_STATUS!="LOGIN")>
+      <%set LINE18_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L18 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE18_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE18_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L18 Send SMS to:$(n); ID:$(LINE18_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS18, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L18 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='19') || $(l='-1') || $(l19='19')>
+    <%if $(LINE19_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE19_GSM_STATUS!="LOGIN")>
+      <%set LINE19_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L19 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE19_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE19_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L19 Send SMS to:$(n); ID:$(LINE19_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS19, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L19 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='20') || $(l='-1') || $(l20='20')>
+    <%if $(LINE20_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE20_GSM_STATUS!="LOGIN")>
+      <%set LINE20_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L20 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE20_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE20_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L20 Send SMS to:$(n); ID:$(LINE20_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS20, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L20 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='21') || $(l='-1') || $(l21='21')>
+    <%if $(LINE21_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE21_GSM_STATUS!="LOGIN")>
+      <%set LINE21_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L21 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE21_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE21_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L21 Send SMS to:$(n); ID:$(LINE21_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS21, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L21 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='22') || $(l='-1') || $(l22='22')>
+    <%if $(LINE22_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE22_GSM_STATUS!="LOGIN")>
+      <%set LINE22_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L22 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE22_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE22_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L22 Send SMS to:$(n); ID:$(LINE22_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS22, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L22 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='23') || $(l='-1') || $(l23='23')>
+    <%if $(LINE23_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE23_GSM_STATUS!="LOGIN")>
+      <%set LINE23_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L23 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE23_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE23_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L23 Send SMS to:$(n); ID:$(LINE23_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS23, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L23 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='24') || $(l='-1') || $(l24='24')>
+    <%if $(LINE24_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE24_GSM_STATUS!="LOGIN")>
+      <%set LINE24_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L24 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE24_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE24_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L24 Send SMS to:$(n); ID:$(LINE24_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS24, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L24 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='25') || $(l='-1') || $(l25='25')>
+    <%if $(LINE25_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE25_GSM_STATUS!="LOGIN")>
+      <%set LINE25_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L25 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE25_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE25_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L25 Send SMS to:$(n); ID:$(LINE25_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS25, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L25 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='26') || $(l='-1') || $(l26='26')>
+    <%if $(LINE26_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE26_GSM_STATUS!="LOGIN")>
+      <%set LINE26_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L26 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE26_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE26_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L26 Send SMS to:$(n); ID:$(LINE26_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS26, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L26 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='27') || $(l='-1') || $(l27='27')>
+    <%if $(LINE27_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE27_GSM_STATUS!="LOGIN")>
+      <%set LINE27_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L27 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE27_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE27_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L27 Send SMS to:$(n); ID:$(LINE27_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS27, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L27 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='28') || $(l='-1') || $(l28='28')>
+    <%if $(LINE28_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE28_GSM_STATUS!="LOGIN")>
+      <%set LINE28_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L28 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE28_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE28_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L28 Send SMS to:$(n); ID:$(LINE28_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS28, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L28 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='29') || $(l='-1') || $(l29='29')>
+    <%if $(LINE29_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE29_GSM_STATUS!="LOGIN")>
+      <%set LINE29_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L29 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE29_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE29_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L29 Send SMS to:$(n); ID:$(LINE29_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS29, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L29 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='30') || $(l='-1') || $(l30='30')>
+    <%if $(LINE30_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE30_GSM_STATUS!="LOGIN")>
+      <%set LINE30_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L30 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE30_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE30_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L30 Send SMS to:$(n); ID:$(LINE30_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS30, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L30 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='31') || $(l='-1') || $(l31='31')>
+    <%if $(LINE31_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE31_GSM_STATUS!="LOGIN")>
+      <%set LINE31_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L31 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE31_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE31_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L31 Send SMS to:$(n); ID:$(LINE31_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS31, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L31 busy
+<%output disable>
+    <%endif>
+  <%endif>
+  <%if $(l='32') || $(l='-1') || $(l32='32')>
+    <%if $(LINE32_SEND_SMS_STATUS!="STARTED")>
+     <%if $(LINE32_GSM_STATUS!="LOGIN")>
+      <%set LINE32_SEND_SMS_ERROR:="GSM_LOGOUT">
+<%output enable>
+ERROR,L32 GSM logout
+<%output disable>
+     <%else>
+      <%set LINE32_SEND_SMS_KEY:=$(system.time)>
+      <%set LINE32_SEND_SMS_ERROR:="">
+<%output enable>
+Sending,L32 Send SMS to:$(n); ID:$(LINE32_SEND_SMS_KEY)
+<%output disable>
+      <%call system.exec: /httpd_bin/echocmd, SMS32, $(n), $(m)>
+     <%endif>
+     <%else>
+<%output enable>
+ERROR,L32 busy
+<%output disable>
+    <%endif>
+  <%endif>
+<%endif>
+<%endif>
+<%endif>

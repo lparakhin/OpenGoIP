@@ -1,0 +1,21 @@
+/* 0000d110 FUN_0000d110 */
+
+void FUN_0000d110(int param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4)
+
+{
+  int *piVar1;
+  int iVar2;
+  int iVar3;
+  char acStack_120 [260];
+  
+  if (*(int *)(DAT_0000d174 + -0xfec) <= param_1) {
+    piVar1 = __errno_location();
+    iVar3 = *piVar1;
+    iVar2 = snprintf(acStack_120,0xff,DAT_0000d178 /* "  FAILED: %s(): %s: %d\n" */,param_2,param_3,param_4);
+    FUN_0000ca08(acStack_120,iVar2);
+    *piVar1 = iVar3;
+  }
+  return;
+}
+
+

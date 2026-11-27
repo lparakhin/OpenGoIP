@@ -1,0 +1,19 @@
+#!/bin/sh
+
+echo MRB1 > /etc/ipin
+echo MRB2 > /etc/ipin
+echo MRB3 > /etc/ipin
+echo MRB4 > /etc/ipin
+echo MRB5 > /etc/ipin
+echo MRB6 > /etc/ipin
+echo MRB7 > /etc/ipin
+echo MRB8 > /etc/ipin
+echo MRB9 > /etc/ipin
+echo MRB10 > /etc/ipin
+echo MRB11 > /etc/ipin
+echo MRB12 > /etc/ipin
+echo MRB13 > /etc/ipin
+echo MRB14 > /etc/ipin
+echo MRB15 > /etc/ipin
+echo MRB16 > /etc/ipin
+

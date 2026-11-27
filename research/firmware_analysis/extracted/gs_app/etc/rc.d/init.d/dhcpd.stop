@@ -1,0 +1,4 @@
+#!/bin/sh
+killall dhcpd
+sleep 2
+killall -9 dhcpd

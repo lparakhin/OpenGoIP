@@ -1,0 +1,346 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set SMS_MODE:=$(sms_mode)>
+  <%if $(SMS_MODE='DIAL')>
+  <%set SMS_DIAL_ENABLE:=$(sms_dial)>
+  <%set SMS_PREFIX:=$(sms_dial_prefix)>
+  <%endif>
+  <%if $(SMS_MODE='RELAY')>
+  <%set SMS_FW_NUM:=$(sms_fw_num)>
+  <%set SMS_FW_GSM_NUM:=$(sms_fw_gsm_num)>
+  <%endif>
+  <%set SMS_DELIVER:=$(sms_deliver='on'?'1':'0)>
+  <%set INFO_IGNORE:=$(info_ignore='on'?'1':'0)>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >SMS</td>
+        </tr>
+
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+
+             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">SMS to VoIP</td>
+             <td width="160" class="text">
+  <select name="sms_mode" id="sms_mode_select" class="select" onchange="toggle_selected('sms_mode', 'hide')">
+     <option value="DISABLE" $(SMS_MODE='DISABLE'?'selected':'')>Disable</option>
+     <option value="DIAL" $(SMS_MODE='DIAL'?'selected':'')>Call Function</option>
+     <option value="RELAY" $(SMS_MODE='RELAY'?'selected':'')>Forward Function</option>
+  </select>
+             </td>
+
+            </tr>
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+                   <div class="invisible"><br><span class="stitle">SMS Mode - Dial</span></div>
+
+                <div id="sms_mode_DIAL_div" class="$(SMS_MODE='DIAL'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;Call Mode</td>
+                     <td width="160" class="text">
+  <select name="sms_dial" id="sms_dial_select" class="select" onchange="toggle_selected('sms_dial', 'hide')">
+     <option value="1" $(SMS_DIAL_ENABLE='1'?'selected':'')>Mode 1</option>
+     <option value="2" $(SMS_DIAL_ENABLE='2'?'selected':'')>Mode 2</option>
+     <option value="3" $(SMS_DIAL_ENABLE='3'?'selected':'')>Mode 3</option>
+  </select>
+                     </td>
+
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;Dialing Prefix</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sms_dial_prefix" id="sms_dial_prefix" value="$(SMS_PREFIX)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br><span class="stitle">SMS Mode - Relay</span></div>
+
+                <div id="sms_mode_RELAY_div" class="$(SMS_MODE='RELAY'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;To VoIP Number</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sms_fw_num" id="sms_fw_num" value="$(SMS_FW_NUM)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;To GSM Number</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sms_fw_gsm_num" id="sms_fw_gsm_num" value="$(SMS_FW_GSM_NUM)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                 </td>
+                </tr>
+
+              </table>
+
+             </td>
+            </tr>
+
+            <tr>
+
+             <td width="120" height="25" class="title1">SMS Deliver report</td>
+             <td width="160" class="text">
+                      <input type="radio" name="sms_deliver" value="on" id="sms_deliver" $(SMS_DELIVER='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="sms_deliver" value="off" id="sms_deliver" $(SMS_DELIVER!='1'?'checked':'')><span>Disable</span></td>
+  
+
+            </tr>
+            <tr>
+             <td width="120" height="25" class="title1">SMS Get Information</td>
+             <td width="160" class="text">
+                      <input type="radio" name="info_ignore" value="off" id="info_ignore_enable" $(INFO_IGNORE!='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="info_ignore" value="on" id="info_ignore_disable" $(INFO_IGNORE='1'?'checked':'')><span>Disable</span></td>
+
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="line_sms_conf" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td class="text">
+                  <input type=radio name="line_sms_conf_tab" value="line1_sms_conf" onclick="toggle2('line_sms_conf_tab', 8, 0)" checked>CH1&nbsp;
+                  <%if $(TELPORT -ge 2)>
+                  <input type=radio name="line_sms_conf_tab" value="line2_sms_conf" onclick="toggle2('line_sms_conf_tab', 8, 1)">CH2&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 3)>
+                  <input type=radio name="line_sms_conf_tab" value="line3_sms_conf" onclick="toggle2('line_sms_conf_tab', 8, 2)">CH3&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 4)>
+                  <input type=radio name="line_sms_conf_tab" value="line4_sms_conf" onclick="toggle2('line_sms_conf_tab', 8, 3)">CH4&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 5)>
+                  <input type=radio name="line_sms_conf_tab" value="line5_sms_conf" onclick="toggle2('line_sms_conf_tab', 8, 4)">CH5&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 6)>
+                  <input type=radio name="line_sms_conf_tab" value="line6_sms_conf" onclick="toggle2('line_sms_conf_tab', 8, 5)">CH6&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 7)>
+                  <input type=radio name="line_sms_conf_tab" value="line7_sms_conf" onclick="toggle2('line_sms_conf_tab', 8, 6)">CH7&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 8)>
+                  <input type=radio name="line_sms_conf_tab" value="line8_sms_conf" onclick="toggle2('line_sms_conf_tab', 8, 7)">CH8&nbsp;
+                  <%endif>
+
+                 </td>
+                </tr>
+                <tr>
+                 <td>
+                  <div id="line_sms_conf_tab_0_div" class="visable">
+
+                 <div id="line1_sms_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line1_sms_settings_target" class="visible">
+   <%include line1_sms_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+                    <tr>    
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1"></td>
+                     <td width="160" class="title1">
+                        <input type="button" value="*Auto Config Other lines" class="button" onclick="auto_cfg()">
+                     </td>     
+                    </tr>  
+                  </table>
+                 </div>
+                  </div>
+                <%if $(TELPORT -ge 2)>
+                  <div id="line_sms_conf_tab_1_div" class="invisible">
+
+                 <div id="line2_sms_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line2_sms_settings_target" class="visible">
+   <%include line2_sms_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 3)>
+                  <div id="line_sms_conf_tab_2_div" class="invisible">
+
+                 <div id="line3_sms_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line3_sms_settings_target" class="visible">
+   <%include line3_sms_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 4)>
+                  <div id="line_sms_conf_tab_3_div" class="invisible">
+
+                 <div id="line4_sms_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line4_sms_settings_target" class="visible">
+   <%include line4_sms_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 5)>
+                  <div id="line_sms_conf_tab_4_div" class="invisible">
+
+                 <div id="line5_sms_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line5_sms_settings_target" class="visible">
+   <%include line5_sms_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 6)>
+                  <div id="line_sms_conf_tab_5_div" class="invisible">
+
+                 <div id="line6_sms_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line6_sms_settings_target" class="visible">
+   <%include line6_sms_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 7)>
+                  <div id="line_sms_conf_tab_6_div" class="invisible">
+
+                 <div id="line7_sms_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line7_sms_settings_target" class="visible">
+   <%include line7_sms_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+                <%if $(TELPORT -ge 8)>
+                  <div id="line_sms_conf_tab_7_div" class="invisible">
+
+                 <div id="line8_sms_conf" class="visable">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td colspan="2">
+                       <div id="line8_sms_settings_target" class="visible">
+   <%include line8_sms_settings.html>
+                       </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                 </div>
+                  </div>
+                <%endif>
+
+                 </td>
+                </tr>
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+
+          </table>
+         </td>
+        </tr>
+
+      </table>
+
+<script lang="javascript" src="/script/addconfig.js?0"></script>
+<script lang="javascript">
+function auto_cfg()
+{
+	if(!confirm("Auto config from line 1:\nSMS Client ID increase step by 1 from line 1\nOther configs the same as line 1.")) return;
+	auto_config("line", "_sms_sender", $(TELPORT), 0, 1, 1);
+	auto_config("line", "_sms_server", $(TELPORT), 0);
+	auto_config("line", "_sms_port", $(TELPORT), 0);
+	auto_config("line", "_sms_cli_id", $(TELPORT), 1);
+	auto_config("line", "_sms_cli_passwd", $(TELPORT), 0);
+	auto_config("line", "_sms_interval", $(TELPORT), 0);
+	auto_config("line", "_sms_validity_time", $(TELPORT), 0);
+	auto_config("line", "_sim_smsc", $(TELPORT), 0, 1, 0);
+	auto_config("line", "_sms_mail", $(TELPORT), 0, 1, 1);
+	auto_config("line", "_mail_to", $(TELPORT), 0);
+	auto_config("line", "_mail_svr", $(TELPORT), 0);
+	auto_config("line", "_mail_id", $(TELPORT), 0);
+	auto_config("line", "_mail_passwd", $(TELPORT), 0);
+	auto_config("line", "_sms_limit", $(TELPORT), 0);
+	auto_config("line", "_sms_num_map", $(TELPORT), 0);
+}
+</script>

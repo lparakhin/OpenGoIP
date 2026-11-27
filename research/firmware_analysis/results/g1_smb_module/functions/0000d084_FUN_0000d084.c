@@ -1,0 +1,32 @@
+/* 0000d084 FUN_0000d084 */
+
+char * FUN_0000d084(char *param_1,char *param_2,socklen_t param_3)
+
+{
+  int iVar1;
+  hostent *phVar2;
+  char *pcVar3;
+  
+  iVar1 = FUN_0000cf84();
+  if (iVar1 == 0) {
+    return param_2;
+  }
+  phVar2 = gethostbyname(param_1);
+  if (phVar2 != (hostent *)0x0) {
+    iVar1 = phVar2->h_addrtype;
+    if ((iVar1 == 2) || (iVar1 == 10)) {
+      if (*phVar2->h_addr_list != (char *)0x0) {
+        pcVar3 = inet_ntop(iVar1,*phVar2->h_addr_list,param_2,param_3);
+        return pcVar3;
+      }
+    }
+    else {
+      fprintf((FILE *)*DAT_0000d124,DAT_0000d12c,param_1);
+    }
+    return (char *)0x0;
+  }
+  fprintf((FILE *)*DAT_0000d124,DAT_0000d128,param_1);
+  return (char *)0x0;
+}
+
+

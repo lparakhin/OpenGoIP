@@ -1,0 +1,2223 @@
+type	size	field_offset	field_name	field_type
+/DWARF/libio.h/__codecvt_result	4	0	__codecvt_ok	enum
+/DWARF/libio.h/__codecvt_result	4	1	__codecvt_partial	enum
+/DWARF/libio.h/__codecvt_result	4	2	__codecvt_error	enum
+/DWARF/libio.h/__codecvt_result	4	3	__codecvt_noconv	enum
+/DWARF/types.h/__fsid_t	8	0	__val	int[2]
+/DWARF/gconv.h/__gconv_info	8	0	__nsteps	size_t
+/DWARF/gconv.h/__gconv_info	8	4	__steps	__gconv_step *
+/DWARF/gconv.h/__gconv_info	8	8	__data	__gconv_step_data[0]
+/DWARF/gconv.h/__gconv_step	60	0	__shlib_handle	__gconv_loaded_object *
+/DWARF/gconv.h/__gconv_step	60	4	__modname	char *
+/DWARF/gconv.h/__gconv_step	60	8	__counter	int
+/DWARF/gconv.h/__gconv_step	60	12	__from_name	char *
+/DWARF/gconv.h/__gconv_step	60	16	__to_name	char *
+/DWARF/gconv.h/__gconv_step	60	20	__fct	__gconv_fct
+/DWARF/gconv.h/__gconv_step	60	24	__btowc_fct	__gconv_btowc_fct
+/DWARF/gconv.h/__gconv_step	60	28	__init_fct	__gconv_init_fct
+/DWARF/gconv.h/__gconv_step	60	32	__end_fct	__gconv_end_fct
+/DWARF/gconv.h/__gconv_step	60	36	__min_needed_from	int
+/DWARF/gconv.h/__gconv_step	60	40	__max_needed_from	int
+/DWARF/gconv.h/__gconv_step	60	44	__min_needed_to	int
+/DWARF/gconv.h/__gconv_step	60	48	__max_needed_to	int
+/DWARF/gconv.h/__gconv_step	60	52	__stateful	int
+/DWARF/gconv.h/__gconv_step	60	56	__data	void *
+/DWARF/gconv.h/__gconv_step.conflict	60	0	__shlib_handle	__gconv_loaded_object *
+/DWARF/gconv.h/__gconv_step.conflict	60	4	__modname	char *
+/DWARF/gconv.h/__gconv_step.conflict	60	8	__counter	int32_t
+/DWARF/gconv.h/__gconv_step.conflict	60	12	__from_name	char *
+/DWARF/gconv.h/__gconv_step.conflict	60	16	__to_name	char *
+/DWARF/gconv.h/__gconv_step.conflict	60	20	__fct	__gconv_fct.conflict
+/DWARF/gconv.h/__gconv_step.conflict	60	24	__btowc_fct	__gconv_btowc_fct.conflict
+/DWARF/gconv.h/__gconv_step.conflict	60	28	__init_fct	__gconv_init_fct.conflict
+/DWARF/gconv.h/__gconv_step.conflict	60	32	__end_fct	__gconv_end_fct.conflict
+/DWARF/gconv.h/__gconv_step.conflict	60	36	__min_needed_from	int32_t
+/DWARF/gconv.h/__gconv_step.conflict	60	40	__max_needed_from	int32_t
+/DWARF/gconv.h/__gconv_step.conflict	60	44	__min_needed_to	int32_t
+/DWARF/gconv.h/__gconv_step.conflict	60	48	__max_needed_to	int32_t
+/DWARF/gconv.h/__gconv_step.conflict	60	52	__stateful	int32_t
+/DWARF/gconv.h/__gconv_step.conflict	60	56	__data	void *
+/DWARF/gconv.h/__gconv_step_data	36	0	__outbuf	uchar *
+/DWARF/gconv.h/__gconv_step_data	36	4	__outbufend	uchar *
+/DWARF/gconv.h/__gconv_step_data	36	8	__flags	int
+/DWARF/gconv.h/__gconv_step_data	36	12	__invocation_counter	int
+/DWARF/gconv.h/__gconv_step_data	36	16	__internal_use	int
+/DWARF/gconv.h/__gconv_step_data	36	20	__statep	__mbstate_t *
+/DWARF/gconv.h/__gconv_step_data	36	24	__state	__mbstate_t
+/DWARF/gconv.h/__gconv_step_data	36	32	__trans	__gconv_trans_data *
+/DWARF/gconv.h/__gconv_step_data.conflict	36	0	__outbuf	uchar *
+/DWARF/gconv.h/__gconv_step_data.conflict	36	4	__outbufend	uchar *
+/DWARF/gconv.h/__gconv_step_data.conflict	36	8	__flags	int32_t
+/DWARF/gconv.h/__gconv_step_data.conflict	36	12	__invocation_counter	int32_t
+/DWARF/gconv.h/__gconv_step_data.conflict	36	16	__internal_use	int32_t
+/DWARF/gconv.h/__gconv_step_data.conflict	36	20	__statep	__mbstate_t.conflict *
+/DWARF/gconv.h/__gconv_step_data.conflict	36	24	__state	__mbstate_t.conflict
+/DWARF/gconv.h/__gconv_step_data.conflict	36	32	__trans	__gconv_trans_data.conflict *
+/DWARF/gconv.h/__gconv_trans_data	20	0	__trans_fct	__gconv_trans_fct
+/DWARF/gconv.h/__gconv_trans_data	20	4	__trans_context_fct	__gconv_trans_context_fct
+/DWARF/gconv.h/__gconv_trans_data	20	8	__trans_end_fct	__gconv_trans_end_fct
+/DWARF/gconv.h/__gconv_trans_data	20	12	__data	void *
+/DWARF/gconv.h/__gconv_trans_data	20	16	__next	__gconv_trans_data *
+/DWARF/gconv.h/__gconv_trans_data.conflict	20	0	__trans_fct	__gconv_trans_fct.conflict
+/DWARF/gconv.h/__gconv_trans_data.conflict	20	4	__trans_context_fct	__gconv_trans_context_fct.conflict
+/DWARF/gconv.h/__gconv_trans_data.conflict	20	8	__trans_end_fct	__gconv_trans_end_fct
+/DWARF/gconv.h/__gconv_trans_data.conflict	20	12	__data	void *
+/DWARF/gconv.h/__gconv_trans_data.conflict	20	16	__next	__gconv_trans_data.conflict *
+/DWARF/time.h/__itimer_which	4	0	ITIMER_REAL	enum
+/DWARF/time.h/__itimer_which	4	1	ITIMER_VIRTUAL	enum
+/DWARF/time.h/__itimer_which	4	2	ITIMER_PROF	enum
+/time.h/__itimer_which	4	0	ITIMER_REAL	enum
+/time.h/__itimer_which	4	1	ITIMER_VIRTUAL	enum
+/time.h/__itimer_which	4	2	ITIMER_PROF	enum
+/DWARF/wchar.h/_G_fpos_t/__mbstate_t	8	0	__count	int
+/DWARF/wchar.h/_G_fpos_t/__mbstate_t	8	4	__value	anon_union_4_2_91654ee9_for___value
+/DWARF/wchar.h/_G_fpos_t/__mbstate_t.conflict	8	0	__count	int32_t
+/DWARF/wchar.h/_G_fpos_t/__mbstate_t.conflict	8	4	__value	anon_union_4_2_91654ee9_for___value
+/DWARF/pthreadtypes.h/__pthread_attr_s	36	0	__detachstate	int
+/DWARF/pthreadtypes.h/__pthread_attr_s	36	4	__schedpolicy	int
+/DWARF/pthreadtypes.h/__pthread_attr_s	36	8	__schedparam	__sched_param
+/DWARF/pthreadtypes.h/__pthread_attr_s	36	12	__inheritsched	int
+/DWARF/pthreadtypes.h/__pthread_attr_s	36	16	__scope	int
+/DWARF/pthreadtypes.h/__pthread_attr_s	36	20	__guardsize	size_t
+/DWARF/pthreadtypes.h/__pthread_attr_s	36	24	__stackaddr_set	int
+/DWARF/pthreadtypes.h/__pthread_attr_s	36	28	__stackaddr	void *
+/DWARF/pthreadtypes.h/__pthread_attr_s	36	32	__stacksize	size_t
+/DWARF/sched.h/__sched_param	4	0	__sched_priority	int
+/DWARF/sigset.h/__sigset_t	128	0	__val	ulong[32]
+/sigset.h/__sigset_t	128	0	__val	ulong[32]
+/DWARF/sigcontext.h/_fpreg	10	0	significand	ushort[4]
+/DWARF/sigcontext.h/_fpreg	10	8	exponent	ushort
+/DWARF/sigcontext.h/_fpstate	624	0	cw	ulong
+/DWARF/sigcontext.h/_fpstate	624	4	sw	ulong
+/DWARF/sigcontext.h/_fpstate	624	8	tag	ulong
+/DWARF/sigcontext.h/_fpstate	624	12	ipoff	ulong
+/DWARF/sigcontext.h/_fpstate	624	16	cssel	ulong
+/DWARF/sigcontext.h/_fpstate	624	20	dataoff	ulong
+/DWARF/sigcontext.h/_fpstate	624	24	datasel	ulong
+/DWARF/sigcontext.h/_fpstate	624	28	_st	_fpreg[8]
+/DWARF/sigcontext.h/_fpstate	624	108	status	ushort
+/DWARF/sigcontext.h/_fpstate	624	110	magic	ushort
+/DWARF/sigcontext.h/_fpstate	624	112	_fxsr_env	ulong[6]
+/DWARF/sigcontext.h/_fpstate	624	136	mxcsr	ulong
+/DWARF/sigcontext.h/_fpstate	624	140	reserved	ulong
+/DWARF/sigcontext.h/_fpstate	624	144	_fxsr_st	_fpxreg[8]
+/DWARF/sigcontext.h/_fpstate	624	272	_xmm	_xmmreg[8]
+/DWARF/sigcontext.h/_fpstate	624	400	padding	ulong[56]
+/DWARF/sigcontext.h/_fpxreg	16	0	significand	ushort[4]
+/DWARF/sigcontext.h/_fpxreg	16	8	exponent	ushort
+/DWARF/sigcontext.h/_fpxreg	16	10	padding	ushort[3]
+/DWARF/_G_config.h/_G_fpos64_t	16	0	__pos	__off64_t
+/DWARF/_G_config.h/_G_fpos64_t	16	8	__state	__mbstate_t
+/DWARF/_G_config.h/_G_fpos_t	12	0	__pos	__off_t
+/DWARF/_G_config.h/_G_fpos_t	12	4	__state	__mbstate_t
+/DWARF/_G_config.h/_G_iconv_t	44	0	__cd	__gconv_info
+/DWARF/_G_config.h/_G_iconv_t	44	0	__combined	anon_struct_44_2_2f34be42_for___combined
+/DWARF/hash.h/_ht	8	0	count	int
+/DWARF/hash.h/_ht	8	4	chain	HashElem *
+/DWARF/hash.h/_ht.conflict	8	0	count	int32_t
+/DWARF/hash.h/_ht.conflict	8	4	chain	HashElem *
+/DWARF/httpd.h/_httpd_content	32	0	name	char *
+/DWARF/httpd.h/_httpd_content	32	4	type	int
+/DWARF/httpd.h/_httpd_content	32	8	indexFlag	int
+/DWARF/httpd.h/_httpd_content	32	12	function	_func_void_varargs *
+/DWARF/httpd.h/_httpd_content	32	16	data	char *
+/DWARF/httpd.h/_httpd_content	32	20	path	char *
+/DWARF/httpd.h/_httpd_content	32	24	preload	_func_int_varargs *
+/DWARF/httpd.h/_httpd_content	32	28	next	_httpd_content *
+/DWARF/httpd.h/_httpd_dir	16	0	name	char *
+/DWARF/httpd.h/_httpd_dir	16	4	children	_httpd_dir *
+/DWARF/httpd.h/_httpd_dir	16	8	next	_httpd_dir *
+/DWARF/httpd.h/_httpd_dir	16	12	entries	_httpd_content *
+/DWARF/httpd.h/_httpd_var	16	0	name	char *
+/DWARF/httpd.h/_httpd_var	16	4	value	char *
+/DWARF/httpd.h/_httpd_var	16	8	nextValue	_httpd_var *
+/DWARF/httpd.h/_httpd_var	16	12	nextVariable	_httpd_var *
+/DWARF/stdio.h/_IO_FILE	148	0	_flags	int
+/DWARF/stdio.h/_IO_FILE	148	4	_IO_read_ptr	char *
+/DWARF/stdio.h/_IO_FILE	148	8	_IO_read_end	char *
+/DWARF/stdio.h/_IO_FILE	148	12	_IO_read_base	char *
+/DWARF/stdio.h/_IO_FILE	148	16	_IO_write_base	char *
+/DWARF/stdio.h/_IO_FILE	148	20	_IO_write_ptr	char *
+/DWARF/stdio.h/_IO_FILE	148	24	_IO_write_end	char *
+/DWARF/stdio.h/_IO_FILE	148	28	_IO_buf_base	char *
+/DWARF/stdio.h/_IO_FILE	148	32	_IO_buf_end	char *
+/DWARF/stdio.h/_IO_FILE	148	36	_IO_save_base	char *
+/DWARF/stdio.h/_IO_FILE	148	40	_IO_backup_base	char *
+/DWARF/stdio.h/_IO_FILE	148	44	_IO_save_end	char *
+/DWARF/stdio.h/_IO_FILE	148	48	_markers	_IO_marker *
+/DWARF/stdio.h/_IO_FILE	148	52	_chain	_IO_FILE *
+/DWARF/stdio.h/_IO_FILE	148	56	_fileno	int
+/DWARF/stdio.h/_IO_FILE	148	60	_flags2	int
+/DWARF/stdio.h/_IO_FILE	148	64	_old_offset	__off_t
+/DWARF/stdio.h/_IO_FILE	148	68	_cur_column	ushort
+/DWARF/stdio.h/_IO_FILE	148	70	_vtable_offset	char
+/DWARF/stdio.h/_IO_FILE	148	71	_shortbuf	char[1]
+/DWARF/stdio.h/_IO_FILE	148	72	_lock	_IO_lock_t *
+/DWARF/stdio.h/_IO_FILE	148	76	_offset	__off64_t
+/DWARF/stdio.h/_IO_FILE	148	84	__pad1	void *
+/DWARF/stdio.h/_IO_FILE	148	88	__pad2	void *
+/DWARF/stdio.h/_IO_FILE	148	92	__pad3	void *
+/DWARF/stdio.h/_IO_FILE	148	96	__pad4	void *
+/DWARF/stdio.h/_IO_FILE	148	100	__pad5	size_t
+/DWARF/stdio.h/_IO_FILE	148	104	_mode	int
+/DWARF/stdio.h/_IO_FILE	148	108	_unused2	char[40]
+/stdio.h/_IO_FILE	148	0	_flags	int
+/stdio.h/_IO_FILE	148	4	_IO_read_ptr	char *
+/stdio.h/_IO_FILE	148	8	_IO_read_end	char *
+/stdio.h/_IO_FILE	148	12	_IO_read_base	char *
+/stdio.h/_IO_FILE	148	16	_IO_write_base	char *
+/stdio.h/_IO_FILE	148	20	_IO_write_ptr	char *
+/stdio.h/_IO_FILE	148	24	_IO_write_end	char *
+/stdio.h/_IO_FILE	148	28	_IO_buf_base	char *
+/stdio.h/_IO_FILE	148	32	_IO_buf_end	char *
+/stdio.h/_IO_FILE	148	36	_IO_save_base	char *
+/stdio.h/_IO_FILE	148	40	_IO_backup_base	char *
+/stdio.h/_IO_FILE	148	44	_IO_save_end	char *
+/stdio.h/_IO_FILE	148	48	_markers	_IO_marker *
+/stdio.h/_IO_FILE	148	52	_chain	_IO_FILE *
+/stdio.h/_IO_FILE	148	56	_fileno	int
+/stdio.h/_IO_FILE	148	60	_flags2	int
+/stdio.h/_IO_FILE	148	64	_old_offset	__off_t
+/stdio.h/_IO_FILE	148	68	_cur_column	ushort
+/stdio.h/_IO_FILE	148	70	_vtable_offset	char
+/stdio.h/_IO_FILE	148	71	_shortbuf	char[1]
+/stdio.h/_IO_FILE	148	72	_lock	_IO_lock_t *
+/stdio.h/_IO_FILE	148	76	_offset	__off64_t
+/stdio.h/_IO_FILE	148	84	__pad1	void *
+/stdio.h/_IO_FILE	148	88	__pad2	void *
+/stdio.h/_IO_FILE	148	92	__pad3	void *
+/stdio.h/_IO_FILE	148	96	__pad4	void *
+/stdio.h/_IO_FILE	148	100	__pad5	size_t
+/stdio.h/_IO_FILE	148	104	_mode	int
+/stdio.h/_IO_FILE	148	108	_unused2	char[40]
+/DWARF/stdio.h/_IO_FILE.conflict	148	0	_flags	int
+/DWARF/stdio.h/_IO_FILE.conflict	148	4	_IO_read_ptr	char *
+/DWARF/stdio.h/_IO_FILE.conflict	148	8	_IO_read_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict	148	12	_IO_read_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict	148	16	_IO_write_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict	148	20	_IO_write_ptr	char *
+/DWARF/stdio.h/_IO_FILE.conflict	148	24	_IO_write_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict	148	28	_IO_buf_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict	148	32	_IO_buf_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict	148	36	_IO_save_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict	148	40	_IO_backup_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict	148	44	_IO_save_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict	148	48	_markers	_IO_marker *
+/DWARF/stdio.h/_IO_FILE.conflict	148	52	_chain	_IO_FILE.conflict *
+/DWARF/stdio.h/_IO_FILE.conflict	148	56	_fileno	int
+/DWARF/stdio.h/_IO_FILE.conflict	148	60	_flags2	int
+/DWARF/stdio.h/_IO_FILE.conflict	148	64	_old_offset	__off_t
+/DWARF/stdio.h/_IO_FILE.conflict	148	68	_cur_column	ushort
+/DWARF/stdio.h/_IO_FILE.conflict	148	70	_vtable_offset	char
+/DWARF/stdio.h/_IO_FILE.conflict	148	71	_shortbuf	char[1]
+/DWARF/stdio.h/_IO_FILE.conflict	148	72	_lock	_IO_lock_t *
+/DWARF/stdio.h/_IO_FILE.conflict	148	76	_offset	__off64_t
+/DWARF/stdio.h/_IO_FILE.conflict	148	84	__pad1	void *
+/DWARF/stdio.h/_IO_FILE.conflict	148	88	__pad2	void *
+/DWARF/stdio.h/_IO_FILE.conflict	148	92	_mode	int
+/DWARF/stdio.h/_IO_FILE.conflict	148	96	_unused2	char[52]
+/DWARF/stdio.h/_IO_FILE.conflict1	148	0	_flags	int32_t
+/DWARF/stdio.h/_IO_FILE.conflict1	148	4	_IO_read_ptr	char *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	8	_IO_read_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	12	_IO_read_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	16	_IO_write_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	20	_IO_write_ptr	char *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	24	_IO_write_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	28	_IO_buf_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	32	_IO_buf_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	36	_IO_save_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	40	_IO_backup_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	44	_IO_save_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	48	_markers	_IO_marker *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	52	_chain	_IO_FILE.conflict1 *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	56	_fileno	int32_t
+/DWARF/stdio.h/_IO_FILE.conflict1	148	60	_flags2	int32_t
+/DWARF/stdio.h/_IO_FILE.conflict1	148	64	_old_offset	__off_t
+/DWARF/stdio.h/_IO_FILE.conflict1	148	68	_cur_column	ushort
+/DWARF/stdio.h/_IO_FILE.conflict1	148	70	_vtable_offset	char
+/DWARF/stdio.h/_IO_FILE.conflict1	148	71	_shortbuf	char[1]
+/DWARF/stdio.h/_IO_FILE.conflict1	148	72	_lock	_IO_lock_t *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	76	_offset	__off64_t
+/DWARF/stdio.h/_IO_FILE.conflict1	148	84	__pad1	void *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	88	__pad2	void *
+/DWARF/stdio.h/_IO_FILE.conflict1	148	92	_mode	int32_t
+/DWARF/stdio.h/_IO_FILE.conflict1	148	96	_unused2	char[52]
+/DWARF/stdio.h/_IO_FILE.conflict2	148	0	_flags	int
+/DWARF/stdio.h/_IO_FILE.conflict2	148	4	_IO_read_ptr	char *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	8	_IO_read_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	12	_IO_read_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	16	_IO_write_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	20	_IO_write_ptr	char *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	24	_IO_write_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	28	_IO_buf_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	32	_IO_buf_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	36	_IO_save_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	40	_IO_backup_base	char *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	44	_IO_save_end	char *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	48	_markers	_IO_marker *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	52	_chain	_IO_FILE.conflict2 *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	56	_fileno	int
+/DWARF/stdio.h/_IO_FILE.conflict2	148	60	_flags2	int
+/DWARF/stdio.h/_IO_FILE.conflict2	148	64	_old_offset	__off_t
+/DWARF/stdio.h/_IO_FILE.conflict2	148	68	_cur_column	ushort
+/DWARF/stdio.h/_IO_FILE.conflict2	148	70	_vtable_offset	char
+/DWARF/stdio.h/_IO_FILE.conflict2	148	71	_shortbuf	char[1]
+/DWARF/stdio.h/_IO_FILE.conflict2	148	72	_lock	_IO_lock_t *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	76	_offset	__off64_t
+/DWARF/stdio.h/_IO_FILE.conflict2	148	84	__pad1	void *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	88	__pad2	void *
+/DWARF/stdio.h/_IO_FILE.conflict2	148	92	_mode	int
+/DWARF/stdio.h/_IO_FILE.conflict2	148	96	_unused2	char[52]
+/DWARF/libio.h/_IO_marker	12	0	_next	_IO_marker *
+/DWARF/libio.h/_IO_marker	12	4	_sbuf	_IO_FILE.conflict2 *
+/DWARF/libio.h/_IO_marker	12	8	_pos	int
+/libio.h/_IO_marker	12	0	_next	_IO_marker *
+/libio.h/_IO_marker	12	4	_sbuf	_IO_FILE *
+/libio.h/_IO_marker	12	8	_pos	int
+/DWARF/math.h/_LIB_VERSION_TYPE	4	-1	_IEEE_	enum
+/DWARF/math.h/_LIB_VERSION_TYPE	4	0	_SVID_	enum
+/DWARF/math.h/_LIB_VERSION_TYPE	4	1	_XOPEN_	enum
+/DWARF/math.h/_LIB_VERSION_TYPE	4	2	_POSIX_	enum
+/DWARF/math.h/_LIB_VERSION_TYPE	4	3	_ISOC_	enum
+/DWARF/btree.c/_OvflCell	8	0	pCell	u8 *
+/DWARF/btree.c/_OvflCell	8	4	idx	u16
+/DWARF/pthreadtypes.h/_pthread_fastlock	8	0	__status	long
+/DWARF/pthreadtypes.h/_pthread_fastlock	8	4	__spinlock	int
+/DWARF/sighandler.c/_sigctxt	88	0	gs	ushort
+/DWARF/sighandler.c/_sigctxt	88	2	__gsh	ushort
+/DWARF/sighandler.c/_sigctxt	88	4	fs	ushort
+/DWARF/sighandler.c/_sigctxt	88	6	__fsh	ushort
+/DWARF/sighandler.c/_sigctxt	88	8	es	ushort
+/DWARF/sighandler.c/_sigctxt	88	10	__esh	ushort
+/DWARF/sighandler.c/_sigctxt	88	12	ds	ushort
+/DWARF/sighandler.c/_sigctxt	88	14	__dsh	ushort
+/DWARF/sighandler.c/_sigctxt	88	16	edi	ulong
+/DWARF/sighandler.c/_sigctxt	88	20	esi	ulong
+/DWARF/sighandler.c/_sigctxt	88	24	ebp	ulong
+/DWARF/sighandler.c/_sigctxt	88	28	esp	ulong
+/DWARF/sighandler.c/_sigctxt	88	32	ebx	ulong
+/DWARF/sighandler.c/_sigctxt	88	36	edx	ulong
+/DWARF/sighandler.c/_sigctxt	88	40	ecx	ulong
+/DWARF/sighandler.c/_sigctxt	88	44	eax	ulong
+/DWARF/sighandler.c/_sigctxt	88	48	trapno	ulong
+/DWARF/sighandler.c/_sigctxt	88	52	err	ulong
+/DWARF/sighandler.c/_sigctxt	88	56	eip	ulong
+/DWARF/sighandler.c/_sigctxt	88	60	cs	ushort
+/DWARF/sighandler.c/_sigctxt	88	62	__csh	ushort
+/DWARF/sighandler.c/_sigctxt	88	64	eflags	ulong
+/DWARF/sighandler.c/_sigctxt	88	68	esp_at_signal	ulong
+/DWARF/sighandler.c/_sigctxt	88	72	ss	ushort
+/DWARF/sighandler.c/_sigctxt	88	74	__ssh	ushort
+/DWARF/sighandler.c/_sigctxt	88	76	fpstate	_fpstate *
+/DWARF/sighandler.c/_sigctxt	88	80	oldmask	ulong
+/DWARF/sighandler.c/_sigctxt	88	84	cr2	ulong
+/siginfo.h/_struct_1032	8	0	si_pid	__pid_t
+/siginfo.h/_struct_1032	8	4	si_uid	__uid_t
+/siginfo.h/_struct_1033	12	0	si_tid	int
+/siginfo.h/_struct_1033	12	4	si_overrun	int
+/siginfo.h/_struct_1033	12	8	si_sigval	sigval_t
+/siginfo.h/_struct_1034	12	0	si_pid	__pid_t
+/siginfo.h/_struct_1034	12	4	si_uid	__uid_t
+/siginfo.h/_struct_1034	12	8	si_sigval	sigval_t
+/siginfo.h/_struct_1035	20	0	si_pid	__pid_t
+/siginfo.h/_struct_1035	20	4	si_uid	__uid_t
+/siginfo.h/_struct_1035	20	8	si_status	int
+/siginfo.h/_struct_1035	20	12	si_utime	__clock_t
+/siginfo.h/_struct_1035	20	16	si_stime	__clock_t
+/siginfo.h/_struct_1036	4	0	si_addr	void *
+/siginfo.h/_struct_1037	8	0	si_band	long
+/siginfo.h/_struct_1037	8	4	si_fd	int
+/siginfo.h/_union_1031	116	0	_pad	int[29]
+/siginfo.h/_union_1031	116	0	_kill	_struct_1032
+/siginfo.h/_union_1031	116	0	_timer	_struct_1033
+/siginfo.h/_union_1031	116	0	_rt	_struct_1034
+/siginfo.h/_union_1031	116	0	_sigchld	_struct_1035
+/siginfo.h/_union_1031	116	0	_sigfault	_struct_1036
+/siginfo.h/_union_1031	116	0	_sigpoll	_struct_1037
+/sigaction.h/_union_1051	4	0	sa_handler	__sighandler_t
+/sigaction.h/_union_1051	4	0	sa_sigaction	_func_4848 *
+/DWARF/sigcontext.h/_xmmreg	16	0	element	ulong[4]
+/DWARF/addr2name.c/addr2name_st_tag	12	0	name	u_char *
+/DWARF/addr2name.c/addr2name_st_tag	12	4	begin	void *
+/DWARF/addr2name.c/addr2name_st_tag	12	8	end	void *
+/DWARF/sqliteInt.h/AggInfo	44	0	directMode	u8
+/DWARF/sqliteInt.h/AggInfo	44	1	useSortingIdx	u8
+/DWARF/sqliteInt.h/AggInfo	44	4	sortingIdx	int32_t
+/DWARF/sqliteInt.h/AggInfo	44	8	pGroupBy	ExprList *
+/DWARF/sqliteInt.h/AggInfo	44	12	nSortingColumn	int32_t
+/DWARF/sqliteInt.h/AggInfo	44	16	aCol	AggInfo_col *
+/DWARF/sqliteInt.h/AggInfo	44	20	nColumn	int32_t
+/DWARF/sqliteInt.h/AggInfo	44	24	nColumnAlloc	int32_t
+/DWARF/sqliteInt.h/AggInfo	44	28	nAccumulator	int32_t
+/DWARF/sqliteInt.h/AggInfo	44	32	aFunc	AggInfo_func *
+/DWARF/sqliteInt.h/AggInfo	44	36	nFunc	int32_t
+/DWARF/sqliteInt.h/AggInfo	44	40	nFuncAlloc	int32_t
+/DWARF/sqliteInt.h/AggInfo_col	20	0	iTable	int32_t
+/DWARF/sqliteInt.h/AggInfo_col	20	4	iColumn	int32_t
+/DWARF/sqliteInt.h/AggInfo_col	20	8	iSorterColumn	int32_t
+/DWARF/sqliteInt.h/AggInfo_col	20	12	iMem	int32_t
+/DWARF/sqliteInt.h/AggInfo_col	20	16	pExpr	Expr *
+/DWARF/sqliteInt.h/AggInfo_func	16	0	pExpr	Expr *
+/DWARF/sqliteInt.h/AggInfo_func	16	4	pFunc	FuncDef *
+/DWARF/sqliteInt.h/AggInfo_func	16	8	iMem	int32_t
+/DWARF/sqliteInt.h/AggInfo_func	16	12	iDistinct	int32_t
+/DWARF/analyze.c/analysisInfo	8	0	db	sqlite3 *
+/DWARF/analyze.c/analysisInfo	8	4	zDatabase	char *
+/DWARF/gconv.h/anon_enum_32	4	0	_CS_PATH	enum
+/DWARF/gconv.h/anon_enum_32	4	0	_PC_LINK_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	0	_SC_ARG_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	0	__GCONV_OK	enum
+/DWARF/gconv.h/anon_enum_32	4	1	_CS_V6_WIDTH_RESTRICTED_ENVS	enum
+/DWARF/gconv.h/anon_enum_32	4	1	_ISblank	enum
+/DWARF/gconv.h/anon_enum_32	4	1	_PC_MAX_CANON	enum
+/DWARF/gconv.h/anon_enum_32	4	1	_SC_CHILD_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	1	__GCONV_IS_LAST	enum
+/DWARF/gconv.h/anon_enum_32	4	1	__GCONV_NOCONV	enum
+/DWARF/gconv.h/anon_enum_32	4	2	_CS_GNU_LIBC_VERSION	enum
+/DWARF/gconv.h/anon_enum_32	4	2	_IScntrl	enum
+/DWARF/gconv.h/anon_enum_32	4	2	_PC_MAX_INPUT	enum
+/DWARF/gconv.h/anon_enum_32	4	2	_SC_CLK_TCK	enum
+/DWARF/gconv.h/anon_enum_32	4	2	__GCONV_IGNORE_ERRORS	enum
+/DWARF/gconv.h/anon_enum_32	4	2	__GCONV_NODB	enum
+/DWARF/gconv.h/anon_enum_32	4	3	_CS_GNU_LIBPTHREAD_VERSION	enum
+/DWARF/gconv.h/anon_enum_32	4	3	_PC_NAME_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	3	_SC_NGROUPS_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	3	__GCONV_NOMEM	enum
+/DWARF/gconv.h/anon_enum_32	4	4	_ISpunct	enum
+/DWARF/gconv.h/anon_enum_32	4	4	_PC_PATH_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	4	_SC_OPEN_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	4	__GCONV_EMPTY_INPUT	enum
+/DWARF/gconv.h/anon_enum_32	4	5	_PC_PIPE_BUF	enum
+/DWARF/gconv.h/anon_enum_32	4	5	_SC_STREAM_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	5	__GCONV_FULL_OUTPUT	enum
+/DWARF/gconv.h/anon_enum_32	4	6	_PC_CHOWN_RESTRICTED	enum
+/DWARF/gconv.h/anon_enum_32	4	6	_SC_TZNAME_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	6	__GCONV_ILLEGAL_INPUT	enum
+/DWARF/gconv.h/anon_enum_32	4	7	_PC_NO_TRUNC	enum
+/DWARF/gconv.h/anon_enum_32	4	7	_SC_JOB_CONTROL	enum
+/DWARF/gconv.h/anon_enum_32	4	7	__GCONV_INCOMPLETE_INPUT	enum
+/DWARF/gconv.h/anon_enum_32	4	8	_ISalnum	enum
+/DWARF/gconv.h/anon_enum_32	4	8	_PC_VDISABLE	enum
+/DWARF/gconv.h/anon_enum_32	4	8	_SC_SAVED_IDS	enum
+/DWARF/gconv.h/anon_enum_32	4	8	__GCONV_ILLEGAL_DESCRIPTOR	enum
+/DWARF/gconv.h/anon_enum_32	4	9	_PC_SYNC_IO	enum
+/DWARF/gconv.h/anon_enum_32	4	9	_SC_REALTIME_SIGNALS	enum
+/DWARF/gconv.h/anon_enum_32	4	9	__GCONV_INTERNAL_ERROR	enum
+/DWARF/gconv.h/anon_enum_32	4	10	_PC_ASYNC_IO	enum
+/DWARF/gconv.h/anon_enum_32	4	10	_SC_PRIORITY_SCHEDULING	enum
+/DWARF/gconv.h/anon_enum_32	4	11	_PC_PRIO_IO	enum
+/DWARF/gconv.h/anon_enum_32	4	11	_SC_TIMERS	enum
+/DWARF/gconv.h/anon_enum_32	4	12	_PC_SOCK_MAXBUF	enum
+/DWARF/gconv.h/anon_enum_32	4	12	_SC_ASYNCHRONOUS_IO	enum
+/DWARF/gconv.h/anon_enum_32	4	13	_PC_FILESIZEBITS	enum
+/DWARF/gconv.h/anon_enum_32	4	13	_SC_PRIORITIZED_IO	enum
+/DWARF/gconv.h/anon_enum_32	4	14	_PC_REC_INCR_XFER_SIZE	enum
+/DWARF/gconv.h/anon_enum_32	4	14	_SC_SYNCHRONIZED_IO	enum
+/DWARF/gconv.h/anon_enum_32	4	15	_PC_REC_MAX_XFER_SIZE	enum
+/DWARF/gconv.h/anon_enum_32	4	15	_SC_FSYNC	enum
+/DWARF/gconv.h/anon_enum_32	4	16	_PC_REC_MIN_XFER_SIZE	enum
+/DWARF/gconv.h/anon_enum_32	4	16	_SC_MAPPED_FILES	enum
+/DWARF/gconv.h/anon_enum_32	4	17	_PC_REC_XFER_ALIGN	enum
+/DWARF/gconv.h/anon_enum_32	4	17	_SC_MEMLOCK	enum
+/DWARF/gconv.h/anon_enum_32	4	18	_PC_ALLOC_SIZE_MIN	enum
+/DWARF/gconv.h/anon_enum_32	4	18	_SC_MEMLOCK_RANGE	enum
+/DWARF/gconv.h/anon_enum_32	4	19	_PC_SYMLINK_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	19	_SC_MEMORY_PROTECTION	enum
+/DWARF/gconv.h/anon_enum_32	4	20	_PC_2_SYMLINKS	enum
+/DWARF/gconv.h/anon_enum_32	4	20	_SC_MESSAGE_PASSING	enum
+/DWARF/gconv.h/anon_enum_32	4	21	_SC_SEMAPHORES	enum
+/DWARF/gconv.h/anon_enum_32	4	22	_SC_SHARED_MEMORY_OBJECTS	enum
+/DWARF/gconv.h/anon_enum_32	4	23	_SC_AIO_LISTIO_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	24	_SC_AIO_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	25	_SC_AIO_PRIO_DELTA_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	26	_SC_DELAYTIMER_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	27	_SC_MQ_OPEN_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	28	_SC_MQ_PRIO_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	29	_SC_VERSION	enum
+/DWARF/gconv.h/anon_enum_32	4	30	_SC_PAGESIZE	enum
+/DWARF/gconv.h/anon_enum_32	4	31	_SC_RTSIG_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	32	_SC_SEM_NSEMS_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	33	_SC_SEM_VALUE_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	34	_SC_SIGQUEUE_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	35	_SC_TIMER_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	36	_SC_BC_BASE_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	37	_SC_BC_DIM_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	38	_SC_BC_SCALE_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	39	_SC_BC_STRING_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	40	_SC_COLL_WEIGHTS_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	41	_SC_EQUIV_CLASS_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	42	_SC_EXPR_NEST_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	43	_SC_LINE_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	44	_SC_RE_DUP_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	45	_SC_CHARCLASS_NAME_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	46	_SC_2_VERSION	enum
+/DWARF/gconv.h/anon_enum_32	4	47	_SC_2_C_BIND	enum
+/DWARF/gconv.h/anon_enum_32	4	48	_SC_2_C_DEV	enum
+/DWARF/gconv.h/anon_enum_32	4	49	_SC_2_FORT_DEV	enum
+/DWARF/gconv.h/anon_enum_32	4	50	_SC_2_FORT_RUN	enum
+/DWARF/gconv.h/anon_enum_32	4	51	_SC_2_SW_DEV	enum
+/DWARF/gconv.h/anon_enum_32	4	52	_SC_2_LOCALEDEF	enum
+/DWARF/gconv.h/anon_enum_32	4	53	_SC_PII	enum
+/DWARF/gconv.h/anon_enum_32	4	54	_SC_PII_XTI	enum
+/DWARF/gconv.h/anon_enum_32	4	55	_SC_PII_SOCKET	enum
+/DWARF/gconv.h/anon_enum_32	4	56	_SC_PII_INTERNET	enum
+/DWARF/gconv.h/anon_enum_32	4	57	_SC_PII_OSI	enum
+/DWARF/gconv.h/anon_enum_32	4	58	_SC_POLL	enum
+/DWARF/gconv.h/anon_enum_32	4	59	_SC_SELECT	enum
+/DWARF/gconv.h/anon_enum_32	4	60	_SC_IOV_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	60	_SC_UIO_MAXIOV	enum
+/DWARF/gconv.h/anon_enum_32	4	61	_SC_PII_INTERNET_STREAM	enum
+/DWARF/gconv.h/anon_enum_32	4	62	_SC_PII_INTERNET_DGRAM	enum
+/DWARF/gconv.h/anon_enum_32	4	63	_SC_PII_OSI_COTS	enum
+/DWARF/gconv.h/anon_enum_32	4	64	_SC_PII_OSI_CLTS	enum
+/DWARF/gconv.h/anon_enum_32	4	65	_SC_PII_OSI_M	enum
+/DWARF/gconv.h/anon_enum_32	4	66	_SC_T_IOV_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	67	_SC_THREADS	enum
+/DWARF/gconv.h/anon_enum_32	4	68	_SC_THREAD_SAFE_FUNCTIONS	enum
+/DWARF/gconv.h/anon_enum_32	4	69	_SC_GETGR_R_SIZE_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	70	_SC_GETPW_R_SIZE_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	71	_SC_LOGIN_NAME_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	72	_SC_TTY_NAME_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	73	_SC_THREAD_DESTRUCTOR_ITERATIONS	enum
+/DWARF/gconv.h/anon_enum_32	4	74	_SC_THREAD_KEYS_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	75	_SC_THREAD_STACK_MIN	enum
+/DWARF/gconv.h/anon_enum_32	4	76	_SC_THREAD_THREADS_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	77	_SC_THREAD_ATTR_STACKADDR	enum
+/DWARF/gconv.h/anon_enum_32	4	78	_SC_THREAD_ATTR_STACKSIZE	enum
+/DWARF/gconv.h/anon_enum_32	4	79	_SC_THREAD_PRIORITY_SCHEDULING	enum
+/DWARF/gconv.h/anon_enum_32	4	80	_SC_THREAD_PRIO_INHERIT	enum
+/DWARF/gconv.h/anon_enum_32	4	81	_SC_THREAD_PRIO_PROTECT	enum
+/DWARF/gconv.h/anon_enum_32	4	82	_SC_THREAD_PROCESS_SHARED	enum
+/DWARF/gconv.h/anon_enum_32	4	83	_SC_NPROCESSORS_CONF	enum
+/DWARF/gconv.h/anon_enum_32	4	84	_SC_NPROCESSORS_ONLN	enum
+/DWARF/gconv.h/anon_enum_32	4	85	_SC_PHYS_PAGES	enum
+/DWARF/gconv.h/anon_enum_32	4	86	_SC_AVPHYS_PAGES	enum
+/DWARF/gconv.h/anon_enum_32	4	87	_SC_ATEXIT_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	88	_SC_PASS_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	89	_SC_XOPEN_VERSION	enum
+/DWARF/gconv.h/anon_enum_32	4	90	_SC_XOPEN_XCU_VERSION	enum
+/DWARF/gconv.h/anon_enum_32	4	91	_SC_XOPEN_UNIX	enum
+/DWARF/gconv.h/anon_enum_32	4	92	_SC_XOPEN_CRYPT	enum
+/DWARF/gconv.h/anon_enum_32	4	93	_SC_XOPEN_ENH_I18N	enum
+/DWARF/gconv.h/anon_enum_32	4	94	_SC_XOPEN_SHM	enum
+/DWARF/gconv.h/anon_enum_32	4	95	_SC_2_CHAR_TERM	enum
+/DWARF/gconv.h/anon_enum_32	4	96	_SC_2_C_VERSION	enum
+/DWARF/gconv.h/anon_enum_32	4	97	_SC_2_UPE	enum
+/DWARF/gconv.h/anon_enum_32	4	98	_SC_XOPEN_XPG2	enum
+/DWARF/gconv.h/anon_enum_32	4	99	_SC_XOPEN_XPG3	enum
+/DWARF/gconv.h/anon_enum_32	4	100	_SC_XOPEN_XPG4	enum
+/DWARF/gconv.h/anon_enum_32	4	101	_SC_CHAR_BIT	enum
+/DWARF/gconv.h/anon_enum_32	4	102	_SC_CHAR_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	103	_SC_CHAR_MIN	enum
+/DWARF/gconv.h/anon_enum_32	4	104	_SC_INT_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	105	_SC_INT_MIN	enum
+/DWARF/gconv.h/anon_enum_32	4	106	_SC_LONG_BIT	enum
+/DWARF/gconv.h/anon_enum_32	4	107	_SC_WORD_BIT	enum
+/DWARF/gconv.h/anon_enum_32	4	108	_SC_MB_LEN_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	109	_SC_NZERO	enum
+/DWARF/gconv.h/anon_enum_32	4	110	_SC_SSIZE_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	111	_SC_SCHAR_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	112	_SC_SCHAR_MIN	enum
+/DWARF/gconv.h/anon_enum_32	4	113	_SC_SHRT_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	114	_SC_SHRT_MIN	enum
+/DWARF/gconv.h/anon_enum_32	4	115	_SC_UCHAR_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	116	_SC_UINT_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	117	_SC_ULONG_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	118	_SC_USHRT_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	119	_SC_NL_ARGMAX	enum
+/DWARF/gconv.h/anon_enum_32	4	120	_SC_NL_LANGMAX	enum
+/DWARF/gconv.h/anon_enum_32	4	121	_SC_NL_MSGMAX	enum
+/DWARF/gconv.h/anon_enum_32	4	122	_SC_NL_NMAX	enum
+/DWARF/gconv.h/anon_enum_32	4	123	_SC_NL_SETMAX	enum
+/DWARF/gconv.h/anon_enum_32	4	124	_SC_NL_TEXTMAX	enum
+/DWARF/gconv.h/anon_enum_32	4	125	_SC_XBS5_ILP32_OFF32	enum
+/DWARF/gconv.h/anon_enum_32	4	126	_SC_XBS5_ILP32_OFFBIG	enum
+/DWARF/gconv.h/anon_enum_32	4	127	_SC_XBS5_LP64_OFF64	enum
+/DWARF/gconv.h/anon_enum_32	4	128	_SC_XBS5_LPBIG_OFFBIG	enum
+/DWARF/gconv.h/anon_enum_32	4	129	_SC_XOPEN_LEGACY	enum
+/DWARF/gconv.h/anon_enum_32	4	130	_SC_XOPEN_REALTIME	enum
+/DWARF/gconv.h/anon_enum_32	4	131	_SC_XOPEN_REALTIME_THREADS	enum
+/DWARF/gconv.h/anon_enum_32	4	132	_SC_ADVISORY_INFO	enum
+/DWARF/gconv.h/anon_enum_32	4	133	_SC_BARRIERS	enum
+/DWARF/gconv.h/anon_enum_32	4	134	_SC_BASE	enum
+/DWARF/gconv.h/anon_enum_32	4	135	_SC_C_LANG_SUPPORT	enum
+/DWARF/gconv.h/anon_enum_32	4	136	_SC_C_LANG_SUPPORT_R	enum
+/DWARF/gconv.h/anon_enum_32	4	137	_SC_CLOCK_SELECTION	enum
+/DWARF/gconv.h/anon_enum_32	4	138	_SC_CPUTIME	enum
+/DWARF/gconv.h/anon_enum_32	4	139	_SC_THREAD_CPUTIME	enum
+/DWARF/gconv.h/anon_enum_32	4	140	_SC_DEVICE_IO	enum
+/DWARF/gconv.h/anon_enum_32	4	141	_SC_DEVICE_SPECIFIC	enum
+/DWARF/gconv.h/anon_enum_32	4	142	_SC_DEVICE_SPECIFIC_R	enum
+/DWARF/gconv.h/anon_enum_32	4	143	_SC_FD_MGMT	enum
+/DWARF/gconv.h/anon_enum_32	4	144	_SC_FIFO	enum
+/DWARF/gconv.h/anon_enum_32	4	145	_SC_PIPE	enum
+/DWARF/gconv.h/anon_enum_32	4	146	_SC_FILE_ATTRIBUTES	enum
+/DWARF/gconv.h/anon_enum_32	4	147	_SC_FILE_LOCKING	enum
+/DWARF/gconv.h/anon_enum_32	4	148	_SC_FILE_SYSTEM	enum
+/DWARF/gconv.h/anon_enum_32	4	149	_SC_MONOTONIC_CLOCK	enum
+/DWARF/gconv.h/anon_enum_32	4	150	_SC_MULTI_PROCESS	enum
+/DWARF/gconv.h/anon_enum_32	4	151	_SC_SINGLE_PROCESS	enum
+/DWARF/gconv.h/anon_enum_32	4	152	_SC_NETWORKING	enum
+/DWARF/gconv.h/anon_enum_32	4	153	_SC_READER_WRITER_LOCKS	enum
+/DWARF/gconv.h/anon_enum_32	4	154	_SC_SPIN_LOCKS	enum
+/DWARF/gconv.h/anon_enum_32	4	155	_SC_REGEXP	enum
+/DWARF/gconv.h/anon_enum_32	4	156	_SC_REGEX_VERSION	enum
+/DWARF/gconv.h/anon_enum_32	4	157	_SC_SHELL	enum
+/DWARF/gconv.h/anon_enum_32	4	158	_SC_SIGNALS	enum
+/DWARF/gconv.h/anon_enum_32	4	159	_SC_SPAWN	enum
+/DWARF/gconv.h/anon_enum_32	4	160	_SC_SPORADIC_SERVER	enum
+/DWARF/gconv.h/anon_enum_32	4	161	_SC_THREAD_SPORADIC_SERVER	enum
+/DWARF/gconv.h/anon_enum_32	4	162	_SC_SYSTEM_DATABASE	enum
+/DWARF/gconv.h/anon_enum_32	4	163	_SC_SYSTEM_DATABASE_R	enum
+/DWARF/gconv.h/anon_enum_32	4	164	_SC_TIMEOUTS	enum
+/DWARF/gconv.h/anon_enum_32	4	165	_SC_TYPED_MEMORY_OBJECTS	enum
+/DWARF/gconv.h/anon_enum_32	4	166	_SC_USER_GROUPS	enum
+/DWARF/gconv.h/anon_enum_32	4	167	_SC_USER_GROUPS_R	enum
+/DWARF/gconv.h/anon_enum_32	4	168	_SC_2_PBS	enum
+/DWARF/gconv.h/anon_enum_32	4	169	_SC_2_PBS_ACCOUNTING	enum
+/DWARF/gconv.h/anon_enum_32	4	170	_SC_2_PBS_LOCATE	enum
+/DWARF/gconv.h/anon_enum_32	4	171	_SC_2_PBS_MESSAGE	enum
+/DWARF/gconv.h/anon_enum_32	4	172	_SC_2_PBS_TRACK	enum
+/DWARF/gconv.h/anon_enum_32	4	173	_SC_SYMLOOP_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	174	_SC_STREAMS	enum
+/DWARF/gconv.h/anon_enum_32	4	175	_SC_2_PBS_CHECKPOINT	enum
+/DWARF/gconv.h/anon_enum_32	4	176	_SC_V6_ILP32_OFF32	enum
+/DWARF/gconv.h/anon_enum_32	4	177	_SC_V6_ILP32_OFFBIG	enum
+/DWARF/gconv.h/anon_enum_32	4	178	_SC_V6_LP64_OFF64	enum
+/DWARF/gconv.h/anon_enum_32	4	179	_SC_V6_LPBIG_OFFBIG	enum
+/DWARF/gconv.h/anon_enum_32	4	180	_SC_HOST_NAME_MAX	enum
+/DWARF/gconv.h/anon_enum_32	4	181	_SC_TRACE	enum
+/DWARF/gconv.h/anon_enum_32	4	182	_SC_TRACE_EVENT_FILTER	enum
+/DWARF/gconv.h/anon_enum_32	4	183	_SC_TRACE_INHERIT	enum
+/DWARF/gconv.h/anon_enum_32	4	184	_SC_TRACE_LOG	enum
+/DWARF/gconv.h/anon_enum_32	4	256	_ISupper	enum
+/DWARF/gconv.h/anon_enum_32	4	512	_ISlower	enum
+/DWARF/gconv.h/anon_enum_32	4	1000	_CS_LFS_CFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1001	_CS_LFS_LDFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1002	_CS_LFS_LIBS	enum
+/DWARF/gconv.h/anon_enum_32	4	1003	_CS_LFS_LINTFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1004	_CS_LFS64_CFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1005	_CS_LFS64_LDFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1006	_CS_LFS64_LIBS	enum
+/DWARF/gconv.h/anon_enum_32	4	1007	_CS_LFS64_LINTFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1024	_ISalpha	enum
+/DWARF/gconv.h/anon_enum_32	4	1100	_CS_XBS5_ILP32_OFF32_CFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1101	_CS_XBS5_ILP32_OFF32_LDFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1102	_CS_XBS5_ILP32_OFF32_LIBS	enum
+/DWARF/gconv.h/anon_enum_32	4	1103	_CS_XBS5_ILP32_OFF32_LINTFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1104	_CS_XBS5_ILP32_OFFBIG_CFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1105	_CS_XBS5_ILP32_OFFBIG_LDFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1106	_CS_XBS5_ILP32_OFFBIG_LIBS	enum
+/DWARF/gconv.h/anon_enum_32	4	1107	_CS_XBS5_ILP32_OFFBIG_LINTFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1108	_CS_XBS5_LP64_OFF64_CFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1109	_CS_XBS5_LP64_OFF64_LDFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1110	_CS_XBS5_LP64_OFF64_LIBS	enum
+/DWARF/gconv.h/anon_enum_32	4	1111	_CS_XBS5_LP64_OFF64_LINTFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1112	_CS_XBS5_LPBIG_OFFBIG_CFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1113	_CS_XBS5_LPBIG_OFFBIG_LDFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1114	_CS_XBS5_LPBIG_OFFBIG_LIBS	enum
+/DWARF/gconv.h/anon_enum_32	4	1115	_CS_XBS5_LPBIG_OFFBIG_LINTFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1116	_CS_POSIX_V6_ILP32_OFF32_CFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1117	_CS_POSIX_V6_ILP32_OFF32_LDFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1118	_CS_POSIX_V6_ILP32_OFF32_LIBS	enum
+/DWARF/gconv.h/anon_enum_32	4	1119	_CS_POSIX_V6_ILP32_OFF32_LINTFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1120	_CS_POSIX_V6_ILP32_OFFBIG_CFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1121	_CS_POSIX_V6_ILP32_OFFBIG_LDFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1122	_CS_POSIX_V6_ILP32_OFFBIG_LIBS	enum
+/DWARF/gconv.h/anon_enum_32	4	1123	_CS_POSIX_V6_ILP32_OFFBIG_LINTFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1124	_CS_POSIX_V6_LP64_OFF64_CFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1125	_CS_POSIX_V6_LP64_OFF64_LDFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1126	_CS_POSIX_V6_LP64_OFF64_LIBS	enum
+/DWARF/gconv.h/anon_enum_32	4	1127	_CS_POSIX_V6_LP64_OFF64_LINTFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1128	_CS_POSIX_V6_LPBIG_OFFBIG_CFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1129	_CS_POSIX_V6_LPBIG_OFFBIG_LDFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	1130	_CS_POSIX_V6_LPBIG_OFFBIG_LIBS	enum
+/DWARF/gconv.h/anon_enum_32	4	1131	_CS_POSIX_V6_LPBIG_OFFBIG_LINTFLAGS	enum
+/DWARF/gconv.h/anon_enum_32	4	2048	_ISdigit	enum
+/DWARF/gconv.h/anon_enum_32	4	4096	_ISxdigit	enum
+/DWARF/gconv.h/anon_enum_32	4	8192	_ISspace	enum
+/DWARF/gconv.h/anon_enum_32	4	16384	_ISprint	enum
+/DWARF/gconv.h/anon_enum_32	4	32768	_ISgraph	enum
+/DWARF/select.c/sqlite3JoinType/anon_struct_10_3_7f395a63	10	0	zKeyword	char[8]
+/DWARF/select.c/sqlite3JoinType/anon_struct_10_3_7f395a63	10	8	nChar	u8
+/DWARF/select.c/sqlite3JoinType/anon_struct_10_3_7f395a63	10	9	code	u8
+/DWARF/alter.c/sqlite3AlterFunctions/anon_struct_12_3_0f9f7267	12	0	zName	char *
+/DWARF/alter.c/sqlite3AlterFunctions/anon_struct_12_3_0f9f7267	12	4	nArg	char
+/DWARF/alter.c/sqlite3AlterFunctions/anon_struct_12_3_0f9f7267	12	8	xFunc	_func_void_sqlite3_context_ptr_int32_t_sqlite3_value_ptr_ptr *
+/DWARF/date.c/sqlite3RegisterDateTimeFunctions/anon_struct_12_3_0f9f7267	12	0	zName	char *
+/DWARF/date.c/sqlite3RegisterDateTimeFunctions/anon_struct_12_3_0f9f7267	12	4	nArg	int32_t
+/DWARF/date.c/sqlite3RegisterDateTimeFunctions/anon_struct_12_3_0f9f7267	12	8	xFunc	_func_void_sqlite3_context_ptr_int32_t_sqlite3_value_ptr_ptr *
+/DWARF/alter.c/sqlite3AlterFunctions/anon_struct_12_3_0f9f7267	12	0	zName	char *
+/DWARF/alter.c/sqlite3AlterFunctions/anon_struct_12_3_0f9f7267	12	4	nArg	char
+/DWARF/alter.c/sqlite3AlterFunctions/anon_struct_12_3_0f9f7267	12	8	xFunc	_func_void_sqlite3_context_ptr_int32_t_sqlite3_value_ptr_ptr *
+/DWARF/date.c/sqlite3RegisterDateTimeFunctions/anon_struct_12_3_0f9f7267	12	0	zName	char *
+/DWARF/date.c/sqlite3RegisterDateTimeFunctions/anon_struct_12_3_0f9f7267	12	4	nArg	int32_t
+/DWARF/date.c/sqlite3RegisterDateTimeFunctions/anon_struct_12_3_0f9f7267	12	8	xFunc	_func_void_sqlite3_context_ptr_int32_t_sqlite3_value_ptr_ptr *
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_5124685d_for__timer	12	0	si_tid	int
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_5124685d_for__timer	12	4	si_overrun	int
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_5124685d_for__timer	12	8	si_sigval	sigval_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_9bedbd60_for__rt	12	0	si_pid	__pid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_9bedbd60_for__rt	12	4	si_uid	__uid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_9bedbd60_for__rt	12	8	si_sigval	sigval_t
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_12_6_1b24c68c	12	0	zName	char *
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_12_6_1b24c68c	12	4	nArg	char
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_12_6_1b24c68c	12	5	argType	u8
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_12_6_1b24c68c	12	6	eTextRep	u8
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_12_6_1b24c68c	12	7	needCollSeq	u8
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_12_6_1b24c68c	12	8	xFunc	_func_void_sqlite3_context_ptr_int32_t_sqlite3_value_ptr_ptr *
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_16_6_50fce009	16	0	zName	char *
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_16_6_50fce009	16	4	nArg	char
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_16_6_50fce009	16	5	argType	u8
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_16_6_50fce009	16	6	needCollSeq	u8
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_16_6_50fce009	16	8	xStep	_func_void_sqlite3_context_ptr_int32_t_sqlite3_value_ptr_ptr *
+/DWARF/func.c/sqlite3RegisterBuiltinFunctions/anon_struct_16_6_50fce009	16	12	xFinalize	_func_void_sqlite3_context_ptr *
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_20_5_7a025f54_for__sigchld	20	0	si_pid	__pid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_20_5_7a025f54_for__sigchld	20	4	si_uid	__uid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_20_5_7a025f54_for__sigchld	20	8	si_status	int
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_20_5_7a025f54_for__sigchld	20	12	si_utime	__clock_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_20_5_7a025f54_for__sigchld	20	16	si_stime	__clock_t
+/DWARF/random.c/randomByte/anon_struct_259_4_b5d6f4bd	259	0	isInit	uchar
+/DWARF/random.c/randomByte/anon_struct_259_4_b5d6f4bd	259	1	i	uchar
+/DWARF/random.c/randomByte/anon_struct_259_4_b5d6f4bd	259	2	j	uchar
+/DWARF/random.c/randomByte/anon_struct_259_4_b5d6f4bd	259	3	s	uchar[256]
+/DWARF/parse.c/anon_struct_2_2_14d29c56	2	0	lhs	uchar
+/DWARF/parse.c/anon_struct_2_2_14d29c56	2	1	nrhs	uchar
+/DWARF/_G_config.h/_G_iconv_t/anon_struct_44_2_2f34be42_for___combined	44	0	__cd	__gconv_info
+/DWARF/_G_config.h/_G_iconv_t/anon_struct_44_2_2f34be42_for___combined	44	8	__data	__gconv_step_data
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_4_1_ff5bff1a_for__sigfault	4	0	si_addr	void *
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE/anon_struct_8_2_006ba7d6_for_yy359	8	0	value	int32_t
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE/anon_struct_8_2_006ba7d6_for_yy359	8	4	mask	int32_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_8_2_0a3d7222_for__kill	8	0	si_pid	__pid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_8_2_0a3d7222_for__kill	8	4	si_uid	__uid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_8_2_686959ae_for__sigpoll	8	0	si_band	long
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_8_2_686959ae_for__sigpoll	8	4	si_fd	int
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_pad	int[29]
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_kill	anon_struct_8_2_0a3d7222_for__kill
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_timer	anon_struct_12_3_5124685d_for__timer
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_rt	anon_struct_12_3_9bedbd60_for__rt
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_sigchld	anon_struct_20_5_7a025f54_for__sigchld
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_sigfault	anon_struct_4_1_ff5bff1a_for__sigfault
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_sigpoll	anon_struct_8_2_686959ae_for__sigpoll
+/DWARF/sigaction.h/sigaction/anon_union_4_2_5ad2d23e_for___sigaction_handler	4	0	sa_handler	__sighandler_t
+/DWARF/sigaction.h/sigaction/anon_union_4_2_5ad2d23e_for___sigaction_handler	4	0	sa_sigaction	_func_void_int_siginfo_t_ptr_void_ptr *
+/DWARF/wchar.h/_G_fpos_t/__mbstate_t/anon_union_4_2_91654ee9_for___value	4	0	__wch	wint_t
+/DWARF/wchar.h/_G_fpos_t/__mbstate_t/anon_union_4_2_91654ee9_for___value	4	0	__wchb	char[4]
+/DWARF/btree.c/zeroPage/lexical_block_1/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/btree.c/zeroPage/lexical_block_1/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/btree.c/zeroPage/lexical_block_1/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/os_unix.c/findLockInfo/lexical_block_1/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/os_unix.c/findLockInfo/lexical_block_1/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/os_unix.c/findLockInfo/lexical_block_1/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/btree.c/freePage/lexical_block_0/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/btree.c/freePage/lexical_block_0/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/btree.c/freePage/lexical_block_0/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/pager.c/sqlite3pager_get/lexical_block_0/lexical_block_0_1/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/pager.c/sqlite3pager_get/lexical_block_0/lexical_block_0_1/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/pager.c/sqlite3pager_get/lexical_block_0/lexical_block_0_1/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/select.c/simpleMinMaxQuery/lexical_block_2/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/select.c/simpleMinMaxQuery/lexical_block_2/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/select.c/simpleMinMaxQuery/lexical_block_2/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/expr.c/sqlite3CodeSubselect/lexical_block_0/lexical_block_0_0/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/expr.c/sqlite3CodeSubselect/lexical_block_0/lexical_block_0_0/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/expr.c/sqlite3CodeSubselect/lexical_block_0/lexical_block_0_0/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/expr.c/sqlite3ExprListAppend/lexical_block_0/lexical_block_0_0/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/expr.c/sqlite3ExprListAppend/lexical_block_0/lexical_block_0_0/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/expr.c/sqlite3ExprListAppend/lexical_block_0/lexical_block_0_0/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/vdbefifo.c/sqlite3VdbeFifoInit/lexical_block_0/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/vdbefifo.c/sqlite3VdbeFifoInit/lexical_block_0/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/vdbefifo.c/sqlite3VdbeFifoInit/lexical_block_0/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/pager.c/sqlite3pager_get/lexical_block_0/lexical_block_0_1/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/pager.c/sqlite3pager_get/lexical_block_0/lexical_block_0_1/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/pager.c/sqlite3pager_get/lexical_block_0/lexical_block_0_1/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/btree.c/zeroPage/lexical_block_1/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/btree.c/zeroPage/lexical_block_1/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/btree.c/zeroPage/lexical_block_1/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/btree.c/freePage/lexical_block_0/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/btree.c/freePage/lexical_block_0/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/btree.c/freePage/lexical_block_0/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/os_unix.c/findLockInfo/lexical_block_1/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/os_unix.c/findLockInfo/lexical_block_1/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/os_unix.c/findLockInfo/lexical_block_1/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/select.c/simpleMinMaxQuery/lexical_block_2/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/select.c/simpleMinMaxQuery/lexical_block_2/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/select.c/simpleMinMaxQuery/lexical_block_2/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/vdbefifo.c/sqlite3VdbeFifoInit/lexical_block_0/anon_union_4_3_97b55c25	4	0	__ui	uint
+/DWARF/vdbefifo.c/sqlite3VdbeFifoInit/lexical_block_0/anon_union_4_3_97b55c25	4	0	__usi	ushort
+/DWARF/vdbefifo.c/sqlite3VdbeFifoInit/lexical_block_0/anon_union_4_3_97b55c25	4	0	__uc	uchar
+/DWARF/app.c/app_optent	24	0	name	char *
+/DWARF/app.c/app_optent	24	4	type	int
+/DWARF/app.c/app_optent	24	8	count	int
+/DWARF/app.c/app_optent	24	12	value	void *
+/DWARF/app.c/app_optent	24	16	vector	void *
+/DWARF/app.c/app_optent	24	20	next	app_optent *
+/DWARF/app.h/app_option	20	0	long_name	char *
+/DWARF/app.h/app_option	20	4	short_name	char
+/DWARF/app.h/app_option	20	8	equiv_env	char *
+/DWARF/app.h/app_option	20	12	arg_type	int
+/DWARF/app.h/app_option	20	16	descripton	char *
+/DWARF/parse.y/AttachKey	12	0	type	int32_t
+/DWARF/parse.y/AttachKey	12	4	key	Token
+/DWARF/sqliteInt.h/AuthContext	8	0	zAuthContext	char *
+/DWARF/sqliteInt.h/AuthContext	8	4	pParse	Parse *
+/DWARF/sqliteInt.h/AuthContext	8	0	zAuthContext	char *
+/DWARF/sqliteInt.h/AuthContext	8	4	pParse	Parse *
+/DWARF/vdbeInt.h/AuxData	8	0	pAux	void *
+/DWARF/vdbeInt.h/AuxData	8	4	xDelete	_func_void_void_ptr *
+/DWARF/btree.h/BtCursor	60	0	pBt	Btree *
+/DWARF/btree.h/BtCursor	60	4	pNext	BtCursor *
+/DWARF/btree.h/BtCursor	60	8	pPrev	BtCursor *
+/DWARF/btree.h/BtCursor	60	12	xCompare	_func_int32_t_void_ptr_int32_t_void_ptr_int32_t_void_ptr *
+/DWARF/btree.h/BtCursor	60	16	pArg	void *
+/DWARF/btree.h/BtCursor	60	20	pgnoRoot	Pgno
+/DWARF/btree.h/BtCursor	60	24	pPage	MemPage *
+/DWARF/btree.h/BtCursor	60	28	idx	int32_t
+/DWARF/btree.h/BtCursor	60	32	info	CellInfo
+/DWARF/btree.h/BtCursor	60	56	wrFlag	u8
+/DWARF/btree.h/BtCursor	60	57	isValid	u8
+/DWARF/btree.h/BtCursor	60	0	pBt	Btree *
+/DWARF/btree.h/BtCursor	60	4	pNext	BtCursor *
+/DWARF/btree.h/BtCursor	60	8	pPrev	BtCursor *
+/DWARF/btree.h/BtCursor	60	12	xCompare	_func_int32_t_void_ptr_int32_t_void_ptr_int32_t_void_ptr *
+/DWARF/btree.h/BtCursor	60	16	pArg	void *
+/DWARF/btree.h/BtCursor	60	20	pgnoRoot	Pgno
+/DWARF/btree.h/BtCursor	60	24	pPage	MemPage *
+/DWARF/btree.h/BtCursor	60	28	idx	int32_t
+/DWARF/btree.h/BtCursor	60	32	info	CellInfo
+/DWARF/btree.h/BtCursor	60	56	wrFlag	u8
+/DWARF/btree.h/BtCursor	60	57	isValid	u8
+/DWARF/btree.h/Btree	44	0	pPager	Pager *
+/DWARF/btree.h/Btree	44	4	pCursor	BtCursor *
+/DWARF/btree.h/Btree	44	8	pPage1	MemPage *
+/DWARF/btree.h/Btree	44	12	inTrans	u8
+/DWARF/btree.h/Btree	44	13	inStmt	u8
+/DWARF/btree.h/Btree	44	14	readOnly	u8
+/DWARF/btree.h/Btree	44	15	maxEmbedFrac	u8
+/DWARF/btree.h/Btree	44	16	minEmbedFrac	u8
+/DWARF/btree.h/Btree	44	17	minLeafFrac	u8
+/DWARF/btree.h/Btree	44	18	pageSizeFixed	u8
+/DWARF/btree.h/Btree	44	19	autoVacuum	u8
+/DWARF/btree.h/Btree	44	20	pageSize	u16
+/DWARF/btree.h/Btree	44	22	usableSize	u16
+/DWARF/btree.h/Btree	44	24	maxLocal	int32_t
+/DWARF/btree.h/Btree	44	28	minLocal	int32_t
+/DWARF/btree.h/Btree	44	32	maxLeaf	int32_t
+/DWARF/btree.h/Btree	44	36	minLeaf	int32_t
+/DWARF/btree.h/Btree	44	40	pBusyHandler	BusyHandler *
+/DWARF/sqliteInt.h/BusyHandler	12	0	xFunc	_func_int32_t_void_ptr_int32_t *
+/DWARF/sqliteInt.h/BusyHandler	12	4	pArg	void *
+/DWARF/sqliteInt.h/BusyHandler	12	8	nBusy	int32_t
+/DWARF/btree.c/CellInfo	24	0	pCell	u8 *
+/DWARF/btree.c/CellInfo	24	4	nKey	i64
+/DWARF/btree.c/CellInfo	24	12	nData	u32
+/DWARF/btree.c/CellInfo	24	16	nHeader	u16
+/DWARF/btree.c/CellInfo	24	18	nLocal	u16
+/DWARF/btree.c/CellInfo	24	20	iOverflow	u16
+/DWARF/btree.c/CellInfo	24	22	nSize	u16
+/DWARF/sqliteInt.h/CollSeq	16	0	zName	char *
+/DWARF/sqliteInt.h/CollSeq	16	4	enc	u8
+/DWARF/sqliteInt.h/CollSeq	16	5	type	u8
+/DWARF/sqliteInt.h/CollSeq	16	8	pUser	void *
+/DWARF/sqliteInt.h/CollSeq	16	12	xCmp	_func_int32_t_void_ptr_int32_t_void_ptr_int32_t_void_ptr *
+/DWARF/sqliteInt.h/Column	20	0	zName	char *
+/DWARF/sqliteInt.h/Column	20	4	pDflt	Expr *
+/DWARF/sqliteInt.h/Column	20	8	zType	char *
+/DWARF/sqliteInt.h/Column	20	12	pColl	CollSeq *
+/DWARF/sqliteInt.h/Column	20	16	notNull	u8
+/DWARF/sqliteInt.h/Column	20	17	isPrimKey	u8
+/DWARF/sqliteInt.h/Column	20	18	affinity	char
+/DWARF/sqliteInt.h/Column	20	0	zName	char *
+/DWARF/sqliteInt.h/Column	20	4	pDflt	Expr *
+/DWARF/sqliteInt.h/Column	20	8	zType	char *
+/DWARF/sqliteInt.h/Column	20	12	pColl	CollSeq *
+/DWARF/sqliteInt.h/Column	20	16	notNull	u8
+/DWARF/sqliteInt.h/Column	20	17	isPrimKey	u8
+/DWARF/sqliteInt.h/Column	20	18	affinity	char
+/DWARF/func.c/compareInfo	4	0	matchAll	u8
+/DWARF/func.c/compareInfo	4	1	matchOne	u8
+/DWARF/func.c/compareInfo	4	2	matchSet	u8
+/DWARF/func.c/compareInfo	4	3	noCase	u8
+/DWARF/vdbeInt.h/Context	20	0	lastRowid	int32_t
+/DWARF/vdbeInt.h/Context	20	4	nChange	int32_t
+/DWARF/vdbeInt.h/Context	20	8	sFifo	Fifo
+/DWARF/func.c/CountCtx	4	0	n	int32_t
+/DWARF/vdbeInt.h/Cursor	100	0	pCursor	BtCursor *
+/DWARF/vdbeInt.h/Cursor	100	4	lastRowid	i64
+/DWARF/vdbeInt.h/Cursor	100	12	nextRowid	i64
+/DWARF/vdbeInt.h/Cursor	100	20	zeroed	Bool
+/DWARF/vdbeInt.h/Cursor	100	21	rowidIsValid	Bool
+/DWARF/vdbeInt.h/Cursor	100	22	atFirst	Bool
+/DWARF/vdbeInt.h/Cursor	100	23	useRandomRowid	Bool
+/DWARF/vdbeInt.h/Cursor	100	24	nullRow	Bool
+/DWARF/vdbeInt.h/Cursor	100	25	nextRowidValid	Bool
+/DWARF/vdbeInt.h/Cursor	100	26	pseudoTable	Bool
+/DWARF/vdbeInt.h/Cursor	100	27	deferredMoveto	Bool
+/DWARF/vdbeInt.h/Cursor	100	28	isTable	Bool
+/DWARF/vdbeInt.h/Cursor	100	29	isIndex	Bool
+/DWARF/vdbeInt.h/Cursor	100	30	bogusIncrKey	u8
+/DWARF/vdbeInt.h/Cursor	100	32	movetoTarget	i64
+/DWARF/vdbeInt.h/Cursor	100	40	pBt	Btree *
+/DWARF/vdbeInt.h/Cursor	100	44	nData	int32_t
+/DWARF/vdbeInt.h/Cursor	100	48	pData	char *
+/DWARF/vdbeInt.h/Cursor	100	52	iKey	i64
+/DWARF/vdbeInt.h/Cursor	100	60	pIncrKey	u8 *
+/DWARF/vdbeInt.h/Cursor	100	64	pKeyInfo	KeyInfo *
+/DWARF/vdbeInt.h/Cursor	100	68	nField	int32_t
+/DWARF/vdbeInt.h/Cursor	100	72	seqCount	i64
+/DWARF/vdbeInt.h/Cursor	100	80	cacheValid	Bool
+/DWARF/vdbeInt.h/Cursor	100	84	payloadSize	int32_t
+/DWARF/vdbeInt.h/Cursor	100	88	aType	u32 *
+/DWARF/vdbeInt.h/Cursor	100	92	aOffset	u32 *
+/DWARF/vdbeInt.h/Cursor	100	96	aRow	u8 *
+/DWARF/vdbeInt.h/Cursor	100	0	pCursor	BtCursor *
+/DWARF/vdbeInt.h/Cursor	100	4	lastRowid	i64
+/DWARF/vdbeInt.h/Cursor	100	12	nextRowid	i64
+/DWARF/vdbeInt.h/Cursor	100	20	zeroed	Bool
+/DWARF/vdbeInt.h/Cursor	100	21	rowidIsValid	Bool
+/DWARF/vdbeInt.h/Cursor	100	22	atFirst	Bool
+/DWARF/vdbeInt.h/Cursor	100	23	useRandomRowid	Bool
+/DWARF/vdbeInt.h/Cursor	100	24	nullRow	Bool
+/DWARF/vdbeInt.h/Cursor	100	25	nextRowidValid	Bool
+/DWARF/vdbeInt.h/Cursor	100	26	pseudoTable	Bool
+/DWARF/vdbeInt.h/Cursor	100	27	deferredMoveto	Bool
+/DWARF/vdbeInt.h/Cursor	100	28	isTable	Bool
+/DWARF/vdbeInt.h/Cursor	100	29	isIndex	Bool
+/DWARF/vdbeInt.h/Cursor	100	30	bogusIncrKey	u8
+/DWARF/vdbeInt.h/Cursor	100	32	movetoTarget	i64
+/DWARF/vdbeInt.h/Cursor	100	40	pBt	Btree *
+/DWARF/vdbeInt.h/Cursor	100	44	nData	int32_t
+/DWARF/vdbeInt.h/Cursor	100	48	pData	char *
+/DWARF/vdbeInt.h/Cursor	100	52	iKey	i64
+/DWARF/vdbeInt.h/Cursor	100	60	pIncrKey	u8 *
+/DWARF/vdbeInt.h/Cursor	100	64	pKeyInfo	KeyInfo *
+/DWARF/vdbeInt.h/Cursor	100	68	nField	int32_t
+/DWARF/vdbeInt.h/Cursor	100	72	seqCount	i64
+/DWARF/vdbeInt.h/Cursor	100	80	cacheValid	Bool
+/DWARF/vdbeInt.h/Cursor	100	84	payloadSize	int32_t
+/DWARF/vdbeInt.h/Cursor	100	88	aType	u32 *
+/DWARF/vdbeInt.h/Cursor	100	92	aOffset	u32 *
+/DWARF/vdbeInt.h/Cursor	100	96	aRow	u8 *
+/DWARF/date.c/DateTime	44	0	rJD	double
+/DWARF/date.c/DateTime	44	8	Y	int32_t
+/DWARF/date.c/DateTime	44	12	M	int32_t
+/DWARF/date.c/DateTime	44	16	D	int32_t
+/DWARF/date.c/DateTime	44	20	h	int32_t
+/DWARF/date.c/DateTime	44	24	m	int32_t
+/DWARF/date.c/DateTime	44	28	tz	int32_t
+/DWARF/date.c/DateTime	44	32	s	double
+/DWARF/date.c/DateTime	44	40	validYMD	char
+/DWARF/date.c/DateTime	44	41	validHMS	char
+/DWARF/date.c/DateTime	44	42	validJD	char
+/DWARF/date.c/DateTime	44	43	validTZ	char
+/DWARF/date.c/DateTime	44	0	rJD	double
+/DWARF/date.c/DateTime	44	8	Y	int32_t
+/DWARF/date.c/DateTime	44	12	M	int32_t
+/DWARF/date.c/DateTime	44	16	D	int32_t
+/DWARF/date.c/DateTime	44	20	h	int32_t
+/DWARF/date.c/DateTime	44	24	m	int32_t
+/DWARF/date.c/DateTime	44	28	tz	int32_t
+/DWARF/date.c/DateTime	44	32	s	double
+/DWARF/date.c/DateTime	44	40	validYMD	char
+/DWARF/date.c/DateTime	44	41	validHMS	char
+/DWARF/date.c/DateTime	44	42	validJD	char
+/DWARF/date.c/DateTime	44	43	validTZ	char
+/DWARF/sqliteInt.h/Db	112	0	zName	char *
+/DWARF/sqliteInt.h/Db	112	4	pBt	Btree *
+/DWARF/sqliteInt.h/Db	112	8	schema_cookie	int32_t
+/DWARF/sqliteInt.h/Db	112	12	tblHash	Hash
+/DWARF/sqliteInt.h/Db	112	32	idxHash	Hash
+/DWARF/sqliteInt.h/Db	112	52	trigHash	Hash
+/DWARF/sqliteInt.h/Db	112	72	aFKey	Hash
+/DWARF/sqliteInt.h/Db	112	92	flags	u16
+/DWARF/sqliteInt.h/Db	112	94	inTrans	u8
+/DWARF/sqliteInt.h/Db	112	95	safety_level	u8
+/DWARF/sqliteInt.h/Db	112	96	cache_size	int32_t
+/DWARF/sqliteInt.h/Db	112	100	pSeqTab	Table *
+/DWARF/sqliteInt.h/Db	112	104	pAux	void *
+/DWARF/sqliteInt.h/Db	112	108	xFreeAux	_func_void_void_ptr *
+/DWARF/sqliteInt.h/DbFixer	16	0	pParse	Parse *
+/DWARF/sqliteInt.h/DbFixer	16	4	zDb	char *
+/DWARF/sqliteInt.h/DbFixer	16	8	zType	char *
+/DWARF/sqliteInt.h/DbFixer	16	12	pName	Token *
+/DWARF/stdlib.h/div_t	8	0	quot	int
+/DWARF/stdlib.h/div_t	8	4	rem	int
+/DWARF/stdlib.h/drand48_data	24	0	__x	ushort[3]
+/DWARF/stdlib.h/drand48_data	24	6	__old_x	ushort[3]
+/DWARF/stdlib.h/drand48_data	24	12	__c	ushort
+/DWARF/stdlib.h/drand48_data	24	14	__init	ushort
+/DWARF/stdlib.h/drand48_data	24	16	__a	ulonglong
+/eh_frame_hdr	4	0	eh_frame_hdr_version	byte
+/eh_frame_hdr	4	1	eh_frame_pointer_encoding	dwfenc
+/eh_frame_hdr	4	2	eh_frame_desc_entry_count_encoding	dwfenc
+/eh_frame_hdr	4	3	eh_frame_table_encoding	dwfenc
+/ELF/Elf32_Dyn_x86	8	0	d_tag	Elf32_DynTag_x86
+/ELF/Elf32_Dyn_x86	8	4	d_val	dword
+/ELF/Elf32_DynTag_x86	4	0	DT_NULL	enum
+/ELF/Elf32_DynTag_x86	4	1	DT_NEEDED	enum
+/ELF/Elf32_DynTag_x86	4	2	DT_PLTRELSZ	enum
+/ELF/Elf32_DynTag_x86	4	3	DT_PLTGOT	enum
+/ELF/Elf32_DynTag_x86	4	4	DT_HASH	enum
+/ELF/Elf32_DynTag_x86	4	5	DT_STRTAB	enum
+/ELF/Elf32_DynTag_x86	4	6	DT_SYMTAB	enum
+/ELF/Elf32_DynTag_x86	4	7	DT_RELA	enum
+/ELF/Elf32_DynTag_x86	4	8	DT_RELASZ	enum
+/ELF/Elf32_DynTag_x86	4	9	DT_RELAENT	enum
+/ELF/Elf32_DynTag_x86	4	10	DT_STRSZ	enum
+/ELF/Elf32_DynTag_x86	4	11	DT_SYMENT	enum
+/ELF/Elf32_DynTag_x86	4	12	DT_INIT	enum
+/ELF/Elf32_DynTag_x86	4	13	DT_FINI	enum
+/ELF/Elf32_DynTag_x86	4	14	DT_SONAME	enum
+/ELF/Elf32_DynTag_x86	4	15	DT_RPATH	enum
+/ELF/Elf32_DynTag_x86	4	16	DT_SYMBOLIC	enum
+/ELF/Elf32_DynTag_x86	4	17	DT_REL	enum
+/ELF/Elf32_DynTag_x86	4	18	DT_RELSZ	enum
+/ELF/Elf32_DynTag_x86	4	19	DT_RELENT	enum
+/ELF/Elf32_DynTag_x86	4	20	DT_PLTREL	enum
+/ELF/Elf32_DynTag_x86	4	21	DT_DEBUG	enum
+/ELF/Elf32_DynTag_x86	4	22	DT_TEXTREL	enum
+/ELF/Elf32_DynTag_x86	4	23	DT_JMPREL	enum
+/ELF/Elf32_DynTag_x86	4	24	DT_BIND_NOW	enum
+/ELF/Elf32_DynTag_x86	4	25	DT_INIT_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	26	DT_FINI_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	27	DT_INIT_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	28	DT_FINI_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	29	DT_RUNPATH	enum
+/ELF/Elf32_DynTag_x86	4	30	DT_FLAGS	enum
+/ELF/Elf32_DynTag_x86	4	32	DT_PREINIT_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	33	DT_PREINIT_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	35	DT_RELRSZ	enum
+/ELF/Elf32_DynTag_x86	4	36	DT_RELR	enum
+/ELF/Elf32_DynTag_x86	4	37	DT_RELRENT	enum
+/ELF/Elf32_DynTag_x86	4	1610612751	DT_ANDROID_REL	enum
+/ELF/Elf32_DynTag_x86	4	1610612752	DT_ANDROID_RELSZ	enum
+/ELF/Elf32_DynTag_x86	4	1610612753	DT_ANDROID_RELA	enum
+/ELF/Elf32_DynTag_x86	4	1610612754	DT_ANDROID_RELASZ	enum
+/ELF/Elf32_DynTag_x86	4	1879040000	DT_ANDROID_RELR	enum
+/ELF/Elf32_DynTag_x86	4	1879040001	DT_ANDROID_RELRSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879040003	DT_ANDROID_RELRENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047669	DT_GNU_PRELINKED	enum
+/ELF/Elf32_DynTag_x86	4	1879047670	DT_GNU_CONFLICTSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047671	DT_GNU_LIBLISTSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047672	DT_CHECKSUM	enum
+/ELF/Elf32_DynTag_x86	4	1879047673	DT_PLTPADSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047674	DT_MOVEENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047675	DT_MOVESZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047676	DT_FEATURE_1	enum
+/ELF/Elf32_DynTag_x86	4	1879047677	DT_POSFLAG_1	enum
+/ELF/Elf32_DynTag_x86	4	1879047678	DT_SYMINSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047679	DT_SYMINENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047924	DT_GNU_XHASH	enum
+/ELF/Elf32_DynTag_x86	4	1879047925	DT_GNU_HASH	enum
+/ELF/Elf32_DynTag_x86	4	1879047926	DT_TLSDESC_PLT	enum
+/ELF/Elf32_DynTag_x86	4	1879047927	DT_TLSDESC_GOT	enum
+/ELF/Elf32_DynTag_x86	4	1879047928	DT_GNU_CONFLICT	enum
+/ELF/Elf32_DynTag_x86	4	1879047929	DT_GNU_LIBLIST	enum
+/ELF/Elf32_DynTag_x86	4	1879047930	DT_CONFIG	enum
+/ELF/Elf32_DynTag_x86	4	1879047931	DT_DEPAUDIT	enum
+/ELF/Elf32_DynTag_x86	4	1879047932	DT_AUDIT	enum
+/ELF/Elf32_DynTag_x86	4	1879047933	DT_PLTPAD	enum
+/ELF/Elf32_DynTag_x86	4	1879047934	DT_MOVETAB	enum
+/ELF/Elf32_DynTag_x86	4	1879047935	DT_SYMINFO	enum
+/ELF/Elf32_DynTag_x86	4	1879048176	DT_VERSYM	enum
+/ELF/Elf32_DynTag_x86	4	1879048185	DT_RELACOUNT	enum
+/ELF/Elf32_DynTag_x86	4	1879048186	DT_RELCOUNT	enum
+/ELF/Elf32_DynTag_x86	4	1879048187	DT_FLAGS_1	enum
+/ELF/Elf32_DynTag_x86	4	1879048188	DT_VERDEF	enum
+/ELF/Elf32_DynTag_x86	4	1879048189	DT_VERDEFNUM	enum
+/ELF/Elf32_DynTag_x86	4	1879048190	DT_VERNEED	enum
+/ELF/Elf32_DynTag_x86	4	1879048191	DT_VERNEEDNUM	enum
+/ELF/Elf32_DynTag_x86	4	2147483645	DT_AUXILIARY	enum
+/ELF/Elf32_DynTag_x86	4	2147483647	DT_FILTER	enum
+/DWARF/elf.h/Elf32_Ehdr	52	0	e_ident	uchar[16]
+/DWARF/elf.h/Elf32_Ehdr	52	16	e_type	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	18	e_machine	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	20	e_version	Elf32_Word
+/DWARF/elf.h/Elf32_Ehdr	52	24	e_entry	Elf32_Addr
+/DWARF/elf.h/Elf32_Ehdr	52	28	e_phoff	Elf32_Off
+/DWARF/elf.h/Elf32_Ehdr	52	32	e_shoff	Elf32_Off
+/DWARF/elf.h/Elf32_Ehdr	52	36	e_flags	Elf32_Word
+/DWARF/elf.h/Elf32_Ehdr	52	40	e_ehsize	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	42	e_phentsize	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	44	e_phnum	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	46	e_shentsize	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	48	e_shnum	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	50	e_shstrndx	Elf32_Half
+/ELF/Elf32_Ehdr	52	0	e_ident_magic_num	byte
+/ELF/Elf32_Ehdr	52	1	e_ident_magic_str	string
+/ELF/Elf32_Ehdr	52	4	e_ident_class	byte
+/ELF/Elf32_Ehdr	52	5	e_ident_data	byte
+/ELF/Elf32_Ehdr	52	6	e_ident_version	byte
+/ELF/Elf32_Ehdr	52	7	e_ident_osabi	byte
+/ELF/Elf32_Ehdr	52	8	e_ident_abiversion	byte
+/ELF/Elf32_Ehdr	52	9	e_ident_pad	byte[7]
+/ELF/Elf32_Ehdr	52	16	e_type	word
+/ELF/Elf32_Ehdr	52	18	e_machine	word
+/ELF/Elf32_Ehdr	52	20	e_version	dword
+/ELF/Elf32_Ehdr	52	24	e_entry	dword
+/ELF/Elf32_Ehdr	52	28	e_phoff	dword
+/ELF/Elf32_Ehdr	52	32	e_shoff	dword
+/ELF/Elf32_Ehdr	52	36	e_flags	dword
+/ELF/Elf32_Ehdr	52	40	e_ehsize	word
+/ELF/Elf32_Ehdr	52	42	e_phentsize	word
+/ELF/Elf32_Ehdr	52	44	e_phnum	word
+/ELF/Elf32_Ehdr	52	46	e_shentsize	word
+/ELF/Elf32_Ehdr	52	48	e_shnum	word
+/ELF/Elf32_Ehdr	52	50	e_shstrndx	word
+/ELF/Elf32_Phdr	32	0	p_type	Elf_ProgramHeaderType_x86
+/ELF/Elf32_Phdr	32	4	p_offset	dword
+/ELF/Elf32_Phdr	32	8	p_vaddr	dword
+/ELF/Elf32_Phdr	32	12	p_paddr	dword
+/ELF/Elf32_Phdr	32	16	p_filesz	dword
+/ELF/Elf32_Phdr	32	20	p_memsz	dword
+/ELF/Elf32_Phdr	32	24	p_flags	dword
+/ELF/Elf32_Phdr	32	28	p_align	dword
+/ELF/Elf32_Rel	8	0	r_offset	dword
+/ELF/Elf32_Rel	8	4	r_info	dword
+/DWARF/elf.h/Elf32_Shdr	40	0	sh_name	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	4	sh_type	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	8	sh_flags	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	12	sh_addr	Elf32_Addr
+/DWARF/elf.h/Elf32_Shdr	40	16	sh_offset	Elf32_Off
+/DWARF/elf.h/Elf32_Shdr	40	20	sh_size	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	24	sh_link	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	28	sh_info	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	32	sh_addralign	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	36	sh_entsize	Elf32_Word
+/ELF/Elf32_Shdr	40	0	sh_name	dword
+/ELF/Elf32_Shdr	40	4	sh_type	Elf_SectionHeaderType_x86
+/ELF/Elf32_Shdr	40	8	sh_flags	dword
+/ELF/Elf32_Shdr	40	12	sh_addr	dword
+/ELF/Elf32_Shdr	40	16	sh_offset	dword
+/ELF/Elf32_Shdr	40	20	sh_size	dword
+/ELF/Elf32_Shdr	40	24	sh_link	dword
+/ELF/Elf32_Shdr	40	28	sh_info	dword
+/ELF/Elf32_Shdr	40	32	sh_addralign	dword
+/ELF/Elf32_Shdr	40	36	sh_entsize	dword
+/DWARF/elf.h/Elf32_Sym	16	0	st_name	Elf32_Word
+/DWARF/elf.h/Elf32_Sym	16	4	st_value	Elf32_Addr
+/DWARF/elf.h/Elf32_Sym	16	8	st_size	Elf32_Word
+/DWARF/elf.h/Elf32_Sym	16	12	st_info	uchar
+/DWARF/elf.h/Elf32_Sym	16	13	st_other	uchar
+/DWARF/elf.h/Elf32_Sym	16	14	st_shndx	Elf32_Section
+/ELF/Elf32_Sym	16	0	st_name	dword
+/ELF/Elf32_Sym	16	4	st_value	dword
+/ELF/Elf32_Sym	16	8	st_size	dword
+/ELF/Elf32_Sym	16	12	st_info	byte
+/ELF/Elf32_Sym	16	13	st_other	byte
+/ELF/Elf32_Sym	16	14	st_shndx	word
+/ELF/Elf_ProgramHeaderType_x86	4	0	PT_NULL	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1	PT_LOAD	enum
+/ELF/Elf_ProgramHeaderType_x86	4	2	PT_DYNAMIC	enum
+/ELF/Elf_ProgramHeaderType_x86	4	3	PT_INTERP	enum
+/ELF/Elf_ProgramHeaderType_x86	4	4	PT_NOTE	enum
+/ELF/Elf_ProgramHeaderType_x86	4	5	PT_SHLIB	enum
+/ELF/Elf_ProgramHeaderType_x86	4	6	PT_PHDR	enum
+/ELF/Elf_ProgramHeaderType_x86	4	7	PT_TLS	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382480	PT_GNU_EH_FRAME	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382481	PT_GNU_STACK	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382482	PT_GNU_RELRO	enum
+/ELF/Elf_SectionHeaderType_x86	4	0	SHT_NULL	enum
+/ELF/Elf_SectionHeaderType_x86	4	1	SHT_PROGBITS	enum
+/ELF/Elf_SectionHeaderType_x86	4	2	SHT_SYMTAB	enum
+/ELF/Elf_SectionHeaderType_x86	4	3	SHT_STRTAB	enum
+/ELF/Elf_SectionHeaderType_x86	4	4	SHT_RELA	enum
+/ELF/Elf_SectionHeaderType_x86	4	5	SHT_HASH	enum
+/ELF/Elf_SectionHeaderType_x86	4	6	SHT_DYNAMIC	enum
+/ELF/Elf_SectionHeaderType_x86	4	7	SHT_NOTE	enum
+/ELF/Elf_SectionHeaderType_x86	4	8	SHT_NOBITS	enum
+/ELF/Elf_SectionHeaderType_x86	4	9	SHT_REL	enum
+/ELF/Elf_SectionHeaderType_x86	4	10	SHT_SHLIB	enum
+/ELF/Elf_SectionHeaderType_x86	4	11	SHT_DYNSYM	enum
+/ELF/Elf_SectionHeaderType_x86	4	14	SHT_INIT_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	15	SHT_FINI_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	16	SHT_PREINIT_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	17	SHT_GROUP	enum
+/ELF/Elf_SectionHeaderType_x86	4	18	SHT_SYMTAB_SHNDX	enum
+/ELF/Elf_SectionHeaderType_x86	4	1610612737	SHT_ANDROID_REL	enum
+/ELF/Elf_SectionHeaderType_x86	4	1610612738	SHT_ANDROID_RELA	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048181	SHT_GNU_ATTRIBUTES	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048182	SHT_GNU_HASH	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048183	SHT_GNU_LIBLIST	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048184	SHT_CHECKSUM	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048186	SHT_SUNW_move	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048187	SHT_SUNW_COMDAT	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048188	SHT_SUNW_syminfo	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048189	SHT_GNU_verdef	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048190	SHT_GNU_verneed	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048191	SHT_GNU_versym	enum
+/DWARF/pragma.c/sqlite3Pragma/lexical_block_8/EncName	8	0	zName	char *
+/DWARF/pragma.c/sqlite3Pragma/lexical_block_8/EncName	8	4	enc	u8
+/DWARF/printf.c/et_info	6	0	fmttype	char
+/DWARF/printf.c/et_info	6	1	base	etByte
+/DWARF/printf.c/et_info	6	2	flags	etByte
+/DWARF/printf.c/et_info	6	3	type	etByte
+/DWARF/printf.c/et_info	6	4	charset	etByte
+/DWARF/printf.c/et_info	6	5	prefix	etByte
+/DWARF/math.h/exception	32	0	type	int32_t
+/DWARF/math.h/exception	32	4	name	char *
+/DWARF/math.h/exception	32	8	arg1	double
+/DWARF/math.h/exception	32	16	arg2	double
+/DWARF/math.h/exception	32	24	retval	double
+/DWARF/sqliteInt.h/Expr	64	0	op	u8
+/DWARF/sqliteInt.h/Expr	64	1	affinity	char
+/DWARF/sqliteInt.h/Expr	64	2	iDb	u8
+/DWARF/sqliteInt.h/Expr	64	3	flags	u8
+/DWARF/sqliteInt.h/Expr	64	4	pColl	CollSeq *
+/DWARF/sqliteInt.h/Expr	64	8	pLeft	Expr *
+/DWARF/sqliteInt.h/Expr	64	12	pRight	Expr *
+/DWARF/sqliteInt.h/Expr	64	16	pList	ExprList *
+/DWARF/sqliteInt.h/Expr	64	20	token	Token
+/DWARF/sqliteInt.h/Expr	64	28	span	Token
+/DWARF/sqliteInt.h/Expr	64	36	iTable	int32_t
+/DWARF/sqliteInt.h/Expr	64	40	iColumn	int32_t
+/DWARF/sqliteInt.h/Expr	64	44	pAggInfo	AggInfo *
+/DWARF/sqliteInt.h/Expr	64	48	iAgg	int32_t
+/DWARF/sqliteInt.h/Expr	64	52	iRightJoinTable	int32_t
+/DWARF/sqliteInt.h/Expr	64	56	pSelect	Select *
+/DWARF/sqliteInt.h/Expr	64	60	pTab	Table *
+/DWARF/sqliteInt.h/ExprList	16	0	nExpr	int32_t
+/DWARF/sqliteInt.h/ExprList	16	4	nAlloc	int32_t
+/DWARF/sqliteInt.h/ExprList	16	8	iECursor	int32_t
+/DWARF/sqliteInt.h/ExprList	16	12	a	ExprList_item *
+/DWARF/sqliteInt.h/ExprList_item	12	0	pExpr	Expr *
+/DWARF/sqliteInt.h/ExprList_item	12	4	zName	char *
+/DWARF/sqliteInt.h/ExprList_item	12	8	sortOrder	u8
+/DWARF/sqliteInt.h/ExprList_item	12	9	isAgg	u8
+/DWARF/sqliteInt.h/ExprList_item	12	10	done	u8
+/DWARF/where.c/ExprMaskSet	132	0	n	int32_t
+/DWARF/where.c/ExprMaskSet	132	4	ix	int32_t[32]
+/DWARF/where.c/ExprMaskSet	132	0	n	int32_t
+/DWARF/where.c/ExprMaskSet	132	4	ix	int32_t[32]
+/DWARF/select.h/fd_set	128	0	__fds_bits	__fd_mask[32]
+/select.h/fd_set	128	0	fds_bits	__fd_mask[32]
+/fde_table_entry	8	0	initial_loc	dword
+/fde_table_entry	8	4	data_loc	dword
+/DWARF/vdbeInt.h/Fifo	12	0	nEntry	int32_t
+/DWARF/vdbeInt.h/Fifo	12	4	pFirst	FifoPage *
+/DWARF/vdbeInt.h/Fifo	12	8	pLast	FifoPage *
+/DWARF/vdbeInt.h/Fifo	12	0	nEntry	int32_t
+/DWARF/vdbeInt.h/Fifo	12	4	pFirst	FifoPage *
+/DWARF/vdbeInt.h/Fifo	12	8	pLast	FifoPage *
+/DWARF/vdbeInt.h/FifoPage	24	0	nSlot	int32_t
+/DWARF/vdbeInt.h/FifoPage	24	4	iWrite	int32_t
+/DWARF/vdbeInt.h/FifoPage	24	8	iRead	int32_t
+/DWARF/vdbeInt.h/FifoPage	24	12	pNext	FifoPage *
+/DWARF/vdbeInt.h/FifoPage	24	16	aSlot	i64[1]
+/DWARF/vdbeInt.h/FifoPage	24	0	nSlot	int32_t
+/DWARF/vdbeInt.h/FifoPage	24	4	iWrite	int32_t
+/DWARF/vdbeInt.h/FifoPage	24	8	iRead	int32_t
+/DWARF/vdbeInt.h/FifoPage	24	12	pNext	FifoPage *
+/DWARF/vdbeInt.h/FifoPage	24	16	aSlot	i64[1]
+/DWARF/sqliteInt.h/FKey	28	0	pFrom	Table *
+/DWARF/sqliteInt.h/FKey	28	4	pNextFrom	FKey *
+/DWARF/sqliteInt.h/FKey	28	8	zTo	char *
+/DWARF/sqliteInt.h/FKey	28	12	pNextTo	FKey *
+/DWARF/sqliteInt.h/FKey	28	16	nCol	int32_t
+/DWARF/sqliteInt.h/FKey	28	20	aCol	sColMap *
+/DWARF/sqliteInt.h/FKey	28	24	isDeferred	u8
+/DWARF/sqliteInt.h/FKey	28	25	updateConf	u8
+/DWARF/sqliteInt.h/FKey	28	26	deleteConf	u8
+/DWARF/sqliteInt.h/FKey	28	27	insertConf	u8
+/DWARF/fcntl.h/flock	16	0	l_type	short
+/DWARF/fcntl.h/flock	16	2	l_whence	short
+/DWARF/fcntl.h/flock	16	4	l_start	__off_t
+/DWARF/fcntl.h/flock	16	8	l_len	__off_t
+/DWARF/fcntl.h/flock	16	12	l_pid	__pid_t
+/DWARF/fcntl.h/flock.conflict	24	0	l_type	short
+/DWARF/fcntl.h/flock.conflict	24	2	l_whence	short
+/DWARF/fcntl.h/flock.conflict	24	4	l_start	__off64_t
+/DWARF/fcntl.h/flock.conflict	24	12	l_len	__off64_t
+/DWARF/fcntl.h/flock.conflict	24	20	l_pid	__pid_t
+/DWARF/sqliteInt.h/FuncDef	32	0	nArg	i16
+/DWARF/sqliteInt.h/FuncDef	32	2	iPrefEnc	u8
+/DWARF/sqliteInt.h/FuncDef	32	3	needCollSeq	u8
+/DWARF/sqliteInt.h/FuncDef	32	4	flags	u8
+/DWARF/sqliteInt.h/FuncDef	32	8	pUserData	void *
+/DWARF/sqliteInt.h/FuncDef	32	12	pNext	FuncDef *
+/DWARF/sqliteInt.h/FuncDef	32	16	xFunc	_func_void_sqlite3_context_ptr_int32_t_sqlite3_value_ptr_ptr *
+/DWARF/sqliteInt.h/FuncDef	32	20	xStep	_func_void_sqlite3_context_ptr_int32_t_sqlite3_value_ptr_ptr *
+/DWARF/sqliteInt.h/FuncDef	32	24	xFinalize	_func_void_sqlite3_context_ptr *
+/DWARF/sqliteInt.h/FuncDef	32	28	zName	char[1]
+/DWARF/hash.h/Hash	20	0	keyClass	char
+/DWARF/hash.h/Hash	20	1	copyKey	char
+/DWARF/hash.h/Hash	20	4	count	int
+/DWARF/hash.h/Hash	20	8	first	HashElem *
+/DWARF/hash.h/Hash	20	12	htsize	int
+/DWARF/hash.h/Hash	20	16	ht	_ht *
+/DWARF/hash.h/Hash	20	0	keyClass	char
+/DWARF/hash.h/Hash	20	1	copyKey	char
+/DWARF/hash.h/Hash	20	4	count	int
+/DWARF/hash.h/Hash	20	8	first	HashElem *
+/DWARF/hash.h/Hash	20	12	htsize	int
+/DWARF/hash.h/Hash	20	16	ht	_ht *
+/DWARF/hash.h/Hash.conflict	20	0	keyClass	char
+/DWARF/hash.h/Hash.conflict	20	1	copyKey	char
+/DWARF/hash.h/Hash.conflict	20	4	count	int32_t
+/DWARF/hash.h/Hash.conflict	20	8	first	HashElem *
+/DWARF/hash.h/Hash.conflict	20	12	htsize	int32_t
+/DWARF/hash.h/Hash.conflict	20	16	ht	_ht.conflict *
+/DWARF/hash.h/HashElem	20	0	next	HashElem *
+/DWARF/hash.h/HashElem	20	4	prev	HashElem *
+/DWARF/hash.h/HashElem	20	8	data	void *
+/DWARF/hash.h/HashElem	20	12	pKey	void *
+/DWARF/hash.h/HashElem	20	16	nKey	int32_t
+/DWARF/httpd.h/httpd	14704	0	port	int
+/DWARF/httpd.h/httpd	14704	4	serverSock	int
+/DWARF/httpd.h/httpd	14704	8	clientSock	int
+/DWARF/httpd.h/httpd	14704	12	readBufRemain	int
+/DWARF/httpd.h/httpd	14704	16	startTime	int
+/DWARF/httpd.h/httpd	14704	20	clientAddr	char[17]
+/DWARF/httpd.h/httpd	14704	37	fileBasePath	char[1024]
+/DWARF/httpd.h/httpd	14704	1064	host	char *
+/DWARF/httpd.h/httpd	14704	1068	readBuf	uchar[4097]
+/DWARF/httpd.h/httpd	14704	5168	readBufPtr	uchar *
+/DWARF/httpd.h/httpd	14704	5172	request	httpReq
+/DWARF/httpd.h/httpd	14704	11588	response	httpRes
+/DWARF/httpd.h/httpd	14704	14672	variables	httpVar *
+/DWARF/httpd.h/httpd	14704	14676	content	httpDir *
+/DWARF/httpd.h/httpd	14704	14680	defaultAcl	httpAcl *
+/DWARF/httpd.h/httpd	14704	14684	accessLog	FILE.conflict *
+/DWARF/httpd.h/httpd	14704	14688	errorLog	FILE.conflict *
+/DWARF/httpd.h/httpd	14704	14692	errorFunction304	_func_void_varargs *
+/DWARF/httpd.h/httpd	14704	14696	errorFunction403	_func_void_varargs *
+/DWARF/httpd.h/httpd	14704	14700	errorFunction404	_func_void_varargs *
+/DWARF/httpd.h/httpReq	6416	0	method	int
+/DWARF/httpd.h/httpReq	6416	4	contentLength	int
+/DWARF/httpd.h/httpReq	6416	8	authLength	int
+/DWARF/httpd.h/httpReq	6416	12	path	char[1024]
+/DWARF/httpd.h/httpReq	6416	1036	host	char[1024]
+/DWARF/httpd.h/httpReq	6416	2060	userAgent	char[1024]
+/DWARF/httpd.h/httpReq	6416	3084	referer	char[1024]
+/DWARF/httpd.h/httpReq	6416	4108	ifModified	char[1024]
+/DWARF/httpd.h/httpReq	6416	5132	contentType	char[1024]
+/DWARF/httpd.h/httpReq	6416	6156	authUser	char[128]
+/DWARF/httpd.h/httpReq	6416	6284	authPassword	char[128]
+/DWARF/httpd.h/httpReq	6416	6412	contentRemain	int
+/DWARF/httpd.h/httpRes	3084	0	responseLength	int
+/DWARF/httpd.h/httpRes	3084	4	content	httpContent *
+/DWARF/httpd.h/httpRes	3084	8	headersSent	char
+/DWARF/httpd.h/httpRes	3084	9	headers	char[1024]
+/DWARF/httpd.h/httpRes	3084	1033	response	char[1024]
+/DWARF/httpd.h/httpRes	3084	2057	contentType	char[1024]
+/DWARF/sqliteInt.h/IdList	12	0	a	IdList_item *
+/DWARF/sqliteInt.h/IdList	12	4	nId	int32_t
+/DWARF/sqliteInt.h/IdList	12	8	nAlloc	int32_t
+/DWARF/sqliteInt.h/IdList_item	8	0	zName	char *
+/DWARF/sqliteInt.h/IdList_item	8	4	idx	int32_t
+/DWARF/in.h/in_addr	4	0	s_addr	in_addr_t
+/in.h/in_addr	4	0	s_addr	in_addr_t
+/DWARF/sqliteInt.h/Index	52	0	zName	char *
+/DWARF/sqliteInt.h/Index	52	4	nColumn	int32_t
+/DWARF/sqliteInt.h/Index	52	8	aiColumn	int32_t *
+/DWARF/sqliteInt.h/Index	52	12	aiRowEst	uint *
+/DWARF/sqliteInt.h/Index	52	16	pTable	Table *
+/DWARF/sqliteInt.h/Index	52	20	tnum	int32_t
+/DWARF/sqliteInt.h/Index	52	24	onError	u8
+/DWARF/sqliteInt.h/Index	52	25	autoIndex	u8
+/DWARF/sqliteInt.h/Index	52	26	iDb	u8
+/DWARF/sqliteInt.h/Index	52	28	zColAff	char *
+/DWARF/sqliteInt.h/Index	52	32	pNext	Index *
+/DWARF/sqliteInt.h/Index	52	36	keyInfo	KeyInfo
+/DWARF/sqliteInt.h/InitData	8	0	db	sqlite3 *
+/DWARF/sqliteInt.h/InitData	8	4	pzErrMsg	char * *
+/DWARF/sqliteInt.h/corruptSchema/InitData	8	0	db	sqlite3 *
+/DWARF/sqliteInt.h/corruptSchema/InitData	8	4	pzErrMsg	char * *
+/DWARF/sqliteInt.h/sqlite3VdbeExec/lexical_block_67/InitData	8	0	db	sqlite3 *
+/DWARF/sqliteInt.h/sqlite3VdbeExec/lexical_block_67/InitData	8	4	pzErrMsg	char * *
+/DWARF/sqliteInt.h/corruptSchema/InitData	8	0	db	sqlite3 *
+/DWARF/sqliteInt.h/corruptSchema/InitData	8	4	pzErrMsg	char * *
+/DWARF/sqliteInt.h/sqlite3VdbeExec/lexical_block_67/InitData	8	0	db	sqlite3 *
+/DWARF/sqliteInt.h/sqlite3VdbeExec/lexical_block_67/InitData	8	4	pzErrMsg	char * *
+/DWARF/btree.c/IntegrityCk	20	0	pBt	Btree *
+/DWARF/btree.c/IntegrityCk	20	4	pPager	Pager *
+/DWARF/btree.c/IntegrityCk	20	8	nPage	int32_t
+/DWARF/btree.c/IntegrityCk	20	12	anRef	int32_t *
+/DWARF/btree.c/IntegrityCk	20	16	zErrMsg	char *
+/DWARF/btree.c/IntegrityCk	20	0	pBt	Btree *
+/DWARF/btree.c/IntegrityCk	20	4	pPager	Pager *
+/DWARF/btree.c/IntegrityCk	20	8	nPage	int32_t
+/DWARF/btree.c/IntegrityCk	20	12	anRef	int32_t *
+/DWARF/btree.c/IntegrityCk	20	16	zErrMsg	char *
+/DWARF/httpd.h/ip_acl_s	12	0	addr	int
+/DWARF/httpd.h/ip_acl_s	12	4	len	char
+/DWARF/httpd.h/ip_acl_s	12	5	action	char
+/DWARF/httpd.h/ip_acl_s	12	8	next	ip_acl_s *
+/ipc.h/ipc_perm	36	0	__key	__key_t
+/ipc.h/ipc_perm	36	4	uid	__uid_t
+/ipc.h/ipc_perm	36	8	gid	__gid_t
+/ipc.h/ipc_perm	36	12	cuid	__uid_t
+/ipc.h/ipc_perm	36	16	cgid	__gid_t
+/ipc.h/ipc_perm	36	20	mode	ushort
+/ipc.h/ipc_perm	36	22	__pad1	ushort
+/ipc.h/ipc_perm	36	24	__seq	ushort
+/ipc.h/ipc_perm	36	26	__pad2	ushort
+/ipc.h/ipc_perm	36	28	__unused1	ulong
+/ipc.h/ipc_perm	36	32	__unused2	ulong
+/DWARF/time.h/itimerspec	16	0	it_interval	timespec
+/DWARF/time.h/itimerspec	16	8	it_value	timespec
+/DWARF/time.h/itimerval	16	0	it_interval	timeval
+/DWARF/time.h/itimerval	16	8	it_value	timeval
+/time.h/itimerval	16	0	it_interval	timeval
+/time.h/itimerval	16	8	it_value	timeval
+/DWARF/sqliteInt.h/KeyInfo	16	0	enc	u8
+/DWARF/sqliteInt.h/KeyInfo	16	1	incrKey	u8
+/DWARF/sqliteInt.h/KeyInfo	16	4	nField	int32_t
+/DWARF/sqliteInt.h/KeyInfo	16	8	aSortOrder	u8 *
+/DWARF/sqliteInt.h/KeyInfo	16	12	aColl	CollSeq *[1]
+/DWARF/sqliteInt.h/KeyInfo	16	0	enc	u8
+/DWARF/sqliteInt.h/KeyInfo	16	1	incrKey	u8
+/DWARF/sqliteInt.h/KeyInfo	16	4	nField	int32_t
+/DWARF/sqliteInt.h/KeyInfo	16	8	aSortOrder	u8 *
+/DWARF/sqliteInt.h/KeyInfo	16	12	aColl	CollSeq *[1]
+/DWARF/btrace.c/layout	8	0	next	layout *
+/DWARF/btrace.c/layout	8	4	return_address	void *
+/DWARF/stdlib.h/ldiv_t	8	0	quot	long
+/DWARF/stdlib.h/ldiv_t	8	4	rem	long
+/DWARF/parse.y/LikeOp	12	0	operator	Token
+/DWARF/parse.y/LikeOp	12	8	not	int32_t
+/DWARF/parse.y/LimitVal	8	0	pLimit	Expr *
+/DWARF/parse.y/LimitVal	8	4	pOffset	Expr *
+/DWARF/os_unix.h/lockInfo	28	0	key	lockKey
+/DWARF/os_unix.h/lockInfo	28	16	cnt	int32_t
+/DWARF/os_unix.h/lockInfo	28	20	locktype	int32_t
+/DWARF/os_unix.h/lockInfo	28	24	nRef	int32_t
+/DWARF/os_unix.c/lockKey	16	0	dev	dev_t
+/DWARF/os_unix.c/lockKey	16	8	ino	ino_t
+/DWARF/sqlite3.h/Mem	64	0	i	i64
+/DWARF/sqlite3.h/Mem	64	8	r	double
+/DWARF/sqlite3.h/Mem	64	16	z	char *
+/DWARF/sqlite3.h/Mem	64	20	n	int32_t
+/DWARF/sqlite3.h/Mem	64	24	flags	u16
+/DWARF/sqlite3.h/Mem	64	26	type	u8
+/DWARF/sqlite3.h/Mem	64	27	enc	u8
+/DWARF/sqlite3.h/Mem	64	28	xDel	_func_void_void_ptr *
+/DWARF/sqlite3.h/Mem	64	32	zShort	char[32]
+/DWARF/btree.c/MemPage	80	0	isInit	u8
+/DWARF/btree.c/MemPage	80	1	idxShift	u8
+/DWARF/btree.c/MemPage	80	2	nOverflow	u8
+/DWARF/btree.c/MemPage	80	3	intKey	u8
+/DWARF/btree.c/MemPage	80	4	leaf	u8
+/DWARF/btree.c/MemPage	80	5	zeroData	u8
+/DWARF/btree.c/MemPage	80	6	leafData	u8
+/DWARF/btree.c/MemPage	80	7	hasData	u8
+/DWARF/btree.c/MemPage	80	8	hdrOffset	u8
+/DWARF/btree.c/MemPage	80	9	childPtrSize	u8
+/DWARF/btree.c/MemPage	80	10	maxLocal	u16
+/DWARF/btree.c/MemPage	80	12	minLocal	u16
+/DWARF/btree.c/MemPage	80	14	cellOffset	u16
+/DWARF/btree.c/MemPage	80	16	idxParent	u16
+/DWARF/btree.c/MemPage	80	18	nFree	u16
+/DWARF/btree.c/MemPage	80	20	nCell	u16
+/DWARF/btree.c/MemPage	80	24	aOvfl	_OvflCell[5]
+/DWARF/btree.c/MemPage	80	64	pBt	Btree *
+/DWARF/btree.c/MemPage	80	68	aData	u8 *
+/DWARF/btree.c/MemPage	80	72	pgno	Pgno
+/DWARF/btree.c/MemPage	80	76	pParent	MemPage *
+/DWARF/sqliteInt.h/NameContext	36	0	pParse	Parse *
+/DWARF/sqliteInt.h/NameContext	36	4	pSrcList	SrcList *
+/DWARF/sqliteInt.h/NameContext	36	8	pEList	ExprList *
+/DWARF/sqliteInt.h/NameContext	36	12	nRef	int32_t
+/DWARF/sqliteInt.h/NameContext	36	16	nErr	int32_t
+/DWARF/sqliteInt.h/NameContext	36	20	allowAgg	u8
+/DWARF/sqliteInt.h/NameContext	36	21	hasAgg	u8
+/DWARF/sqliteInt.h/NameContext	36	24	nDepth	int32_t
+/DWARF/sqliteInt.h/NameContext	36	28	pAggInfo	AggInfo *
+/DWARF/sqliteInt.h/NameContext	36	32	pNext	NameContext *
+/DWARF/sqliteInt.h/NameContext	36	0	pParse	Parse *
+/DWARF/sqliteInt.h/NameContext	36	4	pSrcList	SrcList *
+/DWARF/sqliteInt.h/NameContext	36	8	pEList	ExprList *
+/DWARF/sqliteInt.h/NameContext	36	12	nRef	int32_t
+/DWARF/sqliteInt.h/NameContext	36	16	nErr	int32_t
+/DWARF/sqliteInt.h/NameContext	36	20	allowAgg	u8
+/DWARF/sqliteInt.h/NameContext	36	21	hasAgg	u8
+/DWARF/sqliteInt.h/NameContext	36	24	nDepth	int32_t
+/DWARF/sqliteInt.h/NameContext	36	28	pAggInfo	AggInfo *
+/DWARF/sqliteInt.h/NameContext	36	32	pNext	NameContext *
+/ELF/NoteAbiTag	32	0	namesz	dword
+/ELF/NoteAbiTag	32	4	descsz	dword
+/ELF/NoteAbiTag	32	8	type	dword
+/ELF/NoteAbiTag	32	12	name	string
+/ELF/NoteAbiTag	32	16	abiType	dword
+/ELF/NoteAbiTag	32	20	requiredKernelVersion	dword[3]
+/DWARF/os_unix.h/openCnt	32	0	key	openKey
+/DWARF/os_unix.h/openCnt	32	16	nRef	int32_t
+/DWARF/os_unix.h/openCnt	32	20	nLock	int32_t
+/DWARF/os_unix.h/openCnt	32	24	nPending	int32_t
+/DWARF/os_unix.h/openCnt	32	28	aPending	int32_t *
+/DWARF/os_unix.c/openKey	16	0	dev	dev_t
+/DWARF/os_unix.c/openKey	16	8	ino	ino_t
+/DWARF/os_unix.h/OsFile	24	0	pPager	Pager *
+/DWARF/os_unix.h/OsFile	24	4	pOpen	openCnt *
+/DWARF/os_unix.h/OsFile	24	8	pLock	lockInfo *
+/DWARF/os_unix.h/OsFile	24	12	h	int32_t
+/DWARF/os_unix.h/OsFile	24	16	locktype	uchar
+/DWARF/os_unix.h/OsFile	24	17	isOpen	uchar
+/DWARF/os_unix.h/OsFile	24	18	fullSync	uchar
+/DWARF/os_unix.h/OsFile	24	20	dirfd	int32_t
+/DWARF/os_unix.h/OsFile	24	0	pPager	Pager *
+/DWARF/os_unix.h/OsFile	24	4	pOpen	openCnt *
+/DWARF/os_unix.h/OsFile	24	8	pLock	lockInfo *
+/DWARF/os_unix.h/OsFile	24	12	h	int32_t
+/DWARF/os_unix.h/OsFile	24	16	locktype	uchar
+/DWARF/os_unix.h/OsFile	24	17	isOpen	uchar
+/DWARF/os_unix.h/OsFile	24	18	fullSync	uchar
+/DWARF/os_unix.h/OsFile	24	20	dirfd	int32_t
+/DWARF/btree.h/Pager	8436	0	journalOpen	u8
+/DWARF/btree.h/Pager	8436	1	journalStarted	u8
+/DWARF/btree.h/Pager	8436	2	useJournal	u8
+/DWARF/btree.h/Pager	8436	3	noReadlock	u8
+/DWARF/btree.h/Pager	8436	4	stmtOpen	u8
+/DWARF/btree.h/Pager	8436	5	stmtInUse	u8
+/DWARF/btree.h/Pager	8436	6	stmtAutoopen	u8
+/DWARF/btree.h/Pager	8436	7	noSync	u8
+/DWARF/btree.h/Pager	8436	8	fullSync	u8
+/DWARF/btree.h/Pager	8436	9	state	u8
+/DWARF/btree.h/Pager	8436	10	errMask	u8
+/DWARF/btree.h/Pager	8436	11	tempFile	u8
+/DWARF/btree.h/Pager	8436	12	readOnly	u8
+/DWARF/btree.h/Pager	8436	13	needSync	u8
+/DWARF/btree.h/Pager	8436	14	dirtyCache	u8
+/DWARF/btree.h/Pager	8436	15	alwaysRollback	u8
+/DWARF/btree.h/Pager	8436	16	memDb	u8
+/DWARF/btree.h/Pager	8436	17	setMaster	u8
+/DWARF/btree.h/Pager	8436	20	dbSize	int32_t
+/DWARF/btree.h/Pager	8436	24	origDbSize	int32_t
+/DWARF/btree.h/Pager	8436	28	stmtSize	int32_t
+/DWARF/btree.h/Pager	8436	32	nRec	int32_t
+/DWARF/btree.h/Pager	8436	36	cksumInit	u32
+/DWARF/btree.h/Pager	8436	40	stmtNRec	int32_t
+/DWARF/btree.h/Pager	8436	44	nExtra	int32_t
+/DWARF/btree.h/Pager	8436	48	pageSize	int32_t
+/DWARF/btree.h/Pager	8436	52	nPage	int32_t
+/DWARF/btree.h/Pager	8436	56	nMaxPage	int32_t
+/DWARF/btree.h/Pager	8436	60	nRef	int32_t
+/DWARF/btree.h/Pager	8436	64	mxPage	int32_t
+/DWARF/btree.h/Pager	8436	68	aInJournal	u8 *
+/DWARF/btree.h/Pager	8436	72	aInStmt	u8 *
+/DWARF/btree.h/Pager	8436	76	zFilename	char *
+/DWARF/btree.h/Pager	8436	80	zJournal	char *
+/DWARF/btree.h/Pager	8436	84	zDirectory	char *
+/DWARF/btree.h/Pager	8436	88	fd	OsFile
+/DWARF/btree.h/Pager	8436	112	jfd	OsFile
+/DWARF/btree.h/Pager	8436	136	stfd	OsFile
+/DWARF/btree.h/Pager	8436	160	pBusyHandler	BusyHandler *
+/DWARF/btree.h/Pager	8436	164	pFirst	PgHdr *
+/DWARF/btree.h/Pager	8436	168	pLast	PgHdr *
+/DWARF/btree.h/Pager	8436	172	pFirstSynced	PgHdr *
+/DWARF/btree.h/Pager	8436	176	pAll	PgHdr *
+/DWARF/btree.h/Pager	8436	180	pStmt	PgHdr *
+/DWARF/btree.h/Pager	8436	184	journalOff	i64
+/DWARF/btree.h/Pager	8436	192	journalHdr	i64
+/DWARF/btree.h/Pager	8436	200	stmtHdrOff	i64
+/DWARF/btree.h/Pager	8436	208	stmtCksum	i64
+/DWARF/btree.h/Pager	8436	216	stmtJSize	i64
+/DWARF/btree.h/Pager	8436	224	sectorSize	int32_t
+/DWARF/btree.h/Pager	8436	228	xDestructor	_func_void_void_ptr_int32_t *
+/DWARF/btree.h/Pager	8436	232	xReiniter	_func_void_void_ptr_int32_t *
+/DWARF/btree.h/Pager	8436	236	xCodec	_func_void_void_ptr_void_ptr_Pgno_int32_t *
+/DWARF/btree.h/Pager	8436	240	pCodecArg	void *
+/DWARF/btree.h/Pager	8436	244	aHash	PgHdr *[2048]
+/DWARF/btree.h/Pager	8436	0	journalOpen	u8
+/DWARF/btree.h/Pager	8436	1	journalStarted	u8
+/DWARF/btree.h/Pager	8436	2	useJournal	u8
+/DWARF/btree.h/Pager	8436	3	noReadlock	u8
+/DWARF/btree.h/Pager	8436	4	stmtOpen	u8
+/DWARF/btree.h/Pager	8436	5	stmtInUse	u8
+/DWARF/btree.h/Pager	8436	6	stmtAutoopen	u8
+/DWARF/btree.h/Pager	8436	7	noSync	u8
+/DWARF/btree.h/Pager	8436	8	fullSync	u8
+/DWARF/btree.h/Pager	8436	9	state	u8
+/DWARF/btree.h/Pager	8436	10	errMask	u8
+/DWARF/btree.h/Pager	8436	11	tempFile	u8
+/DWARF/btree.h/Pager	8436	12	readOnly	u8
+/DWARF/btree.h/Pager	8436	13	needSync	u8
+/DWARF/btree.h/Pager	8436	14	dirtyCache	u8
+/DWARF/btree.h/Pager	8436	15	alwaysRollback	u8
+/DWARF/btree.h/Pager	8436	16	memDb	u8
+/DWARF/btree.h/Pager	8436	17	setMaster	u8
+/DWARF/btree.h/Pager	8436	20	dbSize	int32_t
+/DWARF/btree.h/Pager	8436	24	origDbSize	int32_t
+/DWARF/btree.h/Pager	8436	28	stmtSize	int32_t
+/DWARF/btree.h/Pager	8436	32	nRec	int32_t
+/DWARF/btree.h/Pager	8436	36	cksumInit	u32
+/DWARF/btree.h/Pager	8436	40	stmtNRec	int32_t
+/DWARF/btree.h/Pager	8436	44	nExtra	int32_t
+/DWARF/btree.h/Pager	8436	48	pageSize	int32_t
+/DWARF/btree.h/Pager	8436	52	nPage	int32_t
+/DWARF/btree.h/Pager	8436	56	nMaxPage	int32_t
+/DWARF/btree.h/Pager	8436	60	nRef	int32_t
+/DWARF/btree.h/Pager	8436	64	mxPage	int32_t
+/DWARF/btree.h/Pager	8436	68	aInJournal	u8 *
+/DWARF/btree.h/Pager	8436	72	aInStmt	u8 *
+/DWARF/btree.h/Pager	8436	76	zFilename	char *
+/DWARF/btree.h/Pager	8436	80	zJournal	char *
+/DWARF/btree.h/Pager	8436	84	zDirectory	char *
+/DWARF/btree.h/Pager	8436	88	fd	OsFile
+/DWARF/btree.h/Pager	8436	112	jfd	OsFile
+/DWARF/btree.h/Pager	8436	136	stfd	OsFile
+/DWARF/btree.h/Pager	8436	160	pBusyHandler	BusyHandler *
+/DWARF/btree.h/Pager	8436	164	pFirst	PgHdr *
+/DWARF/btree.h/Pager	8436	168	pLast	PgHdr *
+/DWARF/btree.h/Pager	8436	172	pFirstSynced	PgHdr *
+/DWARF/btree.h/Pager	8436	176	pAll	PgHdr *
+/DWARF/btree.h/Pager	8436	180	pStmt	PgHdr *
+/DWARF/btree.h/Pager	8436	184	journalOff	i64
+/DWARF/btree.h/Pager	8436	192	journalHdr	i64
+/DWARF/btree.h/Pager	8436	200	stmtHdrOff	i64
+/DWARF/btree.h/Pager	8436	208	stmtCksum	i64
+/DWARF/btree.h/Pager	8436	216	stmtJSize	i64
+/DWARF/btree.h/Pager	8436	224	sectorSize	int32_t
+/DWARF/btree.h/Pager	8436	228	xDestructor	_func_void_void_ptr_int32_t *
+/DWARF/btree.h/Pager	8436	232	xReiniter	_func_void_void_ptr_int32_t *
+/DWARF/btree.h/Pager	8436	236	xCodec	_func_void_void_ptr_void_ptr_Pgno_int32_t *
+/DWARF/btree.h/Pager	8436	240	pCodecArg	void *
+/DWARF/btree.h/Pager	8436	244	aHash	PgHdr *[2048]
+/DWARF/sqliteInt.h/Parse	164	0	db	sqlite3 *
+/DWARF/sqliteInt.h/Parse	164	4	rc	int32_t
+/DWARF/sqliteInt.h/Parse	164	8	zErrMsg	char *
+/DWARF/sqliteInt.h/Parse	164	12	pVdbe	Vdbe *
+/DWARF/sqliteInt.h/Parse	164	16	colNamesSet	u8
+/DWARF/sqliteInt.h/Parse	164	17	nameClash	u8
+/DWARF/sqliteInt.h/Parse	164	18	checkSchema	u8
+/DWARF/sqliteInt.h/Parse	164	19	nested	u8
+/DWARF/sqliteInt.h/Parse	164	20	nErr	int32_t
+/DWARF/sqliteInt.h/Parse	164	24	nTab	int32_t
+/DWARF/sqliteInt.h/Parse	164	28	nMem	int32_t
+/DWARF/sqliteInt.h/Parse	164	32	nSet	int32_t
+/DWARF/sqliteInt.h/Parse	164	36	writeMask	u32
+/DWARF/sqliteInt.h/Parse	164	40	cookieMask	u32
+/DWARF/sqliteInt.h/Parse	164	44	cookieGoto	int32_t
+/DWARF/sqliteInt.h/Parse	164	48	cookieValue	int32_t[12]
+/DWARF/sqliteInt.h/Parse	164	96	nVar	int32_t
+/DWARF/sqliteInt.h/Parse	164	100	nVarExpr	int32_t
+/DWARF/sqliteInt.h/Parse	164	104	nVarExprAlloc	int32_t
+/DWARF/sqliteInt.h/Parse	164	108	apVarExpr	Expr * *
+/DWARF/sqliteInt.h/Parse	164	112	explain	u8
+/DWARF/sqliteInt.h/Parse	164	116	sErrToken	Token
+/DWARF/sqliteInt.h/Parse	164	124	sNameToken	Token
+/DWARF/sqliteInt.h/Parse	164	132	sLastToken	Token
+/DWARF/sqliteInt.h/Parse	164	140	zSql	char *
+/DWARF/sqliteInt.h/Parse	164	144	zTail	char *
+/DWARF/sqliteInt.h/Parse	164	148	pNewTable	Table *
+/DWARF/sqliteInt.h/Parse	164	152	pNewTrigger	Trigger *
+/DWARF/sqliteInt.h/Parse	164	156	trigStack	TriggerStack *
+/DWARF/sqliteInt.h/Parse	164	160	zAuthContext	char *
+/DWARF/sqliteInt.h/Parse	164	0	db	sqlite3 *
+/DWARF/sqliteInt.h/Parse	164	4	rc	int32_t
+/DWARF/sqliteInt.h/Parse	164	8	zErrMsg	char *
+/DWARF/sqliteInt.h/Parse	164	12	pVdbe	Vdbe *
+/DWARF/sqliteInt.h/Parse	164	16	colNamesSet	u8
+/DWARF/sqliteInt.h/Parse	164	17	nameClash	u8
+/DWARF/sqliteInt.h/Parse	164	18	checkSchema	u8
+/DWARF/sqliteInt.h/Parse	164	19	nested	u8
+/DWARF/sqliteInt.h/Parse	164	20	nErr	int32_t
+/DWARF/sqliteInt.h/Parse	164	24	nTab	int32_t
+/DWARF/sqliteInt.h/Parse	164	28	nMem	int32_t
+/DWARF/sqliteInt.h/Parse	164	32	nSet	int32_t
+/DWARF/sqliteInt.h/Parse	164	36	writeMask	u32
+/DWARF/sqliteInt.h/Parse	164	40	cookieMask	u32
+/DWARF/sqliteInt.h/Parse	164	44	cookieGoto	int32_t
+/DWARF/sqliteInt.h/Parse	164	48	cookieValue	int32_t[12]
+/DWARF/sqliteInt.h/Parse	164	96	nVar	int32_t
+/DWARF/sqliteInt.h/Parse	164	100	nVarExpr	int32_t
+/DWARF/sqliteInt.h/Parse	164	104	nVarExprAlloc	int32_t
+/DWARF/sqliteInt.h/Parse	164	108	apVarExpr	Expr * *
+/DWARF/sqliteInt.h/Parse	164	112	explain	u8
+/DWARF/sqliteInt.h/Parse	164	116	sErrToken	Token
+/DWARF/sqliteInt.h/Parse	164	124	sNameToken	Token
+/DWARF/sqliteInt.h/Parse	164	132	sLastToken	Token
+/DWARF/sqliteInt.h/Parse	164	140	zSql	char *
+/DWARF/sqliteInt.h/Parse	164	144	zTail	char *
+/DWARF/sqliteInt.h/Parse	164	148	pNewTable	Table *
+/DWARF/sqliteInt.h/Parse	164	152	pNewTrigger	Trigger *
+/DWARF/sqliteInt.h/Parse	164	156	trigStack	TriggerStack *
+/DWARF/sqliteInt.h/Parse	164	160	zAuthContext	char *
+/DWARF/app.c/pfd_call_back	12	0	ctxt	void *
+/DWARF/app.c/pfd_call_back	12	4	call_back	_func_void_void_ptr_uint_int *
+/DWARF/app.c/pfd_call_back	12	8	call_back_name	char *
+/DWARF/pager.c/PgHdr	48	0	pPager	Pager *
+/DWARF/pager.c/PgHdr	48	4	pgno	Pgno
+/DWARF/pager.c/PgHdr	48	8	pNextHash	PgHdr *
+/DWARF/pager.c/PgHdr	48	12	pPrevHash	PgHdr *
+/DWARF/pager.c/PgHdr	48	16	pNextFree	PgHdr *
+/DWARF/pager.c/PgHdr	48	20	pPrevFree	PgHdr *
+/DWARF/pager.c/PgHdr	48	24	pNextAll	PgHdr *
+/DWARF/pager.c/PgHdr	48	28	pNextStmt	PgHdr *
+/DWARF/pager.c/PgHdr	48	32	pPrevStmt	PgHdr *
+/DWARF/pager.c/PgHdr	48	36	inJournal	u8
+/DWARF/pager.c/PgHdr	48	37	inStmt	u8
+/DWARF/pager.c/PgHdr	48	38	dirty	u8
+/DWARF/pager.c/PgHdr	48	39	needSync	u8
+/DWARF/pager.c/PgHdr	48	40	alwaysRollback	u8
+/DWARF/pager.c/PgHdr	48	42	nRef	short
+/DWARF/pager.c/PgHdr	48	44	pDirty	PgHdr *
+/DWARF/pager.c/PgHdr	48	0	pPager	Pager *
+/DWARF/pager.c/PgHdr	48	4	pgno	Pgno
+/DWARF/pager.c/PgHdr	48	8	pNextHash	PgHdr *
+/DWARF/pager.c/PgHdr	48	12	pPrevHash	PgHdr *
+/DWARF/pager.c/PgHdr	48	16	pNextFree	PgHdr *
+/DWARF/pager.c/PgHdr	48	20	pPrevFree	PgHdr *
+/DWARF/pager.c/PgHdr	48	24	pNextAll	PgHdr *
+/DWARF/pager.c/PgHdr	48	28	pNextStmt	PgHdr *
+/DWARF/pager.c/PgHdr	48	32	pPrevStmt	PgHdr *
+/DWARF/pager.c/PgHdr	48	36	inJournal	u8
+/DWARF/pager.c/PgHdr	48	37	inStmt	u8
+/DWARF/pager.c/PgHdr	48	38	dirty	u8
+/DWARF/pager.c/PgHdr	48	39	needSync	u8
+/DWARF/pager.c/PgHdr	48	40	alwaysRollback	u8
+/DWARF/pager.c/PgHdr	48	42	nRef	short
+/DWARF/pager.c/PgHdr	48	44	pDirty	PgHdr *
+/DWARF/pager.c/PgHistory	8	0	pOrig	u8 *
+/DWARF/pager.c/PgHistory	8	4	pStmt	u8 *
+/DWARF/poll.h/pollfd	8	0	fd	int
+/DWARF/poll.h/pollfd	8	4	events	short
+/DWARF/poll.h/pollfd	8	6	revents	short
+/poll.h/pollfd	8	0	fd	int
+/poll.h/pollfd	8	4	events	short
+/poll.h/pollfd	8	6	revents	short
+/DWARF/pthreadtypes.h/pthread_cond_t	48	0	__c_lock	_pthread_fastlock
+/DWARF/pthreadtypes.h/pthread_cond_t	48	8	__c_waiting	_pthread_descr
+/DWARF/pthreadtypes.h/pthread_cond_t	48	12	__padding	char[28]
+/DWARF/pthreadtypes.h/pthread_cond_t	48	40	__align	__pthread_cond_align_t
+/DWARF/pthreadtypes.h/pthread_condattr_t	4	0	__dummy	int
+/DWARF/pthreadtypes.h/pthread_mutex_t	24	0	__m_reserved	int
+/DWARF/pthreadtypes.h/pthread_mutex_t	24	4	__m_count	int
+/DWARF/pthreadtypes.h/pthread_mutex_t	24	8	__m_owner	_pthread_descr
+/DWARF/pthreadtypes.h/pthread_mutex_t	24	12	__m_kind	int
+/DWARF/pthreadtypes.h/pthread_mutex_t	24	16	__m_lock	_pthread_fastlock
+/DWARF/pthreadtypes.h/pthread_mutexattr_t	4	0	__mutexkind	int
+/DWARF/expr.c/QueryCoder	8	0	pParse	Parse *
+/DWARF/expr.c/QueryCoder	8	4	pNC	NameContext *
+/DWARF/stdlib.h/random_data	28	0	fptr	int32_t *
+/DWARF/stdlib.h/random_data	28	4	rptr	int32_t *
+/DWARF/stdlib.h/random_data	28	8	state	int32_t *
+/DWARF/stdlib.h/random_data	28	12	rand_type	int32_t
+/DWARF/stdlib.h/random_data	28	16	rand_deg	int32_t
+/DWARF/stdlib.h/random_data	28	20	rand_sep	int32_t
+/DWARF/stdlib.h/random_data	28	24	end_ptr	int32_t *
+/DWARF/scheduler.h/scheduler	8	0	timer	timer *
+/DWARF/scheduler.h/scheduler	8	4	entries	scheduler_entry *
+/DWARF/scheduler.h/scheduler_entry	96	0	pior	int
+/DWARF/scheduler.h/scheduler_entry	96	4	ctxt	void *
+/DWARF/scheduler.h/scheduler_entry	96	8	task	void *
+/DWARF/scheduler.h/scheduler_entry	96	12	next	scheduler_entry *
+/DWARF/scheduler.h/scheduler_entry	96	16	call_stack	void *[20]
+/DWARF/sqliteInt.h/sColMap	8	0	iFrom	int32_t
+/DWARF/sqliteInt.h/sColMap	8	4	zCol	char *
+/DWARF/sqliteInt.h/Select	68	0	pEList	ExprList *
+/DWARF/sqliteInt.h/Select	68	4	op	u8
+/DWARF/sqliteInt.h/Select	68	5	isDistinct	u8
+/DWARF/sqliteInt.h/Select	68	6	isResolved	u8
+/DWARF/sqliteInt.h/Select	68	7	isAgg	u8
+/DWARF/sqliteInt.h/Select	68	8	usesVirt	u8
+/DWARF/sqliteInt.h/Select	68	9	disallowOrderBy	u8
+/DWARF/sqliteInt.h/Select	68	12	pSrc	SrcList *
+/DWARF/sqliteInt.h/Select	68	16	pWhere	Expr *
+/DWARF/sqliteInt.h/Select	68	20	pGroupBy	ExprList *
+/DWARF/sqliteInt.h/Select	68	24	pHaving	Expr *
+/DWARF/sqliteInt.h/Select	68	28	pOrderBy	ExprList *
+/DWARF/sqliteInt.h/Select	68	32	pPrior	Select *
+/DWARF/sqliteInt.h/Select	68	36	pRightmost	Select *
+/DWARF/sqliteInt.h/Select	68	40	pLimit	Expr *
+/DWARF/sqliteInt.h/Select	68	44	pOffset	Expr *
+/DWARF/sqliteInt.h/Select	68	48	iLimit	int32_t
+/DWARF/sqliteInt.h/Select	68	52	iOffset	int32_t
+/DWARF/sqliteInt.h/Select	68	56	addrOpenVirt	int32_t[3]
+/DWARF/vdbeInt.h/Set	24	0	hash	Hash
+/DWARF/vdbeInt.h/Set	24	20	prev	HashElem *
+/DWARF/printf.c/sgMprintf	24	0	zBase	char *
+/DWARF/printf.c/sgMprintf	24	4	zText	char *
+/DWARF/printf.c/sgMprintf	24	8	nChar	int32_t
+/DWARF/printf.c/sgMprintf	24	12	nTotal	int32_t
+/DWARF/printf.c/sgMprintf	24	16	nAlloc	int32_t
+/DWARF/printf.c/sgMprintf	24	20	xRealloc	_func_void_ptr_void_ptr_int32_t *
+/shm.h/shmid_ds	84	0	shm_perm	ipc_perm
+/shm.h/shmid_ds	84	36	shm_segsz	size_t
+/shm.h/shmid_ds	84	40	shm_atime	__time_t
+/shm.h/shmid_ds	84	44	__unused1	ulong
+/shm.h/shmid_ds	84	48	shm_dtime	__time_t
+/shm.h/shmid_ds	84	52	__unused2	ulong
+/shm.h/shmid_ds	84	56	shm_ctime	__time_t
+/shm.h/shmid_ds	84	60	__unused3	ulong
+/shm.h/shmid_ds	84	64	shm_cpid	__pid_t
+/shm.h/shmid_ds	84	68	shm_lpid	__pid_t
+/shm.h/shmid_ds	84	72	shm_nattch	shmatt_t
+/shm.h/shmid_ds	84	76	__unused4	ulong
+/shm.h/shmid_ds	84	80	__unused5	ulong
+/DWARF/sigaction.h/sigaction	140	0	__sigaction_handler	anon_union_4_2_5ad2d23e_for___sigaction_handler
+/DWARF/sigaction.h/sigaction	140	4	sa_mask	__sigset_t
+/DWARF/sigaction.h/sigaction	140	132	sa_flags	int
+/DWARF/sigaction.h/sigaction	140	136	sa_restorer	_func_void *
+/sigaction.h/sigaction	140	0	__sigaction_handler	_union_1051
+/sigaction.h/sigaction	140	4	sa_mask	__sigset_t
+/sigaction.h/sigaction	140	132	sa_flags	int
+/sigaction.h/sigaction	140	136	sa_restorer	_func_4849 *
+/DWARF/siginfo.h/siginfo	128	0	si_signo	int
+/DWARF/siginfo.h/siginfo	128	4	si_errno	int
+/DWARF/siginfo.h/siginfo	128	8	si_code	int
+/DWARF/siginfo.h/siginfo	128	12	_sifields	anon_union_116_7_b489c2e4_for__sifields
+/siginfo.h/siginfo	128	0	si_signo	int
+/siginfo.h/siginfo	128	4	si_errno	int
+/siginfo.h/siginfo	128	8	si_code	int
+/siginfo.h/siginfo	128	12	_sifields	_union_1031
+/DWARF/siginfo.h/sigval	4	0	sival_int	int
+/DWARF/siginfo.h/sigval	4	0	sival_ptr	void *
+/siginfo.h/sigval	4	0	sival_int	int
+/siginfo.h/sigval	4	0	sival_ptr	void *
+/DWARF/socket.h/sockaddr	16	0	sa_family	sa_family_t
+/DWARF/socket.h/sockaddr	16	2	sa_data	char[14]
+/socket.h/sockaddr	16	0	sa_family	sa_family_t
+/socket.h/sockaddr	16	2	sa_data	char[14]
+/DWARF/in.h/sockaddr_in	16	0	sin_family	sa_family_t
+/DWARF/in.h/sockaddr_in	16	2	sin_port	in_port_t
+/DWARF/in.h/sockaddr_in	16	4	sin_addr	in_addr
+/DWARF/in.h/sockaddr_in	16	8	sin_zero	uchar[8]
+/DWARF/socket.h/sockaddr_storage	128	0	ss_family	sa_family_t
+/DWARF/socket.h/sockaddr_storage	128	4	__ss_align	__uint32_t
+/DWARF/socket.h/sockaddr_storage	128	8	__ss_padding	char[120]
+/DWARF/un.h/sockaddr_un	110	0	sun_family	sa_family_t
+/DWARF/un.h/sockaddr_un	110	2	sun_path	char[108]
+/DWARF/pragma.c/flagPragma/sPragmaType	8	0	zName	char *
+/DWARF/pragma.c/flagPragma/sPragmaType	8	4	mask	int32_t
+/DWARF/webd.c/sqlinfo	12	0	name	char * *
+/DWARF/webd.c/sqlinfo	12	4	value	char * *
+/DWARF/webd.c/sqlinfo	12	8	num	int
+/DWARF/sqlite3.h/sqlite3	432	0	nDb	int32_t
+/DWARF/sqlite3.h/sqlite3	432	4	aDb	Db *
+/DWARF/sqlite3.h/sqlite3	432	8	flags	int32_t
+/DWARF/sqlite3.h/sqlite3	432	12	errCode	int32_t
+/DWARF/sqlite3.h/sqlite3	432	16	enc	u8
+/DWARF/sqlite3.h/sqlite3	432	17	autoCommit	u8
+/DWARF/sqlite3.h/sqlite3	432	18	file_format	u8
+/DWARF/sqlite3.h/sqlite3	432	19	temp_store	u8
+/DWARF/sqlite3.h/sqlite3	432	20	nTable	int32_t
+/DWARF/sqlite3.h/sqlite3	432	24	pDfltColl	CollSeq *
+/DWARF/sqlite3.h/sqlite3	432	28	lastRowid	i64
+/DWARF/sqlite3.h/sqlite3	432	36	priorNewRowid	i64
+/DWARF/sqlite3.h/sqlite3	432	44	magic	int32_t
+/DWARF/sqlite3.h/sqlite3	432	48	nChange	int32_t
+/DWARF/sqlite3.h/sqlite3	432	52	nTotalChange	int32_t
+/DWARF/sqlite3.h/sqlite3	432	56	init	sqlite3InitInfo
+/DWARF/sqlite3.h/sqlite3	432	68	pVdbe	Vdbe *
+/DWARF/sqlite3.h/sqlite3	432	72	activeVdbeCnt	int32_t
+/DWARF/sqlite3.h/sqlite3	432	76	xTrace	_func_void_void_ptr_char_ptr *
+/DWARF/sqlite3.h/sqlite3	432	80	pTraceArg	void *
+/DWARF/sqlite3.h/sqlite3	432	84	xProfile	_func_void_void_ptr_char_ptr_u64 *
+/DWARF/sqlite3.h/sqlite3	432	88	pProfileArg	void *
+/DWARF/sqlite3.h/sqlite3	432	92	pCommitArg	void *
+/DWARF/sqlite3.h/sqlite3	432	96	xCommitCallback	__io_close_fn *
+/DWARF/sqlite3.h/sqlite3	432	100	xCollNeeded	_func_void_void_ptr_sqlite3_ptr_int32_t_char_ptr *
+/DWARF/sqlite3.h/sqlite3	432	104	xCollNeeded16	_func_void_void_ptr_sqlite3_ptr_int32_t_void_ptr *
+/DWARF/sqlite3.h/sqlite3	432	108	pCollNeededArg	void *
+/DWARF/sqlite3.h/sqlite3	432	112	pValue	sqlite3_value *
+/DWARF/sqlite3.h/sqlite3	432	116	pErr	sqlite3_value *
+/DWARF/sqlite3.h/sqlite3	432	120	zErrMsg	char *
+/DWARF/sqlite3.h/sqlite3	432	124	zErrMsg16	char *
+/DWARF/sqlite3.h/sqlite3	432	128	xAuth	_func_int32_t_void_ptr_int32_t_char_ptr_char_ptr_char_ptr_char_ptr *
+/DWARF/sqlite3.h/sqlite3	432	132	pAuthArg	void *
+/DWARF/sqlite3.h/sqlite3	432	136	xProgress	__io_close_fn *
+/DWARF/sqlite3.h/sqlite3	432	140	pProgressArg	void *
+/DWARF/sqlite3.h/sqlite3	432	144	nProgressOps	int32_t
+/DWARF/sqlite3.h/sqlite3	432	148	pNext	sqlite3 *
+/DWARF/sqlite3.h/sqlite3	432	152	aFunc	Hash
+/DWARF/sqlite3.h/sqlite3	432	172	aCollSeq	Hash
+/DWARF/sqlite3.h/sqlite3	432	192	busyHandler	BusyHandler
+/DWARF/sqlite3.h/sqlite3	432	204	busyTimeout	int32_t
+/DWARF/sqlite3.h/sqlite3	432	208	aDbStatic	Db[2]
+/DWARF/sqlite3.h/sqlite3_context	84	0	pFunc	FuncDef *
+/DWARF/sqlite3.h/sqlite3_context	84	4	pVdbeFunc	VdbeFunc *
+/DWARF/sqlite3.h/sqlite3_context	84	8	s	Mem
+/DWARF/sqlite3.h/sqlite3_context	84	72	pMem	Mem *
+/DWARF/sqlite3.h/sqlite3_context	84	76	isError	u8
+/DWARF/sqlite3.h/sqlite3_context	84	80	pColl	CollSeq *
+/DWARF/sqlite3.h/sqlite3_context	84	0	pFunc	FuncDef *
+/DWARF/sqlite3.h/sqlite3_context	84	4	pVdbeFunc	VdbeFunc *
+/DWARF/sqlite3.h/sqlite3_context	84	8	s	Mem
+/DWARF/sqlite3.h/sqlite3_context	84	72	pMem	Mem *
+/DWARF/sqlite3.h/sqlite3_context	84	76	isError	u8
+/DWARF/sqlite3.h/sqlite3_context	84	80	pColl	CollSeq *
+/DWARF/sqliteInt.h/sqlite3InitInfo	12	0	iDb	int32_t
+/DWARF/sqliteInt.h/sqlite3InitInfo	12	4	newTnum	int32_t
+/DWARF/sqliteInt.h/sqlite3InitInfo	12	8	busy	u8
+/DWARF/sqliteInt.h/SrcList	40	0	nSrc	i16
+/DWARF/sqliteInt.h/SrcList	40	2	nAlloc	i16
+/DWARF/sqliteInt.h/SrcList	40	4	a	SrcList_item[1]
+/DWARF/sqliteInt.h/SrcList	40	0	nSrc	i16
+/DWARF/sqliteInt.h/SrcList	40	2	nAlloc	i16
+/DWARF/sqliteInt.h/SrcList	40	4	a	SrcList_item[1]
+/DWARF/sqliteInt.h/SrcList_item	36	0	zDatabase	char *
+/DWARF/sqliteInt.h/SrcList_item	36	4	zName	char *
+/DWARF/sqliteInt.h/SrcList_item	36	8	zAlias	char *
+/DWARF/sqliteInt.h/SrcList_item	36	12	pTab	Table *
+/DWARF/sqliteInt.h/SrcList_item	36	16	pSelect	Select *
+/DWARF/sqliteInt.h/SrcList_item	36	20	jointype	u8
+/DWARF/sqliteInt.h/SrcList_item	36	22	iCursor	i16
+/DWARF/sqliteInt.h/SrcList_item	36	24	pOn	Expr *
+/DWARF/sqliteInt.h/SrcList_item	36	28	pUsing	IdList *
+/DWARF/sqliteInt.h/SrcList_item	36	32	colUsed	Bitmask
+/DWARF/stat.h/stat	88	0	st_dev	__dev_t
+/DWARF/stat.h/stat	88	8	__pad1	ushort
+/DWARF/stat.h/stat	88	12	st_ino	__ino_t
+/DWARF/stat.h/stat	88	16	st_mode	__mode_t
+/DWARF/stat.h/stat	88	20	st_nlink	__nlink_t
+/DWARF/stat.h/stat	88	24	st_uid	__uid_t
+/DWARF/stat.h/stat	88	28	st_gid	__gid_t
+/DWARF/stat.h/stat	88	32	st_rdev	__dev_t
+/DWARF/stat.h/stat	88	40	__pad2	ushort
+/DWARF/stat.h/stat	88	44	st_size	__off_t
+/DWARF/stat.h/stat	88	48	st_blksize	__blksize_t
+/DWARF/stat.h/stat	88	52	st_blocks	__blkcnt_t
+/DWARF/stat.h/stat	88	56	st_atim	timespec
+/DWARF/stat.h/stat	88	64	st_mtim	timespec
+/DWARF/stat.h/stat	88	72	st_ctim	timespec
+/DWARF/stat.h/stat	88	80	__unused4	ulong
+/DWARF/stat.h/stat	88	84	__unused5	ulong
+/stat.h/stat	88	0	st_dev	__dev_t
+/stat.h/stat	88	8	__pad1	ushort
+/stat.h/stat	88	12	st_ino	__ino_t
+/stat.h/stat	88	16	st_mode	__mode_t
+/stat.h/stat	88	20	st_nlink	__nlink_t
+/stat.h/stat	88	24	st_uid	__uid_t
+/stat.h/stat	88	28	st_gid	__gid_t
+/stat.h/stat	88	32	st_rdev	__dev_t
+/stat.h/stat	88	40	__pad2	ushort
+/stat.h/stat	88	44	st_size	__off_t
+/stat.h/stat	88	48	st_blksize	__blksize_t
+/stat.h/stat	88	52	st_blocks	__blkcnt_t
+/stat.h/stat	88	56	st_atim	timespec
+/stat.h/stat	88	64	st_mtim	timespec
+/stat.h/stat	88	72	st_ctim	timespec
+/stat.h/stat	88	80	__unused4	ulong
+/stat.h/stat	88	84	__unused5	ulong
+/DWARF/stat.h/stat.conflict	88	0	st_dev	__dev_t
+/DWARF/stat.h/stat.conflict	88	8	__pad1	uint16_t
+/DWARF/stat.h/stat.conflict	88	12	st_ino	__ino_t
+/DWARF/stat.h/stat.conflict	88	16	st_mode	__mode_t
+/DWARF/stat.h/stat.conflict	88	20	st_nlink	__nlink_t
+/DWARF/stat.h/stat.conflict	88	24	st_uid	__uid_t
+/DWARF/stat.h/stat.conflict	88	28	st_gid	__gid_t
+/DWARF/stat.h/stat.conflict	88	32	st_rdev	__dev_t
+/DWARF/stat.h/stat.conflict	88	40	__pad2	uint16_t
+/DWARF/stat.h/stat.conflict	88	44	st_size	__off_t
+/DWARF/stat.h/stat.conflict	88	48	st_blksize	__blksize_t
+/DWARF/stat.h/stat.conflict	88	52	st_blocks	__blkcnt_t
+/DWARF/stat.h/stat.conflict	88	56	st_atim	timespec
+/DWARF/stat.h/stat.conflict	88	64	st_mtim	timespec
+/DWARF/stat.h/stat.conflict	88	72	st_ctim	timespec
+/DWARF/stat.h/stat.conflict	88	80	__unused4	ulong
+/DWARF/stat.h/stat.conflict	88	84	__unused5	ulong
+/DWARF/stat.h/stat.conflict1	96	0	st_dev	__dev_t
+/DWARF/stat.h/stat.conflict1	96	8	__pad1	ushort
+/DWARF/stat.h/stat.conflict1	96	12	__st_ino	__ino_t
+/DWARF/stat.h/stat.conflict1	96	16	st_mode	__mode_t
+/DWARF/stat.h/stat.conflict1	96	20	st_nlink	__nlink_t
+/DWARF/stat.h/stat.conflict1	96	24	st_uid	__uid_t
+/DWARF/stat.h/stat.conflict1	96	28	st_gid	__gid_t
+/DWARF/stat.h/stat.conflict1	96	32	st_rdev	__dev_t
+/DWARF/stat.h/stat.conflict1	96	40	__pad2	ushort
+/DWARF/stat.h/stat.conflict1	96	44	st_size	__off64_t
+/DWARF/stat.h/stat.conflict1	96	52	st_blksize	__blksize_t
+/DWARF/stat.h/stat.conflict1	96	56	st_blocks	__blkcnt64_t
+/DWARF/stat.h/stat.conflict1	96	64	st_atim	timespec
+/DWARF/stat.h/stat.conflict1	96	72	st_mtim	timespec
+/DWARF/stat.h/stat.conflict1	96	80	st_ctim	timespec
+/DWARF/stat.h/stat.conflict1	96	88	st_ino	__ino64_t
+/stat.h/stat64	96	0	st_dev	__dev_t
+/stat.h/stat64	96	8	__pad1	uint
+/stat.h/stat64	96	12	__st_ino	__ino_t
+/stat.h/stat64	96	16	st_mode	__mode_t
+/stat.h/stat64	96	20	st_nlink	__nlink_t
+/stat.h/stat64	96	24	st_uid	__uid_t
+/stat.h/stat64	96	28	st_gid	__gid_t
+/stat.h/stat64	96	32	st_rdev	__dev_t
+/stat.h/stat64	96	40	__pad2	uint
+/stat.h/stat64	96	44	st_size	__off64_t
+/stat.h/stat64	96	52	st_blksize	__blksize_t
+/stat.h/stat64	96	56	st_blocks	__blkcnt64_t
+/stat.h/stat64	96	64	st_atim	timespec
+/stat.h/stat64	96	72	st_mtim	timespec
+/stat.h/stat64	96	80	st_ctim	timespec
+/stat.h/stat64	96	88	st_ino	__ino64_t
+/DWARF/func.c/StdDevCtx	20	0	sum	double
+/DWARF/func.c/StdDevCtx	20	8	sum2	double
+/DWARF/func.c/StdDevCtx	20	16	cnt	int32_t
+/DWARF/func.c/SumCtx	16	0	sum	double
+/DWARF/func.c/SumCtx	16	8	cnt	int32_t
+/DWARF/func.c/SumCtx	16	12	seenFloat	u8
+/DWARF/func.c/SumCtx	16	0	sum	double
+/DWARF/func.c/SumCtx	16	8	cnt	int32_t
+/DWARF/func.c/SumCtx	16	12	seenFloat	u8
+/DWARF/sqliteInt.h/Table	56	0	zName	char *
+/DWARF/sqliteInt.h/Table	56	4	nCol	int32_t
+/DWARF/sqliteInt.h/Table	56	8	aCol	Column *
+/DWARF/sqliteInt.h/Table	56	12	iPKey	int32_t
+/DWARF/sqliteInt.h/Table	56	16	pIndex	Index *
+/DWARF/sqliteInt.h/Table	56	20	tnum	int32_t
+/DWARF/sqliteInt.h/Table	56	24	pSelect	Select *
+/DWARF/sqliteInt.h/Table	56	28	readOnly	u8
+/DWARF/sqliteInt.h/Table	56	29	iDb	u8
+/DWARF/sqliteInt.h/Table	56	30	isTransient	u8
+/DWARF/sqliteInt.h/Table	56	31	hasPrimKey	u8
+/DWARF/sqliteInt.h/Table	56	32	keyConf	u8
+/DWARF/sqliteInt.h/Table	56	33	autoInc	u8
+/DWARF/sqliteInt.h/Table	56	36	nRef	int32_t
+/DWARF/sqliteInt.h/Table	56	40	pTrigger	Trigger *
+/DWARF/sqliteInt.h/Table	56	44	pFKey	FKey *
+/DWARF/sqliteInt.h/Table	56	48	zColAff	char *
+/DWARF/sqliteInt.h/Table	56	52	addColOffset	int32_t
+/DWARF/table.c/TabResult	32	0	azResult	char * *
+/DWARF/table.c/TabResult	32	4	zErrMsg	char *
+/DWARF/table.c/TabResult	32	8	nResult	int32_t
+/DWARF/table.c/TabResult	32	12	nAlloc	int32_t
+/DWARF/table.c/TabResult	32	16	nRow	int32_t
+/DWARF/table.c/TabResult	32	20	nColumn	int32_t
+/DWARF/table.c/TabResult	32	24	nData	int32_t
+/DWARF/table.c/TabResult	32	28	rc	int32_t
+/DWARF/table.c/TabResult	32	0	azResult	char * *
+/DWARF/table.c/TabResult	32	4	zErrMsg	char *
+/DWARF/table.c/TabResult	32	8	nResult	int32_t
+/DWARF/table.c/TabResult	32	12	nAlloc	int32_t
+/DWARF/table.c/TabResult	32	16	nRow	int32_t
+/DWARF/table.c/TabResult	32	20	nColumn	int32_t
+/DWARF/table.c/TabResult	32	24	nData	int32_t
+/DWARF/table.c/TabResult	32	28	rc	int32_t
+/DWARF/timer.h/timer	16	0	interval	uint
+/DWARF/timer.h/timer	16	4	ctxt	void *
+/DWARF/timer.h/timer	16	8	call_back	_func_void_void_ptr *
+/DWARF/timer.h/timer	16	12	call_back_name	char *
+/DWARF/timer.c/timer_entry	20	0	timer	timer *
+/DWARF/timer.c/timer_entry	20	4	timeout	timeval
+/DWARF/timer.c/timer_entry	20	12	repeat	int
+/DWARF/timer.c/timer_entry	20	16	next	timer_entry *
+/DWARF/time.h/timespec	8	0	tv_sec	__time_t
+/DWARF/time.h/timespec	8	4	tv_nsec	long
+/time.h/timespec	8	0	tv_sec	__time_t
+/time.h/timespec	8	4	tv_nsec	long
+/DWARF/time.h/timeval	8	0	tv_sec	__time_t
+/DWARF/time.h/timeval	8	4	tv_usec	__suseconds_t
+/time.h/timeval	8	0	tv_sec	__time_t
+/time.h/timeval	8	4	tv_usec	__suseconds_t
+/DWARF/time.h/timezone	8	0	tz_minuteswest	int32_t
+/DWARF/time.h/timezone	8	4	tz_dsttime	int32_t
+/time.h/timezone	8	0	tz_minuteswest	int
+/time.h/timezone	8	4	tz_dsttime	int
+/DWARF/time.h/tm	44	0	tm_sec	int
+/DWARF/time.h/tm	44	4	tm_min	int
+/DWARF/time.h/tm	44	8	tm_hour	int
+/DWARF/time.h/tm	44	12	tm_mday	int
+/DWARF/time.h/tm	44	16	tm_mon	int
+/DWARF/time.h/tm	44	20	tm_year	int
+/DWARF/time.h/tm	44	24	tm_wday	int
+/DWARF/time.h/tm	44	28	tm_yday	int
+/DWARF/time.h/tm	44	32	tm_isdst	int
+/DWARF/time.h/tm	44	36	tm_gmtoff	long
+/DWARF/time.h/tm	44	40	tm_zone	char *
+/time.h/tm	44	0	tm_sec	int
+/time.h/tm	44	4	tm_min	int
+/time.h/tm	44	8	tm_hour	int
+/time.h/tm	44	12	tm_mday	int
+/time.h/tm	44	16	tm_mon	int
+/time.h/tm	44	20	tm_year	int
+/time.h/tm	44	24	tm_wday	int
+/time.h/tm	44	28	tm_yday	int
+/time.h/tm	44	32	tm_isdst	int
+/time.h/tm	44	36	tm_gmtoff	long
+/time.h/tm	44	40	tm_zone	char *
+/DWARF/time.h/tm.conflict	44	0	tm_sec	int32_t
+/DWARF/time.h/tm.conflict	44	4	tm_min	int32_t
+/DWARF/time.h/tm.conflict	44	8	tm_hour	int32_t
+/DWARF/time.h/tm.conflict	44	12	tm_mday	int32_t
+/DWARF/time.h/tm.conflict	44	16	tm_mon	int32_t
+/DWARF/time.h/tm.conflict	44	20	tm_year	int32_t
+/DWARF/time.h/tm.conflict	44	24	tm_wday	int32_t
+/DWARF/time.h/tm.conflict	44	28	tm_yday	int32_t
+/DWARF/time.h/tm.conflict	44	32	tm_isdst	int32_t
+/DWARF/time.h/tm.conflict	44	36	tm_gmtoff	long
+/DWARF/time.h/tm.conflict	44	40	tm_zone	char *
+/DWARF/sqliteInt.h/Token	8	0	z	uchar *
+/DWARF/sqliteInt.h/Token	8	4	dyn	uint:1
+/DWARF/sqliteInt.h/Token	8	4	n	uint:31
+/DWARF/parse.y/TrigEvent	8	0	a	int32_t
+/DWARF/parse.y/TrigEvent	8	4	b	IdList *
+/DWARF/sqliteInt.h/Trigger	40	0	name	char *
+/DWARF/sqliteInt.h/Trigger	40	4	table	char *
+/DWARF/sqliteInt.h/Trigger	40	8	iDb	u8
+/DWARF/sqliteInt.h/Trigger	40	9	iTabDb	u8
+/DWARF/sqliteInt.h/Trigger	40	10	op	u8
+/DWARF/sqliteInt.h/Trigger	40	11	tr_tm	u8
+/DWARF/sqliteInt.h/Trigger	40	12	pWhen	Expr *
+/DWARF/sqliteInt.h/Trigger	40	16	pColumns	IdList *
+/DWARF/sqliteInt.h/Trigger	40	20	foreach	int32_t
+/DWARF/sqliteInt.h/Trigger	40	24	nameToken	Token
+/DWARF/sqliteInt.h/Trigger	40	32	step_list	TriggerStep *
+/DWARF/sqliteInt.h/Trigger	40	36	pNext	Trigger *
+/DWARF/sqliteInt.h/TriggerStack	28	0	pTab	Table *
+/DWARF/sqliteInt.h/TriggerStack	28	4	newIdx	int32_t
+/DWARF/sqliteInt.h/TriggerStack	28	8	oldIdx	int32_t
+/DWARF/sqliteInt.h/TriggerStack	28	12	orconf	int32_t
+/DWARF/sqliteInt.h/TriggerStack	28	16	ignoreJump	int32_t
+/DWARF/sqliteInt.h/TriggerStack	28	20	pTrigger	Trigger *
+/DWARF/sqliteInt.h/TriggerStack	28	24	pNext	TriggerStack *
+/DWARF/sqliteInt.h/TriggerStep	40	0	op	int32_t
+/DWARF/sqliteInt.h/TriggerStep	40	4	orconf	int32_t
+/DWARF/sqliteInt.h/TriggerStep	40	8	pTrig	Trigger *
+/DWARF/sqliteInt.h/TriggerStep	40	12	pSelect	Select *
+/DWARF/sqliteInt.h/TriggerStep	40	16	target	Token
+/DWARF/sqliteInt.h/TriggerStep	40	24	pWhere	Expr *
+/DWARF/sqliteInt.h/TriggerStep	40	28	pExprList	ExprList *
+/DWARF/sqliteInt.h/TriggerStep	40	32	pIdList	IdList *
+/DWARF/sqliteInt.h/TriggerStep	40	36	pNext	TriggerStep *
+/DWARF/sqliteInt.h/TriggerStep	40	0	op	int32_t
+/DWARF/sqliteInt.h/TriggerStep	40	4	orconf	int32_t
+/DWARF/sqliteInt.h/TriggerStep	40	8	pTrig	Trigger *
+/DWARF/sqliteInt.h/TriggerStep	40	12	pSelect	Select *
+/DWARF/sqliteInt.h/TriggerStep	40	16	target	Token
+/DWARF/sqliteInt.h/TriggerStep	40	24	pWhere	Expr *
+/DWARF/sqliteInt.h/TriggerStep	40	28	pExprList	ExprList *
+/DWARF/sqliteInt.h/TriggerStep	40	32	pIdList	IdList *
+/DWARF/sqliteInt.h/TriggerStep	40	36	pNext	TriggerStep *
+/DWARF/typeinfo.h/typeinfo	20	0	name	char *
+/DWARF/typeinfo.h/typeinfo	20	4	size	size_t
+/DWARF/typeinfo.h/typeinfo	20	8	init	void *
+/DWARF/typeinfo.h/typeinfo	20	12	free	void *
+/DWARF/typeinfo.h/typeinfo	20	16	copy	void *
+/DWARF/vdbe.h/Vdbe	580	0	db	sqlite3 *
+/DWARF/vdbe.h/Vdbe	580	4	pPrev	Vdbe *
+/DWARF/vdbe.h/Vdbe	580	8	pNext	Vdbe *
+/DWARF/vdbe.h/Vdbe	580	12	trace	FILE *
+/DWARF/vdbe.h/Vdbe	580	16	nOp	int32_t
+/DWARF/vdbe.h/Vdbe	580	20	nOpAlloc	int32_t
+/DWARF/vdbe.h/Vdbe	580	24	aOp	Op *
+/DWARF/vdbe.h/Vdbe	580	28	nLabel	int32_t
+/DWARF/vdbe.h/Vdbe	580	32	nLabelAlloc	int32_t
+/DWARF/vdbe.h/Vdbe	580	36	aLabel	int32_t *
+/DWARF/vdbe.h/Vdbe	580	40	aStack	Mem *
+/DWARF/vdbe.h/Vdbe	580	44	pTos	Mem *
+/DWARF/vdbe.h/Vdbe	580	48	apArg	Mem * *
+/DWARF/vdbe.h/Vdbe	580	52	aColName	Mem *
+/DWARF/vdbe.h/Vdbe	580	56	nCursor	int32_t
+/DWARF/vdbe.h/Vdbe	580	60	apCsr	Cursor * *
+/DWARF/vdbe.h/Vdbe	580	64	nVar	int32_t
+/DWARF/vdbe.h/Vdbe	580	68	aVar	Mem *
+/DWARF/vdbe.h/Vdbe	580	72	azVar	char * *
+/DWARF/vdbe.h/Vdbe	580	76	okVar	int32_t
+/DWARF/vdbe.h/Vdbe	580	80	magic	int32_t
+/DWARF/vdbe.h/Vdbe	580	84	nMem	int32_t
+/DWARF/vdbe.h/Vdbe	580	88	aMem	Mem *
+/DWARF/vdbe.h/Vdbe	580	92	nCallback	int32_t
+/DWARF/vdbe.h/Vdbe	580	96	sFifo	Fifo
+/DWARF/vdbe.h/Vdbe	580	108	contextStackTop	int32_t
+/DWARF/vdbe.h/Vdbe	580	112	contextStackDepth	int32_t
+/DWARF/vdbe.h/Vdbe	580	116	contextStack	Context *
+/DWARF/vdbe.h/Vdbe	580	120	pc	int32_t
+/DWARF/vdbe.h/Vdbe	580	124	rc	int32_t
+/DWARF/vdbe.h/Vdbe	580	128	uniqueCnt	uint
+/DWARF/vdbe.h/Vdbe	580	132	errorAction	int32_t
+/DWARF/vdbe.h/Vdbe	580	136	inTempTrans	int32_t
+/DWARF/vdbe.h/Vdbe	580	140	returnStack	int32_t[100]
+/DWARF/vdbe.h/Vdbe	580	540	returnDepth	int32_t
+/DWARF/vdbe.h/Vdbe	580	544	nResColumn	int32_t
+/DWARF/vdbe.h/Vdbe	580	548	azResColumn	char * *
+/DWARF/vdbe.h/Vdbe	580	552	popStack	int32_t
+/DWARF/vdbe.h/Vdbe	580	556	zErrMsg	char *
+/DWARF/vdbe.h/Vdbe	580	560	resOnStack	u8
+/DWARF/vdbe.h/Vdbe	580	561	explain	u8
+/DWARF/vdbe.h/Vdbe	580	562	changeCntOn	u8
+/DWARF/vdbe.h/Vdbe	580	563	aborted	u8
+/DWARF/vdbe.h/Vdbe	580	564	expired	u8
+/DWARF/vdbe.h/Vdbe	580	568	nChange	int32_t
+/DWARF/vdbe.h/Vdbe	580	572	startTime	i64
+/DWARF/vdbeInt.h/VdbeFunc	16	0	pFunc	FuncDef *
+/DWARF/vdbeInt.h/VdbeFunc	16	4	nAux	int32_t
+/DWARF/vdbeInt.h/VdbeFunc	16	8	apAux	AuxData[1]
+/DWARF/vdbe.h/VdbeOp	20	0	opcode	u8
+/DWARF/vdbe.h/VdbeOp	20	4	p1	int32_t
+/DWARF/vdbe.h/VdbeOp	20	8	p2	int32_t
+/DWARF/vdbe.h/VdbeOp	20	12	p3	char *
+/DWARF/vdbe.h/VdbeOp	20	16	p3type	int32_t
+/DWARF/vdbe.h/VdbeOp	20	0	opcode	u8
+/DWARF/vdbe.h/VdbeOp	20	4	p1	int32_t
+/DWARF/vdbe.h/VdbeOp	20	8	p2	int32_t
+/DWARF/vdbe.h/VdbeOp	20	12	p3	char *
+/DWARF/vdbe.h/VdbeOp	20	16	p3type	int32_t
+/DWARF/vdbe.h/VdbeOpList	8	0	opcode	u8
+/DWARF/vdbe.h/VdbeOpList	8	1	p1	char
+/DWARF/vdbe.h/VdbeOpList	8	2	p2	short
+/DWARF/vdbe.h/VdbeOpList	8	4	p3	char *
+/DWARF/vdbe.h/VdbeOpList	8	0	opcode	u8
+/DWARF/vdbe.h/VdbeOpList	8	1	p1	char
+/DWARF/vdbe.h/VdbeOpList	8	2	p2	short
+/DWARF/vdbe.h/VdbeOpList	8	4	p3	char *
+/DWARF/where.c/WhereClause	296	0	pParse	Parse *
+/DWARF/where.c/WhereClause	296	4	nTerm	int32_t
+/DWARF/where.c/WhereClause	296	8	nSlot	int32_t
+/DWARF/where.c/WhereClause	296	12	a	WhereTerm *
+/DWARF/where.c/WhereClause	296	16	aStatic	WhereTerm[10]
+/DWARF/sqliteInt.h/WhereInfo	88	0	pParse	Parse *
+/DWARF/sqliteInt.h/WhereInfo	88	4	pTabList	SrcList *
+/DWARF/sqliteInt.h/WhereInfo	88	8	iTop	int32_t
+/DWARF/sqliteInt.h/WhereInfo	88	12	iContinue	int32_t
+/DWARF/sqliteInt.h/WhereInfo	88	16	iBreak	int32_t
+/DWARF/sqliteInt.h/WhereInfo	88	20	nLevel	int32_t
+/DWARF/sqliteInt.h/WhereInfo	88	24	a	WhereLevel[1]
+/DWARF/sqliteInt.h/WhereInfo	88	0	pParse	Parse *
+/DWARF/sqliteInt.h/WhereInfo	88	4	pTabList	SrcList *
+/DWARF/sqliteInt.h/WhereInfo	88	8	iTop	int32_t
+/DWARF/sqliteInt.h/WhereInfo	88	12	iContinue	int32_t
+/DWARF/sqliteInt.h/WhereInfo	88	16	iBreak	int32_t
+/DWARF/sqliteInt.h/WhereInfo	88	20	nLevel	int32_t
+/DWARF/sqliteInt.h/WhereInfo	88	24	a	WhereLevel[1]
+/DWARF/sqliteInt.h/WhereLevel	64	0	iFrom	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	4	flags	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	8	iMem	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	12	iLeftJoin	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	16	pIdx	Index *
+/DWARF/sqliteInt.h/WhereLevel	64	20	iTabCur	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	24	iIdxCur	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	28	brk	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	32	cont	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	36	top	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	40	op	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	44	p1	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	48	p2	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	52	nEq	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	56	nIn	int32_t
+/DWARF/sqliteInt.h/WhereLevel	64	60	aInLoop	int32_t *
+/DWARF/where.c/WhereTerm	28	0	pExpr	Expr *
+/DWARF/where.c/WhereTerm	28	4	iParent	i16
+/DWARF/where.c/WhereTerm	28	6	leftCursor	i16
+/DWARF/where.c/WhereTerm	28	8	leftColumn	i16
+/DWARF/where.c/WhereTerm	28	10	operator	u16
+/DWARF/where.c/WhereTerm	28	12	flags	u8
+/DWARF/where.c/WhereTerm	28	13	nChild	u8
+/DWARF/where.c/WhereTerm	28	16	pWC	WhereClause *
+/DWARF/where.c/WhereTerm	28	20	prereqRight	Bitmask
+/DWARF/where.c/WhereTerm	28	24	prereqAll	Bitmask
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy0	Token
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy30	TrigEvent
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy62	Expr *
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy151	SrcList *
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy198	Token
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy220	LimitVal
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy222	LikeOp
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy240	IdList *
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy280	int32_t
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy359	anon_struct_8_2_006ba7d6_for_yy359
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy360	TriggerStep *
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy361	AttachKey
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy375	Select *
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy418	ExprList *
+/DWARF/parse.c/yyStackEntry/YYMINORTYPE	12	0	yy493	int32_t
+/DWARF/parse.c/yyParser	2012	0	yyidx	int32_t
+/DWARF/parse.c/yyParser	2012	4	yyerrcnt	int32_t
+/DWARF/parse.c/yyParser	2012	8	pParse	Parse *
+/DWARF/parse.c/yyParser	2012	12	yystack	yyStackEntry[100]
+/DWARF/parse.c/yyParser	2012	0	yyidx	int32_t
+/DWARF/parse.c/yyParser	2012	4	yyerrcnt	int32_t
+/DWARF/parse.c/yyParser	2012	8	pParse	Parse *
+/DWARF/parse.c/yyParser	2012	12	yystack	yyStackEntry[100]
+/DWARF/parse.c/yyStackEntry	20	0	stateno	int32_t
+/DWARF/parse.c/yyStackEntry	20	4	major	int32_t
+/DWARF/parse.c/yyStackEntry	20	8	minor	YYMINORTYPE
+/DWARF/parse.c/yyStackEntry	20	0	stateno	int32_t
+/DWARF/parse.c/yyStackEntry	20	4	major	int32_t
+/DWARF/parse.c/yyStackEntry	20	8	minor	YYMINORTYPE

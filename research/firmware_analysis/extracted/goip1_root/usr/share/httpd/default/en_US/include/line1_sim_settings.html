@@ -1,0 +1,133 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L1_GSM_NUMBER:=$(line1_gsm_num)>
+  <%if $(line1_sim_exp!=LINE1_SIM_EXP)>
+   <%set LINE1_SIM_EXP:=$(line1_sim_exp)>
+   <%call system.exec: /httpd_bin/echocmd, SIM_EXP_SET1>
+  <%endif>
+  <%set L1_EXP_DROP:=$(line1_exp_drop='on'?'1':'0')>
+  <%set LINE1_TALK_T_ADJ:=$(line1_talk_t_adj)>
+  <%set L1_SIM_CALL_LIMIT:=$(line1_sim_call_limit)>
+  <%set L1_SIM_EXP_UNIT:=$(line1_sim_exp_unit)>
+  <%set L1_SIM_STRP_NUM:=$(line1_sim_strp_num)>
+  <%set L1_SIM_STRP_TIME:=$(line1_sim_strp_time)>
+  <%set L1_SIM_ID:=$(line1_sim_id)>
+<%if $(AREA!='CHN') || $(IMEI_CHANGE!='0')>
+  <%set LINE1_GSM_IMEI:=$(line1_gsm_imei)>
+<%endif>
+  <%set L1_GSM_PIN:=$(line1_gsm_pin)>
+  <%set L1_GSM_PIN2:=$(line1_gsm_pin2)>
+  <%set L1_CALLER_ANONYMOUS:=$(line1_gsm_caller_anonymous='on'?'1':'0')>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line1_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">GSM Number (Required by the Hunt Group Mode)</td>
+             <td width="160" class="text">
+             <input type="text" name="line1_gsm_num" id="line1_gsm_num" value="$(L1_GSM_NUMBER)" class="edit">
+             </td>
+            </tr>
+
+<%if $(AREA!='CHN') || $(IMEI_CHANGE!='0')>
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">IMEI</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_gsm_imei" id="line1_gsm_imei" value="$(LINE1_GSM_IMEI)" class="edit">
+             </td>
+            </tr>
+<%endif>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Unlock PIN</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_gsm_pin" id="line1_gsm_pin" value="$(L1_GSM_PIN)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Unlock PIN2</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_gsm_pin2" id="line1_gsm_pin2" value="$(L1_GSM_PIN2)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Talk Time Limit (m)</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_sim_exp" id="line1_sim_exp" value="$(LINE1_SIM_EXP)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+              <span>Drop Call when Talk Time Limit expires</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="line1_exp_drop" value="on" id="line1_exp_drop_enable" $(L1_EXP_DROP='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="line1_exp_drop" value="off" id="line1_exp_drop_disable" $(L1_EXP_DROP!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Talk Time Limit (m)/Call</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_sim_call_limit" id="line1_sim_call_limit" value="$(L1_SIM_CALL_LIMIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Talk Time Adjust(s)/Call</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_talk_t_adj" id="line1_talk_t_adj" value="$(LINE1_TALK_T_ADJ)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Billing Increment (s)</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_sim_exp_unit" id="line1_sim_exp_unit" value="$(L1_SIM_EXP_UNIT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert Number</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_sim_strp_num" id="line1_sim_strp_num" value="$(L1_SIM_STRP_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert ID</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_sim_id" id="line1_sim_id" value="$(L1_SIM_ID)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">SMS Alert Trigger (m)</td>
+             <td width="160" class="text">
+              <input type="text" name="line1_sim_strp_time" id="line1_sim_strp_time" value="$(L1_SIM_STRP_TIME)" class="edit">
+             </td>
+            </tr>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">
+<span>Hide My GSM Number</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line1_gsm_caller_anonymous" value="on" id="line1_gsm_caller_anonymous_enable" disabledbyelement="" onclick="toggle('line1_gsm_caller_anonymous_div', 1)" $(L1_CALLER_ANONYMOUS='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line1_gsm_caller_anonymous" value="off" id="line1_gsm_caller_anonymous_disable" disabledbyelement="" onclick="toggle('line1_gsm_caller_anonymous_div', 0)" $(L1_CALLER_ANONYMOUS!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+
+

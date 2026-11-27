@@ -1,0 +1,146 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L11_GSM_CF_UNCND_ENABLE:=$(line11_gsm_cf_uncnd_enable)>
+  <%if $(L11_GSM_CF_UNCND_ENABLE=1)>
+  <%set L11_GSM_CF_UNCND_NUM:=$(line11_gsm_cf_uncnd_num)>
+  <%endif>
+  <%set L11_GSM_CF_BUSY_ENABLE:=$(line11_gsm_cf_busy_enable)>
+  <%if $(L11_GSM_CF_BUSY_ENABLE=1)>
+  <%set L11_GSM_CF_BUSY_NUM:=$(line11_gsm_cf_busy_num)>
+  <%endif>
+  <%set L11_GSM_CF_NOREPLY_ENABLE:=$(line11_gsm_cf_noreply_enable)>
+  <%if $(L11_GSM_CF_NOREPLY_ENABLE=1)>
+  <%set L11_GSM_CF_NOREPLY_NUM:=$(line11_gsm_cf_noreply_num)>
+  <%endif>
+  <%set L11_GSM_CF_NOTREACHABLE_ENABLE:=$(line11_gsm_cf_notreachable_enable)>
+  <%if $(L11_GSM_CF_NOTREACHABLE_ENABLE=1)>
+  <%set L11_GSM_CF_NOTREACHABLE_NUM:=$(line11_gsm_cf_notreachable_num)>
+  <%endif>
+  <%call system.exec: /httpd_bin/echocmd, CFGGSMFW11>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title1" height="25" >呼叫转移</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="l1_gsm_cf_list" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;无条件转移</span>             </td>
+             <td width="180" class="text">
+              <input type="radio" name="line11_gsm_cf_uncnd_enable" value="1" id="line11_gsm_cf_uncnd_enable_enable" disabledbyelement="" onclick="toggle('line11_gsm_cf_uncnd_enable_div', 1)" $(L11_GSM_CF_UNCND_ENABLE='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="line11_gsm_cf_uncnd_enable" value="0" id="line11_gsm_cf_uncnd_enable_disable" disabledbyelement="" onclick="toggle('line11_gsm_cf_uncnd_enable_div', 0)" $(L11_GSM_CF_UNCND_ENABLE='0'?'checked':'')><span>禁用</span>     
+              <input type="radio" name="line11_gsm_cf_uncnd_enable" value="2" id="line11_gsm_cf_uncnd_enable_disable" disabledbyelement="" onclick="toggle('line11_gsm_cf_uncnd_enable_div', 0)" $(L11_GSM_CF_UNCND_ENABLE='2'?'checked':'')><span>不变动</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="line11_gsm_cf_uncnd_enable_div" class="$(L11_GSM_CF_UNCND_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;无条件转移号码</td>
+                 <td width="160" class="text">
+                  <input type="text" name="line11_gsm_cf_uncnd_num" id="line11_gsm_cf_uncnd_num" value="$(L11_GSM_CF_UNCND_NUM)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;遇忙转移</span>             </td>
+             <td width="180" class="text">
+              <input type="radio" name="line11_gsm_cf_busy_enable" value="1" id="line11_gsm_cf_busy_enable_enable" disabledbyelement="" onclick="toggle('line11_gsm_cf_busy_enable_div', 1)" $(L11_GSM_CF_BUSY_ENABLE='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="line11_gsm_cf_busy_enable" value="0" id="line11_gsm_cf_busy_enable_disable" disabledbyelement="" onclick="toggle('line11_gsm_cf_busy_enable_div', 0)" $(L11_GSM_CF_BUSY_ENABLE='0'?'checked':'')><span>禁用</span>           
+              <input type="radio" name="line11_gsm_cf_busy_enable" value="2" id="line11_gsm_cf_busy_enable_disable" disabledbyelement="" onclick="toggle('line11_gsm_cf_busy_enable_div', 0)" $(L11_GSM_CF_BUSY_ENABLE='2'?'checked':'')><span>不变动</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="line11_gsm_cf_busy_enable_div" class="$(L11_GSM_CF_BUSY_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;遇忙转移号码</td>
+                 <td width="160" class="text">
+                  <input type="text" name="line11_gsm_cf_busy_num" id="line11_gsm_cf_busy_num" value="$(L11_GSM_CF_BUSY_NUM)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;无应答转移</span>             </td>
+             <td width="180" class="text">
+              <input type="radio" name="line11_gsm_cf_noreply_enable" value="1" id="line11_gsm_cf_noreply_enable_enable" disabledbyelement="" onclick="toggle('line11_gsm_cf_noreply_enable_div', 1)" $(L11_GSM_CF_NOREPLY_ENABLE='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="line11_gsm_cf_noreply_enable" value="0" id="line11_gsm_cf_noreply_enable_disable" disabledbyelement="" onclick="toggle('line11_gsm_cf_noreply_enable_div', 0)" $(L11_GSM_CF_NOREPLY_ENABLE='0'?'checked':'')><span>禁用</span>  
+              <input type="radio" name="line11_gsm_cf_noreply_enable" value="2" id="line11_gsm_cf_noreply_enable_disable" disabledbyelement="" onclick="toggle('line11_gsm_cf_noreply_enable_div', 0)" $(L11_GSM_CF_NOREPLY_ENABLE='2'?'checked':'')><span>不变动</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="line11_gsm_cf_noreply_enable_div" class="$(L11_GSM_CF_NOREPLY_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;无应答转移号码</td>
+                 <td width="160" class="text">
+                  <input type="text" name="line11_gsm_cf_noreply_num" id="line11_gsm_cf_noreply_num" value="$(L11_GSM_CF_NOREPLY_NUM)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;不可及转移</span>             </td>
+             <td width="180" class="text">
+              <input type="radio" name="line11_gsm_cf_notreachable_enable" value="1" id="line11_gsm_cf_notreachable_enable_enable" disabledbyelement="" onclick="toggle('line11_gsm_cf_notreachable_enable_div', 1)" $(L11_GSM_CF_NOTREACHABLE_ENABLE='1'?'checked':'')><span>启用</span>
+              <input type="radio" name="line11_gsm_cf_notreachable_enable" value="0" id="line11_gsm_cf_notreachable_enable_disable" disabledbyelement="" onclick="toggle('line11_gsm_cf_notreachable_enable_div', 0)" $(L11_GSM_CF_NOTREACHABLE_ENABLE='0'?'checked':'')><span>禁用</span>
+              <input type="radio" name="line11_gsm_cf_notreachable_enable" value="2" id="line11_gsm_cf_notreachable_enable_disable" disabledbyelement="" onclick="toggle('line11_gsm_cf_notreachable_enable_div', 0)" $(L11_GSM_CF_NOTREACHABLE_ENABLE='2'?'checked':'')><span>不变动</span>             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+            <div id="line11_gsm_cf_notreachable_enable_div" class="$(L11_GSM_CF_NOTREACHABLE_ENABLE='1'?'visable':'invisible')">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;&nbsp;不可及转移号码</td>
+                 <td width="160" class="text">
+                  <input type="text" name="line11_gsm_cf_notreachable_num" id="line11_gsm_cf_notreachable_num" value="$(L11_GSM_CF_NOTREACHABLE_NUM)" class="edit">
+                 </td>
+                </tr>
+
+              </table>
+            </div>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

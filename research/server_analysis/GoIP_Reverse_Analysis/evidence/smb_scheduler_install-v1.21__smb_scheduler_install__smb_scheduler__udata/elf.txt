@@ -1,0 +1,79 @@
+ELF Header:
+  Magic:   7f 45 4c 46 01 01 01 00 00 00 00 00 00 00 00 00 
+  Class:                             ELF32
+  Data:                              2's complement, little endian
+  Version:                           1 (current)
+  OS/ABI:                            UNIX - System V
+  ABI Version:                       0
+  Type:                              EXEC (Executable file)
+  Machine:                           Intel 80386
+  Version:                           0x1
+  Entry point address:               0x80485f0
+  Start of program headers:          52 (bytes into file)
+  Start of section headers:          5128 (bytes into file)
+  Flags:                             0x0
+  Size of this header:               52 (bytes)
+  Size of program headers:           32 (bytes)
+  Number of program headers:         7
+  Size of section headers:           40 (bytes)
+  Number of section headers:         28
+  Section header string table index: 25
+
+Section Headers:
+  [Nr] Name              Type            Addr     Off    Size   ES Flg Lk Inf Al
+  [ 0]                   NULL            00000000 000000 000000 00      0   0  0
+  [ 1] .interp           PROGBITS        08048114 000114 000013 00   A  0   0  1
+  [ 2] .note.ABI-tag     NOTE            08048128 000128 000020 00   A  0   0  4
+  [ 3] .gnu.hash         GNU_HASH        08048148 000148 000024 04   A  4   0  4
+  [ 4] .dynsym           DYNSYM          0804816c 00016c 000160 10   A  5   1  4
+  [ 5] .dynstr           STRTAB          080482cc 0002cc 0000c4 00   A  0   0  1
+  [ 6] .gnu.version      VERSYM          08048390 000390 00002c 02   A  4   0  2
+  [ 7] .gnu.version_r    VERNEED         080483bc 0003bc 000030 00   A  5   1  4
+  [ 8] .rel.dyn          REL             080483ec 0003ec 000010 08   A  4   0  4
+  [ 9] .rel.plt          REL             080483fc 0003fc 000098 08   A  4  11  4
+  [10] .init             PROGBITS        08048494 000494 000017 00  AX  0   0  4
+  [11] .plt              PROGBITS        080484ac 0004ac 000140 04  AX  0   0  4
+  [12] .text             PROGBITS        080485f0 0005f0 000948 00  AX  0   0 16
+  [13] .fini             PROGBITS        08048f38 000f38 00001c 00  AX  0   0  4
+  [14] .rodata           PROGBITS        08048f54 000f54 00016b 00   A  0   0  4
+  [15] .eh_frame         PROGBITS        080490c0 0010c0 000004 00   A  0   0  4
+  [16] .ctors            PROGBITS        0804a0c4 0010c4 000008 00  WA  0   0  4
+  [17] .dtors            PROGBITS        0804a0cc 0010cc 000008 00  WA  0   0  4
+  [18] .jcr              PROGBITS        0804a0d4 0010d4 000004 00  WA  0   0  4
+  [19] .dynamic          DYNAMIC         0804a0d8 0010d8 0000c8 08  WA  5   0  4
+  [20] .got              PROGBITS        0804a1a0 0011a0 000004 04  WA  0   0  4
+  [21] .got.plt          PROGBITS        0804a1a4 0011a4 000058 04  WA  0   0  4
+  [22] .data             PROGBITS        0804a1fc 0011fc 00001c 00  WA  0   0  4
+  [23] .bss              NOBITS          0804a218 001218 000010 00  WA  0   0  4
+  [24] .comment          PROGBITS        00000000 001218 000114 00      0   0  1
+  [25] .shstrtab         STRTAB          00000000 00132c 0000db 00      0   0  1
+  [26] .symtab           SYMTAB          00000000 001868 0005e0 10     27  48  4
+  [27] .strtab           STRTAB          00000000 001e48 0003cc 00      0   0  1
+Key to Flags:
+  W (write), A (alloc), X (execute), M (merge), S (strings), I (info),
+  L (link order), O (extra OS processing required), G (group), T (TLS),
+  C (compressed), x (unknown), o (OS specific), E (exclude),
+  D (mbind), p (processor specific)
+
+Dynamic section at offset 0x10d8 contains 20 entries:
+  Tag        Type                         Name/Value
+ 0x00000001 (NEEDED)                     Shared library: [libc.so.6]
+ 0x0000000c (INIT)                       0x8048494
+ 0x0000000d (FINI)                       0x8048f38
+ 0x6ffffef5 (GNU_HASH)                   0x8048148
+ 0x00000005 (STRTAB)                     0x80482cc
+ 0x00000006 (SYMTAB)                     0x804816c
+ 0x0000000a (STRSZ)                      196 (bytes)
+ 0x0000000b (SYMENT)                     16 (bytes)
+ 0x00000015 (DEBUG)                      0x0
+ 0x00000003 (PLTGOT)                     0x804a1a4
+ 0x00000002 (PLTRELSZ)                   152 (bytes)
+ 0x00000014 (PLTREL)                     REL
+ 0x00000017 (JMPREL)                     0x80483fc
+ 0x00000011 (REL)                        0x80483ec
+ 0x00000012 (RELSZ)                      16 (bytes)
+ 0x00000013 (RELENT)                     8 (bytes)
+ 0x6ffffffe (VERNEED)                    0x80483bc
+ 0x6fffffff (VERNEEDNUM)                 1
+ 0x6ffffff0 (VERSYM)                     0x8048390
+ 0x00000000 (NULL)                       0x0

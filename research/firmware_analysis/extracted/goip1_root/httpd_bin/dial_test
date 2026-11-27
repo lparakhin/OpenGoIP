@@ -1,0 +1,2 @@
+#!/bin/sh
+write -n /etc/ipin "FLCT$1,$2,$3"

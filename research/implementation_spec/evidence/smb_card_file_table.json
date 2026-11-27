@@ -1,0 +1,41 @@
+{
+  "program": "smb_sim",
+  "sha256": "c2f7df31bf0640ed157c8cfa548dc3ceb0e03d7a9569d80e8afa983810196932",
+  "literal_address": "0000d410",
+  "table_address": "0x1fea4",
+  "entry_stride": 8,
+  "rows": [
+    {
+      "file_id": "0x6f07",
+      "parent": "0x7f20",
+      "kind": 1,
+      "bytes": "076f207f01000000"
+    },
+    {
+      "file_id": "0x2fe2",
+      "parent": "0x3f00",
+      "kind": 0,
+      "bytes": "e22f003f00000000"
+    },
+    {
+      "file_id": "0x0",
+      "parent": "0x0",
+      "kind": 0,
+      "bytes": "0000000000000000"
+    }
+  ],
+  "interpretation": "6F07/7F20 kind 1 = IMSI; 2FE2/3F00 kind 0 = ICCID; zero sentinel",
+  "evidence_functions": [
+    "0000d2e8",
+    "0000cf60",
+    "0000cfec",
+    "0000d420",
+    "0000d75c"
+  ],
+  "not_a_global_claim": "This is the bank inventory reader table, not the set of files the modem can access through relay.",
+  "report_entry_machine_words": {
+    "0000a500": "4d20a0e3ad0600ea",
+    "0000a508": "4c20a0e3ab0600ea"
+  },
+  "report_interpretation": "ARM MOV r2,#77 / #76 followed by branch to shared report builder, not stubs"
+}

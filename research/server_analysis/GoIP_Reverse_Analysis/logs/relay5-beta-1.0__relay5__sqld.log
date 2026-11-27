@@ -1,0 +1,130 @@
+openjdk version "25.0.4" 2026-07-21
+OpenJDK Runtime Environment (build 25.0.4+7-1-24.04-Ubuntu)
+OpenJDK 64-Bit Server VM (build 25.0.4+7-1-24.04-Ubuntu, mixed mode)
+INFO  Using log config file: jar:file:/tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml (LoggingInitialization)  
+INFO  Using log file: /root/.config/ghidra/ghidra_12.2_PUBLIC/application.log (LoggingInitialization)  
+INFO  Loading user preferences: /root/.config/ghidra/ghidra_12.2_PUBLIC/preferences (Preferences)  
+INFO  Searching for classes... (ClassSearcher)  
+INFO  Class search complete (1133 ms) (ClassSearcher)  
+INFO  Initializing SSL Context (DefaultSSLContextInitializer)  
+INFO  Initializing Random Number Generator... (SecureRandomFactory)  
+INFO  Random Number Generator initialization complete: NativePRNGNonBlocking (SecureRandomFactory)  
+INFO  Loaded 124 trusted CA certificate(s) from /etc/ssl/certs/ca-certificates.crt (UnixSystemTrustKeyStoreUtil)  
+INFO  Loaded 124 trusted CA certificates from the OS trust store. (DefaultTrustManagerFactory)  
+INFO  Loaded 125 trusted CA certificates from the Java default trust store. (DefaultTrustManagerFactory)  
+INFO  Headless startup complete (2860 ms) (AnalyzeHeadless)  
+INFO  Class searcher loaded 60 extension points (19 false positives) (ClassSearcher)  
+INFO  HEADLESS Script Paths:
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/SystemEmulation/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Swift/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/FunctionID/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/MicrosoftCodeAnalyzer/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/WildcardAssembler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Decompiler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/PyGhidra/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/8051/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/DATA/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/BSim/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/Atmel/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/DecompilerDependent/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/FileFormats/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/PIC/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/GnuDemangler/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/BytePatterns/ghidra_scripts
+    /workspace/scratch/a743920937ed/goip_reverse/scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/VersionTracking/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Debug/Debugger-rmi-trace/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/PDB/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Processors/JVM/ghidra_scripts
+    /tmp/anyconnect_tools/ghidra_12.2_PUBLIC/Ghidra/Features/Base/ghidra_scripts (HeadlessAnalyzer)  
+INFO  HEADLESS: execution starts (HeadlessAnalyzer)  
+INFO  Creating project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_12 (HeadlessAnalyzer)  
+INFO  Creating project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_12 (DefaultProject)  
+INFO  REPORT: Processing input files:  (HeadlessAnalyzer)  
+INFO       project: /workspace/scratch/a743920937ed/goip_reverse/projects/GoIP_12 (HeadlessAnalyzer)  
+INFO  IMPORTING: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__sqld (HeadlessAnalyzer)  
+INFO  Using Loader: Executable and Linking Format (ELF) (ProgramLoader)  
+INFO  Using Language/Compiler: x86:LE:32:default:gcc (ProgramLoader)  
+INFO  Using Library Search Path: [., /bin, /lib, /lib64, /lib/x86_64-linux-gnu, /lib/aarch64-linux-gnu, /usr/bin, /usr/lib, /usr/X11R6/bin, /usr/X11R6/lib, /usr/java/packages/lib, /usr/lib/x86_64-linux-gnu/jni, /usr/lib/x86_64-linux-gnu, /usr/lib/jni] (ProgramLoader)  
+INFO  Additional info:
+Loading file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__sqld?MD5=d3ecf7e362b6e51998e981cf84f34f02...
+ELF Relocation Failure: R_386_COPY (5, 0x5) at 08049d98 (Symbol = stderr) - Runtime copy not supported (4-bytes)
+------------------------------------------------
+
+Linking the External Programs of 'relay5-beta-1.0__relay5__sqld' to imported libraries...
+  [libc.so.6] -> not found in project
+------------------------------------------------
+
+Resolving External Symbols of [/relay5-beta-1.0__relay5__sqld] - 18 unresolved symbols, no external libraries configured - skipping
+ (ProgramLoader)  
+INFO  IMPORTING: Loaded 0 additional files (HeadlessAnalyzer)  
+INFO  ANALYZING all memory and code: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__sqld (HeadlessAnalyzer)  
+INFO  Unable to find DWARF information, skipping DWARF analysis (DWARFAnalyzer)  
+INFO  hit non-returning function, restarting decompiler switch analyzer later (DecompilerSwitchAnalyzer)  
+INFO  Packed database cache: /var/tmp/root-ghidra/packed-db-cache (PackedDatabaseCache)  
+INFO  Applied data type archive: generic_clib (ApplyDataArchiveAnalyzer)  
+INFO  -----------------------------------------------------
+    ASCII Strings                              0.415 secs
+    Apply Data Archives                        0.436 secs
+    Call Convention ID                         0.568 secs
+    Call-Fixup Installer                       0.006 secs
+    Create Address Tables                      0.002 secs
+    Create Function                            0.027 secs
+    DWARF                                      0.003 secs
+    Data Reference                             0.037 secs
+    Decompiler Switch Analysis                 0.038 secs
+    Decompiler Switch Analysis - One Time      0.785 secs
+    Demangler GNU                              0.028 secs
+    Disassemble Entry Points                   0.132 secs
+    ELF Scalar Operand References              0.016 secs
+    Embedded Media                             0.002 secs
+    External Entry References                  0.000 secs
+    Function ID                                0.037 secs
+    Function Start Pre Search                  0.009 secs
+    Function Start Search                      0.015 secs
+    Function Start Search After Code           0.001 secs
+    Function Start Search After Data           0.002 secs
+    GCC Exception Handlers                     0.013 secs
+    Non-Returning Functions - Discovered       0.003 secs
+    Non-Returning Functions - Known            0.003 secs
+    Reference                                  0.057 secs
+    Shared Return Calls                        0.008 secs
+    Source Language Support                    0.002 secs
+    Stack                                      0.068 secs
+    Subroutine References                      0.007 secs
+    Variadic Function Signature Override       1.182 secs
+    X86 Function Callee Purge                  0.026 secs
+    x86 Constant Reference Analyzer            0.171 secs
+-----------------------------------------------------
+     Total Time   4 secs
+-----------------------------------------------------
+ (AutoAnalysisManager)  
+INFO  REPORT: Analysis succeeded for file: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__sqld (HeadlessAnalyzer)  
+INFO  REPORT: Execute script: ExportGoip.java '/workspace/scratch/a743920937ed/goip_reverse/results'  (HeadlessAnalyzer)  
+INFO  SCRIPT: /workspace/scratch/a743920937ed/goip_reverse/scripts/ExportGoip.java (HeadlessAnalyzer)  
+WARN  Decompiling 0804a000, pcode error at 0804a000: Unable to disassemble EXTERNAL block location: 0804a000 (DecompileCallback)  
+WARN  Decompiling 0804a004, pcode error at 0804a004: Unable to disassemble EXTERNAL block location: 0804a004 (DecompileCallback)  
+WARN  Decompiling 0804a008, pcode error at 0804a008: Unable to disassemble EXTERNAL block location: 0804a008 (DecompileCallback)  
+WARN  Decompiling 0804a00c, pcode error at 0804a00c: Unable to disassemble EXTERNAL block location: 0804a00c (DecompileCallback)  
+WARN  Decompiling 0804a010, pcode error at 0804a010: Unable to disassemble EXTERNAL block location: 0804a010 (DecompileCallback)  
+WARN  Decompiling 0804a014, pcode error at 0804a014: Unable to disassemble EXTERNAL block location: 0804a014 (DecompileCallback)  
+WARN  Decompiling 0804a018, pcode error at 0804a018: Unable to disassemble EXTERNAL block location: 0804a018 (DecompileCallback)  
+WARN  Decompiling 0804a01c, pcode error at 0804a01c: Unable to disassemble EXTERNAL block location: 0804a01c (DecompileCallback)  
+WARN  Decompiling 0804a020, pcode error at 0804a020: Unable to disassemble EXTERNAL block location: 0804a020 (DecompileCallback)  
+WARN  Decompiling 0804a024, pcode error at 0804a024: Unable to disassemble EXTERNAL block location: 0804a024 (DecompileCallback)  
+WARN  Decompiling 0804a028, pcode error at 0804a028: Unable to disassemble EXTERNAL block location: 0804a028 (DecompileCallback)  
+WARN  Decompiling 0804a02c, pcode error at 0804a02c: Unable to disassemble EXTERNAL block location: 0804a02c (DecompileCallback)  
+WARN  Decompiling 0804a030, pcode error at 0804a030: Unable to disassemble EXTERNAL block location: 0804a030 (DecompileCallback)  
+WARN  Decompiling 0804a034, pcode error at 0804a034: Unable to disassemble EXTERNAL block location: 0804a034 (DecompileCallback)  
+WARN  Decompiling 0804a038, pcode error at 0804a038: Unable to disassemble EXTERNAL block location: 0804a038 (DecompileCallback)  
+WARN  Decompiling 0804a03c, pcode error at 0804a03c: Unable to disassemble EXTERNAL block location: 0804a03c (DecompileCallback)  
+WARN  Decompiling 0804a040, pcode error at 0804a040: Unable to disassemble EXTERNAL block location: 0804a040 (DecompileCallback)  
+WARN  Decompiling 0804a044, pcode error at 0804a044: Unable to disassemble EXTERNAL block location: 0804a044 (DecompileCallback)  
+WARN  Decompiling 0804a048, pcode error at 0804a048: Unable to disassemble EXTERNAL block location: 0804a048 (DecompileCallback)  
+INFO  ExportGoip.java> GOIP_EXPORT functions=54 decompiled=54 failed=0 (GhidraScript)  
+INFO  ANALYZING changes made by post scripts: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__sqld (HeadlessAnalyzer)  
+INFO  REPORT: Post-analysis succeeded for file: file:///workspace/scratch/a743920937ed/goip_reverse/inputs/relay5-beta-1.0__relay5__sqld (HeadlessAnalyzer)  
+INFO  /relay5-beta-1.0__relay5__sqld: file created (root) (LocalFileSystem)  
+INFO  REPORT: Save succeeded for: /relay5-beta-1.0__relay5__sqld (GoIP_12:/relay5-beta-1.0__relay5__sqld) (HeadlessAnalyzer)  
+INFO  REPORT: Import succeeded (HeadlessAnalyzer)  

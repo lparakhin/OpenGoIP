@@ -1,0 +1,978 @@
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+<script lang="javascript" src="/script/progress_bar.js"></script>
+<script lang="javascript">
+
+function ussd_send()
+{
+	if(document.getElementById("telnum").value == ""){
+		window.alert("cmd should not be empty!");
+		return false
+	}
+	return true
+}
+
+function ussd_exit()
+{
+	document.getElementById("action").value = "USET";
+	return true
+}
+
+function getElementText(elem)
+{
+	if(elem.childNodes.length > 0){
+		if(elem.childNodes.length > 1){
+			return elem.childNodes[1].nodeValue
+		}
+		else {
+			return elem.firstChild.nodeValue
+		}
+	}
+	return ""
+}
+
+function sms_error(msg, i)
+{
+	var stageobj=document.getElementById("msg"+i);
+	
+	if(stageobj){
+		stageobj.innerHTML = msg;
+	}
+	stageobj=document.getElementById("send"+i);
+	if(stageobj){
+		stageobj.innerHTML = " Line "+i+" Return: ";
+	}
+	document.getElementById("next_send").style.display="block";
+}
+
+var trycount = 0
+var sms_key="$(smskey)"
+
+function processGetPost(){
+	var myajax=ajaxpack.ajaxobj,i;
+	if (myajax.readyState == 4){ //if request of file completed
+		if (myajax.status==200){ 
+			var errors,error,stagetags,stage,keys,key;
+			for(i=1;i<=$(TELPORT);i++){
+				errors=myajax.responseXML.getElementsByTagName("error"+i);
+				if(errors.length){
+					error = getElementText(errors[0])
+				}
+				stagetags=myajax.responseXML.getElementsByTagName("status"+i);
+				if(stagetags.length){
+					stage = getElementText(stagetags[0])
+				}
+				if(error != ""){
+					sms_error(error, i);
+				}
+			}
+		}
+		trycount++;
+		for(i=1;i<=$(TELPORT);i++){
+			var stageobj=document.getElementById("send"+i);
+			if(stageobj && stageobj.innerHTML != " Line "+i+" Return: ") {
+				if(trycount > 10) sms_error("Can not get response from line", i);
+				else break;
+			}
+		}
+		if(i<=$(TELPORT)) setTimeout('getSmsInfo()', 3000);
+	}
+}
+
+function getSmsInfo()
+{
+	ajaxpack.getAjaxRequest("send_sms_status.xml", "line=$(line)", processGetPost, "text/xml")
+}
+
+setTimeout('getSmsInfo()', 2000);
+
+</script>
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+                <td colspan="2" class="title2" height="25">Send USSD</td>
+        </tr>
+	<tr>
+		<td width="120" height="25" class="title1" align="right">Line</td>
+		<td width="180" class="text">$(line='33'?' ALL':line)</td>
+	</tr>
+	<tr>
+		<td width="120" height="25" class="title1" align="right">Send Command</td>
+		<td width="180" class="text">$(telnum)</td>
+	</tr>
+
+</table>
+
+	<table cellSpacing="0" cellPadding="0" width="100%" border="1">
+<%if $(TELPORT -ge 1)>
+<%if $(line1=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send1"><img src="/images/progress.gif" border="0">Line 1 Sending...</td>
+        <td class="text" align="left"> <span id="msg1"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<%if $(line2=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send2"><img src="/images/progress.gif" border="0">Line 2 Sending...</td>
+        <td class="text" align="left"> <span id="msg2"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<%if $(line3=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send3"><img src="/images/progress.gif" border="0">Line 3 Sending...</td>
+        <td class="text" align="left"> <span id="msg3"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<%if $(line4=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send4"><img src="/images/progress.gif" border="0">Line 4 Sending...</td>
+        <td class="text" align="left"> <span id="msg4"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<%if $(line5=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send5"><img src="/images/progress.gif" border="0">Line 5 Sending...</td>
+        <td class="text" align="left"> <span id="msg5"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<%if $(line6=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send6"><img src="/images/progress.gif" border="0">Line 6 Sending...</td>
+        <td class="text" align="left"> <span id="msg6"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<%if $(line7=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send7"><img src="/images/progress.gif" border="0">Line 7 Sending...</td>
+        <td class="text" align="left"> <span id="msg7"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<%if $(line8=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send8"><img src="/images/progress.gif" border="0">Line 8 Sending...</td>
+        <td class="text" align="left"> <span id="msg8"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 9)>
+<%if $(line9=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send9"><img src="/images/progress.gif" border="0">Line 9 Sending...</td>
+        <td class="text" align="left"> <span id="msg9"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 10)>
+<%if $(line10=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send10"><img src="/images/progress.gif" border="0">Line 10 Sending...</td>
+        <td class="text" align="left"> <span id="msg10"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 11)>
+<%if $(line11=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send11"><img src="/images/progress.gif" border="0">Line 11 Sending...</td>
+        <td class="text" align="left"> <span id="msg11"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 12)>
+<%if $(line12=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send12"><img src="/images/progress.gif" border="0">Line 12 Sending...</td>
+        <td class="text" align="left"> <span id="msg12"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 13)>
+<%if $(line13=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send13"><img src="/images/progress.gif" border="0">Line 13 Sending...</td>
+        <td class="text" align="left"> <span id="msg13"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 14)>
+<%if $(line14=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send14"><img src="/images/progress.gif" border="0">Line 14 Sending...</td>
+        <td class="text" align="left"> <span id="msg14"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 15)>
+<%if $(line15=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send15"><img src="/images/progress.gif" border="0">Line 15 Sending...</td>
+        <td class="text" align="left"> <span id="msg15"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 16)>
+<%if $(line16=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send16"><img src="/images/progress.gif" border="0">Line 16 Sending...</td>
+        <td class="text" align="left"> <span id="msg16"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 17)>
+<%if $(line17=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send17"><img src="/images/progress.gif" border="0">Line 17 Sending...</td>
+        <td class="text" align="left"> <span id="msg17"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 18)>
+<%if $(line18=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send18"><img src="/images/progress.gif" border="0">Line 18 Sending...</td>
+        <td class="text" align="left"> <span id="msg18"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 19)>
+<%if $(line19=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send19"><img src="/images/progress.gif" border="0">Line 19 Sending...</td>
+        <td class="text" align="left"> <span id="msg19"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 20)>
+<%if $(line20=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send20"><img src="/images/progress.gif" border="0">Line 20 Sending...</td>
+        <td class="text" align="left"> <span id="msg20"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 21)>
+<%if $(line21=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send21"><img src="/images/progress.gif" border="0">Line 21 Sending...</td>
+        <td class="text" align="left"> <span id="msg21"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 22)>
+<%if $(line22=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send22"><img src="/images/progress.gif" border="0">Line 22 Sending...</td>
+        <td class="text" align="left"> <span id="msg22"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 23)>
+<%if $(line23=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send23"><img src="/images/progress.gif" border="0">Line 23 Sending...</td>
+        <td class="text" align="left"> <span id="msg23"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 24)>
+<%if $(line24=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send24"><img src="/images/progress.gif" border="0">Line 24 Sending...</td>
+        <td class="text" align="left"> <span id="msg24"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 25)>
+<%if $(line25=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send25"><img src="/images/progress.gif" border="0">Line 25 Sending...</td>
+        <td class="text" align="left"> <span id="msg25"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 26)>
+<%if $(line26=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send26"><img src="/images/progress.gif" border="0">Line 26 Sending...</td>
+        <td class="text" align="left"> <span id="msg26"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 27)>
+<%if $(line27=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send27"><img src="/images/progress.gif" border="0">Line 27 Sending...</td>
+        <td class="text" align="left"> <span id="msg27"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 28)>
+<%if $(line28=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send28"><img src="/images/progress.gif" border="0">Line 28 Sending...</td>
+        <td class="text" align="left"> <span id="msg28"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 29)>
+<%if $(line29=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send29"><img src="/images/progress.gif" border="0">Line 29 Sending...</td>
+        <td class="text" align="left"> <span id="msg29"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 30)>
+<%if $(line30=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send30"><img src="/images/progress.gif" border="0">Line 30 Sending...</td>
+        <td class="text" align="left"> <span id="msg30"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 31)>
+<%if $(line31=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send31"><img src="/images/progress.gif" border="0">Line 31 Sending...</td>
+        <td class="text" align="left"> <span id="msg31"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 32)>
+<%if $(line32=1)>
+        <tr>
+        <td width="120" height="30" class="title1" id="send32"><img src="/images/progress.gif" border="0">Line 32 Sending...</td>
+        <td class="text" align="left"> <span id="msg32"> </span></td>
+        </tr>
+<%endif>
+<%endif>
+	</table>
+<div id="next_send" class="invisible">
+<form action="ussd_info.html?type=ussd" method="post">
+        <div>
+        <table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+                <td colspan="3" class="text">
+             <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                <%if $(TELPORT -ge 1)>
+                <td class="text"><input name="line1" id="line1" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 0)" $(line1='1'?'checked':'')>Line 1&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 2)>
+                <td class="text"><input name="line2" id="line2" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 1)" $(line2='1'?'checked':'')>Line 2&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 3)>
+                <td class="text"><input name="line3" id="line3" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 2)" $(line3='1'?'checked':'')>Line 3&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 4)>
+                <td class="text"><input name="line4" id="line4" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 3)" $(line4='1'?'checked':'')>Line 4&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 5)>
+                <td class="text"><input name="line5" id="line5" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 4)" $(line5='1'?'checked':'')>Line 5&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 6)>
+                <td class="text"><input name="line6" id="line6" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 5)" $(line6='1'?'checked':'')>Line 6&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 7)>
+                <td class="text"><input name="line7" id="line7" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 6)" $(line7='1'?'checked':'')>Line 7&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 8)>
+                <td class="text"><input name="line8" id="line8" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 7)" $(line8='1'?'checked':'')>Line 8&nbsp;</td>
+                <%endif>
+		</tr><tr>
+                <%if $(TELPORT -ge 9)>
+                <td class="text"><input name="line9" id="line9" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 8)" $(line9='1'?'checked':'')>Line 9&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 10)>
+                <td class="text"><input name="line10" id="line10" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 9)" $(line10='1'?'checked':'')>Line 10&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 11)>
+                <td class="text"><input name="line11" id="line11" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 10)" $(line11='1'?'checked':'')>Line 11&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 12)>
+                <td class="text"><input name="line12" id="line12" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 11)" $(line12='1'?'checked':'')>Line 12&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 13)>
+                <td class="text"><input name="line13" id="line13" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 12)" $(line13='1'?'checked':'')>Line 13&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 14)>
+                <td class="text"><input name="line14" id="line14" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 13)" $(line14='1'?'checked':'')>Line 14&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 15)>
+                <td class="text"><input name="line15" id="line15" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 14)" $(line15='1'?'checked':'')>Line 15&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 16)>
+                <td class="text"><input name="line16" id="line16" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 15)" $(line16='1'?'checked':'')>Line 16&nbsp;</td>
+                <%endif>
+		</tr><tr>
+                <%if $(TELPORT -ge 17)>
+                <td class="text"><input name="line17" id="line17" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 16)" $(line17='1'?'checked':'')>Line 17&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 18)>
+                <td class="text"><input name="line18" id="line18" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 17)" $(line18='1'?'checked':'')>Line 18&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 19)>
+                <td class="text"><input name="line19" id="line19" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 18)" $(line19='1'?'checked':'')>Line 19&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 20)>
+                <td class="text"><input name="line20" id="line20" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 19)" $(line20='1'?'checked':'')>Line 20&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 21)>
+                <td class="text"><input name="line21" id="line21" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 20)" $(line21='1'?'checked':'')>Line 21&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 22)>
+                <td class="text"><input name="line22" id="line22" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 21)" $(line22='1'?'checked':'')>Line 22&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 23)>
+                <td class="text"><input name="line23" id="line23" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 22)" $(line23='1'?'checked':'')>Line 23&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 24)>
+                <td class="text"><input name="line24" id="line24" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 23)" $(line24='1'?'checked':'')>Line 24&nbsp;</td>
+                <%endif>
+		</tr><tr>
+                <%if $(TELPORT -ge 25)>
+                <td class="text"><input name="line25" id="line25" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 24)" $(line25='1'?'checked':'')>Line 25&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 26)>
+                <td class="text"><input name="line26" id="line26" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 25)" $(line26='1'?'checked':'')>Line 26&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 27)>
+                <td class="text"><input name="line27" id="line27" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 26)" $(line27='1'?'checked':'')>Line 27&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 28)>
+                <td class="text"><input name="line28" id="line28" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 27)" $(line28='1'?'checked':'')>Line 28&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 29)>
+                <td class="text"><input name="line29" id="line29" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 28)" $(line29='1'?'checked':'')>Line 29&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 30)>
+                <td class="text"><input name="line30" id="line30" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 29)" $(line30='1'?'checked':'')>Line 30&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 31)>
+                <td class="text"><input name="line31" id="line31" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 30)" $(line31='1'?'checked':'')>Line 31&nbsp;</td>
+                <%endif>
+                <%if $(TELPORT -ge 32)>
+                <td class="text"><input name="line32" id="line32" type='checkbox' value="1" onclick="toggle2('ussd_send_tab', $(TELPORT), 31)" $(line32='1'?'checked':'')>Line 32&nbsp;</td>
+                <%endif>
+                </tr>
+                <td class="text"><input name="all" id="all" type='checkbox' value="1" onclick="CheckAll()">All Lines&nbsp;</td>
+              </table>
+                </td>
+        </tr>
+        </table>
+        </div>
+        <!-- -->
+        <div id="ussd_send_tab_0_div" class="visable">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 1 GSM Status:</td>
+                                <td width="160" class="text">$(LINE1_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 1 GSM Number:</td>
+                                <td width="160" class="text">$(L1_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%if $(TELPORT -ge 2)>
+        <div id="ussd_send_tab_1_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 2 GSM Status:</td>
+                                <td width="160" class="text">$(LINE2_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 2 GSM Number:</td>
+                                <td width="160" class="text">$(L2_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 3)>
+        <div id="ussd_send_tab_2_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 3 GSM Status:</td>
+                                <td width="160" class="text">$(LINE3_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 3 GSM Number:</td>
+                                <td width="160" class="text">$(L3_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 4)>
+        <div id="ussd_send_tab_3_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 4 GSM Status:</td>
+                                <td width="160" class="text">$(LINE4_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 4 GSM Number:</td>
+                                <td width="160" class="text">$(L4_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 5)>
+        <div id="ussd_send_tab_4_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 5 GSM Status:</td>
+                                <td width="160" class="text">$(LINE5_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 5 GSM Number:</td>
+                                <td width="160" class="text">$(L5_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 6)>
+        <div id="ussd_send_tab_5_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 6 GSM Status:</td>
+                                <td width="160" class="text">$(LINE6_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 6 GSM Number:</td>
+                                <td width="160" class="text">$(L6_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 7)>
+        <div id="ussd_send_tab_6_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 7 GSM Status:</td>
+                                <td width="160" class="text">$(LINE7_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 7 GSM Number:</td>
+                                <td width="160" class="text">$(L7_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 8)>
+        <div id="ussd_send_tab_7_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 8 GSM Status:</td>
+                                <td width="160" class="text">$(LINE8_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 8 GSM Number:</td>
+                                <td width="160" class="text">$(L8_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 9)>
+        <div id="ussd_send_tab_8_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 9 GSM Status:</td>
+                                <td width="160" class="text">$(LINE9_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 9 GSM Number:</td>
+                                <td width="160" class="text">$(L9_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 10)>
+        <div id="ussd_send_tab_9_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 10 GSM Status:</td>
+                                <td width="160" class="text">$(LINE10_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 10 GSM Number:</td>
+                                <td width="160" class="text">$(L10_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 11)>
+        <div id="ussd_send_tab_10_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 11 GSM Status:</td>
+                                <td width="160" class="text">$(LINE11_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 11 GSM Number:</td>
+                                <td width="160" class="text">$(L11_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 12)>
+        <div id="ussd_send_tab_11_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 12 GSM Status:</td>
+                                <td width="160" class="text">$(LINE12_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 12 GSM Number:</td>
+                                <td width="160" class="text">$(L12_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 13)>
+        <div id="ussd_send_tab_12_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 13 GSM Status:</td>
+                                <td width="160" class="text">$(LINE13_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 13 GSM Number:</td>
+                                <td width="160" class="text">$(L13_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 14)>
+        <div id="ussd_send_tab_13_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 14 GSM Status:</td>
+                                <td width="160" class="text">$(LINE14_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 14 GSM Number:</td>
+                                <td width="160" class="text">$(L14_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 15)>
+        <div id="ussd_send_tab_14_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 15 GSM Status:</td>
+                                <td width="160" class="text">$(LINE15_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 15 GSM Number:</td>
+                                <td width="160" class="text">$(L15_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 16)>
+        <div id="ussd_send_tab_15_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 16 GSM Status:</td>
+                                <td width="160" class="text">$(LINE16_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 16 GSM Number:</td>
+                                <td width="160" class="text">$(L16_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 17)>
+        <div id="ussd_send_tab_16_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 17 GSM Status:</td>
+                                <td width="160" class="text">$(LINE17_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 17 GSM Number:</td>
+                                <td width="160" class="text">$(L17_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 18)>
+        <div id="ussd_send_tab_17_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 18 GSM Status:</td>
+                                <td width="160" class="text">$(LINE18_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 18 GSM Number:</td>
+                                <td width="160" class="text">$(L18_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 19)>
+        <div id="ussd_send_tab_18_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 19 GSM Status:</td>
+                                <td width="160" class="text">$(LINE19_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 19 GSM Number:</td>
+                                <td width="160" class="text">$(L19_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 20)>
+        <div id="ussd_send_tab_19_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 20 GSM Status:</td>
+                                <td width="160" class="text">$(LINE20_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 20 GSM Number:</td>
+                                <td width="160" class="text">$(L20_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 21)>
+        <div id="ussd_send_tab_20_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 21 GSM Status:</td>
+                                <td width="160" class="text">$(LINE21_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 21 GSM Number:</td>
+                                <td width="160" class="text">$(L21_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 22)>
+        <div id="ussd_send_tab_21_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 22 GSM Status:</td>
+                                <td width="160" class="text">$(LINE22_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 22 GSM Number:</td>
+                                <td width="160" class="text">$(L22_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 23)>
+        <div id="ussd_send_tab_22_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 23 GSM Status:</td>
+                                <td width="160" class="text">$(LINE23_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 23 GSM Number:</td>
+                                <td width="160" class="text">$(L23_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 24)>
+        <div id="ussd_send_tab_23_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 24 GSM Status:</td>
+                                <td width="160" class="text">$(LINE24_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 24 GSM Number:</td>
+                                <td width="160" class="text">$(L24_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 25)>
+        <div id="ussd_send_tab_24_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 25 GSM Status:</td>
+                                <td width="160" class="text">$(LINE25_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 25 GSM Number:</td>
+                                <td width="160" class="text">$(L25_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 26)>
+        <div id="ussd_send_tab_25_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 26 GSM Status:</td>
+                                <td width="160" class="text">$(LINE26_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 26 GSM Number:</td>
+                                <td width="160" class="text">$(L26_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 27)>
+        <div id="ussd_send_tab_26_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 27 GSM Status:</td>
+                                <td width="160" class="text">$(LINE27_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 27 GSM Number:</td>
+                                <td width="160" class="text">$(L27_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 28)>
+        <div id="ussd_send_tab_27_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 28 GSM Status:</td>
+                                <td width="160" class="text">$(LINE28_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 28 GSM Number:</td>
+                                <td width="160" class="text">$(L28_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 29)>
+        <div id="ussd_send_tab_28_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 29 GSM Status:</td>
+                                <td width="160" class="text">$(LINE29_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 29 GSM Number:</td>
+                                <td width="160" class="text">$(L29_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 30)>
+        <div id="ussd_send_tab_29_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 30 GSM Status:</td>
+                                <td width="160" class="text">$(LINE30_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 30 GSM Number:</td>
+                                <td width="160" class="text">$(L30_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 31)>
+        <div id="ussd_send_tab_30_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 31 GSM Status:</td>
+                                <td width="160" class="text">$(LINE31_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 31 GSM Number:</td>
+                                <td width="160" class="text">$(L31_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 32)>
+        <div id="ussd_send_tab_31_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 32 GSM Status:</td>
+                                <td width="160" class="text">$(LINE32_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 32 GSM Number:</td>
+                                <td width="160" class="text">$(L32_GSM_NUMBER)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+
+<input type="hIdden" name="smskey" value="$(system.time)">
+<input type="hIdden" id="action" name="action" value="USSD">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+        <tr>
+                <td class="title1" width="120" align="right" height="30">USSD Command:</td>
+                <td align="center" width="220"><input type="text" id="telnum" name="telnum" class="edit"></td>
+                <td><input type="submit" name="send" class="button" value="Send" onClick="return ussd_send()">&nbsp;&nbsp;&nbsp;<input type="submit" name="send" class="button" value="Disconnect" onClick="return ussd_exit()"></td>
+        </tr>
+</table>
+</form>
+
+
+</div>
+<script lang="javascript">
+function CheckAll()
+{
+	var i;
+	var ck=document.getElementById("all").checked;
+	for(i=1;i<=$(TELPORT);i++){
+		document.getElementById("line"+i).checked=ck;
+	}
+}
+</script>

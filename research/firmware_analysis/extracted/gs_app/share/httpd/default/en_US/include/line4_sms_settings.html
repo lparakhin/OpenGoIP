@@ -1,0 +1,173 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L4_SMS_SENDER:=$(line4_sms_sender='on'?'1':'0')>
+  <%if $(L4_SMS_SENDER=1)>
+  <%set L4_SMS_SERVER:=$(line4_sms_server)>
+  <%set L4_SMS_PORT:=$(line4_sms_port)>
+  <%set L4_SMS_CLI_ID:=$(line4_sms_cli_id)>
+  <%set L4_SMS_CLI_PASSWD:=$(line4_sms_cli_passwd)>
+  <%endif>
+  <%set LINE4_SMS_NUM_MAP:=$(line4_sms_num_map)>
+  <%if $(line4_sms_limit!=LINE4_SMS_LIMIT)>
+   <%set LINE4_SMS_LIMIT:=$(line4_sms_limit)>
+   <%call system.exec: /usr/bin/echocmd, SMS_LIMIT_SET4>
+  <%endif>
+  <%set LINE4_SMS_INTERVAL:=$(line4_sms_interval)>
+  <%set LINE4_SMS_VALIDITY_TIME:=$(line4_sms_validity_time)>
+  <%set LINE4_SIM_SMSC:=$(line4_sim_smsc='on'?'1':'0')>
+  <%set LINE4_SMS_MAIL:=$(line4_sms_mail='on'?'1':'0')>
+  <%if $(LINE4_SMS_MAIL=1)>
+  <%set LINE4_MAIL_TO:=$(line4_mail_to)>
+  <%set LINE4_MAIL_SVR:=$(line4_mail_svr)>
+  <%set LINE4_MAIL_ID:=$(line4_mail_id)>
+  <%set LINE4_MAIL_PASSWD:=$(line4_mail_passwd)>
+  <%endif>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line4_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>SMS Server</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line4_sms_sender" value="on" id="line4_sms_sender_enable" onclick="toggle('line4_sms_sender_div', 1)" $(L4_SMS_SENDER='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line4_sms_sender" value="off" id="line4_sms_sender_disable" disabledbyelement="" onclick="toggle('line4_sms_sender_div', 0)" $(L4_SMS_SENDER!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line4_sms_sender_div" class="$(L4_SMS_SENDER='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;SMS Server IP</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line4_sms_server" id="line4_sms_server" value="$(L4_SMS_SERVER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;SMS Server Port</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line4_sms_port" id="line4_sms_port" value="$(L4_SMS_PORT)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;SMS Client ID</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line4_sms_cli_id" id="line4_sms_cli_id" value="$(L4_SMS_CLI_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line4_sms_cli_passwd" id="line4_sms_cli_passwd" value="$(L4_SMS_CLI_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>SMS Number Plan</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line4_sms_num_map" id="line4_sms_num_map" value="$(LINE4_SMS_NUM_MAP)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>SMS Count Limit</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line4_sms_limit" id="line4_sms_limit" value="$(LINE4_SMS_LIMIT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>Send Interval (s)</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line4_sms_interval" id="line4_sms_interval" value="$(LINE4_SMS_INTERVAL)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>Validity Period</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line4_sms_validity_time" id="line4_sms_validity_time" value="$(LINE4_SMS_VALIDITY_TIME)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>Send SMSC Number</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line4_sim_smsc" value="on" id="line4_sim_smsc_enable" $(LINE4_SIM_SMSC='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line4_sim_smsc" value="off" id="line4_sim_smsc_disable" disabledbyelement="" $(LINE4_SIM_SMSC!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>SMS to Email</span></td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line4_sms_mail" value="on" id="line4_sms_mail_enable" onclick="toggle('line4_sms_mail_div', 1)" $(LINE4_SMS_MAIL='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line4_sms_mail" value="off" id="line4_sms_mail_disable" disabledbyelement="" onclick="toggle('line4_sms_mail_div', 0)" $(LINE4_SMS_MAIL!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line4_sms_mail_div" class="$(LINE4_SMS_MAIL='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                           <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Outgoing Email Server(SMTP)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line4_mail_svr" id="line4_mail_svr" value="$(LINE4_MAIL_SVR)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;User Name</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line4_mail_id" id="line4_mail_id" value="$(LINE4_MAIL_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line4_mail_passwd" id="line4_mail_passwd" value="$(LINE4_MAIL_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;Forwarding Email Address</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line4_mail_to" id="line4_mail_to" value="$(LINE4_MAIL_TO)" class="edit">
+                             </td>
+                            </tr>
+ 
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

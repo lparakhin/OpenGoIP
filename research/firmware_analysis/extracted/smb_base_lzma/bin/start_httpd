@@ -1,0 +1,33 @@
+#!/bin/sh
+
+#[ "${HTTPD_STARTED}" = "1" ] && svcctl start reboot
+#setsyscfg HTTPD_STARTED=1
+#setsyscfg WD_TIMER=100
+syscfgctl apply
+HTTP_PORT=`getsyscfg HTTP_PORT`
+
+dir="/usr/share/httpd"
+
+if [ -f "/usr/share/httpd/${VENID}/${LANG}/status.html" ]
+then
+	index="${VENID}/${LANG}/status.html"
+elif [ -f "/usr/share/httpd/${VENID}/status.html" ]
+then
+	index="${VENID}/status.html"
+elif [ -f "/usr/share/httpd/default/${LANG}/status.html" ]
+then
+	index="default/${LANG}/status.html"
+else
+	index="en_US/tools.html"
+	dir="/home/httpd"
+fi
+
+if [ -z ${HTTP_PORT} ]
+then
+	HTTP_PORT="80"
+else
+	HTTP_PORT="${HTTP_PORT}"
+fi
+
+exec /sbin/httpd -r $dir -i $index -p $HTTP_PORT
+

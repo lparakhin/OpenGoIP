@@ -1,0 +1,9 @@
+<%include include/auth.csp>
+<%if $(update.already_started='0')>
+<%call system.exec: /usr/sbin/debug_rp, "WEB reseting">
+<%call system.reset>
+<%set REBOOT_KEY:=$(system.time)>
+<%call system.reboot>
+<%else>
+  <%call httpd.relativeRedirect: upgrd_info.html>
+<%endif>

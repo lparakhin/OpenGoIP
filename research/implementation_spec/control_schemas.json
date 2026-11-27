@@ -1,0 +1,255 @@
+{
+  "revision": "0.13",
+  "byte_order": "little",
+  "source_profiles": [
+    "Scheduler1.21",
+    "GS-4.01-102",
+    "SMBT32-1.01-4-10"
+  ],
+  "controls": [
+    {
+      "command": 10,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "empty",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 12,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 11,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "empty",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 12,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 40,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "empty",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 12,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 41,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "empty",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 12,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 42,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "empty",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 12,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 43,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "ascii_digits15",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 27,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 44,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "i32_words",
+      "words": 2,
+      "body_offset": 12,
+      "normalized_size": 20,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 45,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "i32_words",
+      "words": 8,
+      "body_offset": 12,
+      "normalized_size": 44,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false,
+      "field_names": [
+        "limit_t_seconds",
+        "unit_seconds",
+        "schedule_remaining_seconds",
+        "schedule_remaining_calls",
+        "no_ring_limit",
+        "no_answer_limit",
+        "short_call_limit",
+        "short_time_seconds"
+      ]
+    },
+    {
+      "command": 46,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "i32_words",
+      "words": 2,
+      "body_offset": 12,
+      "normalized_size": 20,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false,
+      "field_names": [
+        "sim_sms_remaining",
+        "active_schedule_sms_remaining"
+      ]
+    },
+    {
+      "command": 60,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "empty",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 12,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 61,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "empty",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 12,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 90,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "empty",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 12,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 91,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "empty",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 12,
+      "aux_semantics": "binding_state_flag",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 92,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "empty",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 12,
+      "aux_semantics": "disable_flag",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 102,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "c_string",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": null,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 104,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "c_string",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": null,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 105,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "c_string",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": null,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 130,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "c_string",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": null,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 131,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "c_string",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": null,
+      "aux_semantics": "dial_parameter",
+      "universal_execution_ack": false
+    },
+    {
+      "command": 201,
+      "header": "C12",
+      "direction": "server_to_device",
+      "body_kind": "empty",
+      "words": null,
+      "body_offset": 12,
+      "normalized_size": 12,
+      "aux_semantics": "reserved_zero",
+      "universal_execution_ack": false
+    }
+  ],
+  "special_A100": {
+    "length": 40,
+    "body_offset": 32,
+    "body": [
+      "timestamp_seconds_u32",
+      "timestamp_microseconds_u32"
+    ],
+    "direction": "server_probe_device_reply",
+    "role": 2
+  }
+}

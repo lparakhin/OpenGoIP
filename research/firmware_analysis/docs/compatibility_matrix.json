@@ -1,0 +1,60 @@
+{
+  "revision": "0.8",
+  "date": "2026-11-11",
+  "scope": "phase1_without_voice",
+  "protocol_fully_specified": false,
+  "live_adapters_implemented": false,
+  "full_compatibility_confirmed": false,
+  "profiles": [
+    {
+      "firmware": "GHSFVT-1.1-68-9.pkg",
+      "sha256": "d17b949477a9570bc4b1bcb291e6aa58e60a2b73caa09ac8b01dbcdbababfa16",
+      "static_analysis_available": true,
+      "hardware_identity_confirmed": false,
+      "hardware_acceptance": "not_run",
+      "runtime_adapter_admitted": false,
+      "full_management_ready": false,
+      "note": "Audit record, not a runtime capability resolver. Installed hardware/modem revisions must be inventoried."
+    },
+    {
+      "firmware": "GST1610-1.01-70-18.pkg",
+      "sha256": "950253068b36807b17802c50ba0e91854a3d6c88acfb28b60684aa6010128330",
+      "static_analysis_available": true,
+      "hardware_identity_confirmed": false,
+      "hardware_acceptance": "not_run",
+      "runtime_adapter_admitted": false,
+      "full_management_ready": false,
+      "note": "Audit record, not a runtime capability resolver. Installed hardware/modem revisions must be inventoried."
+    },
+    {
+      "firmware": "SMBT32-1.01-4-10.pkg",
+      "sha256": "92037db6f9b54e2455384941a89b6007ebafa60506555d54f0bb47d55819d638",
+      "static_analysis_available": true,
+      "hardware_identity_confirmed": false,
+      "hardware_acceptance": "not_run",
+      "runtime_adapter_admitted": false,
+      "full_management_ready": false,
+      "note": "Audit record, not a runtime capability resolver. Installed hardware/modem revisions must be inventoried."
+    },
+    {
+      "firmware": "GS-4.01-102.pkg",
+      "sha256": "988393217933e67da68d21bcf862acdfbcc7bb72ef042f60a61d97d2801b8bbd",
+      "static_analysis_available": true,
+      "hardware_identity_confirmed": false,
+      "hardware_acceptance": "not_run",
+      "runtime_adapter_admitted": false,
+      "full_management_ready": false,
+      "note": "Audit record, not a runtime capability resolver. Installed hardware/modem revisions must be inventoried."
+    }
+  ],
+  "blockers": [
+    "COMP-P0-01",
+    "COMP-P0-02",
+    "COMP-P0-03",
+    "COMP-P0-04",
+    "COMP-P0-05",
+    "COMP-P0-06",
+    "COMP-P0-07",
+    "COMP-P0-08"
+  ]
+}

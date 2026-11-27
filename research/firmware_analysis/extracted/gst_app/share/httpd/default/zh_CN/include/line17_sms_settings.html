@@ -1,0 +1,198 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L17_SMS_SENDER:=$(line17_sms_sender='on'?'1':'0')>
+  <%if $(L17_SMS_SENDER=1)>
+  <%set L17_SMS_SERVER:=$(line17_sms_server)>
+  <%set L17_SMS_PORT:=$(line17_sms_port)>
+  <%set L17_SMS_CLI_ID:=$(line17_sms_cli_id)>
+  <%set L17_SMS_CLI_PASSWD:=$(line17_sms_cli_passwd)>
+  <%endif>
+  <%call system.exec: /httpd_bin/echocmd, SMS_SVR17>
+  <%set LINE17_SMS_NUM_MAP:=$(line17_sms_num_map)>
+  <%if $(line17_sms_limit!=LINE17_SMS_LIMIT)>
+   <%set LINE17_SMS_LIMIT:=$(line17_sms_limit)>
+   <%call system.exec: /httpd_bin/echocmd, SMS_LIMIT_SET17>
+  <%endif>
+  <%set LINE17_SMS_INTERVAL:=$(line17_sms_interval)>
+
+  <%set L17_SMS_FN:=$(l17_sms_fw_num)>
+  <%set L17_SMS_FGN:=$(l17_sms_fw_gsm_num)>
+
+  <%if $(GSM_MODULE!='MC8618')>
+  <%set LINE17_SMS_VALIDITY_TIME:=$(line17_sms_validity_time)>
+  <%set L17_SMSC_NUM:=$(line17_smsc_num)>
+  <%endif>
+  <%set LINE17_SMS_MAIL:=$(line17_sms_mail='on'?'1':'0')>
+  <%if $(LINE17_SMS_MAIL=1)>
+  <%set LINE17_MAIL_TO:=$(line17_mail_to)>
+  <%set LINE17_MAIL_SVR:=$(line17_mail_svr)>
+  <%set LINE17_MAIL_ID:=$(line17_mail_id)>
+  <%set LINE17_MAIL_PASSWD:=$(line17_mail_passwd)>
+  <%endif>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line17_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>短信发送服务器</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line17_sms_sender" value="on" id="line17_sms_sender_enable" onclick="toggle('line17_sms_sender_div', 1)" $(L17_SMS_SENDER='1'?'checked':'')><span>启用</span>
+                      <input type="radio" name="line17_sms_sender" value="off" id="line17_sms_sender_disable" disabledbyelement="" onclick="toggle('line17_sms_sender_div', 0)" $(L17_SMS_SENDER!='1'?'checked':'')><span>禁用</span>                     </td>
+                    </tr>
+
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line17_sms_sender_div" class="$(L17_SMS_SENDER='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;短信服务器地址</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line17_sms_server" id="line17_sms_server" value="$(L17_SMS_SERVER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;短信服务器端口</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line17_sms_port" id="line17_sms_port" value="$(L17_SMS_PORT)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;认证ID</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line17_sms_cli_id" id="line17_sms_cli_id" value="$(L17_SMS_CLI_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;认证密码</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line17_sms_cli_passwd" id="line17_sms_cli_passwd" value="$(L17_SMS_CLI_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>短信发送号码规则</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line17_sms_num_map" id="line17_sms_num_map" value="$(LINE17_SMS_NUM_MAP)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>短信发送限制数量</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line17_sms_limit" id="line17_sms_limit" value="$(LINE17_SMS_LIMIT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>发送间隔(秒)</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line17_sms_interval" id="line17_sms_interval" value="$(LINE17_SMS_INTERVAL)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+
+        <%if $(GSM_MODULE!='MC8618')>
+              <%if $(GSM_MODULE!='EC25')>
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>短信发送生存期</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line17_sms_validity_time" id="line17_sms_validity_time" value="$(LINE17_SMS_VALIDITY_TIME)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+              <%endif>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>固定短信中心号码</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line17_smsc_num" id="line17_smsc_num" value="$(L17_SMSC_NUM)" class="edit">
+                     </td>
+                    </tr>
+
+        <%endif>
+              <tr>
+                  <td width="120" height="25" class="title1"><span>短信转发至VoIP</span></td>
+                  <td width="160" class="text">
+                      <input type="text" name="l17_sms_fw_num" id="l17_sms_fw_num" value="$(L17_SMS_FN)" class="edit">
+                  </td>
+              </tr>
+              <tr>
+                  <td width="120" height="25" class="title1"><span>短信转发至手机</span></td>
+                  <td width="160" class="text">
+                      <input type="text" name="l17_sms_fw_gsm_num" id="l17_sms_fw_gsm_num" value="$(L17_SMS_FGN)" class="edit">
+                  </td>
+              </tr>
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>短信转发至邮箱</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line17_sms_mail" value="on" id="line17_sms_mail_enable" onclick="toggle('line17_sms_mail_div', 1)" $(LINE17_SMS_MAIL='1'?'checked':'')><span>启用</span>
+                      <input type="radio" name="line17_sms_mail" value="off" id="line17_sms_mail_disable" disabledbyelement="" onclick="toggle('line17_sms_mail_div', 0)" $(LINE17_SMS_MAIL!='1'?'checked':'')><span>禁用</span>                     </td>
+                    </tr>
+
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line17_sms_mail_div" class="$(LINE17_SMS_MAIL='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;邮件服务器</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line17_mail_svr" id="line17_mail_svr" value="$(LINE17_MAIL_SVR)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;邮箱账号</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line17_mail_id" id="line17_mail_id" value="$(LINE17_MAIL_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;邮箱密码</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line17_mail_passwd" id="line17_mail_passwd" value="$(LINE17_MAIL_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;接收邮箱地址</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line17_mail_to" id="line17_mail_to" value="$(LINE17_MAIL_TO)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

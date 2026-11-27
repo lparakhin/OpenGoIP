@@ -1,0 +1,121 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set M1_DOWN:=$(module1_down='on'?'1':'0')>
+  <%set M2_DOWN:=$(module2_down='on'?'1':'0')>
+  <%set M3_DOWN:=$(module3_down='on'?'1':'0')>
+  <%if $(TELPORT -ge 4)>
+  <%set M4_DOWN:=$(module4_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 5)>
+  <%set M5_DOWN:=$(module5_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 6)>
+  <%set M6_DOWN:=$(module6_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 7)>
+  <%set M7_DOWN:=$(module7_down='on'?'1':'0')>
+  <%endif>
+  <%if $(TELPORT -ge 8)>
+  <%set M8_DOWN:=$(module8_down='on'?'1':'0')>
+  <%endif>
+  <%call syscfg.save>
+  <%call system.exec: /usr/bin/echocmd, MCTL>
+<%endif>	
+
+<form action="module_ctl_info.html" method="post">
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >GSM Channel Control</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="module_ctl" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module1_down" id="module1_down" onclick="toggle_checkbox('module1_down', 'hide')" $(M1_DOWN!='0'?'checked':'')><span>Shut Down Channel1</span>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module2_down" id="module2_down" onclick="toggle_checkbox('module2_down', 'hide')" $(M2_DOWN!='0'?'checked':'')><span>Shut Down Channel2</span>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module3_down" id="module3_down" onclick="toggle_checkbox('module3_down', 'hide')" $(M3_DOWN!='0'?'checked':'')><span>Shut Down Channel3</span>
+             </td>
+            </tr>
+
+            <%if $(TELPORT -ge 4)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module4_down" id="module4_down" onclick="toggle_checkbox('module4_down', 'hide')" $(M4_DOWN!='0'?'checked':'')><span>Shut Down Channel4</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 5)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module5_down" id="module5_down" onclick="toggle_checkbox('module5_down', 'hide')" $(M5_DOWN!='0'?'checked':'')><span>Shut Down Channel5</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 6)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module6_down" id="module6_down" onclick="toggle_checkbox('module6_down', 'hide')" $(M6_DOWN!='0'?'checked':'')><span>Shut Down Channel6</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 7)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module7_down" id="module7_down" onclick="toggle_checkbox('module7_down', 'hide')" $(M7_DOWN!='0'?'checked':'')><span>Shut Down Channel7</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <%if $(TELPORT -ge 8)>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="module8_down" id="module8_down" onclick="toggle_checkbox('module8_down', 'hide')" $(M8_DOWN!='0'?'checked':'')><span>Shut Down Channel8</span>
+             </td>
+            </tr>
+
+            <%endif>
+            <tr>
+             <td width="160" class="text">
+              <input type="checkbox" name="all_modules_down" id="all_modules_down" onclick="choose_all(this.checked)"><span>All Channels</span>
+             </td>
+            </tr>
+
+	    <tr>
+	     <td width="160" class="text">	
+		<input type="submit" name="Save" class="button" value="Save">
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+
+      </table>
+</form>
+<script lang="javascript">
+function choose_all(checked)
+{
+	var i;
+	for(i=1;i<=$(TELPORT);i++) if(document.getElementById("module"+i+"_down")) document.getElementById("module"+i+"_down").checked=checked;
+}
+</script>

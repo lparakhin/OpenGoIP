@@ -1,0 +1,13 @@
+/* FUNCTION sqlite3pager_pagenumber @ 000411e0 */
+
+/* WARNING: Unknown calling convention */
+
+Pgno sqlite3pager_pagenumber(void *pData)
+
+{
+                    /* Unresolved local var: PgHdr * p@[DW_OP_reg0(EAX)] */
+  return *(Pgno *)((int)pData + -0x34);
+}
+
+
+

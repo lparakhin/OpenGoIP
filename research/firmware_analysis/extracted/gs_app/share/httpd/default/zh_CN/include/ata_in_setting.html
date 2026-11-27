@@ -1,0 +1,1700 @@
+<%if $(httpd.requestMethod='POST')>
+<%set USER_NOINPUT_T:=$(user_noinput_t)>
+<%if $(ENDPOINT_TYPE='SIP')>
+<%set SIP_CID_FW_MODE:=$(cid_fw_mode)>
+<%endif>
+<%if $(SIP_CID_FW_MODE='1')>
+<%set CID_FW_PREFIX:=$(cid_fw_prefix)>
+<%endif>
+<%if $(ENDPOINT_TYPE='H323')>
+<%set H323_CID_FW:=$(h323_cid_fw='on'?'1':'0')>
+<%endif>
+
+<%if $(TELPORT -ge 1)>
+<%set L1_DISABLE_IN:=$(line1_fw_to_voip='on'?'0':'1')>
+<%if $(L1_DISABLE_IN=0)>
+<%set L1_FW_NUM_TO_VOIP:=$(line1_fw_num_to_voip)>
+<%set L1_V_DIGIT_MAP:=$(line1_v_dial_plan)>
+<%set L1_GSM_CW:=$(line1_gsm_cw)>
+<%set LINE1_AUTO_BLACKLIST_IN_ENABLE:=$(line1_auto_blacklist_in_enable='on'?'1':'0')>
+<%if $(LINE1_AUTO_BLACKLIST_IN_ENABLE=1)>
+<%set LINE1_AUTO_BLT_IN_REPEAT_LIMIT:=$(line1_auto_blacklist_in_repeat_limit)>
+<%endif>
+<%set L1_GROUP_MODE:=$(line1_gsm_group_mode)>
+<%if $(L1_GROUP_MODE='SVR')>
+<%set L1_GSM_FW_MODE:=$(line1_gsm_fw_mode)>
+<%set L1_PARTNER_SVR:=$(line1_group_share_addr)>
+<%endif>
+<%if $(L1_GROUP_MODE='CLI')>
+<%set L1_GROUP_SVR:=$(line1_group_svr_addr)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<%set L2_DISABLE_IN:=$(line2_fw_to_voip='on'?'0':'1')>
+<%if $(L2_DISABLE_IN=0)>
+<%set L2_FW_NUM_TO_VOIP:=$(line2_fw_num_to_voip)>
+<%set L2_V_DIGIT_MAP:=$(line2_v_dial_plan)>
+<%set L2_GSM_CW:=$(line2_gsm_cw)>
+<%set LINE2_AUTO_BLACKLIST_IN_ENABLE:=$(line2_auto_blacklist_in_enable='on'?'1':'0')>
+<%if $(LINE2_AUTO_BLACKLIST_IN_ENABLE=1)>
+<%set LINE2_AUTO_BLT_IN_REPEAT_LIMIT:=$(line2_auto_blacklist_in_repeat_limit)>
+<%endif>
+<%set L2_GROUP_MODE:=$(line2_gsm_group_mode)>
+<%if $(L2_GROUP_MODE='SVR')>
+<%set L2_GSM_FW_MODE:=$(line2_gsm_fw_mode)>
+<%set L2_PARTNER_SVR:=$(line2_group_share_addr)>
+<%endif>
+<%if $(L2_GROUP_MODE='CLI')>
+<%set L2_GROUP_SVR:=$(line2_group_svr_addr)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<%set L3_DISABLE_IN:=$(line3_fw_to_voip='on'?'0':'1')>
+<%if $(L3_DISABLE_IN=0)>
+<%set L3_FW_NUM_TO_VOIP:=$(line3_fw_num_to_voip)>
+<%set L3_V_DIGIT_MAP:=$(line3_v_dial_plan)>
+<%set L3_GSM_CW:=$(line3_gsm_cw)>
+<%set LINE3_AUTO_BLACKLIST_IN_ENABLE:=$(line3_auto_blacklist_in_enable='on'?'1':'0')>
+<%if $(LINE3_AUTO_BLACKLIST_IN_ENABLE=1)>
+<%set LINE3_AUTO_BLT_IN_REPEAT_LIMIT:=$(line3_auto_blacklist_in_repeat_limit)>
+<%endif>
+<%set L3_GROUP_MODE:=$(line3_gsm_group_mode)>
+<%if $(L3_GROUP_MODE='SVR')>
+<%set L3_GSM_FW_MODE:=$(line3_gsm_fw_mode)>
+<%set L3_PARTNER_SVR:=$(line3_group_share_addr)>
+<%endif>
+<%if $(L3_GROUP_MODE='CLI')>
+<%set L3_GROUP_SVR:=$(line3_group_svr_addr)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<%set L4_DISABLE_IN:=$(line4_fw_to_voip='on'?'0':'1')>
+<%if $(L4_DISABLE_IN=0)>
+<%set L4_FW_NUM_TO_VOIP:=$(line4_fw_num_to_voip)>
+<%set L4_V_DIGIT_MAP:=$(line4_v_dial_plan)>
+<%set L4_GSM_CW:=$(line4_gsm_cw)>
+<%set LINE4_AUTO_BLACKLIST_IN_ENABLE:=$(line4_auto_blacklist_in_enable='on'?'1':'0')>
+<%if $(LINE4_AUTO_BLACKLIST_IN_ENABLE=1)>
+<%set LINE4_AUTO_BLT_IN_REPEAT_LIMIT:=$(line4_auto_blacklist_in_repeat_limit)>
+<%endif>
+<%set L4_GROUP_MODE:=$(line4_gsm_group_mode)>
+<%if $(L4_GROUP_MODE='SVR')>
+<%set L4_GSM_FW_MODE:=$(line4_gsm_fw_mode)>
+<%set L4_PARTNER_SVR:=$(line4_group_share_addr)>
+<%endif>
+<%if $(L4_GROUP_MODE='CLI')>
+<%set L4_GROUP_SVR:=$(line4_group_svr_addr)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<%set L5_DISABLE_IN:=$(line5_fw_to_voip='on'?'0':'1')>
+<%if $(L5_DISABLE_IN=0)>
+<%set L5_FW_NUM_TO_VOIP:=$(line5_fw_num_to_voip)>
+<%set L5_V_DIGIT_MAP:=$(line5_v_dial_plan)>
+<%set L5_GSM_CW:=$(line5_gsm_cw)>
+<%set LINE5_AUTO_BLACKLIST_IN_ENABLE:=$(line5_auto_blacklist_in_enable='on'?'1':'0')>
+<%if $(LINE5_AUTO_BLACKLIST_IN_ENABLE=1)>
+<%set LINE5_AUTO_BLT_IN_REPEAT_LIMIT:=$(line5_auto_blacklist_in_repeat_limit)>
+<%endif>
+<%set L5_GROUP_MODE:=$(line5_gsm_group_mode)>
+<%if $(L5_GROUP_MODE='SVR')>
+<%set L5_GSM_FW_MODE:=$(line5_gsm_fw_mode)>
+<%set L5_PARTNER_SVR:=$(line5_group_share_addr)>
+<%endif>
+<%if $(L5_GROUP_MODE='CLI')>
+<%set L5_GROUP_SVR:=$(line5_group_svr_addr)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<%set L6_DISABLE_IN:=$(line6_fw_to_voip='on'?'0':'1')>
+<%if $(L6_DISABLE_IN=0)>
+<%set L6_FW_NUM_TO_VOIP:=$(line6_fw_num_to_voip)>
+<%set L6_V_DIGIT_MAP:=$(line6_v_dial_plan)>
+<%set L6_GSM_CW:=$(line6_gsm_cw)>
+<%set LINE6_AUTO_BLACKLIST_IN_ENABLE:=$(line6_auto_blacklist_in_enable='on'?'1':'0')>
+<%if $(LINE6_AUTO_BLACKLIST_IN_ENABLE=1)>
+<%set LINE6_AUTO_BLT_IN_REPEAT_LIMIT:=$(line6_auto_blacklist_in_repeat_limit)>
+<%endif>
+<%set L6_GROUP_MODE:=$(line6_gsm_group_mode)>
+<%if $(L6_GROUP_MODE='SVR')>
+<%set L6_GSM_FW_MODE:=$(line6_gsm_fw_mode)>
+<%set L6_PARTNER_SVR:=$(line6_group_share_addr)>
+<%endif>
+<%if $(L6_GROUP_MODE='CLI')>
+<%set L6_GROUP_SVR:=$(line6_group_svr_addr)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<%set L7_DISABLE_IN:=$(line7_fw_to_voip='on'?'0':'1')>
+<%if $(L7_DISABLE_IN=0)>
+<%set L7_FW_NUM_TO_VOIP:=$(line7_fw_num_to_voip)>
+<%set L7_V_DIGIT_MAP:=$(line7_v_dial_plan)>
+<%set L7_GSM_CW:=$(line7_gsm_cw)>
+<%set LINE7_AUTO_BLACKLIST_IN_ENABLE:=$(line7_auto_blacklist_in_enable='on'?'1':'0')>
+<%if $(LINE7_AUTO_BLACKLIST_IN_ENABLE=1)>
+<%set LINE7_AUTO_BLT_IN_REPEAT_LIMIT:=$(line7_auto_blacklist_in_repeat_limit)>
+<%endif>
+<%set L7_GROUP_MODE:=$(line7_gsm_group_mode)>
+<%if $(L7_GROUP_MODE='SVR')>
+<%set L7_GSM_FW_MODE:=$(line7_gsm_fw_mode)>
+<%set L7_PARTNER_SVR:=$(line7_group_share_addr)>
+<%endif>
+<%if $(L7_GROUP_MODE='CLI')>
+<%set L7_GROUP_SVR:=$(line7_group_svr_addr)>
+<%endif>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<%set L8_DISABLE_IN:=$(line8_fw_to_voip='on'?'0':'1')>
+<%if $(L8_DISABLE_IN=0)>
+<%set L8_FW_NUM_TO_VOIP:=$(line8_fw_num_to_voip)>
+<%set L8_V_DIGIT_MAP:=$(line8_v_dial_plan)>
+<%set L8_GSM_CW:=$(line8_gsm_cw)>
+<%set LINE8_AUTO_BLACKLIST_IN_ENABLE:=$(line8_auto_blacklist_in_enable='on'?'1':'0')>
+<%if $(LINE8_AUTO_BLACKLIST_IN_ENABLE=1)>
+<%set LINE8_AUTO_BLT_IN_REPEAT_LIMIT:=$(line8_auto_blacklist_in_repeat_limit)>
+<%endif>
+<%set L8_GROUP_MODE:=$(line8_gsm_group_mode)>
+<%if $(L8_GROUP_MODE='SVR')>
+<%set L8_GSM_FW_MODE:=$(line8_gsm_fw_mode)>
+<%set L8_PARTNER_SVR:=$(line8_group_share_addr)>
+<%endif>
+<%if $(L8_GROUP_MODE='CLI')>
+<%set L8_GROUP_SVR:=$(line8_group_svr_addr)>
+<%endif>
+<%endif>
+<%endif>
+<%call system.exec: /usr/bin/echocmd, CFGATAI>
+<%endif>
+
+	  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr>
+		 <td colspan="2" class="title2" height="25" >呼入管理</td>
+		</tr>
+
+		<tr>
+		 <td colspan="2">
+
+		 <div id="fxo_route_setting" class="visable">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+			<tr>
+			 <td align="center" valign="top">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+			<tr>
+		         <td width="120" height="25" class="title1">用户无输入超时(秒)</td>
+			  <td width="160" class="text">
+				<input type="text" name="user_noinput_t" id="user_noinput_t" value="$(USER_NOINPUT_T)" class="edit">
+			 </td>
+			</tr>
+
+			<%if $(ENDPOINT_TYPE='SIP')>
+			<tr>
+
+			 <td width="120" height="25" class="title1">CID穿透模式</td>
+			 <td width="160" class="text">
+  <select name="cid_fw_mode" id="cid_fw_mode_select" class="select" onchange="toggle_selected('cid_fw_mode', 'hide')">
+	 <option value="3" $(SIP_CID_FW_MODE='3'?'selected':'')>禁用</option>
+	 <option value="0" $(SIP_CID_FW_MODE='0'?'selected':'')>使用Remote Party ID</option>
+	 <option value="1" $(SIP_CID_FW_MODE='1'?'selected':'')>使用CID作为SIP主叫号码</option>
+  </select>
+			 </td>
+
+			</tr>
+
+			<tr>
+			 <td colspan="2">
+
+			  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+				<tr>
+				 <td colspan="2">
+
+				<div id="cid_fw_mode_1_div" class="$(SIP_CID_FW_MODE='1'?'visable':'invisible')">
+				  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+					<tr>
+					 <td width="120" height="25" class="title1">&nbsp;&nbsp;CID前缀</td>
+					 <td width="160" class="text">
+					  <input type="text" name="cid_fw_prefix" id="cid_fw_prefix" value="$(CID_FW_PREFIX)" class="edit">
+					 </td>
+					</tr>
+
+				  </table>
+				</div>
+				 </td>
+				</tr>
+
+			  </table>
+
+			 </td>
+			</tr>
+			<%endif>
+			<%if $(ENDPOINT_TYPE='H323')>
+
+			<tr>
+			 <td width="120" height="25" class="title1">
+<span>CID穿透</span>             </td>
+			 <td width="160" class="text">
+			  <input type="radio" name="h323_cid_fw" value="on" id="h323_cid_fw_enable" disabledbyelement="" onclick="toggle('h323_cid_fw_div', 1)" $(H323_CID_FW='1'?'checked':'')><span>启用</span>
+			  <input type="radio" name="h323_cid_fw" value="off" id="h323_cid_fw_disable" disabledbyelement="" onclick="toggle('h323_cid_fw_div', 0)" $(H323_CID_FW!='1'?'checked':'')><span>禁用</span>             </td>
+			</tr>
+			<%endif>
+
+			<tr>
+			 <td colspan="2">
+
+			 <div id="line_fw_conf" class="visable">
+			  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+				<tr>
+				 <td class="text">
+				 <input type=radio name="line_fw_conf_tab" value="line1_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 0)" checked>线路1&nbsp;
+				  <%if $(TELPORT -ge 2)>
+				 <input type=radio name="line_fw_conf_tab" value="line2_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 1)">线路2&nbsp;
+				  <%endif>
+				  <%if $(TELPORT -ge 3)>
+				<input type=radio name="line_fw_conf_tab" value="line3_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 2)">线路3&nbsp;
+				  <%endif>
+				  <%if $(TELPORT -ge 4)>
+				<input type=radio name="line_fw_conf_tab" value="line4_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 3)">线路4&nbsp;
+				  <%endif>
+				  <%if $(TELPORT -ge 5)>
+				<input type=radio name="line_fw_conf_tab" value="line5_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 4)">线路5&nbsp;
+				  <%endif>
+				  <%if $(TELPORT -ge 6)>
+				<input type=radio name="line_fw_conf_tab" value="line6_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 5)">线路6&nbsp;
+				  <%endif>
+				  <%if $(TELPORT -ge 7)>
+				<input type=radio name="line_fw_conf_tab" value="line7_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 6)">线路7&nbsp;
+				  <%endif>
+				  <%if $(TELPORT -ge 8)>
+				<input type=radio name="line_fw_conf_tab" value="line8_fw_conf" onclick="toggle2('line_fw_conf_tab', $(TELPORT), 7)">线路8&nbsp;
+				  <%endif>
+				 </td>
+				</tr>
+				<tr>
+				 <td>
+
+<%if $(TELPORT -ge 1)>
+                                  <div id="line_fw_conf_tab_0_div" class="visable">
+
+                                 <div id="line1_fw_conf" class="visable">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">
+<span>呼叫VoIP</span>                     </td>
+                                         <td width="160" class="text">
+                                          <input type="radio" name="line1_fw_to_voip" value="on" id="line1_fw_to_voip_enable" onclick="toggle('line1_fw_to_voip_div', 1)" $(L1_DISABLE_IN!='1'?'checked':'')><span>启用</span>
+                                          <input type="radio" name="line1_fw_to_voip" value="off" id="line1_fw_to_voip_disable" disabledbyelement="" onclick="toggle('line1_fw_to_voip_div', 0)" $(L1_DISABLE_IN='1'?'checked':'')><span>禁用</span>                     </td>
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                        <div id="line1_fw_to_voip_div" class="$(L1_DISABLE_IN='0'?'visable':'invisible')">
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line1_fw_num_to_voip" id="line1_fw_num_to_voip" value="$(L1_FW_NUM_TO_VOIP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line1_v_dial_plan" id="line1_v_dial_plan" value="$(L1_V_DIGIT_MAP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+<tr>
+ <td width="120" height="25" class="title1">&nbsp;&nbsp;呼叫等待</td>
+ <td width="160" class="text">
+  <select name="line1_gsm_cw" id="line1_gsm_cw_select" class="select">
+   <option value="0" $(L1_GSM_CW='0'?'selected':'')>禁用</option>
+   <option value="1" $(L1_GSM_CW='1'?'selected':'')>模式1</option>
+   <option value="2" $(L1_GSM_CW='2'?'selected':'')>模式2</option>
+   <option value="3" $(L1_GSM_CW='3'?'selected':'')>模式3</option>
+</select>
+ </td>
+</tr>
+
+                                   <tr>
+
+                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM群模式</td>
+                                         <td width="160" class="text">
+  <select name="line1_gsm_group_mode" id="line1_gsm_group_mode_select" class="select" onchange="toggle_selected('line1_gsm_group_mode', 'hide')">
+         <option value="DISABLE" $(L1_GROUP_MODE='DISABLE'?'selected':'')>禁用</option>
+         <option value="SVR" $(L1_GROUP_MODE='SVR'?'selected':'')>服务器</option>
+         <option value="CLI" $(L1_GROUP_MODE='CLI'?'selected':'')>客户端</option>
+  </select>
+                                         </td>
+
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td colspan="2">
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 服务器</span></div>
+
+                                                <div id="line1_gsm_group_mode_SVR_div" class="$(L1_GROUP_MODE='SVR'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM呼叫转移类型</td>
+                                                         <td width="160" class="text">
+  <select name="line1_gsm_fw_mode" id="line1_gsm_fw_mode_select" class="select" onchange="toggle_selected('line1_gsm_fw_mode', 'hide')">
+         <option value="0" $(L1_GSM_FW_MODE='0'?'selected':'')>无条件转移</option>
+         <option value="1" $(L1_GSM_FW_MODE='1'?'selected':'')>遇忙转移</option>
+  </select>
+                                                         </td>
+
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td colspan="2">
+
+                                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                          </table>
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;群共享服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line1_group_share_addr" id="line1_group_share_addr" value="$(L1_PARTNER_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 客户端</span></div>
+
+                                                <div id="line1_gsm_group_mode_CLI_div" class="$(L1_GROUP_MODE='CLI'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line1_group_svr_addr" id="line1_group_svr_addr" value="$(L1_GROUP_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25"  class="title1">
+                                                 </td>
+                                                 <td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="show_target('line1_sim_settings_span', 'line1_sim_settings_target');get_focus('line1_gsm_num')">*必需填写SIM卡电话号码<span class="showstate" ></span></div>
+                                                 </td>
+                                                </tr>
+
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br></div>
+                                                 </td>
+                                                </tr>
+
+                                          </table>
+                                         </td>
+                                        </tr>             
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;来电自动黑名单</span>                         </td>
+                                                 <td width="160" class="text">
+                                                  <input type="radio" name="line1_auto_blacklist_in_enable" value="on" id="line1_auto_blacklist_in_enable_enable" onclick="toggle('line1_auto_blacklist_in_enable_div', 1)" $(LINE1_AUTO_BLACKLIST_IN_ENABLE='1'?'checked':'')><span>启用</span>
+                                                  <input type="radio" name="line1_auto_blacklist_in_enable" value="off" id="line1_auto_blacklist_in_enable_disable" disabledbyelement="" onclick="toggle('line1_auto_blacklist_in_enable_div', 0)" $(LINE1_AUTO_BLACKLIST_IN_ENABLE!='1'?'checked':'')><span>禁用</span>                         </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td colspan="2">
+
+                                                <div id="line1_auto_blacklist_in_enable_div" class="$(LINE1_AUTO_BLACKLIST_IN_ENABLE='1'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">同一号码连续来电的限制次数</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line1_auto_blacklist_in_repeat_limit" id="line1_auto_blacklist_in_repeat_limit" value="$(LINE1_AUTO_BLT_IN_REPEAT_LIMIT)" class="edit" onblur="onblur_check_integer(this, 1, 36400)" onfocus="onfocus_check_integer(this, 1, 36400)">
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">当前黑名单号码</td>
+                                                         <td width="160" class="text">$(LINE1_AUTO_BLACKLIST_IN)</td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                 </td>
+                                                </tr>
+ 
+                                          </table>
+                                        </div>
+                                         </td>
+                                        </tr>
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1"></td>
+                                                         <td width="160" class="title1">
+                                                          <input type="button" value="*自动配置其他线路" class="button" onclick="auto_cfg()">
+                                                         </td>
+                                                        </tr>
+                                  </table>
+                                 </div>
+                                  </div>
+<%endif>
+<%if $(TELPORT -ge 2)>
+                                  <div id="line_fw_conf_tab_1_div" class="invisible">
+
+                                 <div id="line2_fw_conf" class="visable">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">
+<span>呼叫VoIP</span>                     </td>
+                                         <td width="160" class="text">
+                                          <input type="radio" name="line2_fw_to_voip" value="on" id="line2_fw_to_voip_enable" onclick="toggle('line2_fw_to_voip_div', 1)" $(L2_DISABLE_IN!='1'?'checked':'')><span>启用</span>
+                                          <input type="radio" name="line2_fw_to_voip" value="off" id="line2_fw_to_voip_disable" disabledbyelement="" onclick="toggle('line2_fw_to_voip_div', 0)" $(L2_DISABLE_IN='1'?'checked':'')><span>禁用</span>                     </td>
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                        <div id="line2_fw_to_voip_div" class="$(L2_DISABLE_IN='0'?'visable':'invisible')">
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line2_fw_num_to_voip" id="line2_fw_num_to_voip" value="$(L2_FW_NUM_TO_VOIP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line2_v_dial_plan" id="line2_v_dial_plan" value="$(L2_V_DIGIT_MAP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+<tr>
+ <td width="120" height="25" class="title1">&nbsp;&nbsp;呼叫等待</td>
+ <td width="160" class="text">
+  <select name="line2_gsm_cw" id="line2_gsm_cw_select" class="select">
+   <option value="0" $(L2_GSM_CW='0'?'selected':'')>禁用</option>
+   <option value="1" $(L2_GSM_CW='1'?'selected':'')>模式1</option>
+   <option value="2" $(L2_GSM_CW='2'?'selected':'')>模式2</option>
+   <option value="3" $(L2_GSM_CW='3'?'selected':'')>模式3</option>
+</select>
+ </td>
+</tr>
+
+                                   <tr>
+
+                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM群模式</td>
+                                         <td width="160" class="text">
+  <select name="line2_gsm_group_mode" id="line2_gsm_group_mode_select" class="select" onchange="toggle_selected('line2_gsm_group_mode', 'hide')">
+         <option value="DISABLE" $(L2_GROUP_MODE='DISABLE'?'selected':'')>禁用</option>
+         <option value="SVR" $(L2_GROUP_MODE='SVR'?'selected':'')>服务器</option>
+         <option value="CLI" $(L2_GROUP_MODE='CLI'?'selected':'')>客户端</option>
+  </select>
+                                         </td>
+
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td colspan="2">
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 服务器</span></div>
+
+                                                <div id="line2_gsm_group_mode_SVR_div" class="$(L2_GROUP_MODE='SVR'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM呼叫转移类型</td>
+                                                         <td width="160" class="text">
+  <select name="line2_gsm_fw_mode" id="line2_gsm_fw_mode_select" class="select" onchange="toggle_selected('line2_gsm_fw_mode', 'hide')">
+         <option value="0" $(L2_GSM_FW_MODE='0'?'selected':'')>无条件转移</option>
+         <option value="1" $(L2_GSM_FW_MODE='1'?'selected':'')>遇忙转移</option>
+  </select>
+                                                         </td>
+
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td colspan="2">
+
+                                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                          </table>
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;群共享服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line2_group_share_addr" id="line2_group_share_addr" value="$(L2_PARTNER_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 客户端</span></div>
+
+                                                <div id="line2_gsm_group_mode_CLI_div" class="$(L2_GROUP_MODE='CLI'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line2_group_svr_addr" id="line2_group_svr_addr" value="$(L2_GROUP_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25"  class="title1">
+                                                 </td>
+                                                 <td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="show_target('line2_sim_settings_span', 'line2_sim_settings_target');get_focus('line2_gsm_num')">*必需填写SIM卡电话号码<span class="showstate" ></span></div>
+                                                 </td>
+                                                </tr>
+
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br></div>
+                                                 </td>
+                                                </tr>
+
+                                          </table>
+                                         </td>
+                                        </tr>             
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;来电自动黑名单</span>                         </td>
+                                                 <td width="160" class="text">
+                                                  <input type="radio" name="line2_auto_blacklist_in_enable" value="on" id="line2_auto_blacklist_in_enable_enable" onclick="toggle('line2_auto_blacklist_in_enable_div', 1)" $(LINE2_AUTO_BLACKLIST_IN_ENABLE='1'?'checked':'')><span>启用</span>
+                                                  <input type="radio" name="line2_auto_blacklist_in_enable" value="off" id="line2_auto_blacklist_in_enable_disable" disabledbyelement="" onclick="toggle('line2_auto_blacklist_in_enable_div', 0)" $(LINE2_AUTO_BLACKLIST_IN_ENABLE!='1'?'checked':'')><span>禁用</span>                         </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td colspan="2">
+
+                                                <div id="line2_auto_blacklist_in_enable_div" class="$(LINE2_AUTO_BLACKLIST_IN_ENABLE='1'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">同一号码连续来电的限制次数</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line2_auto_blacklist_in_repeat_limit" id="line2_auto_blacklist_in_repeat_limit" value="$(LINE2_AUTO_BLT_IN_REPEAT_LIMIT)" class="edit" onblur="onblur_check_integer(this, 1, 36400)" onfocus="onfocus_check_integer(this, 1, 36400)">
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">当前黑名单号码</td>
+                                                         <td width="160" class="text">$(LINE2_AUTO_BLACKLIST_IN)</td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                 </td>
+                                                </tr>
+ 
+                                          </table>
+                                        </div>
+                                         </td>
+                                        </tr>
+                                  </table>
+                                 </div>
+                                  </div>
+<%endif>
+<%if $(TELPORT -ge 3)>
+                                  <div id="line_fw_conf_tab_2_div" class="invisible">
+
+                                 <div id="line3_fw_conf" class="visable">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">
+<span>呼叫VoIP</span>                     </td>
+                                         <td width="160" class="text">
+                                          <input type="radio" name="line3_fw_to_voip" value="on" id="line3_fw_to_voip_enable" onclick="toggle('line3_fw_to_voip_div', 1)" $(L3_DISABLE_IN!='1'?'checked':'')><span>启用</span>
+                                          <input type="radio" name="line3_fw_to_voip" value="off" id="line3_fw_to_voip_disable" disabledbyelement="" onclick="toggle('line3_fw_to_voip_div', 0)" $(L3_DISABLE_IN='1'?'checked':'')><span>禁用</span>                     </td>
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                        <div id="line3_fw_to_voip_div" class="$(L3_DISABLE_IN='0'?'visable':'invisible')">
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line3_fw_num_to_voip" id="line3_fw_num_to_voip" value="$(L3_FW_NUM_TO_VOIP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line3_v_dial_plan" id="line3_v_dial_plan" value="$(L3_V_DIGIT_MAP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+<tr>
+ <td width="120" height="25" class="title1">&nbsp;&nbsp;呼叫等待</td>
+ <td width="160" class="text">
+  <select name="line3_gsm_cw" id="line3_gsm_cw_select" class="select">
+   <option value="0" $(L3_GSM_CW='0'?'selected':'')>禁用</option>
+   <option value="1" $(L3_GSM_CW='1'?'selected':'')>模式1</option>
+   <option value="2" $(L3_GSM_CW='2'?'selected':'')>模式2</option>
+   <option value="3" $(L3_GSM_CW='3'?'selected':'')>模式3</option>
+</select>
+ </td>
+</tr>
+
+                                   <tr>
+
+                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM群模式</td>
+                                         <td width="160" class="text">
+  <select name="line3_gsm_group_mode" id="line3_gsm_group_mode_select" class="select" onchange="toggle_selected('line3_gsm_group_mode', 'hide')">
+         <option value="DISABLE" $(L3_GROUP_MODE='DISABLE'?'selected':'')>禁用</option>
+         <option value="SVR" $(L3_GROUP_MODE='SVR'?'selected':'')>服务器</option>
+         <option value="CLI" $(L3_GROUP_MODE='CLI'?'selected':'')>客户端</option>
+  </select>
+                                         </td>
+
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td colspan="2">
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 服务器</span></div>
+
+                                                <div id="line3_gsm_group_mode_SVR_div" class="$(L3_GROUP_MODE='SVR'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM呼叫转移类型</td>
+                                                         <td width="160" class="text">
+  <select name="line3_gsm_fw_mode" id="line3_gsm_fw_mode_select" class="select" onchange="toggle_selected('line3_gsm_fw_mode', 'hide')">
+         <option value="0" $(L3_GSM_FW_MODE='0'?'selected':'')>无条件转移</option>
+         <option value="1" $(L3_GSM_FW_MODE='1'?'selected':'')>遇忙转移</option>
+  </select>
+                                                         </td>
+
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td colspan="2">
+
+                                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                          </table>
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;群共享服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line3_group_share_addr" id="line3_group_share_addr" value="$(L3_PARTNER_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 客户端</span></div>
+
+                                                <div id="line3_gsm_group_mode_CLI_div" class="$(L3_GROUP_MODE='CLI'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line3_group_svr_addr" id="line3_group_svr_addr" value="$(L3_GROUP_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25"  class="title1">
+                                                 </td>
+                                                 <td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="show_target('line3_sim_settings_span', 'line3_sim_settings_target');get_focus('line3_gsm_num')">*必需填写SIM卡电话号码<span class="showstate" ></span></div>
+                                                 </td>
+                                                </tr>
+
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br></div>
+                                                 </td>
+                                                </tr>
+
+                                          </table>
+                                         </td>
+                                        </tr>             
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;来电自动黑名单</span>                         </td>
+                                                 <td width="160" class="text">
+                                                  <input type="radio" name="line3_auto_blacklist_in_enable" value="on" id="line3_auto_blacklist_in_enable_enable" onclick="toggle('line3_auto_blacklist_in_enable_div', 1)" $(LINE3_AUTO_BLACKLIST_IN_ENABLE='1'?'checked':'')><span>启用</span>
+                                                  <input type="radio" name="line3_auto_blacklist_in_enable" value="off" id="line3_auto_blacklist_in_enable_disable" disabledbyelement="" onclick="toggle('line3_auto_blacklist_in_enable_div', 0)" $(LINE3_AUTO_BLACKLIST_IN_ENABLE!='1'?'checked':'')><span>禁用</span>                         </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td colspan="2">
+
+                                                <div id="line3_auto_blacklist_in_enable_div" class="$(LINE3_AUTO_BLACKLIST_IN_ENABLE='1'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">同一号码连续来电的限制次数</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line3_auto_blacklist_in_repeat_limit" id="line3_auto_blacklist_in_repeat_limit" value="$(LINE3_AUTO_BLT_IN_REPEAT_LIMIT)" class="edit" onblur="onblur_check_integer(this, 1, 36400)" onfocus="onfocus_check_integer(this, 1, 36400)">
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">当前黑名单号码</td>
+                                                         <td width="160" class="text">$(LINE3_AUTO_BLACKLIST_IN)</td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                 </td>
+                                                </tr>
+ 
+                                          </table>
+                                        </div>
+                                         </td>
+                                        </tr>
+                                  </table>
+                                 </div>
+                                  </div>
+<%endif>
+<%if $(TELPORT -ge 4)>
+                                  <div id="line_fw_conf_tab_3_div" class="invisible">
+
+                                 <div id="line4_fw_conf" class="visable">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">
+<span>呼叫VoIP</span>                     </td>
+                                         <td width="160" class="text">
+                                          <input type="radio" name="line4_fw_to_voip" value="on" id="line4_fw_to_voip_enable" onclick="toggle('line4_fw_to_voip_div', 1)" $(L4_DISABLE_IN!='1'?'checked':'')><span>启用</span>
+                                          <input type="radio" name="line4_fw_to_voip" value="off" id="line4_fw_to_voip_disable" disabledbyelement="" onclick="toggle('line4_fw_to_voip_div', 0)" $(L4_DISABLE_IN='1'?'checked':'')><span>禁用</span>                     </td>
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                        <div id="line4_fw_to_voip_div" class="$(L4_DISABLE_IN='0'?'visable':'invisible')">
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line4_fw_num_to_voip" id="line4_fw_num_to_voip" value="$(L4_FW_NUM_TO_VOIP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line4_v_dial_plan" id="line4_v_dial_plan" value="$(L4_V_DIGIT_MAP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+<tr>
+ <td width="120" height="25" class="title1">&nbsp;&nbsp;呼叫等待</td>
+ <td width="160" class="text">
+  <select name="line4_gsm_cw" id="line4_gsm_cw_select" class="select">
+   <option value="0" $(L4_GSM_CW='0'?'selected':'')>禁用</option>
+   <option value="1" $(L4_GSM_CW='1'?'selected':'')>模式1</option>
+   <option value="2" $(L4_GSM_CW='2'?'selected':'')>模式2</option>
+   <option value="3" $(L4_GSM_CW='3'?'selected':'')>模式3</option>
+</select>
+ </td>
+</tr>
+
+                                   <tr>
+
+                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM群模式</td>
+                                         <td width="160" class="text">
+  <select name="line4_gsm_group_mode" id="line4_gsm_group_mode_select" class="select" onchange="toggle_selected('line4_gsm_group_mode', 'hide')">
+         <option value="DISABLE" $(L4_GROUP_MODE='DISABLE'?'selected':'')>禁用</option>
+         <option value="SVR" $(L4_GROUP_MODE='SVR'?'selected':'')>服务器</option>
+         <option value="CLI" $(L4_GROUP_MODE='CLI'?'selected':'')>客户端</option>
+  </select>
+                                         </td>
+
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td colspan="2">
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 服务器</span></div>
+
+                                                <div id="line4_gsm_group_mode_SVR_div" class="$(L4_GROUP_MODE='SVR'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM呼叫转移类型</td>
+                                                         <td width="160" class="text">
+  <select name="line4_gsm_fw_mode" id="line4_gsm_fw_mode_select" class="select" onchange="toggle_selected('line4_gsm_fw_mode', 'hide')">
+         <option value="0" $(L4_GSM_FW_MODE='0'?'selected':'')>无条件转移</option>
+         <option value="1" $(L4_GSM_FW_MODE='1'?'selected':'')>遇忙转移</option>
+  </select>
+                                                         </td>
+
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td colspan="2">
+
+                                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                          </table>
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;群共享服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line4_group_share_addr" id="line4_group_share_addr" value="$(L4_PARTNER_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 客户端</span></div>
+
+                                                <div id="line4_gsm_group_mode_CLI_div" class="$(L4_GROUP_MODE='CLI'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line4_group_svr_addr" id="line4_group_svr_addr" value="$(L4_GROUP_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25"  class="title1">
+                                                 </td>
+                                                 <td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="show_target('line4_sim_settings_span', 'line4_sim_settings_target');get_focus('line4_gsm_num')">*必需填写SIM卡电话号码<span class="showstate" ></span></div>
+                                                 </td>
+                                                </tr>
+
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br></div>
+                                                 </td>
+                                                </tr>
+
+                                          </table>
+                                         </td>
+                                        </tr>             
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;来电自动黑名单</span>                         </td>
+                                                 <td width="160" class="text">
+                                                  <input type="radio" name="line4_auto_blacklist_in_enable" value="on" id="line4_auto_blacklist_in_enable_enable" onclick="toggle('line4_auto_blacklist_in_enable_div', 1)" $(LINE4_AUTO_BLACKLIST_IN_ENABLE='1'?'checked':'')><span>启用</span>
+                                                  <input type="radio" name="line4_auto_blacklist_in_enable" value="off" id="line4_auto_blacklist_in_enable_disable" disabledbyelement="" onclick="toggle('line4_auto_blacklist_in_enable_div', 0)" $(LINE4_AUTO_BLACKLIST_IN_ENABLE!='1'?'checked':'')><span>禁用</span>                         </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td colspan="2">
+
+                                                <div id="line4_auto_blacklist_in_enable_div" class="$(LINE4_AUTO_BLACKLIST_IN_ENABLE='1'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">同一号码连续来电的限制次数</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line4_auto_blacklist_in_repeat_limit" id="line4_auto_blacklist_in_repeat_limit" value="$(LINE4_AUTO_BLT_IN_REPEAT_LIMIT)" class="edit" onblur="onblur_check_integer(this, 1, 36400)" onfocus="onfocus_check_integer(this, 1, 36400)">
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">当前黑名单号码</td>
+                                                         <td width="160" class="text">$(LINE4_AUTO_BLACKLIST_IN)</td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                 </td>
+                                                </tr>
+ 
+                                          </table>
+                                        </div>
+                                         </td>
+                                        </tr>
+                                  </table>
+                                 </div>
+                                  </div>
+<%endif>
+<%if $(TELPORT -ge 5)>
+                                  <div id="line_fw_conf_tab_4_div" class="invisible">
+
+                                 <div id="line5_fw_conf" class="visable">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">
+<span>呼叫VoIP</span>                     </td>
+                                         <td width="160" class="text">
+                                          <input type="radio" name="line5_fw_to_voip" value="on" id="line5_fw_to_voip_enable" onclick="toggle('line5_fw_to_voip_div', 1)" $(L5_DISABLE_IN!='1'?'checked':'')><span>启用</span>
+                                          <input type="radio" name="line5_fw_to_voip" value="off" id="line5_fw_to_voip_disable" disabledbyelement="" onclick="toggle('line5_fw_to_voip_div', 0)" $(L5_DISABLE_IN='1'?'checked':'')><span>禁用</span>                     </td>
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                        <div id="line5_fw_to_voip_div" class="$(L5_DISABLE_IN='0'?'visable':'invisible')">
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line5_fw_num_to_voip" id="line5_fw_num_to_voip" value="$(L5_FW_NUM_TO_VOIP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line5_v_dial_plan" id="line5_v_dial_plan" value="$(L5_V_DIGIT_MAP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+<tr>
+ <td width="120" height="25" class="title1">&nbsp;&nbsp;呼叫等待</td>
+ <td width="160" class="text">
+  <select name="line5_gsm_cw" id="line5_gsm_cw_select" class="select">
+   <option value="0" $(L5_GSM_CW='0'?'selected':'')>禁用</option>
+   <option value="1" $(L5_GSM_CW='1'?'selected':'')>模式1</option>
+   <option value="2" $(L5_GSM_CW='2'?'selected':'')>模式2</option>
+   <option value="3" $(L5_GSM_CW='3'?'selected':'')>模式3</option>
+</select>
+ </td>
+</tr>
+
+                                   <tr>
+
+                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM群模式</td>
+                                         <td width="160" class="text">
+  <select name="line5_gsm_group_mode" id="line5_gsm_group_mode_select" class="select" onchange="toggle_selected('line5_gsm_group_mode', 'hide')">
+         <option value="DISABLE" $(L5_GROUP_MODE='DISABLE'?'selected':'')>禁用</option>
+         <option value="SVR" $(L5_GROUP_MODE='SVR'?'selected':'')>服务器</option>
+         <option value="CLI" $(L5_GROUP_MODE='CLI'?'selected':'')>客户端</option>
+  </select>
+                                         </td>
+
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td colspan="2">
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 服务器</span></div>
+
+                                                <div id="line5_gsm_group_mode_SVR_div" class="$(L5_GROUP_MODE='SVR'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM呼叫转移类型</td>
+                                                         <td width="160" class="text">
+  <select name="line5_gsm_fw_mode" id="line5_gsm_fw_mode_select" class="select" onchange="toggle_selected('line5_gsm_fw_mode', 'hide')">
+         <option value="0" $(L5_GSM_FW_MODE='0'?'selected':'')>无条件转移</option>
+         <option value="1" $(L5_GSM_FW_MODE='1'?'selected':'')>遇忙转移</option>
+  </select>
+                                                         </td>
+
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td colspan="2">
+
+                                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                          </table>
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;群共享服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line5_group_share_addr" id="line5_group_share_addr" value="$(L5_PARTNER_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 客户端</span></div>
+
+                                                <div id="line5_gsm_group_mode_CLI_div" class="$(L5_GROUP_MODE='CLI'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line5_group_svr_addr" id="line5_group_svr_addr" value="$(L5_GROUP_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25"  class="title1">
+                                                 </td>
+                                                 <td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="show_target('line5_sim_settings_span', 'line5_sim_settings_target');get_focus('line5_gsm_num')">*必需填写SIM卡电话号码<span class="showstate" ></span></div>
+                                                 </td>
+                                                </tr>
+
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br></div>
+                                                 </td>
+                                                </tr>
+
+                                          </table>
+                                         </td>
+                                        </tr>             
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;来电自动黑名单</span>                         </td>
+                                                 <td width="160" class="text">
+                                                  <input type="radio" name="line5_auto_blacklist_in_enable" value="on" id="line5_auto_blacklist_in_enable_enable" onclick="toggle('line5_auto_blacklist_in_enable_div', 1)" $(LINE5_AUTO_BLACKLIST_IN_ENABLE='1'?'checked':'')><span>启用</span>
+                                                  <input type="radio" name="line5_auto_blacklist_in_enable" value="off" id="line5_auto_blacklist_in_enable_disable" disabledbyelement="" onclick="toggle('line5_auto_blacklist_in_enable_div', 0)" $(LINE5_AUTO_BLACKLIST_IN_ENABLE!='1'?'checked':'')><span>禁用</span>                         </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td colspan="2">
+
+                                                <div id="line5_auto_blacklist_in_enable_div" class="$(LINE5_AUTO_BLACKLIST_IN_ENABLE='1'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">同一号码连续来电的限制次数</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line5_auto_blacklist_in_repeat_limit" id="line5_auto_blacklist_in_repeat_limit" value="$(LINE5_AUTO_BLT_IN_REPEAT_LIMIT)" class="edit" onblur="onblur_check_integer(this, 1, 36400)" onfocus="onfocus_check_integer(this, 1, 36400)">
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">当前黑名单号码</td>
+                                                         <td width="160" class="text">$(LINE5_AUTO_BLACKLIST_IN)</td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                 </td>
+                                                </tr>
+ 
+                                          </table>
+                                        </div>
+                                         </td>
+                                        </tr>
+                                  </table>
+                                 </div>
+                                  </div>
+<%endif>
+<%if $(TELPORT -ge 6)>
+                                  <div id="line_fw_conf_tab_5_div" class="invisible">
+
+                                 <div id="line6_fw_conf" class="visable">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">
+<span>呼叫VoIP</span>                     </td>
+                                         <td width="160" class="text">
+                                          <input type="radio" name="line6_fw_to_voip" value="on" id="line6_fw_to_voip_enable" onclick="toggle('line6_fw_to_voip_div', 1)" $(L6_DISABLE_IN!='1'?'checked':'')><span>启用</span>
+                                          <input type="radio" name="line6_fw_to_voip" value="off" id="line6_fw_to_voip_disable" disabledbyelement="" onclick="toggle('line6_fw_to_voip_div', 0)" $(L6_DISABLE_IN='1'?'checked':'')><span>禁用</span>                     </td>
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                        <div id="line6_fw_to_voip_div" class="$(L6_DISABLE_IN='0'?'visable':'invisible')">
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line6_fw_num_to_voip" id="line6_fw_num_to_voip" value="$(L6_FW_NUM_TO_VOIP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line6_v_dial_plan" id="line6_v_dial_plan" value="$(L6_V_DIGIT_MAP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+<tr>
+ <td width="120" height="25" class="title1">&nbsp;&nbsp;呼叫等待</td>
+ <td width="160" class="text">
+  <select name="line6_gsm_cw" id="line6_gsm_cw_select" class="select">
+   <option value="0" $(L6_GSM_CW='0'?'selected':'')>禁用</option>
+   <option value="1" $(L6_GSM_CW='1'?'selected':'')>模式1</option>
+   <option value="2" $(L6_GSM_CW='2'?'selected':'')>模式2</option>
+   <option value="3" $(L6_GSM_CW='3'?'selected':'')>模式3</option>
+</select>
+ </td>
+</tr>
+
+                                   <tr>
+
+                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM群模式</td>
+                                         <td width="160" class="text">
+  <select name="line6_gsm_group_mode" id="line6_gsm_group_mode_select" class="select" onchange="toggle_selected('line6_gsm_group_mode', 'hide')">
+         <option value="DISABLE" $(L6_GROUP_MODE='DISABLE'?'selected':'')>禁用</option>
+         <option value="SVR" $(L6_GROUP_MODE='SVR'?'selected':'')>服务器</option>
+         <option value="CLI" $(L6_GROUP_MODE='CLI'?'selected':'')>客户端</option>
+  </select>
+                                         </td>
+
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td colspan="2">
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 服务器</span></div>
+
+                                                <div id="line6_gsm_group_mode_SVR_div" class="$(L6_GROUP_MODE='SVR'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM呼叫转移类型</td>
+                                                         <td width="160" class="text">
+  <select name="line6_gsm_fw_mode" id="line6_gsm_fw_mode_select" class="select" onchange="toggle_selected('line6_gsm_fw_mode', 'hide')">
+         <option value="0" $(L6_GSM_FW_MODE='0'?'selected':'')>无条件转移</option>
+         <option value="1" $(L6_GSM_FW_MODE='1'?'selected':'')>遇忙转移</option>
+  </select>
+                                                         </td>
+
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td colspan="2">
+
+                                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                          </table>
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;群共享服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line6_group_share_addr" id="line6_group_share_addr" value="$(L6_PARTNER_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 客户端</span></div>
+
+                                                <div id="line6_gsm_group_mode_CLI_div" class="$(L6_GROUP_MODE='CLI'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line6_group_svr_addr" id="line6_group_svr_addr" value="$(L6_GROUP_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25"  class="title1">
+                                                 </td>
+                                                 <td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="show_target('line6_sim_settings_span', 'line6_sim_settings_target');get_focus('line6_gsm_num')">*必需填写SIM卡电话号码<span class="showstate" ></span></div>
+                                                 </td>
+                                                </tr>
+
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br></div>
+                                                 </td>
+                                                </tr>
+
+                                          </table>
+                                         </td>
+                                        </tr>             
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;来电自动黑名单</span>                         </td>
+                                                 <td width="160" class="text">
+                                                  <input type="radio" name="line6_auto_blacklist_in_enable" value="on" id="line6_auto_blacklist_in_enable_enable" onclick="toggle('line6_auto_blacklist_in_enable_div', 1)" $(LINE6_AUTO_BLACKLIST_IN_ENABLE='1'?'checked':'')><span>启用</span>
+                                                  <input type="radio" name="line6_auto_blacklist_in_enable" value="off" id="line6_auto_blacklist_in_enable_disable" disabledbyelement="" onclick="toggle('line6_auto_blacklist_in_enable_div', 0)" $(LINE6_AUTO_BLACKLIST_IN_ENABLE!='1'?'checked':'')><span>禁用</span>                         </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td colspan="2">
+
+                                                <div id="line6_auto_blacklist_in_enable_div" class="$(LINE6_AUTO_BLACKLIST_IN_ENABLE='1'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">同一号码连续来电的限制次数</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line6_auto_blacklist_in_repeat_limit" id="line6_auto_blacklist_in_repeat_limit" value="$(LINE6_AUTO_BLT_IN_REPEAT_LIMIT)" class="edit" onblur="onblur_check_integer(this, 1, 36400)" onfocus="onfocus_check_integer(this, 1, 36400)">
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">当前黑名单号码</td>
+                                                         <td width="160" class="text">$(LINE6_AUTO_BLACKLIST_IN)</td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                 </td>
+                                                </tr>
+ 
+                                          </table>
+                                        </div>
+                                         </td>
+                                        </tr>
+                                  </table>
+                                 </div>
+                                  </div>
+<%endif>
+<%if $(TELPORT -ge 7)>
+                                  <div id="line_fw_conf_tab_6_div" class="invisible">
+
+                                 <div id="line7_fw_conf" class="visable">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">
+<span>呼叫VoIP</span>                     </td>
+                                         <td width="160" class="text">
+                                          <input type="radio" name="line7_fw_to_voip" value="on" id="line7_fw_to_voip_enable" onclick="toggle('line7_fw_to_voip_div', 1)" $(L7_DISABLE_IN!='1'?'checked':'')><span>启用</span>
+                                          <input type="radio" name="line7_fw_to_voip" value="off" id="line7_fw_to_voip_disable" disabledbyelement="" onclick="toggle('line7_fw_to_voip_div', 0)" $(L7_DISABLE_IN='1'?'checked':'')><span>禁用</span>                     </td>
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                        <div id="line7_fw_to_voip_div" class="$(L7_DISABLE_IN='0'?'visable':'invisible')">
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line7_fw_num_to_voip" id="line7_fw_num_to_voip" value="$(L7_FW_NUM_TO_VOIP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line7_v_dial_plan" id="line7_v_dial_plan" value="$(L7_V_DIGIT_MAP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+<tr>
+ <td width="120" height="25" class="title1">&nbsp;&nbsp;呼叫等待</td>
+ <td width="160" class="text">
+  <select name="line7_gsm_cw" id="line7_gsm_cw_select" class="select">
+   <option value="0" $(L7_GSM_CW='0'?'selected':'')>禁用</option>
+   <option value="1" $(L7_GSM_CW='1'?'selected':'')>模式1</option>
+   <option value="2" $(L7_GSM_CW='2'?'selected':'')>模式2</option>
+   <option value="3" $(L7_GSM_CW='3'?'selected':'')>模式3</option>
+</select>
+ </td>
+</tr>
+
+                                   <tr>
+
+                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM群模式</td>
+                                         <td width="160" class="text">
+  <select name="line7_gsm_group_mode" id="line7_gsm_group_mode_select" class="select" onchange="toggle_selected('line7_gsm_group_mode', 'hide')">
+         <option value="DISABLE" $(L7_GROUP_MODE='DISABLE'?'selected':'')>禁用</option>
+         <option value="SVR" $(L7_GROUP_MODE='SVR'?'selected':'')>服务器</option>
+         <option value="CLI" $(L7_GROUP_MODE='CLI'?'selected':'')>客户端</option>
+  </select>
+                                         </td>
+
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td colspan="2">
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 服务器</span></div>
+
+                                                <div id="line7_gsm_group_mode_SVR_div" class="$(L7_GROUP_MODE='SVR'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM呼叫转移类型</td>
+                                                         <td width="160" class="text">
+  <select name="line7_gsm_fw_mode" id="line7_gsm_fw_mode_select" class="select" onchange="toggle_selected('line7_gsm_fw_mode', 'hide')">
+         <option value="0" $(L7_GSM_FW_MODE='0'?'selected':'')>无条件转移</option>
+         <option value="1" $(L7_GSM_FW_MODE='1'?'selected':'')>遇忙转移</option>
+  </select>
+                                                         </td>
+
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td colspan="2">
+
+                                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                          </table>
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;群共享服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line7_group_share_addr" id="line7_group_share_addr" value="$(L7_PARTNER_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 客户端</span></div>
+
+                                                <div id="line7_gsm_group_mode_CLI_div" class="$(L7_GROUP_MODE='CLI'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line7_group_svr_addr" id="line7_group_svr_addr" value="$(L7_GROUP_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25"  class="title1">
+                                                 </td>
+                                                 <td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="show_target('line7_sim_settings_span', 'line7_sim_settings_target');get_focus('line7_gsm_num')">*必需填写SIM卡电话号码<span class="showstate" ></span></div>
+                                                 </td>
+                                                </tr>
+
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br></div>
+                                                 </td>
+                                                </tr>
+
+                                          </table>
+                                         </td>
+                                        </tr>             
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;来电自动黑名单</span>                         </td>
+                                                 <td width="160" class="text">
+                                                  <input type="radio" name="line7_auto_blacklist_in_enable" value="on" id="line7_auto_blacklist_in_enable_enable" onclick="toggle('line7_auto_blacklist_in_enable_div', 1)" $(LINE7_AUTO_BLACKLIST_IN_ENABLE='1'?'checked':'')><span>启用</span>
+                                                  <input type="radio" name="line7_auto_blacklist_in_enable" value="off" id="line7_auto_blacklist_in_enable_disable" disabledbyelement="" onclick="toggle('line7_auto_blacklist_in_enable_div', 0)" $(LINE7_AUTO_BLACKLIST_IN_ENABLE!='1'?'checked':'')><span>禁用</span>                         </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td colspan="2">
+
+                                                <div id="line7_auto_blacklist_in_enable_div" class="$(LINE7_AUTO_BLACKLIST_IN_ENABLE='1'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">同一号码连续来电的限制次数</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line7_auto_blacklist_in_repeat_limit" id="line7_auto_blacklist_in_repeat_limit" value="$(LINE7_AUTO_BLT_IN_REPEAT_LIMIT)" class="edit" onblur="onblur_check_integer(this, 1, 36400)" onfocus="onfocus_check_integer(this, 1, 36400)">
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">当前黑名单号码</td>
+                                                         <td width="160" class="text">$(LINE7_AUTO_BLACKLIST_IN)</td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                 </td>
+                                                </tr>
+ 
+                                          </table>
+                                        </div>
+                                         </td>
+                                        </tr>
+                                  </table>
+                                 </div>
+                                  </div>
+<%endif>
+<%if $(TELPORT -ge 8)>
+                                  <div id="line_fw_conf_tab_7_div" class="invisible">
+
+                                 <div id="line8_fw_conf" class="visable">
+                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                        <tr>
+                                         <td width="120" height="25" class="title1">
+<span>呼叫VoIP</span>                     </td>
+                                         <td width="160" class="text">
+                                          <input type="radio" name="line8_fw_to_voip" value="on" id="line8_fw_to_voip_enable" onclick="toggle('line8_fw_to_voip_div', 1)" $(L8_DISABLE_IN!='1'?'checked':'')><span>启用</span>
+                                          <input type="radio" name="line8_fw_to_voip" value="off" id="line8_fw_to_voip_disable" disabledbyelement="" onclick="toggle('line8_fw_to_voip_div', 0)" $(L8_DISABLE_IN='1'?'checked':'')><span>禁用</span>                     </td>
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                        <div id="line8_fw_to_voip_div" class="$(L8_DISABLE_IN='0'?'visable':'invisible')">
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;转移号码</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line8_fw_num_to_voip" id="line8_fw_num_to_voip" value="$(L8_FW_NUM_TO_VOIP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">&nbsp;&nbsp;拨号规则</td>
+                                                 <td width="160" class="text">
+                                                  <input type="text" name="line8_v_dial_plan" id="line8_v_dial_plan" value="$(L8_V_DIGIT_MAP)" class="edit">
+                                                 </td>
+                                                </tr>
+
+<tr>
+ <td width="120" height="25" class="title1">&nbsp;&nbsp;呼叫等待</td>
+ <td width="160" class="text">
+  <select name="line8_gsm_cw" id="line8_gsm_cw_select" class="select">
+   <option value="0" $(L8_GSM_CW='0'?'selected':'')>禁用</option>
+   <option value="1" $(L8_GSM_CW='1'?'selected':'')>模式1</option>
+   <option value="2" $(L8_GSM_CW='2'?'selected':'')>模式2</option>
+   <option value="3" $(L8_GSM_CW='3'?'selected':'')>模式3</option>
+</select>
+ </td>
+</tr>
+
+                                   <tr>
+
+                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM群模式</td>
+                                         <td width="160" class="text">
+  <select name="line8_gsm_group_mode" id="line8_gsm_group_mode_select" class="select" onchange="toggle_selected('line8_gsm_group_mode', 'hide')">
+         <option value="DISABLE" $(L8_GROUP_MODE='DISABLE'?'selected':'')>禁用</option>
+         <option value="SVR" $(L8_GROUP_MODE='SVR'?'selected':'')>服务器</option>
+         <option value="CLI" $(L8_GROUP_MODE='CLI'?'selected':'')>客户端</option>
+  </select>
+                                         </td>
+
+                                        </tr>
+
+                                        <tr>
+                                         <td colspan="2">
+
+                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                <tr>
+                                                 <td colspan="2">
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 服务器</span></div>
+
+                                                <div id="line8_gsm_group_mode_SVR_div" class="$(L8_GROUP_MODE='SVR'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;GSM呼叫转移类型</td>
+                                                         <td width="160" class="text">
+  <select name="line8_gsm_fw_mode" id="line8_gsm_fw_mode_select" class="select" onchange="toggle_selected('line8_gsm_fw_mode', 'hide')">
+         <option value="0" $(L8_GSM_FW_MODE='0'?'selected':'')>无条件转移</option>
+         <option value="1" $(L8_GSM_FW_MODE='1'?'selected':'')>遇忙转移</option>
+  </select>
+                                                         </td>
+
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td colspan="2">
+
+                                                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                          </table>
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;群共享服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line8_group_share_addr" id="line8_group_share_addr" value="$(L8_PARTNER_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br><span class="stitle">&nbsp;&nbsp;GSM群模式 - 客户端</span></div>
+
+                                                <div id="line8_gsm_group_mode_CLI_div" class="$(L8_GROUP_MODE='CLI'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">&nbsp;&nbsp;服务器地址</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line8_group_svr_addr" id="line8_group_svr_addr" value="$(L8_GROUP_SVR)" class="edit">
+                                                         </td>
+                                                        </tr>
+
+                                                <tr>
+                                                 <td width="120" height="25"  class="title1">
+                                                 </td>
+                                                 <td width="160" class="text">                          <div style="cursor:hand; cursor:pointer" onclick="show_target('line8_sim_settings_span', 'line8_sim_settings_target');get_focus('line8_gsm_num')">*必需填写SIM卡电话号码<span class="showstate" ></span></div>
+                                                 </td>
+                                                </tr>
+
+
+                                                  </table>
+                                                </div>
+                                                   <div class="invisible"><br></div>
+                                                 </td>
+                                                </tr>
+
+                                          </table>
+                                         </td>
+                                        </tr>             
+
+                                                <tr>
+                                                 <td width="120" height="25" class="title1">
+<span>&nbsp;&nbsp;来电自动黑名单</span>                         </td>
+                                                 <td width="160" class="text">
+                                                  <input type="radio" name="line8_auto_blacklist_in_enable" value="on" id="line8_auto_blacklist_in_enable_enable" onclick="toggle('line8_auto_blacklist_in_enable_div', 1)" $(LINE8_AUTO_BLACKLIST_IN_ENABLE='1'?'checked':'')><span>启用</span>
+                                                  <input type="radio" name="line8_auto_blacklist_in_enable" value="off" id="line8_auto_blacklist_in_enable_disable" disabledbyelement="" onclick="toggle('line8_auto_blacklist_in_enable_div', 0)" $(LINE8_AUTO_BLACKLIST_IN_ENABLE!='1'?'checked':'')><span>禁用</span>                         </td>
+                                                </tr>
+
+                                                <tr>
+                                                 <td colspan="2">
+
+                                                <div id="line8_auto_blacklist_in_enable_div" class="$(LINE8_AUTO_BLACKLIST_IN_ENABLE='1'?'visable':'invisible')">
+                                                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                                                        <tr>
+                                                         <td width="120" height="25" class="title1">同一号码连续来电的限制次数</td>
+                                                         <td width="160" class="text">
+                                                          <input type="text" name="line8_auto_blacklist_in_repeat_limit" id="line8_auto_blacklist_in_repeat_limit" value="$(LINE8_AUTO_BLT_IN_REPEAT_LIMIT)" class="edit" onblur="onblur_check_integer(this, 1, 36400)" onfocus="onfocus_check_integer(this, 1, 36400)">
+                                                         </td>
+                                                        </tr>
+
+                                                        <tr>
+
+                                                         <td width="120" height="25" class="title1">当前黑名单号码</td>
+                                                         <td width="160" class="text">$(LINE8_AUTO_BLACKLIST_IN)</td>
+                                                        </tr>
+
+                                                  </table>
+                                                </div>
+                                                 </td>
+                                                </tr>
+ 
+                                          </table>
+                                        </div>
+                                         </td>
+                                        </tr>
+                                  </table>
+                                 </div>
+                                  </div>
+<%endif>
+
+
+				 </td>
+				</tr>       
+							 
+			  </table>
+			 </div>          
+							  
+			 </td>
+			</tr>
+							 
+							
+		  </table>
+			 </td>          
+</table></div>
+		 </td>               
+		</tr>                
+							
+	  </table>
+
+<script lang="javascript" src="/script/addconfig.js"></script>
+<script lang="javascript">
+function auto_cfg()
+{
+	var i;
+	if(!confirm("自动配置其他线路:\n所有参数与第一路相同。")) return;
+	auto_config("line", "_fw_to_voip", $(TELPORT), 0, 1, 1);
+	auto_config("line", "_fw_num_to_voip", $(TELPORT), 0);
+	auto_config("line", "_v_dial_plan", $(TELPORT), 0);
+	auto_config("line", "_gsm_fw", $(TELPORT), 0, 1, 1);
+	auto_config("line", "_fw2voip_auth_mode", $(TELPORT), 0, 2, 1);
+	auto_config("line", "_fw_to_voip_passwd", $(TELPORT), 0);
+	auto_config("l", "_fw_to_voip_passwd", $(TELPORT), 0);
+	auto_config("line", "_auto_blacklist_in_enable", $(TELPORT), 0, 1, 1);
+	auto_config("line", "_auto_blacklist_in_repeat_limit", $(TELPORT), 0, 0);
+	auto_config("line", "_gsm_group_mode", $(TELPORT), 0, 2, 1);
+	auto_config("line", "_gsm_fw_mode", $(TELPORT), 0, 2);
+	auto_config("line", "_group_share_addr", $(TELPORT), 0);
+	auto_config("line", "_group_svr_addr", $(TELPORT), 0);
+	for(i=1;i<=15;i++) auto_config("l", "_pstn_trust_num"+i, $(TELPORT), 0);
+}
+</script>

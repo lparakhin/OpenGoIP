@@ -1,0 +1,176 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L1_SMS_SENDER:=$(line1_sms_sender='on'?'1':'0')>
+  <%if $(L1_SMS_SENDER=1)>
+  <%set L1_SMS_SERVER:=$(line1_sms_server)>
+  <%set L1_SMS_PORT:=$(line1_sms_port)>
+  <%set L1_SMS_CLI_ID:=$(line1_sms_cli_id)>
+  <%set L1_SMS_CLI_PASSWD:=$(line1_sms_cli_passwd)>
+  <%endif>
+  <%set LINE1_SMS_NUM_MAP:=$(line1_sms_num_map)>
+  <%if $(line1_sms_limit!=LINE1_SMS_LIMIT)>
+   <%set LINE1_SMS_LIMIT:=$(line1_sms_limit)>
+   <%call system.exec: /usr/bin/echocmd, SMS_LIMIT_SET1>
+  <%endif>
+  <%set LINE1_SMS_INTERVAL:=$(line1_sms_interval)>
+  <%set LINE1_SMS_VALIDITY_TIME:=$(line1_sms_validity_time)>
+  <%set LINE1_SIM_SMSC:=$(line1_sim_smsc='on'?'1':'0')> 
+  <%set LINE1_SMS_MAIL:=$(line1_sms_mail='on'?'1':'0')>
+  <%if $(LINE1_SMS_MAIL=1)>
+  <%set LINE1_MAIL_TO:=$(line1_mail_to)>
+  <%set LINE1_MAIL_SVR:=$(line1_mail_svr)>
+  <%set LINE1_MAIL_ID:=$(line1_mail_id)>
+  <%set LINE1_MAIL_PASSWD:=$(line1_mail_passwd)>
+  <%endif>
+  <%call system.exec: /usr/bin/echocmd, CFGSMS1>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line1_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>短信发送服务器</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line1_sms_sender" value="on" id="line1_sms_sender_enable" onclick="toggle('line1_sms_sender_div', 1)" $(L1_SMS_SENDER='1'?'checked':'')><span>启用</span>
+                      <input type="radio" name="line1_sms_sender" value="off" id="line1_sms_sender_disable" disabledbyelement="" onclick="toggle('line1_sms_sender_div', 0)" $(L1_SMS_SENDER!='1'?'checked':'')><span>禁用</span>                     </td>
+                    </tr>
+
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line1_sms_sender_div" class="$(L1_SMS_SENDER='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;短信服务器地址</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_sms_server" id="line1_sms_server" value="$(L1_SMS_SERVER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;短信服务器端口</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_sms_port" id="line1_sms_port" value="$(L1_SMS_PORT)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;认证ID</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_sms_cli_id" id="line1_sms_cli_id" value="$(L1_SMS_CLI_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;认证密码</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line1_sms_cli_passwd" id="line1_sms_cli_passwd" value="$(L1_SMS_CLI_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>短信发送号码规则</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line1_sms_num_map" id="line1_sms_num_map" value="$(LINE1_SMS_NUM_MAP)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>短信发送限制数量</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line1_sms_limit" id="line1_sms_limit" value="$(LINE1_SMS_LIMIT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>发送间隔(秒)</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line1_sms_interval" id="line1_sms_interval" value="$(LINE1_SMS_INTERVAL)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>短信发送生存期</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line1_sms_validity_time" id="line1_sms_validity_time" value="$(LINE1_SMS_VALIDITY_TIME)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>使用SIM卡中的短信中心号码</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line1_sim_smsc" value="on" id="line1_sim_smsc_enable" $(LINE1_SIM_SMSC='1'?'checked':'')><span>启用</span>
+                      <input type="radio" name="line1_sim_smsc" value="off" id="line1_sim_smsc_disable" disabledbyelement="" $(LINE1_SIM_SMSC!='1'?'checked':'')><span>禁用</span>                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>短信转发至邮箱</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line1_sms_mail" value="on" id="line1_sms_mail_enable" onclick="toggle('line1_sms_mail_div', 1)" $(LINE1_SMS_MAIL='1'?'checked':'')><span>启用</span>
+                      <input type="radio" name="line1_sms_mail" value="off" id="line1_sms_mail_disable" disabledbyelement="" onclick="toggle('line1_sms_mail_div', 0)" $(LINE1_SMS_MAIL!='1'?'checked':'')><span>禁用</span>                     </td>
+                    </tr>
+
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line1_sms_mail_div" class="$(LINE1_SMS_MAIL='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;邮件服务器</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_mail_svr" id="line1_mail_svr" value="$(LINE1_MAIL_SVR)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;邮箱账号</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_mail_id" id="line1_mail_id" value="$(LINE1_MAIL_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;邮箱密码</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line1_mail_passwd" id="line1_mail_passwd" value="$(LINE1_MAIL_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td width="120" height="25" class="title1">&nbsp;&nbsp;接收邮箱地址</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line1_mail_to" id="line1_mail_to" value="$(LINE1_MAIL_TO)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

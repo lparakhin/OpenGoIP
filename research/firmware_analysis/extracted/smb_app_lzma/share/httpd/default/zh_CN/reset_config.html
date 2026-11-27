@@ -1,0 +1,9 @@
+<%output disable>
+  <%include include/auth.csp>
+<%output enable>
+<%local content:=include/reset_content.html>
+<%local frame:=$('frame.'#VENID#'.html')>
+<%include $(frame)>
+<%if $(vendor_page='')>
+<%include frame.html>
+<%endif>

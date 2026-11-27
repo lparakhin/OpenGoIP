@@ -1,0 +1,62 @@
+<table width="100%" cellpadding="0" cellspacing="0" border="0">
+	<tr>
+		<td>
+			<%if $(type='upgrade') || $(type='') >
+			<div id="tools_page_0_div" style="padding:5px">
+<%include upgrade.html>
+			</div>
+			<%endif>
+			<%if $(type='password') >
+			<div id="tools_page_1_div" style="padding:5px">
+<%include change_password.html>
+			</div>
+			<%endif>
+			<%if $(type='config') >
+			<div id="tools_page_2_div" style="padding:5px">
+<%include backup_restore_config.html>
+			</div>
+			<%endif>
+			<%if $(type='ussd') >
+			<div id="tools_page_5_div" style="padding:5px">
+<%include ussd.html>
+			</div>
+			<%endif>
+			<%if $(type='sms') >
+			<div id="tools_page_3_div" style="padding:5px">
+<%include sms.html>
+			</div>
+			<%endif>
+			<%if $(type='sms_inbox') >
+			<div id="tools_page_4_div" style="padding:5px">
+<%include sms_store.html>
+			</div>
+			<%endif>
+                        <%if $(type='sms_outbox') >
+                        <div id="tools_page_4_div" style="padding:5px">
+<%include sms_outbox.html>
+                        </div>
+                        <%endif>
+			<%if $(type='channel') >
+			<div id="tools_page_6_div" style="padding:5px">
+<%include module_ctl.html>
+			</div>
+			<%endif>
+			<%if $(type='ping') >
+			<div id="tools_page_7_div" style="padding:5px">
+<%include ping.html>    
+			</div>
+			<%endif>
+			<%if $(type='dial') >
+			<div id="tools_page_8_div" style="padding:5px">
+<%include dial.html>    
+			</div>
+                        <%endif>
+                        <%if $(type='num') >
+                        <div id="tools_page_10_div" style="padding:5px">
+<%include num.html>
+                        </div>
+                        <%endif>
+
+		</td>
+	</tr>
+</table>

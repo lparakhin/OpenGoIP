@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/sbin/ntpclient_cid -h gontp.org -c 4 -i 1800

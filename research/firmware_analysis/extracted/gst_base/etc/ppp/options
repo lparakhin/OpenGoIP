@@ -1,0 +1,4 @@
+persist
+nodetach
+usepeerdns
+plugin pppoe

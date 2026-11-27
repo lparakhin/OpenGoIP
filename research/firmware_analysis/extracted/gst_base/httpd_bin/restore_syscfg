@@ -1,0 +1,55 @@
+#!/bin/sh
+
+if [ -f /flash/syscfg ]
+then
+	if [ "${SYSCFG1}" != "saved" -o "${SYSCFG2}" != "saved" -o "${SYSCFG3}" != "saved" ]
+	then
+		setsyscfg -f /flash/syscfg
+		syscfgctl save
+		exit
+	fi
+
+	if [ "${SYSCFG4}" != "saved" -o "${SYSCFG5}" != "saved" -o "${SYSCFG6}" != "saved" ]
+	then
+		setsyscfg -f /flash/syscfg
+		syscfgctl save
+		exit
+	fi
+
+	if [ "${SYSCFG7}" != "saved" -o "${SYSCFG8}" != "saved" -o "${SYSCFG9}" != "saved" ]
+	then
+		setsyscfg -f /flash/syscfg
+		syscfgctl save
+		exit
+	fi
+
+	if [ "${SYSCFG10}" != "saved" -o "${SYSCFG11}" != "saved" -o "${SYSCFG12}" != "saved" ]
+	then
+		setsyscfg -f /flash/syscfg
+		syscfgctl save
+		exit
+	fi
+
+	if [ "${SYSCFG13}" != "saved" -o "${SYSCFG14}" != "saved" -o "${SYSCFG15}" != "saved" ]
+	then
+		setsyscfg -f /flash/syscfg
+		syscfgctl save
+		exit
+	fi
+
+	if [ "${SYSCFG16}" != "saved" -o "${SYSCFG17}" != "saved" -o "${SYSCFG18}" != "saved" ]
+	then
+		setsyscfg -f /flash/syscfg
+		syscfgctl save
+		exit
+	fi
+
+	if [ "${SYSCFG19}" != "saved" ]
+	then
+		setsyscfg -f /flash/syscfg
+		syscfgctl save
+		exit
+	fi
+
+fi
+

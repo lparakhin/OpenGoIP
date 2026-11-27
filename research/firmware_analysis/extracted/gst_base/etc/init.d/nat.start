@@ -1,0 +1,40 @@
+#!/bin/sh
+
+if [ "${ETH1_MODE}" = FIXED ]
+then
+	echo 1 > /proc/sys/net/ipv4/ip_forward
+	/sbin/iptables -F INPUT
+	/sbin/iptables -F FORWARD
+	/sbin/iptables -F POSTROUTING -t nat
+	/sbin/iptables -t nat -F
+	/sbin/iptables -P FORWARD DROP
+	/sbin/iptables -A INPUT -i ppp0 -m state --state ESTABLISHED,RELATED -j ACCEPT
+	/sbin/iptables -A INPUT -i eth0 -m state --state ESTABLISHED,RELATED -j ACCEPT
+	/sbin/iptables -P FORWARD ACCEPT
+	/sbin/iptables -t nat -A POSTROUTING -o ppp0 -j MASQUERADE
+	/sbin/iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+	/sbin/iptables -t filter -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+	/sbin/iptables -t filter -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1152
+fi
+
+if [ "${PING_D}" = "1" ]
+then
+        iptables -A INPUT -i eth0 -p icmp -j DROP
+        iptables -A INPUT -i ppp0 -p icmp -j DROP
+fi
+
+if [ "${HTTP_LAN_AE}" = "0" ]
+then
+        iptables -A INPUT -i ppp0 -p tcp --dport ${HTTP_PORT} -j DROP
+        iptables -A INPUT -i eth0 -p tcp --dport ${HTTP_PORT} -j DROP
+fi
+
+if [ -n "${HTTP_SPIP1}" ]
+then
+        iptables -I INPUT -s ${HTTP_SPIP1} -p tcp --dport ${HTTP_PORT} -j ACCEPT
+fi
+
+if [ -n "${HTTP_SPIP2}" ]
+then
+        iptables -I INPUT -s ${HTTP_SPIP2} -p tcp --dport ${HTTP_PORT} -j ACCEPT
+fi

@@ -1,0 +1,6 @@
+<%output disable>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0"?>
+<reboot-status>
+	<reboot-key>$(REBOOT_KEY)</reboot-key>
+</reboot-status>

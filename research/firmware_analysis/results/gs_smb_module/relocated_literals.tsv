@@ -1,0 +1,417 @@
+literal	string
+DAT_0001018c	+SIMDATA: "%s"
+DAT_00010190	cli%d error SIMDATA
+DAT_00010194	handle_sim_data
+DAT_00010198	callback.c
+DAT_000104d0	+SIMDATA
+DAT_000104d4	+SIMRESET
+DAT_000104d8	MBUSY
+DAT_000104dc	MIDLE
+DAT_000104e0	MLOGIN
+DAT_000104e4	MLOGOUT
+DAT_000104ec	MDOWN
+DAT_000104f0	MUP
+DAT_000104f4	MCUE
+DAT_000104f8	MCUD
+DAT_000104fc	GEXP
+DAT_00010500	LOG
+DAT_00010504	SMSID
+DAT_00010508	IMEI
+DAT_0001050c	IMSI
+DAT_00010510	SMSLM
+DAT_00010514	REGSTART
+DAT_0001051c	DEBUG
+DAT_00010668	ata_info_callback
+DAT_0001066c	callback.c
+DAT_00010750	unix_datagram_sock_create
+DAT_00010754	callback.c
+DAT_000107b0	ata_callback_init
+DAT_000107b4	callback.c
+DAT_0001085c	callback_create
+DAT_00010860	callback.c
+DAT_00010864	/tmp/.smb_cli%d
+DAT_00010924	unix_write
+DAT_00010928	callback.c
+DAT_0001099c	/tmp/.smb%d
+DAT_00010a50	channel%d cli%d seq=%d timestamp=%ld.%ld %s SIMDATA=
+DAT_00010a54	%02x
+DAT_00010ae4	SMB_LOGIN
+DAT_00010ae8	LINE%d_%s
+DAT_00010af4	logout_timeout
+DAT_00010af8	cli.c
+DAT_00010bdc	cli.c
+DAT_00010be0	resend_msg
+DAT_00010cbc	rsmsg_create
+DAT_00010cc0	cli.c
+DAT_00010cc8	resend_msg
+DAT_00011010	%s%d%x
+DAT_00011018	id:%d,send error:%m
+DAT_00011020	simReset
+DAT_00011024	cli.c
+DAT_0001102c	Send simrst: %m
+DAT_00011304	%s%d%x
+DAT_00011308	net send
+DAT_00011310	id:%d,send error:%m
+DAT_00011318	send_uart_msg
+DAT_0001131c	cli.c
+DAT_00011324	Send uart msg: %m
+DAT_000115e4	%s%d%x
+DAT_000115ec	id:%d,send error:%m
+DAT_000115f4	keepAlive
+DAT_000115f8	cli.c
+DAT_00011604	MSTATE
+DAT_00011880	%s%d%x
+DAT_00011888	id:%d,send error:%m
+DAT_00011890	startUp
+DAT_00011894	cli.c
+DAT_00011b34	%s%d%x
+DAT_00011b3c	id:%d,send error:%m
+DAT_00011b44	report_module_state
+DAT_00011b48	cli.c
+DAT_00011b50	Send module state: %m
+DAT_00011eec	%s%d%x
+DAT_00011ef0	%d,%d,%d,%d,%d,%d
+DAT_00011ef8	id:%d,send error:%m
+DAT_00011f00	report_module_call_limit
+DAT_00011f04	cli.c
+DAT_00011f0c	Send module state: %m
+DAT_00012210	%s%d%x
+DAT_00012214	%d,%d
+DAT_0001221c	id:%d,send error:%m
+DAT_00012220	report_module_sms_limit
+DAT_00012224	cli.c
+DAT_0001222c	Send module state: %m
+DAT_000124d4	%s%d%x
+DAT_000124dc	id:%d,send error:%m
+DAT_000124e4	cli_type_check
+DAT_000124e8	cli.c
+DAT_000124f0	Send module state: %m
+DAT_000126bc	sim_no_response
+DAT_000126c0	cli.c
+DAT_000126c8	cli %d no response resend
+DAT_000127d4	cli_callback
+DAT_000127d8	cli.c
+DAT_00012b18	cli_tcp_callback
+DAT_00012b1c	cli.c
+DAT_00012b24	channel%d tcp recv error
+DAT_00012b34	more tcp packets! now len:%d, msg_type=%d; all len=%d, next msg_type=%d
+DAT_00012d88	AT+SIMDATA="
+DAT_00012d8c	%02x
+DAT_00013030	%s%d%x
+DAT_00013038	id:%d,send error:%m
+DAT_0001303c	network_checking
+DAT_00013040	cli.c
+DAT_00013068	CLITYPE1
+DAT_00013690	net recv
+DAT_00013694	SMB_LOGIN
+DAT_00013698	LINE%d_%s
+DAT_000136a0	cli %d module reboot
+DAT_000136a8	handle_net_msg
+DAT_000136ac	cli.c
+DAT_000136b0	MSRB
+DAT_000136b4	cli %d module expiry
+DAT_000136b8	MEXPIRY
+DAT_000136bc	cli %d IMEI reset 
+DAT_000136c0	MIMEIRS
+DAT_000136c4	MRSIMEI%s
+DAT_000136c8	MLIMITT%d,%d
+DAT_000136cc	NMLIMITT%d,%d,%d,%d,%d,%d,%d,%d
+DAT_000136d0	cli %d SIM power off
+DAT_000136d4	SIMPWROFF
+DAT_000136d8	cli %d sim change
+DAT_000136dc	cli %d machine reboot
+DAT_000136e4	MACHINERB
+DAT_000136ec	MHRB
+DAT_000136f0	MNOBND
+DAT_000136f4	DIAL%s,%d
+DAT_000136f8	SMS%s
+DAT_000136fc	BAL%s
+DAT_00013700	SIMNUM%s
+DAT_00013704	RSMS%s
+DAT_00013708	SMSLM%d,%d
+DAT_000137f4	/etc/hosts
+DAT_000137fc	local_hosts
+DAT_00013800	cli.c
+DAT_00013808	%s %s
+DAT_000138a4	gethostbyname error for host %s:%m
+DAT_000138a8	unknown address type:%s\n
+DAT_00013acc	tcp sock failed!: %m
+DAT_00013ad0	cli_reconnect
+DAT_00013ad4	cli.c
+DAT_00013adc	id:%d, before connect
+DAT_00013ae4	cli:%d, cannot connect to %s:%d: %m\n
+DAT_00013aec	id:%d, after connect
+DAT_00013c54	dns name error:%m\n
+DAT_00013c58	server ip: %s:%d
+DAT_00013c60	fixed_server
+DAT_00013c64	cli.c
+DAT_00013d90	cli_change_local_port
+DAT_00013d94	cli.c
+DAT_00013d9c	listen sock failed!: %m
+DAT_00013da4	cli%d change local port:%d
+DAT_000141a8	Creating cli%d
+DAT_000141ac	cli_create
+DAT_000141b0	cli.c
+DAT_000141c4	tcp sock failed!: %m
+DAT_000141cc	listen sock failed!: %m
+DAT_000141d8	SMB_LOGIN
+DAT_000141dc	LINE%d_%s
+DAT_000141e8	logout_timeout
+DAT_000141f4	keepAlive
+DAT_00014200	mstate_report
+DAT_0001420c	uart_write
+DAT_00014214	net_write
+DAT_0001421c	sim_no_response
+DAT_00014224	cli_change_local_port
+DAT_0001422c	cli_type_check_unmask
+DAT_00014238	cli_reconnect
+DAT_0001423c	id=%d
+DAT_00014244	MSTATE
+DAT_00014248	MUTILS
+DAT_00014360	msg_create
+DAT_00014364	cli.c
+DAT_00014370	msg_destory
+DAT_0001466c	%s%d%x
+DAT_00014674	id:%d,send error:%m
+DAT_00014678	report_module_message
+DAT_0001467c	cli.c
+DAT_00014684	Send module state: %m
+DAT_00014aac	TELPORT
+DAT_00014ab4	SMB_SVR
+DAT_00014ab8	SMB_ID
+DAT_00014abc	SMB_KEY
+DAT_00014ac0	RMSIM
+DAT_00014ac4	SMB_RMSIM
+DAT_00014ac8	SMB_NET_TYPE
+DAT_00014acc	UDP
+DAT_00014ad0	TCP
+DAT_00014ad4	svr=%s type=%s id=%d key=%s
+DAT_00014ad8	create_channels
+DAT_00014adc	main.c
+DAT_00014ae0	SMB_RC4_KEY
+DAT_00014ae8	GSM_MODULE
+DAT_00014aec	M35
+DAT_00014bd0	smb_module
+DAT_00014bd4	create channels failed!
+DAT_00014bd8	main
+DAT_00014bdc	main.c
+DAT_00014cc4	timeout
+DAT_00014ccc	timeout=%d
+DAT_00014cd0	mmon_create
+DAT_00014cd4	mmon.c
+DAT_00014cdc	module_state_moning
+DAT_00014ce4	module_state_moning2
+DAT_00014d74	LINE%d_GSM_STATUS
+DAT_00014d78	LOGIN
+DAT_00014d7c	MSRB
+DAT_00014e00	LINE%d_GSM_STATUS
+DAT_00014e04	LOGIN
+DAT_00014e08	MHRB
+DAT_00014f5c	uart_create
+DAT_00014f60	uart.c
+DAT_00014f64	/dev/ttyS%d
+DAT_00014f68	open %s
+DAT_00014f74	open /dev/ttySx
+DAT_00015024	uart_callback
+DAT_00015028	uart.c
+DAT_000150bc	RST
+DAT_000150c0	id=%d RST received!
+DAT_000150c4	handle_uart_callback
+DAT_000150c8	uart.c
+DAT_00015154	mQueueInput
+DAT_00015158	uart.c
+DAT_0001515c	ooh my god!
+DAT_00015610	SIGPIPE!
+DAT_00015614	sigio_handler
+DAT_00015618	app.c
+DAT_00015698	sending info to debug server...
+DAT_0001569c	send_debug_message
+DAT_000156a0	app.c
+DAT_00015a74	error: %d
+DAT_00015a78	app.c
+DAT_00015a7c	dispatch_sock_events
+DAT_00015b98	app_run
+DAT_00015b9c	app.c
+DAT_0001649c	option "%s" require an argument\n
+DAT_000164a0	Warning: option "--%s" should not have an argument\n
+DAT_000164a4	Warning: no argument needed!\n
+DAT_000164a8	option "-%c" require an argument\n
+DAT_000165a0	invalid line %d\n
+DAT_00016734	HOME
+DAT_00016738	%s/.%src
+DAT_00016740	/etc/%s.conf
+DAT_0001692c	%s not set
+DAT_00016930	app_opt_isset
+DAT_00016934	app.c
+DAT_0001693c	true
+DAT_00016940	%s is set
+DAT_00016974	%s not set
+DAT_00016978	app_opt_isset
+DAT_0001697c	app.c
+DAT_000169fc	 couldn't open "%s"\n
+DAT_00016a64	/proc/%u/exe
+DAT_00016a78	readlink
+DAT_00016bd0	fstat
+DAT_00016bd4	mmap
+DAT_00016bd8	no symbols were associated to this file\n
+DAT_00016bdc	the symbol table didn't have an associated string table, wtf??\n
+DAT_00016be0	the associated string table for the symbol table is not valid!\n
+DAT_00016be4	there were no symbols in the symbol table!\n
+DAT_00016bf8	munmap
+DAT_00016cf0	not a valid ELF file\n
+DAT_00016cf4	file class not supported\n
+DAT_00016cf8	invalid data encoding\n
+DAT_00016cfc	invalid ELF file version\n
+DAT_00016d00	not an executable ELF file\n
+DAT_00016d04	wrong version number in ELF file\n
+DAT_00016d08	program header not found\n
+DAT_00016d0c	section header not found\n
+DAT_00016ea4	calloc
+DAT_00016ea8	strdup
+DAT_00016fe8	/proc/%d/maps
+DAT_00016ff0	cannot open %s\n
+DAT_00016ff8	%p-%p %s %*x %*s %*d %s
+DAT_00016ffc	invalid line:\n%s
+DAT_0001713c	????
+DAT_000178d0	tcp_gets(): %d\n
+DAT_000178d4	tcp_gets(): %s\n
+DAT_00017c4c	fspipsev.net
+DAT_00017c50	61.141.247.7
+DAT_00017c54	bugreport: E%.03d cannot connect to server!\n
+DAT_00017c60	bugreport: E%.03d: connection error\n
+DAT_00017c64	220
+DAT_00017c68	HELO fspipsev.net\r\n
+DAT_00017c6c	250
+DAT_00017c70	MAIL FROM:<bug@fspipsev.net>\r\n
+DAT_00017c74	RCPT TO:<bug@fspipsev.net>\r\n
+DAT_00017c78	DATA\r\n
+DAT_00017c7c	354
+DAT_00017ddc	.\r\n
+DAT_00017de0	bugreport: E%.03d: connection error\n
+DAT_00017de8	QUIT\r\n
+DAT_00017e08	bugreport: E%.03d: server error: %s\n
+DAT_00018028	  %s(): %s: %d: %s\n
+DAT_000180b0	  SYSERROR: %s(): %s: %d: %s\n
+DAT_00018128	  FAILED: %s(): %s: %d\n
+DAT_000181a0	  CHECKPOINT: %s(): %s: %d\n
+DAT_00018300	Logged Call Stack\n
+DAT_0001830c	???
+DAT_00018310	\t%d: %s[%p]\n
+DAT_000194a0	tcp_connect
+DAT_000194a4	net.c
+DAT_000194f4	tcp_connect
+DAT_000194f8	net.c
+DAT_000194fc	close %d
+DAT_000195e0	tcp_bind
+DAT_000195e4	net.c
+DAT_00019614	tcp_bind
+DAT_00019618	net.c
+DAT_000196e0	tcp_listen
+DAT_000196e4	net.c
+DAT_000197b8	udp_connect
+DAT_000197bc	net.c
+DAT_00019a2c	udp_bind
+DAT_00019a30	net.c
+DAT_00019a6c	udp_bind
+DAT_00019a70	net.c
+DAT_00019b58	unix_listen
+DAT_00019b5c	net.c
+DAT_00019b90	unix_listen
+DAT_00019b94	net.c
+DAT_00019c54	unix_connect
+DAT_00019c58	net.c
+DAT_00019c8c	unix_connect
+DAT_00019c90	net.c
+DAT_00019d4c	unix_datagram_listen
+DAT_00019d50	net.c
+DAT_00019d80	unix_datagram_listen
+DAT_00019d84	net.c
+DAT_00019e98	send_ctlmsg
+DAT_00019e9c	net.c
+DAT_00019f7c	recv_ctlmsg
+DAT_00019f80	net.c
+DAT_0001a0a8	broadcast
+DAT_0001a0ac	net.c
+DAT_0001a28c	get_ifi_info
+DAT_0001a290	net.c
+DAT_0001a698	matching interface: %s(%d) not the same family(%d)\n
+DAT_0001a69c	ifi_dest_match
+DAT_0001a6a4	net.c
+DAT_0001a868	open %s: %m\n
+DAT_0001a86c	findsaddr
+DAT_0001a870	net.c
+DAT_0001a87c	Iface
+DAT_0001a880	%s %x %x %*s %*s %*s %*s %x
+DAT_0001a884	junk in buffer
+DAT_0001a8b0	no matching route!
+DAT_0001a8b4	findsaddr
+DAT_0001a8b8	net.c
+DAT_0001aa90	%s: < 
+DAT_0001aa94	UP 
+DAT_0001aa98	BCAST 
+DAT_0001aa9c	MCAST 
+DAT_0001aaa0	LOOP 
+DAT_0001aaa4	P2P 
+DAT_0001aaac	\tIP addr: %s\n
+DAT_0001aab0	\tBroadcast addr: %s\n
+DAT_0001aab4	\tDestination addr: %s\n
+DAT_0001aab8	\tSubnet mask: %s\n
+DAT_0001ad94	echo_gateway_addr
+DAT_0001ad98	net.c
+DAT_0001ada0	ECHOSVR_ADDR
+DAT_0001ada4	GKADDR
+DAT_0001ada8	202.96.136.145
+DAT_0001adac	:54210
+DAT_0001adb0	echo server address is not correct.
+DAT_0001adb8	Echo addr: %s\n
+DAT_0001adc8	ECHOGWADDRRP
+DAT_0001ae54	echo_gateway_addr
+DAT_0001ae58	net.c
+DAT_0001af48	trace_gateway_addr
+DAT_0001af4c	net.c
+DAT_0001af58	GATE_METRIC
+DAT_0001af5c	GATE_TIMEOUT
+DAT_0001af94	failed: %d
+DAT_0001af98	trace_gateway_addr
+DAT_0001af9c	net.c
+DAT_0001b0bc	getifaddr
+DAT_0001b0c0	net.c
+DAT_0001b0cc	Bad device name: %s (%m)
+DAT_0001b0f0	getifaddr
+DAT_0001b0f4	net.c
+DAT_0001b2e4	getsockifaddr
+DAT_0001b2e8	net.c
+DAT_0001b2f4	USE_INTERFACE
+DAT_0001b2fc	port=%d
+DAT_0001b304	cannot get sockport: %s
+DAT_0001b544	socket_init
+DAT_0001b548	net_utils.c
+DAT_0001b570	socket_init
+DAT_0001b574	net_utils.c
+DAT_0001b8d4	scheduler_callback
+DAT_0001bdec	:%d
+DAT_0001bfec	is_valid_addr
+DAT_0001bff0	sockaddr.c
+DAT_0001c0e8	unix_bind(): %s\n
+DAT_0001c1a8	.syscfg-client-%d
+DAT_0001c31c	?%s
+DAT_0001c3d4	%s=%s
+DAT_0001c3d8	!OK
+DAT_0001c4dc	%list
+DAT_0001c4e8	!OK
+DAT_0001c560	%%apply
+DAT_0001c564	!OK
+DAT_0001c568	write failed!\n
+DAT_0001c5e0	%%save
+DAT_0001c5e4	!OK
+DAT_0001c5e8	write failed!\n
+DAT_0001c660	%%reset
+DAT_0001c664	!OK
+DAT_0001c668	write failed!\n
+DAT_0001c6e0	%%reload
+DAT_0001c6e4	!OK
+DAT_0001c6e8	write failed!\n
+DAT_0001cb34	call_back
+DAT_0001d090	requested block size exceeds the maximun limit(%d): %d
+DAT_0001d094	memblk_alloc
+DAT_0001d098	utils.c

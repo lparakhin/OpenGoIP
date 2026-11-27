@@ -1,0 +1,490 @@
+{
+  "DAT_0000c8e8": {
+    "target": "00010f4c",
+    "text": "/proc/%u/exe"
+  },
+  "DAT_0000c8ec": {
+    "target": "00010f5c",
+    "text": "readlink"
+  },
+  "DAT_0000b35c": {
+    "target": "00010dd4",
+    "text": "SMPP_ENABLE"
+  },
+  "DAT_0000b364": {
+    "target": "00010de4",
+    "text": "TELPORT"
+  },
+  "DAT_0000b36c": {
+    "target": "00010dec",
+    "text": "SMPP_GNUM_EN"
+  },
+  "DAT_0000b374": {
+    "target": "00010dfc",
+    "text": "SMPP_ID"
+  },
+  "DAT_0000b378": {
+    "target": "00010e04",
+    "text": "SMPP_KEY"
+  },
+  "DAT_0000b37c": {
+    "target": "00010e10",
+    "text": "%s%02d"
+  },
+  "DAT_0000a364": {
+    "target": "00010b60",
+    "text": "SMPP_PORT"
+  },
+  "DAT_0000a370": {
+    "target": "00010b6c",
+    "text": "cannot bind address: %s:%d: %m\n"
+  },
+  "DAT_0000a378": {
+    "target": "00010b8c",
+    "text": "cannot listen: %m\n"
+  },
+  "DAT_0000cf2c": {
+    "target": "0001119c",
+    "text": "????"
+  },
+  "DAT_0000c65c": {
+    "target": "00010f08",
+    "text": "HOME"
+  },
+  "DAT_0000c660": {
+    "target": "00010f10",
+    "text": "%s/.%src"
+  },
+  "DAT_0000c664": {
+    "target": "00010f1c",
+    "text": "/etc/%s.conf"
+  },
+  "DAT_0000ce20": {
+    "target": "00011150",
+    "text": "/proc/%d/maps"
+  },
+  "DAT_0000ce30": {
+    "target": "00011160",
+    "text": "cannot open %s\n"
+  },
+  "DAT_0000ce38": {
+    "target": "00011184",
+    "text": "%p-%p %s %*x %*s %*d %s"
+  },
+  "DAT_0000ce34": {
+    "target": "00011170",
+    "text": "invalid line:\n%s"
+  },
+  "DAT_0000b204": {
+    "target": "00010dc8",
+    "text": "127.0.0.1"
+  },
+  "DAT_0000ee8c": {
+    "target": "00011448",
+    "text": "ECHOSVR_ADDR"
+  },
+  "DAT_0000ee90": {
+    "target": "00011458",
+    "text": "GKADDR"
+  },
+  "DAT_0000ee94": {
+    "target": "00011460",
+    "text": "202.96.136.145"
+  },
+  "DAT_0000ee98": {
+    "target": "00011470",
+    "text": ":54210"
+  },
+  "DAT_0000eea4": {
+    "target": "00011478",
+    "text": "ECHOGWADDRRP"
+  },
+  "DAT_0000ea34": {
+    "target": "000113ac",
+    "text": "Iface"
+  },
+  "DAT_0000ea30": {
+    "target": "00011390",
+    "text": "%s %x %x %*s %*s %*s %*s %x"
+  },
+  "DAT_0000a3e8": {
+    "target": "00010ba0",
+    "text": "%02d%02d%02d%02d%02d"
+  },
+  "DAT_0000fb88": {
+    "target": "00011584",
+    "text": "?%s"
+  },
+  "DAT_0000c514": {
+    "target": "00010ef0",
+    "text": "invalid line %d\n"
+  },
+  "DAT_0000d994": {
+    "target": "00011358",
+    "text": "Logged Call Stack\n"
+  },
+  "DAT_0000d99c": {
+    "target": "0001136c",
+    "text": "???"
+  },
+  "DAT_0000d9a0": {
+    "target": "00011370",
+    "text": "\t%d: %s[%p]\n"
+  },
+  "DAT_0000a4ac": {
+    "target": "00010bb8",
+    "text": "SMS%d %d %s %d %d %d "
+  },
+  "DAT_0000ebec": {
+    "target": "000113b4",
+    "text": "%s: < "
+  },
+  "DAT_0000ebf0": {
+    "target": "000113bc",
+    "text": "UP "
+  },
+  "DAT_0000ebf4": {
+    "target": "000113c0",
+    "text": "BCAST "
+  },
+  "DAT_0000ebf8": {
+    "target": "000113c8",
+    "text": "MCAST "
+  },
+  "DAT_0000ebfc": {
+    "target": "000113d0",
+    "text": "LOOP "
+  },
+  "DAT_0000ec00": {
+    "target": "000113d8",
+    "text": "P2P "
+  },
+  "DAT_0000ec08": {
+    "target": "000113e4",
+    "text": "\tIP addr: %s\n"
+  },
+  "DAT_0000ec0c": {
+    "target": "000113f4",
+    "text": "\tBroadcast addr: %s\n"
+  },
+  "DAT_0000ec10": {
+    "target": "0001140c",
+    "text": "\tDestination addr: %s\n"
+  },
+  "DAT_0000ec14": {
+    "target": "00011424",
+    "text": "\tSubnet mask: %s\n"
+  },
+  "DAT_0000fc50": {
+    "target": "00011588",
+    "text": "%s=%s"
+  },
+  "DAT_0000fc58": {
+    "target": "00011590",
+    "text": "!OK"
+  },
+  "DAT_0000d7ec": {
+    "target": "00011324",
+    "text": "  FAILED: %s(): %s: %d\n"
+  },
+  "DAT_0000b838": {
+    "target": "00010e18",
+    "text": "%d: %s:[%p]\n"
+  },
+  "DAT_0000b83c": {
+    "target": "00010e28",
+    "text": "/dev/ttyS0"
+  },
+  "DAT_0000fd34": {
+    "target": "00011594",
+    "text": "%list"
+  },
+  "DAT_0000fd40": {
+    "target": "00011590",
+    "text": "!OK"
+  },
+  "DAT_0000c86c": {
+    "target": "00010f34",
+    "text": " couldn't open \"%s\"\n"
+  },
+  "DAT_00010320": {
+    "target": "000115d0",
+    "text": "call_back"
+  },
+  "DAT_0000f270": {
+    "target": "000114b4",
+    "text": "scheduler_callback"
+  },
+  "DAT_0000f9a4": {
+    "target": "0001155c",
+    "text": "unix_bind(): %s\n"
+  },
+  "DAT_0000c39c": {
+    "target": "00010e78",
+    "text": "Warning: option \"--%s\" should not have an argument\n"
+  },
+  "DAT_0000c398": {
+    "target": "00010e54",
+    "text": "option \"%s\" require an argument\n"
+  },
+  "DAT_0000c3a4": {
+    "target": "00010eac",
+    "text": "option \"-%c\" require an argument\n"
+  },
+  "DAT_0000c3a8": {
+    "target": "00010ed0",
+    "text": "Warning: no argument needed!\n"
+  },
+  "DAT_0000d4c0": {
+    "target": "000111c4",
+    "text": "fspipsev.net"
+  },
+  "DAT_0000d4c4": {
+    "target": "000111d4",
+    "text": "61.141.247.7"
+  },
+  "DAT_0000d4cc": {
+    "target": "000111e4",
+    "text": "bugreport: E%.03d cannot connect to server!\n"
+  },
+  "DAT_0000d4d8": {
+    "target": "00011214",
+    "text": "bugreport: E%.03d: connection error\n"
+  },
+  "DAT_0000d4dc": {
+    "target": "0001123c",
+    "text": "220"
+  },
+  "DAT_0000d4e4": {
+    "target": "00011268",
+    "text": "HELO fspipsev.net\r\n"
+  },
+  "DAT_0000d4e8": {
+    "target": "0001127c",
+    "text": "250"
+  },
+  "DAT_0000d4ec": {
+    "target": "00011280",
+    "text": "MAIL FROM:<bug@fspipsev.net>\r\n"
+  },
+  "DAT_0000d4f0": {
+    "target": "000112a0",
+    "text": "RCPT TO:<bug@fspipsev.net>\r\n"
+  },
+  "DAT_0000d4f4": {
+    "target": "000112c0",
+    "text": "DATA\r\n"
+  },
+  "DAT_0000d4f8": {
+    "target": "000112c8",
+    "text": "354"
+  },
+  "DAT_0000d4e0": {
+    "target": "00011240",
+    "text": "bugreport: E%.03d: server error: %s\n"
+  },
+  "DAT_0000d508": {
+    "target": "000112cc",
+    "text": ".\r\n"
+  },
+  "DAT_0000d50c": {
+    "target": "000112d0",
+    "text": "QUIT\r\n"
+  },
+  "DAT_0000a240": {
+    "target": "00010b4c",
+    "text": "accept failed: %m\n"
+  },
+  "DAT_0000ccb0": {
+    "target": "00011140",
+    "text": "calloc"
+  },
+  "DAT_0000ccb4": {
+    "target": "00011148",
+    "text": "strdup"
+  },
+  "DAT_0000cb50": {
+    "target": "00011094",
+    "text": "invalid data encoding\n"
+  },
+  "DAT_0000cb54": {
+    "target": "000110ac",
+    "text": "invalid ELF file version\n"
+  },
+  "DAT_0000cb5c": {
+    "target": "000110e4",
+    "text": "wrong version number in ELF file\n"
+  },
+  "DAT_0000cb64": {
+    "target": "00011124",
+    "text": "section header not found\n"
+  },
+  "DAT_0000cb60": {
+    "target": "00011108",
+    "text": "program header not found\n"
+  },
+  "DAT_0000cb58": {
+    "target": "000110c8",
+    "text": "not an executable ELF file\n"
+  },
+  "DAT_0000cb4c": {
+    "target": "00011078",
+    "text": "file class not supported\n"
+  },
+  "DAT_0000cb48": {
+    "target": "00011060",
+    "text": "not a valid ELF file\n"
+  },
+  "DAT_00009ab4": {
+    "target": "00010b34",
+    "text": "del_sms_send"
+  },
+  "DAT_00009ac0": {
+    "target": "00010b44",
+    "text": "%10s"
+  },
+  "DAT_0000afd4": {
+    "target": "00010bd0",
+    "text": "GSMSTATUS"
+  },
+  "DAT_0000afd8": {
+    "target": "00010bdc",
+    "text": "GSMSTATUS%d %d"
+  },
+  "DAT_0000afdc": {
+    "target": "00010bec",
+    "text": "DELIVER"
+  },
+  "DAT_0000afe0": {
+    "target": "00010bf4",
+    "text": "DELIVER%d %d %d %s"
+  },
+  "DAT_0000afe4": {
+    "target": "00010c08",
+    "text": "id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:DELIVRD err:0 Text:%.20s"
+  },
+  "DAT_0000afe8": {
+    "target": "00010c58",
+    "text": "id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:UNDELIV err:501 Text:%.20s"
+  },
+  "DAT_0000afec": {
+    "target": "00010cac",
+    "text": "SMSSTATUS"
+  },
+  "DAT_0000b004": {
+    "target": "00010d8c",
+    "text": "LINESTATUS"
+  },
+  "DAT_0000b008": {
+    "target": "00010d98",
+    "text": "LINESTATUS%d %d"
+  },
+  "DAT_0000b00c": {
+    "target": "00010da8",
+    "text": "RECEIVE"
+  },
+  "DAT_0000b010": {
+    "target": "00010db0",
+    "text": "%[^,]"
+  },
+  "DAT_0000b018": {
+    "target": "00010db8",
+    "text": "L%d_GSM_NUMBER"
+  },
+  "DAT_0000aff0": {
+    "target": "00010cb8",
+    "text": "SMSSTATUS%d %d %d %d"
+  },
+  "DAT_0000aff4": {
+    "target": "00010cd0",
+    "text": "SMPP_ENROUTE_DISABLE"
+  },
+  "DAT_0000affc": {
+    "target": "00010ce8",
+    "text": "id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:ENROUTE err:0 Text:%.20s"
+  },
+  "DAT_0000b000": {
+    "target": "00010d38",
+    "text": "id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:UNDELIV err:%d Text:%.20s"
+  },
+  "DAT_0000ef58": {
+    "target": "00011488",
+    "text": "GATE_METRIC"
+  },
+  "DAT_0000ef5c": {
+    "target": "00011494",
+    "text": "GATE_TIMEOUT"
+  },
+  "DAT_0000f194": {
+    "target": "000114a4",
+    "text": "USE_INTERFACE"
+  },
+  "DAT_0000cfc0": {
+    "target": "000111a4",
+    "text": "tcp_gets(): %d\n"
+  },
+  "DAT_0000cfc4": {
+    "target": "000111b4",
+    "text": "tcp_gets(): %s\n"
+  },
+  "DAT_0000f6c0": {
+    "target": "000114d4",
+    "text": ":%d"
+  },
+  "DAT_0000d858": {
+    "target": "0001133c",
+    "text": "  CHECKPOINT: %s(): %s: %d\n"
+  },
+  "DAT_0000b8ec": {
+    "target": "00010e34",
+    "text": "/dev/audio"
+  },
+  "DAT_0000b8f0": {
+    "target": "00010e40",
+    "text": "USERNAME"
+  },
+  "DAT_0000b8f4": {
+    "target": "00010e4c",
+    "text": "USER"
+  },
+  "DAT_0000d5e0": {
+    "target": "000112d8",
+    "text": "log buffer overflow!\n"
+  },
+  "DAT_0000c7f0": {
+    "target": "00010f2c",
+    "text": "true"
+  },
+  "DAT_0000ca34": {
+    "target": "00010f68",
+    "text": "fstat"
+  },
+  "DAT_0000ca38": {
+    "target": "00010f70",
+    "text": "mmap"
+  },
+  "DAT_0000ca40": {
+    "target": "00010f78",
+    "text": "no symbols were associated to this file\n"
+  },
+  "DAT_0000ca44": {
+    "target": "00010fa4",
+    "text": "the symbol table didn't have an associated string table, wtf??\n"
+  },
+  "DAT_0000ca50": {
+    "target": "00011050",
+    "text": "munmap"
+  },
+  "DAT_0000ca4c": {
+    "target": "00011024",
+    "text": "there were no symbols in the symbol table!\n"
+  },
+  "DAT_0000ca48": {
+    "target": "00010fe4",
+    "text": "the associated string table for the symbol table is not valid!\n"
+  },
+  "DAT_0000fa64": {
+    "target": "00011570",
+    "text": ".syscfg-client-%d"
+  }
+}

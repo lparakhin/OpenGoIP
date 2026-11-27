@@ -1,0 +1,17 @@
+LINE0_VOL integer
+LINE0_VOL_E integer
+LINE1_VOL integer
+LINE1_VOL_E integer
+LINE2_VOL integer
+LINE2_VOL_E integer
+LINE3_VOL integer
+LINE3_VOL_E integer
+LINE4_VOL integer
+LINE4_VOL_E integer
+LINE5_VOL integer
+LINE5_VOL_E integer
+LINE6_VOL integer
+LINE6_VOL_E integer
+LINE7_VOL integer
+LINE7_VOL_E integer
+FVDSP_STATE -n string

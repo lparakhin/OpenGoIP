@@ -1,0 +1,27 @@
+address	text	reference	function
+000155b4	handle_sim_data	00009814	00009dd8
+000155f3	+SIMDATA: "%s"	000097c0	00009dd8
+00015602	cli%d error SIMDATA	00009818	00009dd8
+00015616	AT+SIMDATA="9f0f"	000098cc	00009dd8
+00015616	AT+SIMDATA="9f0f"	00009918	00009dd8
+00015628	AT+SIMDATA="9404"	000099bc	00009dd8
+0001563a	AT+SIMDATA="611b"	00009a20	00009dd8
+0001563a	AT+SIMDATA="611b"	00009a6c	00009dd8
+0001564c	AT+SIMDATA="6a82"	00009af8	00009dd8
+00015669	AT+SIMDATA="c0000000b06f3c040011f044010201b09000"	00009b74	00009dd8
+000156a0	AT+SIMDATA="b200ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000"	00009c58	00009dd8
+00015819	AT+SIMDATA="9000"	00009d18	00009dd8
+0001582b	AT+SIMDATA="c0000001186f3b040012f0440102011c9000"	00009bc4	00009dd8
+0001585d	AT+SIMDATA="b2ffffffffffffffffffffffffffffffffffffffffffffffffffffffff9000"	00009cdc	00009dd8
+000158b4	AT+SIMDATA="c062198205422100b00183026f3c8a01058b036f0605800200b088009000"	00009c30	00009dd8
+00015908	AT+SIMDATA="c0621982054221001c0a83026f3b8a01058b036f06068002011888009000"	00009ca0	00009dd8
+00015952	+SIMDATA	00009de8	00009dd8
+0001595b	+SIMRESET	00009e14	00009dd8
+00015acc	keepAlive	0000c148	0000bfe4
+00015acc	keepAlive	0000c1cc	0000bfe4
+00015af8	simReset	0000c784	00009dd8
+00015af8	simReset	0000c808	00009dd8
+00015b7c	channel%d seq=%d %s SIMDATA=	0000a590	0000a528
+00015baa	AT+SIMDATA="	0000a88c	0000a7ec
+00015cd6	Send simrst: %m	0000c804	00009dd8
+00015d69	keepAlive	0000cda4	0000cbdc

@@ -1,0 +1,19 @@
+address	text	reference	function
+0001e050	+SIMDATA: "%s"	_elfSectionHeaders::000000fc	
+0001e050	+SIMDATA: "%s"	0001008c	0001019c
+0001e060	cli%d error SIMDATA	000100f4	0001019c
+0001e074	handle_sim_data	000100e8	0001019c
+0001e090	+SIMDATA	000101ac	0001019c
+0001e09c	+SIMRESET	000101d4	0001019c
+0001e1a0	channel%d cli%d seq=%d timestamp=%ld.%ld %s SIMDATA=	00010a0c	000109a0
+0001e250	simReset	00010f44	00010d94
+0001e250	simReset	00010fbc	00010d94
+0001e25c	Send simrst: %m	00010fc4	00010d94
+0001e29c	keepAlive	000114ec	00011328
+0001e29c	keepAlive	00011560	00011328
+0001e29c	keepAlive	00013fdc	00013df8
+0001e3f8	AT+SIMDATA="	00012d10	00012c4c
+0001e818	SMB_RC4_KEY	000149e0	00014840
+.strtab::000004cf	simReset		
+.strtab::000009d0	keepAlive		
+.strtab::00000d54	handle_sim_response		

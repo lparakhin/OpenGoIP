@@ -1,0 +1,47 @@
+[
+  {
+    "name": "ata",
+    "source": "extracted/gs_app/bin/ata",
+    "wrapper": "XOBJ0-s65532-h8192-m0x80000-0x100000\n-l/lib/mlibc.o\n-l/lib/utils.o\n",
+    "elf_offset": 67,
+    "elf_bytes": 463496,
+    "sha256": "860b990aa57125613ae562968fdb1ccfcd6c6dc39baf9673ef865f21c4c28429",
+    "e_type": 1
+  },
+  {
+    "name": "smb_module",
+    "source": "extracted/gs_app/bin/smb_module",
+    "wrapper": "XOBJ0-s65532-h8192-m0x80000-0x100000\n-l/lib/mlibc.o\n",
+    "elf_offset": 52,
+    "elf_bytes": 96144,
+    "sha256": "3b1f83ee672920a66a0ba6bc1a692cbb8ca73a84c9292a750bcd60d0c1b72887",
+    "e_type": 1
+  },
+  {
+    "name": "radmcli",
+    "source": "extracted/gs_app/bin/radmcli",
+    "wrapper": "XOBJ0-s8192-h8192\n-l/lib/mlibc.o\n",
+    "elf_offset": 33,
+    "elf_bytes": 86040,
+    "sha256": "556a3a84b78057ec923fca5405bffe04da6437146faa0597c448846cd295430d",
+    "e_type": 1
+  },
+  {
+    "name": "httpd",
+    "source": "extracted/gs_app/sbin/httpd",
+    "wrapper": "XOBJ0-s65536-h8192\n-l/lib/mlibc.o\n",
+    "elf_offset": 34,
+    "elf_bytes": 117012,
+    "sha256": "3aba541b056e49ae5b98d974ef67ac64cac8739135de17af20ae51d4067fd1ed",
+    "e_type": 1
+  },
+  {
+    "name": "smpp_smsc",
+    "source": "extracted/gs_app/bin/smpp_smsc",
+    "wrapper": "XOBJ0-s8192-h8192\n-l/lib/mlibc.o\n-l/lib/utils.o\n",
+    "elf_offset": 48,
+    "elf_bytes": 14772,
+    "sha256": "22d7f8fa5f40a1418e45f700947d11647c341b79c437db971f29fdf0f8a39b6c",
+    "e_type": 1
+  }
+]

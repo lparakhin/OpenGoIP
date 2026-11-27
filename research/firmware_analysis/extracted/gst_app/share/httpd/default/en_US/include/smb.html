@@ -1,0 +1,156 @@
+<%if $(httpd.requestMethod='POST')>
+    <%set SMB_G1:=$(smb_g_1)>
+    <%set SMB_SVR1:=$(smb_svr_1)>
+    <%set SMB_ID1:=$(smb_id_1)>
+    <%set SMB_PASSWD1:=$(smb_passwd_1)>
+    <%set SMB_G2:=$(smb_g_2)>
+    <%set SMB_SVR2:=$(smb_svr_2)>
+    <%set SMB_ID2:=$(smb_id_2)>
+    <%set SMB_PASSWD2:=$(smb_passwd_2)>
+    <%set SMB_G3:=$(smb_g_3)>
+    <%set SMB_SVR3:=$(smb_svr_3)>
+    <%set SMB_ID3:=$(smb_id_3)>
+    <%set SMB_PASSWD3:=$(smb_passwd_3)>
+    <%set SMB_G4:=$(smb_g_4)>
+    <%set SMB_SVR4:=$(smb_svr_4)>
+    <%set SMB_ID4:=$(smb_id_4)>
+    <%set SMB_PASSWD4:=$(smb_passwd_4)>
+    <%set SMB_G5:=$(smb_g_5)>
+    <%set SMB_SVR5:=$(smb_svr_5)>
+    <%set SMB_ID5:=$(smb_id_5)>
+    <%set SMB_PASSWD5:=$(smb_passwd_5)>
+    <%set SMB_G6:=$(smb_g_6)>
+    <%set SMB_SVR6:=$(smb_svr_6)>
+    <%set SMB_ID6:=$(smb_id_6)>
+    <%set SMB_PASSWD6:=$(smb_passwd_6)>
+    <%set SMB_G7:=$(smb_g_7)>
+    <%set SMB_SVR7:=$(smb_svr_7)>
+    <%set SMB_ID7:=$(smb_id_7)>
+    <%set SMB_PASSWD7:=$(smb_passwd_7)>
+    <%set SMB_G8:=$(smb_g_8)>
+    <%set SMB_SVR8:=$(smb_svr_8)>
+    <%set SMB_ID8:=$(smb_id_8)>
+    <%set SMB_PASSWD8:=$(smb_passwd_8)>
+    <%call syscfg.save>
+  <%call system.exec: /httpd_bin/backup_syscfg>
+<%endif>
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                    <th width="50">Line Nums</th>
+                    <th width="250">Server IP</th>
+                    <th width="150">ID</th>
+                    <th width="200">Password</th>
+                </tr>
+                <tr>
+                    <td>
+			<input type="text" name="smb_g_1" id="smb_g_1" value="$(SMB_G1)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_svr_1" id="smb_svr_1" value="$(SMB_SVR1)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_id_1" id="smb_id_1" value="$(SMB_ID1)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_passwd_1" id="smb_passwd_1" value="$(SMB_PASSWD1)" class="edit">
+		    </td>
+                </tr>
+                <tr>
+                    <td>
+			<input type="text" name="smb_g_2" id="smb_g_2" value="$(SMB_G2)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_svr_2" id="smb_svr_2" value="$(SMB_SVR2)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_id_2" id="smb_id_2" value="$(SMB_ID2)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_passwd_2" id="smb_passwd_2" value="$(SMB_PASSWD2)" class="edit">
+		    </td>
+                </tr>
+                <tr>
+                    <td>
+			<input type="text" name="smb_g_3" id="smb_g_3" value="$(SMB_G3)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_svr_3" id="smb_svr_3" value="$(SMB_SVR3)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_id_3" id="smb_id_3" value="$(SMB_ID3)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_passwd_3" id="smb_passwd_3" value="$(SMB_PASSWD3)" class="edit">
+		    </td>
+                </tr>
+                <tr>
+                    <td>
+			<input type="text" name="smb_g_4" id="smb_g_4" value="$(SMB_G4)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_svr_4" id="smb_svr_4" value="$(SMB_SVR4)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_id_4" id="smb_id_4" value="$(SMB_ID4)" class="edit">
+		    </td>
+                    <td>
+			<input type="text" name="smb_passwd_4" id="smb_passwd_4" value="$(SMB_PASSWD4)" class="edit">
+		    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <input type="text" name="smb_g_5" id="smb_g_5" value="$(SMB_G5)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_svr_5" id="smb_svr_5" value="$(SMB_SVR5)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_id_5" id="smb_id_5" value="$(SMB_ID5)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_passwd_5" id="smb_passwd_5" value="$(SMB_PASSWD5)" class="edit">
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <input type="text" name="smb_g_6" id="smb_g_6" value="$(SMB_G6)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_svr_6" id="smb_svr_6" value="$(SMB_SVR6)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_id_6" id="smb_id_6" value="$(SMB_ID6)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_passwd_6" id="smb_passwd_6" value="$(SMB_PASSWD6)" class="edit">
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <input type="text" name="smb_g_7" id="smb_g_7" value="$(SMB_G7)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_svr_7" id="smb_svr_7" value="$(SMB_SVR7)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_id_7" id="smb_id_7" value="$(SMB_ID7)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_passwd_7" id="smb_passwd_7" value="$(SMB_PASSWD7)" class="edit">
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <input type="text" name="smb_g_8" id="smb_g_8" value="$(SMB_G8)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_svr_8" id="smb_svr_8" value="$(SMB_SVR8)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_id_8" id="smb_id_8" value="$(SMB_ID8)" class="edit">
+                    </td>
+                    <td>
+                        <input type="text" name="smb_passwd_8" id="smb_passwd_8" value="$(SMB_PASSWD8)" class="edit">
+                    </td>
+                </tr>
+            </table>

@@ -1,0 +1,3 @@
+#!/bin/sh
+echo GSM_DEBUG=0 > /etc/ipin
+echo GSM_DEBUG=$1 > /etc/ipin

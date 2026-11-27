@@ -1,0 +1,36 @@
+#!/bin/sh
+echo 1 > /proc/sys/net/ipv4/ip_forward
+iptables -F INPUT
+iptables -F FORWARD
+iptables -F POSTROUTING -t nat
+iptables -t nat -F
+iptables -P FORWARD DROP
+iptables -A INPUT -i ppp0 -m state --state ESTABLISHED,RELATED -j ACCEPT
+iptables -A INPUT -i eth0 -m state --state ESTABLISHED,RELATED -j ACCEPT
+iptables -P FORWARD ACCEPT
+iptables -t nat -A POSTROUTING -o ppp0 -j MASQUERADE
+iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+iptables -t filter -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+iptables -t filter -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1152
+
+if [ "${PING_D}" = "1" ]
+then
+	iptables -A INPUT -i eth0 -p icmp -j DROP
+	iptables -A INPUT -i ppp0 -p icmp -j DROP
+fi
+
+if [ "${HTTP_LAN_AE}" = "0" ]
+then
+        iptables -A INPUT -i ppp0 -p tcp --dport ${HTTP_PORT} -j DROP
+        iptables -A INPUT -i eth0 -p tcp --dport ${HTTP_PORT} -j DROP
+fi
+
+if [ -n "${HTTP_SPIP1}" ]
+then
+	iptables -I INPUT -s ${HTTP_SPIP1} -p tcp --dport ${HTTP_PORT} -j ACCEPT
+fi
+
+if [ -n "${HTTP_SPIP2}" ]
+then
+	iptables -I INPUT -s ${HTTP_SPIP2} -p tcp --dport ${HTTP_PORT} -j ACCEPT
+fi

@@ -1,0 +1,68 @@
+[
+  {
+    "literal": "0x9d14",
+    "target": "0x1825c",
+    "length": 7,
+    "bytes": "a0a40000026f3c"
+  },
+  {
+    "literal": "0x9d28",
+    "target": "0x18263",
+    "length": 7,
+    "bytes": "a0a40000026f3b"
+  },
+  {
+    "literal": "0x9d30",
+    "target": "0x1827c",
+    "length": 7,
+    "bytes": "a0a40000026f4d"
+  },
+  {
+    "literal": "0x9d34",
+    "target": "0x18283",
+    "length": 7,
+    "bytes": "a0a40000026f49"
+  },
+  {
+    "literal": "0x9d38",
+    "target": "0x1828a",
+    "length": 7,
+    "bytes": "a0a40000026fb7"
+  },
+  {
+    "literal": "0x9d3c",
+    "target": "0x18291",
+    "length": 7,
+    "bytes": "a0a40000026f50"
+  },
+  {
+    "literal": "0x9d44",
+    "target": "0x1826a",
+    "length": 9,
+    "bytes": "00a40804047fff6f3c"
+  },
+  {
+    "literal": "0x9d4c",
+    "target": "0x18273",
+    "length": 9,
+    "bytes": "00a40804047fff6f3b"
+  },
+  {
+    "literal": "0x9d50",
+    "target": "0x18298",
+    "length": 9,
+    "bytes": "00a40804047fff6f4d"
+  },
+  {
+    "literal": "0x9d54",
+    "target": "0x182a1",
+    "length": 9,
+    "bytes": "00a40804047fff6f49"
+  },
+  {
+    "literal": "0x9d58",
+    "target": "0x182aa",
+    "length": 9,
+    "bytes": "00a40804047fff6f50"
+  }
+]

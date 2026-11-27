@@ -1,0 +1,49 @@
+<%output disable>
+<%if $(u!='admin') || $(p!=ADMIN_PASSWORD)>
+<%output enable>
+ERROR,user or password error
+<%output disable>
+<%else>
+<%output disable>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0" encoding="utf-8"?>
+<%if $(s='gsm')>
+<gsm-status>
+  <gsm1>$(LINE1_GSM_STATUS)</gsm1>
+</gsm-status>
+<%endif>
+<%if $(s='status')>
+<status>
+  <%if $(LINE1_GSM_SIM='INSERTED')>
+        <l1_gsm_sim>Y</l1_gsm_sim>
+  <%elif $(LINE1_GSM_SIM='NOT INSERTED')>
+        <l1_gsm_sim>N</l1_gsm_sim>
+  <%else>
+        <l1_gsm_sim>$(LINE1_GSM_SIM)</l1_gsm_sim>
+  <%endif>
+
+  <%if $(LINE1_GSM_STATUS='LOGOUT')>
+         <l1_gsm_status>N</l1_gsm_status>
+  <%elif $(LINE1_GSM_STATUS='LOGIN')>
+    <%if $(GSM_MODULE='H330') || $(GSM_MODULE='EC25')>
+        <%if $(LINE1_GTRAT_ST='')>
+         <l1_gsm_status>Y</l1_gsm_status>
+        <%else>
+         <l1_gsm_status>$(LINE1_GTRAT_ST)</l1_gsm_status>
+        <%endif>
+    <%else>
+     <l1_gsm_status>Y</l1_gsm_status>
+    <%endif>
+  <%else>
+     <l1_gsm_status>$(LINE1_GSM_STATUS)</l1_gsm_status>
+  <%endif>
+  <l1_status_line>$(STATUS_LINE0='LOGIN'?'Y':'N')</l1_status_line>
+  <l1_line_state>$(LINE1_STATE)</l1_line_state>
+  <l1_gsm_signal>$(LINE1_GSM_SIGNAL)</l1_gsm_signal>
+  <l1_gsm_cur_oper>$(LINE1_GSM_CUR_OPER)</l1_gsm_cur_oper>
+  <l1_sim_remain>$(LINE1_SIM_REMAIN_M)</l1_sim_remain>
+  <l1_sms_count>$(LINE1_SMS_REMAIN)</l1_sms_count>
+  <l1_call_count>$(LINE1_CALL_C_REMAIN)</l1_call_count>
+</status>
+<%endif>
+<%endif>

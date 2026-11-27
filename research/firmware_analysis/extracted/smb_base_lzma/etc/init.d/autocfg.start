@@ -1,0 +1,88 @@
+#!/bin/sh
+
+[ "${AUTOCFG}" = "1" ] || exit
+
+echo "Starting auto-provision"
+
+if [ -z "${AUTOCFG_SERVER}" ]
+then
+	[ -f "/tmp/cfgsvr" ] && . /tmp/cfgsvr
+	if [ -z "$cfgsvr" ]
+	then
+		echo "No config server"
+		sleep 10
+		exit
+	fi 
+	AUTOCFG_SERVER=$cfgsvr
+fi
+
+if [ -z "${AUTOCFG_URL_PATTERN}" ]
+then
+	cfgsvr=${AUTOCFG_SERVER}
+else
+	eval "cfgsvr=${AUTOCFG_URL_PATTERN}"
+fi
+
+echo "Fetching config"
+
+if expr "$cfgsvr" : 'http://' || expr "$cfgsvr" : 'ftp://'
+then
+	wget -q -O /tmp/autocfg "$cfgsvr" || rm -f /tmp/autocfg
+else
+	eval "config_file=${AUTOCFG_COMMON_FILE}"
+	echo "config_file=$config_file"
+
+	if [ -n "$config_file" ]
+	then
+		tftp -g -l /tmp/autocfg.common -r "$config_file" ${AUTOCFG_SERVER} 
+		setsyscfg -f /tmp/autocfg.common
+		rm -f /tmp/autocfg.common
+	fi
+
+	eval "config_file=${AUTOCFG_FILE_PATTERN}"
+
+	echo "config_file=$config_file"
+	if [ -n "$config_file" ]
+	then
+		tftp -g -l /tmp/autocfg -r "$config_file" ${AUTOCFG_SERVER} || config_file=""
+	fi
+
+	if [ -z "$config_file" ]
+	then
+		eval "config_file=${AUTOCFG_DEFAULT_FILE}"
+		tftp -g -l /tmp/autocfg -r "$config_file" ${AUTOCFG_SERVER} || rm -f /tmp/autocfg
+	fi
+fi
+
+if [ -f /tmp/autocfg ] ; then
+	echo "Config OK, starting"
+	echo "Config OK, starting"
+
+	#echo "%apply" >> /tmp/autocfg
+	
+	if [ -n "${AUTOCFG_CRYPT}" -a "${AUTOCFG_CRYPT}" != "NONE" ]
+	then
+		mv /tmp/autocfg /tmp/autocfg.crypt
+		decrypt.${AUTOCFG_CRYPT} -k "${AUTOCFG_KEY}" /tmp/autocfg.crypt /tmp/autocfg
+	fi
+
+	setsyscfg -f /tmp/autocfg
+	syscfgctl save
+	sleep 2
+	rm -f /tmp/autocfg
+
+	upgrd=${UPGRD_AUTO}
+	[ -n "$upgrd" -a "$upgrd" != 0 -a "${@version}" != "$upgrd" ] && /usr/bin/autoupgrd
+
+	[ -n "${AUTOCFG_REFRESH}" -a "${AUTOCFG_REFRESH}" != 0 ] && svcctl start autocfg-refresh
+	if [ "${ETH0_MODE}" = FIXED ]
+	then
+		> /etc/resolv.conf
+		[ -n "${DNS}" ] && echo "nameserver ${DNS}" >> /etc/resolv.conf
+		[ -n "${DNS2}" ] && echo "nameserver ${DNS2}" >> /etc/resolv.conf
+	fi
+else 
+	echo 'Config failed, retry later'
+	svcctl start autocfg-retry
+fi
+

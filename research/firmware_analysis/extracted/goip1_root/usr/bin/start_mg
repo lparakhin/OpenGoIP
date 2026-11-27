@@ -1,0 +1,81 @@
+#!/bin/sh
+
+[ -n "${TELPORT}" -a "${TELPORT}" -gt 1 ] && params="-n ${TELPORT}"
+[ "${TELPORT}" -gt 6 ] && params="$params --poll-inval 25 --enable-watchdog"
+
+if [ -n "${PREFER_CODEC1}" ]
+then
+	codec1=${PREFER_CODEC1}
+	[ ${CODEC1_DISABLE} = 1 ] && codec1="!$codec1"
+	codec2=${PREFER_CODEC2}
+	[ ${CODEC2_DISABLE} = 1 ] && codec2="!$codec2"
+	codec3=${PREFER_CODEC3}
+	[ ${CODEC3_DISABLE} = 1 ] && codec3="!$codec3"
+	codec4=${PREFER_CODEC4}
+	[ ${CODEC4_DISABLE} = 1 ] && codec4="!$codec4"
+	codec5=${PREFER_CODEC5}
+	[ ${CODEC5_DISABLE} = 1 ] && codec5="!$codec5"
+	codec6=${PREFER_CODEC6}
+	[ ${CODEC6_DISABLE} = 1 ] && codec6="!$codec6"
+
+	setsyscfg AUDIO_CODEC_PREFERENCE="$codec1,$codec2,$codec3,$codec4,$codec5,$codec6,!gsm"
+fi
+
+if [ "${LINE1_FAX}" = "T38" ]
+then
+	params="$params --codec-preference0=${AUDIO_CODEC_PREFERENCE},t38"
+	fax_enable=" --enable-fax"
+elif [ "${LINE1_FAX}" = "G711" ]
+then
+	params="$params --codec-preference0=alaw,ulaw"
+fi
+
+if [ "${LINE2_FAX}" = "T38" ]
+then
+	params="$params --codec-preference1=${AUDIO_CODEC_PREFERENCE},t38"
+	fax_enable=" --enable-fax"
+elif [ "${LINE2_FAX}" = "G711" ]
+then
+	params="$params --codec-preference1=alaw,ulaw"
+fi
+
+params="$params $fax_enable"
+
+
+[ -n "${MG_NAT_TRAVERSAL}" -a "${MG_NAT_TRAVERSAL}" != NONE ] && transport="-t ${MG_NAT_TRAVERSAL}"
+
+setsyscfg MG_ET263_CRYPT="0"
+if [ "${MG_CRYPT}" != "NONE" ]
+then
+	[ -z "${MG_RC4_KEY}" ] && MG_RC4_KEY=${SIP_RC4_KEY}
+	[ "${MG_CRYPT}" = "RC4" -a -n "${MG_RC4_KEY}" ] && transport="$transport --rc4-key=${MG_RC4_KEY}"
+	[ "${MG_CRYPT}" = "ET263" ] && setsyscfg MG_ET263_CRYPT="1"
+fi
+
+if [ "${MG_NAT_TRAVERSAL}" = "RELAY" ]
+then
+	transport="$transport --relay-server=${MG_RELAY_SERVER}"
+	[ -n "${MG_RELAY_SERVER1}" ] && transport="$transport --relay-server=${MG_RELAY_SERVER1}"
+	[ -n "${MG_RELAY_SERVER2}" ] && transport="$transport --relay-server=${MG_RELAY_SERVER2}"
+	[ -n "${MG_RELAY_SERVER3}" ] && transport="$transport --relay-server=${MG_RELAY_SERVER3}"
+	[ -n "${MG_RELAY_SERVER4}" ] && transport="$transport --relay-server=${MG_RELAY_SERVER4}"
+	[ "${MG_RELAY_ENCRYPT}" = 1 ] && transport="$transport --relay-encrypt"
+	[ "${MG_RELAY_MODE}" = 1 ] && transport="$transport --relay-udp-ext1"
+	[ "${MG_RELAY_MODE}" = 2 ] && transport="$transport --relay-udp-over-tcp"
+	[ "${MG_RELAY_EXTEND}" = 1 ] && transport="$transport --relay-bind-ext1"
+fi
+
+if [ "${RTP_QOS}" = "DIFFSERV" ]; then
+	rtp_tos=${RTP_DIFFSERV}
+elif [ "${RTP_QOS}" = "IPTOS" ]; then
+	rtp_tos=${RTP_TOS}
+fi
+
+[ -n "$rtp_tos" ] && rtp_tos="--rtp-tos=$rtp_tos"
+
+[ "${ENABLE_LOG}" = 1 -a "${QOS_MON_WIN}" -gt 2 ] && log_params="--rtp-report-interval ${QOS_MON_WIN}"
+
+[ -n "${MG_RTP_DT}" ] && rtp_dt_params="--rtp-dt ${MG_RTP_DT}"
+#cd /var/run/voip
+
+exec /usr/bin/mg $params $rtp_tos $transport $log_params $rtp_dt_params

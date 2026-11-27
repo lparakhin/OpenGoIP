@@ -1,0 +1,8 @@
+#!/bin/sh
+
+[ -n "${DHCP_CLIENT_ID}" ] && client_id="-c ${DHCP_CLIENT_ID}" 
+if [ -z "${DHCP_VENDOR}" -a -n "${VENID}" ]; then
+	DHCP_VENDOR="-V ${VENID}"
+fi
+
+exec udhcpc $client_id ${DHCP_VENDOR} -i ${LAN_PORT_DEV}

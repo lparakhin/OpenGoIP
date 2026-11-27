@@ -1,0 +1,42 @@
+#!/bin/sh
+svcctl stop ipp
+svcctl stop sipcli
+svcctl stop mg
+svcctl stop dhcpd
+svcctl stop ata
+sleep 2
+killall -9 ipp
+killall -9 sipcli
+killall -9 mg
+killall -9 dhcpd
+killall -9 ata
+killall -9 telnetd
+cp /sbin/up /tmp
+
+if [ "${FLASH_ID}" -ge 1 ]
+then
+        app_features="$app_features FLASH_ID>=1"
+fi
+
+if [ "${FW_VER}" -ge 1 ]
+then
+	app_features="$app_features FW_VER>=${FW_VER}"
+fi
+
+
+[ -n "$app_features" ] && export app_features
+
+/tmp/up $1
+result=$?
+if [ "$result" = '1' ]
+then
+   sleep 2
+   svcctl start ata
+   svcctl start dhcpd
+   svcctl start mg
+   svcctl start ipp
+   svcctl start sipcli
+else
+    sleep 5
+    svcctl start reboot
+fi

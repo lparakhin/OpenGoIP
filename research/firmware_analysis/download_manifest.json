@@ -1,0 +1,20 @@
+[
+  {
+    "url": "http://dbltek.com/update/GST1610-1.01-70-18.pkg",
+    "final_url": "http://dbltek.com/update/GST1610-1.01-70-18.pkg",
+    "status": 200,
+    "content_type": "application/vnd.apple.installer+xml",
+    "bytes": 3461120,
+    "sha256": "950253068b36807b17802c50ba0e91854a3d6c88acfb28b60684aa6010128330",
+    "path": "firmware_research/inputs/GST1610-1.01-70-18.pkg"
+  },
+  {
+    "url": "http://dbltek.com/update/SMBT32-1.01-4-10.pkg",
+    "final_url": "http://dbltek.com/update/SMBT32-1.01-4-10.pkg",
+    "status": 200,
+    "content_type": "application/vnd.apple.installer+xml",
+    "bytes": 1785856,
+    "sha256": "92037db6f9b54e2455384941a89b6007ebafa60506555d54f0bb47d55819d638",
+    "path": "firmware_research/inputs/SMBT32-1.01-4-10.pkg"
+  }
+]

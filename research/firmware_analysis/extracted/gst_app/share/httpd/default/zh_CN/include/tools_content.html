@@ -1,0 +1,87 @@
+<table width="100%" cellpadding="0" cellspacing="0" border="0">
+	<tr>
+		<td>
+			<%if $(httpd.authUser=SUPER_USER) || $(SUPER_USER='') || $(NOT_USER=1)>
+			<%if $(httpd.authUser!='user')>
+			<%if $(type='upgrade') || $(type='') >
+			<div id="tools_page_0_div" style="padding:5px">
+<%include upgrade.html>
+			</div>
+			<%endif>
+			<%endif>
+			<%endif>
+			<%if $(type='password') >
+			<div id="tools_page_1_div" style="padding:5px">
+<%include change_password.html>
+			</div>
+			<%endif>
+			<%if $(type='ussd') >
+			<div id="tools_page_3_div" style="padding:5px">
+<%include ussd.html>
+			</div>
+			<%endif>
+			<%if $(type='sms') >
+			<div id="tools_page_4_div" style="padding:5px">
+<%include sms.html>
+			</div>
+			<%endif>
+			<%if $(type='sms_inbox') >
+			<div id="tools_page_5_div" style="padding:5px">
+<%call syscfg.apply>
+<%include sms_store.html>
+			</div>
+			<%endif>
+			<%if $(type='sms_outbox') >
+			<div id="tools_page_6_div" style="padding:5px">
+<%call syscfg.apply>
+<%include sms_outbox.html>
+			</div>
+			<%endif>
+			<%if $(type='channel') >
+			<div id="tools_page_7_div" style="padding:5px">
+<%include module_ctl.html>
+			</div>
+			<%endif>
+                        <%if $(type='ping') >
+                        <div id="tools_page_8_div" style="padding:5px">
+<%include ping.html>    
+                        </div>
+                        <%endif>
+                        <%if $(type='dial') >
+                        <div id="tools_page_9_div" style="padding:5px">
+<%include dial.html>    
+                        </div>
+                        <%endif>
+			<%if $(type='gprs') >
+			<div id="tools_page_9_div" style="padding:5px">
+<%include gprs.html>    
+			</div>
+			<%endif>
+			<%if $(type='num') >
+			<div id="tools_page_10_div" style="padding:5px">
+<%include num.html>    
+			</div>
+                        <%endif>
+			<%if $(type='config') >
+			<div id="tools_page_11_div" style="padding:5px">
+<%include backup_restore_config.html>
+			</div>
+			<%endif>
+                        <%if $(type='human')>
+                        <div id="tools_page_13_div" style="padding:5px">
+<%include human_setting.html>
+                        </div>
+                        <%endif>
+                        <%if $(type='human_log')>
+                        <div id="tools_page_14_div" style="padding:5px">
+<%include human_log.html>
+                        </div>
+			<%endif>
+			<%if $(type='call_logs')>
+                        <div id="tools_page_15_div" style="padding:5px">
+<%include call_logs.html>
+                        </div>
+			<%endif>
+		</td>
+	</tr>
+</table>

@@ -1,0 +1,198 @@
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+<tr>
+	 <td colspan="2" class="title2" height="25" >呼叫转移</td>
+	</tr>
+
+	<tr>
+	 <td colspan="2">
+
+	 <div id="sim_setting" class="visable">
+	  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+		<tr>
+		 <td align="center" valign="top">
+	  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+
+		<tr>
+		 <td colspan="2">
+
+		 <div id="line_sim_conf" class="visable">
+		  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+			<tr>
+			 <td class="text">
+			  <input type=radio name="line_sim_conf_tab" value="line1_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 0)" checked>线路1&nbsp;
+			  <%if $(TELPORT -ge 2)>
+			  <input type=radio name="line_sim_conf_tab" value="line2_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 1)">线路2&nbsp;
+			  <%endif>
+			  <%if $(TELPORT -ge 3)>
+			  <input type=radio name="line_sim_conf_tab" value="line3_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 2)">线路3&nbsp;
+			  <%endif>
+			  <%if $(TELPORT -ge 4)>
+			  <input type=radio name="line_sim_conf_tab" value="line4_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 3)">线路4&nbsp;
+			  <%endif>
+			  <%if $(TELPORT -ge 5)>
+			  <input type=radio name="line_sim_conf_tab" value="line5_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 4)">线路5&nbsp;
+			  <%endif>
+			  <%if $(TELPORT -ge 6)>
+			  <input type=radio name="line_sim_conf_tab" value="line6_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 5)">线路6&nbsp;
+			  <%endif>
+			  <%if $(TELPORT -ge 7)>
+			  <input type=radio name="line_sim_conf_tab" value="line7_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 6)">线路7&nbsp;
+			  <%endif>
+			  <%if $(TELPORT -ge 8)>
+			  <input type=radio name="line_sim_conf_tab" value="line8_sim_conf" onclick="toggle2('line_sim_conf_tab', 8, 7)">线路8&nbsp;
+			  <%endif>
+
+			 </td>
+			</tr>
+			<tr>
+			 <td>
+			  <div id="line_sim_conf_tab_0_div" class="visable">
+
+			 <div id="line1_sim_conf" class="visable">
+			  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+				<tr>
+				 <td colspan="2">
+				   <div id="line1_sim_settings_target" class="visible">
+<%include line1_gsm_cf_list.html>
+				   </div>
+				 </td>
+				</tr>
+	
+			  </table>
+			 </div>
+			  </div>
+			  <div id="line_sim_conf_tab_1_div" class="invisible">
+
+			 <div id="line2_sim_conf" class="visable">
+			  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+				<tr>
+				 <td colspan="2">
+				   <div id="line2_sim_settings_target" class="visible">
+<%include line2_gsm_cf_list.html>
+				   </div>
+				 </td>
+				</tr>
+
+			  </table>
+			 </div>
+			  </div>
+			  <div id="line_sim_conf_tab_2_div" class="invisible">
+
+			 <div id="line3_sim_conf" class="visable">
+			  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+				<tr>
+				 <td colspan="2">
+				   <div id="line3_sim_settings_target" class="visible">
+<%include line3_gsm_cf_list.html>
+				   </div>
+				 </td>
+				</tr>
+
+			  </table>
+			 </div>
+			  </div>
+			  <div id="line_sim_conf_tab_3_div" class="invisible">
+
+			 <div id="line4_sim_conf" class="visable">
+			  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+				<tr>
+				 <td colspan="2">
+				   <div id="line4_sim_settings_target" class="visible">
+<%include line4_gsm_cf_list.html>
+				   </div>
+				 </td>
+				</tr>
+
+			  </table>
+			 </div>
+			  </div>
+			  <div id="line_sim_conf_tab_4_div" class="invisible">
+
+			 <div id="line5_sim_conf" class="visable">
+			  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+				<tr>
+				 <td colspan="2">
+				   <div id="line5_sim_settings_target" class="visible">
+<%include line5_gsm_cf_list.html>
+				   </div>
+				 </td>
+				</tr>
+
+			  </table>
+			 </div>
+			  </div>
+			  <div id="line_sim_conf_tab_5_div" class="invisible">
+
+			 <div id="line6_sim_conf" class="visable">
+			  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+				<tr>
+				 <td colspan="2">
+				   <div id="line6_sim_settings_target" class="visible">
+<%include line6_gsm_cf_list.html>
+				   </div>
+				 </td>
+				</tr>
+
+			  </table>
+			 </div>
+			  </div>
+			  <div id="line_sim_conf_tab_6_div" class="invisible">
+
+			 <div id="line7_sim_conf" class="visable">
+			  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+				<tr>
+				 <td colspan="2">
+				   <div id="line7_sim_settings_target" class="visible">
+<%include line7_gsm_cf_list.html>
+				   </div>
+				 </td>
+				</tr>
+
+			  </table>
+			 </div>
+			  </div>
+			  <div id="line_sim_conf_tab_7_div" class="invisible">
+
+			 <div id="line8_sim_conf" class="visable">
+			  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+				<tr>
+				 <td colspan="2">
+				   <div id="line8_sim_settings_target" class="visible">
+<%include line8_gsm_cf_list.html>
+				   </div>
+				 </td>
+				</tr>
+
+			  </table>
+			 </div>
+			  </div>
+
+			 </td>
+			</tr>
+
+		  </table>
+		 </div>
+
+		 </td>
+		</tr>
+
+	  </table>
+		</tr>
+	   </table>
+	 </div>
+	 </td>
+	</tr>
+
+  </table>
+<script lang="javascript" src="/script/addconfig.js"></script>
+

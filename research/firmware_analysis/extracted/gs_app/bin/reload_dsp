@@ -1,0 +1,24 @@
+#!/bin/sh
+svcctl stop mg
+sleep 2
+killall -9 mg
+sleep 1
+if [ "${DSPRL}" = "0" ] 
+then
+	rmmod vpdsp_drv
+	sleep 1
+	rmmod vpdsp_drv
+	rmmod vpdsp_drv
+	/usr/etc/rc.d/init.d/audio.start
+	echo DSPSTART0 >> /etc/ipin
+elif [ "${DSPRL}" = "1" ] 
+then
+	rmmod vpdsp5
+	sleep 1
+	rmmod vpdsp5
+	rmmod vpdsp5
+	/usr/etc/rc.d/init.d/audio2.start
+	echo DSPSTART1 >> /etc/ipin
+fi
+
+svcctl start mg

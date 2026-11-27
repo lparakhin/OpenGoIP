@@ -1,0 +1,302 @@
+[
+  {
+    "path": "smb_status.html",
+    "bytes": 292,
+    "variables": [],
+    "urls": []
+  },
+  {
+    "path": "include/config_content.html",
+    "bytes": 1588,
+    "variables": [],
+    "urls": [
+      "config.html?type=$(type)&code=$(code)"
+    ]
+  },
+  {
+    "path": "include/power_content.html",
+    "bytes": 57032,
+    "variables": [
+      "S10_B",
+      "S11_B",
+      "S12_B",
+      "S13_B",
+      "S14_B",
+      "S15_B",
+      "S16_B",
+      "S17_B",
+      "S18_B",
+      "S19_B",
+      "S1_B",
+      "S20_B",
+      "S21_B",
+      "S22_B",
+      "S23_B",
+      "S24_B",
+      "S25_B",
+      "S26_B",
+      "S27_B",
+      "S28_B",
+      "S29_B",
+      "S2_B",
+      "S30_B",
+      "S31_B",
+      "S32_B",
+      "S3_B",
+      "S4_B",
+      "S5_B",
+      "S6_B",
+      "S7_B",
+      "S8_B",
+      "S9_B"
+    ],
+    "urls": [
+      "/script/ajaxroutine.js",
+      "power.html"
+    ]
+  },
+  {
+    "path": "include/tools_sidebar.html",
+    "bytes": 2491,
+    "variables": [],
+    "urls": [
+      "config.html",
+      "power.html",
+      "reboot.html",
+      "reset_config.html",
+      "smb_status.html",
+      "status.html",
+      "tools.html"
+    ]
+  },
+  {
+    "path": "include/reboot_content.html",
+    "bytes": 2069,
+    "variables": [],
+    "urls": [
+      "/",
+      "/images/progress.gif",
+      "/script/ajaxroutine.js"
+    ]
+  },
+  {
+    "path": "include/preference.html",
+    "bytes": 13175,
+    "variables": [
+      "AUTOCFG_REFRESH",
+      "AUTOCFG_SERVER",
+      "C_RADMIN_ID",
+      "C_RADMIN_KEY",
+      "C_RADMIN_PORT",
+      "C_RADMIN_SERVER",
+      "DDNS_ADDR",
+      "DDNS_PORT",
+      "DDNS_UPDATE_INTERVAL",
+      "NTP_SERVER",
+      "RADMIN_ID",
+      "RADMIN_KEY",
+      "RADMIN_PORT",
+      "RADMIN_SERVER",
+      "REBOOT_TIME",
+      "TZ"
+    ],
+    "urls": []
+  },
+  {
+    "path": "include/config_sidebar.html",
+    "bytes": 4426,
+    "variables": [],
+    "urls": [
+      "/script/ajaxroutine.js",
+      "config.html?type=bal",
+      "config.html?type=human",
+      "config.html?type=network",
+      "config.html?type=num",
+      "config.html?type=preference",
+      "config.html?type=scheduler",
+      "config.html?type=setting",
+      "config.html?type=sim_limit",
+      "power.html",
+      "smb_status.html",
+      "status.html",
+      "tools.html"
+    ]
+  },
+  {
+    "path": "include/status.html",
+    "bytes": 3536,
+    "variables": [
+      "MODEL",
+      "SN",
+      "VPN_STATUS"
+    ],
+    "urls": []
+  },
+  {
+    "path": "include/smb_status_content.html",
+    "bytes": 46901,
+    "variables": [],
+    "urls": [
+      "/script/ajaxroutine.js",
+      "smb_status.html"
+    ]
+  },
+  {
+    "path": "include/reset_content.html",
+    "bytes": 2149,
+    "variables": [],
+    "urls": [
+      "/",
+      "/images/progress.gif",
+      "/script/ajaxroutine.js"
+    ]
+  },
+  {
+    "path": "include/power_sidebar.html",
+    "bytes": 1111,
+    "variables": [],
+    "urls": [
+      "config.html",
+      "power.html",
+      "smb_status.html",
+      "status.html",
+      "tools.html"
+    ]
+  },
+  {
+    "path": "include/upgrd_info_content.html",
+    "bytes": 5589,
+    "variables": [],
+    "urls": [
+      "/",
+      "/images/progress.gif",
+      "/script/ajaxroutine.js",
+      "/script/progress_bar.js",
+      "tools.html",
+      "upgrade.html"
+    ]
+  },
+  {
+    "path": "include/smb_setting.html",
+    "bytes": 34066,
+    "variables": [
+      "EXP_UNIT",
+      "M10_ID",
+      "M10_KEY",
+      "M11_ID",
+      "M11_KEY",
+      "M12_ID",
+      "M12_KEY",
+      "M13_ID",
+      "M13_KEY",
+      "M14_ID",
+      "M14_KEY",
+      "M15_ID",
+      "M15_KEY",
+      "M16_ID",
+      "M16_KEY",
+      "M1_ID",
+      "M1_KEY",
+      "M2_ID",
+      "M2_KEY",
+      "M3_ID",
+      "M3_KEY",
+      "M4_ID",
+      "M4_KEY",
+      "M5_ID",
+      "M5_KEY",
+      "M6_ID",
+      "M6_KEY",
+      "M7_ID",
+      "M7_KEY",
+      "M8_ID",
+      "M8_KEY",
+      "M9_ID",
+      "M9_KEY",
+      "M_B_LINES",
+      "SCHE_LC_PORT",
+      "SCHE_LC_TCP_PORT",
+      "SMB_ID",
+      "SMB_KEY",
+      "SMB_RC4_KEY",
+      "SMB_SERVER",
+      "SMB_SVR"
+    ],
+    "urls": []
+  },
+  {
+    "path": "include/status_sidebar.html",
+    "bytes": 992,
+    "variables": [],
+    "urls": [
+      "config.html",
+      "power.html",
+      "smb_status.html",
+      "status.html",
+      "tools.html"
+    ]
+  },
+  {
+    "path": "include/smb_status_sidebar.html",
+    "bytes": 1132,
+    "variables": [],
+    "urls": [
+      "config.html",
+      "power.html",
+      "smb_status.html",
+      "status.html",
+      "tools.html"
+    ]
+  },
+  {
+    "path": "include/bal.html",
+    "bytes": 5231,
+    "variables": [
+      "BAL_SMS_CONTENT",
+      "BAL_SMS_NUM",
+      "BAL_SMS_PREFIX",
+      "BAL_SMS_RE_NUM",
+      "BAL_SMS_ZERO_STR",
+      "BAL_USSD",
+      "BAL_USSD_PREFIX",
+      "BAL_USSD_ZERO_STR"
+    ],
+    "urls": []
+  },
+  {
+    "path": "include/num.html",
+    "bytes": 5682,
+    "variables": [
+      "AUTO_RETURN_SMS_CONTENT",
+      "AUTO_RETURN_SMS_MATCH",
+      "GNUM_PREFIX",
+      "GNUM_RE_NUM",
+      "GNUM_SMS_CONTENT",
+      "GNUM_SMS_NUM",
+      "GNUM_USSD"
+    ],
+    "urls": []
+  },
+  {
+    "path": "include/ata_remote_setting.html",
+    "bytes": 2733,
+    "variables": [
+      "RADMIN_ID",
+      "RADMIN_KEY",
+      "RADMIN_PORT",
+      "RADMIN_SERVER"
+    ],
+    "urls": []
+  },
+  {
+    "path": "include/custom_remote_setting.html",
+    "bytes": 2905,
+    "variables": [
+      "C_RADMIN_ID",
+      "C_RADMIN_KEY",
+      "C_RADMIN_PORT",
+      "C_RADMIN_SERVER"
+    ],
+    "urls": []
+  }
+]

@@ -1,0 +1,8 @@
+#! /bin/sh
+PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin; export PATH
+
+mount -t proc proc /proc
+mount -t jffs2 /dev/mtdblock/`/bin/grep -i '"Cimage"' /proc/mtd|cut -c4` /flash -o ro
+mount -t ramfs /dev/rd0 /var
+
+exec /etc/init.d/rc

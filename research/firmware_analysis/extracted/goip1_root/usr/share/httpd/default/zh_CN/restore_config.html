@@ -1,0 +1,26 @@
+<%output disable>
+<%include include/auth.csp>
+<%local name>
+<%local content_type>
+<%local value>
+<%local password>
+
+<%call httpd.getNextPart: name, content_type, value>
+<%if $(name='configdata')>
+	<%call httpd.savePart: /tmp/config.dat>
+<%endif>
+<%if $(name='password')>
+	<%set password:=$(value)>
+<%endif>
+
+<%call httpd.getNextPart: name, content_type, value>
+<%if $(name='configdata')>
+	<%call httpd.savePart: /tmp/config.dat>
+<%endif>
+<%if $(name='password')>
+	<%set password:=$(value)>
+<%endif>
+
+<%trace password=$(password)>
+<%call system.exec: /httpd_bin/restore_config, /tmp/config.dat, $(password)>
+<%call httpd.relativeRedirect: config.html>

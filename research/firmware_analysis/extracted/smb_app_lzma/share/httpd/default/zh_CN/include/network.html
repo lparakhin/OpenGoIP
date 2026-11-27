@@ -1,0 +1,378 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set ETH0_MODE:=$(lan_port)>
+  <%if $(ETH0_MODE='FIXED')>
+  <%set ETH0_IPADDR:=$(lan_port_ip)>
+  <%set ETH0_NETMASK:=$(lan_port_mask)>
+  <%set DEFAULT_ROUTE:=$(lan_port_route)>
+  <%set DNS:=$(primary_dns)>
+  <%set DNS2:=$(secondary_dns)>
+  <%endif>
+  <%if $(ETH0_MODE='PPPOE')>
+  <%set PPPOE_USER:=$(pppoe_user)>
+  <%set PPPOE_PASSWD:=$(pppoe_passwd)>
+  <%endif>
+  <%set VLAN_ENABLE:=$(vlan_enable='on'?'1':'0')>
+  <%if $(VLAN_ENABLE=1)>
+  <%set VLAN_ID:=$(vlan_id)>
+  <%set VLAN_QOS:=$(vlan_qos)>
+  <%endif>
+  <%set PPTP_ENABLE:=$(pptp_enable='on'?'1':'0')>
+  <%if $(PPTP_ENABLE=1)>
+  <%set PPTP_SERVER_ADDR:=$(pptp_server_addr)>
+  <%set PPTP_SERVER_ID:=$(pptp_server_username)>
+  <%set PPTP_SERVER_PW:=$(PPTP_server_password)>
+  <%endif>
+  <%set PING_D:=$(ping_d='on'?'1':'0')>
+  <%set ETH1_MODE:=$(pc_port)>
+  <%if $(ETH1_MODE='FIXED')>
+  <%set ETH1_IPADDR:=$(pc_port_ip)>
+  <%set ETH1_NETMASK:=$(pc_port_mask)>
+  <%set DHCP_ENABLE:=$(enable_dhcp='on'?'1':'0')>
+  <%if $(DHCP_ENABLE=1)>
+  <%set DHCP_START:=$(dhcp_start)>
+  <%set DHCP_END:=$(dhcp_end)>
+  <%set DHCP_SUBNET:=$(dhcp_subnet)>
+  <%set DHCP_ROUTER:=$(dhcp_gw)>
+  <%set DHCP_DNS:=$(dhcp_dns)>
+  <%set DHCP_DNS2:=$(dhcp_dns2)>
+  <%endif>
+  <%endif>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >网络配置</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="network_config" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+
+             <td width="120" height="25" class="title1">LAN口</td>
+             <td width="160" class="text">
+  <select name="lan_port" id="lan_port_select" class="select" onchange="toggle_selected('lan_port', 'hide')">
+     <option value="AUTO" $(ETH0_MODE='AUTO'?'selected':'')>DHCP</option>
+     <option value="FIXED" $(ETH0_MODE='FIXED'?'selected':'')>固定IP</option>
+     <option value="PPPOE" $(ETH0_MODE='PPPOE'?'selected':'')>PPPoE</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+                   <div class="invisible"><br><span class="stitle">LAN口 - 固定IP</span></div>
+
+                <div id="lan_port_FIXED_div" class="$(ETH0_MODE='FIXED'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">IP地址</td>
+                     <td width="160" class="text">
+                      <input type="text" name="lan_port_ip" id="lan_port_ip" value="$(ETH0_IPADDR)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">子网掩码(可选)</td>
+                     <td width="160" class="text">
+                      <input type="text" name="lan_port_mask" id="lan_port_mask" value="$(ETH0_NETMASK)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">默认路由</td>
+                     <td width="160" class="text">
+                      <input type="text" name="lan_port_route" id="lan_port_route" value="$(DEFAULT_ROUTE)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">主域名服务器</td>
+                     <td width="160" class="text">
+                      <input type="text" name="primary_dns" id="primary_dns" value="$(DNS)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">第二域名服务器(可选)</td>
+                     <td width="160" class="text">
+                      <input type="text" name="secondary_dns" id="secondary_dns" value="$(DNS2)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br><span class="stitle">LAN口 - PPPoE</span></div>
+
+                <div id="lan_port_PPPOE_div" class="$(ETH0_MODE='PPPOE'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">用户名</td>
+                     <td width="160" class="text">
+                      <input type="text" name="pppoe_user" id="pppoe_user" value="$(PPPOE_USER)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">密码</td>
+                     <td width="160" class="text">
+                      <input type="password" name="pppoe_passwd" id="pppoe_passwd" value="$(PPPOE_PASSWD)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                   <div class="invisible"><br></div>
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">
+<span>802.1q VLAN</span>                 </td>
+                 <td width="160" class="text">
+                  <input type="radio" name="vlan_enable" value="on" id="vlan_enable_enable" disabledbyelement="" onclick="toggle('vlan_enable_div', 1)" $(VLAN_ENABLE='1'?'checked':'')><span>启用</span>
+                  <input type="radio" name="vlan_enable" value="off" id="vlan_enable_disable" disabledbyelement="" onclick="toggle('vlan_enable_div', 0)" $(VLAN_ENABLE!='1'?'checked':'')><span>禁用</span>                 </td>
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                <div id="vlan_enable_div" class="$(VLAN_ENABLE='1'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">VLAN Id</td>
+                     <td width="160" class="text">
+                      <input type="text" name="vlan_id" id="vlan_id" value="$(VLAN_ID)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">VLAN QoS</td>
+                     <td width="160" class="text">
+                      <input type="text" name="vlan_qos" id="vlan_qos" value="$(VLAN_QOS)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">
+<span>PPTP VPN</span>                 </td>
+                 <td width="160" class="text">
+                  <input type="radio" name="pptp_enable" value="on" id="pptp_enable_enable" disabledbyelement="" onclick="toggle('pptp_enable_div', 1)" $(PPTP_ENABLE='1'?'checked':'')><span>启用</span>
+                  <input type="radio" name="pptp_enable" value="off" id="pptp_enable_disable" disabledbyelement="" onclick="toggle('pptp_enable_div', 0)" $(PPTP_ENABLE!='1'?'checked':'')><span>禁用</span>                 </td>
+                </tr>
+
+                <tr>
+                 <td colspan="2">
+
+                <div id="pptp_enable_div" class="$(PPTP_ENABLE='1'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;PPTP 服务器</td>
+                     <td width="160" class="text">
+                      <input type="text" name="pptp_server_addr" id="pptp_server_addr" value="$(PPTP_SERVER_ADDR)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;PPTP 用户名</td>
+                     <td width="160" class="text">
+                      <input type="text" name="pptp_server_username" id="pptp_server_username" value="$(PPTP_SERVER_ID)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">&nbsp;&nbsp;&nbsp;PPTP 密码</td>
+                     <td width="160" class="text">
+                      <input type="password" name="PPTP_server_password" id="PPTP_server_password" value="$(PPTP_SERVER_PW)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25"  class="title1">
+                 </td>
+                 <td width="160" class="text">                  <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'lan_port_target')">高级<span class="showstate" >&gt;&gt;</span></div>
+                 </td>
+                </tr>
+                <tr>
+                 <td colspan="2">
+                   <div id="lan_port_target" class="invisible">
+   <%include lan_port.html>
+                   </div>
+                 </td>
+                </tr>
+            <tr>
+             <td width="120" height="25" class="title1">
+<span>PING</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="ping_d" value="on" id="ping_disable" disabledbyelement="" onclick="toggle('ping_disable_div', 1)" $(PING_D='1'?'checked':'')><span>禁止</span>
+              <input type="radio" name="ping_d" value="off" id="ping_enable" disabledbyelement="" onclick="toggle('ping_disable_div', 0)" $(PING_D!='1'?'checked':'')><span>允许</span>             </td>
+            </tr>
+
+              </table>
+
+             </td>
+            </tr>
+          </table>
+             </td>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+
+             <td width="120" height="25" class="title1">PC口</td>
+             <td width="160" class="text">
+  <select name="pc_port" id="pc_port_select" class="select" onchange="toggle_selected('pc_port', 'hide')">
+     <option value="BRIDGE" $(ETH1_MODE='BRIDGE'?'selected':'')>桥接模式</option>
+     <option value="FIXED" $(ETH1_MODE='FIXED'?'selected':'')>固定IP</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                <tr>
+                 <td colspan="2">
+
+                <div id="pc_port_FIXED_div" class="$(ETH1_MODE='FIXED'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">IP地址</td>
+                     <td width="160" class="text">
+                      <input type="text" name="pc_port_ip" id="pc_port_ip" value="$(ETH1_IPADDR)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">子网掩码</td>
+                     <td width="160" class="text">
+                      <input type="text" name="pc_port_mask" id="pc_port_mask" value="$(ETH1_NETMASK)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">
+<span>DHCP服务</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="enable_dhcp" value="on" id="enable_dhcp_enable" disabledbyelement="" onclick="toggle('enable_dhcp_div', 1)" $(DHCP_ENABLE='1'?'checked':'')><span>启用</span>
+                      <input type="radio" name="enable_dhcp" value="off" id="enable_dhcp_disable" disabledbyelement="" onclick="toggle('enable_dhcp_div', 0)" $(DHCP_ENABLE!='1'?'checked':'')><span>禁用</span>                     </td>
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                    <div id="enable_dhcp_div" class="$(DHCP_ENABLE='1'?'visable':'invisible')">
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                        <tr>
+                         <td width="120" height="25" class="title1">起始地址</td>
+                         <td width="160" class="text">
+                          <input type="text" name="dhcp_start" id="dhcp_start" value="$(DHCP_START)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">结束地址</td>
+                         <td width="160" class="text">
+                          <input type="text" name="dhcp_end" id="dhcp_end" value="$(DHCP_END)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">子网掩码(可选)</td>
+                         <td width="160" class="text">
+                          <input type="text" name="dhcp_subnet" id="dhcp_subnet" value="$(DHCP_SUBNET)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">默认网关(可选)</td>
+                         <td width="160" class="text">
+                          <input type="text" name="dhcp_gw" id="dhcp_gw" value="$(DHCP_ROUTER)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">域名服务器(可选)</td>
+                         <td width="160" class="text">
+                          <input type="text" name="dhcp_dns" id="dhcp_dns" value="$(DHCP_DNS)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                        <tr>
+                         <td width="120" height="25" class="title1">备用域名服务器(可选)</td>
+                         <td width="160" class="text">
+                          <input type="text" name="dhcp_dns2" id="dhcp_dns2" value="$(DHCP_DNS2)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+                         </td>
+                        </tr>
+
+                      </table>
+                    </div>
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                 </td>
+                </tr>
+
+                <tr>
+                 <td width="120" height="25"  class="title1">
+                 </td>
+                 <td width="160" class="text">                  <div style="cursor:hand; cursor:pointer" onclick="toggle_target(this, 'pc_port_target')">高级<span class="showstate" >&gt;&gt;</span></div>
+                 </td>
+                </tr>
+                <tr>
+                 <td colspan="2">
+                   <div id="pc_port_target" class="invisible">
+   <%include pc_port.html>
+                   </div>
+                 </td>
+                </tr>
+
+              </table>
+
+             </td>
+            </tr>
+          </table>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

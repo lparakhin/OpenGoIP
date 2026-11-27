@@ -1,0 +1,18 @@
+address	text	reference	function
+0001181c	encode_deliver_sm	00009b94	00009b38
+0001181c	encode_deliver_sm	00009c54	00009b38
+0001181c	encode_deliver_sm	00009ca0	00009b38
+0001181c	encode_deliver_sm	00009db0	00009b38
+0001181c	encode_deliver_sm	00009e10	00009b38
+0001181c	encode_deliver_sm	00009e80	00009b38
+0001181c	encode_deliver_sm	00009d6c	00009b38
+00011937	SMPP_CLI_DELIVER_TYPE	00009c64	00009b38
+00011937	SMPP_CLI_DELIVER_TYPE	00009c74	00009b38
+00011ccf	DELIVER	0000b724	0000b5a0
+00011cd7	DELIVER%d %d %d %s	0000b764	0000b5a0
+00011cea	SMPP_CLI_DELIVER_REPORT_TYPE	0000b79c	0000b5a0
+00011cea	SMPP_CLI_DELIVER_REPORT_TYPE	0000ba10	0000b5a0
+00011d07	id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:DELIVERED err:0 Text:%.20s	0000b83c	0000b5a0
+00011d07	id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:DELIVERED err:0 Text:%.20s	0000ba6c	0000b5a0
+00011d59	id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:UNDELIVERABLE err:501 Text:%.20s	0000b84c	0000b5a0
+00011e6a	id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:UNDELIVERABLE err:%d Text:%.20s	0000bcb0	0000b5a0

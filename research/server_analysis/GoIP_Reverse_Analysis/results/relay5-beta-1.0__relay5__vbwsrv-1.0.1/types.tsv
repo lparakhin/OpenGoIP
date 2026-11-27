@@ -1,0 +1,488 @@
+type	size	field_offset	field_name	field_type
+/time.h/__itimer_which	4	0	ITIMER_REAL	enum
+/time.h/__itimer_which	4	1	ITIMER_VIRTUAL	enum
+/time.h/__itimer_which	4	2	ITIMER_PROF	enum
+/DWARF/pthreadtypes.h/__pthread_internal_slist	4	0	__next	__pthread_internal_slist *
+/pthreadtypes.h/__pthread_internal_slist	4	0	__next	__pthread_internal_slist *
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	0	__lock	int
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	4	__count	uint
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	8	__owner	int
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	12	__kind	int
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	16	__nusers	uint
+/DWARF/pthreadtypes.h/__pthread_mutex_s	24	20	field_5	anon_union_4_2_9a799d16_for___pthread_mutex_s_5
+/pthreadtypes.h/__pthread_mutex_s	24	0	__lock	int
+/pthreadtypes.h/__pthread_mutex_s	24	4	__count	uint
+/pthreadtypes.h/__pthread_mutex_s	24	8	__owner	int
+/pthreadtypes.h/__pthread_mutex_s	24	12	__kind	int
+/pthreadtypes.h/__pthread_mutex_s	24	16	__nusers	uint
+/pthreadtypes.h/__pthread_mutex_s	24	20	null	_union_13
+/resource.h/__rlimit_resource	4	0	RLIMIT_CPU	enum
+/resource.h/__rlimit_resource	4	1	RLIMIT_FSIZE	enum
+/resource.h/__rlimit_resource	4	2	RLIMIT_DATA	enum
+/resource.h/__rlimit_resource	4	3	RLIMIT_STACK	enum
+/resource.h/__rlimit_resource	4	4	RLIMIT_CORE	enum
+/resource.h/__rlimit_resource	4	5	__RLIMIT_RSS	enum
+/resource.h/__rlimit_resource	4	6	__RLIMIT_NPROC	enum
+/resource.h/__rlimit_resource	4	7	RLIMIT_NOFILE	enum
+/resource.h/__rlimit_resource	4	8	__RLIMIT_MEMLOCK	enum
+/resource.h/__rlimit_resource	4	8	__RLIMIT_OFILE	enum
+/resource.h/__rlimit_resource	4	9	RLIMIT_AS	enum
+/resource.h/__rlimit_resource	4	10	__RLIMIT_LOCKS	enum
+/resource.h/__rlimit_resource	4	11	__RLIMIT_SIGPENDING	enum
+/resource.h/__rlimit_resource	4	12	__RLIMIT_MSGQUEUE	enum
+/resource.h/__rlimit_resource	4	13	__RLIMIT_NICE	enum
+/resource.h/__rlimit_resource	4	14	__RLIMIT_RTPRIO	enum
+/resource.h/__rlimit_resource	4	15	__RLIMIT_NLIMITS	enum
+/resource.h/__rlimit_resource	4	16	__RLIM_NLIMITS	enum
+/DWARF/stdio.h/_IO_FILE	148	0	_flags	int
+/DWARF/stdio.h/_IO_FILE	148	4	_IO_read_ptr	char *
+/DWARF/stdio.h/_IO_FILE	148	8	_IO_read_end	char *
+/DWARF/stdio.h/_IO_FILE	148	12	_IO_read_base	char *
+/DWARF/stdio.h/_IO_FILE	148	16	_IO_write_base	char *
+/DWARF/stdio.h/_IO_FILE	148	20	_IO_write_ptr	char *
+/DWARF/stdio.h/_IO_FILE	148	24	_IO_write_end	char *
+/DWARF/stdio.h/_IO_FILE	148	28	_IO_buf_base	char *
+/DWARF/stdio.h/_IO_FILE	148	32	_IO_buf_end	char *
+/DWARF/stdio.h/_IO_FILE	148	36	_IO_save_base	char *
+/DWARF/stdio.h/_IO_FILE	148	40	_IO_backup_base	char *
+/DWARF/stdio.h/_IO_FILE	148	44	_IO_save_end	char *
+/DWARF/stdio.h/_IO_FILE	148	48	_markers	_IO_marker *
+/DWARF/stdio.h/_IO_FILE	148	52	_chain	_IO_FILE *
+/DWARF/stdio.h/_IO_FILE	148	56	_fileno	int
+/DWARF/stdio.h/_IO_FILE	148	60	_flags2	int
+/DWARF/stdio.h/_IO_FILE	148	64	_old_offset	__off_t
+/DWARF/stdio.h/_IO_FILE	148	68	_cur_column	ushort
+/DWARF/stdio.h/_IO_FILE	148	70	_vtable_offset	char
+/DWARF/stdio.h/_IO_FILE	148	71	_shortbuf	char[1]
+/DWARF/stdio.h/_IO_FILE	148	72	_lock	_IO_lock_t *
+/DWARF/stdio.h/_IO_FILE	148	76	_offset	__off64_t
+/DWARF/stdio.h/_IO_FILE	148	84	__pad1	void *
+/DWARF/stdio.h/_IO_FILE	148	88	__pad2	void *
+/DWARF/stdio.h/_IO_FILE	148	92	__pad3	void *
+/DWARF/stdio.h/_IO_FILE	148	96	__pad4	void *
+/DWARF/stdio.h/_IO_FILE	148	100	__pad5	size_t
+/DWARF/stdio.h/_IO_FILE	148	104	_mode	int
+/DWARF/stdio.h/_IO_FILE	148	108	_unused2	char[40]
+/stdio.h/_IO_FILE	148	0	_flags	int
+/stdio.h/_IO_FILE	148	4	_IO_read_ptr	char *
+/stdio.h/_IO_FILE	148	8	_IO_read_end	char *
+/stdio.h/_IO_FILE	148	12	_IO_read_base	char *
+/stdio.h/_IO_FILE	148	16	_IO_write_base	char *
+/stdio.h/_IO_FILE	148	20	_IO_write_ptr	char *
+/stdio.h/_IO_FILE	148	24	_IO_write_end	char *
+/stdio.h/_IO_FILE	148	28	_IO_buf_base	char *
+/stdio.h/_IO_FILE	148	32	_IO_buf_end	char *
+/stdio.h/_IO_FILE	148	36	_IO_save_base	char *
+/stdio.h/_IO_FILE	148	40	_IO_backup_base	char *
+/stdio.h/_IO_FILE	148	44	_IO_save_end	char *
+/stdio.h/_IO_FILE	148	48	_markers	_IO_marker *
+/stdio.h/_IO_FILE	148	52	_chain	_IO_FILE *
+/stdio.h/_IO_FILE	148	56	_fileno	int
+/stdio.h/_IO_FILE	148	60	_flags2	int
+/stdio.h/_IO_FILE	148	64	_old_offset	__off_t
+/stdio.h/_IO_FILE	148	68	_cur_column	ushort
+/stdio.h/_IO_FILE	148	70	_vtable_offset	char
+/stdio.h/_IO_FILE	148	71	_shortbuf	char[1]
+/stdio.h/_IO_FILE	148	72	_lock	_IO_lock_t *
+/stdio.h/_IO_FILE	148	76	_offset	__off64_t
+/stdio.h/_IO_FILE	148	84	__pad1	void *
+/stdio.h/_IO_FILE	148	88	__pad2	void *
+/stdio.h/_IO_FILE	148	92	__pad3	void *
+/stdio.h/_IO_FILE	148	96	__pad4	void *
+/stdio.h/_IO_FILE	148	100	__pad5	size_t
+/stdio.h/_IO_FILE	148	104	_mode	int
+/stdio.h/_IO_FILE	148	108	_unused2	char[40]
+/DWARF/libio.h/_IO_marker	12	0	_next	_IO_marker *
+/DWARF/libio.h/_IO_marker	12	4	_sbuf	_IO_FILE *
+/DWARF/libio.h/_IO_marker	12	8	_pos	int
+/libio.h/_IO_marker	12	0	_next	_IO_marker *
+/libio.h/_IO_marker	12	4	_sbuf	_IO_FILE *
+/libio.h/_IO_marker	12	8	_pos	int
+/pthreadtypes.h/_union_13	4	0	__spins	int
+/pthreadtypes.h/_union_13	4	0	__list	__pthread_slist_t
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_12_3_8fbe0530_for_tcp	12	0	fwlink	relay_conn *
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_12_3_8fbe0530_for_tcp	12	4	fwstat	int
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_12_3_8fbe0530_for_tcp	12	8	fwd_sock	int
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_36_8_bffd0205_for_udp	36	0	pevent_left	poll_event *
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_36_8_bffd0205_for_udp	36	4	pevent_right	poll_event *
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_36_8_bffd0205_for_udp	36	8	ext_sock	int
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_36_8_bffd0205_for_udp	36	12	relay_sock	int
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_36_8_bffd0205_for_udp	36	16	forward_left_count	uint32_t
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_36_8_bffd0205_for_udp	36	20	forward_right_count	uint32_t
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_36_8_bffd0205_for_udp	36	24	packet_recv	int
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_36_8_bffd0205_for_udp	36	28	conns	list_head
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_8_2_d28238d3_for_listen	8	0	listener	relay_listener *
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd/anon_struct_8_2_d28238d3_for_listen	8	4	pevent	poll_event *
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd	36	0	listen	anon_struct_8_2_d28238d3_for_listen
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd	36	0	tcp	anon_struct_12_3_8fbe0530_for_tcp
+/DWARF/relay_conn.h/relay_conn/anon_union_36_3_7bd8b9e5_for_fwd	36	0	udp	anon_struct_36_8_bffd0205_for_udp
+/DWARF/pthreadtypes.h/__pthread_mutex_s/anon_union_4_2_9a799d16_for___pthread_mutex_s_5	4	0	__spins	int
+/DWARF/pthreadtypes.h/__pthread_mutex_s/anon_union_4_2_9a799d16_for___pthread_mutex_s_5	4	0	__list	__pthread_slist_t
+/DWARF/main.c/builtin_auth_module	8	0	name	char *
+/DWARF/main.c/builtin_auth_module	8	4	init	relay_auth_module_init_t
+/eh_frame_hdr	4	0	eh_frame_hdr_version	byte
+/eh_frame_hdr	4	1	eh_frame_pointer_encoding	dwfenc
+/eh_frame_hdr	4	2	eh_frame_desc_entry_count_encoding	dwfenc
+/eh_frame_hdr	4	3	eh_frame_table_encoding	dwfenc
+/ELF/Elf32_Dyn_x86	8	0	d_tag	Elf32_DynTag_x86
+/ELF/Elf32_Dyn_x86	8	4	d_val	dword
+/ELF/Elf32_DynTag_x86	4	0	DT_NULL	enum
+/ELF/Elf32_DynTag_x86	4	1	DT_NEEDED	enum
+/ELF/Elf32_DynTag_x86	4	2	DT_PLTRELSZ	enum
+/ELF/Elf32_DynTag_x86	4	3	DT_PLTGOT	enum
+/ELF/Elf32_DynTag_x86	4	4	DT_HASH	enum
+/ELF/Elf32_DynTag_x86	4	5	DT_STRTAB	enum
+/ELF/Elf32_DynTag_x86	4	6	DT_SYMTAB	enum
+/ELF/Elf32_DynTag_x86	4	7	DT_RELA	enum
+/ELF/Elf32_DynTag_x86	4	8	DT_RELASZ	enum
+/ELF/Elf32_DynTag_x86	4	9	DT_RELAENT	enum
+/ELF/Elf32_DynTag_x86	4	10	DT_STRSZ	enum
+/ELF/Elf32_DynTag_x86	4	11	DT_SYMENT	enum
+/ELF/Elf32_DynTag_x86	4	12	DT_INIT	enum
+/ELF/Elf32_DynTag_x86	4	13	DT_FINI	enum
+/ELF/Elf32_DynTag_x86	4	14	DT_SONAME	enum
+/ELF/Elf32_DynTag_x86	4	15	DT_RPATH	enum
+/ELF/Elf32_DynTag_x86	4	16	DT_SYMBOLIC	enum
+/ELF/Elf32_DynTag_x86	4	17	DT_REL	enum
+/ELF/Elf32_DynTag_x86	4	18	DT_RELSZ	enum
+/ELF/Elf32_DynTag_x86	4	19	DT_RELENT	enum
+/ELF/Elf32_DynTag_x86	4	20	DT_PLTREL	enum
+/ELF/Elf32_DynTag_x86	4	21	DT_DEBUG	enum
+/ELF/Elf32_DynTag_x86	4	22	DT_TEXTREL	enum
+/ELF/Elf32_DynTag_x86	4	23	DT_JMPREL	enum
+/ELF/Elf32_DynTag_x86	4	24	DT_BIND_NOW	enum
+/ELF/Elf32_DynTag_x86	4	25	DT_INIT_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	26	DT_FINI_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	27	DT_INIT_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	28	DT_FINI_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	29	DT_RUNPATH	enum
+/ELF/Elf32_DynTag_x86	4	30	DT_FLAGS	enum
+/ELF/Elf32_DynTag_x86	4	32	DT_PREINIT_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	33	DT_PREINIT_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	35	DT_RELRSZ	enum
+/ELF/Elf32_DynTag_x86	4	36	DT_RELR	enum
+/ELF/Elf32_DynTag_x86	4	37	DT_RELRENT	enum
+/ELF/Elf32_DynTag_x86	4	1610612751	DT_ANDROID_REL	enum
+/ELF/Elf32_DynTag_x86	4	1610612752	DT_ANDROID_RELSZ	enum
+/ELF/Elf32_DynTag_x86	4	1610612753	DT_ANDROID_RELA	enum
+/ELF/Elf32_DynTag_x86	4	1610612754	DT_ANDROID_RELASZ	enum
+/ELF/Elf32_DynTag_x86	4	1879040000	DT_ANDROID_RELR	enum
+/ELF/Elf32_DynTag_x86	4	1879040001	DT_ANDROID_RELRSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879040003	DT_ANDROID_RELRENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047669	DT_GNU_PRELINKED	enum
+/ELF/Elf32_DynTag_x86	4	1879047670	DT_GNU_CONFLICTSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047671	DT_GNU_LIBLISTSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047672	DT_CHECKSUM	enum
+/ELF/Elf32_DynTag_x86	4	1879047673	DT_PLTPADSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047674	DT_MOVEENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047675	DT_MOVESZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047676	DT_FEATURE_1	enum
+/ELF/Elf32_DynTag_x86	4	1879047677	DT_POSFLAG_1	enum
+/ELF/Elf32_DynTag_x86	4	1879047678	DT_SYMINSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047679	DT_SYMINENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047924	DT_GNU_XHASH	enum
+/ELF/Elf32_DynTag_x86	4	1879047925	DT_GNU_HASH	enum
+/ELF/Elf32_DynTag_x86	4	1879047926	DT_TLSDESC_PLT	enum
+/ELF/Elf32_DynTag_x86	4	1879047927	DT_TLSDESC_GOT	enum
+/ELF/Elf32_DynTag_x86	4	1879047928	DT_GNU_CONFLICT	enum
+/ELF/Elf32_DynTag_x86	4	1879047929	DT_GNU_LIBLIST	enum
+/ELF/Elf32_DynTag_x86	4	1879047930	DT_CONFIG	enum
+/ELF/Elf32_DynTag_x86	4	1879047931	DT_DEPAUDIT	enum
+/ELF/Elf32_DynTag_x86	4	1879047932	DT_AUDIT	enum
+/ELF/Elf32_DynTag_x86	4	1879047933	DT_PLTPAD	enum
+/ELF/Elf32_DynTag_x86	4	1879047934	DT_MOVETAB	enum
+/ELF/Elf32_DynTag_x86	4	1879047935	DT_SYMINFO	enum
+/ELF/Elf32_DynTag_x86	4	1879048176	DT_VERSYM	enum
+/ELF/Elf32_DynTag_x86	4	1879048185	DT_RELACOUNT	enum
+/ELF/Elf32_DynTag_x86	4	1879048186	DT_RELCOUNT	enum
+/ELF/Elf32_DynTag_x86	4	1879048187	DT_FLAGS_1	enum
+/ELF/Elf32_DynTag_x86	4	1879048188	DT_VERDEF	enum
+/ELF/Elf32_DynTag_x86	4	1879048189	DT_VERDEFNUM	enum
+/ELF/Elf32_DynTag_x86	4	1879048190	DT_VERNEED	enum
+/ELF/Elf32_DynTag_x86	4	1879048191	DT_VERNEEDNUM	enum
+/ELF/Elf32_DynTag_x86	4	2147483645	DT_AUXILIARY	enum
+/ELF/Elf32_DynTag_x86	4	2147483647	DT_FILTER	enum
+/ELF/Elf32_Ehdr	52	0	e_ident_magic_num	byte
+/ELF/Elf32_Ehdr	52	1	e_ident_magic_str	string
+/ELF/Elf32_Ehdr	52	4	e_ident_class	byte
+/ELF/Elf32_Ehdr	52	5	e_ident_data	byte
+/ELF/Elf32_Ehdr	52	6	e_ident_version	byte
+/ELF/Elf32_Ehdr	52	7	e_ident_osabi	byte
+/ELF/Elf32_Ehdr	52	8	e_ident_abiversion	byte
+/ELF/Elf32_Ehdr	52	9	e_ident_pad	byte[7]
+/ELF/Elf32_Ehdr	52	16	e_type	word
+/ELF/Elf32_Ehdr	52	18	e_machine	word
+/ELF/Elf32_Ehdr	52	20	e_version	dword
+/ELF/Elf32_Ehdr	52	24	e_entry	dword
+/ELF/Elf32_Ehdr	52	28	e_phoff	dword
+/ELF/Elf32_Ehdr	52	32	e_shoff	dword
+/ELF/Elf32_Ehdr	52	36	e_flags	dword
+/ELF/Elf32_Ehdr	52	40	e_ehsize	word
+/ELF/Elf32_Ehdr	52	42	e_phentsize	word
+/ELF/Elf32_Ehdr	52	44	e_phnum	word
+/ELF/Elf32_Ehdr	52	46	e_shentsize	word
+/ELF/Elf32_Ehdr	52	48	e_shnum	word
+/ELF/Elf32_Ehdr	52	50	e_shstrndx	word
+/ELF/Elf32_Phdr	32	0	p_type	Elf_ProgramHeaderType_x86
+/ELF/Elf32_Phdr	32	4	p_offset	dword
+/ELF/Elf32_Phdr	32	8	p_vaddr	dword
+/ELF/Elf32_Phdr	32	12	p_paddr	dword
+/ELF/Elf32_Phdr	32	16	p_filesz	dword
+/ELF/Elf32_Phdr	32	20	p_memsz	dword
+/ELF/Elf32_Phdr	32	24	p_flags	dword
+/ELF/Elf32_Phdr	32	28	p_align	dword
+/ELF/Elf32_Rel	8	0	r_offset	dword
+/ELF/Elf32_Rel	8	4	r_info	dword
+/ELF/Elf32_Shdr	40	0	sh_name	dword
+/ELF/Elf32_Shdr	40	4	sh_type	Elf_SectionHeaderType_x86
+/ELF/Elf32_Shdr	40	8	sh_flags	dword
+/ELF/Elf32_Shdr	40	12	sh_addr	dword
+/ELF/Elf32_Shdr	40	16	sh_offset	dword
+/ELF/Elf32_Shdr	40	20	sh_size	dword
+/ELF/Elf32_Shdr	40	24	sh_link	dword
+/ELF/Elf32_Shdr	40	28	sh_info	dword
+/ELF/Elf32_Shdr	40	32	sh_addralign	dword
+/ELF/Elf32_Shdr	40	36	sh_entsize	dword
+/ELF/Elf32_Sym	16	0	st_name	dword
+/ELF/Elf32_Sym	16	4	st_value	dword
+/ELF/Elf32_Sym	16	8	st_size	dword
+/ELF/Elf32_Sym	16	12	st_info	byte
+/ELF/Elf32_Sym	16	13	st_other	byte
+/ELF/Elf32_Sym	16	14	st_shndx	word
+/ELF/Elf_ProgramHeaderType_x86	4	0	PT_NULL	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1	PT_LOAD	enum
+/ELF/Elf_ProgramHeaderType_x86	4	2	PT_DYNAMIC	enum
+/ELF/Elf_ProgramHeaderType_x86	4	3	PT_INTERP	enum
+/ELF/Elf_ProgramHeaderType_x86	4	4	PT_NOTE	enum
+/ELF/Elf_ProgramHeaderType_x86	4	5	PT_SHLIB	enum
+/ELF/Elf_ProgramHeaderType_x86	4	6	PT_PHDR	enum
+/ELF/Elf_ProgramHeaderType_x86	4	7	PT_TLS	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382480	PT_GNU_EH_FRAME	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382481	PT_GNU_STACK	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382482	PT_GNU_RELRO	enum
+/ELF/Elf_SectionHeaderType_x86	4	0	SHT_NULL	enum
+/ELF/Elf_SectionHeaderType_x86	4	1	SHT_PROGBITS	enum
+/ELF/Elf_SectionHeaderType_x86	4	2	SHT_SYMTAB	enum
+/ELF/Elf_SectionHeaderType_x86	4	3	SHT_STRTAB	enum
+/ELF/Elf_SectionHeaderType_x86	4	4	SHT_RELA	enum
+/ELF/Elf_SectionHeaderType_x86	4	5	SHT_HASH	enum
+/ELF/Elf_SectionHeaderType_x86	4	6	SHT_DYNAMIC	enum
+/ELF/Elf_SectionHeaderType_x86	4	7	SHT_NOTE	enum
+/ELF/Elf_SectionHeaderType_x86	4	8	SHT_NOBITS	enum
+/ELF/Elf_SectionHeaderType_x86	4	9	SHT_REL	enum
+/ELF/Elf_SectionHeaderType_x86	4	10	SHT_SHLIB	enum
+/ELF/Elf_SectionHeaderType_x86	4	11	SHT_DYNSYM	enum
+/ELF/Elf_SectionHeaderType_x86	4	14	SHT_INIT_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	15	SHT_FINI_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	16	SHT_PREINIT_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	17	SHT_GROUP	enum
+/ELF/Elf_SectionHeaderType_x86	4	18	SHT_SYMTAB_SHNDX	enum
+/ELF/Elf_SectionHeaderType_x86	4	1610612737	SHT_ANDROID_REL	enum
+/ELF/Elf_SectionHeaderType_x86	4	1610612738	SHT_ANDROID_RELA	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048181	SHT_GNU_ATTRIBUTES	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048182	SHT_GNU_HASH	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048183	SHT_GNU_LIBLIST	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048184	SHT_CHECKSUM	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048186	SHT_SUNW_move	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048187	SHT_SUNW_COMDAT	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048188	SHT_SUNW_syminfo	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048189	SHT_GNU_verdef	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048190	SHT_GNU_verneed	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048191	SHT_GNU_versym	enum
+/fde_table_entry	8	0	initial_loc	dword
+/fde_table_entry	8	4	data_loc	dword
+/DWARF/in.h/in_addr	4	0	s_addr	in_addr_t
+/in.h/in_addr	4	0	s_addr	in_addr_t
+/DWARF/time.h/itimerval	16	0	it_interval	timeval
+/DWARF/time.h/itimerval	16	8	it_value	timeval
+/time.h/itimerval	16	0	it_interval	timeval
+/time.h/itimerval	16	8	it_value	timeval
+/DWARF/list.h/list_head	8	0	next	list_head *
+/DWARF/list.h/list_head	8	4	prev	list_head *
+/DWARF/md5.h/MD5Context	88	0	buf	uint32[4]
+/DWARF/md5.h/MD5Context	88	16	bits	uint32[2]
+/DWARF/md5.h/MD5Context	88	24	in	uchar[64]
+/ELF/NoteAbiTag	32	0	namesz	dword
+/ELF/NoteAbiTag	32	4	descsz	dword
+/ELF/NoteAbiTag	32	8	type	dword
+/ELF/NoteAbiTag	32	12	name	string
+/ELF/NoteAbiTag	32	16	abiType	dword
+/ELF/NoteAbiTag	32	20	requiredKernelVersion	dword[3]
+/DWARF/poller.h/poll_event	24	0	ops	poll_event_ops *
+/DWARF/poller.h/poll_event	24	4	fd	int
+/DWARF/poller.h/poll_event	24	8	events	ulong
+/DWARF/poller.h/poll_event	24	12	revents	ulong
+/DWARF/poller.h/poll_event	24	16	data	void *
+/DWARF/poller.h/poll_event	24	20	handler	poll_event_handler
+/DWARF/poll_poller.c/poll_event_data	92	0	ops	poll_event_ops *
+/DWARF/poll_poller.c/poll_event_data	92	4	fd	int
+/DWARF/poll_poller.c/poll_event_data	92	8	events	ulong
+/DWARF/poll_poller.c/poll_event_data	92	12	revents	ulong
+/DWARF/poll_poller.c/poll_event_data	92	16	data	void *
+/DWARF/poll_poller.c/poll_event_data	92	20	handler	poll_event_handler
+/DWARF/poll_poller.c/poll_event_data	92	24	link	list_head
+/DWARF/poll_poller.c/poll_event_data	92	32	lock	pthread_mutex_t
+/DWARF/poll_poller.c/poll_event_data	92	56	pt	poll_thread *
+/DWARF/poll_poller.c/poll_event_data	92	60	pevents	ulong
+/DWARF/poll_poller.c/poll_event_data	92	64	idx	int
+/DWARF/poll_poller.c/poll_event_data	92	68	in_event_handler	int
+/DWARF/poll_poller.c/poll_event_data	92	72	deleted	int
+/DWARF/poll_poller.c/poll_event_data	92	76	modified	int
+/DWARF/poll_poller.c/poll_event_data	92	80	move	int
+/DWARF/poll_poller.c/poll_event_data	92	84	last_active	time_t
+/DWARF/poll_poller.c/poll_event_data	92	88	active_count	int
+/DWARF/poller.h/poll_event_ops	8	0	modify	_func_int_poll_event_ptr_ulong *
+/DWARF/poller.h/poll_event_ops	8	4	del	_func_void_poll_event_ptr *
+/DWARF/poll_poller.c/poll_poller	60	0	ops	poller_ops *
+/DWARF/poll_poller.c/poll_poller	60	4	realtime_threads	list_head
+/DWARF/poll_poller.c/poll_poller	60	12	normal_threads	list_head
+/DWARF/poll_poller.c/poll_poller	60	20	idle_threads	list_head
+/DWARF/poll_poller.c/poll_poller	60	28	free_events_lock	pthread_mutex_t
+/DWARF/poll_poller.c/poll_poller	60	52	free_events	list_head
+/DWARF/poll_poller.c/poll_thread	96	0	poller	poll_poller *
+/DWARF/poll_poller.c/poll_thread	96	4	type	poll_thread_type
+/DWARF/poll_poller.c/poll_thread	96	8	name	char *
+/DWARF/poll_poller.c/poll_thread	96	12	thread_id	pthread_t
+/DWARF/poll_poller.c/poll_thread	96	16	link	list_head
+/DWARF/poll_poller.c/poll_thread	96	24	size	int
+/DWARF/poll_poller.c/poll_thread	96	28	count	int
+/DWARF/poll_poller.c/poll_thread	96	32	active	ulong
+/DWARF/poll_poller.c/poll_thread	96	36	active_max	ulong
+/DWARF/poll_poller.c/poll_thread	96	40	ctl_fd	int
+/DWARF/poll_poller.c/poll_thread	96	44	pfds	pollfd *
+/DWARF/poll_poller.c/poll_thread	96	48	data	poll_event_data * *
+/DWARF/poll_poller.c/poll_thread	96	52	tobeadded_lock	pthread_mutex_t
+/DWARF/poll_poller.c/poll_thread	96	76	tobeadded_count	int
+/DWARF/poll_poller.c/poll_thread	96	80	tobeadded	list_head
+/DWARF/poll_poller.c/poll_thread	96	88	this_active	ulong
+/DWARF/poll_poller.c/poll_thread	96	92	this_time	ulong
+/DWARF/poll_poller.c/poll_thread_type	4	0	PT_ANY	enum
+/DWARF/poll_poller.c/poll_thread_type	4	1	PT_REALTIME	enum
+/DWARF/poll_poller.c/poll_thread_type	4	2	PT_NORMAL	enum
+/DWARF/poll_poller.c/poll_thread_type	4	3	PT_IDLE	enum
+/DWARF/poller.h/poller	4	0	ops	poller_ops *
+/DWARF/poller.h/poller_ops	8	0	add	poller_add_t
+/DWARF/poller.h/poller_ops	8	4	info	poller_info_t
+/DWARF/poll.h/pollfd	8	0	fd	int
+/DWARF/poll.h/pollfd	8	4	events	short
+/DWARF/poll.h/pollfd	8	6	revents	short
+/poll.h/pollfd	8	0	fd	int
+/poll.h/pollfd	8	4	events	short
+/poll.h/pollfd	8	6	revents	short
+/pthreadtypes.h/pthread_attr_t	36	0	__size	char[36]
+/pthreadtypes.h/pthread_attr_t	36	0	__align	long
+/DWARF/pthreadtypes.h/pthread_mutex_t	24	0	__data	__pthread_mutex_s
+/DWARF/pthreadtypes.h/pthread_mutex_t	24	0	__size	char[24]
+/DWARF/pthreadtypes.h/pthread_mutex_t	24	0	__align	long
+/pthreadtypes.h/pthread_mutex_t	24	0	__data	__pthread_mutex_s
+/pthreadtypes.h/pthread_mutex_t	24	0	__size	char[24]
+/pthreadtypes.h/pthread_mutex_t	24	0	__align	long
+/pthreadtypes.h/pthread_mutexattr_t	4	0	__size	char[4]
+/pthreadtypes.h/pthread_mutexattr_t	4	0	__align	int
+/DWARF/relay_srv.h/relay_auth_module	44	0	next	relay_auth_module *
+/DWARF/relay_srv.h/relay_auth_module	44	4	name	char[32]
+/DWARF/relay_srv.h/relay_auth_module	44	36	priv_data	void *
+/DWARF/relay_srv.h/relay_auth_module	44	40	getpasswd	_func_int_void_ptr_char_ptr_char_ptr_int *
+/DWARF/relay_conn.h/relay_conn	1224	0	srv	relay_srv *
+/DWARF/relay_conn.h/relay_conn	1224	4	link	list_head
+/DWARF/relay_conn.h/relay_conn	1224	12	lock	pthread_mutex_t
+/DWARF/relay_conn.h/relay_conn	1224	36	state	int
+/DWARF/relay_conn.h/relay_conn	1224	40	type	int
+/DWARF/relay_conn.h/relay_conn	1224	44	sock	int
+/DWARF/relay_conn.h/relay_conn	1224	48	pevent	poll_event *
+/DWARF/relay_conn.h/relay_conn	1224	52	buf	uchar[1024]
+/DWARF/relay_conn.h/relay_conn	1224	1076	pos	uchar *
+/DWARF/relay_conn.h/relay_conn	1224	1080	count	int
+/DWARF/relay_conn.h/relay_conn	1224	1084	remain	int
+/DWARF/relay_conn.h/relay_conn	1224	1088	proc	_func_void_relay_conn_ptr *
+/DWARF/relay_conn.h/relay_conn	1224	1092	auth_count	int
+/DWARF/relay_conn.h/relay_conn	1224	1096	id	uchar[30]
+/DWARF/relay_conn.h/relay_conn	1224	1128	encrypt	ulong
+/DWARF/relay_conn.h/relay_conn	1224	1132	addr	sockaddr_in
+/DWARF/relay_conn.h/relay_conn	1224	1148	last_recv	time_t
+/DWARF/relay_conn.h/relay_conn	1224	1152	active	int
+/DWARF/relay_conn.h/relay_conn	1224	1156	channel_id	ulong
+/DWARF/relay_conn.h/relay_conn	1224	1160	port_ext	uint16_t
+/DWARF/relay_conn.h/relay_conn	1224	1162	mac0	uchar[18]
+/DWARF/relay_conn.h/relay_conn	1224	1180	tsm	relay_tsm *
+/DWARF/relay_conn.h/relay_conn	1224	1184	tsm_idx	int
+/DWARF/relay_conn.h/relay_conn	1224	1188	fwd	anon_union_36_3_7bd8b9e5_for_fwd
+/DWARF/relay_conn.h/relay_listener	32	0	link	list_head
+/DWARF/relay_conn.h/relay_listener	32	8	sock	int
+/DWARF/relay_conn.h/relay_listener	32	12	addr	sockaddr_in
+/DWARF/relay_conn.h/relay_listener	32	28	timeout	time_t
+/DWARF/relay_conn.h/relay_srv	262484	0	ssocks	int[4]
+/DWARF/relay_conn.h/relay_srv	262484	16	usock	int
+/DWARF/relay_conn.h/relay_srv	262484	20	tsock	int
+/DWARF/relay_conn.h/relay_srv	262484	24	dest_ip_list	ulong *
+/DWARF/relay_conn.h/relay_srv	262484	28	dest_ip_count	int
+/DWARF/relay_conn.h/relay_srv	262484	32	ttl	int
+/DWARF/relay_conn.h/relay_srv	262484	36	no_listen	int
+/DWARF/relay_conn.h/relay_srv	262484	40	udp_port_ranges	ulong[20]
+/DWARF/relay_conn.h/relay_srv	262484	120	poller	poller *
+/DWARF/relay_conn.h/relay_srv	262484	124	conn_lock	pthread_mutex_t
+/DWARF/relay_conn.h/relay_srv	262484	148	conn_count	int
+/DWARF/relay_conn.h/relay_srv	262484	152	conn_head	list_head
+/DWARF/relay_conn.h/relay_srv	262484	160	free_conn_lock	pthread_mutex_t
+/DWARF/relay_conn.h/relay_srv	262484	184	free_conn_head	list_head
+/DWARF/relay_conn.h/relay_srv	262484	192	listener_lock	pthread_mutex_t
+/DWARF/relay_conn.h/relay_srv	262484	216	listener_head	list_head
+/DWARF/relay_conn.h/relay_srv	262484	224	auth_lock	pthread_mutex_t
+/DWARF/relay_conn.h/relay_srv	262484	248	auth	relay_auth_module *
+/DWARF/relay_conn.h/relay_srv	262484	252	channel_map_lock	pthread_mutex_t
+/DWARF/relay_conn.h/relay_srv	262484	276	channel_map	relay_conn *[65536]
+/DWARF/relay_conn.h/relay_srv	262484	262420	tsm_lock	pthread_mutex_t
+/DWARF/relay_conn.h/relay_srv	262484	262444	tsm_head	list_head
+/DWARF/relay_conn.h/relay_srv	262484	262452	free_tsm_lock	pthread_mutex_t
+/DWARF/relay_conn.h/relay_srv	262484	262476	free_tsm_head	list_head
+/DWARF/relay_conn.h/relay_tsm	4168	0	link	list_head
+/DWARF/relay_conn.h/relay_tsm	4168	8	mac0	uchar[18]
+/DWARF/relay_conn.h/relay_tsm	4168	28	tsm_timer	timer *
+/DWARF/relay_conn.h/relay_tsm	4168	32	timer_start	int
+/DWARF/relay_conn.h/relay_tsm	4168	36	rconn	relay_conn *
+/DWARF/relay_conn.h/relay_tsm	4168	40	lock	pthread_mutex_t
+/DWARF/relay_conn.h/relay_tsm	4168	64	buf	uchar[4096]
+/DWARF/relay_conn.h/relay_tsm	4168	4160	current	int
+/DWARF/relay_conn.h/relay_tsm	4168	4164	count	int
+/DWARF/resource.h/rlimit	8	0	rlim_cur	rlim_t
+/DWARF/resource.h/rlimit	8	4	rlim_max	rlim_t
+/resource.h/rlimit	8	0	rlim_cur	rlim_t
+/resource.h/rlimit	8	4	rlim_max	rlim_t
+/DWARF/sched.h/sched_param	4	0	__sched_priority	int
+/sched.h/sched_param	4	0	__sched_priority	int
+/socket.h/sockaddr	16	0	sa_family	sa_family_t
+/socket.h/sockaddr	16	2	sa_data	char[14]
+/DWARF/in.h/sockaddr_in	16	0	sin_family	sa_family_t
+/DWARF/in.h/sockaddr_in	16	2	sin_port	in_port_t
+/DWARF/in.h/sockaddr_in	16	4	sin_addr	in_addr
+/DWARF/in.h/sockaddr_in	16	8	sin_zero	uchar[8]
+/DWARF/timer.h/timer	16	0	interval	uint32_t
+/DWARF/timer.h/timer	16	4	ctxt	void *
+/DWARF/timer.h/timer	16	8	call_back	_func_void_void_ptr *
+/DWARF/timer.h/timer	16	12	call_back_name	char *
+/DWARF/timer.h/timer.conflict	16	0	interval	uint
+/DWARF/timer.h/timer.conflict	16	4	ctxt	void *
+/DWARF/timer.h/timer.conflict	16	8	call_back	_func_void_void_ptr *
+/DWARF/timer.h/timer.conflict	16	12	call_back_name	char *
+/DWARF/timer.c/timer_entry	20	0	timer	timer.conflict *
+/DWARF/timer.c/timer_entry	20	4	timeout	timeval
+/DWARF/timer.c/timer_entry	20	12	repeat	int
+/DWARF/timer.c/timer_entry	20	16	next	timer_entry *
+/DWARF/time.h/timeval	8	0	tv_sec	__time_t
+/DWARF/time.h/timeval	8	4	tv_usec	__suseconds_t
+/time.h/timeval	8	0	tv_sec	__time_t
+/time.h/timeval	8	4	tv_usec	__suseconds_t
+/time.h/timezone	8	0	tz_minuteswest	int
+/time.h/timezone	8	4	tz_dsttime	int
+/DWARF/relay_conn.h/udp_conn	56	0	srv	relay_srv *
+/DWARF/relay_conn.h/udp_conn	56	4	rconn	relay_conn *
+/DWARF/relay_conn.h/udp_conn	56	8	pevent	poll_event *
+/DWARF/relay_conn.h/udp_conn	56	12	sock	int
+/DWARF/relay_conn.h/udp_conn	56	16	buf	uchar[6]
+/DWARF/relay_conn.h/udp_conn	56	24	sndsiz	int
+/DWARF/relay_conn.h/udp_conn	56	28	sndpos	int
+/DWARF/relay_conn.h/udp_conn	56	32	sndbuf	uchar *
+/DWARF/relay_conn.h/udp_conn	56	36	rcvsiz	int
+/DWARF/relay_conn.h/udp_conn	56	40	rcvpos	int
+/DWARF/relay_conn.h/udp_conn	56	44	rcvbuf	uchar *
+/DWARF/relay_conn.h/udp_conn	56	48	link	list_head

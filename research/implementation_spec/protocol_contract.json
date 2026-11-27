@@ -1,0 +1,75 @@
+{
+  "revision": "0.13",
+  "hardware_verified": false,
+  "complete_all_variants": false,
+  "manager_magic": "0x56781234",
+  "device_magic": "0x43215678",
+  "normalized_auth_header_bytes": 32,
+  "short_control_header_bytes": 12,
+  "byte_order": "little",
+  "role": {
+    "1": "SIM origin",
+    "2": "module origin"
+  },
+  "digest": {
+    "formula": "MD5(key || signed_decimal_i32(seq) || lowercase_hex_u32(id))",
+    "covers_payload": false,
+    "recomputed_by_reviewed_relay": false
+  },
+  "relay": {
+    "rewrite": [
+      "wire_id"
+    ],
+    "preserve": [
+      "source_role",
+      "sequence",
+      "digest",
+      "payload"
+    ]
+  },
+  "encrypted_tcp": {
+    "length_offset": 4,
+    "length_includes_self": true,
+    "inserted_bytes": 4,
+    "rc4_lifecycle": "fresh_per_frame",
+    "decode_prefix_bytes": 8,
+    "reference_module": "tools/sim_wire_reference.py",
+    "peer_receiver_fragmentation_fixed_by_server": false,
+    "peer_admission_requires": "device_receive_fragmentation_behavior_or_use_supported_udp"
+  },
+  "plain_tcp": {
+    "universal_unambiguous_decoder_proven": false,
+    "requires": "command_lengths_and_stateful_payload_grammar"
+  },
+  "simpipe_ui": {
+    "1": "Short Command",
+    "2": "Long Command"
+  },
+  "open_variants": [
+    "queue_mode_ATR_and_global_mode_mapping",
+    "two_call_counter_conditions",
+    "additional_event_producer_body_matrix",
+    "plaintext_TCP_opaque_boundaries",
+    "per_baseband_ATR_PPS_short_long_T1_extended",
+    "card_minimum_per_baseband",
+    "hardware_interoperability"
+  ],
+  "control_schemas": "control_schemas.json",
+  "radmin_spec": "RADMIN_WIRE_PROTOCOL_SPEC_RU.md",
+  "sms_spec": "SMS_WIRE_PROTOCOL_SPEC_RU.md",
+  "offline_reference_tests": 60,
+  "fixture_catalog": "protocol_fixture_catalog.json",
+  "static_research": "STATIC_RESEARCH_COMPLETION_RU.md",
+  "security_requirements": "SECURITY_AND_REMOTE_ACCESS_RU.md",
+  "gs_AT_output": {
+    "application_ack": false,
+    "retry_budget": 0,
+    "maximum_sends": 1,
+    "timer_ms": 5000,
+    "profile": "GS-4.01-102"
+  },
+  "gs_tracked_length": {
+    "decoded_byte_index": 5,
+    "proven_ISO_P3": false
+  }
+}

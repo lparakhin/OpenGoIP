@@ -1,0 +1,994 @@
+{
+  "DAT_0000e1f0": {
+    "target": "000115e0",
+    "text": "get_ifi_info"
+  },
+  "DAT_0000e1f4": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_00009e6c": {
+    "target": "00010c8c",
+    "text": "decode_sub_sm"
+  },
+  "DAT_00009e70": {
+    "target": "00010ccb",
+    "text": "smpp_api.c"
+  },
+  "DAT_00009e68": {
+    "target": "00010d51",
+    "text": "payload:%d, %s"
+  },
+  "DAT_00009e78": {
+    "target": "00010d60",
+    "text": "src:%s, dest_addr_ton:%x, dest_addr_npi:%x, des:%s, code:%x, len:%u, msg:%s, registered_deli:%x, esm_class:%x"
+  },
+  "DAT_0000d5cc": {
+    "target": "00011564",
+    "text": "tcp_bind"
+  },
+  "DAT_0000d5d0": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000ba00": {
+    "target": "0001127c",
+    "text": "sigio_handler"
+  },
+  "DAT_0000ba04": {
+    "target": "000112b0",
+    "text": "app.c"
+  },
+  "DAT_0000b9fc": {
+    "target": "000112c0",
+    "text": "SIGPIPE!"
+  },
+  "DAT_0000d178": {
+    "target": "00011501",
+    "text": "  FAILED: %s(): %s: %d\n"
+  },
+  "DAT_0000ffdc": {
+    "target": "00011955",
+    "text": "%list"
+  },
+  "DAT_0000ffe8": {
+    "target": "00011951",
+    "text": "!OK"
+  },
+  "DAT_0000a794": {
+    "target": "00010e68",
+    "text": "get_list_smsc"
+  },
+  "DAT_0000a798": {
+    "target": "00010ee9",
+    "text": "smsc.c"
+  },
+  "DAT_0000a790": {
+    "target": "00010f05",
+    "text": "lease count:%d"
+  },
+  "DAT_000100c4": {
+    "target": "00011972",
+    "text": "%%save"
+  },
+  "DAT_000100d0": {
+    "target": "00011963",
+    "text": "write failed!\n"
+  },
+  "DAT_000100d4": {
+    "target": "00011951",
+    "text": "!OK"
+  },
+  "DAT_0000cf38": {
+    "target": "000113d0",
+    "text": "fspipsev.net"
+  },
+  "DAT_0000cf3c": {
+    "target": "000113dd",
+    "text": "61.141.247.7"
+  },
+  "DAT_0000cf44": {
+    "target": "000113ea",
+    "text": "bugreport: E%.03d cannot connect to server!\n"
+  },
+  "DAT_0000cf48": {
+    "target": "00011417",
+    "text": "bugreport: E%.03d: connection error\n"
+  },
+  "DAT_0000cf50": {
+    "target": "0001143c",
+    "text": "220"
+  },
+  "DAT_0000cf58": {
+    "target": "00011465",
+    "text": "HELO fspipsev.net\r\n"
+  },
+  "DAT_0000cf5c": {
+    "target": "00011479",
+    "text": "250"
+  },
+  "DAT_0000cf60": {
+    "target": "0001147d",
+    "text": "MAIL FROM:<bug@fspipsev.net>\r\n"
+  },
+  "DAT_0000cf64": {
+    "target": "0001149c",
+    "text": "RCPT TO:<bug@fspipsev.net>\r\n"
+  },
+  "DAT_0000cf68": {
+    "target": "000114b9",
+    "text": "DATA\r\n"
+  },
+  "DAT_0000cf6c": {
+    "target": "000114c0",
+    "text": "354"
+  },
+  "DAT_0000cf54": {
+    "target": "00011440",
+    "text": "bugreport: E%.03d: server error: %s\n"
+  },
+  "DAT_0000cf78": {
+    "target": "000114c4",
+    "text": ".\r\n"
+  },
+  "DAT_0000cf7c": {
+    "target": "000114c8",
+    "text": "QUIT\r\n"
+  },
+  "DAT_0000de84": {
+    "target": "000115d4",
+    "text": "recv_ctlmsg"
+  },
+  "DAT_0000de88": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000edb4": {
+    "target": "00011640",
+    "text": "getifaddr"
+  },
+  "DAT_0000edb8": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000edc4": {
+    "target": "0001180d",
+    "text": "Bad device name: %s (%m)"
+  },
+  "DAT_0000abec": {
+    "target": "00010f3a",
+    "text": "s_id:%d, send_channel_id:%d, sending:%d"
+  },
+  "DAT_0000abe4": {
+    "target": "00010e84",
+    "text": "do_next_sms"
+  },
+  "DAT_0000abe8": {
+    "target": "00010ee9",
+    "text": "smsc.c"
+  },
+  "DAT_0000e628": {
+    "target": "0001169f",
+    "text": "/proc/net/route"
+  },
+  "DAT_0000e630": {
+    "target": "000116af",
+    "text": "open %s: %m\n"
+  },
+  "DAT_0000e644": {
+    "target": "000116bc",
+    "text": "Iface"
+  },
+  "DAT_0000e648": {
+    "target": "000116c2",
+    "text": "%s %x %x %*s %*s %*s %*s %x"
+  },
+  "DAT_0000e634": {
+    "target": "0001160c",
+    "text": "findsaddr"
+  },
+  "DAT_0000e638": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000e64c": {
+    "target": "000116de",
+    "text": "junk in buffer"
+  },
+  "DAT_0000e658": {
+    "target": "000116ed",
+    "text": "no matching route!"
+  },
+  "DAT_0000db60": {
+    "target": "000115a0",
+    "text": "unix_connect"
+  },
+  "DAT_0000db64": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000eb24": {
+    "target": "00011618",
+    "text": "echo_gateway_addr"
+  },
+  "DAT_0000eb28": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000eb30": {
+    "target": "00011781",
+    "text": "ECHOSVR_ADDR"
+  },
+  "DAT_0000eb34": {
+    "target": "0001178e",
+    "text": "GKADDR"
+  },
+  "DAT_0000eb38": {
+    "target": "00011772",
+    "text": "202.96.136.145"
+  },
+  "DAT_0000eb3c": {
+    "target": "00011795",
+    "text": ":54210"
+  },
+  "DAT_0000eb40": {
+    "target": "0001179c",
+    "text": "echo server address is not correct."
+  },
+  "DAT_0000eb48": {
+    "target": "000117c0",
+    "text": "Echo addr: %s\n"
+  },
+  "DAT_0000eb54": {
+    "target": "000117cf",
+    "text": "ECHOGWADDRRQ"
+  },
+  "DAT_0000eb60": {
+    "target": "000117dc",
+    "text": "ECHOGWADDRRP"
+  },
+  "DAT_00009f14": {
+    "target": "00010dce",
+    "text": "id %s %s pass:%s %s"
+  },
+  "DAT_00009f18": {
+    "target": "00010c9c",
+    "text": "get_smsc"
+  },
+  "DAT_00009f1c": {
+    "target": "00010ccb",
+    "text": "smpp_api.c"
+  },
+  "DAT_0000b670": {
+    "target": "000111c2",
+    "text": "127.0.0.1"
+  },
+  "DAT_0000b680": {
+    "target": "000111cc",
+    "text": "socket create error:%s"
+  },
+  "DAT_0000b690": {
+    "target": "000111eb",
+    "text": "channel:%d, %s"
+  },
+  "DAT_0000b674": {
+    "target": "00010eb4",
+    "text": "smsc_conn_ata_init"
+  },
+  "DAT_0000b678": {
+    "target": "00010ee9",
+    "text": "smsc.c"
+  },
+  "DAT_0000b68c": {
+    "target": "000111e3",
+    "text": "bind:%s"
+  },
+  "DAT_0000dd54": {
+    "target": "000115c8",
+    "text": "send_ctlmsg"
+  },
+  "DAT_0000dd58": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000c3c0": {
+    "target": "00011298",
+    "text": "app_run"
+  },
+  "DAT_0000c3c4": {
+    "target": "000112b0",
+    "text": "app.c"
+  },
+  "DAT_00010138": {
+    "target": "00011979",
+    "text": "%%reset"
+  },
+  "DAT_00010144": {
+    "target": "00011963",
+    "text": "write failed!\n"
+  },
+  "DAT_00010148": {
+    "target": "00011951",
+    "text": "!OK"
+  },
+  "DAT_000096a8": {
+    "target": "00010c5c",
+    "text": "return_msg"
+  },
+  "DAT_000096ac": {
+    "target": "00010ccb",
+    "text": "smpp_api.c"
+  },
+  "DAT_000096a4": {
+    "target": "00010ce6",
+    "text": "send error: %m\n"
+  },
+  "DAT_00009c58": {
+    "target": "00010c78",
+    "text": "encode_deliver_sm"
+  },
+  "DAT_00009c5c": {
+    "target": "00010ccb",
+    "text": "smpp_api.c"
+  },
+  "DAT_00009c54": {
+    "target": "00010d31",
+    "text": "code:%d, num:%s, len:%d, msg:%s"
+  },
+  "DAT_0000a988": {
+    "target": "00010f14",
+    "text": "sendto error:%m"
+  },
+  "DAT_0000a98c": {
+    "target": "00010e78",
+    "text": "sendto_ata"
+  },
+  "DAT_0000a990": {
+    "target": "00010ee9",
+    "text": "smsc.c"
+  },
+  "DAT_0000a554": {
+    "target": "00010ed4",
+    "text": "%02d%02d%02d%02d%02d"
+  },
+  "DAT_0000f088": {
+    "target": "00011854",
+    "text": "scheduler_callback"
+  },
+  "DAT_0000c9e8": {
+    "target": "000112a0",
+    "text": "app_opt_isset"
+  },
+  "DAT_0000c9ec": {
+    "target": "000112b0",
+    "text": "app.c"
+  },
+  "DAT_0000c9e4": {
+    "target": "00011396",
+    "text": "%s not set"
+  },
+  "DAT_0000c9f4": {
+    "target": "000113a1",
+    "text": "true"
+  },
+  "DAT_0000c9f8": {
+    "target": "000113a6",
+    "text": "%s is set"
+  },
+  "DAT_00010648": {
+    "target": "000119e7",
+    "text": " couldn't open \"%s\"\n"
+  },
+  "DAT_0001064c": {
+    "target": "000119fc",
+    "text": "fstat"
+  },
+  "DAT_00010650": {
+    "target": "00011a02",
+    "text": "mmap"
+  },
+  "DAT_00010658": {
+    "target": "00011a0c",
+    "text": "not a valid ELF file\n"
+  },
+  "DAT_0001065c": {
+    "target": "00011a22",
+    "text": "file class not supported\n"
+  },
+  "DAT_00010660": {
+    "target": "00011a3c",
+    "text": "invalid data encoding\n"
+  },
+  "DAT_00010664": {
+    "target": "00011a53",
+    "text": "invalid ELF file version\n"
+  },
+  "DAT_00010668": {
+    "target": "00011a6d",
+    "text": "not an executable ELF file\n"
+  },
+  "DAT_0001066c": {
+    "target": "00011a89",
+    "text": "wrong version number in ELF file\n"
+  },
+  "DAT_00010670": {
+    "target": "00011aab",
+    "text": "program header not found\n"
+  },
+  "DAT_00010674": {
+    "target": "00011ac5",
+    "text": "section header not found\n"
+  },
+  "DAT_00010678": {
+    "target": "00011adf",
+    "text": "no symbols were associated to this file\n"
+  },
+  "DAT_0001067c": {
+    "target": "00011b08",
+    "text": "the symbol table didn't have an associated string table, wtf??\n"
+  },
+  "DAT_00010680": {
+    "target": "00011b48",
+    "text": "the associated string table for the symbol table is not valid!\n"
+  },
+  "DAT_00010684": {
+    "target": "00011b88",
+    "text": "there were no symbols in the symbol table!\n"
+  },
+  "DAT_0001068c": {
+    "target": "00011bb4",
+    "text": "calloc"
+  },
+  "DAT_00010690": {
+    "target": "00011bbb",
+    "text": "strdup"
+  },
+  "DAT_00010694": {
+    "target": "00011bc2",
+    "text": "munmap"
+  },
+  "DAT_0000da80": {
+    "target": "00011594",
+    "text": "unix_listen"
+  },
+  "DAT_0000da84": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000a4dc": {
+    "target": "00010e18",
+    "text": "SMPP_PORT"
+  },
+  "DAT_0000a4e8": {
+    "target": "00010e22",
+    "text": "cannot bind address: %s:%d: %m\n"
+  },
+  "DAT_0000a4ec": {
+    "target": "00010e42",
+    "text": "cannot listen: %m\n"
+  },
+  "DAT_0000b834": {
+    "target": "000111fa",
+    "text": "SMPP_ENABLE"
+  },
+  "DAT_0000b83c": {
+    "target": "00011206",
+    "text": "smpp server not enable!"
+  },
+  "DAT_0000b84c": {
+    "target": "0001121e",
+    "text": "TELPORT"
+  },
+  "DAT_0000b854": {
+    "target": "00011226",
+    "text": "SMPP_GNUM_EN"
+  },
+  "DAT_0000b85c": {
+    "target": "00011233",
+    "text": "SMPP_ID"
+  },
+  "DAT_0000b864": {
+    "target": "0001124c",
+    "text": "SMPP_KEY"
+  },
+  "DAT_0000b868": {
+    "target": "0001125c",
+    "text": "id:%s"
+  },
+  "DAT_0000b86c": {
+    "target": "00011255",
+    "text": "%s%02d"
+  },
+  "DAT_0000b840": {
+    "target": "00010ec8",
+    "text": "smsc_init"
+  },
+  "DAT_0000b844": {
+    "target": "00010ee9",
+    "text": "smsc.c"
+  },
+  "DAT_0000b860": {
+    "target": "0001123b",
+    "text": "smpp id is null!"
+  },
+  "DAT_0000aa38": {
+    "target": "00010f24",
+    "text": "SMS%d %d %s %d %d %d "
+  },
+  "DAT_0000fd24": {
+    "target": "00011924",
+    "text": ".syscfg-client-%d"
+  },
+  "DAT_0000fd2c": {
+    "target": "00011936",
+    "text": "unix_bind(): %s\n"
+  },
+  "DAT_0000b9bc": {
+    "target": "000112b6",
+    "text": "error: %d"
+  },
+  "DAT_0000b9c0": {
+    "target": "00011264",
+    "text": "dispatch_sock_events"
+  },
+  "DAT_0000b9c4": {
+    "target": "000112b0",
+    "text": "app.c"
+  },
+  "DAT_0000d97c": {
+    "target": "00011588",
+    "text": "udp_bind"
+  },
+  "DAT_0000d980": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000e818": {
+    "target": "00011700",
+    "text": "%s: < "
+  },
+  "DAT_0000e81c": {
+    "target": "00011707",
+    "text": "UP "
+  },
+  "DAT_0000e820": {
+    "target": "0001170b",
+    "text": "BCAST "
+  },
+  "DAT_0000e824": {
+    "target": "00011712",
+    "text": "MCAST "
+  },
+  "DAT_0000e828": {
+    "target": "00011719",
+    "text": "LOOP "
+  },
+  "DAT_0000e82c": {
+    "target": "0001171f",
+    "text": "P2P "
+  },
+  "DAT_0000e834": {
+    "target": "00011726",
+    "text": "\tIP addr: %s\n"
+  },
+  "DAT_0000e838": {
+    "target": "00011734",
+    "text": "\tBroadcast addr: %s\n"
+  },
+  "DAT_0000e83c": {
+    "target": "00011749",
+    "text": "\tDestination addr: %s\n"
+  },
+  "DAT_0000e840": {
+    "target": "00011760",
+    "text": "\tSubnet mask: %s\n"
+  },
+  "DAT_0000ff00": {
+    "target": "0001194b",
+    "text": "%s=%s"
+  },
+  "DAT_0000ff08": {
+    "target": "00011951",
+    "text": "!OK"
+  },
+  "DAT_00010050": {
+    "target": "0001195b",
+    "text": "%%apply"
+  },
+  "DAT_0001005c": {
+    "target": "00011963",
+    "text": "write failed!\n"
+  },
+  "DAT_00010060": {
+    "target": "00011951",
+    "text": "!OK"
+  },
+  "DAT_0000dc3c": {
+    "target": "000115b0",
+    "text": "unix_datagram_listen"
+  },
+  "DAT_0000dc40": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000b440": {
+    "target": "00010e90",
+    "text": "smsc_ata_callback"
+  },
+  "DAT_0000b444": {
+    "target": "00010ee9",
+    "text": "smsc.c"
+  },
+  "DAT_0000b450": {
+    "target": "00010ea4",
+    "text": "handle_ata_msg"
+  },
+  "DAT_0000b44c": {
+    "target": "00010f62",
+    "text": "receive from ata:%s"
+  },
+  "DAT_0000b454": {
+    "target": "00010f76",
+    "text": "GSMSTATUS"
+  },
+  "DAT_0000b458": {
+    "target": "00010f80",
+    "text": "GSMSTATUS%d %d"
+  },
+  "DAT_0000b45c": {
+    "target": "00010f8f",
+    "text": "line:%d, status:%d"
+  },
+  "DAT_0000b464": {
+    "target": "00010fa2",
+    "text": "DELIVER"
+  },
+  "DAT_0000b468": {
+    "target": "00010faa",
+    "text": "DELIVER%d %d %d %s"
+  },
+  "DAT_0000b46c": {
+    "target": "00010fbd",
+    "text": "id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:DELIVRD err:0 Text:%.20s"
+  },
+  "DAT_0000b470": {
+    "target": "0001100d",
+    "text": "id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:UNDELIV err:501 Text:%.20s"
+  },
+  "DAT_0000b474": {
+    "target": "0001105f",
+    "text": "%s, len:%d"
+  },
+  "DAT_0000b478": {
+    "target": "0001106a",
+    "text": "SMSSTATUS"
+  },
+  "DAT_0000b498": {
+    "target": "00011169",
+    "text": "LINESTATUS"
+  },
+  "DAT_0000b49c": {
+    "target": "00011174",
+    "text": "LINESTATUS%d %d"
+  },
+  "DAT_0000b4a0": {
+    "target": "00011184",
+    "text": "RECEIVE"
+  },
+  "DAT_0000b4a4": {
+    "target": "0001118c",
+    "text": "%[^,]"
+  },
+  "DAT_0000b4a8": {
+    "target": "00011192",
+    "text": "line:%d, num:%s, code:%d, len:%d"
+  },
+  "DAT_0000b4b4": {
+    "target": "000111b3",
+    "text": "L%d_GSM_NUMBER"
+  },
+  "DAT_0000b47c": {
+    "target": "00011074",
+    "text": "SMSSTATUS%d %d %d %d"
+  },
+  "DAT_0000b480": {
+    "target": "00011089",
+    "text": "id:%d, status:%d, error_no:%d, cmgs_no:%d"
+  },
+  "DAT_0000b488": {
+    "target": "000110b3",
+    "text": "SMPP_ENROUTE_DISABLE"
+  },
+  "DAT_0000b490": {
+    "target": "000110c8",
+    "text": "id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:ENROUTE err:0 Text:%.20s"
+  },
+  "DAT_0000b494": {
+    "target": "00011118",
+    "text": "id:%d sub:%d dlvrd:%d submit date:%s done date:%s stat:UNDELIV err:%d Text:%.20s"
+  },
+  "DAT_0000cab4": {
+    "target": "000113b0",
+    "text": "tcp_gets(): %d\n"
+  },
+  "DAT_0000cac0": {
+    "target": "000113c0",
+    "text": "tcp_gets(): %s\n"
+  },
+  "DAT_0000d4cc": {
+    "target": "00011558",
+    "text": "tcp_connect"
+  },
+  "DAT_0000d4d0": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000d4d4": {
+    "target": "00011662",
+    "text": "close %d"
+  },
+  "DAT_0000e37c": {
+    "target": "000115f0",
+    "text": "broadcast"
+  },
+  "DAT_0000e380": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000d1e4": {
+    "target": "00011519",
+    "text": "  CHECKPOINT: %s(): %s: %d\n"
+  },
+  "DAT_000102ac": {
+    "target": "0001198a",
+    "text": "/proc/%d/maps"
+  },
+  "DAT_000102b8": {
+    "target": "00011998",
+    "text": "cannot open %s\n"
+  },
+  "DAT_000102c0": {
+    "target": "000119a8",
+    "text": "%p-%p %s %*x %*s %*d %s"
+  },
+  "DAT_000102c4": {
+    "target": "000119c0",
+    "text": "invalid line:\n%s"
+  },
+  "DAT_0000ec88": {
+    "target": "000117e9",
+    "text": "GATE_METRIC"
+  },
+  "DAT_0000ec8c": {
+    "target": "000117f5",
+    "text": "GATE_TIMEOUT"
+  },
+  "DAT_0000ec78": {
+    "target": "0001162c",
+    "text": "trace_gateway_addr"
+  },
+  "DAT_0000ec7c": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000ec94": {
+    "target": "00011802",
+    "text": "failed: %d"
+  },
+  "DAT_000095b4": {
+    "target": "00010cb8",
+    "text": "accept failed: %m\n"
+  },
+  "DAT_000095bc": {
+    "target": "00010c40",
+    "text": "smpp_srv_accept_callback"
+  },
+  "DAT_000095c0": {
+    "target": "00010ccb",
+    "text": "smpp_api.c"
+  },
+  "DAT_000095b8": {
+    "target": "00010cd6",
+    "text": "new:%d, prot:%d"
+  },
+  "DAT_0000bb88": {
+    "target": "0001128c",
+    "text": "app_atexit"
+  },
+  "DAT_0000bb8c": {
+    "target": "000112b0",
+    "text": "app.c"
+  },
+  "DAT_0000bb84": {
+    "target": "000112c9",
+    "text": "exiting ..."
+  },
+  "DAT_0000d094": {
+    "target": "000114cf",
+    "text": "  %s(): %s: %d: %s\n"
+  },
+  "DAT_0000f448": {
+    "target": "00010f5e",
+    "text": ":%d"
+  },
+  "DAT_0000fe40": {
+    "target": "00011947",
+    "text": "?%s"
+  },
+  "DAT_0000f5dc": {
+    "target": "00011870",
+    "text": "is_valid_addr"
+  },
+  "DAT_0000f5e0": {
+    "target": "00011894",
+    "text": "sockaddr.c"
+  },
+  "DAT_000101ac": {
+    "target": "00011981",
+    "text": "%%reload"
+  },
+  "DAT_000101b8": {
+    "target": "00011963",
+    "text": "write failed!\n"
+  },
+  "DAT_000101bc": {
+    "target": "00011951",
+    "text": "!OK"
+  },
+  "DAT_000094dc": {
+    "target": "00010c38",
+    "text": "smsc"
+  },
+  "DAT_0000a700": {
+    "target": "00010e58",
+    "text": "check_sms_count"
+  },
+  "DAT_0000a704": {
+    "target": "00010ee9",
+    "text": "smsc.c"
+  },
+  "DAT_0000a708": {
+    "target": "00010ef8",
+    "text": "now count:%d"
+  },
+  "DAT_0000a6fc": {
+    "target": "00010ef0",
+    "text": "line %d now count:%d"
+  },
+  "DAT_0000c044": {
+    "target": "000112d5",
+    "text": "invalid line %d\n"
+  },
+  "DAT_0000efd4": {
+    "target": "00011826",
+    "text": "USE_INTERFACE"
+  },
+  "DAT_0000efc4": {
+    "target": "0001164c",
+    "text": "getsockifaddr"
+  },
+  "DAT_0000efc8": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000efe4": {
+    "target": "0001183c",
+    "text": "cannot get sockport: %s"
+  },
+  "DAT_0000efdc": {
+    "target": "00011834",
+    "text": "port=%d"
+  },
+  "DAT_0000d73c": {
+    "target": "0001157c",
+    "text": "udp_connect"
+  },
+  "DAT_0000d740": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_0000d684": {
+    "target": "00011570",
+    "text": "tcp_listen"
+  },
+  "DAT_0000d688": {
+    "target": "0001165c",
+    "text": "net.c"
+  },
+  "DAT_00009a6c": {
+    "target": "00010c68",
+    "text": "add_sms_send"
+  },
+  "DAT_00009a74": {
+    "target": "00010ccb",
+    "text": "smpp_api.c"
+  },
+  "DAT_00009a70": {
+    "target": "00010cf6",
+    "text": "udh id:%d, now:%d, all:%d"
+  },
+  "DAT_00009a78": {
+    "target": "00010d10",
+    "text": "del_sms_send"
+  },
+  "DAT_00009a84": {
+    "target": "00010d1d",
+    "text": "%10s"
+  },
+  "DAT_00009a88": {
+    "target": "00010d22",
+    "text": "send return:%d"
+  },
+  "DAT_00010338": {
+    "target": "000119d1",
+    "text": "/proc/%u/exe"
+  },
+  "DAT_0001033c": {
+    "target": "000119de",
+    "text": "readlink"
+  },
+  "DAT_0000c8d4": {
+    "target": "000112e6",
+    "text": "Warning: no argument needed!\n"
+  },
+  "DAT_0000c8dc": {
+    "target": "00011325",
+    "text": "Warning: option \"--%s\" should not have an argument\n"
+  },
+  "DAT_0000c8d8": {
+    "target": "00011304",
+    "text": "option \"%s\" require an argument\n"
+  },
+  "DAT_0000c8e0": {
+    "target": "00011359",
+    "text": "option \"-%c\" require an argument\n"
+  },
+  "DAT_0000c8ec": {
+    "target": "0001137b",
+    "text": "HOME"
+  },
+  "DAT_0000c8f0": {
+    "target": "00011380",
+    "text": "%s/.%src"
+  },
+  "DAT_0000c8f4": {
+    "target": "00011389",
+    "text": "/etc/%s.conf"
+  },
+  "DAT_0000fadc": {
+    "target": "000118a8",
+    "text": "call_back"
+  },
+  "DAT_0000d10c": {
+    "target": "000114e3",
+    "text": "  SYSERROR: %s(): %s: %d: %s\n"
+  },
+  "DAT_000107c0": {
+    "target": "00011bc9",
+    "text": "????"
+  },
+  "DAT_0000a358": {
+    "target": "00010ca8",
+    "text": "handle_smpp_msg"
+  },
+  "DAT_0000a35c": {
+    "target": "00010ccb",
+    "text": "smpp_api.c"
+  },
+  "DAT_0000a354": {
+    "target": "00010de2",
+    "text": "len:%u"
+  },
+  "DAT_0000a364": {
+    "target": "00010de9",
+    "text": "cmd_id:%x, status:%x, s_no:%x"
+  },
+  "DAT_0000a368": {
+    "target": "00010e07",
+    "text": "(%d)"
+  },
+  "DAT_0000a36c": {
+    "target": "00010e0c",
+    "text": "%s %s %s %d"
+  }
+}

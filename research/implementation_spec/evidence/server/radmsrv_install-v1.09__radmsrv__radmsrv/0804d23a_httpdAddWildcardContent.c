@@ -1,0 +1,64 @@
+/* FUNCTION httpdAddWildcardContent @ 0804d23a */
+
+int httpdAddWildcardContent(httpd *server,char *dir,_func_int_varargs *preload,char *path)
+
+{
+  char cVar1;
+  httpDir *phVar2;
+  _httpd_content *p_Var3;
+  int iVar4;
+  char *pcVar5;
+  uint uVar6;
+  uint uVar7;
+  _httpd_content *p_Var8;
+  
+                    /* Unresolved local var: httpDir * dirPtr@[???]
+                       Unresolved local var: httpContent * newEntry@[???] */
+  phVar2 = _httpd_findContentDir(server,dir,1);
+  p_Var3 = malloc(0x20);
+  iVar4 = -1;
+  if (p_Var3 != (_httpd_content *)0x0) {
+    p_Var8 = p_Var3;
+    for (iVar4 = 8; iVar4 != 0; iVar4 = iVar4 + -1) {
+      p_Var8->name = (char *)0x0;
+      p_Var8 = (_httpd_content *)&p_Var8->type;
+    }
+    p_Var3->name = (char *)0x0;
+    p_Var3->type = 5;
+    p_Var3->indexFlag = 0;
+    p_Var3->preload = preload;
+    p_Var3->next = phVar2->entries;
+    phVar2->entries = p_Var3;
+    if (*path == '/') {
+      pcVar5 = strdup(path);
+      p_Var3->path = pcVar5;
+      iVar4 = 0;
+    }
+    else {
+      uVar6 = 0xffffffff;
+      pcVar5 = server->fileBasePath;
+      do {
+        if (uVar6 == 0) break;
+        uVar6 = uVar6 - 1;
+        cVar1 = *pcVar5;
+        pcVar5 = pcVar5 + 1;
+      } while (cVar1 != '\0');
+      uVar7 = 0xffffffff;
+      pcVar5 = path;
+      do {
+        if (uVar7 == 0) break;
+        uVar7 = uVar7 - 1;
+        cVar1 = *pcVar5;
+        pcVar5 = pcVar5 + 1;
+      } while (cVar1 != '\0');
+      pcVar5 = malloc(~uVar7 + ~uVar6);
+      p_Var3->path = pcVar5;
+      snprintf(pcVar5,0x400,"%s/%s",server->fileBasePath,path);
+      iVar4 = 0;
+    }
+  }
+  return iVar4;
+}
+
+
+

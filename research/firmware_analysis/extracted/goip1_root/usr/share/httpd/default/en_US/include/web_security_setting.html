@@ -1,0 +1,49 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set HTTP_PORT:=$(http_port)>
+  <%set HTTP_SPIP1:=$(http_spip1)>
+  <%set HTTP_SPIP2:=$(http_spip2)>
+  <%set HTTP_LAN_AE:=$(http_lan_ae='on'?'1':'0')>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="web_security_setting" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="120" height="25" class="title1">HTTP Port</td>
+             <td width="160" class="text">
+              <input type="text" name="http_port" id="http_port" value="$(HTTP_PORT)" class="edit" onblur="onblur_check_integer(this, 1, 65535)" onfocus="onfocus_check_integer(this, 1, 65535)">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">
+		<span>Web Access From LAN</span>             </td>
+             <td width="160" class="text">
+              <input type="radio" name="http_lan_ae" value="on" id="http_lan_ae_enable" disabledbyelement="" onclick="toggle('http_lan_ae_div', 1)" $(HTTP_LAN_AE='1'?'checked':'')><span>Enable</span>
+              <input type="radio" name="http_lan_ae" value="off" id="http_lan_ae_disable" disabledbyelement="" onclick="toggle('http_lan_ae_div', 0)" $(HTTP_LAN_AE!='1'?'checked':'')><span>Disable</span>             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Specified IP1 for Web Access</td>
+             <td width="160" class="text">
+              <input type="text" name="http_spip1" id="http_spip1" value="$(HTTP_SPIP1)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="120" height="25" class="title1">Specified IP2 for Web Access</td>
+             <td width="160" class="text">
+              <input type="text" name="http_spip2" id="http_spip2" value="$(HTTP_SPIP2)" class="edit" onblur="onblur_validate(this, hostport)" onfocus="onfocus_validate(this, hostport)">
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

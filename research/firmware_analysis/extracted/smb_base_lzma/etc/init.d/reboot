@@ -1,0 +1,6 @@
+#!/bin/sh
+echo System is going to reboot...
+svcctl stop smb
+svcctl stop scheduler
+svcctl stop dhcpd
+sleep 5

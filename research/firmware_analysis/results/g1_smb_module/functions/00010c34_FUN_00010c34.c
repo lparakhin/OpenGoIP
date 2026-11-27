@@ -1,0 +1,40 @@
+/* 00010c34 FUN_00010c34 */
+
+int FUN_00010c34(int param_1,undefined4 param_2)
+
+{
+  int iVar1;
+  int iVar2;
+  void *__s;
+  
+  iVar1 = FUN_00015dd0(param_2);
+  if (iVar1 == 0) {
+    return 0;
+  }
+  __s = *(void **)(param_1 + 0x14);
+  if (__s == (void *)0x0) {
+    __s = (void *)FUN_00016100(param_1,0xc);
+    memset(__s,0,0xc);
+  }
+  else {
+    *(undefined4 *)(param_1 + 0x14) = *(undefined4 *)((int)__s + 8);
+    *(undefined4 *)((int)__s + 8) = 0;
+  }
+  if (__s == (void *)0x0) {
+    FUN_00015e48(param_2,iVar1);
+    return 0;
+  }
+  iVar2 = *(int *)(param_1 + 0x10);
+  if (iVar2 != 0) {
+    *(void **)(iVar2 + 8) = __s;
+  }
+  *(int *)((int)__s + 4) = iVar1;
+  if (iVar2 == 0) {
+    *(void **)(param_1 + 0xc) = __s;
+  }
+  *(void **)(param_1 + 0x10) = __s;
+  *(int *)(param_1 + 4) = *(int *)(param_1 + 4) + 1;
+  return iVar1;
+}
+
+

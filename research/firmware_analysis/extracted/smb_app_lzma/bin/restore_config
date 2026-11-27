@@ -1,0 +1,13 @@
+#!/bin/sh
+[ -n "$1" ] || exit
+
+if [ -n "$2" ]
+then
+	decrypt.RC4 -k "$2@dbl" $1 $1.tmp
+	setsyscfg -f $1.tmp && syscfgctl save
+else 
+	setsyscfg -f $1 && syscfgctl save
+fi
+
+rm -f $1.tmp
+rm -f $1

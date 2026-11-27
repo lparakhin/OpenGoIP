@@ -1,0 +1,142 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set ACD_LOW_THR:=$(acd_low_thr)>
+  <%set ACD_LOW_ACT:=$(acd_low_act)>
+  <%set ASR_LOW_THR:=$(asr_low_thr)>
+  <%set ASR_LOW_ACT:=$(asr_low_act)>
+  <%if $(asr_rst_act=1)>
+    <%set ASR_RST:=$(asr_rst)>
+  <%else>
+    <%set ASR_RST:="">
+  <%endif>
+  <%set NOALT_LIMIT:=$(noalt_limit)>
+  <%set NOALT_ACT:=$(noalt_act)>
+  <%set NOCNT_LIMIT:=$(nocnt_limit)>
+  <%set NOCNT_ACT:=$(nocnt_act)>
+  <%set SCALL_LIMIT:=$(scall_limit)>
+  <%set SCALL_LEN_LIMIT:=$(scall_len_limit)>
+  <%set SCALL_ACT:=$(scall_act)>
+  <%set SANS_C:=$(sans_c)>
+  <%set SANS_T:=$(sans_t)>
+  <%set SANS_ACT:=$(sans_act)>
+  <%set DISCNT_CAUSE_MSG:=$(discnt_cause_msg)>
+  <%call system.exec: /httpd_bin/echocmd, CFGRRULE>
+<%endif>
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >线路策略</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="sim_setting" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1" title="Average Call Duration">ACD(?) < <input type="text" name="acd_low_thr" id="acd_low_thr" value="$(ACD_LOW_THR)" class="edit1" size="1">秒</td>
+             <td width="160" class="text">
+                 &nbsp&nbsp&nbsp&nbsp&nbsp
+  <select name="acd_low_act" id="acd_low_act_select" class="select">
+     <option value="0" $(ACD_LOW_ACT='0'?'selected':'')>无</option>
+     <option value="1" $(ACD_LOW_ACT='1'?'selected':'')>禁用该线路VoIP</option>
+     <option value="2" $(ACD_LOW_ACT='2'?'selected':'')>禁用该线路VoIP经过模块呼出</option>
+     <option value="3" $(ACD_LOW_ACT='3'?'selected':'')>关闭该模块</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1" title="Average Success Ratio">ASR(?) < <input type="text" name="asr_low_thr" id="asr_low_thr" value="$(ASR_LOW_THR)" class="edit1" size="1">%</td>
+             <td width="160" class="text">
+                 &nbsp&nbsp&nbsp&nbsp&nbsp
+  <select name="asr_low_act" id="asr_low_act_select" class="select">
+     <option value="0" $(ASR_LOW_ACT='0'?'selected':'')>无</option>
+     <option value="1" $(ASR_LOW_ACT='1'?'selected':'')>禁用该线路VoIP</option>
+     <option value="2" $(ASR_LOW_ACT='2'?'selected':'')>禁用该线路VoIP经过模块呼出</option>
+     <option value="3" $(ASR_LOW_ACT='3'?'selected':'')>关闭该模块</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">每隔<input type="text" name="asr_rst" id="asr_rst" value="$(ASR_RST)" class="edit1" size="1">分钟</td>
+             <td width="160" class="text">
+                 &nbsp&nbsp&nbsp&nbsp&nbsp
+  <select name="asr_rst_act" id="asr_rst_act_select" class="select">
+      <option value="0">Null</option>
+      <option value="1" $(ASR_RST!=''?'selected':'')>重置CDR</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">连续无响铃次数达到<input type="text" name="noalt_limit" id="noalt_limit" value="$(NOALT_LIMIT)" class="edit1" size="1">次</td>
+             <td width="160" class="text">
+                 &nbsp&nbsp&nbsp&nbsp&nbsp
+  <select name="noalt_act" id="noalt_act_select" class="select">
+     <option value="0" $(NOALT_ACT='0'?'selected':'')>无</option>
+     <option value="1" $(NOALT_ACT='1'?'selected':'')>禁用该线路VoIP</option>
+     <option value="2" $(NOALT_ACT='2'?'selected':'')>禁用该线路VoIP经过模块呼出</option>
+     <option value="3" $(NOALT_ACT='3'?'selected':'')>关闭该模块</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">连续无应答次数达到<input type="text" name="nocnt_limit" id="nocnt_limit" value="$(NOCNT_LIMIT)" class="edit1" size="1">次</td>
+             <td width="160" class="text">
+                 &nbsp&nbsp&nbsp&nbsp&nbsp
+  <select name="nocnt_act" id="nocnt_act_select" class="select">
+     <option value="0" $(NOCNT_ACT='0'?'selected':'')>无</option>
+     <option value="1" $(NOCNT_ACT='1'?'selected':'')>禁用该线路VoIP</option>
+     <option value="2" $(NOCNT_ACT='2'?'selected':'')>禁用该线路VoIP经过模块呼出</option>
+     <option value="3" $(NOCNT_ACT='3'?'selected':'')>关闭该模块</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">连续短通话(时长低于<input type="text" name="scall_len_limit" id="scall_len_limit" value="$(SCALL_LEN_LIMIT)" class="edit1" size="1">秒)次数达到<input type="text" name="scall_limit" id="scall_limit" value="$(SCALL_LIMIT)" class="edit1" size="1">次</td>
+             <td width="160" class="text">
+                 &nbsp&nbsp&nbsp&nbsp&nbsp
+  <select name="scall_act" id="scall_act_select" class="select">
+     <option value="0" $(SCALL_ACT='0'?'selected':'')>无</option>
+     <option value="1" $(SCALL_ACT='1'?'selected':'')>禁用该线路VoIP</option>
+     <option value="2" $(SCALL_ACT='2'?'selected':'')>禁用该线路VoIP经过模块呼出</option>
+     <option value="3" $(SCALL_ACT='3'?'selected':'')>关闭该模块</option>
+  </select>
+             </td>
+            </tr>
+              <tr>
+                  <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">连续快速接通(从拨号到接通的时间低于<input type="text" name="sans_t" id="sans_t" value="$(SANS_T)" class="edit1" size="1">秒)次数 >= <input type="text" name="sans_c" id="sans_c" value="$(SANS_C)" class="edit1" size="1">次</td>
+                  <td width="160" class="text">
+                      &nbsp&nbsp&nbsp&nbsp&nbsp
+                      <select name="sans_act" id="sans_act_select" class="select">
+                          <option value="0" $(SANS_ACT='0'?'selected':'')>无</option>
+                          <option value="1" $(SANS_ACT='1'?'selected':'')>禁用该线路VoIP</option>
+                          <option value="2" $(SANS_ACT='2'?'selected':'')>禁用该线路VoIP经过模块呼出</option>
+                          <option value="3" $(SANS_ACT='3'?'selected':'')>关闭该模块</option>
+                      </select>
+                  </td>
+              </tr>
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">当收到特定挂机信息时关闭模块:</td>
+             <td width="160" class="text">
+                 &nbsp&nbsp&nbsp&nbsp&nbsp
+  <input type="text" name="discnt_cause_msg" id="discnt_cause_msg" value="$(DISCNT_CAUSE_MSG)" class="edit">
+             </td>
+            </tr>
+          </table>
+		  	</tr>
+		   </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+

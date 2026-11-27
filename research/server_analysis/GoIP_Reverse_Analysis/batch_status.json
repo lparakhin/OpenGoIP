@@ -1,0 +1,91 @@
+[
+  {
+    "name": "smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__xchanged",
+    "status": "separate_run"
+  },
+  {
+    "name": "smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__smb_scheduler",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__udata",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "goip_install-v1.30.1__goip_install__goip__goipcron_x64",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "radmsrv_install-v1.09__radmsrv__radmsrv",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "goip_install-v1.30.1__goip_install__goip__.#goipcron.1.1.1.1",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "goip_install-v1.30.1__goip_install__goip__goipcron",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "goip_install-v1.30.1__goip_install__goip__inc__goipcron",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "relay5-beta-1.0__relay5__relayauth_mysql.so",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "relay5-beta-1.0__relay5__relayauth_sqlite_debug.so",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "relay5-beta-1.0__relay5__relayauth_sqlite.so",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "relay5-beta-1.0__relay5__sqld",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "relay5-beta-1.0__relay5__vbwsrv-1.0.1",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "relay_install-2.0610__relay__relaysrv",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "relay5-beta-1.0__relay5__sqlwebd5",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "relay_install-2.0610__relay__relaysrv-5.0.1",
+    "returncode": 0,
+    "exported": true
+  },
+  {
+    "name": "relay_install-2.0610__relay__sqlwebd",
+    "returncode": 0,
+    "exported": true
+  }
+]

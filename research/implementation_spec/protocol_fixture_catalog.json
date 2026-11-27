@@ -1,0 +1,226 @@
+{
+  "revision": "0.13",
+  "hardware_captures": 0,
+  "models": "tools/static_models.py",
+  "tests": "tools/test_static_models.py",
+  "limitations": [
+    "direct host branches only",
+    "no complete baseband or ISO transport",
+    "no production dispatch"
+  ],
+  "fixtures": [
+    {
+      "id": "ATR-GS-UNARMED",
+      "origin": "source_derived_synthetic",
+      "source": "gs_smb_module00012c4c",
+      "input_chunks": [
+        "3b"
+      ],
+      "initial": {
+        "armed": 0,
+        "suppress_next": 0,
+        "mode": 1
+      },
+      "expected": [
+        "inject:3b"
+      ],
+      "evidence_paths": [
+        "evidence/firmware/gs_smb_module/00012c4c_FUN_00012c4c.c"
+      ]
+    },
+    {
+      "id": "ATR-GS-SPLIT",
+      "origin": "source_derived_synthetic",
+      "source": "gs_smb_module00012c4c",
+      "input_chunks": [
+        "3b",
+        "9000",
+        "9000"
+      ],
+      "initial": {
+        "armed": 1,
+        "suppress_next": 0,
+        "mode": 1
+      },
+      "expected": [
+        "drop",
+        "drop",
+        "inject:9000"
+      ],
+      "evidence_paths": [
+        "evidence/firmware/gs_smb_module/00012c4c_FUN_00012c4c.c"
+      ]
+    },
+    {
+      "id": "ATR-GS-COALESCED",
+      "origin": "source_derived_synthetic",
+      "source": "gs_smb_module00012c4c",
+      "input_chunks": [
+        "3b00",
+        "9000"
+      ],
+      "initial": {
+        "armed": 1,
+        "suppress_next": 0,
+        "mode": 1
+      },
+      "expected": [
+        "drop",
+        "inject:9000"
+      ],
+      "evidence_paths": [
+        "evidence/firmware/gs_smb_module/00012c4c_FUN_00012c4c.c"
+      ]
+    },
+    {
+      "id": "ATR-G1-UNARMED",
+      "origin": "source_derived_synthetic",
+      "source": "g1_smb_module0000c548",
+      "input_chunks": [
+        "3b"
+      ],
+      "initial": {
+        "armed": 0,
+        "suppress_next": 0,
+        "mode": 1
+      },
+      "expected": [
+        "drop"
+      ],
+      "evidence_paths": [
+        "evidence/firmware/g1_smb_module/0000c548_FUN_0000c548.c"
+      ]
+    },
+    {
+      "id": "BANK-REWRITE",
+      "origin": "source_derived_synthetic",
+      "source": "smb_sim0000a510",
+      "input_chunks": [
+        "ff1001ee"
+      ],
+      "expected": [
+        "ff1011fe"
+      ],
+      "evidence_paths": [
+        "evidence/firmware/smb_sim/0000a510_FUN_0000a510.c"
+      ]
+    },
+    {
+      "id": "GS-REWRITE-COALESCED",
+      "origin": "source_derived_synthetic",
+      "source": "gs_smb_module00015194",
+      "input_chunks": [
+        "ff1001ee"
+      ],
+      "expected": [
+        "ff1001ee"
+      ],
+      "evidence_paths": [
+        "evidence/firmware/gs_smb_module/00015194_send_net_msg.c"
+      ]
+    },
+    {
+      "id": "GS-REWRITE-SPLIT",
+      "origin": "source_derived_synthetic",
+      "source": "gs_smb_module00015194",
+      "input_chunks": [
+        "ff",
+        "10",
+        "01",
+        "ee"
+      ],
+      "expected": [
+        "ff",
+        "10",
+        "11",
+        "ee"
+      ],
+      "evidence_paths": [
+        "evidence/firmware/gs_smb_module/00015194_send_net_msg.c"
+      ]
+    },
+    {
+      "id": "AT-OUTPUT-ONESHOT",
+      "origin": "source_derived_synthetic",
+      "source": "gs_ata0003d340/00043778/00043634",
+      "budget": 0,
+      "expected": [
+        "send",
+        "remove"
+      ],
+      "interval_ms": 5000,
+      "evidence_paths": [
+        "evidence/firmware/gs_ata/0003d340_send_at_receive.c",
+        "evidence/firmware/gs_ata/00043634_FUN_00043634.c",
+        "evidence/firmware/gs_ata/00043778_remote_sendto.c"
+      ]
+    },
+    {
+      "id": "DELIVER-BUDGET2",
+      "origin": "source_derived_synthetic",
+      "source": "gs_ata00044288/00043778/00043634",
+      "budget": 2,
+      "expected": [
+        "send",
+        "send",
+        "send",
+        "remove"
+      ],
+      "interval_ms": 5000,
+      "evidence_paths": [
+        "evidence/firmware/gs_ata/00043634_FUN_00043634.c",
+        "evidence/firmware/gs_ata/00043778_remote_sendto.c",
+        "evidence/firmware/gs_ata/00044288_report_sms_deliver.c"
+      ]
+    },
+    {
+      "id": "BILLING-ROUNDING",
+      "origin": "source_derived_synthetic",
+      "source": "gs_ata0003ea50",
+      "unit_seconds": 60,
+      "elapsed_seconds": [
+        0,
+        1,
+        60,
+        61
+      ],
+      "expected": [
+        0,
+        60,
+        60,
+        120
+      ],
+      "evidence_paths": [
+        "evidence/firmware/gs_ata/0003ea50_stop_smb_exp_counting.c"
+      ]
+    },
+    {
+      "id": "BANK-INITIAL-RESET",
+      "origin": "source_derived_synthetic",
+      "source": "smb_sim0000b058/0000b1ec/ARM_b1cc_b26c",
+      "expected_timeline_ms": [
+        [
+          0,
+          "power_off_and_clear"
+        ],
+        [
+          200,
+          "power_on"
+        ],
+        [
+          250,
+          "reset_high"
+        ],
+        [
+          500,
+          "unmute"
+        ]
+      ],
+      "evidence_paths": [
+        "evidence/firmware/smb_sim/0000b058_FUN_0000b058.c",
+        "evidence/firmware/smb_sim/0000b1ec_FUN_0000b1ec.c",
+        "evidence/v0_13/bank_selected_arm.txt"
+      ]
+    }
+  ]
+}

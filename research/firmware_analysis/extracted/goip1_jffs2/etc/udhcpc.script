@@ -1,0 +1,92 @@
+#!/bin/sh
+
+RC_CONF=/var/run/rc.conf
+
+# include the enviro's
+. $RC_CONF
+
+# udhcpc script edited by Tim Riker <Tim@Rikers.org>
+
+(test -z "$1" ) && echo "Error: should be called from udhcpc" && exit 1
+
+RESOLV_CONF="/etc/resolv.conf"
+RESOLV_DNSMASQ_CONF="/etc/resolv_dnsmasq.conf"
+(test -n "$broadcast" ) && BROADCAST="broadcast $broadcast"
+(test -n "$subnet" ) && NETMASK="netmask $subnet"
+
+case "$1" in
+	deconfig)
+		/etc/init.d/wanservices.sh stop
+		rm -f /var/run/net.now /var/run/net.old 2>/dev/null
+		/sbin/ifconfig $interface 0.0.0.0
+		;;
+
+	renew|bound)
+	if [ -f /var/run/net.now ]; then
+		cp /var/run/net.now /var/run/net.old
+	fi
+
+	echo $ip > /var/run/net.now
+	echo $domain >> /var/run/net.now
+	echo $NETMASK >> /var/run/net.now
+	for i in $router; do
+		echo $i >> /var/run/net.now
+	done
+	for i in $dns ; do
+		echo $i >> /var/run/net.now
+	done
+	
+	for i in `md5sum   /var/run/net.now` ; do
+		NOW=$i
+		break
+	done
+
+	if [ -f /var/run/net.old ]; then
+		for i in `md5sum   /var/run/net.old` ; do
+			OLD=$i
+			break
+		done
+	fi
+
+	if [ -f /var/lost_msg.txt ]; then	#enable when get IP
+		mv /var/lost_msg.txt /var/run/lost_msg.txt
+	fi 
+
+	if [ "$NOW" != "$OLD" ]; then
+
+		/sbin/ifconfig $interface mtu $wan_dhcp_mtu $ip $BROADCAST $NETMASK
+
+		if test -n "$router" ; then
+			echo "deleting routers"
+			while route del default gw 0.0.0.0 dev $interface > /dev/null 2>&1 ; do
+				:
+			done
+
+			for i in $router ; do
+				route add default gw $i dev $interface
+			done
+		fi
+		
+		if [ "$feature_3dns_enable" = "1" ]; then
+			RESOLV_CONF=$RESOLV_DNSMASQ_CONF;
+		fi
+		
+		if [ "$wan_dnsauto_enable" = "1" ] ; then
+			echo -n > $RESOLV_CONF
+			(test -n "$domain" ) && echo search $domain >> $RESOLV_CONF
+			for i in $dns ; do
+				echo adding dns $i
+				echo nameserver $i >> $RESOLV_CONF
+			done
+		fi
+		logger -p40.6 "DHCP IP changed"
+		/etc/init.d/wanservices.sh restart
+	else
+		if [ -f /var/run/lost_msg.txt ]; then                           
+			logger -p40.6 "DHCP receive ACK"                
+		fi 
+	fi
+	;;
+esac
+
+exit 0

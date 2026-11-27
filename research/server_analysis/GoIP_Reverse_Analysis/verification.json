@@ -1,0 +1,10 @@
+{
+  "unique_binaries": 19,
+  "source_copies": 25,
+  "function_candidates": 8449,
+  "decompiled": 8447,
+  "failed_candidates_in_rodata": 2,
+  "packet_tests": 4,
+  "hardware_tests": false,
+  "format": "Ghidra 12.2 PUBLIC; JDK 25"
+}

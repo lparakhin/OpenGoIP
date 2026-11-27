@@ -1,0 +1,18 @@
+#!/bin/sh
+echo eth0.restart...
+setsyscfg ETH0_RELOAD=1
+/etc/init.d/lanport.stop
+/etc/init.d/pcport.stop
+ifconfig eth0 down
+ifconfig eth0 down
+ifconfig eth1 down
+ifconfig eth1 down
+sleep 1
+rmmod fvmac
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/fvmac.ko 2>/dev/null || echo "insmod fvmac.ko failed" 
+/etc/init.d/network.start
+/etc/init.d/pcport.start
+/etc/init.d/lanport.start
+/etc/init.d/lanspeed.sh
+setsyscfg ETH0_RELOAD=0
+

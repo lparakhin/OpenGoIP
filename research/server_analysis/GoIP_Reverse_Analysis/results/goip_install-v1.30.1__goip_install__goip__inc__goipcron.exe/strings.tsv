@@ -1,0 +1,215 @@
+address	value
+00409000	goipsms.log
+0040900f	Log file open failed.
+00409025	%s %s
+0040902b	Monitoring started.
+0040903f	Monitoring stopped.
+00409053	MemoryStatus
+00409060	Monitoring ++++.
+00409071	goipcron
+00409080	config.inc.php
+0040908f	localhost
+004090a0	RECEIVE:%d;id:%64[^;];password:%64[^;];srcnum:%64[^;];msg:%3000c
+004090e1	recvive error\n
+004090f0	RECEIVE %d ERROR not find this id:%s, or password error
+00409128	sendto err
+00409133	recv:num:%s;msg:%s\n
+00409147	a old recv msg!!!!!!\n\n\n
+0040915f	a new recv msg\n
+00409170	Error connecting to database:%s\n
+00409191	SET NAMES 'utf8'
+004091c8	select id, inter from prov order by id
+004091ef	sql error :%s[%s]\n
+00409214	(SELECT provider,tel,id,name,0 as level FROM receiver where tel like '%%%s') union (SELECT provider1,tel1,id,name1,1 FROM receiver where tel1 like '%%%s' ) union (SELECT provider2,tel2,id,name2,2 FROM receiver where tel2 like '%%%s' ) 
+00409327	get dianhua ben :%d
+0040933c	insert into receive (srcnum,provid,msg,goipid,goipname,srcid,srcname,srclevel,`time`)                                 values ('%s','%d','%s','%d','%s','%d','%s','%d', now())
+004093ea	RECEIVE %d OK
+004093f8	recvive ok\n
+00409404	RECORD
+0040940c	RECORD:%d;id:%64[^;];password:%64[^;];dir:%d;num:%s
+00409440	EXPIRY:%d;id:%64[^;];password:%64[^;];exp:%d
+00409470	RECORD %d ERROR not find this id:%s, or password error
+004094a8	EXPIRY %d ERROR not find this id:%s, or password error
+004094df	recv:num:%s;dir:%d;exp:%d;\n
+004094fc	insert into record (goipid,dir,num,`time`)                                 values ('%d','%d','%s', now())
+00409568	update record set expiry=\ncase expiry\nwhen '-1' then '%d'\nelse expiry\nend\n where goipid='%d' order by `time` desc limit 1
+004095e2	RECORD %d OK
+004095ef	EXPIRY %d OK
+004095fc	req:%d;id:%[^;];pass:%[^;];num:%[^;];
+00409622	ka buf:%s\n id:%s pass:%s
+0040963c	update goip set host='%s',port=%d,alive=1,num='%s' where name='%s' and password='%s'
+00409691	reg:%d;status:%d;
+004096a8	PASSWORD
+004096b1	ERROR
+004096b7	TIMEOUT
+004096cc	%s %d %d %s\n
+004096dd	%s %d %s\n
+004096e7	****\n%s****\n
+004096f4	sendto error\n
+00409702	dosend\n
+0040970a	dooksend\n
+00409714	update sends set over=1,goipid=%d where id=%d and messageid=%d
+00409753	dosenderror:%d:%s\n
+00409766	ERRORSEND
+00409770	dosendtimeout\n
+0040977f	dotimeout:%d\n
+0040978d	do rmsg\n
+0040979b	handle:%s,%s,%d\n
+004097b1	DONE %d\n
+004097ba	free phplist messageid:%d\n
+004097d5	do_phplist\n
+004097e1	get phplist\n
+004097ee	send,%u\n
+004097f7	send1.=,%u,%u\n
+00409814	start.=,%u,%u\n
+00409823	nready:%d,sec:%u,usec:%u\n
+0040983d	select error
+0040984a	**** %s ****\n
+00409858	RECEIVE
+00409860	STATE
+00409866	%[^:]:%[^;]
+00409872	%s %s OK
+0040987b	REMAIN
+00409882	NUMRECORD
+0040988c	%s:%s
+0040989b	START
+004098a1	START %d %*[^ ] %d
+004098b4	goip:%d,prov:%d\n
+004098c8	recv:%s\n
+004098d1	recv1:num:%d\n
+004098e4	intertel:%s\n
+004098f1	localtel:%d,%s\n
+00409904	INSERT INTO sends (messageid,userid,telnum,recvid,recvlev,provider) VALUES (%d,%d,'%s',%s,%s,%s)
+00409974	SELECT LAST_INSERT_ID()
+0040999c	update message set over=2 where stoptime>0 and over=0 and stoptime<%lu
+004099e4	select id,userid,receiverid,receiverid1,receiverid2,msg,crontime,groupid,groupid1,groupid2,type,recv,recv1,recv2,tel,prov,goipid from message where stoptime>0 and over=0 and crontime<%lu order by stoptime limit 1
+00409abc	select id,userid,receiverid,receiverid1,receiverid2,msg,crontime,groupid,groupid1,groupid2,type,recv,recv1,recv2,tel,prov,goipid from message where over=0 and crontime>0 order BY crontime LIMIT 1
+00409b80	num:%d\n
+00409b88	<do cron>id:%s userid:%s receiverid:%s receiverid1:%s receiverid2:%s message:%s
+00409bd8	id:%s userid:%s receiverid:%s receiverid1:%s receiverid2:%s message:%s\n
+00409c20	select id,inter,local from prov order by id 
+00409c4d	error!\n
+00409c58	********\ni:%d, inter:%s,local:%s\n********\n
+00409c83	telstrcount:%d\n
+00409c95	do 4\n
+00409c9c	select prov.id,message.tel,0,0 from message,prov where prov.id=message.prov and message.id=%s
+00409d00	do 3\n
+00409d08	select prov.id,message.tel,0,0 from message,prov where prov.prov=message.prov and message.id=%s
+00409d6a	do 0\n
+00409d70	(SELECT provider,tel,id,0 as level FROM receiver where id in (%s)) union (SELECT provider1,tel1,id,1 FROM receiver where id in (%s) ) union (SELECT provider2,tel2,id,2 FROM receiver where id in (%s) ) ORDER BY tel
+00409e46	query:%s\n
+00409e54	(SELECT provider,tel,receiver.id,0 as level ROM receiver inner join recvgroup on (receiver.id=recvgroup.recvid ) where groupsid in (%s)) union ( SELECT provider1,tel1,receiver.id,1 FROM receiver inner join recvgroup on (receiver.id=recvgroup.recvid ) where groupsid in (%s)) union ( SELECT provider2,tel2,receiver.id,2 FROM receiver inner join recvgroup on (receiver.id=recvgroup.recvid ) where groupsid in (%s)) order by tel
+0040a000	(SELECT provider,tel,id,0 as level FROM receiver where %s) union (SELECT provider1,tel1,id,1 FROM receiver where %s) union (SELECT provider2,tel2,id,2 FROM receiver where %s) ORDER BY tel
+0040a0d8	SELECT name,provider,host,port,id,password FROM goip where alive=1 and id=%s ORDER BY name 
+0040a134	[%s]  %d\n
+0040a13e	start to goip info:%d\n
+0040a155	MSG %d %d %s\n
+0040a163	not find goip\n
+0040a172	not find goip
+0040a180	delete from sends where messageid=%d
+0040a1a8	update message set over=1,time=NOW() where id=%d
+0040a1dc	update message set over=2 where id=%d
+0040a202	start to cron info\n
+0040a216	over\n
+0040a21c	check timeout\n
+0040a22c	update goip set alive=0 where id in(
+0040a251	timeout\n
+0040a25e	goipka_init error !
+0040a274	update message set over=2 where over=1
+0040a29c	select id,name,password from goip order by id
+0040a2ca	select goip error\n
+0040a2dd	goip\n
+0040a2e3	socket error:
+0040a2f1	bind error:
+0040a2fd	44444
+0040a303	sleep:%lds, %ldus\n
+0040a316	only phpsock nready:%d\n
+0040a32e	EXPIRY
+0040a339	ssss:%s
+0040a341	lala:%s\n
+0040a34a	buf:%s
+0040a353	read:%s
+0040a35b	%[^=]='%[^']'
+0040a369	$dbhost
+0040a371	$dbuser
+0040a379	$dbpw
+0040a37f	$dbname
+0040a387	$goipcronport
+0040a3a0	-LIBGCCW32-EH-2-SJLJ-GTHR-MINGW32
+0040a3c4	w32_sharedptr->size == sizeof(W32_EH_SHARED)
+0040a3f1	%s:%u: failed assertion `%s'\n
+0040a410	../../gcc/gcc/config/i386/w32-shared-ptr.c
+0040a43c	GetAtomNameA (atom, s, sizeof(s)) != 0
+0040d306	RegisterServiceCtrlHandlerA
+0040d326	SetServiceStatus
+0040d33a	StartServiceCtrlDispatcherA
+0040d35a	AddAtomA
+0040d366	ExitProcess
+0040d376	FindAtomA
+0040d382	GetAtomNameA
+0040d392	GlobalMemoryStatus
+0040d3aa	OutputDebugStringA
+0040d3c2	SetUnhandledExceptionFilter
+0040d3e2	Sleep
+0040d3ea	_strdup
+0040d3f6	__getmainargs
+0040d406	__p__environ
+0040d416	__p__fmode
+0040d426	__set_app_type
+0040d43a	_cexit
+0040d446	_iob
+0040d44e	_onexit
+0040d45a	_setmode
+0040d466	_vsnprintf
+0040d476	abort
+0040d47e	atexit
+0040d48a	atoi
+0040d492	calloc
+0040d49e	ctime
+0040d4a6	fclose
+0040d4b2	fflush
+0040d4be	fgets
+0040d4c6	fopen
+0040d4ce	fprintf
+0040d4da	free
+0040d4e2	malloc
+0040d4ee	memcpy
+0040d4fa	memset
+0040d506	perror
+0040d512	printf
+0040d51e	signal
+0040d52a	sprintf
+0040d536	sscanf
+0040d542	strcmp
+0040d54e	strcpy
+0040d55a	strlen
+0040d566	strncmp
+0040d572	strncpy
+0040d57e	time
+0040d586	mysql_affected_rows
+0040d59e	mysql_close
+0040d5ae	mysql_error
+0040d5be	mysql_fetch_row
+0040d5d2	mysql_free_result
+0040d5e6	mysql_init
+0040d5f6	mysql_num_rows
+0040d60a	mysql_real_connect
+0040d622	mysql_real_query
+0040d636	mysql_store_result
+0040d64e	__WSAFDIsSet
+0040d65e	bind
+0040d666	htonl
+0040d66e	htons
+0040d676	inet_addr
+0040d682	inet_ntoa
+0040d68e	ntohs
+0040d696	recvfrom
+0040d6a2	select
+0040d6ae	sendto
+0040d6ba	socket
+0040d6d0	ADVAPI32.DLL
+0040d700	KERNEL32.dll
+0040d714	msvcrt.dll
+0040d7a8	msvcrt.dll
+0040d7dc	LIBMYSQL.dll
+0040d818	WSOCK32.DLL

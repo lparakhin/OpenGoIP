@@ -1,0 +1,54 @@
+#!/bin/sh
+
+> /tmp/udhcpd.leases
+> /etc/udhcpd.conf
+
+my_ip=`getsyscfg @eth1_ip`
+my_netmask=`getsyscfg @eth1_netmask`
+eval `ipcalc -n $my_ip $my_netmask`
+my_network=$NETWORK
+
+start=`getsyscfg DHCP_START`
+[ -z "$start" ] && start=`echo $my_network | sed 's/\.0$/.50/'`
+echo "start	$start" >> /etc/udhcpd.conf
+unset start
+
+end=`getsyscfg DHCP_END`
+[ -z "$end" ] && end=`echo $my_network | sed 's/\.0$/.250/'`
+echo "end	$end" >> /etc/udhcpd.conf
+unset end
+
+echo "interface	eth1" >> /etc/udhcpd.conf
+echo "lease_file	/tmp/udhcpd.leases" >> /etc/udhcpd.conf
+echo "pidfile	/tmp/udhcpd.pid" >> /etc/udhcpd.conf
+
+subnet=`getsyscfg DHCP_SUBNET`
+[ -z "$subnet" ] && subnet=$my_netmask
+echo "option	subnet	$subnet" >> /etc/udhcpd.conf
+unset subnet
+
+domain=`getsyscfg DHCP_DOMAIN`
+[ -z "$domain" ] && domain=localdomain
+echo "option	domain	$domain" >> /etc/udhcpd.conf
+unset domain
+
+lease=`getsyscfg DHCP_LEASE`
+[ -z "$lease" ] && lease=86400
+echo "option	lease	$lease" >> /etc/udhcpd.conf
+unset lease
+
+route=`getsyscfg DHCP_GW`
+[ -z "$route" ] && route=$my_ip
+echo "option	router	$route"  >> /etc/udhcpd.conf
+unset route
+
+wins=`getsyscfg DHCP_WINS`
+[ -n "$wins" ] && echo "option	wins	$wins" >> /etc/udhcpd.conf
+unset wins
+
+dns=`getsyscfg DHCP_DNS`
+[ -z "$dns" ] && dns=`getsyscfg @dns`
+echo "option	dns		$dns" >> /etc/udhcpd.conf
+unset dns
+
+exec udhcpd

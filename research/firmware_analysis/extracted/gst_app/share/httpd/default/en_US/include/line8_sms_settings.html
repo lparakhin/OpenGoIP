@@ -1,0 +1,198 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set L8_SMS_SENDER:=$(line8_sms_sender='on'?'1':'0')>
+  <%if $(L8_SMS_SENDER=1)>
+  <%set L8_SMS_SERVER:=$(line8_sms_server)>
+  <%set L8_SMS_PORT:=$(line8_sms_port)>
+  <%set L8_SMS_CLI_ID:=$(line8_sms_cli_id)>
+  <%set L8_SMS_CLI_PASSWD:=$(line8_sms_cli_passwd)>
+  <%endif>
+  <%call system.exec: /httpd_bin/echocmd, SMS_SVR8>
+  <%set LINE8_SMS_NUM_MAP:=$(line8_sms_num_map)>
+  <%if $(line8_sms_limit!=LINE8_SMS_LIMIT)>
+   <%set LINE8_SMS_LIMIT:=$(line8_sms_limit)>
+   <%call system.exec: /httpd_bin/echocmd, SMS_LIMIT_SET8>
+  <%endif>
+  <%set LINE8_SMS_INTERVAL:=$(line8_sms_interval)>
+
+  <%set L8_SMS_FN:=$(l8_sms_fw_num)>
+  <%set L8_SMS_FGN:=$(l8_sms_fw_gsm_num)>
+
+  <%set LINE8_SMS_VALIDITY_TIME:=$(line8_sms_validity_time)>
+  <%set L8_SMSC_NUM:=$(line8_smsc_num)>
+  <%set LINE8_SMS_MAIL:=$(line8_sms_mail='on'?'1':'0')>
+  <%if $(LINE8_SMS_MAIL=1)>
+  <%set LINE8_MAIL_TO:=$(line8_mail_to)>
+  <%set LINE8_MAIL_SVR:=$(line8_mail_svr)>
+  <%set LINE8_MAIL_ID:=$(line8_mail_id)>
+  <%set LINE8_MAIL_PASSWD:=$(line8_mail_passwd)>
+  <%endif>
+<%endif>
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2">
+
+         <div id="line8_sim_settings" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>SMS Server</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line8_sms_sender" value="on" id="line8_sms_sender_enable" onclick="toggle('line8_sms_sender_div', 1)" $(L8_SMS_SENDER='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line8_sms_sender" value="off" id="line8_sms_sender_disable" disabledbyelement="" onclick="toggle('line8_sms_sender_div', 0)" $(L8_SMS_SENDER!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line8_sms_sender_div" class="$(L8_SMS_SENDER='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;SMS Server IP</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line8_sms_server" id="line8_sms_server" value="$(L8_SMS_SERVER)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;SMS Server Port</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line8_sms_port" id="line8_sms_port" value="$(L8_SMS_PORT)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;SMS Client ID</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line8_sms_cli_id" id="line8_sms_cli_id" value="$(L8_SMS_CLI_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line8_sms_cli_passwd" id="line8_sms_cli_passwd" value="$(L8_SMS_CLI_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>SMS Number Plan</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line8_sms_num_map" id="line8_sms_num_map" value="$(LINE8_SMS_NUM_MAP)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>SMS Count Limit</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line8_sms_limit" id="line8_sms_limit" value="$(LINE8_SMS_LIMIT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Send Interval (s)</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line8_sms_interval" id="line8_sms_interval" value="$(LINE8_SMS_INTERVAL)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+
+<%if $(GSM_MODULE!='MC8618')>
+              <%if $(GSM_MODULE!='EC25')>
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Validity Period</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line8_sms_validity_time" id="line8_sms_validity_time" value="$(LINE8_SMS_VALIDITY_TIME)" onblur="onfocus_check_integer(this, 0, 255)" class="edit">
+                     </td>
+                    </tr>
+              <%endif>
+
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>Fixed SMSC Number</span>                     </td>
+                     <td width="160" class="text">
+                      <input type="text" name="line8_smsc_num" id="line8_smsc_num" value="$(L8_SMSC_NUM)" class="edit">
+                     </td>
+                    </tr>
+
+<%endif>
+              <tr>
+                  <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                      <span>SMS To VoIP</span>
+                  </td>
+                  <td width="160" class="text">
+                      <input type="text" name="l8_sms_fw_num" id="l8_sms_fw_num" value="$(L8_SMS_FN)" class="edit">
+                  </td>
+              </tr>
+              <tr>
+                  <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+                      <span>SMS To GSM</span>
+                  </td>
+                  <td width="160" class="text">
+                      <input type="text" name="l8_sms_fw_gsm_num" id="l8_sms_fw_gsm_num" value="$(L8_SMS_FGN)" class="edit">
+                  </td>
+              </tr>
+                    <tr>
+                     <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">
+<span>SMS to Email</span></td>
+                     <td width="160" class="text">
+                      <input type="radio" name="line8_sms_mail" value="on" id="line8_sms_mail_enable" onclick="toggle('line8_sms_mail_div', 1)" $(LINE8_SMS_MAIL='1'?'checked':'')><span>Enable</span>
+                      <input type="radio" name="line8_sms_mail" value="off" id="line8_sms_mail_disable" disabledbyelement="" onclick="toggle('line8_sms_mail_div', 0)" $(LINE8_SMS_MAIL!='1'?'checked':'')><span>Disable</span>                     </td>
+                    </tr>
+
+                        <tr>
+                         <td colspan="2">
+
+                        <div id="line8_sms_mail_div" class="$(LINE8_SMS_MAIL='1'?'visable':'invisible')">
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                           <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Outgoing Email Server(SMTP)</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line8_mail_svr" id="line8_mail_svr" value="$(LINE8_MAIL_SVR)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;User Name</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line8_mail_id" id="line8_mail_id" value="$(LINE8_MAIL_ID)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Password</td>
+                             <td width="160" class="text">
+                              <input type="password" name="line8_mail_passwd" id="line8_mail_passwd" value="$(LINE8_MAIL_PASSWD)" class="edit">
+                             </td>
+                            </tr>
+
+                            <tr>
+                             <td style="word-break:keep-all; white-space:nowrap; width:40%" height="25" class="title1">&nbsp;&nbsp;Forwarding Email Address</td>
+                             <td width="160" class="text">
+                              <input type="text" name="line8_mail_to" id="line8_mail_to" value="$(LINE8_MAIL_TO)" class="edit">
+                             </td>
+                            </tr>
+ 
+                          </table>
+                        </div>
+                         </td>
+                        </tr>
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

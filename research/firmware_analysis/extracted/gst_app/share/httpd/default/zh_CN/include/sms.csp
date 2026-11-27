@@ -1,0 +1,377 @@
+<%output disable>
+<%if $(httpd.requestMethod='POST') >
+  <%call httpd.authenticate: "Please Login">
+  <%if $(httpd.authUser='admin') >
+    <%if $(httpd.authPassword!=ADMIN_PASSWORD)>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%elif $(httpd.authUser='user') >
+    <%if $(httpd.authPassword!=USER_PASSWORD) || $(USER_LEVEL_ENABLE!='1')>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%elif $(httpd.authUser='sms') >
+    <%if $(httpd.authPassword!=SMS_PASSWORD) || $(SMS_LEVEL_ENABLE!='1')>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%elif $(httpd.authUser=SUPER_USER) && $(SUPER_USER!='')>
+    <%if $(httpd.authPassword!=SUPER_PASSWORD)>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%else>
+     <%call httpd.forceAuthenticate: "Please Login">
+  <%endif>
+  <%if $(line='1') || $(line='-1') || $(line1='1')>
+    <%if $(LINE1_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE1_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE1_GSM_STATUS!="LOGIN")>
+      <%set LINE1_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE1_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)01, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='2') || $(line='-1') || $(line2='1')>
+    <%if $(LINE2_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE2_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE2_GSM_STATUS!="LOGIN")>
+      <%set LINE2_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE2_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)02, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='3') || $(line='-1') || $(line3='1')>
+    <%if $(LINE3_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE3_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE3_GSM_STATUS!="LOGIN")>
+      <%set LINE3_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE3_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)03, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='4') || $(line='-1') || $(line4='1')>
+    <%if $(LINE4_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE4_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE4_GSM_STATUS!="LOGIN")>
+      <%set LINE4_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE4_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)04, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='5') || $(line='-1') || $(line5='1')>
+    <%if $(LINE5_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE5_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE5_GSM_STATUS!="LOGIN")>
+      <%set LINE5_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE5_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)05, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='6') || $(line='-1') || $(line6='1')>
+    <%if $(LINE6_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE6_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE6_GSM_STATUS!="LOGIN")>
+      <%set LINE6_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE6_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)06, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='7') || $(line='-1') || $(line7='1')>
+    <%if $(LINE7_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE7_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE7_GSM_STATUS!="LOGIN")>
+      <%set LINE7_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE7_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)07, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='8') || $(line='-1') || $(line8='1')>
+    <%if $(LINE8_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE8_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE8_GSM_STATUS!="LOGIN")>
+      <%set LINE8_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE8_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)08, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='9') || $(line='-1') || $(line9='1')>
+    <%if $(LINE9_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE9_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE9_GSM_STATUS!="LOGIN")>
+      <%set LINE9_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE9_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)09, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='10') || $(line='-1') || $(line10='1')>
+    <%if $(LINE10_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE10_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE10_GSM_STATUS!="LOGIN")>
+      <%set LINE10_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE10_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)10, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='11') || $(line='-1') || $(line11='1')>
+    <%if $(LINE11_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE11_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE11_GSM_STATUS!="LOGIN")>
+      <%set LINE11_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE11_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)11, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='12') || $(line='-1') || $(line12='1')>
+    <%if $(LINE12_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE12_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE12_GSM_STATUS!="LOGIN")>
+      <%set LINE12_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE12_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)12, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='13') || $(line='-1') || $(line13='1')>
+    <%if $(LINE13_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE13_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE13_GSM_STATUS!="LOGIN")>
+      <%set LINE13_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE13_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)13, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='14') || $(line='-1') || $(line14='1')>
+    <%if $(LINE14_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE14_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE14_GSM_STATUS!="LOGIN")>
+      <%set LINE14_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE14_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)14, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='15') || $(line='-1') || $(line15='1')>
+    <%if $(LINE15_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE15_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE15_GSM_STATUS!="LOGIN")>
+      <%set LINE15_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE15_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)15, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='16') || $(line='-1') || $(line16='1')>
+    <%if $(LINE16_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE16_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE16_GSM_STATUS!="LOGIN")>
+      <%set LINE16_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE16_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)16, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='17') || $(line='-1') || $(line17='1')>
+    <%if $(LINE17_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE17_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE17_GSM_STATUS!="LOGIN")>
+      <%set LINE17_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE17_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)17, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='18') || $(line='-1') || $(line18='1')>
+    <%if $(LINE18_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE18_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE18_GSM_STATUS!="LOGIN")>
+      <%set LINE18_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE18_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)18, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='19') || $(line='-1') || $(line19='1')>
+    <%if $(LINE19_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE19_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE19_GSM_STATUS!="LOGIN")>
+      <%set LINE19_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE19_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)19, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='20') || $(line='-1') || $(line20='1')>
+    <%if $(LINE20_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE20_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE20_GSM_STATUS!="LOGIN")>
+      <%set LINE20_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE20_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)20, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='21') || $(line='-1') || $(line21='1')>
+    <%if $(LINE21_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE21_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE21_GSM_STATUS!="LOGIN")>
+      <%set LINE21_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE21_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)21, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='22') || $(line='-1') || $(line22='1')>
+    <%if $(LINE22_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE22_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE22_GSM_STATUS!="LOGIN")>
+      <%set LINE22_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE22_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)22, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='23') || $(line='-1') || $(line23='1')>
+    <%if $(LINE23_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE23_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE23_GSM_STATUS!="LOGIN")>
+      <%set LINE23_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE23_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)23, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='24') || $(line='-1') || $(line24='1')>
+    <%if $(LINE24_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE24_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE24_GSM_STATUS!="LOGIN")>
+      <%set LINE24_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE24_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)24, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='25') || $(line='-1') || $(line25='1')>
+    <%if $(LINE25_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE25_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE25_GSM_STATUS!="LOGIN")>
+      <%set LINE25_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE25_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)25, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='26') || $(line='-1') || $(line26='1')>
+    <%if $(LINE26_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE26_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE26_GSM_STATUS!="LOGIN")>
+      <%set LINE26_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE26_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)26, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='27') || $(line='-1') || $(line27='1')>
+    <%if $(LINE27_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE27_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE27_GSM_STATUS!="LOGIN")>
+      <%set LINE27_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE27_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)27, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='28') || $(line='-1') || $(line28='1')>
+    <%if $(LINE28_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE28_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE28_GSM_STATUS!="LOGIN")>
+      <%set LINE28_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE28_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)28, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='29') || $(line='-1') || $(line29='1')>
+    <%if $(LINE29_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE29_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE29_GSM_STATUS!="LOGIN")>
+      <%set LINE29_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE29_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)29, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='30') || $(line='-1') || $(line30='1')>
+    <%if $(LINE30_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE30_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE30_GSM_STATUS!="LOGIN")>
+      <%set LINE30_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE30_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)30, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='31') || $(line='-1') || $(line31='1')>
+    <%if $(LINE31_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE31_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE31_GSM_STATUS!="LOGIN")>
+      <%set LINE31_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE31_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)31, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif> 
+  <%if $(line='32') || $(line='-1') || $(line32='1')>
+    <%if $(LINE32_SEND_SMS_STATUS!="STARTED")>
+     <%set LINE32_SEND_SMS_KEY:=$(smskey)>
+     <%if $(LINE32_GSM_STATUS!="LOGIN")>
+      <%set LINE32_SEND_SMS_ERROR:="GSM_LOGOUT">
+     <%else>
+      <%set LINE32_SEND_SMS_ERROR:="">
+      <%call system.exec: /httpd_bin/echocmd, $(action)32, $(telnum), $(smscontent)>
+     <%endif>
+    <%endif>
+  <%endif>
+
+<%endif>
+<%output enable>

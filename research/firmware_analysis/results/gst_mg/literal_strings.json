@@ -1,0 +1,1554 @@
+{
+  "DAT_0001ce94": {
+    "target": "0002f4e4",
+    "text": "relay-username"
+  },
+  "DAT_0001ce90": {
+    "target": "0002f534",
+    "text": "relay-password"
+  },
+  "DAT_0001aef8": {
+    "target": "000304a0",
+    "text": "%s:%s:%d: System error(%m)\n"
+  },
+  "DAT_0001aefc": {
+    "target": "0003045c",
+    "text": "et263_crypt.c"
+  },
+  "DAT_0001af00": {
+    "target": "000303e4",
+    "text": "create_parity_exchange_8"
+  },
+  "DAT_000141d4": {
+    "target": "00030080",
+    "text": "rfc2833"
+  },
+  "DAT_000141d8": {
+    "target": "00030088",
+    "text": "rfc3389"
+  },
+  "DAT_000141dc": {
+    "target": "00030090",
+    "text": "t38fax"
+  },
+  "DAT_00014d44": {
+    "target": "0002f82c",
+    "text": "vpdsp-device"
+  },
+  "DAT_00014d48": {
+    "target": "0002fe14",
+    "text": "/dev/vpdsp"
+  },
+  "DAT_00014d4c": {
+    "target": "0002e6c4",
+    "text": "%s%d"
+  },
+  "DAT_00014d5c": {
+    "target": "000300dc",
+    "text": "/tmp/.ippui%d"
+  },
+  "DAT_00014d64": {
+    "target": "000300ec",
+    "text": "using hardware jitter buffer\n"
+  },
+  "DAT_00014d68": {
+    "target": "0003010c",
+    "text": "vpdsp_dev: %s init OK!\n"
+  },
+  "DAT_00022264": {
+    "target": "000305f0",
+    "text": "rtp-priority"
+  },
+  "DAT_00022268": {
+    "target": "0002f430",
+    "text": "rtp-tos"
+  },
+  "DAT_0001ae94": {
+    "target": "000304a0",
+    "text": "%s:%s:%d: System error(%m)\n"
+  },
+  "DAT_0001ae98": {
+    "target": "0003045c",
+    "text": "et263_crypt.c"
+  },
+  "DAT_0001ae9c": {
+    "target": "000303bc",
+    "text": "create_parity_exchange_16"
+  },
+  "DAT_0002c040": {
+    "target": "00031058",
+    "text": ".syscfg-client-%d"
+  },
+  "DAT_0002c048": {
+    "target": "0003106c",
+    "text": "unix_bind(): %s\n"
+  },
+  "DAT_0000dd10": {
+    "target": "0002e874",
+    "text": "gsm"
+  },
+  "DAT_0001ea34": {
+    "target": "0002f684",
+    "text": "relay-bind-ext1"
+  },
+  "DAT_0001ea30": {
+    "target": "0002f6b4",
+    "text": "relay-udp-over-tcp"
+  },
+  "DAT_0001ea38": {
+    "target": "0002f5b4",
+    "text": "relay-udp-ext1"
+  },
+  "DAT_0001e8d8": {
+    "target": "0003059c",
+    "text": "relay_cmd_timeout"
+  },
+  "DAT_0002c15c": {
+    "target": "00031080",
+    "text": "?%s"
+  },
+  "DAT_000229f0": {
+    "target": "00030624",
+    "text": "rtprelay_session_retry"
+  },
+  "DAT_000229f4": {
+    "target": "00030600",
+    "text": "rtprelay: too many errors, exit!"
+  },
+  "DAT_0000fe44": {
+    "target": "0002f58c",
+    "text": "crypt"
+  },
+  "DAT_0000fe48": {
+    "target": "0002fbec",
+    "text": "X-ACrypt"
+  },
+  "DAT_0000fe4c": {
+    "target": "0002fbf8",
+    "text": "ET263"
+  },
+  "DAT_0000fe50": {
+    "target": "0002fc00",
+    "text": "VOS2000"
+  },
+  "DAT_0000fe54": {
+    "target": "0002fc08",
+    "text": "AVS"
+  },
+  "DAT_0000fe58": {
+    "target": "0002fc0c",
+    "text": "N2C"
+  },
+  "DAT_0000fe5c": {
+    "target": "0002fc10",
+    "text": "ECM"
+  },
+  "DAT_0000fe60": {
+    "target": "0002fc14",
+    "text": "callReferenceValue"
+  },
+  "DAT_0000fe68": {
+    "target": "0002fc28",
+    "text": "dtmfstart"
+  },
+  "DAT_0001cfb8": {
+    "target": "0002f4b0",
+    "text": "relay-port"
+  },
+  "DAT_0001cfc4": {
+    "target": "0002f47c",
+    "text": "relay-server"
+  },
+  "DAT_00011644": {
+    "target": "0002fd6c",
+    "text": "\nret_len=%d, event_len=%d\n"
+  },
+  "DAT_0002db78": {
+    "target": "000310dc",
+    "text": "/proc/%u/exe"
+  },
+  "DAT_0002db7c": {
+    "target": "000310ec",
+    "text": "readlink"
+  },
+  "DAT_0001ab94": {
+    "target": "00030434",
+    "text": "%s:%s:%d: encrypt length is too short\n"
+  },
+  "DAT_0001ab8c": {
+    "target": "0003045c",
+    "text": "et263_crypt.c"
+  },
+  "DAT_0001ab90": {
+    "target": "00030338",
+    "text": "parity_exchange_16_encode"
+  },
+  "DAT_0001ab88": {
+    "target": "0003046c",
+    "text": "%s:%s:%d: Warning: encrypt length is less than 4\n"
+  },
+  "DAT_00010150": {
+    "target": "0002fbbc",
+    "text": "simple mg"
+  },
+  "DAT_00011894": {
+    "target": "0002f074",
+    "text": "uinput"
+  },
+  "DAT_0001189c": {
+    "target": "0002ea20",
+    "text": "input"
+  },
+  "DAT_000118a0": {
+    "target": "0002fd88",
+    "text": "/tmp/.ippinfo%d"
+  },
+  "DAT_000118a4": {
+    "target": "0002fd98",
+    "text": "/tmp/.ippinfo"
+  },
+  "DAT_000118a8": {
+    "target": "0002fda8",
+    "text": ".uinput%dp%d"
+  },
+  "DAT_000118ac": {
+    "target": "0002fdb8",
+    "text": "mg%d ready\n"
+  },
+  "DAT_0000ea04": {
+    "target": "0002eff8",
+    "text": "set scheduler failed: %m\n"
+  },
+  "DAT_0000e9e0": {
+    "target": "0002f018",
+    "text": "poll-inval"
+  },
+  "DAT_0000e9e8": {
+    "target": "0002f024",
+    "text": "set poll interval: %d\n"
+  },
+  "DAT_0000e9ec": {
+    "target": "0002f03c",
+    "text": "rtp-dt"
+  },
+  "DAT_0000ea00": {
+    "target": "0002f044",
+    "text": "line_rtp_check"
+  },
+  "DAT_0002dfd0": {
+    "target": "000310f8",
+    "text": " couldn't open \"%s\"\n"
+  },
+  "DAT_0002dfd4": {
+    "target": "00031110",
+    "text": "fstat"
+  },
+  "DAT_0002dfbc": {
+    "target": "00031118",
+    "text": "mmap"
+  },
+  "DAT_0002dfe0": {
+    "target": "0003115c",
+    "text": "invalid data encoding\n"
+  },
+  "DAT_0002dfdc": {
+    "target": "00031174",
+    "text": "invalid ELF file version\n"
+  },
+  "DAT_0002dfe4": {
+    "target": "000311ac",
+    "text": "wrong version number in ELF file\n"
+  },
+  "DAT_0002dfec": {
+    "target": "000311d0",
+    "text": "program header not found\n"
+  },
+  "DAT_0002dfe8": {
+    "target": "000311ec",
+    "text": "section header not found\n"
+  },
+  "DAT_0002dff0": {
+    "target": "00031234",
+    "text": "the symbol table didn't have an associated string table, wtf??\n"
+  },
+  "DAT_0002dfcc": {
+    "target": "000312b4",
+    "text": "there were no symbols in the symbol table!\n"
+  },
+  "DAT_0002dffc": {
+    "target": "000312e0",
+    "text": "calloc"
+  },
+  "DAT_0002dff8": {
+    "target": "000312e8",
+    "text": "strdup"
+  },
+  "DAT_0002dff4": {
+    "target": "000312f0",
+    "text": "munmap"
+  },
+  "DAT_0002dfc8": {
+    "target": "00031274",
+    "text": "the associated string table for the symbol table is not valid!\n"
+  },
+  "DAT_0002dfb4": {
+    "target": "00031208",
+    "text": "no symbols were associated to this file\n"
+  },
+  "DAT_0002dfc4": {
+    "target": "00031190",
+    "text": "not an executable ELF file\n"
+  },
+  "DAT_0002dfc0": {
+    "target": "00031140",
+    "text": "file class not supported\n"
+  },
+  "DAT_0002dfd8": {
+    "target": "00031128",
+    "text": "not a valid ELF file\n"
+  },
+  "DAT_0001aab0": {
+    "target": "00030434",
+    "text": "%s:%s:%d: encrypt length is too short\n"
+  },
+  "DAT_0001aaa8": {
+    "target": "0003045c",
+    "text": "et263_crypt.c"
+  },
+  "DAT_0001aaac": {
+    "target": "0003031c",
+    "text": "parity_exchange_8_encode"
+  },
+  "DAT_0001aaa4": {
+    "target": "0003046c",
+    "text": "%s:%s:%d: Warning: encrypt length is less than 4\n"
+  },
+  "DAT_0002ad2c": {
+    "target": "00030ad4",
+    "text": "Received stun message: %d bytes\n"
+  },
+  "DAT_0002ad28": {
+    "target": "00030af8",
+    "text": "Bad message"
+  },
+  "DAT_0002ad44": {
+    "target": "00030b88",
+    "text": "problem parsing MappedAaddress"
+  },
+  "DAT_0002ad1c": {
+    "target": "00030ba8",
+    "text": "mappedAddress is "
+  },
+  "DAT_0002ad48": {
+    "target": "00030bbc",
+    "text": "problem parsing ResponseAddress"
+  },
+  "DAT_0002ad18": {
+    "target": "00030bdc",
+    "text": "responseAddress is "
+  },
+  "DAT_0002ad0c": {
+    "target": "00030bf0",
+    "text": "hdr length = %d expecting %d\n"
+  },
+  "DAT_0002ad10": {
+    "target": "00030c10",
+    "text": "Incorrect size for ChangRequest"
+  },
+  "DAT_0002ad14": {
+    "target": "00030c30",
+    "text": "problem parsing ChangeRequest"
+  },
+  "DAT_0002ad38": {
+    "target": "00030c50",
+    "text": "ChangeRequest = %x\n"
+  },
+  "DAT_0002ad40": {
+    "target": "00030c64",
+    "text": "problem parsing SourceAddress"
+  },
+  "DAT_0002ad08": {
+    "target": "00030c84",
+    "text": "sourceAddress is "
+  },
+  "DAT_0002ad50": {
+    "target": "00030c98",
+    "text": "problem parsing ChangeAddress"
+  },
+  "DAT_0002ad00": {
+    "target": "00030cb8",
+    "text": "changedAddress is "
+  },
+  "DAT_0002ad4c": {
+    "target": "00030ccc",
+    "text": "problem parsing Username"
+  },
+  "DAT_0002acfc": {
+    "target": "00030ce8",
+    "text": "Username = %s\n"
+  },
+  "DAT_0002ad54": {
+    "target": "00030cf8",
+    "text": "problem parsing Password"
+  },
+  "DAT_0002ad04": {
+    "target": "00030d14",
+    "text": "Password = %s\n"
+  },
+  "DAT_0002acf4": {
+    "target": "00030d24",
+    "text": "MessageIntegrity must be 20 bytes"
+  },
+  "DAT_0002acf8": {
+    "target": "00030d48",
+    "text": "problem parsing MessageIntegrity"
+  },
+  "DAT_0002acec": {
+    "target": "00030d6c",
+    "text": "head on Error too large"
+  },
+  "DAT_0002acf0": {
+    "target": "00030d84",
+    "text": "problem parsing ErrorCode"
+  },
+  "DAT_0002ad30": {
+    "target": "00030da0",
+    "text": "Error = %d %d %s\n"
+  },
+  "DAT_0002ad24": {
+    "target": "00030db4",
+    "text": "problem parsing UnknownAttribute"
+  },
+  "DAT_0002ad58": {
+    "target": "00030dd8",
+    "text": "problem parsing ReflectedFrom"
+  },
+  "DAT_0002ad34": {
+    "target": "00030df8",
+    "text": "Unknown attribute: %x\n"
+  },
+  "DAT_0002ad3c": {
+    "target": "00030b40",
+    "text": "claims attribute is larger than size of message (attribute type=%x)\n"
+  },
+  "DAT_0002ad20": {
+    "target": "00030b04",
+    "text": "Message header length doesn't match message size: %d - %d\n"
+  },
+  "DAT_00023f50": {
+    "target": "0002f6e4",
+    "text": "portfwd-gwaddr"
+  },
+  "DAT_00023f30": {
+    "target": "0002f738",
+    "text": "stun-server"
+  },
+  "DAT_00023f4c": {
+    "target": "00030694",
+    "text": "unknown arg: %d\n"
+  },
+  "DAT_00023f6c": {
+    "target": "0003065c",
+    "text": "send_bindingreq"
+  },
+  "DAT_00023f74": {
+    "target": "0003066c",
+    "text": "%s:%d  create rtpsock:%d rtcpsock:%d \n"
+  },
+  "DAT_00023f78": {
+    "target": "000305b0",
+    "text": "rtpstun_session_create"
+  },
+  "DAT_00012828": {
+    "target": "0002f934",
+    "text": "vad"
+  },
+  "DAT_00012848": {
+    "target": "0002e874",
+    "text": "gsm"
+  },
+  "DAT_00025f78": {
+    "target": "000307a0",
+    "text": "true"
+  },
+  "DAT_00027510": {
+    "target": "000307e4",
+    "text": "  %s(): %s: %d: %s\n"
+  },
+  "DAT_0002a6fc": {
+    "target": "00030a98",
+    "text": "ipv6 not supported"
+  },
+  "DAT_0002a6f4": {
+    "target": "00030aac",
+    "text": "bad address family: %x\n"
+  },
+  "DAT_0002a6f8": {
+    "target": "00030a7c",
+    "text": "hdrlen wrong for Address"
+  },
+  "DAT_0000c678": {
+    "target": "0002e8ec",
+    "text": "ulaw2ulaw"
+  },
+  "DAT_0000c660": {
+    "target": "0002e8f8",
+    "text": "ulaw2linear"
+  },
+  "DAT_0000c668": {
+    "target": "0002e8e0",
+    "text": "ulaw2alaw"
+  },
+  "DAT_0000c670": {
+    "target": "0002e928",
+    "text": "SILENCETHRESHOLD"
+  },
+  "DAT_0000c674": {
+    "target": "0002e93c",
+    "text": "0123456789"
+  },
+  "DAT_00029b50": {
+    "target": "00030994",
+    "text": "USE_INTERFACE"
+  },
+  "DAT_0002b814": {
+    "target": "00030f7c",
+    "text": "%s:%s():%d : %s\n"
+  },
+  "DAT_0002b818": {
+    "target": "00030f90",
+    "text": "stunlib.c"
+  },
+  "DAT_0002b81c": {
+    "target": "00030f30",
+    "text": "sendmessage"
+  },
+  "DAT_0000ee48": {
+    "target": "0002ea20",
+    "text": "input"
+  },
+  "DAT_0002c2ec": {
+    "target": "00031090",
+    "text": "%list"
+  },
+  "DAT_0002c2f8": {
+    "target": "0003108c",
+    "text": "!OK"
+  },
+  "DAT_00023848": {
+    "target": "0002f5e4",
+    "text": "relay-V5"
+  },
+  "DAT_00023854": {
+    "target": "0003063c",
+    "text": "rtprelay_transmitter_timeout"
+  },
+  "DAT_00023858": {
+    "target": "0002f604",
+    "text": "relay-mac0-needed"
+  },
+  "DAT_0002c1e0": {
+    "target": "00031084",
+    "text": "%s=%s"
+  },
+  "DAT_0002c1e8": {
+    "target": "0003108c",
+    "text": "!OK"
+  },
+  "DAT_0000a39c": {
+    "target": "0002e640",
+    "text": "audio_dsp_record_callback"
+  },
+  "DAT_0000a3a8": {
+    "target": "0002e65c",
+    "text": "audio_dsp_playback_callback"
+  },
+  "DAT_000220dc": {
+    "target": "000305c8",
+    "text": "send_trysend_rtp"
+  },
+  "DAT_000220e4": {
+    "target": "000305dc",
+    "text": "send_trysend_rtcp"
+  },
+  "DAT_0002b5ac": {
+    "target": "00030fc0",
+    "text": "%s \n"
+  },
+  "DAT_0002b4a8": {
+    "target": "00030f9c",
+    "text": " send try(ttl=%d) to %s:%d \n"
+  },
+  "DAT_0002b4b0": {
+    "target": "00030f7c",
+    "text": "%s:%s():%d : %s\n"
+  },
+  "DAT_0002b4b4": {
+    "target": "00030f90",
+    "text": "stunlib.c"
+  },
+  "DAT_0002b4b8": {
+    "target": "00030f20",
+    "text": "stun_trysend"
+  },
+  "DAT_0002a308": {
+    "target": "00030a40",
+    "text": ":%d"
+  },
+  "DAT_0000a148": {
+    "target": "0002e62c",
+    "text": "codec-preference"
+  },
+  "DAT_0000a144": {
+    "target": "0002e624",
+    "text": "audio"
+  },
+  "DAT_0001ac78": {
+    "target": "00030434",
+    "text": "%s:%s:%d: encrypt length is too short\n"
+  },
+  "DAT_0001ac70": {
+    "target": "0003045c",
+    "text": "et263_crypt.c"
+  },
+  "DAT_0001ac74": {
+    "target": "00030354",
+    "text": "convert_8_encode"
+  },
+  "DAT_0001ac6c": {
+    "target": "0003046c",
+    "text": "%s:%s:%d: Warning: encrypt length is less than 4\n"
+  },
+  "DAT_0000d8d4": {
+    "target": "0002e98c",
+    "text": "alaw2gsm"
+  },
+  "DAT_0000d8c0": {
+    "target": "0002e9a4",
+    "text": "linear2gsm"
+  },
+  "DAT_0000d8dc": {
+    "target": "0002e998",
+    "text": "ulaw2gsm"
+  },
+  "DAT_0000d8c8": {
+    "target": "0002e928",
+    "text": "SILENCETHRESHOLD"
+  },
+  "DAT_0000d8d0": {
+    "target": "0002e93c",
+    "text": "0123456789"
+  },
+  "DAT_0002c3e4": {
+    "target": "000310b0",
+    "text": "%%save"
+  },
+  "DAT_0002c3ec": {
+    "target": "0003108c",
+    "text": "!OK"
+  },
+  "DAT_0002c3f4": {
+    "target": "000310a0",
+    "text": "write failed!\n"
+  },
+  "DAT_0002c460": {
+    "target": "000310b8",
+    "text": "%%reload"
+  },
+  "DAT_0002c468": {
+    "target": "0003108c",
+    "text": "!OK"
+  },
+  "DAT_0002c470": {
+    "target": "000310a0",
+    "text": "write failed!\n"
+  },
+  "DAT_0001d934": {
+    "target": "00030580",
+    "text": "relay_tcp_keepalive_timeout"
+  },
+  "DAT_00013fc4": {
+    "target": "0002f8a8",
+    "text": "packetize-period"
+  },
+  "DAT_0000d6ec": {
+    "target": "0002e968",
+    "text": "gsm2alaw"
+  },
+  "DAT_0000d6f4": {
+    "target": "0002e974",
+    "text": "gsm2ulaw"
+  },
+  "DAT_0000df94": {
+    "target": "0002ea08",
+    "text": "quit"
+  },
+  "DAT_0000b9b8": {
+    "target": "0002e800",
+    "text": "dummy_dev_read_timeout_callback"
+  },
+  "DAT_0000b9c0": {
+    "target": "0002e820",
+    "text": "dummy_dev_write_timeout_callback"
+  },
+  "DAT_0002985c": {
+    "target": "00030938",
+    "text": "ECHOSVR_ADDR"
+  },
+  "DAT_00029860": {
+    "target": "00030948",
+    "text": "GKADDR"
+  },
+  "DAT_00029864": {
+    "target": "00030928",
+    "text": "202.96.136.145"
+  },
+  "DAT_00029870": {
+    "target": "00030950",
+    "text": ":54210"
+  },
+  "DAT_00029868": {
+    "target": "00030958",
+    "text": "ECHOGWADDRRQ"
+  },
+  "DAT_0002986c": {
+    "target": "00030968",
+    "text": "ECHOGWADDRRP"
+  },
+  "DAT_0001adcc": {
+    "target": "000304a0",
+    "text": "%s:%s:%d: System error(%m)\n"
+  },
+  "DAT_0001add0": {
+    "target": "0003045c",
+    "text": "et263_crypt.c"
+  },
+  "DAT_0001add4": {
+    "target": "0003037c",
+    "text": "create_convert_16"
+  },
+  "DAT_0000b148": {
+    "target": "0002e6ec",
+    "text": "audio_file_record_callback"
+  },
+  "DAT_0000b140": {
+    "target": "0002e708",
+    "text": "audio_file_playback_callback"
+  },
+  "DAT_00023680": {
+    "target": "0002f770",
+    "text": "rtp-port"
+  },
+  "DAT_00014688": {
+    "target": "00030098",
+    "text": "vpdsp_poll_timer_callback"
+  },
+  "DAT_00012c7c": {
+    "target": "00030078",
+    "text": "DTMF %c"
+  },
+  "DAT_0002a748": {
+    "target": "00030ac4",
+    "text": "%d.%d.%d.%d:%d\n"
+  },
+  "DAT_0002b178": {
+    "target": "00030e10",
+    "text": "Encoding stun message: "
+  },
+  "DAT_0002b180": {
+    "target": "00030ba8",
+    "text": "mappedAddress is "
+  },
+  "DAT_0002b184": {
+    "target": "00030e28",
+    "text": "reponseAddress is "
+  },
+  "DAT_0002b188": {
+    "target": "00030e3c",
+    "text": "Encoding ChangeRequest: %x\n"
+  },
+  "DAT_0002b18c": {
+    "target": "00030c84",
+    "text": "sourceAddress is "
+  },
+  "DAT_0002b190": {
+    "target": "00030cb8",
+    "text": "changedAddress is "
+  },
+  "DAT_0002b194": {
+    "target": "00030e58",
+    "text": "Encoding Username: %s\n"
+  },
+  "DAT_0002b198": {
+    "target": "00030e70",
+    "text": "Encoding Password: %s\n"
+  },
+  "DAT_0002b19c": {
+    "target": "00030e88",
+    "text": "Encoding ErrorCode: class=%d number=%d reason=%s\n"
+  },
+  "DAT_0002b1a0": {
+    "target": "00030ebc",
+    "text": "Encoding UnknownAttribute: ???"
+  },
+  "DAT_0002b1a4": {
+    "target": "00030edc",
+    "text": "reflectedFrom is "
+  },
+  "DAT_0002b17c": {
+    "target": "00030ef0",
+    "text": "HMAC with password: %s\n"
+  },
+  "DAT_0002b174": {
+    "target": "00030f08",
+    "text": "hmac-not-implemented"
+  },
+  "DAT_0001a120": {
+    "target": "0002e624",
+    "text": "audio"
+  },
+  "DAT_0001a11c": {
+    "target": "000302d4",
+    "text": "video"
+  },
+  "DAT_0001a118": {
+    "target": "0002ea20",
+    "text": "input"
+  },
+  "DAT_0001a114": {
+    "target": "00030124",
+    "text": "data"
+  },
+  "DAT_0000b650": {
+    "target": "0002e734",
+    "text": "AUFILE"
+  },
+  "DAT_0000b654": {
+    "target": "0002e728",
+    "text": "aufile.pcm"
+  },
+  "DAT_0000b658": {
+    "target": "0002e73c",
+    "text": "AUFILEPAT%d"
+  },
+  "DAT_0000b67c": {
+    "target": "0002e748",
+    "text": "AUFILEPAT"
+  },
+  "DAT_0000b678": {
+    "target": "0002e754",
+    "text": "audio_file"
+  },
+  "DAT_00019fc8": {
+    "target": "0002e624",
+    "text": "audio"
+  },
+  "DAT_00019fcc": {
+    "target": "000302d4",
+    "text": "video"
+  },
+  "DAT_00019fd0": {
+    "target": "0002ea20",
+    "text": "input"
+  },
+  "DAT_00019fd4": {
+    "target": "00030124",
+    "text": "data"
+  },
+  "DAT_00014b08": {
+    "target": "000300b4",
+    "text": "140"
+  },
+  "DAT_00014b0c": {
+    "target": "000300b8",
+    "text": "101BQC"
+  },
+  "DAT_00014b34": {
+    "target": "000300c0",
+    "text": "101CQC"
+  },
+  "DAT_00014b1c": {
+    "target": "0002f054",
+    "text": "vpdsp"
+  },
+  "DAT_00014b20": {
+    "target": "0002e624",
+    "text": "audio"
+  },
+  "DAT_00014b24": {
+    "target": "000300c8",
+    "text": "codec-preference%d"
+  },
+  "DAT_00014b3c": {
+    "target": "0002e62c",
+    "text": "codec-preference"
+  },
+  "DAT_0001b0f4": {
+    "target": "0002fa18",
+    "text": "et263-crypt-type"
+  },
+  "DAT_0001b108": {
+    "target": "000304bc",
+    "text": "%s:%s:%d: ET263 crypt type error\n"
+  },
+  "DAT_0001b10c": {
+    "target": "0003045c",
+    "text": "et263_crypt.c"
+  },
+  "DAT_0001b110": {
+    "target": "0003040c",
+    "text": "create_et263_crypt"
+  },
+  "DAT_0001b0f8": {
+    "target": "0002fa58",
+    "text": "et263-crypt-depth"
+  },
+  "DAT_0001b124": {
+    "target": "000304e0",
+    "text": "%s:%s:%d: ET263 crypt depth error\n"
+  },
+  "DAT_0001b114": {
+    "target": "00030504",
+    "text": "%s:%s:%d: ET263 crypt create error\n"
+  },
+  "DAT_0001a93c": {
+    "target": "00030304",
+    "text": "ECM_CRYPT_KEY"
+  },
+  "DAT_0001a940": {
+    "target": "00030314",
+    "text": "%2.2x"
+  },
+  "DAT_0000c138": {
+    "target": "0002e84c",
+    "text": "AUDIO_CODEC_PREFERENCE"
+  },
+  "DAT_0000c134": {
+    "target": "0002e844",
+    "text": "dummy"
+  },
+  "DAT_0000c13c": {
+    "target": "0002e624",
+    "text": "audio"
+  },
+  "DAT_0001cc40": {
+    "target": "0002f584",
+    "text": "relay-encrypt"
+  },
+  "DAT_0001b49c": {
+    "target": "0003053c",
+    "text": "rtp_decrypt(): cc=%d\n"
+  },
+  "DAT_0000a910": {
+    "target": "0002e684",
+    "text": "RECORD_DEV"
+  },
+  "DAT_0000a914": {
+    "target": "0002e690",
+    "text": "PLAY_DEV"
+  },
+  "DAT_0000a918": {
+    "target": "0002e678",
+    "text": "/dev/dsp"
+  },
+  "DAT_0000a940": {
+    "target": "0002e69c",
+    "text": "audio_dsp"
+  },
+  "DAT_0000f6bc": {
+    "target": "0002fb80",
+    "text": "rtpstat %s %d %d %d %d %d %d %d %d %08lx"
+  },
+  "DAT_0002a550": {
+    "target": "00030a50",
+    "text": "String is too large"
+  },
+  "DAT_0002a54c": {
+    "target": "00030a64",
+    "text": "Bad length string %d\n"
+  },
+  "DAT_000275fc": {
+    "target": "00030818",
+    "text": "  FAILED: %s(): %s: %d\n"
+  },
+  "DAT_00014ef0": {
+    "target": "0002f054",
+    "text": "vpdsp"
+  },
+  "DAT_00014ef8": {
+    "target": "00030124",
+    "text": "data"
+  },
+  "DAT_00014f00": {
+    "target": "0002fa98",
+    "text": "t38_wait_count"
+  },
+  "DAT_00014f08": {
+    "target": "0002fac8",
+    "text": "t38_mute_timeout"
+  },
+  "DAT_0000e200": {
+    "target": "0002ea10",
+    "text": "KBDEV"
+  },
+  "DAT_0000e204": {
+    "target": "0002e6c4",
+    "text": "%s%d"
+  },
+  "DAT_0000e20c": {
+    "target": "0002ea18",
+    "text": "kbinput"
+  },
+  "DAT_0000e214": {
+    "target": "0002ea20",
+    "text": "input"
+  },
+  "DAT_000293c8": {
+    "target": "00030874",
+    "text": "/proc/net/route"
+  },
+  "DAT_000293d0": {
+    "target": "00030884",
+    "text": "Iface"
+  },
+  "DAT_000293d4": {
+    "target": "0003088c",
+    "text": "%s %x %x %d %d %d %d %x"
+  },
+  "DAT_0001e384": {
+    "target": "0003059c",
+    "text": "relay_cmd_timeout"
+  },
+  "DAT_0002ba18": {
+    "target": "00030f7c",
+    "text": "%s:%s():%d : %s\n"
+  },
+  "DAT_0002ba1c": {
+    "target": "00030f90",
+    "text": "stunlib.c"
+  },
+  "DAT_0002ba20": {
+    "target": "00030f3c",
+    "text": "send_shsreq"
+  },
+  "DAT_0002ba24": {
+    "target": "00030fc8",
+    "text": "About to send msg of len %d to "
+  },
+  "DAT_0002ba28": {
+    "target": "00030fc0",
+    "text": "%s \n"
+  },
+  "DAT_00011e8c": {
+    "target": "0002f83c",
+    "text": "VPDSP_DEV"
+  },
+  "DAT_00011e90": {
+    "target": "0002fe14",
+    "text": "/dev/vpdsp"
+  },
+  "DAT_00011e94": {
+    "target": "0002fe20",
+    "text": "%sctl%d"
+  },
+  "DAT_00011eb0": {
+    "target": "0002fe28",
+    "text": "%sctl"
+  },
+  "DAT_00011ea0": {
+    "target": "0002f07c",
+    "text": "vpdspctl"
+  },
+  "DAT_00011ea8": {
+    "target": "0002ea20",
+    "text": "input"
+  },
+  "DAT_0001ad6c": {
+    "target": "00030434",
+    "text": "%s:%s:%d: encrypt length is too short\n"
+  },
+  "DAT_0001ad64": {
+    "target": "0003045c",
+    "text": "et263_crypt.c"
+  },
+  "DAT_0001ad68": {
+    "target": "00030368",
+    "text": "convert_16_encode"
+  },
+  "DAT_0001ad60": {
+    "target": "0003046c",
+    "text": "%s:%s:%d: Warning: encrypt length is less than 4\n"
+  },
+  "DAT_0002c368": {
+    "target": "00031098",
+    "text": "%%apply"
+  },
+  "DAT_0002c370": {
+    "target": "0003108c",
+    "text": "!OK"
+  },
+  "DAT_0002c378": {
+    "target": "000310a0",
+    "text": "write failed!\n"
+  },
+  "DAT_0000e72c": {
+    "target": "0002ee60",
+    "text": "rtp-report-interval"
+  },
+  "DAT_0000e734": {
+    "target": "0002e624",
+    "text": "audio"
+  },
+  "DAT_0000e73c": {
+    "target": "0002ea20",
+    "text": "input"
+  },
+  "DAT_0000e740": {
+    "target": "0002ee74",
+    "text": "mgaddr"
+  },
+  "DAT_0000e770": {
+    "target": "0002ee7c",
+    "text": "mgdir"
+  },
+  "DAT_0000e794": {
+    "target": "0002ee90",
+    "text": "/tmp/mg%d"
+  },
+  "DAT_0000e774": {
+    "target": "0002ee84",
+    "text": "%s/mg%%d"
+  },
+  "DAT_0000e74c": {
+    "target": "0002ee9c",
+    "text": "using audio device: %s\n"
+  },
+  "DAT_0000e758": {
+    "target": "0002eeb4",
+    "text": "cannot initialize audio device!\n"
+  },
+  "DAT_0000e790": {
+    "target": "0002ef34",
+    "text": "cannot initial devices!\n"
+  },
+  "DAT_0000e744": {
+    "target": "0002eed8",
+    "text": "enable-fax"
+  },
+  "DAT_0000e754": {
+    "target": "0002eee4",
+    "text": "using data device: %s\n"
+  },
+  "DAT_0000e75c": {
+    "target": "0002eefc",
+    "text": "cannot initialize data device!\n"
+  },
+  "DAT_0000e778": {
+    "target": "0002ef1c",
+    "text": "cannot create mg#%d\n"
+  },
+  "DAT_0000e760": {
+    "target": "0002ef50",
+    "text": "transport"
+  },
+  "DAT_0000e764": {
+    "target": "0002ef5c",
+    "text": "normal"
+  },
+  "DAT_0000e768": {
+    "target": "0002ef64",
+    "text": "relay"
+  },
+  "DAT_0000e77c": {
+    "target": "0002ef6c",
+    "text": "cannot initialize relay sockets!\n"
+  },
+  "DAT_0000e780": {
+    "target": "0002ef90",
+    "text": "portfwd"
+  },
+  "DAT_0000e784": {
+    "target": "0002ef98",
+    "text": "stun"
+  },
+  "DAT_0000e788": {
+    "target": "0002efa0",
+    "text": "invalid transport type: \"%s\"\n"
+  },
+  "DAT_0000e78c": {
+    "target": "0002efc0",
+    "text": "unsing default transport type: %d\n"
+  },
+  "DAT_0000e76c": {
+    "target": "0002f0a8",
+    "text": "channels"
+  },
+  "DAT_0001ae30": {
+    "target": "000304a0",
+    "text": "%s:%s:%d: System error(%m)\n"
+  },
+  "DAT_0001ae34": {
+    "target": "0003045c",
+    "text": "et263_crypt.c"
+  },
+  "DAT_0001ae38": {
+    "target": "0003039c",
+    "text": "create_convert_8"
+  },
+  "DAT_0002766c": {
+    "target": "00030830",
+    "text": "  CHECKPOINT: %s(): %s: %d\n"
+  },
+  "DAT_0002a100": {
+    "target": "00030a04",
+    "text": "sighandler: "
+  },
+  "DAT_0002a110": {
+    "target": "000309b8",
+    "text": "Illegal instruction\n"
+  },
+  "DAT_0002a10c": {
+    "target": "00030a14",
+    "text": "Kill by signal "
+  },
+  "DAT_0002a11c": {
+    "target": "000309e0",
+    "text": "Aborted\n"
+  },
+  "DAT_0002a114": {
+    "target": "000309f8",
+    "text": "Bus error\n"
+  },
+  "DAT_0002a118": {
+    "target": "000309d0",
+    "text": "Sigment fault\n"
+  },
+  "DAT_0002a104": {
+    "target": "000309ec",
+    "text": "Terminated\n"
+  },
+  "DAT_00029bec": {
+    "target": "000309a4",
+    "text": "scheduler_callback"
+  },
+  "DAT_0002be9c": {
+    "target": "00030f7c",
+    "text": "%s:%s():%d : %s\n"
+  },
+  "DAT_0002bea0": {
+    "target": "00030f90",
+    "text": "stunlib.c"
+  },
+  "DAT_0002bea4": {
+    "target": "00030f6c",
+    "text": "recv_shsresp"
+  },
+  "DAT_0000e880": {
+    "target": "0002efe4",
+    "text": "0x%08x"
+  },
+  "DAT_0000e884": {
+    "target": "0002efec",
+    "text": "LINE_RTP"
+  },
+  "DAT_0001bf30": {
+    "target": "00030568",
+    "text": " Encode[%d]= %d      "
+  },
+  "DAT_0000d5e0": {
+    "target": "0002e978",
+    "text": "ulaw"
+  },
+  "DAT_0001d0bc": {
+    "target": "0002f604",
+    "text": "relay-mac0-needed"
+  },
+  "DAT_0001d0c0": {
+    "target": "0002f63c",
+    "text": "relay-appoint-saddr"
+  },
+  "DAT_00029924": {
+    "target": "00030978",
+    "text": "GATE_METRIC"
+  },
+  "DAT_00029928": {
+    "target": "00030984",
+    "text": "GATE_TIMEOUT"
+  },
+  "DAT_0002758c": {
+    "target": "000307f8",
+    "text": "  SYSERROR: %s(): %s: %d: %s\n"
+  },
+  "DAT_0000afd0": {
+    "target": "0002e6b4",
+    "text": "record-device"
+  },
+  "DAT_0000afd4": {
+    "target": "0002e6a8",
+    "text": "/dev/audio"
+  },
+  "DAT_0000afd8": {
+    "target": "0002e6c4",
+    "text": "%s%d"
+  },
+  "DAT_0000afdc": {
+    "target": "0002e6cc",
+    "text": "playback-device"
+  },
+  "DAT_0000affc": {
+    "target": "0002e6dc",
+    "text": "audio_ep7211"
+  },
+  "DAT_00010d80": {
+    "target": "0002fd1c",
+    "text": "unknown request"
+  },
+  "DAT_00010dbc": {
+    "target": "0002fc60",
+    "text": "s%.04d@"
+  },
+  "DAT_00010d88": {
+    "target": "0002f44c",
+    "text": "symmetric-rtp"
+  },
+  "DAT_00010d90": {
+    "target": "0002fc34",
+    "text": "<<no fmt>>"
+  },
+  "DAT_00010d94": {
+    "target": "0002fc7c",
+    "text": "open chanel: %d %s\n"
+  },
+  "DAT_00010dac": {
+    "target": "0002fc68",
+    "text": "operation failed"
+  },
+  "DAT_00010db8": {
+    "target": "0002fc50",
+    "text": "invalid request"
+  },
+  "DAT_00010d98": {
+    "target": "0002fc40",
+    "text": "internal error"
+  },
+  "DAT_00010dcc": {
+    "target": "0002fca4",
+    "text": "no format"
+  },
+  "DAT_00010dd4": {
+    "target": "0002fcb0",
+    "text": "media_channel_do_rtcp"
+  },
+  "DAT_00010da4": {
+    "target": "0002fcc8",
+    "text": "start %s %c %08lx:%d %08lx:%d"
+  },
+  "DAT_00010dc0": {
+    "target": "0002fc90",
+    "text": "invalid channel id"
+  },
+  "DAT_00010dc4": {
+    "target": "0002fce8",
+    "text": "request event not support"
+  },
+  "DAT_00010db4": {
+    "target": "0002fd04",
+    "text": "process request failed"
+  },
+  "DAT_00010d7c": {
+    "target": "0002fbbc",
+    "text": "simple mg"
+  },
+  "DAT_000231ec": {
+    "target": "0002f770",
+    "text": "rtp-port"
+  },
+  "DAT_000231f4": {
+    "target": "0002f914",
+    "text": "rc4-key"
+  },
+  "DAT_0000c528": {
+    "target": "0002e910",
+    "text": "alaw2ulaw"
+  },
+  "DAT_0000c518": {
+    "target": "0002e91c",
+    "text": "alaw2linear"
+  },
+  "DAT_0000c520": {
+    "target": "0002e904",
+    "text": "alaw2alaw"
+  },
+  "DAT_0002bbb8": {
+    "target": "00030f7c",
+    "text": "%s:%s():%d : %s\n"
+  },
+  "DAT_0002bbbc": {
+    "target": "00030f90",
+    "text": "stunlib.c"
+  },
+  "DAT_0002bbc0": {
+    "target": "00030f48",
+    "text": "send_bindingreq"
+  },
+  "DAT_0002bbac": {
+    "target": "00030fc8",
+    "text": "About to send msg of len %d to "
+  },
+  "DAT_0002bbb0": {
+    "target": "00030fc0",
+    "text": "%s \n"
+  },
+  "DAT_000113a4": {
+    "target": "0002e9f8",
+    "text": "0123456789*#."
+  },
+  "DAT_0002bd30": {
+    "target": "00030f7c",
+    "text": "%s:%s():%d : %s\n"
+  },
+  "DAT_0002bd34": {
+    "target": "00030f90",
+    "text": "stunlib.c"
+  },
+  "DAT_0002bd38": {
+    "target": "00030f58",
+    "text": "recv_bindingresp"
+  },
+  "DAT_000295e8": {
+    "target": "000308a4",
+    "text": "%s: < "
+  },
+  "DAT_00029600": {
+    "target": "000308ac",
+    "text": "UP "
+  },
+  "DAT_00029604": {
+    "target": "000308b0",
+    "text": "BCAST "
+  },
+  "DAT_00029608": {
+    "target": "000308b8",
+    "text": "MCAST "
+  },
+  "DAT_0002960c": {
+    "target": "000308c0",
+    "text": "LOOP "
+  },
+  "DAT_00029610": {
+    "target": "000308c8",
+    "text": "P2P "
+  },
+  "DAT_000295f0": {
+    "target": "000308d4",
+    "text": "\tIP addr: %s\n"
+  },
+  "DAT_000295f4": {
+    "target": "000308e4",
+    "text": "\tBroadcast addr: %s\n"
+  },
+  "DAT_000295f8": {
+    "target": "000308fc",
+    "text": "\tDestination addr: %s\n"
+  },
+  "DAT_000295fc": {
+    "target": "00030914",
+    "text": "\tSubnet mask: %s\n"
+  },
+  "DAT_0000fb04": {
+    "target": "0002fbac",
+    "text": "unix:"
+  },
+  "DAT_0000fb08": {
+    "target": "0002fbb4",
+    "text": "tcp:"
+  },
+  "DAT_0000fb10": {
+    "target": "0002fbbc",
+    "text": "simple mg"
+  },
+  "DAT_0000fb14": {
+    "target": "0002fb58",
+    "text": "enable-watchdog"
+  },
+  "DAT_0000fb18": {
+    "target": "0002fbc8",
+    "text": "/dev/watchdog"
+  },
+  "DAT_0000fb24": {
+    "target": "0002fbd8",
+    "text": "mg: enable watchdog"
+  },
+  "DAT_0000fb28": {
+    "target": "0002f988",
+    "text": "enable-et263-crypt"
+  },
+  "DAT_0000fb2c": {
+    "target": "0002f9c4",
+    "text": "avs-crypt-port"
+  },
+  "DAT_0000fb30": {
+    "target": "0002fb28",
+    "text": "enable-payload-buf"
+  },
+  "DAT_0000d59c": {
+    "target": "0002e96c",
+    "text": "alaw"
+  },
+  "DAT_0000c7c8": {
+    "target": "0002e910",
+    "text": "alaw2ulaw"
+  },
+  "DAT_0000c7b0": {
+    "target": "0002e91c",
+    "text": "alaw2linear"
+  },
+  "DAT_0000c7b8": {
+    "target": "0002e904",
+    "text": "alaw2alaw"
+  },
+  "DAT_0000c7c0": {
+    "target": "0002e928",
+    "text": "SILENCETHRESHOLD"
+  },
+  "DAT_0000c7c4": {
+    "target": "0002e93c",
+    "text": "0123456789"
+  },
+  "DAT_0002526c": {
+    "target": "000306bc",
+    "text": "invalid line %d\n"
+  },
+  "DAT_00025f04": {
+    "target": "000306d0",
+    "text": "Warning: no argument needed!\n"
+  },
+  "DAT_00025f10": {
+    "target": "00030714",
+    "text": "Warning: option \"--%s\" should not have an argument\n"
+  },
+  "DAT_00025f14": {
+    "target": "000306f0",
+    "text": "option \"%s\" require an argument\n"
+  },
+  "DAT_00025f0c": {
+    "target": "00030748",
+    "text": "option \"-%c\" require an argument\n"
+  },
+  "DAT_00025ee4": {
+    "target": "0003076c",
+    "text": "HOME"
+  },
+  "DAT_00025ee8": {
+    "target": "00030774",
+    "text": "%s/.%src"
+  },
+  "DAT_00025ef0": {
+    "target": "00030780",
+    "text": "/etc/%s.conf"
+  },
+  "DAT_00025ef4": {
+    "target": "00030790",
+    "text": "/dev/urandom"
+  }
+}

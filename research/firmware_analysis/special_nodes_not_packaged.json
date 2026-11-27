@@ -1,0 +1,22 @@
+[
+  {
+    "root": "gst_base",
+    "path": "etc/ipin",
+    "mode": "0o10644"
+  },
+  {
+    "root": "gst_base",
+    "path": "etc/ramdcli",
+    "mode": "0o10644"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "etc/schin",
+    "mode": "0o10664"
+  },
+  {
+    "root": "smb_base_lzma",
+    "path": "etc/ipin",
+    "mode": "0o10644"
+  }
+]

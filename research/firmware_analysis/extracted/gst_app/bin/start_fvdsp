@@ -1,0 +1,13 @@
+#!/bin/sh
+
+[ "${FV_LINE0_VOL_E}" -le "0x18" ] && setsyscfg FV_LINE0_VOL_E=0x24
+[ "${FV_LINE1_VOL_E}" -le "0x18" ] && setsyscfg FV_LINE1_VOL_E=0x24
+[ "${FV_LINE2_VOL_E}" -le "0x18" ] && setsyscfg FV_LINE2_VOL_E=0x24
+if [ "${FV_LINE3_VOL_E}" -le "0x18" ] 
+then
+	setsyscfg FV_LINE3_VOL_E=0x24
+	syscfgctl save
+fi
+
+cd /var/run/voip
+exec /usr/bin/fvdsp

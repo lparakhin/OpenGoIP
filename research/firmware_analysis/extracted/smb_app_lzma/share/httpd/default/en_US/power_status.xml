@@ -1,0 +1,1706 @@
+<%output disable>
+<%include include/auth.csp>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0" encoding="gb2312"?>
+<status>
+<check1>$(S1_P)</check1>
+<check2>$(S2_P)</check2>
+<check3>$(S3_P)</check3>
+<check4>$(S4_P)</check4>
+<check5>$(S5_P)</check5>
+<check6>$(S6_P)</check6>
+<check7>$(S7_P)</check7>
+<check8>$(S8_P)</check8>
+<check9>$(S9_P)</check9>
+<check10>$(S10_P)</check10>
+<check11>$(S11_P)</check11>
+<check12>$(S12_P)</check12>
+<check13>$(S13_P)</check13>
+<check14>$(S14_P)</check14>
+<check15>$(S15_P)</check15>
+<check16>$(S16_P)</check16>
+<check17>$(S17_P)</check17>
+<check18>$(S18_P)</check18>
+<check19>$(S19_P)</check19>
+<check20>$(S20_P)</check20>
+<check21>$(S21_P)</check21>
+<check22>$(S22_P)</check22>
+<check23>$(S23_P)</check23>
+<check24>$(S24_P)</check24>
+<check25>$(S25_P)</check25>
+<check26>$(S26_P)</check26>
+<check27>$(S27_P)</check27>
+<check28>$(S28_P)</check28>
+<check29>$(S29_P)</check29>
+<check30>$(S30_P)</check30>
+<check31>$(S31_P)</check31>
+<check32>$(S32_P)</check32>
+<check33>$(S33_P)</check33>
+<check34>$(S34_P)</check34>
+<check35>$(S35_P)</check35>
+<check36>$(S36_P)</check36>
+<check37>$(S37_P)</check37>
+<check38>$(S38_P)</check38>
+<check39>$(S39_P)</check39>
+<check40>$(S40_P)</check40>
+<check41>$(S41_P)</check41>
+<check42>$(S42_P)</check42>
+<check43>$(S43_P)</check43>
+<check44>$(S44_P)</check44>
+<check45>$(S45_P)</check45>
+<check46>$(S46_P)</check46>
+<check47>$(S47_P)</check47>
+<check48>$(S48_P)</check48>
+<check49>$(S49_P)</check49>
+<check50>$(S50_P)</check50>
+<check51>$(S51_P)</check51>
+<check52>$(S52_P)</check52>
+<check53>$(S53_P)</check53>
+<check54>$(S54_P)</check54>
+<check55>$(S55_P)</check55>
+<check56>$(S56_P)</check56>
+<check57>$(S57_P)</check57>
+<check58>$(S58_P)</check58>
+<check59>$(S59_P)</check59>
+<check60>$(S60_P)</check60>
+<check61>$(S61_P)</check61>
+<check62>$(S62_P)</check62>
+<check63>$(S63_P)</check63>
+<check64>$(S64_P)</check64>
+<check65>$(S65_P)</check65>
+<check66>$(S66_P)</check66>
+<check67>$(S67_P)</check67>
+<check68>$(S68_P)</check68>
+<check69>$(S69_P)</check69>
+<check70>$(S70_P)</check70>
+<check71>$(S71_P)</check71>
+<check72>$(S72_P)</check72>
+<check73>$(S73_P)</check73>
+<check74>$(S74_P)</check74>
+<check75>$(S75_P)</check75>
+<check76>$(S76_P)</check76>
+<check77>$(S77_P)</check77>
+<check78>$(S78_P)</check78>
+<check79>$(S79_P)</check79>
+<check80>$(S80_P)</check80>
+<check81>$(S81_P)</check81>
+<check82>$(S82_P)</check82>
+<check83>$(S83_P)</check83>
+<check84>$(S84_P)</check84>
+<check85>$(S85_P)</check85>
+<check86>$(S86_P)</check86>
+<check87>$(S87_P)</check87>
+<check88>$(S88_P)</check88>
+<check89>$(S89_P)</check89>
+<check90>$(S90_P)</check90>
+<check91>$(S91_P)</check91>
+<check92>$(S92_P)</check92>
+<check93>$(S93_P)</check93>
+<check94>$(S94_P)</check94>
+<check95>$(S95_P)</check95>
+<check96>$(S96_P)</check96>
+<check97>$(S97_P)</check97>
+<check98>$(S98_P)</check98>
+<check99>$(S99_P)</check99>
+<check100>$(S100_P)</check100>
+<check101>$(S101_P)</check101>
+<check102>$(S102_P)</check102>
+<check103>$(S103_P)</check103>
+<check104>$(S104_P)</check104>
+<check105>$(S105_P)</check105>
+<check106>$(S106_P)</check106>
+<check107>$(S107_P)</check107>
+<check108>$(S108_P)</check108>
+<check109>$(S109_P)</check109>
+<check110>$(S110_P)</check110>
+<check111>$(S111_P)</check111>
+<check112>$(S112_P)</check112>
+<check113>$(S113_P)</check113>
+<check114>$(S114_P)</check114>
+<check115>$(S115_P)</check115>
+<check116>$(S116_P)</check116>
+<check117>$(S117_P)</check117>
+<check118>$(S118_P)</check118>
+<check119>$(S119_P)</check119>
+<check120>$(S120_P)</check120>
+<check121>$(S121_P)</check121>
+<check122>$(S122_P)</check122>
+<check123>$(S123_P)</check123>
+<check124>$(S124_P)</check124>
+<check125>$(S125_P)</check125>
+<check126>$(S126_P)</check126>
+<check127>$(S127_P)</check127>
+<check128>$(S128_P)</check128>
+<s1_forbid>$(S1_FORBID)</s1_forbid>
+<s2_forbid>$(S2_FORBID)</s2_forbid>
+<s3_forbid>$(S3_FORBID)</s3_forbid>
+<s4_forbid>$(S4_FORBID)</s4_forbid>
+<s5_forbid>$(S5_FORBID)</s5_forbid>
+<s6_forbid>$(S6_FORBID)</s6_forbid>
+<s7_forbid>$(S7_FORBID)</s7_forbid>
+<s8_forbid>$(S8_FORBID)</s8_forbid>
+<s9_forbid>$(S9_FORBID)</s9_forbid>
+<s10_forbid>$(S10_FORBID)</s10_forbid>
+<s11_forbid>$(S11_FORBID)</s11_forbid>
+<s12_forbid>$(S12_FORBID)</s12_forbid>
+<s13_forbid>$(S13_FORBID)</s13_forbid>
+<s14_forbid>$(S14_FORBID)</s14_forbid>
+<s15_forbid>$(S15_FORBID)</s15_forbid>
+<s16_forbid>$(S16_FORBID)</s16_forbid>
+<s17_forbid>$(S17_FORBID)</s17_forbid>
+<s18_forbid>$(S18_FORBID)</s18_forbid>
+<s19_forbid>$(S19_FORBID)</s19_forbid>
+<s20_forbid>$(S20_FORBID)</s20_forbid>
+<s21_forbid>$(S21_FORBID)</s21_forbid>
+<s22_forbid>$(S22_FORBID)</s22_forbid>
+<s23_forbid>$(S23_FORBID)</s23_forbid>
+<s24_forbid>$(S24_FORBID)</s24_forbid>
+<s25_forbid>$(S25_FORBID)</s25_forbid>
+<s26_forbid>$(S26_FORBID)</s26_forbid>
+<s27_forbid>$(S27_FORBID)</s27_forbid>
+<s28_forbid>$(S28_FORBID)</s28_forbid>
+<s29_forbid>$(S29_FORBID)</s29_forbid>
+<s30_forbid>$(S30_FORBID)</s30_forbid>
+<s31_forbid>$(S31_FORBID)</s31_forbid>
+<s32_forbid>$(S32_FORBID)</s32_forbid>
+<%if $(S1='0')>
+<l1_b>&lt;font color="#FF0000">$(S1_B)&lt;/font></l1_b>
+<%else>
+<l1_b>$(S1_B)</l1_b>
+<%endif>
+
+<%if $(S1_OL='1') && $(S1_FORBID!='1')>
+<l1_ol>SIM 1</l1_ol>
+<%else>
+<l1_ol>&lt;font color="#999999">SIM 1&lt;/font></l1_ol>
+<%endif>
+
+<%if $(S2='0')>
+<l2_b>&lt;font color="#FF0000">$(S2_B)&lt;/font></l2_b>
+<%else>
+<l2_b>$(S2_B)</l2_b>
+<%endif>
+
+<%if $(S2_OL='1') && $(S2_FORBID!='1')>
+<l2_ol>SIM 2</l2_ol>
+<%else>
+<l2_ol>&lt;font color="#999999">SIM 2&lt;/font></l2_ol>
+<%endif>
+
+<%if $(S3='0')>
+<l3_b>&lt;font color="#FF0000">$(S3_B)&lt;/font></l3_b>
+<%else>
+<l3_b>$(S3_B)</l3_b>
+<%endif>
+
+<%if $(S3_OL='1') && $(S3_FORBID!='1')>
+<l3_ol>SIM 3</l3_ol>
+<%else>
+<l3_ol>&lt;font color="#999999">SIM 3&lt;/font></l3_ol>
+<%endif>
+
+<%if $(S4='0')>
+<l4_b>&lt;font color="#FF0000">$(S4_B)&lt;/font></l4_b>
+<%else>
+<l4_b>$(S4_B)</l4_b>
+<%endif>
+
+<%if $(S4_OL='1') && $(S4_FORBID!='1')>
+<l4_ol>SIM 4</l4_ol>
+<%else>
+<l4_ol>&lt;font color="#999999">SIM 4&lt;/font></l4_ol>
+<%endif>
+
+<%if $(S5='0')>
+<l5_b>&lt;font color="#FF0000">$(S5_B)&lt;/font></l5_b>
+<%else>
+<l5_b>$(S5_B)</l5_b>
+<%endif>
+
+<%if $(S5_OL='1') && $(S5_FORBID!='1')>
+<l5_ol>SIM 5</l5_ol>
+<%else>
+<l5_ol>&lt;font color="#999999">SIM 5&lt;/font></l5_ol>
+<%endif>
+
+<%if $(S6='0')>
+<l6_b>&lt;font color="#FF0000">$(S6_B)&lt;/font></l6_b>
+<%else>
+<l6_b>$(S6_B)</l6_b>
+<%endif>
+
+<%if $(S6_OL='1') && $(S6_FORBID!='1')>
+<l6_ol>SIM 6</l6_ol>
+<%else>
+<l6_ol>&lt;font color="#999999">SIM 6&lt;/font></l6_ol>
+<%endif>
+
+<%if $(S7='0')>
+<l7_b>&lt;font color="#FF0000">$(S7_B)&lt;/font></l7_b>
+<%else>
+<l7_b>$(S7_B)</l7_b>
+<%endif>
+
+<%if $(S7_OL='1') && $(S7_FORBID!='1')>
+<l7_ol>SIM 7</l7_ol>
+<%else>
+<l7_ol>&lt;font color="#999999">SIM 7&lt;/font></l7_ol>
+<%endif>
+
+<%if $(S8='0')>
+<l8_b>&lt;font color="#FF0000">$(S8_B)&lt;/font></l8_b>
+<%else>
+<l8_b>$(S8_B)</l8_b>
+<%endif>
+
+<%if $(S8_OL='1') && $(S8_FORBID!='1')>
+<l8_ol>SIM 8</l8_ol>
+<%else>
+<l8_ol>&lt;font color="#999999">SIM 8&lt;/font></l8_ol>
+<%endif>
+
+<%if $(S9='0')>
+<l9_b>&lt;font color="#FF0000">$(S9_B)&lt;/font></l9_b>
+<%else>
+<l9_b>$(S9_B)</l9_b>
+<%endif>
+
+<%if $(S9_OL='1') && $(S9_FORBID!='1')>
+<l9_ol>SIM 9</l9_ol>
+<%else>
+<l9_ol>&lt;font color="#999999">SIM 9&lt;/font></l9_ol>
+<%endif>
+
+<%if $(S10='0')>
+<l10_b>&lt;font color="#FF0000">$(S10_B)&lt;/font></l10_b>
+<%else>
+<l10_b>$(S10_B)</l10_b>
+<%endif>
+
+<%if $(S10_OL='1') && $(S10_FORBID!='1')>
+<l10_ol>SIM 10</l10_ol>
+<%else>
+<l10_ol>&lt;font color="#999999">SIM 10&lt;/font></l10_ol>
+<%endif>
+
+<%if $(S11='0')>
+<l11_b>&lt;font color="#FF0000">$(S11_B)&lt;/font></l11_b>
+<%else>
+<l11_b>$(S11_B)</l11_b>
+<%endif>
+
+<%if $(S11_OL='1') && $(S11_FORBID!='1')>
+<l11_ol>SIM 11</l11_ol>
+<%else>
+<l11_ol>&lt;font color="#999999">SIM 11&lt;/font></l11_ol>
+<%endif>
+
+<%if $(S12='0')>
+<l12_b>&lt;font color="#FF0000">$(S12_B)&lt;/font></l12_b>
+<%else>
+<l12_b>$(S12_B)</l12_b>
+<%endif>
+
+<%if $(S12_OL='1') && $(S12_FORBID!='1')>
+<l12_ol>SIM 12</l12_ol>
+<%else>
+<l12_ol>&lt;font color="#999999">SIM 12&lt;/font></l12_ol>
+<%endif>
+
+<%if $(S13='0')>
+<l13_b>&lt;font color="#FF0000">$(S13_B)&lt;/font></l13_b>
+<%else>
+<l13_b>$(S13_B)</l13_b>
+<%endif>
+
+<%if $(S13_OL='1') && $(S13_FORBID!='1')>
+<l13_ol>SIM 13</l13_ol>
+<%else>
+<l13_ol>&lt;font color="#999999">SIM 13&lt;/font></l13_ol>
+<%endif>
+
+<%if $(S14='0')>
+<l14_b>&lt;font color="#FF0000">$(S14_B)&lt;/font></l14_b>
+<%else>
+<l14_b>$(S14_B)</l14_b>
+<%endif>
+
+<%if $(S14_OL='1') && $(S14_FORBID!='1')>
+<l14_ol>SIM 14</l14_ol>
+<%else>
+<l14_ol>&lt;font color="#999999">SIM 14&lt;/font></l14_ol>
+<%endif>
+
+<%if $(S15='0')>
+<l15_b>&lt;font color="#FF0000">$(S15_B)&lt;/font></l15_b>
+<%else>
+<l15_b>$(S15_B)</l15_b>
+<%endif>
+
+<%if $(S15_OL='1') && $(S15_FORBID!='1')>
+<l15_ol>SIM 15</l15_ol>
+<%else>
+<l15_ol>&lt;font color="#999999">SIM 15&lt;/font></l15_ol>
+<%endif>
+
+<%if $(S16='0')>
+<l16_b>&lt;font color="#FF0000">$(S16_B)&lt;/font></l16_b>
+<%else>
+<l16_b>$(S16_B)</l16_b>
+<%endif>
+
+<%if $(S16_OL='1') && $(S16_FORBID!='1')>
+<l16_ol>SIM 16</l16_ol>
+<%else>
+<l16_ol>&lt;font color="#999999">SIM 16&lt;/font></l16_ol>
+<%endif>
+
+<%if $(S17='0')>
+<l17_b>&lt;font color="#FF0000">$(S17_B)&lt;/font></l17_b>
+<%else>
+<l17_b>$(S17_B)</l17_b>
+<%endif>
+
+<%if $(S17_OL='1') && $(S17_FORBID!='1')>
+<l17_ol>SIM 17</l17_ol>
+<%else>
+<l17_ol>&lt;font color="#999999">SIM 17&lt;/font></l17_ol>
+<%endif>
+
+<%if $(S18='0')>
+<l18_b>&lt;font color="#FF0000">$(S18_B)&lt;/font></l18_b>
+<%else>
+<l18_b>$(S18_B)</l18_b>
+<%endif>
+
+<%if $(S18_OL='1') && $(S18_FORBID!='1')>
+<l18_ol>SIM 18</l18_ol>
+<%else>
+<l18_ol>&lt;font color="#999999">SIM 18&lt;/font></l18_ol>
+<%endif>
+
+<%if $(S19='0')>
+<l19_b>&lt;font color="#FF0000">$(S19_B)&lt;/font></l19_b>
+<%else>
+<l19_b>$(S19_B)</l19_b>
+<%endif>
+
+<%if $(S19_OL='1') && $(S19_FORBID!='1')>
+<l19_ol>SIM 19</l19_ol>
+<%else>
+<l19_ol>&lt;font color="#999999">SIM 19&lt;/font></l19_ol>
+<%endif>
+
+<%if $(S20='0')>
+<l20_b>&lt;font color="#FF0000">$(S20_B)&lt;/font></l20_b>
+<%else>
+<l20_b>$(S20_B)</l20_b>
+<%endif>
+
+<%if $(S20_OL='1') && $(S20_FORBID!='1')>
+<l20_ol>SIM 20</l20_ol>
+<%else>
+<l20_ol>&lt;font color="#999999">SIM 20&lt;/font></l20_ol>
+<%endif>
+
+<%if $(S21='0')>
+<l21_b>&lt;font color="#FF0000">$(S21_B)&lt;/font></l21_b>
+<%else>
+<l21_b>$(S21_B)</l21_b>
+<%endif>
+
+<%if $(S21_OL='1') && $(S21_FORBID!='1')>
+<l21_ol>SIM 21</l21_ol>
+<%else>
+<l21_ol>&lt;font color="#999999">SIM 21&lt;/font></l21_ol>
+<%endif>
+
+<%if $(S22='0')>
+<l22_b>&lt;font color="#FF0000">$(S22_B)&lt;/font></l22_b>
+<%else>
+<l22_b>$(S22_B)</l22_b>
+<%endif>
+
+<%if $(S22_OL='1') && $(S22_FORBID!='1')>
+<l22_ol>SIM 22</l22_ol>
+<%else>
+<l22_ol>&lt;font color="#999999">SIM 22&lt;/font></l22_ol>
+<%endif>
+
+<%if $(S23='0')>
+<l23_b>&lt;font color="#FF0000">$(S23_B)&lt;/font></l23_b>
+<%else>
+<l23_b>$(S23_B)</l23_b>
+<%endif>
+
+<%if $(S23_OL='1') && $(S23_FORBID!='1')>
+<l23_ol>SIM 23</l23_ol>
+<%else>
+<l23_ol>&lt;font color="#999999">SIM 23&lt;/font></l23_ol>
+<%endif>
+
+<%if $(S24='0')>
+<l24_b>&lt;font color="#FF0000">$(S24_B)&lt;/font></l24_b>
+<%else>
+<l24_b>$(S24_B)</l24_b>
+<%endif>
+
+<%if $(S24_OL='1') && $(S24_FORBID!='1')>
+<l24_ol>SIM 24</l24_ol>
+<%else>
+<l24_ol>&lt;font color="#999999">SIM 24&lt;/font></l24_ol>
+<%endif>
+
+<%if $(S25='0')>
+<l25_b>&lt;font color="#FF0000">$(S25_B)&lt;/font></l25_b>
+<%else>
+<l25_b>$(S25_B)</l25_b>
+<%endif>
+
+<%if $(S25_OL='1') && $(S25_FORBID!='1')>
+<l25_ol>SIM 25</l25_ol>
+<%else>
+<l25_ol>&lt;font color="#999999">SIM 25&lt;/font></l25_ol>
+<%endif>
+
+<%if $(S26='0')>
+<l26_b>&lt;font color="#FF0000">$(S26_B)&lt;/font></l26_b>
+<%else>
+<l26_b>$(S26_B)</l26_b>
+<%endif>
+
+<%if $(S26_OL='1') && $(S26_FORBID!='1')>
+<l26_ol>SIM 26</l26_ol>
+<%else>
+<l26_ol>&lt;font color="#999999">SIM 26&lt;/font></l26_ol>
+<%endif>
+
+<%if $(S27='0')>
+<l27_b>&lt;font color="#FF0000">$(S27_B)&lt;/font></l27_b>
+<%else>
+<l27_b>$(S27_B)</l27_b>
+<%endif>
+
+<%if $(S27_OL='1') && $(S27_FORBID!='1')>
+<l27_ol>SIM 27</l27_ol>
+<%else>
+<l27_ol>&lt;font color="#999999">SIM 27&lt;/font></l27_ol>
+<%endif>
+
+<%if $(S28='0')>
+<l28_b>&lt;font color="#FF0000">$(S28_B)&lt;/font></l28_b>
+<%else>
+<l28_b>$(S28_B)</l28_b>
+<%endif>
+
+<%if $(S28_OL='1') && $(S28_FORBID!='1')>
+<l28_ol>SIM 28</l28_ol>
+<%else>
+<l28_ol>&lt;font color="#999999">SIM 28&lt;/font></l28_ol>
+<%endif>
+
+<%if $(S29='0')>
+<l29_b>&lt;font color="#FF0000">$(S29_B)&lt;/font></l29_b>
+<%else>
+<l29_b>$(S29_B)</l29_b>
+<%endif>
+
+<%if $(S29_OL='1') && $(S29_FORBID!='1')>
+<l29_ol>SIM 29</l29_ol>
+<%else>
+<l29_ol>&lt;font color="#999999">SIM 29&lt;/font></l29_ol>
+<%endif>
+
+<%if $(S30='0')>
+<l30_b>&lt;font color="#FF0000">$(S30_B)&lt;/font></l30_b>
+<%else>
+<l30_b>$(S30_B)</l30_b>
+<%endif>
+
+<%if $(S30_OL='1') && $(S30_FORBID!='1')>
+<l30_ol>SIM 30</l30_ol>
+<%else>
+<l30_ol>&lt;font color="#999999">SIM 30&lt;/font></l30_ol>
+<%endif>
+
+<%if $(S31='0')>
+<l31_b>&lt;font color="#FF0000">$(S31_B)&lt;/font></l31_b>
+<%else>
+<l31_b>$(S31_B)</l31_b>
+<%endif>
+
+<%if $(S31_OL='1') && $(S31_FORBID!='1')>
+<l31_ol>SIM 31</l31_ol>
+<%else>
+<l31_ol>&lt;font color="#999999">SIM 31&lt;/font></l31_ol>
+<%endif>
+
+<%if $(S32='0')>
+<l32_b>&lt;font color="#FF0000">$(S32_B)&lt;/font></l32_b>
+<%else>
+<l32_b>$(S32_B)</l32_b>
+<%endif>
+
+<%if $(S32_OL='1') && $(S32_FORBID!='1')>
+<l32_ol>SIM 32</l32_ol>
+<%else>
+<l32_ol>&lt;font color="#999999">SIM 32&lt;/font></l32_ol>
+<%endif>
+
+<%if $(S33_L='0')>
+<l33_b>&lt;font color="#FF0000">$(S33_B)&lt;/font></l33_b>
+<%else>
+<l33_b>$(S33_B)</l33_b>
+<%endif>
+
+<%if $(S33_OL='1') && $(S33_FORBID!='1')>
+<l33_ol>SIM 33</l33_ol>
+<%else>
+<l33_ol>&lt;font color="#999999">SIM 33&lt;/font></l33_ol>
+<%endif>
+
+<%if $(S34_L='0')>
+<l34_b>&lt;font color="#FF0000">$(S34_B)&lt;/font></l34_b>
+<%else>
+<l34_b>$(S34_B)</l34_b>
+<%endif>
+
+<%if $(S34_OL='1') && $(S34_FORBID!='1')>
+<l34_ol>SIM 34</l34_ol>
+<%else>
+<l34_ol>&lt;font color="#999999">SIM 34&lt;/font></l34_ol>
+<%endif>
+
+<%if $(S35_L='0')>
+<l35_b>&lt;font color="#FF0000">$(S35_B)&lt;/font></l35_b>
+<%else>
+<l35_b>$(S35_B)</l35_b>
+<%endif>
+
+<%if $(S35_OL='1') && $(S35_FORBID!='1')>
+<l35_ol>SIM 35</l35_ol>
+<%else>
+<l35_ol>&lt;font color="#999999">SIM 35&lt;/font></l35_ol>
+<%endif>
+
+<%if $(S36_L='0')>
+<l36_b>&lt;font color="#FF0000">$(S36_B)&lt;/font></l36_b>
+<%else>
+<l36_b>$(S36_B)</l36_b>
+<%endif>
+
+<%if $(S36_OL='1') && $(S36_FORBID!='1')>
+<l36_ol>SIM 36</l36_ol>
+<%else>
+<l36_ol>&lt;font color="#999999">SIM 36&lt;/font></l36_ol>
+<%endif>
+
+<%if $(S37_L='0')>
+<l37_b>&lt;font color="#FF0000">$(S37_B)&lt;/font></l37_b>
+<%else>
+<l37_b>$(S37_B)</l37_b>
+<%endif>
+
+<%if $(S37_OL='1') && $(S37_FORBID!='1')>
+<l37_ol>SIM 37</l37_ol>
+<%else>
+<l37_ol>&lt;font color="#999999">SIM 37&lt;/font></l37_ol>
+<%endif>
+
+<%if $(S38_L='0')>
+<l38_b>&lt;font color="#FF0000">$(S38_B)&lt;/font></l38_b>
+<%else>
+<l38_b>$(S38_B)</l38_b>
+<%endif>
+
+<%if $(S38_OL='1') && $(S38_FORBID!='1')>
+<l38_ol>SIM 38</l38_ol>
+<%else>
+<l38_ol>&lt;font color="#999999">SIM 38&lt;/font></l38_ol>
+<%endif>
+
+<%if $(S39_L='0')>
+<l39_b>&lt;font color="#FF0000">$(S39_B)&lt;/font></l39_b>
+<%else>
+<l39_b>$(S39_B)</l39_b>
+<%endif>
+
+<%if $(S39_OL='1') && $(S39_FORBID!='1')>
+<l39_ol>SIM 39</l39_ol>
+<%else>
+<l39_ol>&lt;font color="#999999">SIM 39&lt;/font></l39_ol>
+<%endif>
+
+<%if $(S40_L='0')>
+<l40_b>&lt;font color="#FF0000">$(S40_B)&lt;/font></l40_b>
+<%else>
+<l40_b>$(S40_B)</l40_b>
+<%endif>
+
+<%if $(S40_OL='1') && $(S40_FORBID!='1')>
+<l40_ol>SIM 40</l40_ol>
+<%else>
+<l40_ol>&lt;font color="#999999">SIM 40&lt;/font></l40_ol>
+<%endif>
+
+<%if $(S41_L='0')>
+<l41_b>&lt;font color="#FF0000">$(S41_B)&lt;/font></l41_b>
+<%else>
+<l41_b>$(S41_B)</l41_b>
+<%endif>
+
+<%if $(S41_OL='1') && $(S41_FORBID!='1')>
+<l41_ol>SIM 41</l41_ol>
+<%else>
+<l41_ol>&lt;font color="#999999">SIM 41&lt;/font></l41_ol>
+<%endif>
+
+<%if $(S42_L='0')>
+<l42_b>&lt;font color="#FF0000">$(S42_B)&lt;/font></l42_b>
+<%else>
+<l42_b>$(S42_B)</l42_b>
+<%endif>
+
+<%if $(S42_OL='1') && $(S42_FORBID!='1')>
+<l42_ol>SIM 42</l42_ol>
+<%else>
+<l42_ol>&lt;font color="#999999">SIM 42&lt;/font></l42_ol>
+<%endif>
+
+<%if $(S43_L='0')>
+<l43_b>&lt;font color="#FF0000">$(S43_B)&lt;/font></l43_b>
+<%else>
+<l43_b>$(S43_B)</l43_b>
+<%endif>
+
+<%if $(S43_OL='1') && $(S43_FORBID!='1')>
+<l43_ol>SIM 43</l43_ol>
+<%else>
+<l43_ol>&lt;font color="#999999">SIM 43&lt;/font></l43_ol>
+<%endif>
+
+<%if $(S44_L='0')>
+<l44_b>&lt;font color="#FF0000">$(S44_B)&lt;/font></l44_b>
+<%else>
+<l44_b>$(S44_B)</l44_b>
+<%endif>
+
+<%if $(S44_OL='1') && $(S44_FORBID!='1')>
+<l44_ol>SIM 44</l44_ol>
+<%else>
+<l44_ol>&lt;font color="#999999">SIM 44&lt;/font></l44_ol>
+<%endif>
+
+<%if $(S45_L='0')>
+<l45_b>&lt;font color="#FF0000">$(S45_B)&lt;/font></l45_b>
+<%else>
+<l45_b>$(S45_B)</l45_b>
+<%endif>
+
+<%if $(S45_OL='1') && $(S45_FORBID!='1')>
+<l45_ol>SIM 45</l45_ol>
+<%else>
+<l45_ol>&lt;font color="#999999">SIM 45&lt;/font></l45_ol>
+<%endif>
+
+<%if $(S46_L='0')>
+<l46_b>&lt;font color="#FF0000">$(S46_B)&lt;/font></l46_b>
+<%else>
+<l46_b>$(S46_B)</l46_b>
+<%endif>
+
+<%if $(S46_OL='1') && $(S46_FORBID!='1')>
+<l46_ol>SIM 46</l46_ol>
+<%else>
+<l46_ol>&lt;font color="#999999">SIM 46&lt;/font></l46_ol>
+<%endif>
+
+<%if $(S47_L='0')>
+<l47_b>&lt;font color="#FF0000">$(S47_B)&lt;/font></l47_b>
+<%else>
+<l47_b>$(S47_B)</l47_b>
+<%endif>
+
+<%if $(S47_OL='1') && $(S47_FORBID!='1')>
+<l47_ol>SIM 47</l47_ol>
+<%else>
+<l47_ol>&lt;font color="#999999">SIM 47&lt;/font></l47_ol>
+<%endif>
+
+<%if $(S48_L='0')>
+<l48_b>&lt;font color="#FF0000">$(S48_B)&lt;/font></l48_b>
+<%else>
+<l48_b>$(S48_B)</l48_b>
+<%endif>
+
+<%if $(S48_OL='1') && $(S48_FORBID!='1')>
+<l48_ol>SIM 48</l48_ol>
+<%else>
+<l48_ol>&lt;font color="#999999">SIM 48&lt;/font></l48_ol>
+<%endif>
+
+<%if $(S49_L='0')>
+<l49_b>&lt;font color="#FF0000">$(S49_B)&lt;/font></l49_b>
+<%else>
+<l49_b>$(S49_B)</l49_b>
+<%endif>
+
+<%if $(S49_OL='1') && $(S49_FORBID!='1')>
+<l49_ol>SIM 49</l49_ol>
+<%else>
+<l49_ol>&lt;font color="#999999">SIM 49&lt;/font></l49_ol>
+<%endif>
+
+<%if $(S50_L='0')>
+<l50_b>&lt;font color="#FF0000">$(S50_B)&lt;/font></l50_b>
+<%else>
+<l50_b>$(S50_B)</l50_b>
+<%endif>
+
+<%if $(S50_OL='1') && $(S50_FORBID!='1')>
+<l50_ol>SIM 50</l50_ol>
+<%else>
+<l50_ol>&lt;font color="#999999">SIM 50&lt;/font></l50_ol>
+<%endif>
+
+<%if $(S51_L='0')>
+<l51_b>&lt;font color="#FF0000">$(S51_B)&lt;/font></l51_b>
+<%else>
+<l51_b>$(S51_B)</l51_b>
+<%endif>
+
+<%if $(S51_OL='1') && $(S51_FORBID!='1')>
+<l51_ol>SIM 51</l51_ol>
+<%else>
+<l51_ol>&lt;font color="#999999">SIM 51&lt;/font></l51_ol>
+<%endif>
+
+<%if $(S52_L='0')>
+<l52_b>&lt;font color="#FF0000">$(S52_B)&lt;/font></l52_b>
+<%else>
+<l52_b>$(S52_B)</l52_b>
+<%endif>
+
+<%if $(S52_OL='1') && $(S52_FORBID!='1')>
+<l52_ol>SIM 52</l52_ol>
+<%else>
+<l52_ol>&lt;font color="#999999">SIM 52&lt;/font></l52_ol>
+<%endif>
+
+<%if $(S53_L='0')>
+<l53_b>&lt;font color="#FF0000">$(S53_B)&lt;/font></l53_b>
+<%else>
+<l53_b>$(S53_B)</l53_b>
+<%endif>
+
+<%if $(S53_OL='1') && $(S53_FORBID!='1')>
+<l53_ol>SIM 53</l53_ol>
+<%else>
+<l53_ol>&lt;font color="#999999">SIM 53&lt;/font></l53_ol>
+<%endif>
+
+<%if $(S54_L='0')>
+<l54_b>&lt;font color="#FF0000">$(S54_B)&lt;/font></l54_b>
+<%else>
+<l54_b>$(S54_B)</l54_b>
+<%endif>
+
+<%if $(S54_OL='1') && $(S54_FORBID!='1')>
+<l54_ol>SIM 54</l54_ol>
+<%else>
+<l54_ol>&lt;font color="#999999">SIM 54&lt;/font></l54_ol>
+<%endif>
+
+<%if $(S55_L='0')>
+<l55_b>&lt;font color="#FF0000">$(S55_B)&lt;/font></l55_b>
+<%else>
+<l55_b>$(S55_B)</l55_b>
+<%endif>
+
+<%if $(S55_OL='1') && $(S55_FORBID!='1')>
+<l55_ol>SIM 55</l55_ol>
+<%else>
+<l55_ol>&lt;font color="#999999">SIM 55&lt;/font></l55_ol>
+<%endif>
+
+<%if $(S56_L='0')>
+<l56_b>&lt;font color="#FF0000">$(S56_B)&lt;/font></l56_b>
+<%else>
+<l56_b>$(S56_B)</l56_b>
+<%endif>
+
+<%if $(S56_OL='1') && $(S56_FORBID!='1')>
+<l56_ol>SIM 56</l56_ol>
+<%else>
+<l56_ol>&lt;font color="#999999">SIM 56&lt;/font></l56_ol>
+<%endif>
+
+<%if $(S57_L='0')>
+<l57_b>&lt;font color="#FF0000">$(S57_B)&lt;/font></l57_b>
+<%else>
+<l57_b>$(S57_B)</l57_b>
+<%endif>
+
+<%if $(S57_OL='1') && $(S57_FORBID!='1')>
+<l57_ol>SIM 57</l57_ol>
+<%else>
+<l57_ol>&lt;font color="#999999">SIM 57&lt;/font></l57_ol>
+<%endif>
+
+<%if $(S58_L='0')>
+<l58_b>&lt;font color="#FF0000">$(S58_B)&lt;/font></l58_b>
+<%else>
+<l58_b>$(S58_B)</l58_b>
+<%endif>
+
+<%if $(S58_OL='1') && $(S58_FORBID!='1')>
+<l58_ol>SIM 58</l58_ol>
+<%else>
+<l58_ol>&lt;font color="#999999">SIM 58&lt;/font></l58_ol>
+<%endif>
+
+<%if $(S59_L='0')>
+<l59_b>&lt;font color="#FF0000">$(S59_B)&lt;/font></l59_b>
+<%else>
+<l59_b>$(S59_B)</l59_b>
+<%endif>
+
+<%if $(S59_OL='1') && $(S59_FORBID!='1')>
+<l59_ol>SIM 59</l59_ol>
+<%else>
+<l59_ol>&lt;font color="#999999">SIM 59&lt;/font></l59_ol>
+<%endif>
+
+<%if $(S60_L='0')>
+<l60_b>&lt;font color="#FF0000">$(S60_B)&lt;/font></l60_b>
+<%else>
+<l60_b>$(S60_B)</l60_b>
+<%endif>
+
+<%if $(S60_OL='1') && $(S60_FORBID!='1')>
+<l60_ol>SIM 60</l60_ol>
+<%else>
+<l60_ol>&lt;font color="#999999">SIM 60&lt;/font></l60_ol>
+<%endif>
+
+<%if $(S61_L='0')>
+<l61_b>&lt;font color="#FF0000">$(S61_B)&lt;/font></l61_b>
+<%else>
+<l61_b>$(S61_B)</l61_b>
+<%endif>
+
+<%if $(S61_OL='1') && $(S61_FORBID!='1')>
+<l61_ol>SIM 61</l61_ol>
+<%else>
+<l61_ol>&lt;font color="#999999">SIM 61&lt;/font></l61_ol>
+<%endif>
+
+<%if $(S62_L='0')>
+<l62_b>&lt;font color="#FF0000">$(S62_B)&lt;/font></l62_b>
+<%else>
+<l62_b>$(S62_B)</l62_b>
+<%endif>
+
+<%if $(S62_OL='1') && $(S62_FORBID!='1')>
+<l62_ol>SIM 62</l62_ol>
+<%else>
+<l62_ol>&lt;font color="#999999">SIM 62&lt;/font></l62_ol>
+<%endif>
+
+<%if $(S63_L='0')>
+<l63_b>&lt;font color="#FF0000">$(S63_B)&lt;/font></l63_b>
+<%else>
+<l63_b>$(S63_B)</l63_b>
+<%endif>
+
+<%if $(S63_OL='1') && $(S63_FORBID!='1')>
+<l63_ol>SIM 63</l63_ol>
+<%else>
+<l63_ol>&lt;font color="#999999">SIM 63&lt;/font></l63_ol>
+<%endif>
+
+<%if $(S64_L='0')>
+<l64_b>&lt;font color="#FF0000">$(S64_B)&lt;/font></l64_b>
+<%else>
+<l64_b>$(S64_B)</l64_b>
+<%endif>
+
+<%if $(S64_OL='1') && $(S64_FORBID!='1')>
+<l64_ol>SIM 64</l64_ol>
+<%else>
+<l64_ol>&lt;font color="#999999">SIM 64&lt;/font></l64_ol>
+<%endif>
+
+<%if $(S65_L='0')>
+<l65_b>&lt;font color="#FF0000">$(S65_B)&lt;/font></l65_b>
+<%else>
+<l65_b>$(S65_B)</l65_b>
+<%endif>
+
+<%if $(S65_OL='1') && $(S65_FORBID!='1')>
+<l65_ol>SIM 65</l65_ol>
+<%else>
+<l65_ol>&lt;font color="#999999">SIM 65&lt;/font></l65_ol>
+<%endif>
+
+<%if $(S66_L='0')>
+<l66_b>&lt;font color="#FF0000">$(S66_B)&lt;/font></l66_b>
+<%else>
+<l66_b>$(S66_B)</l66_b>
+<%endif>
+
+<%if $(S66_OL='1') && $(S66_FORBID!='1')>
+<l66_ol>SIM 66</l66_ol>
+<%else>
+<l66_ol>&lt;font color="#999999">SIM 66&lt;/font></l66_ol>
+<%endif>
+
+<%if $(S67_L='0')>
+<l67_b>&lt;font color="#FF0000">$(S67_B)&lt;/font></l67_b>
+<%else>
+<l67_b>$(S67_B)</l67_b>
+<%endif>
+
+<%if $(S67_OL='1') && $(S67_FORBID!='1')>
+<l67_ol>SIM 67</l67_ol>
+<%else>
+<l67_ol>&lt;font color="#999999">SIM 67&lt;/font></l67_ol>
+<%endif>
+
+<%if $(S68_L='0')>
+<l68_b>&lt;font color="#FF0000">$(S68_B)&lt;/font></l68_b>
+<%else>
+<l68_b>$(S68_B)</l68_b>
+<%endif>
+
+<%if $(S68_OL='1') && $(S68_FORBID!='1')>
+<l68_ol>SIM 68</l68_ol>
+<%else>
+<l68_ol>&lt;font color="#999999">SIM 68&lt;/font></l68_ol>
+<%endif>
+
+<%if $(S69_L='0')>
+<l69_b>&lt;font color="#FF0000">$(S69_B)&lt;/font></l69_b>
+<%else>
+<l69_b>$(S69_B)</l69_b>
+<%endif>
+
+<%if $(S69_OL='1') && $(S69_FORBID!='1')>
+<l69_ol>SIM 69</l69_ol>
+<%else>
+<l69_ol>&lt;font color="#999999">SIM 69&lt;/font></l69_ol>
+<%endif>
+
+<%if $(S70_L='0')>
+<l70_b>&lt;font color="#FF0000">$(S70_B)&lt;/font></l70_b>
+<%else>
+<l70_b>$(S70_B)</l70_b>
+<%endif>
+
+<%if $(S70_OL='1') && $(S70_FORBID!='1')>
+<l70_ol>SIM 70</l70_ol>
+<%else>
+<l70_ol>&lt;font color="#999999">SIM 70&lt;/font></l70_ol>
+<%endif>
+
+<%if $(S71_L='0')>
+<l71_b>&lt;font color="#FF0000">$(S71_B)&lt;/font></l71_b>
+<%else>
+<l71_b>$(S71_B)</l71_b>
+<%endif>
+
+<%if $(S71_OL='1') && $(S71_FORBID!='1')>
+<l71_ol>SIM 71</l71_ol>
+<%else>
+<l71_ol>&lt;font color="#999999">SIM 71&lt;/font></l71_ol>
+<%endif>
+
+<%if $(S72_L='0')>
+<l72_b>&lt;font color="#FF0000">$(S72_B)&lt;/font></l72_b>
+<%else>
+<l72_b>$(S72_B)</l72_b>
+<%endif>
+
+<%if $(S72_OL='1') && $(S72_FORBID!='1')>
+<l72_ol>SIM 72</l72_ol>
+<%else>
+<l72_ol>&lt;font color="#999999">SIM 72&lt;/font></l72_ol>
+<%endif>
+
+<%if $(S73_L='0')>
+<l73_b>&lt;font color="#FF0000">$(S73_B)&lt;/font></l73_b>
+<%else>
+<l73_b>$(S73_B)</l73_b>
+<%endif>
+
+<%if $(S73_OL='1') && $(S73_FORBID!='1')>
+<l73_ol>SIM 73</l73_ol>
+<%else>
+<l73_ol>&lt;font color="#999999">SIM 73&lt;/font></l73_ol>
+<%endif>
+
+<%if $(S74_L='0')>
+<l74_b>&lt;font color="#FF0000">$(S74_B)&lt;/font></l74_b>
+<%else>
+<l74_b>$(S74_B)</l74_b>
+<%endif>
+
+<%if $(S74_OL='1') && $(S74_FORBID!='1')>
+<l74_ol>SIM 74</l74_ol>
+<%else>
+<l74_ol>&lt;font color="#999999">SIM 74&lt;/font></l74_ol>
+<%endif>
+
+<%if $(S75_L='0')>
+<l75_b>&lt;font color="#FF0000">$(S75_B)&lt;/font></l75_b>
+<%else>
+<l75_b>$(S75_B)</l75_b>
+<%endif>
+
+<%if $(S75_OL='1') && $(S75_FORBID!='1')>
+<l75_ol>SIM 75</l75_ol>
+<%else>
+<l75_ol>&lt;font color="#999999">SIM 75&lt;/font></l75_ol>
+<%endif>
+
+<%if $(S76_L='0')>
+<l76_b>&lt;font color="#FF0000">$(S76_B)&lt;/font></l76_b>
+<%else>
+<l76_b>$(S76_B)</l76_b>
+<%endif>
+
+<%if $(S76_OL='1') && $(S76_FORBID!='1')>
+<l76_ol>SIM 76</l76_ol>
+<%else>
+<l76_ol>&lt;font color="#999999">SIM 76&lt;/font></l76_ol>
+<%endif>
+
+<%if $(S77_L='0')>
+<l77_b>&lt;font color="#FF0000">$(S77_B)&lt;/font></l77_b>
+<%else>
+<l77_b>$(S77_B)</l77_b>
+<%endif>
+
+<%if $(S77_OL='1') && $(S77_FORBID!='1')>
+<l77_ol>SIM 77</l77_ol>
+<%else>
+<l77_ol>&lt;font color="#999999">SIM 77&lt;/font></l77_ol>
+<%endif>
+
+<%if $(S78_L='0')>
+<l78_b>&lt;font color="#FF0000">$(S78_B)&lt;/font></l78_b>
+<%else>
+<l78_b>$(S78_B)</l78_b>
+<%endif>
+
+<%if $(S78_OL='1') && $(S78_FORBID!='1')>
+<l78_ol>SIM 78</l78_ol>
+<%else>
+<l78_ol>&lt;font color="#999999">SIM 78&lt;/font></l78_ol>
+<%endif>
+
+<%if $(S79_L='0')>
+<l79_b>&lt;font color="#FF0000">$(S79_B)&lt;/font></l79_b>
+<%else>
+<l79_b>$(S79_B)</l79_b>
+<%endif>
+
+<%if $(S79_OL='1') && $(S79_FORBID!='1')>
+<l79_ol>SIM 79</l79_ol>
+<%else>
+<l79_ol>&lt;font color="#999999">SIM 79&lt;/font></l79_ol>
+<%endif>
+
+<%if $(S80_L='0')>
+<l80_b>&lt;font color="#FF0000">$(S80_B)&lt;/font></l80_b>
+<%else>
+<l80_b>$(S80_B)</l80_b>
+<%endif>
+
+<%if $(S80_OL='1') && $(S80_FORBID!='1')>
+<l80_ol>SIM 80</l80_ol>
+<%else>
+<l80_ol>&lt;font color="#999999">SIM 80&lt;/font></l80_ol>
+<%endif>
+
+<%if $(S81_L='0')>
+<l81_b>&lt;font color="#FF0000">$(S81_B)&lt;/font></l81_b>
+<%else>
+<l81_b>$(S81_B)</l81_b>
+<%endif>
+
+<%if $(S81_OL='1') && $(S81_FORBID!='1')>
+<l81_ol>SIM 81</l81_ol>
+<%else>
+<l81_ol>&lt;font color="#999999">SIM 81&lt;/font></l81_ol>
+<%endif>
+
+<%if $(S82_L='0')>
+<l82_b>&lt;font color="#FF0000">$(S82_B)&lt;/font></l82_b>
+<%else>
+<l82_b>$(S82_B)</l82_b>
+<%endif>
+
+<%if $(S82_OL='1') && $(S82_FORBID!='1')>
+<l82_ol>SIM 82</l82_ol>
+<%else>
+<l82_ol>&lt;font color="#999999">SIM 82&lt;/font></l82_ol>
+<%endif>
+
+<%if $(S83_L='0')>
+<l83_b>&lt;font color="#FF0000">$(S83_B)&lt;/font></l83_b>
+<%else>
+<l83_b>$(S83_B)</l83_b>
+<%endif>
+
+<%if $(S83_OL='1') && $(S83_FORBID!='1')>
+<l83_ol>SIM 83</l83_ol>
+<%else>
+<l83_ol>&lt;font color="#999999">SIM 83&lt;/font></l83_ol>
+<%endif>
+
+<%if $(S84_L='0')>
+<l84_b>&lt;font color="#FF0000">$(S84_B)&lt;/font></l84_b>
+<%else>
+<l84_b>$(S84_B)</l84_b>
+<%endif>
+
+<%if $(S84_OL='1') && $(S84_FORBID!='1')>
+<l84_ol>SIM 84</l84_ol>
+<%else>
+<l84_ol>&lt;font color="#999999">SIM 84&lt;/font></l84_ol>
+<%endif>
+
+<%if $(S85_L='0')>
+<l85_b>&lt;font color="#FF0000">$(S85_B)&lt;/font></l85_b>
+<%else>
+<l85_b>$(S85_B)</l85_b>
+<%endif>
+
+<%if $(S85_OL='1') && $(S85_FORBID!='1')>
+<l85_ol>SIM 85</l85_ol>
+<%else>
+<l85_ol>&lt;font color="#999999">SIM 85&lt;/font></l85_ol>
+<%endif>
+
+<%if $(S86_L='0')>
+<l86_b>&lt;font color="#FF0000">$(S86_B)&lt;/font></l86_b>
+<%else>
+<l86_b>$(S86_B)</l86_b>
+<%endif>
+
+<%if $(S86_OL='1') && $(S86_FORBID!='1')>
+<l86_ol>SIM 86</l86_ol>
+<%else>
+<l86_ol>&lt;font color="#999999">SIM 86&lt;/font></l86_ol>
+<%endif>
+
+<%if $(S87_L='0')>
+<l87_b>&lt;font color="#FF0000">$(S87_B)&lt;/font></l87_b>
+<%else>
+<l87_b>$(S87_B)</l87_b>
+<%endif>
+
+<%if $(S87_OL='1') && $(S87_FORBID!='1')>
+<l87_ol>SIM 87</l87_ol>
+<%else>
+<l87_ol>&lt;font color="#999999">SIM 87&lt;/font></l87_ol>
+<%endif>
+
+<%if $(S88_L='0')>
+<l88_b>&lt;font color="#FF0000">$(S88_B)&lt;/font></l88_b>
+<%else>
+<l88_b>$(S88_B)</l88_b>
+<%endif>
+
+<%if $(S88_OL='1') && $(S88_FORBID!='1')>
+<l88_ol>SIM 88</l88_ol>
+<%else>
+<l88_ol>&lt;font color="#999999">SIM 88&lt;/font></l88_ol>
+<%endif>
+
+<%if $(S89_L='0')>
+<l89_b>&lt;font color="#FF0000">$(S89_B)&lt;/font></l89_b>
+<%else>
+<l89_b>$(S89_B)</l89_b>
+<%endif>
+
+<%if $(S89_OL='1') && $(S89_FORBID!='1')>
+<l89_ol>SIM 89</l89_ol>
+<%else>
+<l89_ol>&lt;font color="#999999">SIM 89&lt;/font></l89_ol>
+<%endif>
+
+<%if $(S90_L='0')>
+<l90_b>&lt;font color="#FF0000">$(S90_B)&lt;/font></l90_b>
+<%else>
+<l90_b>$(S90_B)</l90_b>
+<%endif>
+
+<%if $(S90_OL='1') && $(S90_FORBID!='1')>
+<l90_ol>SIM 90</l90_ol>
+<%else>
+<l90_ol>&lt;font color="#999999">SIM 90&lt;/font></l90_ol>
+<%endif>
+
+<%if $(S91_L='0')>
+<l91_b>&lt;font color="#FF0000">$(S91_B)&lt;/font></l91_b>
+<%else>
+<l91_b>$(S91_B)</l91_b>
+<%endif>
+
+<%if $(S91_OL='1') && $(S91_FORBID!='1')>
+<l91_ol>SIM 91</l91_ol>
+<%else>
+<l91_ol>&lt;font color="#999999">SIM 91&lt;/font></l91_ol>
+<%endif>
+
+<%if $(S92_L='0')>
+<l92_b>&lt;font color="#FF0000">$(S92_B)&lt;/font></l92_b>
+<%else>
+<l92_b>$(S92_B)</l92_b>
+<%endif>
+
+<%if $(S92_OL='1') && $(S92_FORBID!='1')>
+<l92_ol>SIM 92</l92_ol>
+<%else>
+<l92_ol>&lt;font color="#999999">SIM 92&lt;/font></l92_ol>
+<%endif>
+
+<%if $(S93_L='0')>
+<l93_b>&lt;font color="#FF0000">$(S93_B)&lt;/font></l93_b>
+<%else>
+<l93_b>$(S93_B)</l93_b>
+<%endif>
+
+<%if $(S93_OL='1') && $(S93_FORBID!='1')>
+<l93_ol>SIM 93</l93_ol>
+<%else>
+<l93_ol>&lt;font color="#999999">SIM 93&lt;/font></l93_ol>
+<%endif>
+
+<%if $(S94_L='0')>
+<l94_b>&lt;font color="#FF0000">$(S94_B)&lt;/font></l94_b>
+<%else>
+<l94_b>$(S94_B)</l94_b>
+<%endif>
+
+<%if $(S94_OL='1') && $(S94_FORBID!='1')>
+<l94_ol>SIM 94</l94_ol>
+<%else>
+<l94_ol>&lt;font color="#999999">SIM 94&lt;/font></l94_ol>
+<%endif>
+
+<%if $(S95_L='0')>
+<l95_b>&lt;font color="#FF0000">$(S95_B)&lt;/font></l95_b>
+<%else>
+<l95_b>$(S95_B)</l95_b>
+<%endif>
+
+<%if $(S95_OL='1') && $(S95_FORBID!='1')>
+<l95_ol>SIM 95</l95_ol>
+<%else>
+<l95_ol>&lt;font color="#999999">SIM 95&lt;/font></l95_ol>
+<%endif>
+
+<%if $(S96_L='0')>
+<l96_b>&lt;font color="#FF0000">$(S96_B)&lt;/font></l96_b>
+<%else>
+<l96_b>$(S96_B)</l96_b>
+<%endif>
+
+<%if $(S96_OL='1') && $(S96_FORBID!='1')>
+<l96_ol>SIM 96</l96_ol>
+<%else>
+<l96_ol>&lt;font color="#999999">SIM 96&lt;/font></l96_ol>
+<%endif>
+
+<%if $(S97_L='0')>
+<l97_b>&lt;font color="#FF0000">$(S97_B)&lt;/font></l97_b>
+<%else>
+<l97_b>$(S97_B)</l97_b>
+<%endif>
+
+<%if $(S97_OL='1') && $(S97_FORBID!='1')>
+<l97_ol>SIM 97</l97_ol>
+<%else>
+<l97_ol>&lt;font color="#999999">SIM 97&lt;/font></l97_ol>
+<%endif>
+
+<%if $(S98_L='0')>
+<l98_b>&lt;font color="#FF0000">$(S98_B)&lt;/font></l98_b>
+<%else>
+<l98_b>$(S98_B)</l98_b>
+<%endif>
+
+<%if $(S98_OL='1') && $(S98_FORBID!='1')>
+<l98_ol>SIM 98</l98_ol>
+<%else>
+<l98_ol>&lt;font color="#999999">SIM 98&lt;/font></l98_ol>
+<%endif>
+
+<%if $(S99_L='0')>
+<l99_b>&lt;font color="#FF0000">$(S99_B)&lt;/font></l99_b>
+<%else>
+<l99_b>$(S99_B)</l99_b>
+<%endif>
+
+<%if $(S99_OL='1') && $(S99_FORBID!='1')>
+<l99_ol>SIM 99</l99_ol>
+<%else>
+<l99_ol>&lt;font color="#999999">SIM 99&lt;/font></l99_ol>
+<%endif>
+
+<%if $(S100_L='0')>
+<l100_b>&lt;font color="#FF0000">$(S100_B)&lt;/font></l100_b>
+<%else>
+<l100_b>$(S100_B)</l100_b>
+<%endif>
+
+<%if $(S100_OL='1') && $(S100_FORBID!='1')>
+<l100_ol>SIM 100</l100_ol>
+<%else>
+<l100_ol>&lt;font color="#999999">SIM 100&lt;/font></l100_ol>
+<%endif>
+
+<%if $(S101_L='0')>
+<l101_b>&lt;font color="#FF0000">$(S101_B)&lt;/font></l101_b>
+<%else>
+<l101_b>$(S101_B)</l101_b>
+<%endif>
+
+<%if $(S101_OL='1') && $(S101_FORBID!='1')>
+<l101_ol>SIM 101</l101_ol>
+<%else>
+<l101_ol>&lt;font color="#999999">SIM 101&lt;/font></l101_ol>
+<%endif>
+
+<%if $(S102_L='0')>
+<l102_b>&lt;font color="#FF0000">$(S102_B)&lt;/font></l102_b>
+<%else>
+<l102_b>$(S102_B)</l102_b>
+<%endif>
+
+<%if $(S102_OL='1') && $(S102_FORBID!='1')>
+<l102_ol>SIM 102</l102_ol>
+<%else>
+<l102_ol>&lt;font color="#999999">SIM 102&lt;/font></l102_ol>
+<%endif>
+
+<%if $(S103_L='0')>
+<l103_b>&lt;font color="#FF0000">$(S103_B)&lt;/font></l103_b>
+<%else>
+<l103_b>$(S103_B)</l103_b>
+<%endif>
+
+<%if $(S103_OL='1') && $(S103_FORBID!='1')>
+<l103_ol>SIM 103</l103_ol>
+<%else>
+<l103_ol>&lt;font color="#999999">SIM 103&lt;/font></l103_ol>
+<%endif>
+
+<%if $(S104_L='0')>
+<l104_b>&lt;font color="#FF0000">$(S104_B)&lt;/font></l104_b>
+<%else>
+<l104_b>$(S104_B)</l104_b>
+<%endif>
+
+<%if $(S104_OL='1') && $(S104_FORBID!='1')>
+<l104_ol>SIM 104</l104_ol>
+<%else>
+<l104_ol>&lt;font color="#999999">SIM 104&lt;/font></l104_ol>
+<%endif>
+
+<%if $(S105_L='0')>
+<l105_b>&lt;font color="#FF0000">$(S105_B)&lt;/font></l105_b>
+<%else>
+<l105_b>$(S105_B)</l105_b>
+<%endif>
+
+<%if $(S105_OL='1') && $(S105_FORBID!='1')>
+<l105_ol>SIM 105</l105_ol>
+<%else>
+<l105_ol>&lt;font color="#999999">SIM 105&lt;/font></l105_ol>
+<%endif>
+
+<%if $(S106_L='0')>
+<l106_b>&lt;font color="#FF0000">$(S106_B)&lt;/font></l106_b>
+<%else>
+<l106_b>$(S106_B)</l106_b>
+<%endif>
+
+<%if $(S106_OL='1') && $(S106_FORBID!='1')>
+<l106_ol>SIM 106</l106_ol>
+<%else>
+<l106_ol>&lt;font color="#999999">SIM 106&lt;/font></l106_ol>
+<%endif>
+
+<%if $(S107_L='0')>
+<l107_b>&lt;font color="#FF0000">$(S107_B)&lt;/font></l107_b>
+<%else>
+<l107_b>$(S107_B)</l107_b>
+<%endif>
+
+<%if $(S107_OL='1') && $(S107_FORBID!='1')>
+<l107_ol>SIM 107</l107_ol>
+<%else>
+<l107_ol>&lt;font color="#999999">SIM 107&lt;/font></l107_ol>
+<%endif>
+
+<%if $(S108_L='0')>
+<l108_b>&lt;font color="#FF0000">$(S108_B)&lt;/font></l108_b>
+<%else>
+<l108_b>$(S108_B)</l108_b>
+<%endif>
+
+<%if $(S108_OL='1') && $(S108_FORBID!='1')>
+<l108_ol>SIM 108</l108_ol>
+<%else>
+<l108_ol>&lt;font color="#999999">SIM 108&lt;/font></l108_ol>
+<%endif>
+
+<%if $(S109_L='0')>
+<l109_b>&lt;font color="#FF0000">$(S109_B)&lt;/font></l109_b>
+<%else>
+<l109_b>$(S109_B)</l109_b>
+<%endif>
+
+<%if $(S109_OL='1') && $(S109_FORBID!='1')>
+<l109_ol>SIM 109</l109_ol>
+<%else>
+<l109_ol>&lt;font color="#999999">SIM 109&lt;/font></l109_ol>
+<%endif>
+
+<%if $(S110_L='0')>
+<l110_b>&lt;font color="#FF0000">$(S110_B)&lt;/font></l110_b>
+<%else>
+<l110_b>$(S110_B)</l110_b>
+<%endif>
+
+<%if $(S110_OL='1') && $(S110_FORBID!='1')>
+<l110_ol>SIM 110</l110_ol>
+<%else>
+<l110_ol>&lt;font color="#999999">SIM 110&lt;/font></l110_ol>
+<%endif>
+
+<%if $(S111_L='0')>
+<l111_b>&lt;font color="#FF0000">$(S111_B)&lt;/font></l111_b>
+<%else>
+<l111_b>$(S111_B)</l111_b>
+<%endif>
+
+<%if $(S111_OL='1') && $(S111_FORBID!='1')>
+<l111_ol>SIM 111</l111_ol>
+<%else>
+<l111_ol>&lt;font color="#999999">SIM 111&lt;/font></l111_ol>
+<%endif>
+
+<%if $(S112_L='0')>
+<l112_b>&lt;font color="#FF0000">$(S112_B)&lt;/font></l112_b>
+<%else>
+<l112_b>$(S112_B)</l112_b>
+<%endif>
+
+<%if $(S112_OL='1') && $(S112_FORBID!='1')>
+<l112_ol>SIM 112</l112_ol>
+<%else>
+<l112_ol>&lt;font color="#999999">SIM 112&lt;/font></l112_ol>
+<%endif>
+
+<%if $(S113_L='0')>
+<l113_b>&lt;font color="#FF0000">$(S113_B)&lt;/font></l113_b>
+<%else>
+<l113_b>$(S113_B)</l113_b>
+<%endif>
+
+<%if $(S113_OL='1') && $(S113_FORBID!='1')>
+<l113_ol>SIM 113</l113_ol>
+<%else>
+<l113_ol>&lt;font color="#999999">SIM 113&lt;/font></l113_ol>
+<%endif>
+
+<%if $(S114_L='0')>
+<l114_b>&lt;font color="#FF0000">$(S114_B)&lt;/font></l114_b>
+<%else>
+<l114_b>$(S114_B)</l114_b>
+<%endif>
+
+<%if $(S114_OL='1') && $(S114_FORBID!='1')>
+<l114_ol>SIM 114</l114_ol>
+<%else>
+<l114_ol>&lt;font color="#999999">SIM 114&lt;/font></l114_ol>
+<%endif>
+
+<%if $(S115_L='0')>
+<l115_b>&lt;font color="#FF0000">$(S115_B)&lt;/font></l115_b>
+<%else>
+<l115_b>$(S115_B)</l115_b>
+<%endif>
+
+<%if $(S115_OL='1') && $(S115_FORBID!='1')>
+<l115_ol>SIM 115</l115_ol>
+<%else>
+<l115_ol>&lt;font color="#999999">SIM 115&lt;/font></l115_ol>
+<%endif>
+
+<%if $(S116_L='0')>
+<l116_b>&lt;font color="#FF0000">$(S116_B)&lt;/font></l116_b>
+<%else>
+<l116_b>$(S116_B)</l116_b>
+<%endif>
+
+<%if $(S116_OL='1') && $(S116_FORBID!='1')>
+<l116_ol>SIM 116</l116_ol>
+<%else>
+<l116_ol>&lt;font color="#999999">SIM 116&lt;/font></l116_ol>
+<%endif>
+
+<%if $(S117_L='0')>
+<l117_b>&lt;font color="#FF0000">$(S117_B)&lt;/font></l117_b>
+<%else>
+<l117_b>$(S117_B)</l117_b>
+<%endif>
+
+<%if $(S117_OL='1') && $(S117_FORBID!='1')>
+<l117_ol>SIM 117</l117_ol>
+<%else>
+<l117_ol>&lt;font color="#999999">SIM 117&lt;/font></l117_ol>
+<%endif>
+
+<%if $(S118_L='0')>
+<l118_b>&lt;font color="#FF0000">$(S118_B)&lt;/font></l118_b>
+<%else>
+<l118_b>$(S118_B)</l118_b>
+<%endif>
+
+<%if $(S118_OL='1') && $(S118_FORBID!='1')>
+<l118_ol>SIM 118</l118_ol>
+<%else>
+<l118_ol>&lt;font color="#999999">SIM 118&lt;/font></l118_ol>
+<%endif>
+
+<%if $(S119_L='0')>
+<l119_b>&lt;font color="#FF0000">$(S119_B)&lt;/font></l119_b>
+<%else>
+<l119_b>$(S119_B)</l119_b>
+<%endif>
+
+<%if $(S119_OL='1') && $(S119_FORBID!='1')>
+<l119_ol>SIM 119</l119_ol>
+<%else>
+<l119_ol>&lt;font color="#999999">SIM 119&lt;/font></l119_ol>
+<%endif>
+
+<%if $(S120_L='0')>
+<l120_b>&lt;font color="#FF0000">$(S120_B)&lt;/font></l120_b>
+<%else>
+<l120_b>$(S120_B)</l120_b>
+<%endif>
+
+<%if $(S120_OL='1') && $(S120_FORBID!='1')>
+<l120_ol>SIM 120</l120_ol>
+<%else>
+<l120_ol>&lt;font color="#999999">SIM 120&lt;/font></l120_ol>
+<%endif>
+
+<%if $(S121_L='0')>
+<l121_b>&lt;font color="#FF0000">$(S121_B)&lt;/font></l121_b>
+<%else>
+<l121_b>$(S121_B)</l121_b>
+<%endif>
+
+<%if $(S121_OL='1') && $(S121_FORBID!='1')>
+<l121_ol>SIM 121</l121_ol>
+<%else>
+<l121_ol>&lt;font color="#999999">SIM 121&lt;/font></l121_ol>
+<%endif>
+
+<%if $(S122_L='0')>
+<l122_b>&lt;font color="#FF0000">$(S122_B)&lt;/font></l122_b>
+<%else>
+<l122_b>$(S122_B)</l122_b>
+<%endif>
+
+<%if $(S122_OL='1') && $(S122_FORBID!='1')>
+<l122_ol>SIM 122</l122_ol>
+<%else>
+<l122_ol>&lt;font color="#999999">SIM 122&lt;/font></l122_ol>
+<%endif>
+
+<%if $(S123_L='0')>
+<l123_b>&lt;font color="#FF0000">$(S123_B)&lt;/font></l123_b>
+<%else>
+<l123_b>$(S123_B)</l123_b>
+<%endif>
+
+<%if $(S123_OL='1') && $(S123_FORBID!='1')>
+<l123_ol>SIM 123</l123_ol>
+<%else>
+<l123_ol>&lt;font color="#999999">SIM 123&lt;/font></l123_ol>
+<%endif>
+
+<%if $(S124_L='0')>
+<l124_b>&lt;font color="#FF0000">$(S124_B)&lt;/font></l124_b>
+<%else>
+<l124_b>$(S124_B)</l124_b>
+<%endif>
+
+<%if $(S124_OL='1') && $(S124_FORBID!='1')>
+<l124_ol>SIM 124</l124_ol>
+<%else>
+<l124_ol>&lt;font color="#999999">SIM 124&lt;/font></l124_ol>
+<%endif>
+
+<%if $(S125_L='0')>
+<l125_b>&lt;font color="#FF0000">$(S125_B)&lt;/font></l125_b>
+<%else>
+<l125_b>$(S125_B)</l125_b>
+<%endif>
+
+<%if $(S125_OL='1') && $(S125_FORBID!='1')>
+<l125_ol>SIM 125</l125_ol>
+<%else>
+<l125_ol>&lt;font color="#999999">SIM 125&lt;/font></l125_ol>
+<%endif>
+
+<%if $(S126_L='0')>
+<l126_b>&lt;font color="#FF0000">$(S126_B)&lt;/font></l126_b>
+<%else>
+<l126_b>$(S126_B)</l126_b>
+<%endif>
+
+<%if $(S126_OL='1') && $(S126_FORBID!='1')>
+<l126_ol>SIM 126</l126_ol>
+<%else>
+<l126_ol>&lt;font color="#999999">SIM 126&lt;/font></l126_ol>
+<%endif>
+
+<%if $(S127_L='0')>
+<l127_b>&lt;font color="#FF0000">$(S127_B)&lt;/font></l127_b>
+<%else>
+<l127_b>$(S127_B)</l127_b>
+<%endif>
+
+<%if $(S127_OL='1') && $(S127_FORBID!='1')>
+<l127_ol>SIM 127</l127_ol>
+<%else>
+<l127_ol>&lt;font color="#999999">SIM 127&lt;/font></l127_ol>
+<%endif>
+
+<%if $(S128_L='0')>
+<l128_b>&lt;font color="#FF0000">$(S128_B)&lt;/font></l128_b>
+<%else>
+<l128_b>$(S128_B)</l128_b>
+<%endif>
+
+<%if $(S128_OL='1') && $(S128_FORBID!='1')>
+<l128_ol>SIM 128</l128_ol>
+<%else>
+<l128_ol>&lt;font color="#999999">SIM 128&lt;/font></l128_ol>
+<%endif>
+
+
+
+
+
+</status>

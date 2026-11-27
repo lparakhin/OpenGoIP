@@ -1,0 +1,917 @@
+<%if $(httpd.requestMethod='POST')>
+	<%if $(action="dial") && $(telnum!='') && $(duration!='')>
+		<%call system.exec: /httpd_bin/echocmd, DIAL$(line),$(telnum),$(duration)>
+	<%endif>
+<%endif>
+<script lang="javascript" src="/script/ajaxroutine.js"></script>
+
+<script lang="javascript">
+
+<%if $(httpd.requestMethod='POST')>
+function getElementText(elem)
+{
+	if(elem.childNodes.length > 0){
+		if(elem.childNodes.length > 1){
+			return elem.childNodes[1].nodeValue;
+		}
+		else {
+			return elem.firstChild.nodeValue;
+		}
+	}
+	return "";
+}
+
+function set_status()
+{
+        var myajax=ajaxpack.ajaxobj;
+        if (myajax.readyState == 4){ //if request of file completed
+                if (myajax.status==200){
+			var i;
+			for(i=1;i<=$(TELPORT);i++){
+				var stagetags=myajax.responseXML.getElementsByTagName("line"+i+"_gsm_status");
+				if(stagetags.length){
+					document.getElementById("line"+i+"_gsm_status").innerHTML=getElementText(stagetags[0]);
+				}
+				stagetags=myajax.responseXML.getElementsByTagName("line"+i+"_state");
+				if(stagetags.length){
+					document.getElementById("line"+i+"_state").innerHTML=getElementText(stagetags[0]);
+				}
+			}
+                }
+                setTimeout('get_gsm_status()', 2000)
+        }
+}
+
+function get_gsm_status()
+{
+	ajaxpack.postAjaxRequest("../en_US/dial.xml", "", set_status, "text/xml")
+}
+
+setTimeout('get_gsm_status()', 2000);
+<%endif>
+
+function dial_check(frm){
+	var poststr;
+
+	if((frm["line"][0].checked && "$(LINE1_GSM_STATUS)" == "LOGIN") || 
+	   (frm["line"][1].checked && "$(LINE2_GSM_STATUS)" == "LOGIN") || 
+	   (frm["line"][2].checked && "$(LINE3_GSM_STATUS)" == "LOGIN") || 
+	   (frm["line"][3].checked && "$(LINE4_GSM_STATUS)" == "LOGIN")
+	<%if $(TELPORT -ge 5)>
+	   || (frm["line"][4].checked && "$(LINE5_GSM_STATUS)" == "LOGIN")
+	<%endif>
+	<%if $(TELPORT -ge 6)>
+	   || (frm["line"][5].checked && "$(LINE6_GSM_STATUS)" == "LOGIN")
+	<%endif>
+	<%if $(TELPORT -ge 7)>
+	   || (frm["line"][6].checked && "$(LINE7_GSM_STATUS)" == "LOGIN") 
+	<%endif>
+	<%if $(TELPORT -ge 8)>
+	   || (frm["line"][7].checked && "$(LINE8_GSM_STATUS)" == "LOGIN")
+	<%endif>
+        <%if $(TELPORT -ge 9)>
+           || (frm["line"][8].checked && "$(LINE9_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 10)>
+           || (frm["line"][9].checked && "$(LINE10_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 11)>
+           || (frm["line"][10].checked && "$(LINE11_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 12)>
+           || (frm["line"][11].checked && "$(LINE12_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 13)>
+           || (frm["line"][12].checked && "$(LINE13_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 14)>
+           || (frm["line"][13].checked && "$(LINE14_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 15)>
+           || (frm["line"][14].checked && "$(LINE15_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 16)>
+           || (frm["line"][15].checked && "$(LINE16_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 17)>
+           || (frm["line"][16].checked && "$(LINE17_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 18)>
+           || (frm["line"][17].checked && "$(LINE18_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 19)>
+           || (frm["line"][18].checked && "$(LINE19_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 20)>
+           || (frm["line"][19].checked && "$(LINE20_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 21)>
+           || (frm["line"][20].checked && "$(LINE21_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 22)>
+           || (frm["line"][21].checked && "$(LINE22_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 23)>
+           || (frm["line"][22].checked && "$(LINE23_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 24)>
+           || (frm["line"][23].checked && "$(LINE24_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 25)>
+           || (frm["line"][24].checked && "$(LINE25_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 26)>
+           || (frm["line"][25].checked && "$(LINE26_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 27)>
+           || (frm["line"][26].checked && "$(LINE27_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 28)>
+           || (frm["line"][27].checked && "$(LINE28_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 29)>
+           || (frm["line"][28].checked && "$(LINE29_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 30)>
+           || (frm["line"][29].checked && "$(LINE30_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 31)>
+           || (frm["line"][30].checked && "$(LINE31_GSM_STATUS)" == "LOGIN")
+        <%endif>
+        <%if $(TELPORT -ge 32)>
+           || (frm["line"][31].checked && "$(LINE32_GSM_STATUS)" == "LOGIN")
+        <%endif>
+	){
+	}
+	else {
+		window.alert("GSM LINE LOGOUT!");
+		return false
+	}
+	if(frm["telnum"].value == ""){
+		window.alert("phone number should not be empty!");
+		return false
+	}
+        if(frm["duration"].value == ""){
+                window.alert("duration should not be empty!");
+                return false
+        }
+	return true
+}
+
+</script>
+<div>
+<form action="tools.html?type=dial" method="post" onSubmit="return dial_check(this);">
+	<div>
+	<table border="0" cellpadding="0" cellspacing="0" width="100%">
+	<tr>
+		<td colspan="3" class="title2" height="25">ºô½Ð²âÊÔ</td>
+	</tr>
+        <tr>
+                <td colspan="3" class="text">
+             <table border="0" cellpadding="0" cellspacing="0" width="100%">
+		</tr>
+                <tr>
+                <td class="text"><input type=radio name="line" value="1" onclick="toggle2('dial_tab', $(TELPORT)+1, 0)" checked>ÏßÂ·1</td>
+                <%if $(TELPORT -ge 2)>
+                <td class="text"><input type=radio name="line" value="2" onclick="toggle2('dial_tab', $(TELPORT)+1, 1)">ÏßÂ·2</td>
+                <%endif>
+                <%if $(TELPORT -ge 3)>
+                <td class="text"><input type=radio name="line" value="3" onclick="toggle2('dial_tab', $(TELPORT)+1, 2)">ÏßÂ·3</td>
+                <%endif>
+                <%if $(TELPORT -ge 4)>
+                <td class="text"><input type=radio name="line" value="4" onclick="toggle2('dial_tab', $(TELPORT)+1, 3)">ÏßÂ·4</td>
+                <%endif>
+                <%if $(TELPORT -ge 5)>
+                <td class="text"><input type=radio name="line" value="5" onclick="toggle2('dial_tab', $(TELPORT)+1, 4)">ÏßÂ·5</td>
+                <%endif>
+                <%if $(TELPORT -ge 6)>
+                <td class="text"><input type=radio name="line" value="6" onclick="toggle2('dial_tab', $(TELPORT)+1, 5)">ÏßÂ·6</td>
+                <%endif>
+                <%if $(TELPORT -ge 7)>
+                <td class="text"><input type=radio name="line" value="7" onclick="toggle2('dial_tab', $(TELPORT)+1, 6)">ÏßÂ·7</td>
+                <%endif>
+                <%if $(TELPORT -ge 8)>
+                <td class="text"><input type=radio name="line" value="8" onclick="toggle2('dial_tab', $(TELPORT)+1, 7)">ÏßÂ·8</td>
+                <%endif>
+                </tr>
+                <tr>
+                <%if $(TELPORT -ge 9)>
+                <td class="text"><input type=radio name="line" value="9" onclick="toggle2('dial_tab', $(TELPORT)+1, 8)">ÏßÂ·9</td>
+                <%endif>
+                <%if $(TELPORT -ge 10)>
+                <td class="text"><input type=radio name="line" value="10" onclick="toggle2('dial_tab', $(TELPORT)+1, 9)">ÏßÂ·10</td>
+                <%endif>
+                <%if $(TELPORT -ge 11)>
+                <td class="text"><input type=radio name="line" value="11" onclick="toggle2('dial_tab', $(TELPORT)+1, 10)">ÏßÂ·11</td>
+                <%endif>
+                <%if $(TELPORT -ge 12)>
+                <td class="text"><input type=radio name="line" value="12" onclick="toggle2('dial_tab', $(TELPORT)+1, 11)">ÏßÂ·12</td>
+                <%endif>
+                <%if $(TELPORT -ge 13)>
+                <td class="text"><input type=radio name="line" value="13" onclick="toggle2('dial_tab', $(TELPORT)+1, 12)">ÏßÂ·13</td>
+                <%endif>
+                <%if $(TELPORT -ge 14)>
+                <td class="text"><input type=radio name="line" value="14" onclick="toggle2('dial_tab', $(TELPORT)+1, 13)">ÏßÂ·14</td>
+                <%endif>
+                <%if $(TELPORT -ge 15)>
+                <td class="text"><input type=radio name="line" value="15" onclick="toggle2('dial_tab', $(TELPORT)+1, 14)">ÏßÂ·15</td>
+                <%endif>
+                <%if $(TELPORT -ge 16)>
+                <td class="text"><input type=radio name="line" value="16" onclick="toggle2('dial_tab', $(TELPORT)+1, 15)">ÏßÂ·16</td>
+                <%endif>
+                </tr>
+                <tr>
+                <%if $(TELPORT -ge 17)>
+                <td class="text"><input type=radio name="line" value="17" onclick="toggle2('dial_tab', $(TELPORT)+1, 16)">ÏßÂ·17</td>
+                <%endif>
+                <%if $(TELPORT -ge 18)>
+                <td class="text"><input type=radio name="line" value="18" onclick="toggle2('dial_tab', $(TELPORT)+1, 17)">ÏßÂ·18</td>
+                <%endif>
+                <%if $(TELPORT -ge 19)>
+                <td class="text"><input type=radio name="line" value="19" onclick="toggle2('dial_tab', $(TELPORT)+1, 18)">ÏßÂ·19</td>
+                <%endif>
+                <%if $(TELPORT -ge 20)>
+                <td class="text"><input type=radio name="line" value="20" onclick="toggle2('dial_tab', $(TELPORT)+1, 19)">ÏßÂ·20</td>
+                <%endif>
+                <%if $(TELPORT -ge 21)>
+                <td class="text"><input type=radio name="line" value="21" onclick="toggle2('dial_tab', $(TELPORT)+1, 20)">ÏßÂ·21</td>
+                <%endif>
+                <%if $(TELPORT -ge 22)>
+                <td class="text"><input type=radio name="line" value="22" onclick="toggle2('dial_tab', $(TELPORT)+1, 21)">ÏßÂ·22</td>
+                <%endif>
+                <%if $(TELPORT -ge 23)>
+                <td class="text"><input type=radio name="line" value="23" onclick="toggle2('dial_tab', $(TELPORT)+1, 22)">ÏßÂ·23</td>
+                <%endif>
+                <%if $(TELPORT -ge 24)>
+                <td class="text"><input type=radio name="line" value="24" onclick="toggle2('dial_tab', $(TELPORT)+1, 23)">ÏßÂ·24</td>
+                <%endif>
+                </tr>
+                <tr>
+                <%if $(TELPORT -ge 25)>
+                <td class="text"><input type=radio name="line" value="25" onclick="toggle2('dial_tab', $(TELPORT)+1, 24)">ÏßÂ·25</td>
+                <%endif>
+                <%if $(TELPORT -ge 26)>
+                <td class="text"><input type=radio name="line" value="26" onclick="toggle2('dial_tab', $(TELPORT)+1, 25)">ÏßÂ·26</td>
+                <%endif>
+                <%if $(TELPORT -ge 27)>
+                <td class="text"><input type=radio name="line" value="27" onclick="toggle2('dial_tab', $(TELPORT)+1, 26)">ÏßÂ·27</td>
+                <%endif>
+                <%if $(TELPORT -ge 28)>
+                <td class="text"><input type=radio name="line" value="28" onclick="toggle2('dial_tab', $(TELPORT)+1, 27)">ÏßÂ·28</td>
+                <%endif>
+                <%if $(TELPORT -ge 29)>
+                <td class="text"><input type=radio name="line" value="29" onclick="toggle2('dial_tab', $(TELPORT)+1, 28)">ÏßÂ·29</td>
+                <%endif>
+                <%if $(TELPORT -ge 30)>
+                <td class="text"><input type=radio name="line" value="30" onclick="toggle2('dial_tab', $(TELPORT)+1, 29)">ÏßÂ·30</td>
+                <%endif>
+                <%if $(TELPORT -ge 31)>
+                <td class="text"><input type=radio name="line" value="31" onclick="toggle2('dial_tab', $(TELPORT)+1, 30)">ÏßÂ·31</td>
+                <%endif>
+                <%if $(TELPORT -ge 32)>
+                <td class="text"><input type=radio name="line" value="32" onclick="toggle2('dial_tab', $(TELPORT)+1, 31)">ÏßÂ·32</td>
+                <%endif>
+                </tr>
+              </table>
+                </td>
+	      </tr>
+	</table>
+	</div>
+	<!-- -->
+<%if $(TELPORT -ge 1)>
+        <div id="dial_tab_0_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 1 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line1_gsm_status">$(LINE1_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 1 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line1_gsm_number">$(L1_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 1 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line1_state">$(LINE1_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 2)>
+        <div id="dial_tab_1_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 2 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line2_gsm_status">$(LINE2_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 2 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line2_gsm_number">$(L2_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 2 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line2_state">$(LINE2_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 3)>
+        <div id="dial_tab_2_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 3 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line3_gsm_status">$(LINE3_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 3 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line3_gsm_number">$(L3_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 3 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line3_state">$(LINE3_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 4)>
+        <div id="dial_tab_3_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 4 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line4_gsm_status">$(LINE4_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 4 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line4_gsm_number">$(L4_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 4 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line4_state">$(LINE4_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 5)>
+        <div id="dial_tab_4_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 5 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line5_gsm_status">$(LINE5_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 5 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line5_gsm_number">$(L5_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 5 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line5_state">$(LINE5_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 6)>
+        <div id="dial_tab_5_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 6 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line6_gsm_status">$(LINE6_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 6 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line6_gsm_number">$(L6_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 6 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line6_state">$(LINE6_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 7)>
+        <div id="dial_tab_6_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 7 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line7_gsm_status">$(LINE7_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 7 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line7_gsm_number">$(L7_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 7 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line7_state">$(LINE7_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 8)>
+        <div id="dial_tab_7_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 8 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line8_gsm_status">$(LINE8_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 8 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line8_gsm_number">$(L8_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 8 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line8_state">$(LINE8_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 9)>
+        <div id="dial_tab_8_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 9 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line9_gsm_status">$(LINE9_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 9 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line9_gsm_number">$(L9_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 9 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line9_state">$(LINE9_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 10)>
+        <div id="dial_tab_9_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 10 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line10_gsm_status">$(LINE10_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 10 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line10_gsm_number">$(L10_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 10 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line10_state">$(LINE10_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 11)>
+        <div id="dial_tab_10_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 11 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line11_gsm_status">$(LINE11_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 11 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line11_gsm_number">$(L11_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 11 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line11_state">$(LINE11_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 12)>
+        <div id="dial_tab_11_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 12 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line12_gsm_status">$(LINE12_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 12 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line12_gsm_number">$(L12_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 12 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line12_state">$(LINE12_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 13)>
+        <div id="dial_tab_12_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 13 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line13_gsm_status">$(LINE13_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 13 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line13_gsm_number">$(L13_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 13 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line13_state">$(LINE13_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 14)>
+        <div id="dial_tab_13_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 14 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line14_gsm_status">$(LINE14_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 14 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line14_gsm_number">$(L14_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 14 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line14_state">$(LINE14_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 15)>
+        <div id="dial_tab_14_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 15 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line15_gsm_status">$(LINE15_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 15 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line15_gsm_number">$(L15_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 15 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line15_state">$(LINE15_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 16)>
+        <div id="dial_tab_15_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 16 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line16_gsm_status">$(LINE16_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 16 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line16_gsm_number">$(L16_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 16 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line16_state">$(LINE16_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 17)>
+        <div id="dial_tab_16_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 17 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line17_gsm_status">$(LINE17_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 17 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line17_gsm_number">$(L17_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 17 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line17_state">$(LINE17_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 18)>
+        <div id="dial_tab_17_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 18 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line18_gsm_status">$(LINE18_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 18 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line18_gsm_number">$(L18_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 18 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line18_state">$(LINE18_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 19)>
+        <div id="dial_tab_18_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 19 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line19_gsm_status">$(LINE19_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 19 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line19_gsm_number">$(L19_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 19 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line19_state">$(LINE19_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 20)>
+        <div id="dial_tab_19_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 20 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line20_gsm_status">$(LINE20_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 20 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line20_gsm_number">$(L20_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 20 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line20_state">$(LINE20_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 21)>
+        <div id="dial_tab_20_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 21 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line21_gsm_status">$(LINE21_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 21 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line21_gsm_number">$(L21_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 21 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line21_state">$(LINE21_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 22)>
+        <div id="dial_tab_21_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 22 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line22_gsm_status">$(LINE22_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 22 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line22_gsm_number">$(L22_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 22 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line22_state">$(LINE22_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 23)>
+        <div id="dial_tab_22_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 23 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line23_gsm_status">$(LINE23_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 23 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line23_gsm_number">$(L23_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 23 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line23_state">$(LINE23_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 24)>
+        <div id="dial_tab_23_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 24 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line24_gsm_status">$(LINE24_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 24 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line24_gsm_number">$(L24_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 24 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line24_state">$(LINE24_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 25)>
+        <div id="dial_tab_24_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 25 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line25_gsm_status">$(LINE25_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 25 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line25_gsm_number">$(L25_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 25 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line25_state">$(LINE25_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 26)>
+        <div id="dial_tab_25_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 26 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line26_gsm_status">$(LINE26_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 26 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line26_gsm_number">$(L26_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 26 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line26_state">$(LINE26_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 27)>
+        <div id="dial_tab_26_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 27 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line27_gsm_status">$(LINE27_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 27 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line27_gsm_number">$(L27_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 27 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line27_state">$(LINE27_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 28)>
+        <div id="dial_tab_27_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 28 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line28_gsm_status">$(LINE28_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 28 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line28_gsm_number">$(L28_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 28 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line28_state">$(LINE28_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 29)>
+        <div id="dial_tab_28_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 29 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line29_gsm_status">$(LINE29_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 29 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line29_gsm_number">$(L29_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 29 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line29_state">$(LINE29_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 30)>
+        <div id="dial_tab_29_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 30 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line30_gsm_status">$(LINE30_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 30 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line30_gsm_number">$(L30_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 30 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line30_state">$(LINE30_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 31)>
+        <div id="dial_tab_30_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 31 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line31_gsm_status">$(LINE31_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 31 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line31_gsm_number">$(L31_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 31 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line31_state">$(LINE31_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+<%if $(TELPORT -ge 32)>
+        <div id="dial_tab_31_div" class="invisible">
+                <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 32 $(GSM_MODULE!='MC8618'?'GSM':'CDMA'):</td>
+                                <td width="160" class="text" id="line32_gsm_status">$(LINE32_GSM_STATUS)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 32 $(GSM_MODULE!='MC8618'?'SIM':'UIM')ºÅÂë:</td>
+                                <td width="160" class="text" id="line32_gsm_number">$(L32_GSM_NUMBER)</td>
+                        </tr>
+                        <tr>
+                                <td width="120" height="25" class="title1" align="right">Line 32 ×´Ì¬:</td>
+                                <td width="160" class="text" id="line32_state">$(LINE32_STATE)</td>
+                        </tr>
+
+                </table>
+        </div>
+<%endif>
+
+<input type="hIdden" name="dialkey" value="$(system.time)">
+<input type="hIdden" name="action" value="dial">
+<table border="0" cellpadding="0" cellspacing="0" width="100%">
+	<tr>
+		<td class="title1" width="120" align="right" height="30">ºô½ÐºÅÂë:</td>
+		<td align="center" width="120"><input type="text" name="telnum" class="edit" style="width:100"></td>
+		<td></td>
+	</tr>
+	<tr>
+		<td class="title1" align="right" height="30">Í¨»°Ê±¼ä(Ãë):</td>
+		<td align="center" width="120"><input type="text" name="duration" class="edit" style="width:100" value="5" onblur="onblur_check_integer(this, 1, 600)" onfocus="onfocus_check_integer(this, 1, 600)"></td>
+		<td><input type="submit" name="dial" class="button" value="ºô½Ð"></td>
+	</tr>
+</table>
+</form>
+
+
+</div>
+<script lang="javascript">
+var line_obj = document.getElementsByName("line"); 
+<%if $(line!='')>
+line_obj[$(line)-1].checked=true;
+toggle2('dial_tab', $(TELPORT), $(line)-1);
+<%else>
+line_obj[0].checked=true;
+toggle2('dial_tab', $(TELPORT), 0);
+<%endif>
+</script>

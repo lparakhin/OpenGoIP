@@ -1,0 +1,2 @@
+<%local page_logo:=/images/CS.jpg>
+<%local page_banner:=$(" ")>

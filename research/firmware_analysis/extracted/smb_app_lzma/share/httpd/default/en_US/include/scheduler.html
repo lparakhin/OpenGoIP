@@ -1,0 +1,230 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set BIND_TIME_L:=$(bind_time_l)>
+  <%set BIND_TIME_N:=$(bind_time_n)>
+  <%set GSM_FAIL_T_L:=$(gsm_fail_t_l)>
+  <%set GSM_FAIL_T_N:=$(gsm_fail_t_n)>
+  <%set CTIME_L:=$(ctime_l)>
+  <%set CTIME_N:=$(ctime_n)>
+  <%set CCOUNT_L:=$(ccount_l)>
+  <%set CCOUNT_N:=$(ccount_n)>
+  <%set NOANSWER_CON_L:=$(noanswer_con_l)>
+  <%set NOANSWER_CON_N:=$(noanswer_con_n)>
+  <%set SHORT_CON_C_L:=$(short_con_l)>
+  <%set SHORT_CON_N:=$(short_con_n)>
+  <%set SHORT_CON_T_L:=$(short_call_t)>
+  <%set NORING_CON_L:=$(noring_con_l)>
+  <%set NORING_CON_N:=$(noring_con_n)>
+  <%set NOCONNECT_CON_L:=$(noconnect_con_l)>
+  <%set NOCONNECT_CON_N:=$(noconnect_con_n)>
+  <%set ACD_LOW_L:=$(acd_low_l)>
+  <%set ACD_LOW_N:=$(acd_low_n)>
+  <%set ASR_LOW_L:=$(asr_low_l)>
+  <%set ASR_LOW_N:=$(asr_low_n)>
+  <%set C_DONE_N:=$(c_done_n)>
+  <%set NEW_BIND_N:=$(new_bind_n)>
+  <%set NEW_GSM_LOGIN_N:=$(new_gsm_login_n)>
+  <%call system.exec: /httpd_bin/echoschin, RRULE>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >Change SIM Strategies on the current allocation session</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="scheduler" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+	
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">Conditions</td>
+             <td width="160" class="title1">Action</td>
+            </tr>	
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">The current allocation duration >= <input type="text" name="bind_time_l" id="bind_time_l" value="$(BIND_TIME_L)" class="edit1" size="1">Minutes</td>
+             <td width="160" class="text">
+  <select name="bind_time_n" id="bind_time_n_select" class="select">
+     <option value="0" $(BIND_TIME_N='0'?'selected':'')>Null</option>
+     <option value="1" $(BIND_TIME_N='1'?'selected':'')>Re-allocate another SIM</option>
+     <option value="3" $(BIND_TIME_N='3'?'selected':'')>Disable the SIM and re-allocate another SIM</option>
+     <option value="4" $(BIND_TIME_N='4'?'selected':'')>Re-assign a new IMEI</option>
+     <option value="7" $(BIND_TIME_N='7'?'selected':'')>Disable the SIM and Re-assign a new IMEI and re-allocate another SIM</option>
+     <option value="5" $(BIND_TIME_N='5'?'selected':'')>Check Balance</option>
+     <option value="6" $(BIND_TIME_N='6'?'selected':'')>Display Warning</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">The GSM LOGOUT duration >= <input type="text" name="gsm_fail_t_l" id="gsm_fail_t_l" value="$(GSM_FAIL_T_L)" class="edit1" size="1">Minutes</td>
+             <td width="160" class="text">
+  <select name="gsm_fail_t_n" id="gsm_fail_t_n_select" class="select">
+     <option value="0" $(GSM_FAIL_T_N='0'?'selected':'')>Null</option>
+     <option value="1" $(GSM_FAIL_T_N='1'?'selected':'')>Re-allocate another SIM</option>
+     <option value="3" $(GSM_FAIL_T_N='3'?'selected':'')>Disable the SIM and re-allocate another SIM</option>
+     <option value="4" $(GSM_FAIL_T_N='4'?'selected':'')>Re-assign a new IMEI</option>
+     <option value="7" $(GSM_FAIL_T_N='7'?'selected':'')>Disable the SIM and Re-assign a new IMEI and re-allocate another SIM</option>
+     <option value="6" $(GSM_FAIL_T_N='6'?'selected':'')>Display Warning</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">The talk time duration >= <input type="text" name="ctime_l" id="ctime_l" value="$(CTIME_L)" class="edit1" size="1">Minutes</td>
+             <td width="160" class="text">
+  <select name="ctime_n" id="ctime_n_select" class="select">
+     <option value="0" $(CTIME_N='0'?'selected':'')>Null</option>
+     <option value="1" $(CTIME_N='1'?'selected':'')>Re-allocate another SIM</option>
+     <option value="3" $(CTIME_N='3'?'selected':'')>Disable the SIM and re-allocate another SIM</option>
+     <option value="4" $(CTIME_N='4'?'selected':'')>Re-assign a new IMEI</option>
+     <option value="7" $(CTIME_N='7'?'selected':'')>Disable the SIM and Re-assign a new IMEI and re-allocate another SIM</option>
+     <option value="5" $(CTIME_N='5'?'selected':'')>Check Balance</option>
+     <option value="6" $(CTIME_N='6'?'selected':'')>Display Warning</option>
+  </select>
+             </td>
+            </tr>
+
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">The # of successful calls >= <input type="text" name="ccount_l" id="ccount_l" value="$(CCOUNT_L)" class="edit1" size="1"></td>
+             <td width="160" class="text">
+  <select name="ccount_n" id="ccount_n_select" class="select">
+     <option value="0" $(CCOUNT_N='0'?'selected':'')>Null</option>
+     <option value="1" $(CCOUNT_N='1'?'selected':'')>Re-allocate another SIM</option>
+     <option value="3" $(CCOUNT_N='3'?'selected':'')>Disable the SIM and re-allocate another SIM</option>
+     <option value="4" $(CCOUNT_N='4'?'selected':'')>Re-assign a new IMEI</option>
+     <option value="7" $(CCOUNT_N='7'?'selected':'')>Disable the SIM and Re-assign a new IMEI and re-allocate another SIM</option>
+     <option value="5" $(CCOUNT_N='5'?'selected':'')>Check Balance</option>
+     <option value="6" $(CCOUNT_N='6'?'selected':'')>Display Warning</option>
+  </select>
+             </td>
+            </tr>
+
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">The # of consecutive unsuccessful call attempts >= <input type="text" name="noanswer_con_l" id="noanswer_con_l" value="$(NOANSWER_CON_L)" class="edit1" size="1"></td>
+             <td width="160" class="text">
+  <select name="noanswer_con_n" id="noanswer_con_n_select" class="select">
+     <option value="0" $(NOANSWER_CON_N='0'?'selected':'')>Null</option>
+     <option value="1" $(NOANSWER_CON_N='1'?'selected':'')>Re-allocate another SIM</option>
+     <option value="3" $(NOANSWER_CON_N='3'?'selected':'')>Disable the SIM and re-allocate another SIM</option>
+     <option value="4" $(NOANSWER_CON_N='4'?'selected':'')>Re-assign a new IMEI</option>
+     <option value="7" $(NOANSWER_CON_N='7'?'selected':'')>Disable the SIM and Re-assign a new IMEI and re-allocate another SIM</option>
+     <option value="5" $(NOANSWER_CON_N='5'?'selected':'')>Check Balance</option>
+     <option value="6" $(NOANSWER_CON_N='6'?'selected':'')>Display Warning</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">The # of consecutive call attempts with no ringback tones >= <input type="text" name="noring_con_l" id="noring_con_l" value="$(NORING_CON_L)" class="edit1" size="1"></td>
+             <td width="160" class="text">
+  <select name="noring_con_n" id="noring_con_n_select" class="select">
+     <option value="0" $(NORING_CON_N='0'?'selected':'')>Null</option>
+     <option value="1" $(NORING_CON_N='1'?'selected':'')>Re-allocate another SIM</option>
+     <option value="3" $(NORING_CON_N='3'?'selected':'')>Disable the SIM and re-allocate another SIM</option>
+     <option value="4" $(NORING_CON_N='4'?'selected':'')>Re-assign a new IMEI</option>
+     <option value="7" $(NORING_CON_N='7'?'selected':'')>Disable the SIM and Re-assign a new IMEI and re-allocate another SIM</option>
+     <option value="5" $(NORING_CON_N='5'?'selected':'')>Check Balance</option>
+     <option value="6" $(NORING_CON_N='6'?'selected':'')>Display Warning</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">The # of consecutive non-responsive call attempts >= <input type="text" name="noconnect_con_l" id="noconnect_con_l" value="$(NOCONNECT_CON_L)" class="edit1" size="1"></td>
+             <td width="160" class="text">
+  <select name="noconnect_con_n" id="noconnect_con_n_select" class="select">
+     <option value="0" $(NOCONNECT_CON_N='0'?'selected':'')>Null</option>
+     <option value="1" $(NOCONNECT_CON_N='1'?'selected':'')>Re-allocate another SIM</option>
+     <option value="3" $(NOCONNECT_CON_N='3'?'selected':'')>Disable the SIM and re-allocate another SIM</option>
+     <option value="4" $(NOCONNECT_CON_N='4'?'selected':'')>Re-assign a new IMEI</option>
+     <option value="7" $(NOCONNECT_CON_N='7'?'selected':'')>Disable the SIM and Re-assign a new IMEI and re-allocate another SIM</option>
+     <option value="5" $(NOCONNECT_CON_N='5'?'selected':'')>Check Balance</option>
+     <option value="6" $(NOCONNECT_CON_N='6'?'selected':'')>Display Warning</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">The # of consecutive calls(duration < <input type="text" name="short_call_t" id="short_call_t" value="$(SHORT_CON_T_L)" class="edit1" size="1">Seconds) >= <input type="text" name="short_con_l" id="short_con_l" value="$(SHORT_CON_C_L)" class="edit1" size="1"></td>
+             <td width="160" class="text">
+  <select name="short_con_n" id="short_con_n_select" class="select">
+     <option value="0" $(SHORT_CON_N='0'?'selected':'')>Null</option>
+     <option value="1" $(SHORT_CON_N='1'?'selected':'')>Re-allocate another SIM</option>
+     <option value="3" $(SHORT_CON_N='3'?'selected':'')>Disable the SIM and re-allocate another SIM</option>
+     <option value="4" $(SHORT_CON_N='4'?'selected':'')>Re-assign a new IMEI</option>
+     <option value="7" $(SHORT_CON_N='7'?'selected':'')>Disable the SIM and Re-assign a new IMEI and re-allocate another SIM</option>
+     <option value="5" $(SHORT_CON_N='5'?'selected':'')>Check Balance</option>
+     <option value="6" $(SHORT_CON_N='6'?'selected':'')>Display Warning</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1" title="Average Call Duration">ACD(?) < <input type="text" name="acd_low_l" id="acd_low_l" value="$(ACD_LOW_L)" class="edit1" size="1">Seconds</td>
+             <td width="160" class="text">
+  <select name="acd_low_n" id="acd_low_n_select" class="select">
+     <option value="0" $(ACD_LOW_N='0'?'selected':'')>Null</option>
+     <option value="1" $(ACD_LOW_N='1'?'selected':'')>Re-allocate another SIM</option>
+     <option value="3" $(ACD_LOW_N='3'?'selected':'')>Disable the SIM and re-allocate another SIM</option>
+     <option value="4" $(ACD_LOW_N='4'?'selected':'')>Re-assign a new IMEI</option>
+     <option value="7" $(ACD_LOW_N='7'?'selected':'')>Disable the SIM and Re-assign a new IMEI and re-allocate another SIM</option>
+     <option value="6" $(ACD_LOW_N='6'?'selected':'')>Display Warning</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1" title="Average Success Ratio">ASR(?) < <input type="text" name="asr_low_l" id="asr_low_l" value="$(ASR_LOW_L)" class="edit1" size="1">%</td>
+             <td width="160" class="text">
+  <select name="asr_low_n" id="asr_low_n_select" class="select">
+     <option value="0" $(ASR_LOW_N='0'?'selected':'')>Null</option>
+     <option value="1" $(ASR_LOW_N='1'?'selected':'')>Re-allocate another SIM</option>
+     <option value="3" $(ASR_LOW_N='3'?'selected':'')>Disable the SIM and re-allocate another SIM</option>
+     <option value="4" $(ASR_LOW_N='4'?'selected':'')>Re-assign a new IMEI</option>
+     <option value="7" $(ASR_LOW_N='7'?'selected':'')>Disable the SIM and Re-assign a new IMEI and re-allocate another SIM</option>
+     <option value="6" $(ASR_LOW_N='6'?'selected':'')>Display Warning</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">After an answered call is terminated</td>
+             <td width="160" class="text">
+  <select name="c_done_n" id="c_done_n_select" class="select">
+     <option value="0" $(C_DONE_N='0'?'selected':'')>Null</option>
+     <option value="5" $(C_DONE_N='5'?'selected':'')>Check Balance</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">After a SIM re-allocation is completed</td>
+             <td width="160" class="text">
+  <select name="new_bind_n" id="new_bind_n_select" class="select">
+     <option value="0" $(NEW_BIND_N='0'?'selected':'')>Null</option>
+     <option value="4" $(NEW_BIND_N='4'?'selected':'')>Re-assign a new IMEI</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; white-space:nowrap; width:50%" height="25" class="title1">The first successful GSM registration after a SIM re-allocation</td>
+             <td width="160" class="text">
+  <select name="new_gsm_login_n" id="new_gsm_login_n_select" class="select">
+     <option value="0" $(NEW_GSM_LOGIN_N='0'?'selected':'')>Null</option>
+     <option value="5" $(NEW_GSM_LOGIN_N='5'?'selected':'')>Check Balance</option>
+  </select>
+             </td>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>

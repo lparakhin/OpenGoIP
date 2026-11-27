@@ -1,0 +1,764 @@
+<%if $(httpd.requestMethod='POST')>
+ <%if $(TELPORT -ge 1)>
+  <%set LINE1_GNUM_TYPE:=$(l1_gnum_type)>
+  <%set LINE1_GNUM_USSD:=$(l1_gnum_ussd)>
+  <%set LINE1_GNUM_SMS_NUM:=$(l1_gnum_sms_num)>
+  <%set LINE1_GNUM_SMS_CONTENT:=$(l1_gnum_sms_content)>
+  <%set LINE1_GNUM_RE_NUM:=$(l1_gnum_sms_return_num)>
+  <%set LINE1_GNUM_PREFIX:=$(l1_gnum_prefix)>
+ <%endif>
+ <%if $(TELPORT -ge 2)>
+  <%set LINE2_GNUM_TYPE:=$(l2_gnum_type)>
+  <%set LINE2_GNUM_USSD:=$(l2_gnum_ussd)>
+  <%set LINE2_GNUM_SMS_NUM:=$(l2_gnum_sms_num)>
+  <%set LINE2_GNUM_SMS_CONTENT:=$(l2_gnum_sms_content)>
+  <%set LINE2_GNUM_RE_NUM:=$(l2_gnum_sms_return_num)>
+  <%set LINE2_GNUM_PREFIX:=$(l2_gnum_prefix)>
+ <%endif>
+ <%if $(TELPORT -ge 3)>
+  <%set LINE3_GNUM_TYPE:=$(l3_gnum_type)>
+  <%set LINE3_GNUM_USSD:=$(l3_gnum_ussd)>
+  <%set LINE3_GNUM_SMS_NUM:=$(l3_gnum_sms_num)>
+  <%set LINE3_GNUM_SMS_CONTENT:=$(l3_gnum_sms_content)>
+  <%set LINE3_GNUM_RE_NUM:=$(l3_gnum_sms_return_num)>
+  <%set LINE3_GNUM_PREFIX:=$(l3_gnum_prefix)>
+ <%endif>
+ <%if $(TELPORT -ge 4)>
+  <%set LINE4_GNUM_TYPE:=$(l4_gnum_type)>
+  <%set LINE4_GNUM_USSD:=$(l4_gnum_ussd)>
+  <%set LINE4_GNUM_SMS_NUM:=$(l4_gnum_sms_num)>
+  <%set LINE4_GNUM_SMS_CONTENT:=$(l4_gnum_sms_content)>
+  <%set LINE4_GNUM_RE_NUM:=$(l4_gnum_sms_return_num)>
+  <%set LINE4_GNUM_PREFIX:=$(l4_gnum_prefix)>
+ <%endif>
+ <%if $(TELPORT -ge 5)>
+  <%set LINE5_GNUM_TYPE:=$(l5_gnum_type)>
+  <%set LINE5_GNUM_USSD:=$(l5_gnum_ussd)>
+  <%set LINE5_GNUM_SMS_NUM:=$(l5_gnum_sms_num)>
+  <%set LINE5_GNUM_SMS_CONTENT:=$(l5_gnum_sms_content)>
+  <%set LINE5_GNUM_RE_NUM:=$(l5_gnum_sms_return_num)>
+  <%set LINE5_GNUM_PREFIX:=$(l5_gnum_prefix)>
+ <%endif>
+ <%if $(TELPORT -ge 6)>
+  <%set LINE6_GNUM_TYPE:=$(l6_gnum_type)>
+  <%set LINE6_GNUM_USSD:=$(l6_gnum_ussd)>
+  <%set LINE6_GNUM_SMS_NUM:=$(l6_gnum_sms_num)>
+  <%set LINE6_GNUM_SMS_CONTENT:=$(l6_gnum_sms_content)>
+  <%set LINE6_GNUM_RE_NUM:=$(l6_gnum_sms_return_num)>
+  <%set LINE6_GNUM_PREFIX:=$(l6_gnum_prefix)>
+ <%endif>
+ <%if $(TELPORT -ge 7)>
+  <%set LINE7_GNUM_TYPE:=$(l7_gnum_type)>
+  <%set LINE7_GNUM_USSD:=$(l7_gnum_ussd)>
+  <%set LINE7_GNUM_SMS_NUM:=$(l7_gnum_sms_num)>
+  <%set LINE7_GNUM_SMS_CONTENT:=$(l7_gnum_sms_content)>
+  <%set LINE7_GNUM_RE_NUM:=$(l7_gnum_sms_return_num)>
+  <%set LINE7_GNUM_PREFIX:=$(l7_gnum_prefix)>
+ <%endif>
+ <%if $(TELPORT -ge 8)>
+  <%set LINE8_GNUM_TYPE:=$(l8_gnum_type)>
+  <%set LINE8_GNUM_USSD:=$(l8_gnum_ussd)>
+  <%set LINE8_GNUM_SMS_NUM:=$(l8_gnum_sms_num)>
+  <%set LINE8_GNUM_SMS_CONTENT:=$(l8_gnum_sms_content)>
+  <%set LINE8_GNUM_RE_NUM:=$(l8_gnum_sms_return_num)>
+  <%set LINE8_GNUM_PREFIX:=$(l8_gnum_prefix)>
+ <%endif>
+  <%if $(AUTO_RETURN_SMS=1)>
+   <%set AUTO_RETURN_SMS_MATCH:=$(auto_return_sms_match)>
+   <%set AUTO_RETURN_SMS_CONTENT:=$(auto_return_sms_content)>
+  <%endif>
+ <%call system.exec: /usr/bin/echocmd, SIMNUM>
+ <%call syscfg.save>
+<%endif>
+
+<form action="tools.html?type=num" method="post">
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >Obtaining SIM Card Phone Number</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">Auto SMS Reply</td>
+             <td width="160" class="text">
+               <input type="radio" name="auto_return_sms" value="on" id="auto_return_sms_enable" $(AUTO_RETURN_SMS='1'?'checked':'') onclick="toggle('auto_return_sms_div', 1)"><span>Enable</span>
+               <input type="radio" name="auto_return_sms" value="off" id="auto_return_sms_disable" $(AUTO_RETURN_SMS!='1'?'checked':'') onclick="toggle('auto_return_sms_div', 0)"><span>Disable</span> 
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+           <div id="auto_return_sms_div" class="$(AUTO_RETURN_SMS='1'?'visible':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;String Condition in Content</td>
+             <td width="160" class="text">
+               <input type="text" name="auto_return_sms_match" id="auto_return_sms_match" value="$(AUTO_RETURN_SMS_MATCH)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1" title="Use ? replace the SIM number">&nbsp;&nbsp;Reply Content(?)</td>
+             <td width="160" class="text">
+               <input type="text" name="auto_return_sms_content" id="auto_return_sms_content" value="$(AUTO_RETURN_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+              </table>
+             </div>
+
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+
+             <div id="num_conf" class="visable">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                 <td class="text">
+                  <input type=radio name="num_conf_tab" value="line1_num_conf" onclick="toggle2('num_conf_tab', $(TELPORT), 0)" checked>CH1&nbsp;
+                  <input type=radio name="num_conf_tab" value="line2_num_conf" onclick="toggle2('num_conf_tab', $(TELPORT), 1)">CH2&nbsp;
+                  <input type=radio name="num_conf_tab" value="line3_num_conf" onclick="toggle2('num_conf_tab', $(TELPORT), 2)">CH3&nbsp;
+                  <input type=radio name="num_conf_tab" value="line4_num_conf" onclick="toggle2('num_conf_tab', $(TELPORT), 3)">CH4&nbsp;
+                  <%if $(TELPORT -ge 5)>
+                  <input type=radio name="num_conf_tab" value="line5_num_conf" onclick="toggle2('num_conf_tab', $(TELPORT), 4)">CH5&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 6)>
+                  <input type=radio name="num_conf_tab" value="line6_num_conf" onclick="toggle2('num_conf_tab', $(TELPORT), 5)">CH6&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 7)>
+                  <input type=radio name="num_conf_tab" value="line7_num_conf" onclick="toggle2('num_conf_tab', $(TELPORT), 6)">CH7&nbsp;
+                  <%endif>
+                  <%if $(TELPORT -ge 8)>
+                  <input type=radio name="num_conf_tab" value="line8_num_conf" onclick="toggle2('num_conf_tab', $(TELPORT), 7)">CH8&nbsp;
+                  <%endif>
+                 </td>
+                </tr>
+                <tr>
+                 <td>
+
+<%if $(TELPORT -ge 1)>
+                  <div id="num_conf_tab_0_div" class="visable">
+                
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="160" height="25" class="title1">Method</td>
+             <td width="160" class="text">
+  <select name="l1_gnum_type" id="l1_gnum_type_select" class="select" onchange="toggle_selected('l1_gnum_type', 'hide')">
+     <option value="0" $(LINE1_GNUM_TYPE='0'?'selected':'')>USSD</option>
+     <option value="1" $(LINE1_GNUM_TYPE='1'?'selected':'')>SMS</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l1_gnum_type_0_div" class="$(LINE1_GNUM_TYPE!='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;USSD Command</td>
+             <td width="160" class="text">
+               <input type="text" name="l1_gnum_ussd" id="l1_gnum_ussd" value="$(LINE1_GNUM_USSD)" class="edit">
+             </td>
+            </tr>
+
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l1_gnum_type_1_div" class="$(LINE1_GNUM_TYPE='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Service Number</td>
+             <td width="160" class="text">
+               <input type="text" name="l1_gnum_sms_num" id="l1_gnum_sms_num" value="$(LINE1_GNUM_SMS_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Content</td>
+             <td width="160" class="text">
+               <input type="text" name="l1_gnum_sms_content" id="l1_gnum_sms_content" value="$(LINE1_GNUM_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; width:50%" height="25" class="title1">&nbsp;&nbsp;CID of the SMS Response</td>
+             <td width="160" class="text">
+               <input type="text" name="l1_gnum_sms_return_num" id="l1_gnum_sms_return_num" value="$(LINE1_GNUM_RE_NUM)" class="edit">
+             </td>
+            </tr>
+            
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1" title="This text is used to extract the SIM phone number of SMS or USSD">Text before the SIM phone number(?)</td>
+             <td width="160" class="text">
+               <input type="text" name="l1_gnum_prefix" id="l1_gnum_prefix" value="$(LINE1_GNUM_PREFIX)" class="edit">
+             </td>
+            </tr>
+
+<tr>
+ <td width="160" height="25" class="title1"></td>
+ <td width="160" class="title1">
+        <input type="button" value="*Auto Config Other lines" class="button" onclick="auto_cfg()">
+ </td>
+</tr>
+
+                  </table>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 2)>
+                  <div id="num_conf_tab_1_div" class="invisible">
+                
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="160" height="25" class="title1">Method</td>
+             <td width="160" class="text">
+  <select name="l2_gnum_type" id="l2_gnum_type_select" class="select" onchange="toggle_selected('l2_gnum_type', 'hide')">
+     <option value="0" $(LINE2_GNUM_TYPE='0'?'selected':'')>USSD</option>
+     <option value="1" $(LINE2_GNUM_TYPE='1'?'selected':'')>SMS</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l2_gnum_type_0_div" class="$(LINE2_GNUM_TYPE!='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;USSD Command</td>
+             <td width="160" class="text">
+               <input type="text" name="l2_gnum_ussd" id="l2_gnum_ussd" value="$(LINE2_GNUM_USSD)" class="edit">
+             </td>
+            </tr>
+
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l2_gnum_type_1_div" class="$(LINE2_GNUM_TYPE='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Service Number</td>
+             <td width="160" class="text">
+               <input type="text" name="l2_gnum_sms_num" id="l2_gnum_sms_num" value="$(LINE2_GNUM_SMS_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Content</td>
+             <td width="160" class="text">
+               <input type="text" name="l2_gnum_sms_content" id="l2_gnum_sms_content" value="$(LINE2_GNUM_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; width:50%" height="25" class="title1">&nbsp;&nbsp;CID of the SMS Response</td>
+             <td width="160" class="text">
+               <input type="text" name="l2_gnum_sms_return_num" id="l2_gnum_sms_return_num" value="$(LINE2_GNUM_RE_NUM)" class="edit">
+             </td>
+            </tr>
+            
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1" title="This text is used to extract the SIM phone number of SMS or USSD">Text before the SIM phone number(?)</td>
+             <td width="160" class="text">
+               <input type="text" name="l2_gnum_prefix" id="l2_gnum_prefix" value="$(LINE2_GNUM_PREFIX)" class="edit">
+             </td>
+            </tr>
+
+                  </table>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 3)>
+                  <div id="num_conf_tab_2_div" class="invisible">
+                
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="160" height="25" class="title1">Method</td>
+             <td width="160" class="text">
+  <select name="l3_gnum_type" id="l3_gnum_type_select" class="select" onchange="toggle_selected('l3_gnum_type', 'hide')">
+     <option value="0" $(LINE3_GNUM_TYPE='0'?'selected':'')>USSD</option>
+     <option value="1" $(LINE3_GNUM_TYPE='1'?'selected':'')>SMS</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l3_gnum_type_0_div" class="$(LINE3_GNUM_TYPE!='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;USSD Command</td>
+             <td width="160" class="text">
+               <input type="text" name="l3_gnum_ussd" id="l3_gnum_ussd" value="$(LINE3_GNUM_USSD)" class="edit">
+             </td>
+            </tr>
+
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l3_gnum_type_1_div" class="$(LINE3_GNUM_TYPE='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Service Number</td>
+             <td width="160" class="text">
+               <input type="text" name="l3_gnum_sms_num" id="l3_gnum_sms_num" value="$(LINE3_GNUM_SMS_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Content</td>
+             <td width="160" class="text">
+               <input type="text" name="l3_gnum_sms_content" id="l3_gnum_sms_content" value="$(LINE3_GNUM_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; width:50%" height="25" class="title1">&nbsp;&nbsp;CID of the SMS Response</td>
+             <td width="160" class="text">
+               <input type="text" name="l3_gnum_sms_return_num" id="l3_gnum_sms_return_num" value="$(LINE3_GNUM_RE_NUM)" class="edit">
+             </td>
+            </tr>
+            
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1" title="This text is used to extract the SIM phone number of SMS or USSD">Text before the SIM phone number(?)</td>
+             <td width="160" class="text">
+               <input type="text" name="l3_gnum_prefix" id="l3_gnum_prefix" value="$(LINE3_GNUM_PREFIX)" class="edit">
+             </td>
+            </tr>
+
+                  </table>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 4)>
+                  <div id="num_conf_tab_3_div" class="invisible">
+                
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="160" height="25" class="title1">Method</td>
+             <td width="160" class="text">
+  <select name="l4_gnum_type" id="l4_gnum_type_select" class="select" onchange="toggle_selected('l4_gnum_type', 'hide')">
+     <option value="0" $(LINE4_GNUM_TYPE='0'?'selected':'')>USSD</option>
+     <option value="1" $(LINE4_GNUM_TYPE='1'?'selected':'')>SMS</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l4_gnum_type_0_div" class="$(LINE4_GNUM_TYPE!='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;USSD Command</td>
+             <td width="160" class="text">
+               <input type="text" name="l4_gnum_ussd" id="l4_gnum_ussd" value="$(LINE4_GNUM_USSD)" class="edit">
+             </td>
+            </tr>
+
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l4_gnum_type_1_div" class="$(LINE4_GNUM_TYPE='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Service Number</td>
+             <td width="160" class="text">
+               <input type="text" name="l4_gnum_sms_num" id="l4_gnum_sms_num" value="$(LINE4_GNUM_SMS_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Content</td>
+             <td width="160" class="text">
+               <input type="text" name="l4_gnum_sms_content" id="l4_gnum_sms_content" value="$(LINE4_GNUM_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; width:50%" height="25" class="title1">&nbsp;&nbsp;CID of the SMS Response</td>
+             <td width="160" class="text">
+               <input type="text" name="l4_gnum_sms_return_num" id="l4_gnum_sms_return_num" value="$(LINE4_GNUM_RE_NUM)" class="edit">
+             </td>
+            </tr>
+            
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1" title="This text is used to extract the SIM phone number of SMS or USSD">Text before the SIM phone number(?)</td>
+             <td width="160" class="text">
+               <input type="text" name="l4_gnum_prefix" id="l4_gnum_prefix" value="$(LINE4_GNUM_PREFIX)" class="edit">
+             </td>
+            </tr>
+
+                  </table>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 5)>
+                  <div id="num_conf_tab_4_div" class="invisible">
+                
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="160" height="25" class="title1">Method</td>
+             <td width="160" class="text">
+  <select name="l5_gnum_type" id="l5_gnum_type_select" class="select" onchange="toggle_selected('l5_gnum_type', 'hide')">
+     <option value="0" $(LINE5_GNUM_TYPE='0'?'selected':'')>USSD</option>
+     <option value="1" $(LINE5_GNUM_TYPE='1'?'selected':'')>SMS</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l5_gnum_type_0_div" class="$(LINE5_GNUM_TYPE!='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;USSD Command</td>
+             <td width="160" class="text">
+               <input type="text" name="l5_gnum_ussd" id="l5_gnum_ussd" value="$(LINE5_GNUM_USSD)" class="edit">
+             </td>
+            </tr>
+
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l5_gnum_type_1_div" class="$(LINE5_GNUM_TYPE='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Service Number</td>
+             <td width="160" class="text">
+               <input type="text" name="l5_gnum_sms_num" id="l5_gnum_sms_num" value="$(LINE5_GNUM_SMS_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Content</td>
+             <td width="160" class="text">
+               <input type="text" name="l5_gnum_sms_content" id="l5_gnum_sms_content" value="$(LINE5_GNUM_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; width:50%" height="25" class="title1">&nbsp;&nbsp;CID of the SMS Response</td>
+             <td width="160" class="text">
+               <input type="text" name="l5_gnum_sms_return_num" id="l5_gnum_sms_return_num" value="$(LINE5_GNUM_RE_NUM)" class="edit">
+             </td>
+            </tr>
+            
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1" title="This text is used to extract the SIM phone number of SMS or USSD">Text before the SIM phone number(?)</td>
+             <td width="160" class="text">
+               <input type="text" name="l5_gnum_prefix" id="l5_gnum_prefix" value="$(LINE5_GNUM_PREFIX)" class="edit">
+             </td>
+            </tr>
+
+                  </table>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 6)>
+                  <div id="num_conf_tab_5_div" class="invisible">
+                
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="160" height="25" class="title1">Method</td>
+             <td width="160" class="text">
+  <select name="l6_gnum_type" id="l6_gnum_type_select" class="select" onchange="toggle_selected('l6_gnum_type', 'hide')">
+     <option value="0" $(LINE6_GNUM_TYPE='0'?'selected':'')>USSD</option>
+     <option value="1" $(LINE6_GNUM_TYPE='1'?'selected':'')>SMS</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l6_gnum_type_0_div" class="$(LINE6_GNUM_TYPE!='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;USSD Command</td>
+             <td width="160" class="text">
+               <input type="text" name="l6_gnum_ussd" id="l6_gnum_ussd" value="$(LINE6_GNUM_USSD)" class="edit">
+             </td>
+            </tr>
+
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l6_gnum_type_1_div" class="$(LINE6_GNUM_TYPE='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Service Number</td>
+             <td width="160" class="text">
+               <input type="text" name="l6_gnum_sms_num" id="l6_gnum_sms_num" value="$(LINE6_GNUM_SMS_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Content</td>
+             <td width="160" class="text">
+               <input type="text" name="l6_gnum_sms_content" id="l6_gnum_sms_content" value="$(LINE6_GNUM_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; width:50%" height="25" class="title1">&nbsp;&nbsp;CID of the SMS Response</td>
+             <td width="160" class="text">
+               <input type="text" name="l6_gnum_sms_return_num" id="l6_gnum_sms_return_num" value="$(LINE6_GNUM_RE_NUM)" class="edit">
+             </td>
+            </tr>
+            
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1" title="This text is used to extract the SIM phone number of SMS or USSD">Text before the SIM phone number(?)</td>
+             <td width="160" class="text">
+               <input type="text" name="l6_gnum_prefix" id="l6_gnum_prefix" value="$(LINE6_GNUM_PREFIX)" class="edit">
+             </td>
+            </tr>
+
+                  </table>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 7)>
+                  <div id="num_conf_tab_6_div" class="invisible">
+                
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="160" height="25" class="title1">Method</td>
+             <td width="160" class="text">
+  <select name="l7_gnum_type" id="l7_gnum_type_select" class="select" onchange="toggle_selected('l7_gnum_type', 'hide')">
+     <option value="0" $(LINE7_GNUM_TYPE='0'?'selected':'')>USSD</option>
+     <option value="1" $(LINE7_GNUM_TYPE='1'?'selected':'')>SMS</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l7_gnum_type_0_div" class="$(LINE7_GNUM_TYPE!='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;USSD Command</td>
+             <td width="160" class="text">
+               <input type="text" name="l7_gnum_ussd" id="l7_gnum_ussd" value="$(LINE7_GNUM_USSD)" class="edit">
+             </td>
+            </tr>
+
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l7_gnum_type_1_div" class="$(LINE7_GNUM_TYPE='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Service Number</td>
+             <td width="160" class="text">
+               <input type="text" name="l7_gnum_sms_num" id="l7_gnum_sms_num" value="$(LINE7_GNUM_SMS_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Content</td>
+             <td width="160" class="text">
+               <input type="text" name="l7_gnum_sms_content" id="l7_gnum_sms_content" value="$(LINE7_GNUM_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; width:50%" height="25" class="title1">&nbsp;&nbsp;CID of the SMS Response</td>
+             <td width="160" class="text">
+               <input type="text" name="l7_gnum_sms_return_num" id="l7_gnum_sms_return_num" value="$(LINE7_GNUM_RE_NUM)" class="edit">
+             </td>
+            </tr>
+            
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1" title="This text is used to extract the SIM phone number of SMS or USSD">Text before the SIM phone number(?)</td>
+             <td width="160" class="text">
+               <input type="text" name="l7_gnum_prefix" id="l7_gnum_prefix" value="$(LINE7_GNUM_PREFIX)" class="edit">
+             </td>
+            </tr>
+
+                  </table>
+                  </div>
+<%endif>
+<%if $(TELPORT -ge 8)>
+                  <div id="num_conf_tab_7_div" class="invisible">
+                
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             <td width="160" height="25" class="title1">Method</td>
+             <td width="160" class="text">
+  <select name="l8_gnum_type" id="l8_gnum_type_select" class="select" onchange="toggle_selected('l8_gnum_type', 'hide')">
+     <option value="0" $(LINE8_GNUM_TYPE='0'?'selected':'')>USSD</option>
+     <option value="1" $(LINE8_GNUM_TYPE='1'?'selected':'')>SMS</option>
+  </select>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l8_gnum_type_0_div" class="$(LINE8_GNUM_TYPE!='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;USSD Command</td>
+             <td width="160" class="text">
+               <input type="text" name="l8_gnum_ussd" id="l8_gnum_ussd" value="$(LINE8_GNUM_USSD)" class="edit">
+             </td>
+            </tr>
+
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td colspan="2">
+            <div id="l8_gnum_type_1_div" class="$(LINE8_GNUM_TYPE='1'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Service Number</td>
+             <td width="160" class="text">
+               <input type="text" name="l8_gnum_sms_num" id="l8_gnum_sms_num" value="$(LINE8_GNUM_SMS_NUM)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1">&nbsp;&nbsp;SMS Content</td>
+             <td width="160" class="text">
+               <input type="text" name="l8_gnum_sms_content" id="l8_gnum_sms_content" value="$(LINE8_GNUM_SMS_CONTENT)" class="edit">
+             </td>
+            </tr>
+
+            <tr>
+             <td style="word-break:keep-all; width:50%" height="25" class="title1">&nbsp;&nbsp;CID of the SMS Response</td>
+             <td width="160" class="text">
+               <input type="text" name="l8_gnum_sms_return_num" id="l8_gnum_sms_return_num" value="$(LINE8_GNUM_RE_NUM)" class="edit">
+             </td>
+            </tr>
+            
+            </table>
+            </div>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" height="25" class="title1" title="This text is used to extract the SIM phone number of SMS or USSD">Text before the SIM phone number(?)</td>
+             <td width="160" class="text">
+               <input type="text" name="l8_gnum_prefix" id="l8_gnum_prefix" value="$(LINE8_GNUM_PREFIX)" class="edit">
+             </td>
+            </tr>
+
+                  </table>
+                  </div>
+<%endif>
+
+                 </td>
+                </tr>
+          </table>
+             </td>
+            </tr>
+
+            <tr>
+             <td width="160" class="text">
+                <input type="submit" name="Save" class="button" value="Save">
+             </td>
+            </tr>
+
+          </table>
+         </td>
+        </tr>
+
+      </table>
+</form>
+<script lang="javascript" src="/script/addconfig.js?0"></script>
+<script lang="javascript">
+function auto_cfg()
+{
+	if(!confirm("Auto config from line 1:\nConfigs the same as line 1.")) return;
+	auto_config("l", "_gnum_type", $(TELPORT), 0, 2, 1);
+	auto_config("l", "_gnum_ussd", $(TELPORT), 0);
+	auto_config("l", "_gnum_sms_num", $(TELPORT), 0);
+	auto_config("l", "_gnum_sms_content", $(TELPORT), 0);
+	auto_config("l", "_gnum_sms_return_num", $(TELPORT), 0);
+	auto_config("l", "_gnum_prefix", $(TELPORT), 0);
+}
+</script>

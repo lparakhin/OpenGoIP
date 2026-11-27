@@ -1,0 +1,59 @@
+<table height="100%" cellSpacing="0" cellPadding="0" width="100%" height="100%" border="0">
+	<tr>
+		<td width="828" vAlign="top" bgColor="#ffffff">
+			<form id="config_form" method="post" action="config.html?type=$(type)&code=$(code)">
+			<%if $(type='preference') >
+			<div id="config_page_0_div" style="padding:5px">
+				<%include preference.html>
+			</div>
+			<%endif>
+			<%if $(type='network') >
+			<div id="config_page_1_div" style="padding:5px">
+				<%include network.html>
+			</div>
+			<%endif>
+			<%if $(httpd.authUser!='user') >
+			<%if $(type='setting') || $(type='')> 
+			<div id="config_page_2_div" style="padding:5px">
+				<%include smb_setting.html>
+			</div>
+			<%endif>
+			<%if $(SMB_MODE='svr')>
+			<%if $(type='scheduler')>
+			<div id="config_page_6_div" style="padding:5px">
+				<%include scheduler.html>
+			</div>
+			<%endif>
+			<%if $(type='sim_limit')>
+			<div id="config_page_6_div" style="padding:5px">
+				<%include sim_limit.html>
+			</div>
+			<%endif>
+			<%if $(type='bal')>
+			<div id="config_page_6_div" style="padding:5px">
+				<%include bal.html>
+			</div>
+			<%endif>
+			<%if $(type='num')>
+			<div id="config_page_6_div" style="padding:5px">
+				<%include num.html>
+			</div>
+			<%endif>
+			<%if $(type='human')>
+			<div id="config_page_6_div" style="padding:5px">
+				<%include human.html>
+			</div>
+			<%endif>
+			<%endif>
+			<%endif>
+			<div align="left" style="padding:20px">
+				<input type="submit" value="$(code='utf8'?'ä¿å­˜':'±£´æ')" class="button">
+			</div>
+
+			</form>
+			<%if $(httpd.requestMethod='POST') >
+			<%call syscfg.save>
+			<%endif>
+		</td>
+	</tr>
+</table>

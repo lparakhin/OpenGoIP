@@ -1,0 +1,11 @@
+#!/bin/sh
+
+while true
+do
+	sleep 185
+	if [ "${ALIVING}" != "1" ]
+	then
+		killall ata	
+	fi
+	setsyscfg ALIVING="0"
+done

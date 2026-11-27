@@ -1,0 +1,918 @@
+CHOOSE_SIM_MODE integer
+
+BIND_TIME_N integer
+GSM_FAIL_T_N integer
+CTIME_N integer
+CCOUNT_N integer
+NOANSWER_CON_N integer
+SHORT_CON_N integer
+NORING_CON_N integer
+NOCONNECT_CON_N integer
+ACD_LOW_N integer
+ASR_LOW_N integer
+BAL_LOW_N integer
+BAL_FAIL_CON_N integer
+C_DONE_N integer
+NEW_BIND_N integer
+NEW_GSM_LOGIN_N integer
+T_CTIME_N integer
+T_CCOUNT_N integer
+T_NOANSWER_CON_N integer
+T_SHORT_CON_N integer
+T_NORING_CON_N integer
+T_NOCONNECT_CON_N integer
+T_ACD_LOW_N integer
+T_ASR_LOW_N integer
+
+BIND_TIME_L integer
+GSM_FAIL_T_L integer
+CTIME_L integer
+CCOUNT_L integer
+NOANSWER_CON_L integer
+SHORT_CON_C_L integer
+SHORT_CON_T_L integer
+NORING_CON_L integer
+NOCONNECT_CON_L integer
+BAL_FAIL_CON_L integer
+ACD_LOW_L integer
+ASR_LOW_L integer
+BAL_LOW_L integer
+
+T_CTIME_L integer
+T_CCOUNT_L integer
+T_NOANSWER_CON_L integer
+T_SHORT_CON_C_L integer
+T_SHORT_CON_T_L integer
+T_NORING_CON_L integer
+T_NOCONNECT_CON_L integer
+T_ACD_LOW_L integer
+T_ASR_LOW_L integer
+
+BAL_TYPE integer
+BAL_SMS_NUM string
+BAL_SMS_CONTENT string
+BAL_SMS_RE_NUM string
+BAL_USSD string
+BAL_SMS_PREFIX string
+BAL_SMS_ZERO_STR string
+BAL_USSD_PREFIX string
+BAL_USSD_ZERO_STR string
+
+AUTO_SMS bool
+AUTO_SMS_NUM string
+AUTO_SMS_CONTENT string
+AUTO_SMS_PERIOD_MIN integer
+AUTO_SMS_PERIOD_MAX integer
+AUTO_CALL bool
+AUTO_CALL_NUM string
+AUTO_CALL_TIME_MIN string
+AUTO_CALL_TIME_MAX string
+AUTO_CALL_PERIOD_MIN integer
+AUTO_CALL_PERIOD_MAX integer
+AUTO_CALL_RECALL bool
+
+GNUM_TYPE integer
+GNUM_SMS_NUM string
+GNUM_SMS_CONTENT string
+GNUM_RE_NUM string
+GNUM_SMS_RETURN_NUM string
+GNUM_USSD string
+GNUM_PREFIX string
+AUTO_RETURN_SMS bool
+AUTO_RETURN_SMS_MATCH string
+AUTO_RETURN_SMS_CONTENT string
+
+
+S1_STATUS string
+S1_BIND_T -n string
+S1_SLEEP_T string
+S1_SLEEP_MSG string
+S1_GSM_R -n integer
+S1_LAST_REG_T -n integer
+S1_CTIME string
+S1_CCOUNT string
+S1_BAL string
+S1_BAL_T string
+S1_NOANSWER_CON string
+S1_NORING_CON string
+S1_NOCONNECT_CON string
+S1_SHORTCALL_CON string
+S1_BAL_FAIL_CON -n integer
+S1_ACD string
+S1_ASR string
+S1_IMEI string
+S1_ICCID string
+S1_IMSI string
+S1_WARNING_MSG string
+S1_WARNING_T string
+S1_DISABLE_MSG string
+S1_DISABLE_T string
+S1_BIND_RT -n integer
+S1_NUM string
+S2_STATUS string
+S2_BIND_T -n string
+S2_SLEEP_T string
+S2_SLEEP_MSG string
+S2_GSM_R -n integer
+S2_LAST_REG_T -n integer
+S2_CTIME string
+S2_CCOUNT string
+S2_BAL string
+S2_BAL_T string
+S2_NOANSWER_CON string
+S2_NORING_CON string
+S2_NOCONNECT_CON string
+S2_SHORTCALL_CON string
+S2_BAL_FAIL_CON -n integer
+S2_ACD string
+S2_ASR string
+S2_IMEI string
+S2_ICCID string
+S2_IMSI string
+S2_WARNING_MSG string
+S2_WARNING_T string
+S2_DISABLE_MSG string
+S2_DISABLE_T string
+S2_BIND_RT -n integer
+S2_NUM string
+S3_STATUS string
+S3_BIND_T -n string
+S3_SLEEP_T string
+S3_SLEEP_MSG string
+S3_GSM_R -n integer
+S3_LAST_REG_T -n integer
+S3_CTIME string
+S3_CCOUNT string
+S3_BAL string
+S3_BAL_T string
+S3_NOANSWER_CON string
+S3_NORING_CON string
+S3_NOCONNECT_CON string
+S3_SHORTCALL_CON string
+S3_BAL_FAIL_CON -n integer
+S3_ACD string
+S3_ASR string
+S3_IMEI string
+S3_ICCID string
+S3_IMSI string
+S3_WARNING_MSG string
+S3_WARNING_T string
+S3_DISABLE_MSG string
+S3_DISABLE_T string
+S3_BIND_RT -n integer
+S3_NUM string
+S4_STATUS string
+S4_BIND_T -n string
+S4_SLEEP_T string
+S4_SLEEP_MSG string
+S4_GSM_R -n integer
+S4_LAST_REG_T -n integer
+S4_CTIME string
+S4_CCOUNT string
+S4_BAL string
+S4_BAL_T string
+S4_NOANSWER_CON string
+S4_NORING_CON string
+S4_NOCONNECT_CON string
+S4_SHORTCALL_CON string
+S4_BAL_FAIL_CON -n integer
+S4_ACD string
+S4_ASR string
+S4_IMEI string
+S4_ICCID string
+S4_IMSI string
+S4_WARNING_MSG string
+S4_WARNING_T string
+S4_DISABLE_MSG string
+S4_DISABLE_T string
+S4_BIND_RT -n integer
+S4_NUM string
+S5_STATUS string
+S5_BIND_T -n string
+S5_SLEEP_T string
+S5_SLEEP_MSG string
+S5_GSM_R -n integer
+S5_LAST_REG_T -n integer
+S5_CTIME string
+S5_CCOUNT string
+S5_BAL string
+S5_BAL_T string
+S5_NOANSWER_CON string
+S5_NORING_CON string
+S5_NOCONNECT_CON string
+S5_SHORTCALL_CON string
+S5_BAL_FAIL_CON -n integer
+S5_ACD string
+S5_ASR string
+S5_IMEI string
+S5_ICCID string
+S5_IMSI string
+S5_WARNING_MSG string
+S5_WARNING_T string
+S5_DISABLE_MSG string
+S5_DISABLE_T string
+S5_BIND_RT -n integer
+S5_NUM string
+S6_STATUS string
+S6_BIND_T -n string
+S6_SLEEP_T string
+S6_SLEEP_MSG string
+S6_GSM_R -n integer
+S6_LAST_REG_T -n integer
+S6_CTIME string
+S6_CCOUNT string
+S6_BAL string
+S6_BAL_T string
+S6_NOANSWER_CON string
+S6_NORING_CON string
+S6_NOCONNECT_CON string
+S6_SHORTCALL_CON string
+S6_BAL_FAIL_CON -n integer
+S6_ACD string
+S6_ASR string
+S6_IMEI string
+S6_ICCID string
+S6_IMSI string
+S6_WARNING_MSG string
+S6_WARNING_T string
+S6_DISABLE_MSG string
+S6_DISABLE_T string
+S6_BIND_RT -n integer
+S6_NUM string
+S7_STATUS string
+S7_BIND_T -n string
+S7_SLEEP_T string
+S7_SLEEP_MSG string
+S7_GSM_R -n integer
+S7_LAST_REG_T -n integer
+S7_CTIME string
+S7_CCOUNT string
+S7_BAL string
+S7_BAL_T string
+S7_NOANSWER_CON string
+S7_NORING_CON string
+S7_NOCONNECT_CON string
+S7_SHORTCALL_CON string
+S7_BAL_FAIL_CON -n integer
+S7_ACD string
+S7_ASR string
+S7_IMEI string
+S7_ICCID string
+S7_IMSI string
+S7_WARNING_MSG string
+S7_WARNING_T string
+S7_DISABLE_MSG string
+S7_DISABLE_T string
+S7_BIND_RT -n integer
+S7_NUM string
+S8_STATUS string
+S8_BIND_T -n string
+S8_SLEEP_T string
+S8_SLEEP_MSG string
+S8_GSM_R -n integer
+S8_LAST_REG_T -n integer
+S8_CTIME string
+S8_CCOUNT string
+S8_BAL string
+S8_BAL_T string
+S8_NOANSWER_CON string
+S8_NORING_CON string
+S8_NOCONNECT_CON string
+S8_SHORTCALL_CON string
+S8_BAL_FAIL_CON -n integer
+S8_ACD string
+S8_ASR string
+S8_IMEI string
+S8_ICCID string
+S8_IMSI string
+S8_WARNING_MSG string
+S8_WARNING_T string
+S8_DISABLE_MSG string
+S8_DISABLE_T string
+S8_BIND_RT -n integer
+S8_NUM string
+S9_STATUS string
+S9_BIND_T -n string
+S9_SLEEP_T string
+S9_SLEEP_MSG string
+S9_GSM_R -n integer
+S9_LAST_REG_T -n integer
+S9_CTIME string
+S9_CCOUNT string
+S9_BAL string
+S9_BAL_T string
+S9_NOANSWER_CON string
+S9_NORING_CON string
+S9_NOCONNECT_CON string
+S9_SHORTCALL_CON string
+S9_BAL_FAIL_CON -n integer
+S9_ACD string
+S9_ASR string
+S9_IMEI string
+S9_ICCID string
+S9_IMSI string
+S9_WARNING_MSG string
+S9_WARNING_T string
+S9_DISABLE_MSG string
+S9_DISABLE_T string
+S9_BIND_RT -n integer
+S9_NUM string
+S10_STATUS string
+S10_BIND_T -n string
+S10_SLEEP_T string
+S10_SLEEP_MSG string
+S10_GSM_R -n integer
+S10_LAST_REG_T -n integer
+S10_CTIME string
+S10_CCOUNT string
+S10_BAL string
+S10_BAL_T string
+S10_NOANSWER_CON string
+S10_NORING_CON string
+S10_NOCONNECT_CON string
+S10_SHORTCALL_CON string
+S10_BAL_FAIL_CON -n integer
+S10_ACD string
+S10_ASR string
+S10_IMEI string
+S10_ICCID string
+S10_IMSI string
+S10_WARNING_MSG string
+S10_WARNING_T string
+S10_DISABLE_MSG string
+S10_DISABLE_T string
+S10_BIND_RT -n integer
+S10_NUM string
+S11_STATUS string
+S11_BIND_T -n string
+S11_SLEEP_T string
+S11_SLEEP_MSG string
+S11_GSM_R -n integer
+S11_LAST_REG_T -n integer
+S11_CTIME string
+S11_CCOUNT string
+S11_BAL string
+S11_BAL_T string
+S11_NOANSWER_CON string
+S11_NORING_CON string
+S11_NOCONNECT_CON string
+S11_SHORTCALL_CON string
+S11_BAL_FAIL_CON -n integer
+S11_ACD string
+S11_ASR string
+S11_IMEI string
+S11_ICCID string
+S11_IMSI string
+S11_WARNING_MSG string
+S11_WARNING_T string
+S11_DISABLE_MSG string
+S11_DISABLE_T string
+S11_BIND_RT -n integer
+S11_NUM string
+S12_STATUS string
+S12_BIND_T -n string
+S12_SLEEP_T string
+S12_SLEEP_MSG string
+S12_GSM_R -n integer
+S12_LAST_REG_T -n integer
+S12_CTIME string
+S12_CCOUNT string
+S12_BAL string
+S12_BAL_T string
+S12_NOANSWER_CON string
+S12_NORING_CON string
+S12_NOCONNECT_CON string
+S12_SHORTCALL_CON string
+S12_BAL_FAIL_CON -n integer
+S12_ACD string
+S12_ASR string
+S12_IMEI string
+S12_ICCID string
+S12_IMSI string
+S12_WARNING_MSG string
+S12_WARNING_T string
+S12_DISABLE_MSG string
+S12_DISABLE_T string
+S12_BIND_RT -n integer
+S12_NUM string
+S13_STATUS string
+S13_BIND_T -n string
+S13_SLEEP_T string
+S13_SLEEP_MSG string
+S13_GSM_R -n integer
+S13_LAST_REG_T -n integer
+S13_CTIME string
+S13_CCOUNT string
+S13_BAL string
+S13_BAL_T string
+S13_NOANSWER_CON string
+S13_NORING_CON string
+S13_NOCONNECT_CON string
+S13_SHORTCALL_CON string
+S13_BAL_FAIL_CON -n integer
+S13_ACD string
+S13_ASR string
+S13_IMEI string
+S13_ICCID string
+S13_IMSI string
+S13_WARNING_MSG string
+S13_WARNING_T string
+S13_DISABLE_MSG string
+S13_DISABLE_T string
+S13_BIND_RT -n integer
+S13_NUM string
+S14_STATUS string
+S14_BIND_T -n string
+S14_SLEEP_T string
+S14_SLEEP_MSG string
+S14_GSM_R -n integer
+S14_LAST_REG_T -n integer
+S14_CTIME string
+S14_CCOUNT string
+S14_BAL string
+S14_BAL_T string
+S14_NOANSWER_CON string
+S14_NORING_CON string
+S14_NOCONNECT_CON string
+S14_SHORTCALL_CON string
+S14_BAL_FAIL_CON -n integer
+S14_ACD string
+S14_ASR string
+S14_IMEI string
+S14_ICCID string
+S14_IMSI string
+S14_WARNING_MSG string
+S14_WARNING_T string
+S14_DISABLE_MSG string
+S14_DISABLE_T string
+S14_BIND_RT -n integer
+S14_NUM string
+S15_STATUS string
+S15_BIND_T -n string
+S15_SLEEP_T string
+S15_SLEEP_MSG string
+S15_GSM_R -n integer
+S15_LAST_REG_T -n integer
+S15_CTIME string
+S15_CCOUNT string
+S15_BAL string
+S15_BAL_T string
+S15_NOANSWER_CON string
+S15_NORING_CON string
+S15_NOCONNECT_CON string
+S15_SHORTCALL_CON string
+S15_BAL_FAIL_CON -n integer
+S15_ACD string
+S15_ASR string
+S15_IMEI string
+S15_ICCID string
+S15_IMSI string
+S15_WARNING_MSG string
+S15_WARNING_T string
+S15_DISABLE_MSG string
+S15_DISABLE_T string
+S15_BIND_RT -n integer
+S15_NUM string
+S16_STATUS string
+S16_BIND_T -n string
+S16_SLEEP_T string
+S16_SLEEP_MSG string
+S16_GSM_R -n integer
+S16_LAST_REG_T -n integer
+S16_CTIME string
+S16_CCOUNT string
+S16_BAL string
+S16_BAL_T string
+S16_NOANSWER_CON string
+S16_NORING_CON string
+S16_NOCONNECT_CON string
+S16_SHORTCALL_CON string
+S16_BAL_FAIL_CON -n integer
+S16_ACD string
+S16_ASR string
+S16_IMEI string
+S16_ICCID string
+S16_IMSI string
+S16_WARNING_MSG string
+S16_WARNING_T string
+S16_DISABLE_MSG string
+S16_DISABLE_T string
+S16_BIND_RT -n integer
+S16_NUM string
+S17_STATUS string
+S17_BIND_T -n string
+S17_SLEEP_T string
+S17_SLEEP_MSG string
+S17_GSM_R -n integer
+S17_LAST_REG_T -n integer
+S17_CTIME string
+S17_CCOUNT string
+S17_BAL string
+S17_BAL_T string
+S17_NOANSWER_CON string
+S17_NORING_CON string
+S17_NOCONNECT_CON string
+S17_SHORTCALL_CON string
+S17_BAL_FAIL_CON -n integer
+S17_ACD string
+S17_ASR string
+S17_IMEI string
+S17_ICCID string
+S17_IMSI string
+S17_WARNING_MSG string
+S17_WARNING_T string
+S17_DISABLE_MSG string
+S17_DISABLE_T string
+S17_BIND_RT -n integer
+S17_NUM string
+S18_STATUS string
+S18_BIND_T -n string
+S18_SLEEP_T string
+S18_SLEEP_MSG string
+S18_GSM_R -n integer
+S18_LAST_REG_T -n integer
+S18_CTIME string
+S18_CCOUNT string
+S18_BAL string
+S18_BAL_T string
+S18_NOANSWER_CON string
+S18_NORING_CON string
+S18_NOCONNECT_CON string
+S18_SHORTCALL_CON string
+S18_BAL_FAIL_CON -n integer
+S18_ACD string
+S18_ASR string
+S18_IMEI string
+S18_ICCID string
+S18_IMSI string
+S18_WARNING_MSG string
+S18_WARNING_T string
+S18_DISABLE_MSG string
+S18_DISABLE_T string
+S18_BIND_RT -n integer
+S18_NUM string
+S19_STATUS string
+S19_BIND_T -n string
+S19_SLEEP_T string
+S19_SLEEP_MSG string
+S19_GSM_R -n integer
+S19_LAST_REG_T -n integer
+S19_CTIME string
+S19_CCOUNT string
+S19_BAL string
+S19_BAL_T string
+S19_NOANSWER_CON string
+S19_NORING_CON string
+S19_NOCONNECT_CON string
+S19_SHORTCALL_CON string
+S19_BAL_FAIL_CON -n integer
+S19_ACD string
+S19_ASR string
+S19_IMEI string
+S19_ICCID string
+S19_IMSI string
+S19_WARNING_MSG string
+S19_WARNING_T string
+S19_DISABLE_MSG string
+S19_DISABLE_T string
+S19_BIND_RT -n integer
+S19_NUM string
+S20_STATUS string
+S20_BIND_T -n string
+S20_SLEEP_T string
+S20_SLEEP_MSG string
+S20_GSM_R -n integer
+S20_LAST_REG_T -n integer
+S20_CTIME string
+S20_CCOUNT string
+S20_BAL string
+S20_BAL_T string
+S20_NOANSWER_CON string
+S20_NORING_CON string
+S20_NOCONNECT_CON string
+S20_SHORTCALL_CON string
+S20_BAL_FAIL_CON -n integer
+S20_ACD string
+S20_ASR string
+S20_IMEI string
+S20_ICCID string
+S20_IMSI string
+S20_WARNING_MSG string
+S20_WARNING_T string
+S20_DISABLE_MSG string
+S20_DISABLE_T string
+S20_BIND_RT -n integer
+S20_NUM string
+S21_STATUS string
+S21_BIND_T -n string
+S21_SLEEP_T string
+S21_SLEEP_MSG string
+S21_GSM_R -n integer
+S21_LAST_REG_T -n integer
+S21_CTIME string
+S21_CCOUNT string
+S21_BAL string
+S21_BAL_T string
+S21_NOANSWER_CON string
+S21_NORING_CON string
+S21_NOCONNECT_CON string
+S21_SHORTCALL_CON string
+S21_BAL_FAIL_CON -n integer
+S21_ACD string
+S21_ASR string
+S21_IMEI string
+S21_ICCID string
+S21_IMSI string
+S21_WARNING_MSG string
+S21_WARNING_T string
+S21_DISABLE_MSG string
+S21_DISABLE_T string
+S21_BIND_RT -n integer
+S21_NUM string
+S22_STATUS string
+S22_BIND_T -n string
+S22_SLEEP_T string
+S22_SLEEP_MSG string
+S22_GSM_R -n integer
+S22_LAST_REG_T -n integer
+S22_CTIME string
+S22_CCOUNT string
+S22_BAL string
+S22_BAL_T string
+S22_NOANSWER_CON string
+S22_NORING_CON string
+S22_NOCONNECT_CON string
+S22_SHORTCALL_CON string
+S22_BAL_FAIL_CON -n integer
+S22_ACD string
+S22_ASR string
+S22_IMEI string
+S22_ICCID string
+S22_IMSI string
+S22_WARNING_MSG string
+S22_WARNING_T string
+S22_DISABLE_MSG string
+S22_DISABLE_T string
+S22_BIND_RT -n integer
+S22_NUM string
+S23_STATUS string
+S23_BIND_T -n string
+S23_SLEEP_T string
+S23_SLEEP_MSG string
+S23_GSM_R -n integer
+S23_LAST_REG_T -n integer
+S23_CTIME string
+S23_CCOUNT string
+S23_BAL string
+S23_BAL_T string
+S23_NOANSWER_CON string
+S23_NORING_CON string
+S23_NOCONNECT_CON string
+S23_SHORTCALL_CON string
+S23_BAL_FAIL_CON -n integer
+S23_ACD string
+S23_ASR string
+S23_IMEI string
+S23_ICCID string
+S23_IMSI string
+S23_WARNING_MSG string
+S23_WARNING_T string
+S23_DISABLE_MSG string
+S23_DISABLE_T string
+S23_BIND_RT -n integer
+S23_NUM string
+S24_STATUS string
+S24_BIND_T -n string
+S24_SLEEP_T string
+S24_SLEEP_MSG string
+S24_GSM_R -n integer
+S24_LAST_REG_T -n integer
+S24_CTIME string
+S24_CCOUNT string
+S24_BAL string
+S24_BAL_T string
+S24_NOANSWER_CON string
+S24_NORING_CON string
+S24_NOCONNECT_CON string
+S24_SHORTCALL_CON string
+S24_BAL_FAIL_CON -n integer
+S24_ACD string
+S24_ASR string
+S24_IMEI string
+S24_ICCID string
+S24_IMSI string
+S24_WARNING_MSG string
+S24_WARNING_T string
+S24_DISABLE_MSG string
+S24_DISABLE_T string
+S24_BIND_RT -n integer
+S24_NUM string
+S25_STATUS string
+S25_BIND_T -n string
+S25_SLEEP_T string
+S25_SLEEP_MSG string
+S25_GSM_R -n integer
+S25_LAST_REG_T -n integer
+S25_CTIME string
+S25_CCOUNT string
+S25_BAL string
+S25_BAL_T string
+S25_NOANSWER_CON string
+S25_NORING_CON string
+S25_NOCONNECT_CON string
+S25_SHORTCALL_CON string
+S25_BAL_FAIL_CON -n integer
+S25_ACD string
+S25_ASR string
+S25_IMEI string
+S25_ICCID string
+S25_IMSI string
+S25_WARNING_MSG string
+S25_WARNING_T string
+S25_DISABLE_MSG string
+S25_DISABLE_T string
+S25_BIND_RT -n integer
+S25_NUM string
+S26_STATUS string
+S26_BIND_T -n string
+S26_SLEEP_T string
+S26_SLEEP_MSG string
+S26_GSM_R -n integer
+S26_LAST_REG_T -n integer
+S26_CTIME string
+S26_CCOUNT string
+S26_BAL string
+S26_BAL_T string
+S26_NOANSWER_CON string
+S26_NORING_CON string
+S26_NOCONNECT_CON string
+S26_SHORTCALL_CON string
+S26_BAL_FAIL_CON -n integer
+S26_ACD string
+S26_ASR string
+S26_IMEI string
+S26_ICCID string
+S26_IMSI string
+S26_WARNING_MSG string
+S26_WARNING_T string
+S26_DISABLE_MSG string
+S26_DISABLE_T string
+S26_BIND_RT -n integer
+S26_NUM string
+S27_STATUS string
+S27_BIND_T -n string
+S27_SLEEP_T string
+S27_SLEEP_MSG string
+S27_GSM_R -n integer
+S27_LAST_REG_T -n integer
+S27_CTIME string
+S27_CCOUNT string
+S27_BAL string
+S27_BAL_T string
+S27_NOANSWER_CON string
+S27_NORING_CON string
+S27_NOCONNECT_CON string
+S27_SHORTCALL_CON string
+S27_BAL_FAIL_CON -n integer
+S27_ACD string
+S27_ASR string
+S27_IMEI string
+S27_ICCID string
+S27_IMSI string
+S27_WARNING_MSG string
+S27_WARNING_T string
+S27_DISABLE_MSG string
+S27_DISABLE_T string
+S27_BIND_RT -n integer
+S27_NUM string
+S28_STATUS string
+S28_BIND_T -n string
+S28_SLEEP_T string
+S28_SLEEP_MSG string
+S28_GSM_R -n integer
+S28_LAST_REG_T -n integer
+S28_CTIME string
+S28_CCOUNT string
+S28_BAL string
+S28_BAL_T string
+S28_NOANSWER_CON string
+S28_NORING_CON string
+S28_NOCONNECT_CON string
+S28_SHORTCALL_CON string
+S28_BAL_FAIL_CON -n integer
+S28_ACD string
+S28_ASR string
+S28_IMEI string
+S28_ICCID string
+S28_IMSI string
+S28_WARNING_MSG string
+S28_WARNING_T string
+S28_DISABLE_MSG string
+S28_DISABLE_T string
+S28_BIND_RT -n integer
+S28_NUM string
+S29_STATUS string
+S29_BIND_T -n string
+S29_SLEEP_T string
+S29_SLEEP_MSG string
+S29_GSM_R -n integer
+S29_LAST_REG_T -n integer
+S29_CTIME string
+S29_CCOUNT string
+S29_BAL string
+S29_BAL_T string
+S29_NOANSWER_CON string
+S29_NORING_CON string
+S29_NOCONNECT_CON string
+S29_SHORTCALL_CON string
+S29_BAL_FAIL_CON -n integer
+S29_ACD string
+S29_ASR string
+S29_IMEI string
+S29_ICCID string
+S29_IMSI string
+S29_WARNING_MSG string
+S29_WARNING_T string
+S29_DISABLE_MSG string
+S29_DISABLE_T string
+S29_BIND_RT -n integer
+S29_NUM string
+S30_STATUS string
+S30_BIND_T -n string
+S30_SLEEP_T string
+S30_SLEEP_MSG string
+S30_GSM_R -n integer
+S30_LAST_REG_T -n integer
+S30_CTIME string
+S30_CCOUNT string
+S30_BAL string
+S30_BAL_T string
+S30_NOANSWER_CON string
+S30_NORING_CON string
+S30_NOCONNECT_CON string
+S30_SHORTCALL_CON string
+S30_BAL_FAIL_CON -n integer
+S30_ACD string
+S30_ASR string
+S30_IMEI string
+S30_ICCID string
+S30_IMSI string
+S30_WARNING_MSG string
+S30_WARNING_T string
+S30_DISABLE_MSG string
+S30_DISABLE_T string
+S30_BIND_RT -n integer
+S30_NUM string
+S31_STATUS string
+S31_BIND_T -n string
+S31_SLEEP_T string
+S31_SLEEP_MSG string
+S31_GSM_R -n integer
+S31_LAST_REG_T -n integer
+S31_CTIME string
+S31_CCOUNT string
+S31_BAL string
+S31_BAL_T string
+S31_NOANSWER_CON string
+S31_NORING_CON string
+S31_NOCONNECT_CON string
+S31_SHORTCALL_CON string
+S31_BAL_FAIL_CON -n integer
+S31_ACD string
+S31_ASR string
+S31_IMEI string
+S31_ICCID string
+S31_IMSI string
+S31_WARNING_MSG string
+S31_WARNING_T string
+S31_DISABLE_MSG string
+S31_DISABLE_T string
+S31_BIND_RT -n integer
+S31_NUM string
+S32_STATUS string
+S32_BIND_T -n string
+S32_SLEEP_T string
+S32_SLEEP_MSG string
+S32_GSM_R -n integer
+S32_LAST_REG_T -n integer
+S32_CTIME string
+S32_CCOUNT string
+S32_BAL string
+S32_BAL_T string
+S32_NOANSWER_CON string
+S32_NORING_CON string
+S32_NOCONNECT_CON string
+S32_SHORTCALL_CON string
+S32_BAL_FAIL_CON -n integer
+S32_ACD string
+S32_ASR string
+S32_IMEI string
+S32_ICCID string
+S32_IMSI string
+S32_WARNING_MSG string
+S32_WARNING_T string
+S32_DISABLE_MSG string
+S32_DISABLE_T string
+S32_BIND_RT -n integer
+S32_NUM string
+

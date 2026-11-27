@@ -1,0 +1,29 @@
+#!/bin/sh
+
+> /tmp/udhcpd.leases
+> /etc/udhcpd.conf
+
+echo "interface eth1" >> /etc/udhcpd.conf
+echo "lease_file /tmp/udhcpd.leases" >> /etc/udhcpd.conf
+echo "pidfile /tmp/udhcpd.pid" >> /etc/udhcpd.conf
+
+[ -n "${DHCP_START}" ] && echo "start ${DHCP_START}" >> /etc/udhcpd.conf
+[ -n "${DHCP_END}" ] && echo "end ${DHCP_END}" >> /etc/udhcpd.conf
+
+[ -z "${DHCP_SUBNET}" ] && DHCP_SUBNET=${@eth1_netmask}
+echo "option subnet ${DHCP_SUBNET}" >> /etc/udhcpd.conf
+
+[ -n "${DHCP_DOMAIN}" ] && echo "option domain $domain" >> /etc/udhcpd.conf
+
+[ -z "${DHCP_LEASE}" ] && DHCP_LEASE=86400
+echo "option lease ${DHCP_LEASE}" >> /etc/udhcpd.conf
+
+[ -z "${DHCP_ROUTER}" ] && DHCP_ROUTER=${@eth1_ip}
+echo "option router ${DHCP_ROUTER}"  >> /etc/udhcpd.conf
+
+[ -n "${DHCP_WINS}" ] && echo "option wins ${DHCP_WINS}" >> /etc/udhcpd.conf
+
+[ -z "${DHCP_DNS}" ] && DHCP_DNS="${@dns}"
+echo "option dns ${DHCP_DNS}" >> /etc/udhcpd.conf
+
+exec udhcpd

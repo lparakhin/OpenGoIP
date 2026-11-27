@@ -1,0 +1,24 @@
+#!/bin/sh
+while true
+do
+	sleep 600
+	ifconfig eth0 down
+	ifconfig eth0 up
+	if [ "${ETH0_MODE}" = FIXED ]
+	then
+	        if [ -n "${DEFAULT_ROUTE}" ]
+       	 	then
+                	eval `ipcalc -n ${DEFAULT_ROUTE} ${ETH0_NETMASK}`
+	                route add -net $NETWORK netmask ${ETH0_NETMASK} dev ${LAN_PORT_DEV}
+        	        route add default gw ${DEFAULT_ROUTE}
+	        fi    
+        else
+		route add default gw ${ROUTER} dev eth0
+	fi    
+
+	if [ -n  "${PPP_ROUTER}" ]
+	then
+		route del default gw ${PPP_ROUTER} dev pptp0
+		route add default gw ${PPP_ROUTER} dev pptp0
+	fi
+done 

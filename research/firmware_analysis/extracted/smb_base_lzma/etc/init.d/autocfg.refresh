@@ -1,0 +1,79 @@
+#!/bin/sh
+
+MAC=`expr substr ${MAC0} 1 2`-`expr substr ${MAC0} 4 2`-`expr substr ${MAC0} 7 2`-`expr substr ${MAC0} 10 2`-`expr substr ${MAC0} 13 2`-`expr substr ${MAC0} 16 2`
+mac=`expr substr ${MAC0} 1 2``expr substr ${MAC0} 4 2``expr substr ${MAC0} 7 2``expr substr ${MAC0} 10 2``expr substr ${MAC0} 13 2``expr substr ${MAC0} 16 2`
+
+if [ -n "${STUN_SERVER}" ]
+then
+	echo detecting nat...
+	eval `stunc ${SUTN_SERVER}`
+
+	echo NAT_TYPE=$type
+	setsyscfg NAT_TYPE=$type
+	echo NAT_IPADDR=$ip
+	setsyscfg NAT_IPADDR=$ip
+fi
+[ -z "${NAT_TYPE}" ] && setsyscfg NAT_TYPE=0
+
+
+if [ -z "${AUTOCFG_SERVER}" ]
+then
+	[ -f "/tmp/cfgsvr" ] && . /tmp/cfgsvr
+	if [ -z "$cfgsvr" ]
+	then
+		echo "No config server"
+		sleep 10
+		exit
+	fi 
+	AUTOCFG_SERVER=$cfgsvr
+fi
+
+if [ -z "${AUTOCFG_URL_PATTERN}" ]
+then
+	cfgsvr=${AUTOCFG_SERVER}
+else
+	eval "cfgsvr=${AUTOCFG_URL_PATTERN}"
+fi
+
+
+if expr "$cfgsvr" : 'http://' || expr "$cfgsvr" : 'ftp://'
+then
+	wget -q -O /tmp/autocfg "$cfgsvr" || rm -f /tmp/autocfg
+else
+	eval "config_file=${AUTOCFG_FILE_PATTERN}"
+
+	if [ -n "$config_file" ]
+	then
+		tftp -g -l /tmp/autocfg -r "$config_file" ${AUTOCFG_SERVER} || config_file=""
+	fi
+
+	if [ -z "$config_file" ]
+	then
+		eval "config_file=${AUTOCFG_DEFAULT_FILE}"
+		tftp -g -l /tmp/autocfg -r "$config_file" ${AUTOCFG_SERVER} || rm -f /tmp/autocfg
+	fi
+fi
+
+if [ -f /tmp/autocfg ] ; then
+	echo "Config OK, starting"
+
+	if [ -n "${AUTOCFG_CRYPT}" -a "${AUTOCFG_CRYPT}" != "NONE" ]
+	then
+		mv /tmp/autocfg /tmp/autocfg.crypt
+		decrypt.${AUTOCFG_CRYPT} -k "${AUTOCFG_KEY}" /tmp/autocfg.crypt /tmp/autocfg
+	fi
+
+	setsyscfg -f /tmp/autocfg
+	syscfgctl save
+	rm -f /tmp/autocfg
+
+	upgrd=${UPGRD_AUTO}
+	[ -n "$upgrd" -a "$upgrd" != 0 -a "${@version}" != "$upgrd" ] && /bin/autoupgrd
+
+	#syscfgctl apply
+
+	svcctl stop autocfg-retry
+	[ -n "${AUTOCFG_REFRESH}" -a "${AUTOCFG_REFRESH}" -gt 0 ] && svcctl start autocfg-refresh
+else 
+	exit
+fi

@@ -1,0 +1,2 @@
+#!/bin/sh
+registry -s -r data0

@@ -1,0 +1,3 @@
+#!/bin/sh
+write -n /etc/ramdcli "$1"
+write -n /etc/ramdcli "\n"

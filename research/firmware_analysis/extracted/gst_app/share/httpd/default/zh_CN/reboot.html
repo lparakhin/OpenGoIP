@@ -1,0 +1,15 @@
+<%output disable>
+  <%include include/auth.csp>
+<%output enable>
+<%if $(update.already_started='0') || $(UPGRD_ERROR!='')>
+<%local content:=include/reboot_content.html>
+<%local frame:=$('frame.'#VENID#'.html')>
+<%include $(frame)>
+<%if $(vendor_page='')>
+<%include frame.html>
+<%endif>
+<%set REBOOT_KEY:=$(system.time)>
+<%call system.exec: /httpd_bin/reboot>
+<%else>
+  <%call httpd.relativeRedirect: upgrd_info.html?from=reboot>
+<%endif>

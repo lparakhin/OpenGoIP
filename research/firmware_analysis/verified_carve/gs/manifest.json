@@ -1,0 +1,55 @@
+{
+  "length": 2756608,
+  "sha256": "988393217933e67da68d21bcf862acdfbcc7bb72ef042f60a61d97d2801b8bbd",
+  "md5_tail_verified": true,
+  "signature_authenticated": false,
+  "records": [
+    {
+      "descriptor_offset": 28,
+      "descriptor_size": 176,
+      "type_observed": 4,
+      "offset": 4096,
+      "length": 2023424,
+      "length_field2": 2023424,
+      "magic_hex": "453dcd28",
+      "sha256": "715e317226dd2aa453ce88e502a836bb6aecc73957f439ea0c168d14d00a987c",
+      "metadata_ascii": [
+        "CPU",
+        "88E6218",
+        "CPU",
+        "88E62x8",
+        "MODEL",
+        "GoIPx4",
+        "MODEL",
+        "GoIPx8",
+        "MODEL",
+        "GoIPx4-G610",
+        "MODEL",
+        "GoIPx8-G610",
+        "MODEL",
+        "GoIPx4-M35",
+        "FLASH_ID",
+        "FLASH_ID",
+        "FW_VER"
+      ],
+      "file": "part_0_type_04.cramfs"
+    },
+    {
+      "descriptor_offset": 204,
+      "descriptor_size": 56,
+      "type_observed": 3,
+      "offset": 2027520,
+      "length": 729088,
+      "length_field2": 729088,
+      "magic_hex": "453dcd28",
+      "sha256": "bb643f0c792bcd79624927b9829c2fce1706ea768af6b720c40d296b2745116b",
+      "metadata_ascii": [
+        "CPU",
+        "88E6218",
+        "CPU",
+        "88E62x8"
+      ],
+      "file": "part_1_type_03.cramfs"
+    }
+  ]
+}

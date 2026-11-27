@@ -1,0 +1,38 @@
+<%if $(pagetype='config')>
+<%set content:=include/config_content.html>
+<%set sidebar:=include/config_sidebar.html>
+<%elif $(pagetype='gain')>
+<%set content:=include/gain_content.html>
+<%elif $(pagetype='module')>
+<%set content:=include/module_ctl.html>
+<%set sidebar:=include/sidebar.html>
+<%elif $(pagetype='reboot')>
+<%set content:=include/reboot_content.html>
+<%elif $(pagetype='reset')>
+<%set content:=include/reset_content.html>
+<%elif $(pagetype='rssi')>
+<%set content:=include/rssi_content.html>
+<%elif $(pagetype='sms')>
+<%set content:=include/sms_content.html>
+<%elif $(pagetype='smb')>
+<%set content:=include/smb_content.html>
+<%set sidebar:=include/sms_sidebar.html>
+<%elif $(pagetype='sms_info')>
+<%set content:=include/sms_info_content.html>
+ <%if $(httpd.authUser='sms') >
+ <%set sidebar:=include/sms_sidebar.html>
+ <%else>
+ <%set sidebar:=include/tools_sidebar.html>
+ <%endif>
+<%elif $(pagetype='status')>
+<%set content:=include/status_content.html>
+<%set sidebar:=include/status_sidebar.html>
+<%elif $(pagetype='tools')>
+<%set content:=include/tools_content.html>
+<%set sidebar:=include/tools_sidebar.html>
+<%elif $(pagetype='upgrd_info')>
+<%set content:=include/upgrd_info_content.html>
+<%elif $(pagetype='ussd_info')>
+<%set content:=include/ussd_info_content.html>
+<%set sidebar:=include/tools_sidebar.html>
+<%endif>

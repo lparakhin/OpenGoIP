@@ -1,0 +1,57 @@
+#!/bin/sh
+
+#/etc/init.d/rc1
+
+echo create dir/files
+cd /var
+mkdir tmp
+mkdir run
+cd /var/tmp
+touch hosts
+touch resolv.conf
+touch udhcpd.conf
+cd /var/run
+mkdir voip
+cd /
+
+
+/sbin/insmod /lib/modules/2.6.17/fv13xx/wd.ko 2>/dev/null || echo "insmod wd.ko failed"
+/sbin/insmod /lib/modules/2.6.17/fv13xx/fvgpio.ko 2>/dev/null || echo "insmod fvgpio.ko failed"
+
+# start svcd
+mkfifo /tmp/.sysinfo
+/sbin/sysinfod &
+#/sbin/svcd >/dev/null 2>/dev/null &
+/sbin/svcd >/tmp/.sysinfo 2>/tmp/.sysinfo &
+mkfifo /tmp/svcctl
+echo 'start watchdog' > /tmp/svcctl
+setsyscfg WD_TIMER=100
+
+#echo adjust time ...
+#[ -f /etc/ntp.date ] && /bin/date `cat /etc/ntp.date`
+
+echo insmod modules ...
+/sbin/insmod /lib/modules/2.6.17/fv13xx/fvmac.ko 2>/dev/null || echo "insmod fvmac.ko failed" 
+/sbin/insmod /lib/modules/2.6.17/fv13xx/fvmem.ko 2>/dev/null || echo "insmod fvmem.ko failed"
+
+/sbin/insmod /lib/modules/2.6.17/fv13xx/fvaci.ko 2>/dev/null || echo "insmod fvaci.ko failed"
+/sbin/insmod /lib/modules/2.6.17/fv13xx/fvspi.ko 2>/dev/null || echo "insmod fvspi.ko failed"
+
+/sbin/insmod /lib/modules/2.6.17/fv13xx/exthook.ko 2>/dev/null || echo "insmod exthook.ko failed"
+/sbin/insmod /lib/modules/2.6.17/fv13xx/qoshook.ko 2>/dev/null || echo "insmod qoshook.ko failed"
+/sbin/insmod /lib/modules/2.6.17/fv13xx/nfext.ko 2>/dev/null || echo "insmod nfext.ko failed"
+
+
+/etc/init.d/network.start 
+
+/etc/init.d/lanport.start
+ifconfig hw ether 00:11:11:22:00:00
+
+ifconfig eth0 192.168.2.96
+sleep 1
+ifconfig eth0 192.168.2.96
+sleep 1
+
+telnetd -l /etc/init.d/cli.sh &
+
+

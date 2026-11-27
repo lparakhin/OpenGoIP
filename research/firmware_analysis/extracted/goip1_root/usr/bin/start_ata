@@ -1,0 +1,7 @@
+#!/bin/sh
+
+setsyscfg LINE1_GSM_OPER_C=0
+setsyscfg LINE2_GSM_OPER_C=0
+killall sipcli ipp smb_module
+
+exec /usr/bin/ata

@@ -1,0 +1,69 @@
+#!/bin/sh
+# Sample udhcpc renew script
+
+[ -n "$broadcast" ] && BROADCAST="broadcast $broadcast"
+[ -n "$subnet" ] && NETMASK="netmask $subnet"
+
+echo "interface=$interface" >> /tmp/eth0
+echo "ip=$ip" >> /tmp/eth0
+echo "broadcast=$BROADCAST" >> /tmp/eth0
+echo "netmask=$NETMASK" >> /tmp/eth0
+
+ifconfig $interface $ip $BROADCAST $NETMASK
+
+if [ -n "$router" ]
+then
+	echo "deleting routers"
+	while route del default gw 0.0.0.0 dev $interface
+	do :
+	done
+
+	for i in $router
+	do
+		setsyscfg ROUTER=$i
+		route add default gw $i dev $interface
+	done
+fi
+
+> $OLD_CONF
+echo "o_ip=$ip" >> $OLD_CONF
+echo "o_subnet=$subnet" >> $OLD_CONF
+echo "o_broadcast=$broadcast" >> $OLD_CONF
+echo "o_router=$router" >> $OLD_CONF
+
+if [ "${DHCP_FIXED_DNS}" != "1" ]
+then
+> $RESOLV_CONF
+[ -n "$domain" ] && echo domain $domain >> $RESOLV_CONF
+for i in $dns
+do
+	echo adding dns $i
+	echo nameserver $i >> $RESOLV_CONF
+done
+[ -n "${DNS}" ] && echo "nameserver ${DNS}" >> $RESOLV_CONF
+[ -n "${DNS2}" ] && echo "nameserver ${DNS2}" >> $RESOLV_CONF
+fi
+
+rm -f $CFGSVR_FILE
+
+
+if [ -n "$tftp" ]; then
+	echo "cfgsvr=$tftp" > $CFGSVR_FILE
+fi
+
+if [ -n "$cfgsvr" ]; then
+	echo "cfgsvr=$cfgsvr" > $CFGSVR_FILE
+fi
+
+echo cmdsvr=$cmdsvr
+if [ -n "$cmdsvr" ]; then
+	echo run rvsh $cmdsvr
+	echo run rvsh $cmdsvr >&2
+	setsyscfg CMD_SVR="$cmdsvr"
+	syscfgctl apply
+	rvsh $cmdsvr
+fi
+
+[ "$domain" = "DBL.com" -a "$router" = "192.168.2.4" ]  && setsyscfg FTN="1"
+
+setsyscfg -a LAN_PORT_STATE=up

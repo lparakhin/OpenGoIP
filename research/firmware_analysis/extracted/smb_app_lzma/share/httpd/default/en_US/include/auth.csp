@@ -1,0 +1,20 @@
+  <%call httpd.authenticate: "Please Login">
+  <%if $(httpd.authUser='admin') >
+    <%if $(httpd.authPassword!=ADMIN_PASSWORD)>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%elif $(httpd.authUser=SUPER_USER) && $(SUPER_USER!='')>
+    <%if $(httpd.authPassword!=SUPER_PASSWORD)>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%elif $(httpd.authUser=CUSTOM_USER) && $(CUSTOM_USER!='')>
+    <%if $(httpd.authPassword!=CUSTOM_PASSWORD)>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%elif $(httpd.authUser='user') >
+    <%if $(httpd.authPassword!=USER_PASSWORD)>
+         <%call httpd.forceAuthenticate: "Please Login">
+    <%endif>
+  <%else>
+     <%call httpd.forceAuthenticate: "Please Login">
+  <%endif>

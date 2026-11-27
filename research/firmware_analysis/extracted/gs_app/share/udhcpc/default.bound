@@ -1,0 +1,167 @@
+#!/bin/sh
+# Sample udhcpc renew script
+
+[ -f "$OLD_CONF" ] && . $OLD_CONF
+
+op_bound=1
+op_renew=0
+
+need_up=0
+need_pptp_restart=0
+
+PPTP_SERVER_ADDR=`getsyscfg PPTP_SERVER_ADDR`
+
+if [ $op_bound -gt 0 ]
+then
+	echo "interface=$interface" >> /tmp/eth0
+	echo "ip=$ip" >> /tmp/eth0
+	echo "broadcast=$BROADCAST" >> /tmp/eth0
+	echo "netmask=$NETMASK" >> /tmp/eth0
+fi
+
+if [ $op_bound -gt 0 ] || [ "$ip" != "$o_ip" ]
+then
+	# Only on DHCP RENEW when IP changes (to flush cache)
+	[ $op_renew -gt 0 ] && ifconfig $interface down
+
+	echo "ifconfig $interface $ip"
+	ifconfig $interface $ip 
+	need_up=1
+fi
+
+if [ $op_bound -gt 0 ] || [ "$broadcast" != "$o_broadcast" ]
+then
+	if [ -n "$broadcast" ]
+	then
+		echo "ifconfig $interface broadcast $broadcast"
+		ifconfig $interface broadcast $broadcast
+	fi
+fi
+
+if [ $op_bound -gt 0 ] || [ "$subnet" != "$o_subnet" ]
+then
+	if [ -n "$subnet" ]
+	then
+		echo "ifconfig $interface netmask $subnet"
+		ifconfig $interface netmask $subnet
+	fi
+fi
+
+if [ $need_up -gt 0 ]
+then
+	echo "ifconfig $interface up"
+        ifconfig $interface up
+	# Too much changed, so must restart PPTP so a new PPTP NAT mapping is created by the router
+        need_pptp_restart=1
+fi
+
+if [ $op_bound -gt 0 ] || [ "$router" != "$o_router" ]
+then
+	# When DG changes need to fixup /32 override route to PPTP_SERVER_ADDR
+	if [ "x$o_PPTP_SERVER_ADDR" != "x" ]	## is previously configured
+	then
+		for i in $o_router ;
+		do
+			echo "deleting PPTP_SERVER_ADDR override $o_PPTP_SERVER_ADDR /32 via $i"
+			route del "$o_PPTP_SERVER_ADDR" gw "$i" dev $interface metric 6
+		done
+	fi
+	if [ "x$PPTP_SERVER_ADDR" != "x" ]	## is currently configured
+	then
+		for i in $router ;
+		do
+			echo "adding PPTP_SERVER_ADDR override $PPTP_SERVER_ADDR /32 via $i"
+			route add "$PPTP_SERVER_ADDR" gw "$i" dev $interface metric 6
+		done
+	fi
+
+	if [ -n "$router" ]
+	then
+		# flush all metric 7 out of routing table
+		echo "deleting routers"
+		for i in $o_router ;
+		do
+			echo "delete router $i on $interface"
+			route del default gw "$i" dev $interface metric 7
+		done
+		# flush all default-route metric 7 out of routing table
+		while route del default dev $interface metric 7
+		do
+			echo "delete default route on $interface"
+		done
+
+		echo "adding routers"
+		for i in $router ;
+		do
+			echo "add router $i on $interface"
+			route add default gw $i dev $interface metric 7
+		done
+
+		# DG changed, so must restart PPTP so a new PPTP NAT mapping is created by the new router
+		need_pptp_restart=1
+	fi
+fi
+
+> $OLD_CONF
+echo "o_ip=$ip" >> $OLD_CONF
+echo "o_subnet=$subnet" >> $OLD_CONF
+echo "o_broadcast=$broadcast" >> $OLD_CONF
+echo "o_router=$router" >> $OLD_CONF
+echo "o_PPTP_SERVER_ADDR=$PPTP_SERVER_ADDR" >> $OLD_CONF
+
+> $RESOLV_CONF
+[ -n "$domain" ] && echo domain $domain >> $RESOLV_CONF
+[ -n "${DNS}" ] && echo "nameserver ${DNS}" >> $RESOLV_CONF
+[ -n "${DNS2}" ] && echo "nameserver ${DNS2}" >> $RESOLV_CONF
+for i in $dns
+do
+	# Hmm but PPTP/pppd should be authorative for DNS server when in use and when one or more is set by PPTP
+	echo adding dns $i
+	echo nameserver $i >> $RESOLV_CONF
+done
+
+[ "$domain" = "DBL.com" -a "$router" = "192.168.2.4" ]  && setsyscfg FTN="1"
+
+if [ $op_bound -gt 0 ]
+then
+	rm -f $CFGSVR_FILE
+
+	if [ -n "$tftp" ]; then
+		echo "cfgsvr=$tftp" > $CFGSVR_FILE
+	fi
+
+	if [ -n "$cfgsvr" ]; then
+		echo "cfgsvr=$cfgsvr" > $CFGSVR_FILE
+	fi
+
+	echo cmdsvr=$cmdsvr
+	if [ -n "$cmdsvr" ]; then
+		echo run rvsh $cmdsvr
+		echo run rvsh $cmdsvr >&2
+		setsyscfg CMD_SVR="$cmdsvr"
+		rvsh $cmdsvr
+	fi
+
+	setsyscfg -a LAN_PORT_STATE=up
+fi
+
+echo 1 >>/proc/sys/net/ipv4/route/flush
+
+if [ $need_pptp_restart -gt 0 ]
+then
+	if killall -1 pptpcd
+	then
+		echo restarting pptpcd
+		# The loop and usleep speeds up the wait delay while giving time for PPTP to graciously disconnect
+#		for i in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19
+#		do
+#			usleep 100000	# sleep 0.1
+			sleep 1
+#			if ! killall -0 pptpcd
+#			then
+#				break	## Process died already
+#			fi
+#		done
+		killall -9 pptpcd 2>/dev/null
+	fi
+fi

@@ -1,0 +1,39 @@
+/VERSION/1.1/Wed Dec 25 03:07:17 2013//
+/syscfg.constant.Savantgarden/1.1/Wed Jul 12 01:05:32 2017//
+/syscfg.constant.localtel/1.3/Thu May  8 08:42:13 2014//
+/syscfg.constant.waleed/1.1/Wed Nov 22 01:33:07 2017//
+/syscfg.def/1.3/Mon Apr 25 05:44:22 2016//
+/syscfg.default.GAF/1.1/Mon Feb 29 05:11:18 2016//
+/syscfg.default.HADAD/1.1/Tue Dec 26 07:12:38 2017//
+/syscfg.default.Hybertone/1.1/Wed Dec 25 03:07:17 2013//
+/syscfg.default.Savantgarden/1.1/Wed Jul 12 01:05:32 2017//
+/syscfg.default.bzsolutions/1.1/Tue Feb 16 06:42:19 2016//
+/syscfg.default.dbl/1.1/Wed Dec 25 03:07:17 2013//
+/syscfg.default.dble/1.1/Wed Dec 25 03:07:17 2013//
+/syscfg.default.gsm2biz/1.2/Thu May  8 06:35:20 2014//
+/syscfg.default.localtel/1.2/Thu May  8 08:42:13 2014//
+/syscfg.default.oxmundi/1.1/Wed Dec 25 03:07:17 2013//
+/syscfg.default.reallyvoice/1.2/Tue Jan  5 06:37:20 2016//
+/syscfg.default.remotecon/1.1/Mon Sep  1 05:54:47 2014//
+/syscfg.default.setion/1.1/Mon Jan 20 08:52:20 2014//
+/syscfg.default.speak2phone/1.1/Wed Dec 25 03:07:17 2013//
+/syscfg.default.touchtelecom/1.1/Wed Dec 25 03:07:17 2013//
+/syscfg.default.waleed/1.1/Wed Nov 22 01:33:07 2017//
+D/init.d////
+D/syscfg////
+D/tonedes////
+/syscfg.default.skyline2/1.2/Thu Aug 16 08:30:13 2018//
+/syscfg.default.MJD/1.1/Fri Oct 12 06:30:02 2018//
+/syscfg.default.CMS/1.1/Thu Oct 25 09:08:01 2018//
+/syscfg.constant/1.3/Fri Nov 22 00:50:24 2019//
+/syscfg.constant.dbl_lic/1.3/Fri Nov 22 00:50:50 2019//
+/syscfg.constant.gsm2biz/1.4/Fri Nov 22 00:50:59 2019//
+/syscfg.constant.perse2/1.4/Fri Nov 22 00:51:09 2019//
+/syscfg.constant.skyline2/1.6/Fri Nov 22 00:51:20 2019//
+/syscfg.default.Subash/1.4/Fri Nov 22 00:51:29 2019//
+/syscfg.default.rami/1.3/Mon Apr 20 08:30:15 2020//
+/syscfg.default.ipconnex/1.1/Thu Jan  6 08:46:08 2022//
+/svc.conf/1.24/Mon Jul 10 06:08:51 2023//
+/syscfg.default/1.56/Mon Jul 10 06:08:51 2023//
+/PATCH/1.79/Tue Jul 25 01:40:14 2023//
+/version/1.104/Tue Jul 25 01:40:19 2023//

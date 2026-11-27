@@ -1,0 +1,15 @@
+#!/bin/sh
+
+if [ -n "${EXT1_BASE_ADDR}" ]; then
+	PARAMS="$PARAMS extra_base_addr1=${EXT1_BASE_ADDR}"
+fi
+
+if [ -n "${EXT2_BASE_ADDR}" ]; then
+	PARAMS="$PARAMS extra_base_addr2=${EXT2_BASE_ADDR}"
+fi
+
+/sbin/insmod /lib/modules/2.6.28.10/fv16xx/gpio_drv.ko $PARAMS
+
+
+
+

@@ -1,0 +1,50 @@
+/* 0000ca64 FUN_0000ca64 */
+
+/* WARNING: Type propagation algorithm not settling */
+
+undefined4 FUN_0000ca64(void)
+
+{
+  uint *puVar1;
+  __pid_t _Var2;
+  FILE *__stream;
+  undefined4 uVar3;
+  int iVar4;
+  char *pcVar5;
+  uint local_320 [2];
+  char acStack_318 [256];
+  undefined1 local_218 [256];
+  undefined1 local_118 [8];
+  char acStack_110 [256];
+  
+  _Var2 = getpid();
+  sprintf(acStack_110,DAT_0000cb54,_Var2);
+  __stream = fopen(acStack_110,DAT_0000cb58);
+  puVar1 = DAT_0000cb5c;
+  if (__stream == (FILE *)0x0) {
+    fprintf((FILE *)*DAT_0000cb60,DAT_0000cb64,acStack_110);
+    uVar3 = 0xffffffff;
+  }
+  else {
+    *DAT_0000cb5c = 0;
+    while( true ) {
+      pcVar5 = fgets(acStack_318,0x100,__stream);
+      if (pcVar5 == (char *)0x0) break;
+      local_218[0] = 0;
+      local_320[0] = 0;
+      local_320[1] = 0;
+      local_118[0] = 0;
+      iVar4 = sscanf(acStack_318,DAT_0000cb6c,local_320 + 1,local_320,local_118,local_218);
+      if (iVar4 < 3) {
+        fprintf((FILE *)*DAT_0000cb60,DAT_0000cb68,acStack_318);
+      }
+      else if (*puVar1 < local_320[0]) {
+        *puVar1 = local_320[0];
+      }
+    }
+    uVar3 = 0;
+  }
+  return uVar3;
+}
+
+

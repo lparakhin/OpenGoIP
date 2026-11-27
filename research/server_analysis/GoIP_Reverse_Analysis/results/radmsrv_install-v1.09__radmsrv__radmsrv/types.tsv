@@ -1,0 +1,767 @@
+type	size	field_offset	field_name	field_type
+/time.h/__itimer_which	4	0	ITIMER_REAL	enum
+/time.h/__itimer_which	4	1	ITIMER_VIRTUAL	enum
+/time.h/__itimer_which	4	2	ITIMER_PROF	enum
+/DWARF/sigset.h/__sigset_t	128	0	__val	ulong[32]
+/sigset.h/__sigset_t	128	0	__val	ulong[32]
+/DWARF/sigcontext.h/_fpreg	10	0	significand	ushort[4]
+/DWARF/sigcontext.h/_fpreg	10	8	exponent	ushort
+/DWARF/sigcontext.h/_fpstate	624	0	cw	ulong
+/DWARF/sigcontext.h/_fpstate	624	4	sw	ulong
+/DWARF/sigcontext.h/_fpstate	624	8	tag	ulong
+/DWARF/sigcontext.h/_fpstate	624	12	ipoff	ulong
+/DWARF/sigcontext.h/_fpstate	624	16	cssel	ulong
+/DWARF/sigcontext.h/_fpstate	624	20	dataoff	ulong
+/DWARF/sigcontext.h/_fpstate	624	24	datasel	ulong
+/DWARF/sigcontext.h/_fpstate	624	28	_st	_fpreg[8]
+/DWARF/sigcontext.h/_fpstate	624	108	status	ushort
+/DWARF/sigcontext.h/_fpstate	624	110	magic	ushort
+/DWARF/sigcontext.h/_fpstate	624	112	_fxsr_env	ulong[6]
+/DWARF/sigcontext.h/_fpstate	624	136	mxcsr	ulong
+/DWARF/sigcontext.h/_fpstate	624	140	reserved	ulong
+/DWARF/sigcontext.h/_fpstate	624	144	_fxsr_st	_fpxreg[8]
+/DWARF/sigcontext.h/_fpstate	624	272	_xmm	_xmmreg[8]
+/DWARF/sigcontext.h/_fpstate	624	400	padding	ulong[56]
+/DWARF/sigcontext.h/_fpxreg	16	0	significand	ushort[4]
+/DWARF/sigcontext.h/_fpxreg	16	8	exponent	ushort
+/DWARF/sigcontext.h/_fpxreg	16	10	padding	ushort[3]
+/DWARF/httpd.h/_httpd_content	32	0	name	char *
+/DWARF/httpd.h/_httpd_content	32	4	type	int
+/DWARF/httpd.h/_httpd_content	32	8	indexFlag	int
+/DWARF/httpd.h/_httpd_content	32	12	function	_func_void_varargs *
+/DWARF/httpd.h/_httpd_content	32	16	data	char *
+/DWARF/httpd.h/_httpd_content	32	20	path	char *
+/DWARF/httpd.h/_httpd_content	32	24	preload	_func_int_varargs *
+/DWARF/httpd.h/_httpd_content	32	28	next	_httpd_content *
+/DWARF/httpd.h/_httpd_dir	16	0	name	char *
+/DWARF/httpd.h/_httpd_dir	16	4	children	_httpd_dir *
+/DWARF/httpd.h/_httpd_dir	16	8	next	_httpd_dir *
+/DWARF/httpd.h/_httpd_dir	16	12	entries	_httpd_content *
+/DWARF/httpd.h/_httpd_var	16	0	name	char *
+/DWARF/httpd.h/_httpd_var	16	4	value	char *
+/DWARF/httpd.h/_httpd_var	16	8	nextValue	_httpd_var *
+/DWARF/httpd.h/_httpd_var	16	12	nextVariable	_httpd_var *
+/DWARF/stdio.h/_IO_FILE	148	0	_flags	int
+/DWARF/stdio.h/_IO_FILE	148	4	_IO_read_ptr	char *
+/DWARF/stdio.h/_IO_FILE	148	8	_IO_read_end	char *
+/DWARF/stdio.h/_IO_FILE	148	12	_IO_read_base	char *
+/DWARF/stdio.h/_IO_FILE	148	16	_IO_write_base	char *
+/DWARF/stdio.h/_IO_FILE	148	20	_IO_write_ptr	char *
+/DWARF/stdio.h/_IO_FILE	148	24	_IO_write_end	char *
+/DWARF/stdio.h/_IO_FILE	148	28	_IO_buf_base	char *
+/DWARF/stdio.h/_IO_FILE	148	32	_IO_buf_end	char *
+/DWARF/stdio.h/_IO_FILE	148	36	_IO_save_base	char *
+/DWARF/stdio.h/_IO_FILE	148	40	_IO_backup_base	char *
+/DWARF/stdio.h/_IO_FILE	148	44	_IO_save_end	char *
+/DWARF/stdio.h/_IO_FILE	148	48	_markers	_IO_marker *
+/DWARF/stdio.h/_IO_FILE	148	52	_chain	_IO_FILE *
+/DWARF/stdio.h/_IO_FILE	148	56	_fileno	int
+/DWARF/stdio.h/_IO_FILE	148	60	_flags2	int
+/DWARF/stdio.h/_IO_FILE	148	64	_old_offset	__off_t
+/DWARF/stdio.h/_IO_FILE	148	68	_cur_column	ushort
+/DWARF/stdio.h/_IO_FILE	148	70	_vtable_offset	char
+/DWARF/stdio.h/_IO_FILE	148	71	_shortbuf	char[1]
+/DWARF/stdio.h/_IO_FILE	148	72	_lock	_IO_lock_t *
+/DWARF/stdio.h/_IO_FILE	148	76	_offset	__off64_t
+/DWARF/stdio.h/_IO_FILE	148	84	__pad1	void *
+/DWARF/stdio.h/_IO_FILE	148	88	__pad2	void *
+/DWARF/stdio.h/_IO_FILE	148	92	__pad3	void *
+/DWARF/stdio.h/_IO_FILE	148	96	__pad4	void *
+/DWARF/stdio.h/_IO_FILE	148	100	__pad5	size_t
+/DWARF/stdio.h/_IO_FILE	148	104	_mode	int
+/DWARF/stdio.h/_IO_FILE	148	108	_unused2	char[40]
+/stdio.h/_IO_FILE	148	0	_flags	int
+/stdio.h/_IO_FILE	148	4	_IO_read_ptr	char *
+/stdio.h/_IO_FILE	148	8	_IO_read_end	char *
+/stdio.h/_IO_FILE	148	12	_IO_read_base	char *
+/stdio.h/_IO_FILE	148	16	_IO_write_base	char *
+/stdio.h/_IO_FILE	148	20	_IO_write_ptr	char *
+/stdio.h/_IO_FILE	148	24	_IO_write_end	char *
+/stdio.h/_IO_FILE	148	28	_IO_buf_base	char *
+/stdio.h/_IO_FILE	148	32	_IO_buf_end	char *
+/stdio.h/_IO_FILE	148	36	_IO_save_base	char *
+/stdio.h/_IO_FILE	148	40	_IO_backup_base	char *
+/stdio.h/_IO_FILE	148	44	_IO_save_end	char *
+/stdio.h/_IO_FILE	148	48	_markers	_IO_marker *
+/stdio.h/_IO_FILE	148	52	_chain	_IO_FILE *
+/stdio.h/_IO_FILE	148	56	_fileno	int
+/stdio.h/_IO_FILE	148	60	_flags2	int
+/stdio.h/_IO_FILE	148	64	_old_offset	__off_t
+/stdio.h/_IO_FILE	148	68	_cur_column	ushort
+/stdio.h/_IO_FILE	148	70	_vtable_offset	char
+/stdio.h/_IO_FILE	148	71	_shortbuf	char[1]
+/stdio.h/_IO_FILE	148	72	_lock	_IO_lock_t *
+/stdio.h/_IO_FILE	148	76	_offset	__off64_t
+/stdio.h/_IO_FILE	148	84	__pad1	void *
+/stdio.h/_IO_FILE	148	88	__pad2	void *
+/stdio.h/_IO_FILE	148	92	__pad3	void *
+/stdio.h/_IO_FILE	148	96	__pad4	void *
+/stdio.h/_IO_FILE	148	100	__pad5	size_t
+/stdio.h/_IO_FILE	148	104	_mode	int
+/stdio.h/_IO_FILE	148	108	_unused2	char[40]
+/DWARF/libio.h/_IO_marker	12	0	_next	_IO_marker *
+/DWARF/libio.h/_IO_marker	12	4	_sbuf	_IO_FILE *
+/DWARF/libio.h/_IO_marker	12	8	_pos	int
+/libio.h/_IO_marker	12	0	_next	_IO_marker *
+/libio.h/_IO_marker	12	4	_sbuf	_IO_FILE *
+/libio.h/_IO_marker	12	8	_pos	int
+/DWARF/sighandler.c/_sigctxt	88	0	gs	ushort
+/DWARF/sighandler.c/_sigctxt	88	2	__gsh	ushort
+/DWARF/sighandler.c/_sigctxt	88	4	fs	ushort
+/DWARF/sighandler.c/_sigctxt	88	6	__fsh	ushort
+/DWARF/sighandler.c/_sigctxt	88	8	es	ushort
+/DWARF/sighandler.c/_sigctxt	88	10	__esh	ushort
+/DWARF/sighandler.c/_sigctxt	88	12	ds	ushort
+/DWARF/sighandler.c/_sigctxt	88	14	__dsh	ushort
+/DWARF/sighandler.c/_sigctxt	88	16	edi	ulong
+/DWARF/sighandler.c/_sigctxt	88	20	esi	ulong
+/DWARF/sighandler.c/_sigctxt	88	24	ebp	ulong
+/DWARF/sighandler.c/_sigctxt	88	28	esp	ulong
+/DWARF/sighandler.c/_sigctxt	88	32	ebx	ulong
+/DWARF/sighandler.c/_sigctxt	88	36	edx	ulong
+/DWARF/sighandler.c/_sigctxt	88	40	ecx	ulong
+/DWARF/sighandler.c/_sigctxt	88	44	eax	ulong
+/DWARF/sighandler.c/_sigctxt	88	48	trapno	ulong
+/DWARF/sighandler.c/_sigctxt	88	52	err	ulong
+/DWARF/sighandler.c/_sigctxt	88	56	eip	ulong
+/DWARF/sighandler.c/_sigctxt	88	60	cs	ushort
+/DWARF/sighandler.c/_sigctxt	88	62	__csh	ushort
+/DWARF/sighandler.c/_sigctxt	88	64	eflags	ulong
+/DWARF/sighandler.c/_sigctxt	88	68	esp_at_signal	ulong
+/DWARF/sighandler.c/_sigctxt	88	72	ss	ushort
+/DWARF/sighandler.c/_sigctxt	88	74	__ssh	ushort
+/DWARF/sighandler.c/_sigctxt	88	76	fpstate	_fpstate *
+/DWARF/sighandler.c/_sigctxt	88	80	oldmask	ulong
+/DWARF/sighandler.c/_sigctxt	88	84	cr2	ulong
+/siginfo.h/_struct_1032	8	0	si_pid	__pid_t
+/siginfo.h/_struct_1032	8	4	si_uid	__uid_t
+/siginfo.h/_struct_1033	12	0	si_tid	int
+/siginfo.h/_struct_1033	12	4	si_overrun	int
+/siginfo.h/_struct_1033	12	8	si_sigval	sigval_t
+/siginfo.h/_struct_1034	12	0	si_pid	__pid_t
+/siginfo.h/_struct_1034	12	4	si_uid	__uid_t
+/siginfo.h/_struct_1034	12	8	si_sigval	sigval_t
+/siginfo.h/_struct_1035	20	0	si_pid	__pid_t
+/siginfo.h/_struct_1035	20	4	si_uid	__uid_t
+/siginfo.h/_struct_1035	20	8	si_status	int
+/siginfo.h/_struct_1035	20	12	si_utime	__clock_t
+/siginfo.h/_struct_1035	20	16	si_stime	__clock_t
+/siginfo.h/_struct_1036	4	0	si_addr	void *
+/siginfo.h/_struct_1037	8	0	si_band	long
+/siginfo.h/_struct_1037	8	4	si_fd	int
+/siginfo.h/_union_1031	116	0	_pad	int[29]
+/siginfo.h/_union_1031	116	0	_kill	_struct_1032
+/siginfo.h/_union_1031	116	0	_timer	_struct_1033
+/siginfo.h/_union_1031	116	0	_rt	_struct_1034
+/siginfo.h/_union_1031	116	0	_sigchld	_struct_1035
+/siginfo.h/_union_1031	116	0	_sigfault	_struct_1036
+/siginfo.h/_union_1031	116	0	_sigpoll	_struct_1037
+/sigaction.h/_union_1051	4	0	sa_handler	__sighandler_t
+/sigaction.h/_union_1051	4	0	sa_sigaction	_func_4848 *
+/DWARF/sigcontext.h/_xmmreg	16	0	element	ulong[4]
+/DWARF/addr2name.c/addr2name_st_tag	12	0	name	u_char *
+/DWARF/addr2name.c/addr2name_st_tag	12	4	begin	void *
+/DWARF/addr2name.c/addr2name_st_tag	12	8	end	void *
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_5124685d_for__timer	12	0	si_tid	int
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_5124685d_for__timer	12	4	si_overrun	int
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_5124685d_for__timer	12	8	si_sigval	sigval_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_9bedbd60_for__rt	12	0	si_pid	__pid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_9bedbd60_for__rt	12	4	si_uid	__uid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_12_3_9bedbd60_for__rt	12	8	si_sigval	sigval_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_20_5_7a025f54_for__sigchld	20	0	si_pid	__pid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_20_5_7a025f54_for__sigchld	20	4	si_uid	__uid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_20_5_7a025f54_for__sigchld	20	8	si_status	int
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_20_5_7a025f54_for__sigchld	20	12	si_utime	__clock_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_20_5_7a025f54_for__sigchld	20	16	si_stime	__clock_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_4_1_ff5bff1a_for__sigfault	4	0	si_addr	void *
+/DWARF/ip_icmp.h/icmphdr/anon_union_4_3_7322eab7_for_un/anon_struct_4_2_515ba93d_for_frag	4	0	__unused	u_int16_t
+/DWARF/ip_icmp.h/icmphdr/anon_union_4_3_7322eab7_for_un/anon_struct_4_2_515ba93d_for_frag	4	2	mtu	u_int16_t
+/DWARF/ip_icmp.h/icmphdr/anon_union_4_3_7322eab7_for_un/anon_struct_4_2_db0cd4a5_for_echo	4	0	id	u_int16_t
+/DWARF/ip_icmp.h/icmphdr/anon_union_4_3_7322eab7_for_un/anon_struct_4_2_db0cd4a5_for_echo	4	2	sequence	u_int16_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_8_2_0a3d7222_for__kill	8	0	si_pid	__pid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_8_2_0a3d7222_for__kill	8	4	si_uid	__uid_t
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_8_2_686959ae_for__sigpoll	8	0	si_band	long
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields/anon_struct_8_2_686959ae_for__sigpoll	8	4	si_fd	int
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_pad	int[29]
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_kill	anon_struct_8_2_0a3d7222_for__kill
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_timer	anon_struct_12_3_5124685d_for__timer
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_rt	anon_struct_12_3_9bedbd60_for__rt
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_sigchld	anon_struct_20_5_7a025f54_for__sigchld
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_sigfault	anon_struct_4_1_ff5bff1a_for__sigfault
+/DWARF/siginfo.h/siginfo/anon_union_116_7_b489c2e4_for__sifields	116	0	_sigpoll	anon_struct_8_2_686959ae_for__sigpoll
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_addr	sockaddr
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_dstaddr	sockaddr
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_broadaddr	sockaddr
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_netmask	sockaddr
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_hwaddr	sockaddr
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_flags	short
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_ivalue	int
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_mtu	int
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_map	ifmap
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_slave	char[16]
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_newname	char[16]
+/DWARF/if.h/ifreq/anon_union_16_12_14072ea3_for_ifr_ifru	16	0	ifru_data	__caddr_t
+/DWARF/if.h/ifreq/anon_union_16_1_990b9991_for_ifr_ifrn	16	0	ifrn_name	char[16]
+/DWARF/sigaction.h/sigaction/anon_union_4_2_5ad2d23e_for___sigaction_handler	4	0	sa_handler	__sighandler_t
+/DWARF/sigaction.h/sigaction/anon_union_4_2_5ad2d23e_for___sigaction_handler	4	0	sa_sigaction	_func_void_int_siginfo_t_ptr_void_ptr *
+/DWARF/if.h/ifconf/anon_union_4_2_d20b7a2c_for_ifc_ifcu	4	0	ifcu_buf	__caddr_t
+/DWARF/if.h/ifconf/anon_union_4_2_d20b7a2c_for_ifc_ifcu	4	0	ifcu_req	ifreq *
+/DWARF/ip_icmp.h/icmphdr/anon_union_4_3_7322eab7_for_un	4	0	echo	anon_struct_4_2_db0cd4a5_for_echo
+/DWARF/ip_icmp.h/icmphdr/anon_union_4_3_7322eab7_for_un	4	0	gateway	u_int32_t
+/DWARF/ip_icmp.h/icmphdr/anon_union_4_3_7322eab7_for_un	4	0	frag	anon_struct_4_2_515ba93d_for_frag
+/DWARF/app.c/app_optent	24	0	name	char *
+/DWARF/app.c/app_optent	24	4	type	int
+/DWARF/app.c/app_optent	24	8	count	int
+/DWARF/app.c/app_optent	24	12	value	void *
+/DWARF/app.c/app_optent	24	16	vector	void *
+/DWARF/app.c/app_optent	24	20	next	app_optent *
+/DWARF/app.h/app_option	20	0	long_name	char *
+/DWARF/app.h/app_option	20	4	short_name	char
+/DWARF/app.h/app_option	20	8	equiv_env	char *
+/DWARF/app.h/app_option	20	12	arg_type	int
+/DWARF/app.h/app_option	20	16	descripton	char *
+/DWARF/socket.h/cmsghdr	12	0	cmsg_len	size_t
+/DWARF/socket.h/cmsghdr	12	4	cmsg_level	int
+/DWARF/socket.h/cmsghdr	12	8	cmsg_type	int
+/DWARF/socket.h/cmsghdr	12	12	__cmsg_data	uchar[0]
+/DWARF/net.h/ctlmsg	48	0	name	char[32]
+/DWARF/net.h/ctlmsg	48	32	fds	int *
+/DWARF/net.h/ctlmsg	48	36	numfds	size_t
+/DWARF/net.h/ctlmsg	48	40	data	void *
+/DWARF/net.h/ctlmsg	48	44	data_len	size_t
+/DWARF/ip_list.h/datalist	24	0	memblk	memblk *
+/DWARF/ip_list.h/datalist	24	4	n	int
+/DWARF/ip_list.h/datalist	24	8	ref	int
+/DWARF/ip_list.h/datalist	24	12	first	datalist_iterator *
+/DWARF/ip_list.h/datalist	24	16	last	datalist_iterator *
+/DWARF/ip_list.h/datalist	24	20	free	datalist_iterator *
+/DWARF/datalist.h/datalist_iterator	12	0	typeinfo	typeinfo *
+/DWARF/datalist.h/datalist_iterator	12	4	data	void *
+/DWARF/datalist.h/datalist_iterator	12	8	next	datalist_iterator *
+/eh_frame_hdr	4	0	eh_frame_hdr_version	byte
+/eh_frame_hdr	4	1	eh_frame_pointer_encoding	dwfenc
+/eh_frame_hdr	4	2	eh_frame_desc_entry_count_encoding	dwfenc
+/eh_frame_hdr	4	3	eh_frame_table_encoding	dwfenc
+/ELF/Elf32_Dyn_x86	8	0	d_tag	Elf32_DynTag_x86
+/ELF/Elf32_Dyn_x86	8	4	d_val	dword
+/ELF/Elf32_DynTag_x86	4	0	DT_NULL	enum
+/ELF/Elf32_DynTag_x86	4	1	DT_NEEDED	enum
+/ELF/Elf32_DynTag_x86	4	2	DT_PLTRELSZ	enum
+/ELF/Elf32_DynTag_x86	4	3	DT_PLTGOT	enum
+/ELF/Elf32_DynTag_x86	4	4	DT_HASH	enum
+/ELF/Elf32_DynTag_x86	4	5	DT_STRTAB	enum
+/ELF/Elf32_DynTag_x86	4	6	DT_SYMTAB	enum
+/ELF/Elf32_DynTag_x86	4	7	DT_RELA	enum
+/ELF/Elf32_DynTag_x86	4	8	DT_RELASZ	enum
+/ELF/Elf32_DynTag_x86	4	9	DT_RELAENT	enum
+/ELF/Elf32_DynTag_x86	4	10	DT_STRSZ	enum
+/ELF/Elf32_DynTag_x86	4	11	DT_SYMENT	enum
+/ELF/Elf32_DynTag_x86	4	12	DT_INIT	enum
+/ELF/Elf32_DynTag_x86	4	13	DT_FINI	enum
+/ELF/Elf32_DynTag_x86	4	14	DT_SONAME	enum
+/ELF/Elf32_DynTag_x86	4	15	DT_RPATH	enum
+/ELF/Elf32_DynTag_x86	4	16	DT_SYMBOLIC	enum
+/ELF/Elf32_DynTag_x86	4	17	DT_REL	enum
+/ELF/Elf32_DynTag_x86	4	18	DT_RELSZ	enum
+/ELF/Elf32_DynTag_x86	4	19	DT_RELENT	enum
+/ELF/Elf32_DynTag_x86	4	20	DT_PLTREL	enum
+/ELF/Elf32_DynTag_x86	4	21	DT_DEBUG	enum
+/ELF/Elf32_DynTag_x86	4	22	DT_TEXTREL	enum
+/ELF/Elf32_DynTag_x86	4	23	DT_JMPREL	enum
+/ELF/Elf32_DynTag_x86	4	24	DT_BIND_NOW	enum
+/ELF/Elf32_DynTag_x86	4	25	DT_INIT_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	26	DT_FINI_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	27	DT_INIT_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	28	DT_FINI_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	29	DT_RUNPATH	enum
+/ELF/Elf32_DynTag_x86	4	30	DT_FLAGS	enum
+/ELF/Elf32_DynTag_x86	4	32	DT_PREINIT_ARRAY	enum
+/ELF/Elf32_DynTag_x86	4	33	DT_PREINIT_ARRAYSZ	enum
+/ELF/Elf32_DynTag_x86	4	35	DT_RELRSZ	enum
+/ELF/Elf32_DynTag_x86	4	36	DT_RELR	enum
+/ELF/Elf32_DynTag_x86	4	37	DT_RELRENT	enum
+/ELF/Elf32_DynTag_x86	4	1610612751	DT_ANDROID_REL	enum
+/ELF/Elf32_DynTag_x86	4	1610612752	DT_ANDROID_RELSZ	enum
+/ELF/Elf32_DynTag_x86	4	1610612753	DT_ANDROID_RELA	enum
+/ELF/Elf32_DynTag_x86	4	1610612754	DT_ANDROID_RELASZ	enum
+/ELF/Elf32_DynTag_x86	4	1879040000	DT_ANDROID_RELR	enum
+/ELF/Elf32_DynTag_x86	4	1879040001	DT_ANDROID_RELRSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879040003	DT_ANDROID_RELRENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047669	DT_GNU_PRELINKED	enum
+/ELF/Elf32_DynTag_x86	4	1879047670	DT_GNU_CONFLICTSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047671	DT_GNU_LIBLISTSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047672	DT_CHECKSUM	enum
+/ELF/Elf32_DynTag_x86	4	1879047673	DT_PLTPADSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047674	DT_MOVEENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047675	DT_MOVESZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047676	DT_FEATURE_1	enum
+/ELF/Elf32_DynTag_x86	4	1879047677	DT_POSFLAG_1	enum
+/ELF/Elf32_DynTag_x86	4	1879047678	DT_SYMINSZ	enum
+/ELF/Elf32_DynTag_x86	4	1879047679	DT_SYMINENT	enum
+/ELF/Elf32_DynTag_x86	4	1879047924	DT_GNU_XHASH	enum
+/ELF/Elf32_DynTag_x86	4	1879047925	DT_GNU_HASH	enum
+/ELF/Elf32_DynTag_x86	4	1879047926	DT_TLSDESC_PLT	enum
+/ELF/Elf32_DynTag_x86	4	1879047927	DT_TLSDESC_GOT	enum
+/ELF/Elf32_DynTag_x86	4	1879047928	DT_GNU_CONFLICT	enum
+/ELF/Elf32_DynTag_x86	4	1879047929	DT_GNU_LIBLIST	enum
+/ELF/Elf32_DynTag_x86	4	1879047930	DT_CONFIG	enum
+/ELF/Elf32_DynTag_x86	4	1879047931	DT_DEPAUDIT	enum
+/ELF/Elf32_DynTag_x86	4	1879047932	DT_AUDIT	enum
+/ELF/Elf32_DynTag_x86	4	1879047933	DT_PLTPAD	enum
+/ELF/Elf32_DynTag_x86	4	1879047934	DT_MOVETAB	enum
+/ELF/Elf32_DynTag_x86	4	1879047935	DT_SYMINFO	enum
+/ELF/Elf32_DynTag_x86	4	1879048176	DT_VERSYM	enum
+/ELF/Elf32_DynTag_x86	4	1879048185	DT_RELACOUNT	enum
+/ELF/Elf32_DynTag_x86	4	1879048186	DT_RELCOUNT	enum
+/ELF/Elf32_DynTag_x86	4	1879048187	DT_FLAGS_1	enum
+/ELF/Elf32_DynTag_x86	4	1879048188	DT_VERDEF	enum
+/ELF/Elf32_DynTag_x86	4	1879048189	DT_VERDEFNUM	enum
+/ELF/Elf32_DynTag_x86	4	1879048190	DT_VERNEED	enum
+/ELF/Elf32_DynTag_x86	4	1879048191	DT_VERNEEDNUM	enum
+/ELF/Elf32_DynTag_x86	4	2147483645	DT_AUXILIARY	enum
+/ELF/Elf32_DynTag_x86	4	2147483647	DT_FILTER	enum
+/DWARF/elf.h/Elf32_Ehdr	52	0	e_ident	uchar[16]
+/DWARF/elf.h/Elf32_Ehdr	52	16	e_type	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	18	e_machine	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	20	e_version	Elf32_Word
+/DWARF/elf.h/Elf32_Ehdr	52	24	e_entry	Elf32_Addr
+/DWARF/elf.h/Elf32_Ehdr	52	28	e_phoff	Elf32_Off
+/DWARF/elf.h/Elf32_Ehdr	52	32	e_shoff	Elf32_Off
+/DWARF/elf.h/Elf32_Ehdr	52	36	e_flags	Elf32_Word
+/DWARF/elf.h/Elf32_Ehdr	52	40	e_ehsize	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	42	e_phentsize	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	44	e_phnum	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	46	e_shentsize	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	48	e_shnum	Elf32_Half
+/DWARF/elf.h/Elf32_Ehdr	52	50	e_shstrndx	Elf32_Half
+/ELF/Elf32_Ehdr	52	0	e_ident_magic_num	byte
+/ELF/Elf32_Ehdr	52	1	e_ident_magic_str	string
+/ELF/Elf32_Ehdr	52	4	e_ident_class	byte
+/ELF/Elf32_Ehdr	52	5	e_ident_data	byte
+/ELF/Elf32_Ehdr	52	6	e_ident_version	byte
+/ELF/Elf32_Ehdr	52	7	e_ident_osabi	byte
+/ELF/Elf32_Ehdr	52	8	e_ident_abiversion	byte
+/ELF/Elf32_Ehdr	52	9	e_ident_pad	byte[7]
+/ELF/Elf32_Ehdr	52	16	e_type	word
+/ELF/Elf32_Ehdr	52	18	e_machine	word
+/ELF/Elf32_Ehdr	52	20	e_version	dword
+/ELF/Elf32_Ehdr	52	24	e_entry	dword
+/ELF/Elf32_Ehdr	52	28	e_phoff	dword
+/ELF/Elf32_Ehdr	52	32	e_shoff	dword
+/ELF/Elf32_Ehdr	52	36	e_flags	dword
+/ELF/Elf32_Ehdr	52	40	e_ehsize	word
+/ELF/Elf32_Ehdr	52	42	e_phentsize	word
+/ELF/Elf32_Ehdr	52	44	e_phnum	word
+/ELF/Elf32_Ehdr	52	46	e_shentsize	word
+/ELF/Elf32_Ehdr	52	48	e_shnum	word
+/ELF/Elf32_Ehdr	52	50	e_shstrndx	word
+/ELF/Elf32_Phdr	32	0	p_type	Elf_ProgramHeaderType_x86
+/ELF/Elf32_Phdr	32	4	p_offset	dword
+/ELF/Elf32_Phdr	32	8	p_vaddr	dword
+/ELF/Elf32_Phdr	32	12	p_paddr	dword
+/ELF/Elf32_Phdr	32	16	p_filesz	dword
+/ELF/Elf32_Phdr	32	20	p_memsz	dword
+/ELF/Elf32_Phdr	32	24	p_flags	dword
+/ELF/Elf32_Phdr	32	28	p_align	dword
+/ELF/Elf32_Rel	8	0	r_offset	dword
+/ELF/Elf32_Rel	8	4	r_info	dword
+/DWARF/elf.h/Elf32_Shdr	40	0	sh_name	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	4	sh_type	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	8	sh_flags	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	12	sh_addr	Elf32_Addr
+/DWARF/elf.h/Elf32_Shdr	40	16	sh_offset	Elf32_Off
+/DWARF/elf.h/Elf32_Shdr	40	20	sh_size	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	24	sh_link	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	28	sh_info	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	32	sh_addralign	Elf32_Word
+/DWARF/elf.h/Elf32_Shdr	40	36	sh_entsize	Elf32_Word
+/ELF/Elf32_Shdr	40	0	sh_name	dword
+/ELF/Elf32_Shdr	40	4	sh_type	Elf_SectionHeaderType_x86
+/ELF/Elf32_Shdr	40	8	sh_flags	dword
+/ELF/Elf32_Shdr	40	12	sh_addr	dword
+/ELF/Elf32_Shdr	40	16	sh_offset	dword
+/ELF/Elf32_Shdr	40	20	sh_size	dword
+/ELF/Elf32_Shdr	40	24	sh_link	dword
+/ELF/Elf32_Shdr	40	28	sh_info	dword
+/ELF/Elf32_Shdr	40	32	sh_addralign	dword
+/ELF/Elf32_Shdr	40	36	sh_entsize	dword
+/DWARF/elf.h/Elf32_Sym	16	0	st_name	Elf32_Word
+/DWARF/elf.h/Elf32_Sym	16	4	st_value	Elf32_Addr
+/DWARF/elf.h/Elf32_Sym	16	8	st_size	Elf32_Word
+/DWARF/elf.h/Elf32_Sym	16	12	st_info	uchar
+/DWARF/elf.h/Elf32_Sym	16	13	st_other	uchar
+/DWARF/elf.h/Elf32_Sym	16	14	st_shndx	Elf32_Section
+/ELF/Elf32_Sym	16	0	st_name	dword
+/ELF/Elf32_Sym	16	4	st_value	dword
+/ELF/Elf32_Sym	16	8	st_size	dword
+/ELF/Elf32_Sym	16	12	st_info	byte
+/ELF/Elf32_Sym	16	13	st_other	byte
+/ELF/Elf32_Sym	16	14	st_shndx	word
+/ELF/Elf_ProgramHeaderType_x86	4	0	PT_NULL	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1	PT_LOAD	enum
+/ELF/Elf_ProgramHeaderType_x86	4	2	PT_DYNAMIC	enum
+/ELF/Elf_ProgramHeaderType_x86	4	3	PT_INTERP	enum
+/ELF/Elf_ProgramHeaderType_x86	4	4	PT_NOTE	enum
+/ELF/Elf_ProgramHeaderType_x86	4	5	PT_SHLIB	enum
+/ELF/Elf_ProgramHeaderType_x86	4	6	PT_PHDR	enum
+/ELF/Elf_ProgramHeaderType_x86	4	7	PT_TLS	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382480	PT_GNU_EH_FRAME	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382481	PT_GNU_STACK	enum
+/ELF/Elf_ProgramHeaderType_x86	4	1685382482	PT_GNU_RELRO	enum
+/ELF/Elf_SectionHeaderType_x86	4	0	SHT_NULL	enum
+/ELF/Elf_SectionHeaderType_x86	4	1	SHT_PROGBITS	enum
+/ELF/Elf_SectionHeaderType_x86	4	2	SHT_SYMTAB	enum
+/ELF/Elf_SectionHeaderType_x86	4	3	SHT_STRTAB	enum
+/ELF/Elf_SectionHeaderType_x86	4	4	SHT_RELA	enum
+/ELF/Elf_SectionHeaderType_x86	4	5	SHT_HASH	enum
+/ELF/Elf_SectionHeaderType_x86	4	6	SHT_DYNAMIC	enum
+/ELF/Elf_SectionHeaderType_x86	4	7	SHT_NOTE	enum
+/ELF/Elf_SectionHeaderType_x86	4	8	SHT_NOBITS	enum
+/ELF/Elf_SectionHeaderType_x86	4	9	SHT_REL	enum
+/ELF/Elf_SectionHeaderType_x86	4	10	SHT_SHLIB	enum
+/ELF/Elf_SectionHeaderType_x86	4	11	SHT_DYNSYM	enum
+/ELF/Elf_SectionHeaderType_x86	4	14	SHT_INIT_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	15	SHT_FINI_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	16	SHT_PREINIT_ARRAY	enum
+/ELF/Elf_SectionHeaderType_x86	4	17	SHT_GROUP	enum
+/ELF/Elf_SectionHeaderType_x86	4	18	SHT_SYMTAB_SHNDX	enum
+/ELF/Elf_SectionHeaderType_x86	4	1610612737	SHT_ANDROID_REL	enum
+/ELF/Elf_SectionHeaderType_x86	4	1610612738	SHT_ANDROID_RELA	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048181	SHT_GNU_ATTRIBUTES	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048182	SHT_GNU_HASH	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048183	SHT_GNU_LIBLIST	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048184	SHT_CHECKSUM	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048186	SHT_SUNW_move	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048187	SHT_SUNW_COMDAT	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048188	SHT_SUNW_syminfo	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048189	SHT_GNU_verdef	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048190	SHT_GNU_verneed	enum
+/ELF/Elf_SectionHeaderType_x86	4	1879048191	SHT_GNU_versym	enum
+/DWARF/select.h/fd_set	128	0	__fds_bits	__fd_mask[32]
+/select.h/fd_set	128	0	fds_bits	__fd_mask[32]
+/fde_table_entry	8	0	initial_loc	dword
+/fde_table_entry	8	4	data_loc	dword
+/DWARF/fcntl.h/flock	16	0	l_type	short
+/DWARF/fcntl.h/flock	16	2	l_whence	short
+/DWARF/fcntl.h/flock	16	4	l_start	__off_t
+/DWARF/fcntl.h/flock	16	8	l_len	__off_t
+/DWARF/fcntl.h/flock	16	12	l_pid	__pid_t
+/DWARF/fwd.c/fwd	10272	0	rc4_dec	rc4_state *
+/DWARF/fwd.c/fwd	10272	4	rc4_enc	rc4_state *
+/DWARF/fwd.c/fwd	10272	8	tsock	int
+/DWARF/fwd.c/fwd	10272	12	tbuf	char[5120]
+/DWARF/fwd.c/fwd	10272	5132	tbuflen	int
+/DWARF/fwd.c/fwd	10272	5136	tbufpos	int
+/DWARF/fwd.c/fwd	10272	5140	psock	int
+/DWARF/fwd.c/fwd	10272	5144	pbuf	char[5120]
+/DWARF/fwd.c/fwd	10272	10264	pbuflen	int
+/DWARF/fwd.c/fwd	10272	10268	pbufpos	int
+/DWARF/netdb.h/hostent	20	0	h_name	char *
+/DWARF/netdb.h/hostent	20	4	h_aliases	char * *
+/DWARF/netdb.h/hostent	20	8	h_addrtype	int
+/DWARF/netdb.h/hostent	20	12	h_length	int
+/DWARF/netdb.h/hostent	20	16	h_addr_list	char * *
+/bio.h/hostent	20	0	h_name	char *
+/bio.h/hostent	20	4	h_aliases	char * *
+/bio.h/hostent	20	8	h_addrtype	int
+/bio.h/hostent	20	12	h_length	int
+/bio.h/hostent	20	16	h_addr_list	char * *
+/DWARF/httpd.h/httpd	14704	0	port	int
+/DWARF/httpd.h/httpd	14704	4	serverSock	int
+/DWARF/httpd.h/httpd	14704	8	clientSock	int
+/DWARF/httpd.h/httpd	14704	12	readBufRemain	int
+/DWARF/httpd.h/httpd	14704	16	startTime	int
+/DWARF/httpd.h/httpd	14704	20	clientAddr	char[17]
+/DWARF/httpd.h/httpd	14704	37	fileBasePath	char[1024]
+/DWARF/httpd.h/httpd	14704	1064	host	char *
+/DWARF/httpd.h/httpd	14704	1068	readBuf	uchar[4097]
+/DWARF/httpd.h/httpd	14704	5168	readBufPtr	uchar *
+/DWARF/httpd.h/httpd	14704	5172	request	httpReq
+/DWARF/httpd.h/httpd	14704	11588	response	httpRes
+/DWARF/httpd.h/httpd	14704	14672	variables	httpVar *
+/DWARF/httpd.h/httpd	14704	14676	content	httpDir *
+/DWARF/httpd.h/httpd	14704	14680	defaultAcl	httpAcl *
+/DWARF/httpd.h/httpd	14704	14684	accessLog	FILE *
+/DWARF/httpd.h/httpd	14704	14688	errorLog	FILE *
+/DWARF/httpd.h/httpd	14704	14692	errorFunction304	_func_void_varargs *
+/DWARF/httpd.h/httpd	14704	14696	errorFunction403	_func_void_varargs *
+/DWARF/httpd.h/httpd	14704	14700	errorFunction404	_func_void_varargs *
+/DWARF/httpd.h/httpReq	6416	0	method	int
+/DWARF/httpd.h/httpReq	6416	4	contentLength	int
+/DWARF/httpd.h/httpReq	6416	8	authLength	int
+/DWARF/httpd.h/httpReq	6416	12	path	char[1024]
+/DWARF/httpd.h/httpReq	6416	1036	host	char[1024]
+/DWARF/httpd.h/httpReq	6416	2060	userAgent	char[1024]
+/DWARF/httpd.h/httpReq	6416	3084	referer	char[1024]
+/DWARF/httpd.h/httpReq	6416	4108	ifModified	char[1024]
+/DWARF/httpd.h/httpReq	6416	5132	contentType	char[1024]
+/DWARF/httpd.h/httpReq	6416	6156	authUser	char[128]
+/DWARF/httpd.h/httpReq	6416	6284	authPassword	char[128]
+/DWARF/httpd.h/httpReq	6416	6412	contentRemain	int
+/DWARF/httpd.h/httpRes	3084	0	responseLength	int
+/DWARF/httpd.h/httpRes	3084	4	content	httpContent *
+/DWARF/httpd.h/httpRes	3084	8	headersSent	char
+/DWARF/httpd.h/httpRes	3084	9	headers	char[1024]
+/DWARF/httpd.h/httpRes	3084	1033	response	char[1024]
+/DWARF/httpd.h/httpRes	3084	2057	contentType	char[1024]
+/DWARF/ip_icmp.h/icmphdr	8	0	type	u_int8_t
+/DWARF/ip_icmp.h/icmphdr	8	1	code	u_int8_t
+/DWARF/ip_icmp.h/icmphdr	8	2	checksum	u_int16_t
+/DWARF/ip_icmp.h/icmphdr	8	4	un	anon_union_4_3_7322eab7_for_un
+/DWARF/if.h/ifconf	8	0	ifc_len	int
+/DWARF/if.h/ifconf	8	4	ifc_ifcu	anon_union_4_2_d20b7a2c_for_ifc_ifcu
+/DWARF/net.h/ifi_info	48	0	ifi_name	char[16]
+/DWARF/net.h/ifi_info	48	16	ifi_haddr	uchar[8]
+/DWARF/net.h/ifi_info	48	24	ifi_hlen	uint16_t
+/DWARF/net.h/ifi_info	48	26	ifi_flags	short
+/DWARF/net.h/ifi_info	48	28	ifi_addr	sockaddr *
+/DWARF/net.h/ifi_info	48	32	ifi_netmask	sockaddr *
+/DWARF/net.h/ifi_info	48	36	ifi_brdaddr	sockaddr *
+/DWARF/net.h/ifi_info	48	40	ifi_dstaddr	sockaddr *
+/DWARF/net.h/ifi_info	48	44	ifi_next	ifi_info *
+/DWARF/if.h/ifmap	16	0	mem_start	ulong
+/DWARF/if.h/ifmap	16	4	mem_end	ulong
+/DWARF/if.h/ifmap	16	8	base_addr	uint16_t
+/DWARF/if.h/ifmap	16	10	irq	uchar
+/DWARF/if.h/ifmap	16	11	dma	uchar
+/DWARF/if.h/ifmap	16	12	port	uchar
+/DWARF/if.h/ifreq	32	0	ifr_ifrn	anon_union_16_1_990b9991_for_ifr_ifrn
+/DWARF/if.h/ifreq	32	16	ifr_ifru	anon_union_16_12_14072ea3_for_ifr_ifru
+/DWARF/in.h/in_addr	4	0	s_addr	in_addr_t
+/in.h/in_addr	4	0	s_addr	in_addr_t
+/DWARF/uio.h/iovec	8	0	iov_base	void *
+/DWARF/uio.h/iovec	8	4	iov_len	size_t
+/uio.h/iovec	8	0	iov_base	void *
+/uio.h/iovec	8	4	iov_len	size_t
+/DWARF/ip.h/ip	20	0	ip_hl	uint32_t:4
+/DWARF/ip.h/ip	20	0	ip_v	uint32_t:4
+/DWARF/ip.h/ip	20	1	ip_tos	u_int8_t
+/DWARF/ip.h/ip	20	2	ip_len	u_short
+/DWARF/ip.h/ip	20	4	ip_id	u_short
+/DWARF/ip.h/ip	20	6	ip_off	u_short
+/DWARF/ip.h/ip	20	8	ip_ttl	u_int8_t
+/DWARF/ip.h/ip	20	9	ip_p	u_int8_t
+/DWARF/ip.h/ip	20	10	ip_sum	u_short
+/DWARF/ip.h/ip	20	12	ip_src	in_addr
+/DWARF/ip.h/ip	20	16	ip_dst	in_addr
+/DWARF/httpd.h/ip_acl_s	12	0	addr	int
+/DWARF/httpd.h/ip_acl_s	12	4	len	char
+/DWARF/httpd.h/ip_acl_s	12	5	action	char
+/DWARF/httpd.h/ip_acl_s	12	8	next	ip_acl_s *
+/DWARF/ip_list.h/ip_data	12	0	ip	uint
+/DWARF/ip_list.h/ip_data	12	4	error_count	int
+/DWARF/ip_list.h/ip_data	12	8	timer	timer *
+/DWARF/ip_list.h/ip_data.conflict	12	0	ip	uint32_t
+/DWARF/ip_list.h/ip_data.conflict	12	4	error_count	int
+/DWARF/ip_list.h/ip_data.conflict	12	8	timer	timer.conflict *
+/DWARF/in.h/ip_mreq	8	0	imr_multiaddr	in_addr
+/DWARF/in.h/ip_mreq	8	4	imr_interface	in_addr
+/DWARF/time.h/itimerval	16	0	it_interval	timeval
+/DWARF/time.h/itimerval	16	8	it_value	timeval
+/time.h/itimerval	16	0	it_interval	timeval
+/time.h/itimerval	16	8	it_value	timeval
+/DWARF/btrace.c/layout	8	0	next	layout *
+/DWARF/btrace.c/layout	8	4	return_address	void *
+/DWARF/socket.h/linger	8	0	l_onoff	int
+/DWARF/socket.h/linger	8	4	l_linger	int
+/DWARF/utils.h/memblk	16	0	next	memblk *
+/DWARF/utils.h/memblk	16	4	size	uint
+/DWARF/utils.h/memblk	16	8	free	uint
+/DWARF/utils.h/memblk	16	12	data	uchar[1]
+/DWARF/socket.h/msghdr	28	0	msg_name	void *
+/DWARF/socket.h/msghdr	28	4	msg_namelen	socklen_t
+/DWARF/socket.h/msghdr	28	8	msg_iov	iovec *
+/DWARF/socket.h/msghdr	28	12	msg_iovlen	size_t
+/DWARF/socket.h/msghdr	28	16	msg_control	void *
+/DWARF/socket.h/msghdr	28	20	msg_controllen	size_t
+/DWARF/socket.h/msghdr	28	24	msg_flags	int
+/socket.h/msghdr	28	0	msg_name	void *
+/socket.h/msghdr	28	4	msg_namelen	socklen_t
+/socket.h/msghdr	28	8	msg_iov	iovec *
+/socket.h/msghdr	28	12	msg_iovlen	size_t
+/socket.h/msghdr	28	16	msg_control	void *
+/socket.h/msghdr	28	20	msg_controllen	size_t
+/socket.h/msghdr	28	24	msg_flags	int
+/ELF/NoteAbiTag	32	0	namesz	dword
+/ELF/NoteAbiTag	32	4	descsz	dword
+/ELF/NoteAbiTag	32	8	type	dword
+/ELF/NoteAbiTag	32	12	name	string
+/ELF/NoteAbiTag	32	16	abiType	dword
+/ELF/NoteAbiTag	32	20	requiredKernelVersion	dword[3]
+/DWARF/app.c/pfd_call_back	12	0	ctxt	void *
+/DWARF/app.c/pfd_call_back	12	4	call_back	_func_void_void_ptr_uint_int *
+/DWARF/app.c/pfd_call_back	12	8	call_back_name	char *
+/DWARF/poll.h/pollfd	8	0	fd	int
+/DWARF/poll.h/pollfd	8	4	events	short
+/DWARF/poll.h/pollfd	8	6	revents	short
+/poll.h/pollfd	8	0	fd	int
+/poll.h/pollfd	8	4	events	short
+/poll.h/pollfd	8	6	revents	short
+/DWARF/radm.h/radmcli	300	0	next	radmcli *
+/DWARF/radm.h/radmcli	300	4	srv	radmsrv *
+/DWARF/radm.h/radmcli	300	8	id	char[256]
+/DWARF/radm.h/radmcli	300	264	l_sock	int
+/DWARF/radm.h/radmcli	300	268	r_sock	int
+/DWARF/radm.h/radmcli	300	272	is_radmin	int
+/DWARF/radm.h/radmcli	300	276	addr	sockaddr_in
+/DWARF/radm.h/radmcli	300	292	rc4_dec	rc4_state *
+/DWARF/radm.h/radmcli	300	296	deltimer	timer.conflict *
+/DWARF/radm.h/radmconn	292	0	next	radmconn *
+/DWARF/radm.h/radmconn	292	4	srv	radmsrv *
+/DWARF/radm.h/radmconn	292	8	buf	char[256]
+/DWARF/radm.h/radmconn	292	264	buflen	int
+/DWARF/radm.h/radmconn	292	268	sock	int
+/DWARF/radm.h/radmconn	292	272	addr	sockaddr_in
+/DWARF/radm.h/radmconn	292	288	rc4_dec	rc4_state *
+/DWARF/radm.h/radmsrv	20	0	sock	int
+/DWARF/radm.h/radmsrv	20	4	clients	radmcli *
+/DWARF/radm.h/radmsrv	20	8	conns	radmconn *
+/DWARF/radm.h/radmsrv	20	12	rc4_key	char *
+/DWARF/radm.h/radmsrv	20	16	rc4_keylen	int
+/DWARF/rc4.h/rc4_state	1032	0	x	int
+/DWARF/rc4.h/rc4_state	1032	4	y	int
+/DWARF/rc4.h/rc4_state	1032	8	m	int[256]
+/DWARF/scheduler.h/scheduler	8	0	timer	timer *
+/DWARF/scheduler.h/scheduler	8	4	entries	scheduler_entry *
+/DWARF/scheduler.h/scheduler_entry	96	0	pior	int
+/DWARF/scheduler.h/scheduler_entry	96	4	ctxt	void *
+/DWARF/scheduler.h/scheduler_entry	96	8	task	void *
+/DWARF/scheduler.h/scheduler_entry	96	12	next	scheduler_entry *
+/DWARF/scheduler.h/scheduler_entry	96	16	call_stack	void *[20]
+/DWARF/sigaction.h/sigaction	140	0	__sigaction_handler	anon_union_4_2_5ad2d23e_for___sigaction_handler
+/DWARF/sigaction.h/sigaction	140	4	sa_mask	__sigset_t
+/DWARF/sigaction.h/sigaction	140	132	sa_flags	int
+/DWARF/sigaction.h/sigaction	140	136	sa_restorer	_func_void *
+/sigaction.h/sigaction	140	0	__sigaction_handler	_union_1051
+/sigaction.h/sigaction	140	4	sa_mask	__sigset_t
+/sigaction.h/sigaction	140	132	sa_flags	int
+/sigaction.h/sigaction	140	136	sa_restorer	_func_4849 *
+/DWARF/siginfo.h/siginfo	128	0	si_signo	int
+/DWARF/siginfo.h/siginfo	128	4	si_errno	int
+/DWARF/siginfo.h/siginfo	128	8	si_code	int
+/DWARF/siginfo.h/siginfo	128	12	_sifields	anon_union_116_7_b489c2e4_for__sifields
+/siginfo.h/siginfo	128	0	si_signo	int
+/siginfo.h/siginfo	128	4	si_errno	int
+/siginfo.h/siginfo	128	8	si_code	int
+/siginfo.h/siginfo	128	12	_sifields	_union_1031
+/DWARF/siginfo.h/sigval	4	0	sival_int	int
+/DWARF/siginfo.h/sigval	4	0	sival_ptr	void *
+/siginfo.h/sigval	4	0	sival_int	int
+/siginfo.h/sigval	4	0	sival_ptr	void *
+/DWARF/socket.h/sockaddr	16	0	sa_family	sa_family_t
+/DWARF/socket.h/sockaddr	16	2	sa_data	char[14]
+/socket.h/sockaddr	16	0	sa_family	sa_family_t
+/socket.h/sockaddr	16	2	sa_data	char[14]
+/DWARF/in.h/sockaddr_in	16	0	sin_family	sa_family_t
+/DWARF/in.h/sockaddr_in	16	2	sin_port	in_port_t
+/DWARF/in.h/sockaddr_in	16	4	sin_addr	in_addr
+/DWARF/in.h/sockaddr_in	16	8	sin_zero	uchar[8]
+/DWARF/socket.h/sockaddr_storage	128	0	ss_family	sa_family_t
+/DWARF/socket.h/sockaddr_storage	128	4	__ss_align	__uint32_t
+/DWARF/socket.h/sockaddr_storage	128	8	__ss_padding	char[120]
+/DWARF/un.h/sockaddr_un	110	0	sun_family	sa_family_t
+/DWARF/un.h/sockaddr_un	110	2	sun_path	char[108]
+/DWARF/stat.h/stat	88	0	st_dev	__dev_t
+/DWARF/stat.h/stat	88	8	__pad1	ushort
+/DWARF/stat.h/stat	88	12	st_ino	__ino_t
+/DWARF/stat.h/stat	88	16	st_mode	__mode_t
+/DWARF/stat.h/stat	88	20	st_nlink	__nlink_t
+/DWARF/stat.h/stat	88	24	st_uid	__uid_t
+/DWARF/stat.h/stat	88	28	st_gid	__gid_t
+/DWARF/stat.h/stat	88	32	st_rdev	__dev_t
+/DWARF/stat.h/stat	88	40	__pad2	ushort
+/DWARF/stat.h/stat	88	44	st_size	__off_t
+/DWARF/stat.h/stat	88	48	st_blksize	__blksize_t
+/DWARF/stat.h/stat	88	52	st_blocks	__blkcnt_t
+/DWARF/stat.h/stat	88	56	st_atim	timespec
+/DWARF/stat.h/stat	88	64	st_mtim	timespec
+/DWARF/stat.h/stat	88	72	st_ctim	timespec
+/DWARF/stat.h/stat	88	80	__unused4	ulong
+/DWARF/stat.h/stat	88	84	__unused5	ulong
+/stat.h/stat	88	0	st_dev	__dev_t
+/stat.h/stat	88	8	__pad1	ushort
+/stat.h/stat	88	12	st_ino	__ino_t
+/stat.h/stat	88	16	st_mode	__mode_t
+/stat.h/stat	88	20	st_nlink	__nlink_t
+/stat.h/stat	88	24	st_uid	__uid_t
+/stat.h/stat	88	28	st_gid	__gid_t
+/stat.h/stat	88	32	st_rdev	__dev_t
+/stat.h/stat	88	40	__pad2	ushort
+/stat.h/stat	88	44	st_size	__off_t
+/stat.h/stat	88	48	st_blksize	__blksize_t
+/stat.h/stat	88	52	st_blocks	__blkcnt_t
+/stat.h/stat	88	56	st_atim	timespec
+/stat.h/stat	88	64	st_mtim	timespec
+/stat.h/stat	88	72	st_ctim	timespec
+/stat.h/stat	88	80	__unused4	ulong
+/stat.h/stat	88	84	__unused5	ulong
+/DWARF/stat.h/stat.conflict	88	0	st_dev	__dev_t
+/DWARF/stat.h/stat.conflict	88	8	__pad1	uint16_t
+/DWARF/stat.h/stat.conflict	88	12	st_ino	__ino_t
+/DWARF/stat.h/stat.conflict	88	16	st_mode	__mode_t
+/DWARF/stat.h/stat.conflict	88	20	st_nlink	__nlink_t
+/DWARF/stat.h/stat.conflict	88	24	st_uid	__uid_t
+/DWARF/stat.h/stat.conflict	88	28	st_gid	__gid_t
+/DWARF/stat.h/stat.conflict	88	32	st_rdev	__dev_t
+/DWARF/stat.h/stat.conflict	88	40	__pad2	uint16_t
+/DWARF/stat.h/stat.conflict	88	44	st_size	__off_t
+/DWARF/stat.h/stat.conflict	88	48	st_blksize	__blksize_t
+/DWARF/stat.h/stat.conflict	88	52	st_blocks	__blkcnt_t
+/DWARF/stat.h/stat.conflict	88	56	st_atim	timespec
+/DWARF/stat.h/stat.conflict	88	64	st_mtim	timespec
+/DWARF/stat.h/stat.conflict	88	72	st_ctim	timespec
+/DWARF/stat.h/stat.conflict	88	80	__unused4	ulong
+/DWARF/stat.h/stat.conflict	88	84	__unused5	ulong
+/DWARF/ip_list.h/timer	16	0	interval	uint
+/DWARF/ip_list.h/timer	16	4	ctxt	void *
+/DWARF/ip_list.h/timer	16	8	call_back	_func_void_void_ptr *
+/DWARF/ip_list.h/timer	16	12	call_back_name	char *
+/DWARF/ip_list.h/timer.conflict	16	0	interval	uint32_t
+/DWARF/ip_list.h/timer.conflict	16	4	ctxt	void *
+/DWARF/ip_list.h/timer.conflict	16	8	call_back	_func_void_void_ptr *
+/DWARF/ip_list.h/timer.conflict	16	12	call_back_name	char *
+/DWARF/timer.c/timer_entry	20	0	timer	timer *
+/DWARF/timer.c/timer_entry	20	4	timeout	timeval
+/DWARF/timer.c/timer_entry	20	12	repeat	int
+/DWARF/timer.c/timer_entry	20	16	next	timer_entry *
+/DWARF/time.h/timespec	8	0	tv_sec	__time_t
+/DWARF/time.h/timespec	8	4	tv_nsec	long
+/time.h/timespec	8	0	tv_sec	__time_t
+/time.h/timespec	8	4	tv_nsec	long
+/DWARF/time.h/timeval	8	0	tv_sec	__time_t
+/DWARF/time.h/timeval	8	4	tv_usec	__suseconds_t
+/time.h/timeval	8	0	tv_sec	__time_t
+/time.h/timeval	8	4	tv_usec	__suseconds_t
+/time.h/timezone	8	0	tz_minuteswest	int
+/time.h/timezone	8	4	tz_dsttime	int
+/DWARF/time.h/tm	44	0	tm_sec	int
+/DWARF/time.h/tm	44	4	tm_min	int
+/DWARF/time.h/tm	44	8	tm_hour	int
+/DWARF/time.h/tm	44	12	tm_mday	int
+/DWARF/time.h/tm	44	16	tm_mon	int
+/DWARF/time.h/tm	44	20	tm_year	int
+/DWARF/time.h/tm	44	24	tm_wday	int
+/DWARF/time.h/tm	44	28	tm_yday	int
+/DWARF/time.h/tm	44	32	tm_isdst	int
+/DWARF/time.h/tm	44	36	tm_gmtoff	long
+/DWARF/time.h/tm	44	40	tm_zone	char *
+/time.h/tm	44	0	tm_sec	int
+/time.h/tm	44	4	tm_min	int
+/time.h/tm	44	8	tm_hour	int
+/time.h/tm	44	12	tm_mday	int
+/time.h/tm	44	16	tm_mon	int
+/time.h/tm	44	20	tm_year	int
+/time.h/tm	44	24	tm_wday	int
+/time.h/tm	44	28	tm_yday	int
+/time.h/tm	44	32	tm_isdst	int
+/time.h/tm	44	36	tm_gmtoff	long
+/time.h/tm	44	40	tm_zone	char *
+/DWARF/typeinfo.h/typeinfo	20	0	name	char *
+/DWARF/typeinfo.h/typeinfo	20	4	size	size_t
+/DWARF/typeinfo.h/typeinfo	20	8	init	void *
+/DWARF/typeinfo.h/typeinfo	20	12	free	void *
+/DWARF/typeinfo.h/typeinfo	20	16	copy	void *
+/DWARF/udp.h/udphdr	8	0	source	u_int16_t
+/DWARF/udp.h/udphdr	8	2	dest	u_int16_t
+/DWARF/udp.h/udphdr	8	4	len	u_int16_t
+/DWARF/udp.h/udphdr	8	6	check	u_int16_t

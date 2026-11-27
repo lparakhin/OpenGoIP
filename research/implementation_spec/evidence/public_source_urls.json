@@ -1,0 +1,417 @@
+[
+  {
+    "url": "http://dbltek.com/update/GHSFVT-1.1-68-9.pkg",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/GOIP1_COMPARISON_RU.md",
+      "firmware_research/docs/GOIP1_COMPARISON_RU.md",
+      "implementation_spec/IMPLEMENTATION_MASTER_SPEC_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "http://dbltek.com/update/GS-4.01-102.pkg",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/GS_AND_MODEM_AT_REFERENCE_RU.md",
+      "firmware_research/docs/GS_AND_MODEM_AT_REFERENCE_RU.md",
+      "implementation_spec/IMPLEMENTATION_MASTER_SPEC_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "http://dbltek.com/update/GST1610-1.01-70-18.pkg",
+    "mentioned_in": [
+      "implementation_spec/IMPLEMENTATION_MASTER_SPEC_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "http://dbltek.com/update/SMBT32-1.01-4-10.pkg",
+    "mentioned_in": [
+      "implementation_spec/IMPLEMENTATION_MASTER_SPEC_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://abcdocz.com/doc/308632/g600andamp%3Bg610-gprs-module-at-command-user-manual-version-",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/GS_AND_MODEM_AT_REFERENCE_RU.md",
+      "firmware_research/docs/GS_AND_MODEM_AT_REFERENCE_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://balahna.beeline.ru/customers/support/new-abonent/poleznie-komandy/upravlenie-balansom/",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/NETWORK_OPERATOR_PORTAL_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://ccid.apdu.fr/",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/PCSC_SIM_SOURCE_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://ccid.apdu.fr/ccid_extended_apdu.html",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/PCSC_SIM_SOURCE_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://community.freepbx.org/t/receiving-sms-from-goip/91369",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/NETWORK_OPERATOR_PORTAL_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://core.telegram.org/bots/api",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/MESSAGING_EMAIL_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://core.telegram.org/bots/faq",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/MESSAGING_EMAIL_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://docs.slack.dev/authentication/verifying-requests-from-slack/",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/MESSAGING_EMAIL_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://en.dbltek.com/Software-Download.html",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/ASSESSMENT_RU.md",
+      "bundle/GoIP_Control/docs/ORIGINAL_PHP_REVIEW_RU.md",
+      "bundle/GoIP_Control/docs/PROVENANCE_RU.md",
+      "implementation_spec/IMPLEMENTATION_MASTER_SPEC_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://en.dbltek.com/latestfirmwares.html",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/FIRMWARE_FINDINGS_RU.md",
+      "bundle/GoIP_Control/docs/GOIP1_COMPARISON_RU.md",
+      "firmware_research/docs/FIRMWARE_FINDINGS_RU.md",
+      "firmware_research/docs/GOIP1_COMPARISON_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://github.com/styryl/goip",
+    "mentioned_in": [
+      "implementation_spec/IMPLEMENTATION_MASTER_SPEC_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://github.com/yuksbg/goip-sms-server",
+    "mentioned_in": [
+      "implementation_spec/IMPLEMENTATION_MASTER_SPEC_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://goip-pro.ru/files/pdf/manual_goip.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/COMPATIBILITY_AUDIT_RU.md",
+      "firmware_research/docs/COMPATIBILITY_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://images.chipyun.com/pdf/C389673_6977B9304BCA19404D873E319B61EC38.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/GS_AND_MODEM_AT_REFERENCE_RU.md",
+      "firmware_research/docs/GS_AND_MODEM_AT_REFERENCE_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://learn.microsoft.com/en-us/windows/win32/api/winscard/nf-winscard-scardconnectw",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/PCSC_SIM_SOURCE_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://learn.microsoft.com/en-us/windows/win32/api/winscard/nf-winscard-scardgetstatuschangew",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/PCSC_SIM_SOURCE_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://learn.microsoft.com/en-us/windows/win32/api/winscard/nf-winscard-scardreconnect",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/PCSC_SIM_SOURCE_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://learn.microsoft.com/en-us/windows/win32/api/winscard/nf-winscard-scardtransmit",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/PCSC_SIM_SOURCE_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://manuals.plus/m/fb8e1a7453b1624ae0919f6e2920e7869804058e5bd0e2a57a39ba15983edff8",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/GS_AND_MODEM_AT_REFERENCE_RU.md",
+      "firmware_research/docs/GS_AND_MODEM_AT_REFERENCE_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://manualzz.com/doc/6501439/fibocom-g600--g610-gprs-module-user-manual",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/GS_AND_MODEM_AT_REFERENCE_RU.md",
+      "firmware_research/docs/GS_AND_MODEM_AT_REFERENCE_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://manualzz.com/doc/6665674/goip-sms-interface-user-manual",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/PROVENANCE_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://nginx.org/en/docs/http/ngx_http_proxy_module.html",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/RUNBOOK_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://pcsclite.apdu.fr/api/group__API.html",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/PCSC_SIM_SOURCE_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://pcscworkgroup.com/Download/Specifications/pcsc3_v2.01.09.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/PCSC_SIM_SOURCE_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://pcscworkgroup.com/specifications/",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/PCSC_SIM_SOURCE_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://quectel.com/content/uploads/2021/03/Quectel_GSM_QuecCell_AT_Commands_Manual_V1.1.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/GS_AND_MODEM_AT_REFERENCE_RU.md",
+      "firmware_research/docs/GS_AND_MODEM_AT_REFERENCE_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://shufflingbytes.com/posts/hacking-goip-gsm-gateway/",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/FIRMWARE_FINDINGS_RU.md",
+      "bundle/GoIP_Control/docs/GOIP1_COMPARISON_RU.md",
+      "firmware_research/docs/FIRMWARE_FINDINGS_RU.md",
+      "firmware_research/docs/GOIP1_COMPARISON_RU.md",
+      "implementation_spec/IMPLEMENTATION_MASTER_SPEC_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://static.dbltek.com/Remote%2BControl%2BServer%2BUser%2BGuide-aidlpBqmKioSRjiqnnjqolq.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/COMPATIBILITY_AUDIT_RU.md",
+      "bundle/GoIP_Control/docs/PROVENANCE_RU.md",
+      "firmware_research/docs/COMPATIBILITY_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://static.dbltek.com/sim_server_en-aidliBqmKioSRiininpipj.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/COMPATIBILITY_AUDIT_RU.md",
+      "firmware_research/docs/COMPATIBILITY_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://storage.sea.com.ua/uploads/images/besprovodnie_komponenti/news/h350_at_commands_user_manual.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/GS_AND_MODEM_AT_REFERENCE_RU.md",
+      "firmware_research/docs/GS_AND_MODEM_AT_REFERENCE_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://support.mts.ru/mts_mobilnaya_svyaz/balans-i-spisaniya/kak-proverit-balans",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/NETWORK_OPERATOR_PORTAL_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://wiki.pine64.org/images/3/32/Quectel_EC25%26EC21_AT_Commands_Manual_V1.3.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/GS_AND_MODEM_AT_REFERENCE_RU.md",
+      "firmware_research/docs/GS_AND_MODEM_AT_REFERENCE_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.chinaskyline.net/uploadfile/go/GOIP_SMS_Interface.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/PROVENANCE_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.discoverytelecom.eu/upload/iblock/7c7/m35_at_command.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/GS_AND_MODEM_AT_REFERENCE_RU.md",
+      "firmware_research/docs/GS_AND_MODEM_AT_REFERENCE_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.etsi.org/deliver/etsi_TS/127000_127099/127007/18.08.00_60/ts_127007v180800p.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/NETWORK_OPERATOR_PORTAL_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/18.00.00_60/ts_102221v180000p.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/SOFTSIM_REQUIREMENTS_RU.md",
+      "implementation_spec/SOFTSIM_CARD_MINIMUM_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.etsi.org/deliver/etsi_ts/123000_123099/123003/18.07.00_60/ts_123003v180700p.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/NETWORK_OPERATOR_PORTAL_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.etsi.org/deliver/etsi_ts/123100_123199/123122/18.09.00_60/ts_123122v180900p.pdf",
+    "mentioned_in": [
+      "implementation_spec/SOFTSIM_CARD_MINIMUM_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.etsi.org/deliver/etsi_ts/124200_124299/124229/07.26.01_60/ts_124229v072601p.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/NETWORK_OPERATOR_PORTAL_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.etsi.org/deliver/etsi_ts/131100_131199/131102/18.08.00_60/ts_131102v180800p.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/NETWORK_OPERATOR_PORTAL_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.etsi.org/deliver/etsi_ts/131100_131199/131102/18.09.00_60/ts_131102v180900p.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/SOFTSIM_REQUIREMENTS_RU.md",
+      "implementation_spec/SOFTSIM_CARD_MINIMUM_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.etsi.org/deliver/etsi_ts/135200_135299/135206/19.00.00_60/ts_135206v190000p.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/SOFTSIM_REQUIREMENTS_RU.md",
+      "implementation_spec/SOFTSIM_CARD_MINIMUM_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf",
+    "mentioned_in": [
+      "implementation_spec/SOFTSIM_CARD_MINIMUM_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.etsi.org/deliver/etsi_ts/155200_155299/155205/19.00.00_60/ts_155205v190000p.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/SOFTSIM_REQUIREMENTS_RU.md",
+      "implementation_spec/SOFTSIM_CARD_MINIMUM_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/RUNBOOK_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.itu.int/rec/T-REC-E.212/en",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/NETWORK_OPERATOR_PORTAL_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.itu.int/rec/dologin_pub.asp?id=T-REC-E.212-202006-S!Amd2!PDF-E&lang=s&type=items",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/NETWORK_OPERATOR_PORTAL_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.quectel.com/content/uploads/2024/02/Quectel_BG95BG77BG600L_Series_QuecCell_Application_Note_V1.0-3.pdf",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/NETWORK_OPERATOR_PORTAL_AUDIT_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.rfc-editor.org/rfc/rfc6409.html",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/MESSAGING_EMAIL_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.rfc-editor.org/rfc/rfc9051.html",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/MESSAGING_EMAIL_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  },
+  {
+    "url": "https://www.rfc-editor.org/rfc/rfc9700.html",
+    "mentioned_in": [
+      "bundle/GoIP_Control/docs/EXTERNAL_API_REQUIREMENTS_RU.md"
+    ],
+    "status": "bibliography_not_all_revalidated_in_this_revision"
+  }
+]

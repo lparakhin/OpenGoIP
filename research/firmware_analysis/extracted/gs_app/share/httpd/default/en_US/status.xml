@@ -1,0 +1,1723 @@
+<%output disable>
+<%include include/auth.csp>
+<%set httpd.contentType:=$('text/xml')>
+<%output enable><?xml version="1.0" encoding="gb2312"?>
+<status>
+<%if $(type='base') || $(type='all')>
+<sn>$(SN)</sn>
+<version>$(@version)</version>
+<model>$(MODEL)</model>
+<time>$(@time)</time>
+<ech0_ip>$(@eth0_ip)</ech0_ip>
+<eth0_hwaddr>$(ETH0_HWADDR=''?MAC0:ETH0_HWADDR)</eth0_hwaddr>
+<eth1_ip>$(ETH1_MODE='FIXED'?@eth1_ip:'IN BRIDGE MODE')</eth1_ip>
+<ppp0_ip>$(ETH0_MODE='PPPOE'?@ppp0_ip:'DISABLED')</ppp0_ip>
+<default_route>$(@default_route)</default_route>
+<dns>$(@dns)</dns>
+<%if $(PPTP_ENABLE=1)>
+<pptp0_ip>$(@pptp0_ip=''?'DISCONNECTED':@pptp0_ip)</pptp0_ip>
+<%else>
+<pptp0_ip></pptp0_ip>
+<%endif>
+
+<%if $(TELPORT -ge 1)>
+<l1_status_line>$(STATUS_LINE0='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l1_status_line>
+<l1_gsm_status>$(LINE1_GSM_STATUS='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l1_gsm_status>
+<l1_sim_remain>$(LINE1_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE1_SIM_REMAIN_M)</l1_sim_remain>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE='SINGLE_MODE')>
+        <l1_config_mode>S</l1_config_mode>
+        <l1_digits>$(SIP_PHONE_NUMBER)</l1_digits>
+        <l1_proxy>$(SIP_PROXY)</l1_proxy>
+        <l1_server>$(SIP_REGISTRAR)</l1_server>
+        <l1_sip_prefix>$(SIP_LINE1_PREFIX)</l1_sip_prefix>
+<%elif $(SIP_CONFIG_MODE='LINE_MODE')>
+        <l1_digits>$(SIP_CONTACT0_DIAL_DIGITS)</l1_digits>
+        <l1_proxy>$(SIP_CONTACT0_PROXY)</l1_proxy>
+        <l1_server>$(SIP_CONTACT0_SERVER)</l1_server>
+        <l1_sip_prefix>$(SIP_CONTACT0_GW_PREFIX)</l1_sip_prefix>
+        <%if $(TELPORT = '0')>
+        <l1_config_mode></l1_config_mode>
+        <%else>
+        <l1_config_mode>L</l1_config_mode>
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='GROUP_MODE')>
+        <l1_digits></l1_digits>
+        <l1_proxy></l1_proxy>
+
+        <%if $(SIP_L1_G = 0)>
+        <l1_sip_prefix>$(SIP_CONTACT20_GW_PREFIX)</l1_sip_prefix>
+        <%elif $(SIP_L1_G = 1)>
+        <l1_sip_prefix>$(SIP_CONTACT21_GW_PREFIX)</l1_sip_prefix>
+        <%elif $(SIP_L1_G = 2)>
+        <l1_sip_prefix>$(SIP_CONTACT22_GW_PREFIX)</l1_sip_prefix>
+        <%elif $(SIP_L1_G = 3)>
+        <l1_sip_prefix>$(SIP_CONTACT23_GW_PREFIX)</l1_sip_prefix>
+        <%endif>
+
+        <l1_server></l1_server>
+        <%if $(TELPORT = '0')>
+        <l1_config_mode></l1_config_mode>
+        <%else>
+
+        <%if $(SIP_L1_G = 0)>
+        <l1_config_mode>G1</l1_config_mode>
+        <%elif $(SIP_L1_G = 1)>
+        <l1_config_mode>G2</l1_config_mode>
+        <%elif $(SIP_L1_G = 2)>
+        <l1_config_mode>G3</l1_config_mode>
+        <%elif $(SIP_L1_G = 3)>
+        <l1_config_mode>G4</l1_config_mode>
+        <%endif>
+
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='TRUNK_GW_MODE')>
+        <l1_digits>$(SIP_TRUNK_NUMBER)</l1_digits>
+        <l1_proxy></l1_proxy>
+        <l1_server>$(SIP_TRUNK_GW1)</l1_server>
+        <l1_sip_prefix>$(SIP_LINE1_PREFIX)</l1_sip_prefix>
+        <l1_config_mode>T</l1_config_mode>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE='SINGLE_MODE')>
+        <l1_h323_config_mode>S</l1_h323_config_mode>
+        <l1_h323_prefix>$(H323_LINE0_ROUTE_PREFIX)</l1_h323_prefix>
+<%elif $(H323_CONFIG_MODE='LINE_MODE')>
+        <l1_h323_prefix>$(H323_LINE0_ROUTE_PREFIX)</l1_h323_prefix>
+        <%if $(TELPORT = '0')>
+        <l1_h323_config_mode></l1_h323_config_mode>
+        <%else>
+        <l1_h323_config_mode>L</l1_h323_config_mode>
+        <%endif>
+<%elif $(H323_CONFIG_MODE='GROUP_MODE')>
+        <l1_h323_prefix>$(H323_LINE0_ROUTE_PREFIX)</l1_h323_prefix>
+
+        <%if $(TELPORT = '0')>
+        <l1_h323_config_mode></l1_h323_config_mode>
+        <%else>
+
+        <%if $(H323_L1_IN_G1 = 1)>
+        <l1_h323_config_mode>G1</l1_h323_config_mode>
+        <%elif $(H323_L1_IN_G2 = 1)>
+        <l1_h323_config_mode>G2</l1_h323_config_mode>
+        <%elif $(H323_L1_IN_G3 = 1)>
+        <l1_h323_config_mode>G3</l1_h323_config_mode>
+        <%elif $(H323_L1_IN_G4 = 1)>
+        <l1_h323_config_mode>G4</l1_h323_config_mode>
+                <%else>
+                <l1_h323_config_mode>NOT IN</l1_h323_config_mode>
+        <%endif>
+        <%endif>
+<%endif>
+<%endif>
+
+<%if $(LINE1_SIM_REMAIN_M = '0')>
+        <%if $(EXPIRY_M = '0')>
+        <l1_fw_to_voip>LOCK</l1_fw_to_voip>
+        <l1_fw_to_pstn>LOCK</l1_fw_to_pstn>
+        <%else>
+        <l1_fw_to_voip>$(L1_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l1_fw_to_voip>
+        <l1_fw_to_pstn>LOCK</l1_fw_to_pstn>
+        <%endif>
+<%else>
+        <l1_fw_to_voip>$(L1_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l1_fw_to_voip>
+        <l1_fw_to_pstn>$(L1_DISABLE_OUT='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l1_fw_to_pstn>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 2)>
+<l2_status_line>$(STATUS_LINE1='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l2_status_line>
+<l2_gsm_status>$(LINE2_GSM_STATUS='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l2_gsm_status>
+<l2_sim_remain>$(LINE2_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE2_SIM_REMAIN_M)</l2_sim_remain>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE='SINGLE_MODE')>
+        <l2_config_mode>S</l2_config_mode>
+        <l2_digits>$(SIP_PHONE_NUMBER)</l2_digits>
+        <l2_proxy>$(SIP_PROXY)</l2_proxy>
+        <l2_server>$(SIP_REGISTRAR)</l2_server>
+        <l2_sip_prefix>$(SIP_LINE2_PREFIX)</l2_sip_prefix>
+<%elif $(SIP_CONFIG_MODE='LINE_MODE')>
+        <l2_digits>$(SIP_CONTACT1_DIAL_DIGITS)</l2_digits>
+        <l2_proxy>$(SIP_CONTACT1_PROXY)</l2_proxy>
+        <l2_server>$(SIP_CONTACT1_SERVER)</l2_server>
+        <l2_sip_prefix>$(SIP_CONTACT1_GW_PREFIX)</l2_sip_prefix>
+        <%if $(TELPORT = '0')>
+        <l2_config_mode></l2_config_mode>
+        <%else>
+        <l2_config_mode>L</l2_config_mode>
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='GROUP_MODE')>
+        <l2_digits></l2_digits>
+        <l2_proxy></l2_proxy>
+
+        <%if $(SIP_L2_G = 0)>
+        <l2_sip_prefix>$(SIP_CONTACT20_GW_PREFIX)</l2_sip_prefix>
+        <%elif $(SIP_L2_G = 1)>
+        <l2_sip_prefix>$(SIP_CONTACT21_GW_PREFIX)</l2_sip_prefix>
+        <%elif $(SIP_L2_G = 2)>
+        <l2_sip_prefix>$(SIP_CONTACT22_GW_PREFIX)</l2_sip_prefix>
+        <%elif $(SIP_L2_G = 3)>
+        <l2_sip_prefix>$(SIP_CONTACT23_GW_PREFIX)</l2_sip_prefix>
+        <%endif>
+
+        <l2_server></l2_server>
+        <%if $(TELPORT = '0')>
+        <l2_config_mode></l2_config_mode>
+        <%else>
+
+        <%if $(SIP_L2_G = 0)>
+        <l2_config_mode>G1</l2_config_mode>
+        <%elif $(SIP_L2_G = 1)>
+        <l2_config_mode>G2</l2_config_mode>
+        <%elif $(SIP_L2_G = 2)>
+        <l2_config_mode>G3</l2_config_mode>
+        <%elif $(SIP_L2_G = 3)>
+        <l2_config_mode>G4</l2_config_mode>
+        <%endif>
+
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='TRUNK_GW_MODE')>
+        <l2_digits>$(SIP_TRUNK_NUMBER)</l2_digits>
+        <l2_proxy></l2_proxy>
+        <l2_server>$(SIP_TRUNK_GW2)</l2_server>
+        <l2_sip_prefix>$(SIP_LINE2_PREFIX)</l2_sip_prefix>
+        <l2_config_mode>T</l2_config_mode>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE='SINGLE_MODE')>
+        <l2_h323_config_mode>S</l2_h323_config_mode>
+        <l2_h323_prefix>$(H323_LINE1_ROUTE_PREFIX)</l2_h323_prefix>
+<%elif $(H323_CONFIG_MODE='LINE_MODE')>
+        <l2_h323_prefix>$(H323_LINE1_ROUTE_PREFIX)</l2_h323_prefix>
+        <%if $(TELPORT = '0')>
+        <l2_h323_config_mode></l2_h323_config_mode>
+        <%else>
+        <l2_h323_config_mode>L</l2_h323_config_mode>
+        <%endif>
+<%elif $(H323_CONFIG_MODE='GROUP_MODE')>
+        <l2_h323_prefix>$(H323_LINE1_ROUTE_PREFIX)</l2_h323_prefix>
+
+        <%if $(TELPORT = '0')>
+        <l2_h323_config_mode></l2_h323_config_mode>
+        <%else>
+
+        <%if $(H323_L2_IN_G1 = 1)>
+        <l2_h323_config_mode>G1</l2_h323_config_mode>
+        <%elif $(H323_L2_IN_G2 = 1)>
+        <l2_h323_config_mode>G2</l2_h323_config_mode>
+        <%elif $(H323_L2_IN_G3 = 1)>
+        <l2_h323_config_mode>G3</l2_h323_config_mode>
+        <%elif $(H323_L2_IN_G4 = 1)>
+        <l2_h323_config_mode>G4</l2_h323_config_mode>
+                <%else>
+                <l2_h323_config_mode>NOT IN</l2_h323_config_mode>
+        <%endif>
+        <%endif>
+<%endif>
+<%endif>
+
+<%if $(LINE2_SIM_REMAIN_M = '0')>
+        <%if $(EXPIRY_M = '0')>
+        <l2_fw_to_voip>LOCK</l2_fw_to_voip>
+        <l2_fw_to_pstn>LOCK</l2_fw_to_pstn>
+        <%else>
+        <l2_fw_to_voip>$(L2_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l2_fw_to_voip>
+        <l2_fw_to_pstn>LOCK</l2_fw_to_pstn>
+        <%endif>
+<%else>
+        <l2_fw_to_voip>$(L2_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l2_fw_to_voip>
+        <l2_fw_to_pstn>$(L2_DISABLE_OUT='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l2_fw_to_pstn>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 3)>
+<l3_status_line>$(STATUS_LINE2='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l3_status_line>
+<l3_gsm_status>$(LINE3_GSM_STATUS='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l3_gsm_status>
+<l3_sim_remain>$(LINE3_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE3_SIM_REMAIN_M)</l3_sim_remain>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE='SINGLE_MODE')>
+        <l3_config_mode>S</l3_config_mode>
+        <l3_digits>$(SIP_PHONE_NUMBER)</l3_digits>
+        <l3_proxy>$(SIP_PROXY)</l3_proxy>
+        <l3_server>$(SIP_REGISTRAR)</l3_server>
+        <l3_sip_prefix>$(SIP_LINE3_PREFIX)</l3_sip_prefix>
+<%elif $(SIP_CONFIG_MODE='LINE_MODE')>
+        <l3_digits>$(SIP_CONTACT2_DIAL_DIGITS)</l3_digits>
+        <l3_proxy>$(SIP_CONTACT2_PROXY)</l3_proxy>
+        <l3_server>$(SIP_CONTACT2_SERVER)</l3_server>
+        <l3_sip_prefix>$(SIP_CONTACT2_GW_PREFIX)</l3_sip_prefix>
+        <%if $(TELPORT = '0')>
+        <l3_config_mode></l3_config_mode>
+        <%else>
+        <l3_config_mode>L</l3_config_mode>
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='GROUP_MODE')>
+        <l3_digits></l3_digits>
+        <l3_proxy></l3_proxy>
+
+        <%if $(SIP_L3_G = 0)>
+        <l3_sip_prefix>$(SIP_CONTACT20_GW_PREFIX)</l3_sip_prefix>
+        <%elif $(SIP_L3_G = 1)>
+        <l3_sip_prefix>$(SIP_CONTACT21_GW_PREFIX)</l3_sip_prefix>
+        <%elif $(SIP_L3_G = 2)>
+        <l3_sip_prefix>$(SIP_CONTACT22_GW_PREFIX)</l3_sip_prefix>
+        <%elif $(SIP_L3_G = 3)>
+        <l3_sip_prefix>$(SIP_CONTACT23_GW_PREFIX)</l3_sip_prefix>
+        <%endif>
+
+        <l3_server></l3_server>
+        <%if $(TELPORT = '0')>
+        <l3_config_mode></l3_config_mode>
+        <%else>
+
+        <%if $(SIP_L3_G = 0)>
+        <l3_config_mode>G1</l3_config_mode>
+        <%elif $(SIP_L3_G = 1)>
+        <l3_config_mode>G2</l3_config_mode>
+        <%elif $(SIP_L3_G = 2)>
+        <l3_config_mode>G3</l3_config_mode>
+        <%elif $(SIP_L3_G = 3)>
+        <l3_config_mode>G4</l3_config_mode>
+        <%endif>
+
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='TRUNK_GW_MODE')>
+        <l3_digits>$(SIP_TRUNK_NUMBER)</l3_digits>
+        <l3_proxy></l3_proxy>
+        <l3_server>$(SIP_TRUNK_GW3)</l3_server>
+        <l3_sip_prefix>$(SIP_LINE3_PREFIX)</l3_sip_prefix>
+        <l3_config_mode>T</l3_config_mode>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE='SINGLE_MODE')>
+        <l3_h323_config_mode>S</l3_h323_config_mode>
+        <l3_h323_prefix>$(H323_LINE2_ROUTE_PREFIX)</l3_h323_prefix>
+<%elif $(H323_CONFIG_MODE='LINE_MODE')>
+        <l3_h323_prefix>$(H323_LINE2_ROUTE_PREFIX)</l3_h323_prefix>
+        <%if $(TELPORT = '0')>
+        <l3_h323_config_mode></l3_h323_config_mode>
+        <%else>
+        <l3_h323_config_mode>L</l3_h323_config_mode>
+        <%endif>
+<%elif $(H323_CONFIG_MODE='GROUP_MODE')>
+        <l3_h323_prefix>$(H323_LINE2_ROUTE_PREFIX)</l3_h323_prefix>
+
+        <%if $(TELPORT = '0')>
+        <l3_h323_config_mode></l3_h323_config_mode>
+        <%else>
+
+        <%if $(H323_L3_IN_G1 = 1)>
+        <l3_h323_config_mode>G1</l3_h323_config_mode>
+        <%elif $(H323_L3_IN_G2 = 1)>
+        <l3_h323_config_mode>G2</l3_h323_config_mode>
+        <%elif $(H323_L3_IN_G3 = 1)>
+        <l3_h323_config_mode>G3</l3_h323_config_mode>
+        <%elif $(H323_L3_IN_G4 = 1)>
+        <l3_h323_config_mode>G4</l3_h323_config_mode>
+                <%else>
+                <l3_h323_config_mode>NOT IN</l3_h323_config_mode>
+        <%endif>
+        <%endif>
+<%endif>
+<%endif>
+
+<%if $(LINE3_SIM_REMAIN_M = '0')>
+        <%if $(EXPIRY_M = '0')>
+        <l3_fw_to_voip>LOCK</l3_fw_to_voip>
+        <l3_fw_to_pstn>LOCK</l3_fw_to_pstn>
+        <%else>
+        <l3_fw_to_voip>$(L3_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l3_fw_to_voip>
+        <l3_fw_to_pstn>LOCK</l3_fw_to_pstn>
+        <%endif>
+<%else>
+        <l3_fw_to_voip>$(L3_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l3_fw_to_voip>
+        <l3_fw_to_pstn>$(L3_DISABLE_OUT='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l3_fw_to_pstn>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 4)>
+<l4_status_line>$(STATUS_LINE3='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l4_status_line>
+<l4_gsm_status>$(LINE4_GSM_STATUS='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l4_gsm_status>
+<l4_sim_remain>$(LINE4_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE4_SIM_REMAIN_M)</l4_sim_remain>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE='SINGLE_MODE')>
+        <l4_config_mode>S</l4_config_mode>
+        <l4_digits>$(SIP_PHONE_NUMBER)</l4_digits>
+        <l4_proxy>$(SIP_PROXY)</l4_proxy>
+        <l4_server>$(SIP_REGISTRAR)</l4_server>
+        <l4_sip_prefix>$(SIP_LINE4_PREFIX)</l4_sip_prefix>
+<%elif $(SIP_CONFIG_MODE='LINE_MODE')>
+        <l4_digits>$(SIP_CONTACT3_DIAL_DIGITS)</l4_digits>
+        <l4_proxy>$(SIP_CONTACT3_PROXY)</l4_proxy>
+        <l4_server>$(SIP_CONTACT3_SERVER)</l4_server>
+        <l4_sip_prefix>$(SIP_CONTACT3_GW_PREFIX)</l4_sip_prefix>
+        <%if $(TELPORT = '0')>
+        <l4_config_mode></l4_config_mode>
+        <%else>
+        <l4_config_mode>L</l4_config_mode>
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='GROUP_MODE')>
+        <l4_digits></l4_digits>
+        <l4_proxy></l4_proxy>
+
+        <%if $(SIP_L4_G = 0)>
+        <l4_sip_prefix>$(SIP_CONTACT20_GW_PREFIX)</l4_sip_prefix>
+        <%elif $(SIP_L4_G = 1)>
+        <l4_sip_prefix>$(SIP_CONTACT21_GW_PREFIX)</l4_sip_prefix>
+        <%elif $(SIP_L4_G = 2)>
+        <l4_sip_prefix>$(SIP_CONTACT22_GW_PREFIX)</l4_sip_prefix>
+        <%elif $(SIP_L4_G = 3)>
+        <l4_sip_prefix>$(SIP_CONTACT23_GW_PREFIX)</l4_sip_prefix>
+        <%endif>
+
+        <l4_server></l4_server>
+        <%if $(TELPORT = '0')>
+        <l4_config_mode></l4_config_mode>
+        <%else>
+
+        <%if $(SIP_L4_G = 0)>
+        <l4_config_mode>G1</l4_config_mode>
+        <%elif $(SIP_L4_G = 1)>
+        <l4_config_mode>G2</l4_config_mode>
+        <%elif $(SIP_L4_G = 2)>
+        <l4_config_mode>G3</l4_config_mode>
+        <%elif $(SIP_L4_G = 3)>
+        <l4_config_mode>G4</l4_config_mode>
+        <%endif>
+
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='TRUNK_GW_MODE')>
+        <l4_digits>$(SIP_TRUNK_NUMBER)</l4_digits>
+        <l4_proxy></l4_proxy>
+        <l4_server>$(SIP_TRUNK_GW4)</l4_server>
+        <l4_sip_prefix>$(SIP_LINE4_PREFIX)</l4_sip_prefix>
+        <l4_config_mode>T</l4_config_mode>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE='SINGLE_MODE')>
+        <l4_h323_config_mode>S</l4_h323_config_mode>
+        <l4_h323_prefix>$(H323_LINE3_ROUTE_PREFIX)</l4_h323_prefix>
+<%elif $(H323_CONFIG_MODE='LINE_MODE')>
+        <l4_h323_prefix>$(H323_LINE3_ROUTE_PREFIX)</l4_h323_prefix>
+        <%if $(TELPORT = '0')>
+        <l4_h323_config_mode></l4_h323_config_mode>
+        <%else>
+        <l4_h323_config_mode>L</l4_h323_config_mode>
+        <%endif>
+<%elif $(H323_CONFIG_MODE='GROUP_MODE')>
+        <l4_h323_prefix>$(H323_LINE3_ROUTE_PREFIX)</l4_h323_prefix>
+
+        <%if $(TELPORT = '0')>
+        <l4_h323_config_mode></l4_h323_config_mode>
+        <%else>
+
+        <%if $(H323_L4_IN_G1 = 1)>
+        <l4_h323_config_mode>G1</l4_h323_config_mode>
+        <%elif $(H323_L4_IN_G2 = 1)>
+        <l4_h323_config_mode>G2</l4_h323_config_mode>
+        <%elif $(H323_L4_IN_G3 = 1)>
+        <l4_h323_config_mode>G3</l4_h323_config_mode>
+        <%elif $(H323_L4_IN_G4 = 1)>
+        <l4_h323_config_mode>G4</l4_h323_config_mode>
+                <%else>
+                <l4_h323_config_mode>NOT IN</l4_h323_config_mode>
+        <%endif>
+        <%endif>
+<%endif>
+<%endif>
+
+<%if $(LINE4_SIM_REMAIN_M = '0')>
+        <%if $(EXPIRY_M = '0')>
+        <l4_fw_to_voip>LOCK</l4_fw_to_voip>
+        <l4_fw_to_pstn>LOCK</l4_fw_to_pstn>
+        <%else>
+        <l4_fw_to_voip>$(L4_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l4_fw_to_voip>
+        <l4_fw_to_pstn>LOCK</l4_fw_to_pstn>
+        <%endif>
+<%else>
+        <l4_fw_to_voip>$(L4_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l4_fw_to_voip>
+        <l4_fw_to_pstn>$(L4_DISABLE_OUT='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l4_fw_to_pstn>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 5)>
+<l5_status_line>$(STATUS_LINE4='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l5_status_line>
+<l5_gsm_status>$(LINE5_GSM_STATUS='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l5_gsm_status>
+<l5_sim_remain>$(LINE5_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE5_SIM_REMAIN_M)</l5_sim_remain>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE='SINGLE_MODE')>
+        <l5_config_mode>S</l5_config_mode>
+        <l5_digits>$(SIP_PHONE_NUMBER)</l5_digits>
+        <l5_proxy>$(SIP_PROXY)</l5_proxy>
+        <l5_server>$(SIP_REGISTRAR)</l5_server>
+        <l5_sip_prefix>$(SIP_LINE5_PREFIX)</l5_sip_prefix>
+<%elif $(SIP_CONFIG_MODE='LINE_MODE')>
+        <l5_digits>$(SIP_CONTACT4_DIAL_DIGITS)</l5_digits>
+        <l5_proxy>$(SIP_CONTACT4_PROXY)</l5_proxy>
+        <l5_server>$(SIP_CONTACT4_SERVER)</l5_server>
+        <l5_sip_prefix>$(SIP_CONTACT4_GW_PREFIX)</l5_sip_prefix>
+        <%if $(TELPORT = '0')>
+        <l5_config_mode></l5_config_mode>
+        <%else>
+        <l5_config_mode>L</l5_config_mode>
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='GROUP_MODE')>
+        <l5_digits></l5_digits>
+        <l5_proxy></l5_proxy>
+
+        <%if $(SIP_L5_G = 0)>
+        <l5_sip_prefix>$(SIP_CONTACT20_GW_PREFIX)</l5_sip_prefix>
+        <%elif $(SIP_L5_G = 1)>
+        <l5_sip_prefix>$(SIP_CONTACT21_GW_PREFIX)</l5_sip_prefix>
+        <%elif $(SIP_L5_G = 2)>
+        <l5_sip_prefix>$(SIP_CONTACT22_GW_PREFIX)</l5_sip_prefix>
+        <%elif $(SIP_L5_G = 3)>
+        <l5_sip_prefix>$(SIP_CONTACT23_GW_PREFIX)</l5_sip_prefix>
+        <%endif>
+
+        <l5_server></l5_server>
+        <%if $(TELPORT = '0')>
+        <l5_config_mode></l5_config_mode>
+        <%else>
+
+        <%if $(SIP_L5_G = 0)>
+        <l5_config_mode>G1</l5_config_mode>
+        <%elif $(SIP_L5_G = 1)>
+        <l5_config_mode>G2</l5_config_mode>
+        <%elif $(SIP_L5_G = 2)>
+        <l5_config_mode>G3</l5_config_mode>
+        <%elif $(SIP_L5_G = 3)>
+        <l5_config_mode>G4</l5_config_mode>
+        <%endif>
+
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='TRUNK_GW_MODE')>
+        <l5_digits>$(SIP_TRUNK_NUMBER)</l5_digits>
+        <l5_proxy></l5_proxy>
+        <l5_server>$(SIP_TRUNK_GW5)</l5_server>
+        <l5_sip_prefix>$(SIP_LINE5_PREFIX)</l5_sip_prefix>
+        <l5_config_mode>T</l5_config_mode>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE='SINGLE_MODE')>
+        <l5_h323_config_mode>S</l5_h323_config_mode>
+        <l5_h323_prefix>$(H323_LINE4_ROUTE_PREFIX)</l5_h323_prefix>
+<%elif $(H323_CONFIG_MODE='LINE_MODE')>
+        <l5_h323_prefix>$(H323_LINE4_ROUTE_PREFIX)</l5_h323_prefix>
+        <%if $(TELPORT = '0')>
+        <l5_h323_config_mode></l5_h323_config_mode>
+        <%else>
+        <l5_h323_config_mode>L</l5_h323_config_mode>
+        <%endif>
+<%elif $(H323_CONFIG_MODE='GROUP_MODE')>
+        <l5_h323_prefix>$(H323_LINE4_ROUTE_PREFIX)</l5_h323_prefix>
+
+        <%if $(TELPORT = '0')>
+        <l5_h323_config_mode></l5_h323_config_mode>
+        <%else>
+
+        <%if $(H323_L5_IN_G1 = 1)>
+        <l5_h323_config_mode>G1</l5_h323_config_mode>
+        <%elif $(H323_L5_IN_G2 = 1)>
+        <l5_h323_config_mode>G2</l5_h323_config_mode>
+        <%elif $(H323_L5_IN_G3 = 1)>
+        <l5_h323_config_mode>G3</l5_h323_config_mode>
+        <%elif $(H323_L5_IN_G4 = 1)>
+        <l5_h323_config_mode>G4</l5_h323_config_mode>
+                <%else>
+                <l5_h323_config_mode>NOT IN</l5_h323_config_mode>
+        <%endif>
+        <%endif>
+<%endif>
+<%endif>
+
+<%if $(LINE5_SIM_REMAIN_M = '0')>
+        <%if $(EXPIRY_M = '0')>
+        <l5_fw_to_voip>LOCK</l5_fw_to_voip>
+        <l5_fw_to_pstn>LOCK</l5_fw_to_pstn>
+        <%else>
+        <l5_fw_to_voip>$(L5_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l5_fw_to_voip>
+        <l5_fw_to_pstn>LOCK</l5_fw_to_pstn>
+        <%endif>
+<%else>
+        <l5_fw_to_voip>$(L5_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l5_fw_to_voip>
+        <l5_fw_to_pstn>$(L5_DISABLE_OUT='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l5_fw_to_pstn>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 6)>
+<l6_status_line>$(STATUS_LINE5='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l6_status_line>
+<l6_gsm_status>$(LINE6_GSM_STATUS='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l6_gsm_status>
+<l6_sim_remain>$(LINE6_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE6_SIM_REMAIN_M)</l6_sim_remain>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE='SINGLE_MODE')>
+        <l6_config_mode>S</l6_config_mode>
+        <l6_digits>$(SIP_PHONE_NUMBER)</l6_digits>
+        <l6_proxy>$(SIP_PROXY)</l6_proxy>
+        <l6_server>$(SIP_REGISTRAR)</l6_server>
+        <l6_sip_prefix>$(SIP_LINE6_PREFIX)</l6_sip_prefix>
+<%elif $(SIP_CONFIG_MODE='LINE_MODE')>
+        <l6_digits>$(SIP_CONTACT5_DIAL_DIGITS)</l6_digits>
+        <l6_proxy>$(SIP_CONTACT5_PROXY)</l6_proxy>
+        <l6_server>$(SIP_CONTACT5_SERVER)</l6_server>
+        <l6_sip_prefix>$(SIP_CONTACT5_GW_PREFIX)</l6_sip_prefix>
+        <%if $(TELPORT = '0')>
+        <l6_config_mode></l6_config_mode>
+        <%else>
+        <l6_config_mode>L</l6_config_mode>
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='GROUP_MODE')>
+        <l6_digits></l6_digits>
+        <l6_proxy></l6_proxy>
+
+        <%if $(SIP_L6_G = 0)>
+        <l6_sip_prefix>$(SIP_CONTACT20_GW_PREFIX)</l6_sip_prefix>
+        <%elif $(SIP_L6_G = 1)>
+        <l6_sip_prefix>$(SIP_CONTACT21_GW_PREFIX)</l6_sip_prefix>
+        <%elif $(SIP_L6_G = 2)>
+        <l6_sip_prefix>$(SIP_CONTACT22_GW_PREFIX)</l6_sip_prefix>
+        <%elif $(SIP_L6_G = 3)>
+        <l6_sip_prefix>$(SIP_CONTACT23_GW_PREFIX)</l6_sip_prefix>
+        <%endif>
+
+        <l6_server></l6_server>
+        <%if $(TELPORT = '0')>
+        <l6_config_mode></l6_config_mode>
+        <%else>
+
+        <%if $(SIP_L6_G = 0)>
+        <l6_config_mode>G1</l6_config_mode>
+        <%elif $(SIP_L6_G = 1)>
+        <l6_config_mode>G2</l6_config_mode>
+        <%elif $(SIP_L6_G = 2)>
+        <l6_config_mode>G3</l6_config_mode>
+        <%elif $(SIP_L6_G = 3)>
+        <l6_config_mode>G4</l6_config_mode>
+        <%endif>
+
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='TRUNK_GW_MODE')>
+        <l6_digits>$(SIP_TRUNK_NUMBER)</l6_digits>
+        <l6_proxy></l6_proxy>
+        <l6_server>$(SIP_TRUNK_GW6)</l6_server>
+        <l6_sip_prefix>$(SIP_LINE6_PREFIX)</l6_sip_prefix>
+        <l6_config_mode>T</l6_config_mode>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE='SINGLE_MODE')>
+        <l6_h323_config_mode>S</l6_h323_config_mode>
+        <l6_h323_prefix>$(H323_LINE5_ROUTE_PREFIX)</l6_h323_prefix>
+<%elif $(H323_CONFIG_MODE='LINE_MODE')>
+        <l6_h323_prefix>$(H323_LINE5_ROUTE_PREFIX)</l6_h323_prefix>
+        <%if $(TELPORT = '0')>
+        <l6_h323_config_mode></l6_h323_config_mode>
+        <%else>
+        <l6_h323_config_mode>L</l6_h323_config_mode>
+        <%endif>
+<%elif $(H323_CONFIG_MODE='GROUP_MODE')>
+        <l6_h323_prefix>$(H323_LINE5_ROUTE_PREFIX)</l6_h323_prefix>
+
+        <%if $(TELPORT = '0')>
+        <l6_h323_config_mode></l6_h323_config_mode>
+        <%else>
+
+        <%if $(H323_L6_IN_G1 = 1)>
+        <l6_h323_config_mode>G1</l6_h323_config_mode>
+        <%elif $(H323_L6_IN_G2 = 1)>
+        <l6_h323_config_mode>G2</l6_h323_config_mode>
+        <%elif $(H323_L6_IN_G3 = 1)>
+        <l6_h323_config_mode>G3</l6_h323_config_mode>
+        <%elif $(H323_L6_IN_G4 = 1)>
+        <l6_h323_config_mode>G4</l6_h323_config_mode>
+                <%else>
+                <l6_h323_config_mode>NOT IN</l6_h323_config_mode>
+        <%endif>
+        <%endif>
+<%endif>
+<%endif>
+
+<%if $(LINE6_SIM_REMAIN_M = '0')>
+        <%if $(EXPIRY_M = '0')>
+        <l6_fw_to_voip>LOCK</l6_fw_to_voip>
+        <l6_fw_to_pstn>LOCK</l6_fw_to_pstn>
+        <%else>
+        <l6_fw_to_voip>$(L6_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l6_fw_to_voip>
+        <l6_fw_to_pstn>LOCK</l6_fw_to_pstn>
+        <%endif>
+<%else>
+        <l6_fw_to_voip>$(L6_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l6_fw_to_voip>
+        <l6_fw_to_pstn>$(L6_DISABLE_OUT='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l6_fw_to_pstn>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 7)>
+<l7_status_line>$(STATUS_LINE6='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l7_status_line>
+<l7_gsm_status>$(LINE7_GSM_STATUS='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l7_gsm_status>
+<l7_sim_remain>$(LINE7_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE7_SIM_REMAIN_M)</l7_sim_remain>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE='SINGLE_MODE')>
+        <l7_config_mode>S</l7_config_mode>
+        <l7_digits>$(SIP_PHONE_NUMBER)</l7_digits>
+        <l7_proxy>$(SIP_PROXY)</l7_proxy>
+        <l7_server>$(SIP_REGISTRAR)</l7_server>
+        <l7_sip_prefix>$(SIP_LINE7_PREFIX)</l7_sip_prefix>
+<%elif $(SIP_CONFIG_MODE='LINE_MODE')>
+        <l7_digits>$(SIP_CONTACT6_DIAL_DIGITS)</l7_digits>
+        <l7_proxy>$(SIP_CONTACT6_PROXY)</l7_proxy>
+        <l7_server>$(SIP_CONTACT6_SERVER)</l7_server>
+        <l7_sip_prefix>$(SIP_CONTACT6_GW_PREFIX)</l7_sip_prefix>
+        <%if $(TELPORT = '0')>
+        <l7_config_mode></l7_config_mode>
+        <%else>
+        <l7_config_mode>L</l7_config_mode>
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='GROUP_MODE')>
+        <l7_digits></l7_digits>
+        <l7_proxy></l7_proxy>
+
+        <%if $(SIP_L7_G = 0)>
+        <l7_sip_prefix>$(SIP_CONTACT20_GW_PREFIX)</l7_sip_prefix>
+        <%elif $(SIP_L7_G = 1)>
+        <l7_sip_prefix>$(SIP_CONTACT21_GW_PREFIX)</l7_sip_prefix>
+        <%elif $(SIP_L7_G = 2)>
+        <l7_sip_prefix>$(SIP_CONTACT22_GW_PREFIX)</l7_sip_prefix>
+        <%elif $(SIP_L7_G = 3)>
+        <l7_sip_prefix>$(SIP_CONTACT23_GW_PREFIX)</l7_sip_prefix>
+        <%endif>
+
+        <l7_server></l7_server>
+        <%if $(TELPORT = '0')>
+        <l7_config_mode></l7_config_mode>
+        <%else>
+
+        <%if $(SIP_L7_G = 0)>
+        <l7_config_mode>G1</l7_config_mode>
+        <%elif $(SIP_L7_G = 1)>
+        <l7_config_mode>G2</l7_config_mode>
+        <%elif $(SIP_L7_G = 2)>
+        <l7_config_mode>G3</l7_config_mode>
+        <%elif $(SIP_L7_G = 3)>
+        <l7_config_mode>G4</l7_config_mode>
+        <%endif>
+
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='TRUNK_GW_MODE')>
+        <l7_digits>$(SIP_TRUNK_NUMBER)</l7_digits>
+        <l7_proxy></l7_proxy>
+        <l7_server>$(SIP_TRUNK_GW7)</l7_server>
+        <l7_sip_prefix>$(SIP_LINE7_PREFIX)</l7_sip_prefix>
+        <l7_config_mode>T</l7_config_mode>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE='SINGLE_MODE')>
+        <l7_h323_config_mode>S</l7_h323_config_mode>
+        <l7_h323_prefix>$(H323_LINE6_ROUTE_PREFIX)</l7_h323_prefix>
+<%elif $(H323_CONFIG_MODE='LINE_MODE')>
+        <l7_h323_prefix>$(H323_LINE6_ROUTE_PREFIX)</l7_h323_prefix>
+        <%if $(TELPORT = '0')>
+        <l7_h323_config_mode></l7_h323_config_mode>
+        <%else>
+        <l7_h323_config_mode>L</l7_h323_config_mode>
+        <%endif>
+<%elif $(H323_CONFIG_MODE='GROUP_MODE')>
+        <l7_h323_prefix>$(H323_LINE6_ROUTE_PREFIX)</l7_h323_prefix>
+
+        <%if $(TELPORT = '0')>
+        <l7_h323_config_mode></l7_h323_config_mode>
+        <%else>
+
+        <%if $(H323_L7_IN_G1 = 1)>
+        <l7_h323_config_mode>G1</l7_h323_config_mode>
+        <%elif $(H323_L7_IN_G2 = 1)>
+        <l7_h323_config_mode>G2</l7_h323_config_mode>
+        <%elif $(H323_L7_IN_G3 = 1)>
+        <l7_h323_config_mode>G3</l7_h323_config_mode>
+        <%elif $(H323_L7_IN_G4 = 1)>
+        <l7_h323_config_mode>G4</l7_h323_config_mode>
+                <%else>
+                <l7_h323_config_mode>NOT IN</l7_h323_config_mode>
+        <%endif>
+        <%endif>
+<%endif>
+<%endif>
+
+<%if $(LINE7_SIM_REMAIN_M = '0')>
+        <%if $(EXPIRY_M = '0')>
+        <l7_fw_to_voip>LOCK</l7_fw_to_voip>
+        <l7_fw_to_pstn>LOCK</l7_fw_to_pstn>
+        <%else>
+        <l7_fw_to_voip>$(L7_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l7_fw_to_voip>
+        <l7_fw_to_pstn>LOCK</l7_fw_to_pstn>
+        <%endif>
+<%else>
+        <l7_fw_to_voip>$(L7_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l7_fw_to_voip>
+        <l7_fw_to_pstn>$(L7_DISABLE_OUT='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l7_fw_to_pstn>
+<%endif>
+<%endif>
+<%if $(TELPORT -ge 8)>
+<l8_status_line>$(STATUS_LINE7='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l8_status_line>
+<l8_gsm_status>$(LINE8_GSM_STATUS='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l8_gsm_status>
+<l8_sim_remain>$(LINE8_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE8_SIM_REMAIN_M)</l8_sim_remain>
+
+<%if $(ENDPOINT_TYPE = 'SIP')>
+<%if $(SIP_CONFIG_MODE='SINGLE_MODE')>
+        <l8_config_mode>S</l8_config_mode>
+        <l8_digits>$(SIP_PHONE_NUMBER)</l8_digits>
+        <l8_proxy>$(SIP_PROXY)</l8_proxy>
+        <l8_server>$(SIP_REGISTRAR)</l8_server>
+        <l8_sip_prefix>$(SIP_LINE8_PREFIX)</l8_sip_prefix>
+<%elif $(SIP_CONFIG_MODE='LINE_MODE')>
+        <l8_digits>$(SIP_CONTACT7_DIAL_DIGITS)</l8_digits>
+        <l8_proxy>$(SIP_CONTACT7_PROXY)</l8_proxy>
+        <l8_server>$(SIP_CONTACT7_SERVER)</l8_server>
+        <l8_sip_prefix>$(SIP_CONTACT7_GW_PREFIX)</l8_sip_prefix>
+        <%if $(TELPORT = '0')>
+        <l8_config_mode></l8_config_mode>
+        <%else>
+        <l8_config_mode>L</l8_config_mode>
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='GROUP_MODE')>
+        <l8_digits></l8_digits>
+        <l8_proxy></l8_proxy>
+
+        <%if $(SIP_L8_G = 0)>
+        <l8_sip_prefix>$(SIP_CONTACT20_GW_PREFIX)</l8_sip_prefix>
+        <%elif $(SIP_L8_G = 1)>
+        <l8_sip_prefix>$(SIP_CONTACT21_GW_PREFIX)</l8_sip_prefix>
+        <%elif $(SIP_L8_G = 2)>
+        <l8_sip_prefix>$(SIP_CONTACT22_GW_PREFIX)</l8_sip_prefix>
+        <%elif $(SIP_L8_G = 3)>
+        <l8_sip_prefix>$(SIP_CONTACT23_GW_PREFIX)</l8_sip_prefix>
+        <%endif>
+
+        <l8_server></l8_server>
+        <%if $(TELPORT = '0')>
+        <l8_config_mode></l8_config_mode>
+        <%else>
+
+        <%if $(SIP_L8_G = 0)>
+        <l8_config_mode>G1</l8_config_mode>
+        <%elif $(SIP_L8_G = 1)>
+        <l8_config_mode>G2</l8_config_mode>
+        <%elif $(SIP_L8_G = 2)>
+        <l8_config_mode>G3</l8_config_mode>
+        <%elif $(SIP_L8_G = 3)>
+        <l8_config_mode>G4</l8_config_mode>
+        <%endif>
+
+        <%endif>
+<%elif $(SIP_CONFIG_MODE='TRUNK_GW_MODE')>
+        <l8_digits>$(SIP_TRUNK_NUMBER)</l8_digits>
+        <l8_proxy></l8_proxy>
+        <l8_server>$(SIP_TRUNK_GW8)</l8_server>
+        <l8_sip_prefix>$(SIP_LINE8_PREFIX)</l8_sip_prefix>
+        <l8_config_mode>T</l8_config_mode>
+<%endif>
+
+<%else>
+<%if $(H323_CONFIG_MODE='SINGLE_MODE')>
+        <l8_h323_config_mode>S</l8_h323_config_mode>
+        <l8_h323_prefix>$(H323_LINE7_ROUTE_PREFIX)</l8_h323_prefix>
+<%elif $(H323_CONFIG_MODE='LINE_MODE')>
+        <l8_h323_prefix>$(H323_LINE7_ROUTE_PREFIX)</l8_h323_prefix>
+        <%if $(TELPORT = '0')>
+        <l8_h323_config_mode></l8_h323_config_mode>
+        <%else>
+        <l8_h323_config_mode>L</l8_h323_config_mode>
+        <%endif>
+<%elif $(H323_CONFIG_MODE='GROUP_MODE')>
+        <l8_h323_prefix>$(H323_LINE7_ROUTE_PREFIX)</l8_h323_prefix>
+
+        <%if $(TELPORT = '0')>
+        <l8_h323_config_mode></l8_h323_config_mode>
+        <%else>
+
+        <%if $(H323_L8_IN_G1 = 1)>
+        <l8_h323_config_mode>G1</l8_h323_config_mode>
+        <%elif $(H323_L8_IN_G2 = 1)>
+        <l8_h323_config_mode>G2</l8_h323_config_mode>
+        <%elif $(H323_L8_IN_G3 = 1)>
+        <l8_h323_config_mode>G3</l8_h323_config_mode>
+        <%elif $(H323_L8_IN_G4 = 1)>
+        <l8_h323_config_mode>G4</l8_h323_config_mode>
+                <%else>
+                <l8_h323_config_mode>NOT IN</l8_h323_config_mode>
+        <%endif>
+        <%endif>
+<%endif>
+<%endif>
+
+<%if $(LINE8_SIM_REMAIN_M = '0')>
+        <%if $(EXPIRY_M = '0')>
+        <l8_fw_to_voip>LOCK</l8_fw_to_voip>
+        <l8_fw_to_pstn>LOCK</l8_fw_to_pstn>
+        <%else>
+        <l8_fw_to_voip>$(L8_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l8_fw_to_voip>
+        <l8_fw_to_pstn>LOCK</l8_fw_to_pstn>
+        <%endif>
+<%else>
+        <l8_fw_to_voip>$(L8_DISABLE_IN='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l8_fw_to_voip>
+        <l8_fw_to_pstn>$(L8_DISABLE_OUT='0'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l8_fw_to_pstn>
+<%endif>
+<%endif>
+
+<%endif>
+
+
+<%if $(type='gsm') || $(type='all')>
+<remote_sim_enable>Remote SIM: $(RMSIM_ENABLE='0'?'DISABLE':'ENABLE')</remote_sim_enable>
+<remote_sim_cn_enable>远程SIM: $(RMSIM_ENABLE='0'?'禁用':'启用')</remote_sim_cn_enable>
+<%if $(TELPORT -ge 1)>
+ <l1_module_status_gsm>$(M1_DOWN!='0'?'&lt;font color="#FF0000">1 OFF&lt;/font>':'1')</l1_module_status_gsm>
+ <l1_module_status_gsm2>$(M1_DOWN!='0'?'&lt;font color="#FF0000">1 OFF&lt;/font>':'1')</l1_module_status_gsm2>
+<%if $(LINE1_SIM_REMAIN_M=0)>
+ <l1_gsm_sim>-</l1_gsm_sim>
+<%else>
+ <l1_gsm_sim>$(LINE1_GSM_SIM='INSERTED'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l1_gsm_sim>
+<%endif>
+<%if $(LINE1_GSM_STATUS='LOGIN')>
+ <l1_gsm_status>Y</l1_gsm_status>
+<%else>
+ <l1_gsm_status>&lt;font color="#FF0000">N&lt;/font></l1_gsm_status>
+<%endif>   
+<%if $(LINE1_GSM_SIGNAL='99') || $(LINE1_GSM_SIGNAL -lt 10)>
+ <l1_gsm_signal>&lt;font color="#FF0000">$(LINE1_GSM_SIGNAL)&lt;/font></l1_gsm_signal>
+<%elif $(LINE1_GSM_SIGNAL -lt 15)>
+ <l1_gsm_signal>&lt;font color="#FF8000">$(LINE1_GSM_SIGNAL)&lt;/font></l1_gsm_signal>
+<%else>
+ <l1_gsm_signal>$(LINE1_GSM_SIGNAL)</l1_gsm_signal>
+<%endif>
+ <l1_gsm_gprs_login>$(LINE1_GPRS_LOGIN='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE1_GPRS_LOGIN)</l1_gsm_gprs_login>
+ <l1_gsm_gprs_attach>$(LINE1_GPRS_ATT='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE1_GPRS_ATT)</l1_gsm_gprs_attach>
+ <l1_gsm_cur_oper>$(LINE1_GSM_CUR_OPER)</l1_gsm_cur_oper>
+ <l1_gsm_bst>$(LINE1_GSM_BST)</l1_gsm_bst>
+ <l1_gsm_cur_bst>$(LINE1_GSM_CUR_BST)</l1_gsm_cur_bst>
+ <l1_lac>$(LINE1_LAC)</l1_lac>
+
+ <l1_gsm_module>$(LINE1_GSM_MODULE)</l1_gsm_module>
+ <l1_gsm_module_ver>$(LINE1_M_V)</l1_gsm_module_ver>
+ <l1_gsm_number>$(L1_GSM_NUMBER)</l1_gsm_number>
+ <l1_gsm_imei>$(LINE1_GSM_IMEI)</l1_gsm_imei>
+ <l1_sim_imsi>$(LINE1_SIM_IMSI)</l1_sim_imsi>
+ <l1_sim_iccid>$(LINE1_SIM_ICCID)</l1_sim_iccid>
+<%endif>
+
+<%if $(TELPORT -ge 2)>
+ <l2_module_status_gsm>$(M2_DOWN!='0'?'&lt;font color="#FF0000">2 OFF&lt;/font>':'2')</l2_module_status_gsm>
+ <l2_module_status_gsm2>$(M2_DOWN!='0'?'&lt;font color="#FF0000">2 OFF&lt;/font>':'2')</l2_module_status_gsm2>
+<%if $(LINE2_SIM_REMAIN_M=0)>
+ <l2_gsm_sim>-</l2_gsm_sim>
+<%else>
+ <l2_gsm_sim>$(LINE2_GSM_SIM='INSERTED'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l2_gsm_sim>
+<%endif>
+<%if $(LINE2_GSM_STATUS='LOGIN')>
+ <l2_gsm_status>Y</l2_gsm_status>
+<%else>
+ <l2_gsm_status>&lt;font color="#FF0000">N&lt;/font></l2_gsm_status>
+<%endif>   
+<%if $(LINE2_GSM_SIGNAL='99') || $(LINE2_GSM_SIGNAL -lt 10)>
+ <l2_gsm_signal>&lt;font color="#FF0000">$(LINE2_GSM_SIGNAL)&lt;/font></l2_gsm_signal>
+<%elif $(LINE2_GSM_SIGNAL -lt 15)>
+ <l2_gsm_signal>&lt;font color="#FF8000">$(LINE2_GSM_SIGNAL)&lt;/font></l2_gsm_signal>
+<%else>
+ <l2_gsm_signal>$(LINE2_GSM_SIGNAL)</l2_gsm_signal>
+<%endif>
+ <l2_gsm_gprs_login>$(LINE2_GPRS_LOGIN='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE2_GPRS_LOGIN)</l2_gsm_gprs_login>
+ <l2_gsm_gprs_attach>$(LINE2_GPRS_ATT='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE2_GPRS_ATT)</l2_gsm_gprs_attach>
+ <l2_gsm_cur_oper>$(LINE2_GSM_CUR_OPER)</l2_gsm_cur_oper>
+ <l2_gsm_bst>$(LINE2_GSM_BST)</l2_gsm_bst>
+ <l2_gsm_cur_bst>$(LINE2_GSM_CUR_BST)</l2_gsm_cur_bst>
+ <l2_lac>$(LINE2_LAC)</l2_lac>
+
+ <l2_gsm_module>$(LINE2_GSM_MODULE)</l2_gsm_module>
+ <l2_gsm_module_ver>$(LINE2_M_V)</l2_gsm_module_ver>
+ <l2_gsm_number>$(L2_GSM_NUMBER)</l2_gsm_number>
+ <l2_gsm_imei>$(LINE2_GSM_IMEI)</l2_gsm_imei>
+ <l2_sim_imsi>$(LINE2_SIM_IMSI)</l2_sim_imsi>
+ <l2_sim_iccid>$(LINE2_SIM_ICCID)</l2_sim_iccid>
+<%endif>
+
+<%if $(TELPORT -ge 3)>
+ <l3_module_status_gsm>$(M3_DOWN!='0'?'&lt;font color="#FF0000">3 OFF&lt;/font>':'3')</l3_module_status_gsm>
+ <l3_module_status_gsm2>$(M3_DOWN!='0'?'&lt;font color="#FF0000">3 OFF&lt;/font>':'3')</l3_module_status_gsm2>
+<%if $(LINE3_SIM_REMAIN_M=0)>
+ <l3_gsm_sim>-</l3_gsm_sim>
+<%else>
+ <l3_gsm_sim>$(LINE3_GSM_SIM='INSERTED'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l3_gsm_sim>
+<%endif>
+<%if $(LINE3_GSM_STATUS='LOGIN')>
+ <l3_gsm_status>Y</l3_gsm_status>
+<%else>
+ <l3_gsm_status>&lt;font color="#FF0000">N&lt;/font></l3_gsm_status>
+<%endif>   
+<%if $(LINE3_GSM_SIGNAL='99') || $(LINE3_GSM_SIGNAL -lt 10)>
+ <l3_gsm_signal>&lt;font color="#FF0000">$(LINE3_GSM_SIGNAL)&lt;/font></l3_gsm_signal>
+<%elif $(LINE3_GSM_SIGNAL -lt 15)>
+ <l3_gsm_signal>&lt;font color="#FF8000">$(LINE3_GSM_SIGNAL)&lt;/font></l3_gsm_signal>
+<%else>
+ <l3_gsm_signal>$(LINE3_GSM_SIGNAL)</l3_gsm_signal>
+<%endif>
+ <l3_gsm_gprs_login>$(LINE3_GPRS_LOGIN='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE3_GPRS_LOGIN)</l3_gsm_gprs_login>
+ <l3_gsm_gprs_attach>$(LINE3_GPRS_ATT='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE3_GPRS_ATT)</l3_gsm_gprs_attach>
+ <l3_gsm_cur_oper>$(LINE3_GSM_CUR_OPER)</l3_gsm_cur_oper>
+ <l3_gsm_bst>$(LINE3_GSM_BST)</l3_gsm_bst>
+ <l3_gsm_cur_bst>$(LINE3_GSM_CUR_BST)</l3_gsm_cur_bst>
+ <l3_lac>$(LINE3_LAC)</l3_lac>
+
+ <l3_gsm_module>$(LINE3_GSM_MODULE)</l3_gsm_module>
+ <l3_gsm_module_ver>$(LINE3_M_V)</l3_gsm_module_ver>
+ <l3_gsm_number>$(L3_GSM_NUMBER)</l3_gsm_number>
+ <l3_gsm_imei>$(LINE3_GSM_IMEI)</l3_gsm_imei>
+ <l3_sim_imsi>$(LINE3_SIM_IMSI)</l3_sim_imsi>
+ <l3_sim_iccid>$(LINE3_SIM_ICCID)</l3_sim_iccid>
+<%endif>
+
+<%if $(TELPORT -ge 4)>
+ <l4_module_status_gsm>$(M4_DOWN!='0'?'&lt;font color="#FF0000">4 OFF&lt;/font>':'4')</l4_module_status_gsm>
+ <l4_module_status_gsm2>$(M4_DOWN!='0'?'&lt;font color="#FF0000">4 OFF&lt;/font>':'4')</l4_module_status_gsm2>
+<%if $(LINE4_SIM_REMAIN_M=0)>
+ <l4_gsm_sim>-</l4_gsm_sim>
+<%else>
+ <l4_gsm_sim>$(LINE4_GSM_SIM='INSERTED'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l4_gsm_sim>
+<%endif>
+<%if $(LINE4_GSM_STATUS='LOGIN')>
+ <l4_gsm_status>Y</l4_gsm_status>
+<%else>
+ <l4_gsm_status>&lt;font color="#FF0000">N&lt;/font></l4_gsm_status>
+<%endif>   
+<%if $(LINE4_GSM_SIGNAL='99') || $(LINE4_GSM_SIGNAL -lt 10)>
+ <l4_gsm_signal>&lt;font color="#FF0000">$(LINE4_GSM_SIGNAL)&lt;/font></l4_gsm_signal>
+<%elif $(LINE4_GSM_SIGNAL -lt 15)>
+ <l4_gsm_signal>&lt;font color="#FF8000">$(LINE4_GSM_SIGNAL)&lt;/font></l4_gsm_signal>
+<%else>
+ <l4_gsm_signal>$(LINE4_GSM_SIGNAL)</l4_gsm_signal>
+<%endif>
+ <l4_gsm_gprs_login>$(LINE4_GPRS_LOGIN='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE4_GPRS_LOGIN)</l4_gsm_gprs_login>
+ <l4_gsm_gprs_attach>$(LINE4_GPRS_ATT='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE4_GPRS_ATT)</l4_gsm_gprs_attach>
+ <l4_gsm_cur_oper>$(LINE4_GSM_CUR_OPER)</l4_gsm_cur_oper>
+ <l4_gsm_bst>$(LINE4_GSM_BST)</l4_gsm_bst>
+ <l4_gsm_cur_bst>$(LINE4_GSM_CUR_BST)</l4_gsm_cur_bst>
+ <l4_lac>$(LINE4_LAC)</l4_lac>
+
+ <l4_gsm_module>$(LINE4_GSM_MODULE)</l4_gsm_module>
+ <l4_gsm_module_ver>$(LINE4_M_V)</l4_gsm_module_ver>
+ <l4_gsm_number>$(L4_GSM_NUMBER)</l4_gsm_number>
+ <l4_gsm_imei>$(LINE4_GSM_IMEI)</l4_gsm_imei>
+ <l4_sim_imsi>$(LINE4_SIM_IMSI)</l4_sim_imsi>
+ <l4_sim_iccid>$(LINE4_SIM_ICCID)</l4_sim_iccid>
+<%endif>
+
+<%if $(TELPORT -ge 5)>
+ <l5_module_status_gsm>$(M5_DOWN!='0'?'&lt;font color="#FF0000">5 OFF&lt;/font>':'5')</l5_module_status_gsm>
+ <l5_module_status_gsm2>$(M5_DOWN!='0'?'&lt;font color="#FF0000">5 OFF&lt;/font>':'5')</l5_module_status_gsm2>
+<%if $(LINE5_SIM_REMAIN_M=0)>
+ <l5_gsm_sim>-</l5_gsm_sim>
+<%else>
+ <l5_gsm_sim>$(LINE5_GSM_SIM='INSERTED'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l5_gsm_sim>
+<%endif>
+<%if $(LINE5_GSM_STATUS='LOGIN')>
+ <l5_gsm_status>Y</l5_gsm_status>
+<%else>
+ <l5_gsm_status>&lt;font color="#FF0000">N&lt;/font></l5_gsm_status>
+<%endif>   
+<%if $(LINE5_GSM_SIGNAL='99') || $(LINE5_GSM_SIGNAL -lt 10)>
+ <l5_gsm_signal>&lt;font color="#FF0000">$(LINE5_GSM_SIGNAL)&lt;/font></l5_gsm_signal>
+<%elif $(LINE5_GSM_SIGNAL -lt 15)>
+ <l5_gsm_signal>&lt;font color="#FF8000">$(LINE5_GSM_SIGNAL)&lt;/font></l5_gsm_signal>
+<%else>
+ <l5_gsm_signal>$(LINE5_GSM_SIGNAL)</l5_gsm_signal>
+<%endif>
+ <l5_gsm_gprs_login>$(LINE5_GPRS_LOGIN='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE5_GPRS_LOGIN)</l5_gsm_gprs_login>
+ <l5_gsm_gprs_attach>$(LINE5_GPRS_ATT='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE5_GPRS_ATT)</l5_gsm_gprs_attach>
+ <l5_gsm_cur_oper>$(LINE5_GSM_CUR_OPER)</l5_gsm_cur_oper>
+ <l5_gsm_bst>$(LINE5_GSM_BST)</l5_gsm_bst>
+ <l5_gsm_cur_bst>$(LINE5_GSM_CUR_BST)</l5_gsm_cur_bst>
+ <l5_lac>$(LINE5_LAC)</l5_lac>
+
+ <l5_gsm_module>$(LINE5_GSM_MODULE)</l5_gsm_module>
+ <l5_gsm_module_ver>$(LINE5_M_V)</l5_gsm_module_ver>
+ <l5_gsm_number>$(L5_GSM_NUMBER)</l5_gsm_number>
+ <l5_gsm_imei>$(LINE5_GSM_IMEI)</l5_gsm_imei>
+ <l5_sim_imsi>$(LINE5_SIM_IMSI)</l5_sim_imsi>
+ <l5_sim_iccid>$(LINE5_SIM_ICCID)</l5_sim_iccid>
+<%endif>
+
+<%if $(TELPORT -ge 6)>
+ <l6_module_status_gsm>$(M6_DOWN!='0'?'&lt;font color="#FF0000">6 OFF&lt;/font>':'6')</l6_module_status_gsm>
+ <l6_module_status_gsm2>$(M6_DOWN!='0'?'&lt;font color="#FF0000">6 OFF&lt;/font>':'6')</l6_module_status_gsm2>
+<%if $(LINE6_SIM_REMAIN_M=0)>
+ <l6_gsm_sim>-</l6_gsm_sim>
+<%else>
+ <l6_gsm_sim>$(LINE6_GSM_SIM='INSERTED'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l6_gsm_sim>
+<%endif>
+<%if $(LINE6_GSM_STATUS='LOGIN')>
+ <l6_gsm_status>Y</l6_gsm_status>
+<%else>
+ <l6_gsm_status>&lt;font color="#FF0000">N&lt;/font></l6_gsm_status>
+<%endif>   
+<%if $(LINE6_GSM_SIGNAL='99') || $(LINE6_GSM_SIGNAL -lt 10)>
+ <l6_gsm_signal>&lt;font color="#FF0000">$(LINE6_GSM_SIGNAL)&lt;/font></l6_gsm_signal>
+<%elif $(LINE6_GSM_SIGNAL -lt 15)>
+ <l6_gsm_signal>&lt;font color="#FF8000">$(LINE6_GSM_SIGNAL)&lt;/font></l6_gsm_signal>
+<%else>
+ <l6_gsm_signal>$(LINE6_GSM_SIGNAL)</l6_gsm_signal>
+<%endif>
+ <l6_gsm_gprs_login>$(LINE6_GPRS_LOGIN='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE6_GPRS_LOGIN)</l6_gsm_gprs_login>
+ <l6_gsm_gprs_attach>$(LINE6_GPRS_ATT='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE6_GPRS_ATT)</l6_gsm_gprs_attach>
+ <l6_gsm_cur_oper>$(LINE6_GSM_CUR_OPER)</l6_gsm_cur_oper>
+ <l6_gsm_bst>$(LINE6_GSM_BST)</l6_gsm_bst>
+ <l6_gsm_cur_bst>$(LINE6_GSM_CUR_BST)</l6_gsm_cur_bst>
+ <l6_lac>$(LINE6_LAC)</l6_lac>
+
+ <l6_gsm_module>$(LINE6_GSM_MODULE)</l6_gsm_module>
+ <l6_gsm_module_ver>$(LINE6_M_V)</l6_gsm_module_ver>
+ <l6_gsm_number>$(L6_GSM_NUMBER)</l6_gsm_number>
+ <l6_gsm_imei>$(LINE6_GSM_IMEI)</l6_gsm_imei>
+ <l6_sim_imsi>$(LINE6_SIM_IMSI)</l6_sim_imsi>
+ <l6_sim_iccid>$(LINE6_SIM_ICCID)</l6_sim_iccid>
+<%endif>
+
+<%if $(TELPORT -ge 7)>
+ <l7_module_status_gsm>$(M7_DOWN!='0'?'&lt;font color="#FF0000">7 OFF&lt;/font>':'7')</l7_module_status_gsm>
+ <l7_module_status_gsm2>$(M7_DOWN!='0'?'&lt;font color="#FF0000">7 OFF&lt;/font>':'7')</l7_module_status_gsm2>
+<%if $(LINE7_SIM_REMAIN_M=0)>
+ <l7_gsm_sim>-</l7_gsm_sim>
+<%else>
+ <l7_gsm_sim>$(LINE7_GSM_SIM='INSERTED'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l7_gsm_sim>
+<%endif>
+<%if $(LINE7_GSM_STATUS='LOGIN')>
+ <l7_gsm_status>Y</l7_gsm_status>
+<%else>
+ <l7_gsm_status>&lt;font color="#FF0000">N&lt;/font></l7_gsm_status>
+<%endif>   
+<%if $(LINE7_GSM_SIGNAL='99') || $(LINE7_GSM_SIGNAL -lt 10)>
+ <l7_gsm_signal>&lt;font color="#FF0000">$(LINE7_GSM_SIGNAL)&lt;/font></l7_gsm_signal>
+<%elif $(LINE7_GSM_SIGNAL -lt 15)>
+ <l7_gsm_signal>&lt;font color="#FF8000">$(LINE7_GSM_SIGNAL)&lt;/font></l7_gsm_signal>
+<%else>
+ <l7_gsm_signal>$(LINE7_GSM_SIGNAL)</l7_gsm_signal>
+<%endif>
+ <l7_gsm_gprs_login>$(LINE7_GPRS_LOGIN='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE7_GPRS_LOGIN)</l7_gsm_gprs_login>
+ <l7_gsm_gprs_attach>$(LINE7_GPRS_ATT='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE7_GPRS_ATT)</l7_gsm_gprs_attach>
+ <l7_gsm_cur_oper>$(LINE7_GSM_CUR_OPER)</l7_gsm_cur_oper>
+ <l7_gsm_bst>$(LINE7_GSM_BST)</l7_gsm_bst>
+ <l7_gsm_cur_bst>$(LINE7_GSM_CUR_BST)</l7_gsm_cur_bst>
+ <l7_lac>$(LINE7_LAC)</l7_lac>
+
+ <l7_gsm_module>$(LINE7_GSM_MODULE)</l7_gsm_module>
+ <l7_gsm_module_ver>$(LINE7_M_V)</l7_gsm_module_ver>
+ <l7_gsm_number>$(L7_GSM_NUMBER)</l7_gsm_number>
+ <l7_gsm_imei>$(LINE7_GSM_IMEI)</l7_gsm_imei>
+ <l7_sim_imsi>$(LINE7_SIM_IMSI)</l7_sim_imsi>
+ <l7_sim_iccid>$(LINE7_SIM_ICCID)</l7_sim_iccid>
+<%endif>
+
+<%if $(TELPORT -ge 8)>
+ <l8_module_status_gsm>$(M8_DOWN!='0'?'&lt;font color="#FF0000">8 OFF&lt;/font>':'8')</l8_module_status_gsm>
+ <l8_module_status_gsm2>$(M8_DOWN!='0'?'&lt;font color="#FF0000">8 OFF&lt;/font>':'8')</l8_module_status_gsm2>
+<%if $(LINE8_SIM_REMAIN_M=0)>
+ <l8_gsm_sim>-</l8_gsm_sim>
+<%else>
+ <l8_gsm_sim>$(LINE8_GSM_SIM='INSERTED'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l8_gsm_sim>
+<%endif>
+<%if $(LINE8_GSM_STATUS='LOGIN')>
+ <l8_gsm_status>Y</l8_gsm_status>
+<%else>
+ <l8_gsm_status>&lt;font color="#FF0000">N&lt;/font></l8_gsm_status>
+<%endif>   
+<%if $(LINE8_GSM_SIGNAL='99') || $(LINE8_GSM_SIGNAL -lt 10)>
+ <l8_gsm_signal>&lt;font color="#FF0000">$(LINE8_GSM_SIGNAL)&lt;/font></l8_gsm_signal>
+<%elif $(LINE8_GSM_SIGNAL -lt 15)>
+ <l8_gsm_signal>&lt;font color="#FF8000">$(LINE8_GSM_SIGNAL)&lt;/font></l8_gsm_signal>
+<%else>
+ <l8_gsm_signal>$(LINE8_GSM_SIGNAL)</l8_gsm_signal>
+<%endif>
+ <l8_gsm_gprs_login>$(LINE8_GPRS_LOGIN='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE8_GPRS_LOGIN)</l8_gsm_gprs_login>
+ <l8_gsm_gprs_attach>$(LINE8_GPRS_ATT='N'?'&lt;font color="#FF0000">N&lt;/font>':LINE8_GPRS_ATT)</l8_gsm_gprs_attach>
+ <l8_gsm_cur_oper>$(LINE8_GSM_CUR_OPER)</l8_gsm_cur_oper>
+ <l8_gsm_bst>$(LINE8_GSM_BST)</l8_gsm_bst>
+ <l8_gsm_cur_bst>$(LINE8_GSM_CUR_BST)</l8_gsm_cur_bst>
+ <l8_lac>$(LINE8_LAC)</l8_lac>
+
+ <l8_gsm_module>$(LINE8_GSM_MODULE)</l8_gsm_module>
+ <l8_gsm_module_ver>$(LINE8_M_V)</l8_gsm_module_ver>
+ <l8_gsm_number>$(L8_GSM_NUMBER)</l8_gsm_number>
+ <l8_gsm_imei>$(LINE8_GSM_IMEI)</l8_gsm_imei>
+ <l8_sim_imsi>$(LINE8_SIM_IMSI)</l8_sim_imsi>
+ <l8_sim_iccid>$(LINE8_SIM_ICCID)</l8_sim_iccid>
+<%endif>
+<%endif>
+<%if $(type='callforward') || $(type='all')>
+<%if $(TELPORT -ge 1)>
+<l1_module_status_ccfc>$(M1_DOWN!='0'?'&lt;font color="#FF0000">1 OFF&lt;/font>':'1')</l1_module_status_ccfc>
+<l1_cf_uncnd_status>$(LINE1_GSM_CF_UNCND_STATUS=''?'Not Set':LINE1_GSM_CF_UNCND_STATUS)</l1_cf_uncnd_status>
+<l1_cf_busy_status>$(LINE1_GSM_CF_BUSY_STATUS=''?'Not Set':LINE1_GSM_CF_BUSY_STATUS)</l1_cf_busy_status>
+<l1_cf_noreply_status>$(LINE1_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE1_GSM_CF_NOREPLY_STATUS)</l1_cf_noreply_status>
+<l1_cf_notreachable_status>$(LINE1_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE1_GSM_CF_NOTREACHABLE_STATUS)</l1_cf_notreachable_status>
+<%endif>
+
+<%if $(TELPORT -ge 2)>
+<l2_module_status_ccfc>$(M2_DOWN!='0'?'&lt;font color="#FF0000">2 OFF&lt;/font>':'2')</l2_module_status_ccfc>
+<l2_cf_uncnd_status>$(LINE2_GSM_CF_UNCND_STATUS=''?'Not Set':LINE2_GSM_CF_UNCND_STATUS)</l2_cf_uncnd_status>
+<l2_cf_busy_status>$(LINE2_GSM_CF_BUSY_STATUS=''?'Not Set':LINE2_GSM_CF_BUSY_STATUS)</l2_cf_busy_status>
+<l2_cf_noreply_status>$(LINE2_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE2_GSM_CF_NOREPLY_STATUS)</l2_cf_noreply_status>
+<l2_cf_notreachable_status>$(LINE2_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE2_GSM_CF_NOTREACHABLE_STATUS)</l2_cf_notreachable_status>
+<%endif>
+
+<%if $(TELPORT -ge 3)>
+<l3_module_status_ccfc>$(M3_DOWN!='0'?'&lt;font color="#FF0000">3 OFF&lt;/font>':'3')</l3_module_status_ccfc>
+<l3_cf_uncnd_status>$(LINE3_GSM_CF_UNCND_STATUS=''?'Not Set':LINE3_GSM_CF_UNCND_STATUS)</l3_cf_uncnd_status>
+<l3_cf_busy_status>$(LINE3_GSM_CF_BUSY_STATUS=''?'Not Set':LINE3_GSM_CF_BUSY_STATUS)</l3_cf_busy_status>
+<l3_cf_noreply_status>$(LINE3_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE3_GSM_CF_NOREPLY_STATUS)</l3_cf_noreply_status>
+<l3_cf_notreachable_status>$(LINE3_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE3_GSM_CF_NOTREACHABLE_STATUS)</l3_cf_notreachable_status>
+<%endif>
+
+<%if $(TELPORT -ge 4)>
+<l4_module_status_ccfc>$(M4_DOWN!='0'?'&lt;font color="#FF0000">4 OFF&lt;/font>':'4')</l4_module_status_ccfc>
+<l4_cf_uncnd_status>$(LINE4_GSM_CF_UNCND_STATUS=''?'Not Set':LINE4_GSM_CF_UNCND_STATUS)</l4_cf_uncnd_status>
+<l4_cf_busy_status>$(LINE4_GSM_CF_BUSY_STATUS=''?'Not Set':LINE4_GSM_CF_BUSY_STATUS)</l4_cf_busy_status>
+<l4_cf_noreply_status>$(LINE4_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE4_GSM_CF_NOREPLY_STATUS)</l4_cf_noreply_status>
+<l4_cf_notreachable_status>$(LINE4_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE4_GSM_CF_NOTREACHABLE_STATUS)</l4_cf_notreachable_status>
+<%endif>
+
+<%if $(TELPORT -ge 5)>
+<l5_module_status_ccfc>$(M5_DOWN!='0'?'&lt;font color="#FF0000">5 OFF&lt;/font>':'5')</l5_module_status_ccfc>
+<l5_cf_uncnd_status>$(LINE5_GSM_CF_UNCND_STATUS=''?'Not Set':LINE5_GSM_CF_UNCND_STATUS)</l5_cf_uncnd_status>
+<l5_cf_busy_status>$(LINE5_GSM_CF_BUSY_STATUS=''?'Not Set':LINE5_GSM_CF_BUSY_STATUS)</l5_cf_busy_status>
+<l5_cf_noreply_status>$(LINE5_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE5_GSM_CF_NOREPLY_STATUS)</l5_cf_noreply_status>
+<l5_cf_notreachable_status>$(LINE5_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE5_GSM_CF_NOTREACHABLE_STATUS)</l5_cf_notreachable_status>
+<%endif>
+
+<%if $(TELPORT -ge 6)>
+<l6_module_status_ccfc>$(M6_DOWN!='0'?'&lt;font color="#FF0000">6 OFF&lt;/font>':'6')</l6_module_status_ccfc>
+<l6_cf_uncnd_status>$(LINE6_GSM_CF_UNCND_STATUS=''?'Not Set':LINE6_GSM_CF_UNCND_STATUS)</l6_cf_uncnd_status>
+<l6_cf_busy_status>$(LINE6_GSM_CF_BUSY_STATUS=''?'Not Set':LINE6_GSM_CF_BUSY_STATUS)</l6_cf_busy_status>
+<l6_cf_noreply_status>$(LINE6_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE6_GSM_CF_NOREPLY_STATUS)</l6_cf_noreply_status>
+<l6_cf_notreachable_status>$(LINE6_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE6_GSM_CF_NOTREACHABLE_STATUS)</l6_cf_notreachable_status>
+<%endif>
+
+<%if $(TELPORT -ge 7)>
+<l7_module_status_ccfc>$(M7_DOWN!='0'?'&lt;font color="#FF0000">7 OFF&lt;/font>':'7')</l7_module_status_ccfc>
+<l7_cf_uncnd_status>$(LINE7_GSM_CF_UNCND_STATUS=''?'Not Set':LINE7_GSM_CF_UNCND_STATUS)</l7_cf_uncnd_status>
+<l7_cf_busy_status>$(LINE7_GSM_CF_BUSY_STATUS=''?'Not Set':LINE7_GSM_CF_BUSY_STATUS)</l7_cf_busy_status>
+<l7_cf_noreply_status>$(LINE7_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE7_GSM_CF_NOREPLY_STATUS)</l7_cf_noreply_status>
+<l7_cf_notreachable_status>$(LINE7_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE7_GSM_CF_NOTREACHABLE_STATUS)</l7_cf_notreachable_status>
+<%endif>
+
+<%if $(TELPORT -ge 8)>
+<l8_module_status_ccfc>$(M8_DOWN!='0'?'&lt;font color="#FF0000">8 OFF&lt;/font>':'8')</l8_module_status_ccfc>
+<l8_cf_uncnd_status>$(LINE8_GSM_CF_UNCND_STATUS=''?'Not Set':LINE8_GSM_CF_UNCND_STATUS)</l8_cf_uncnd_status>
+<l8_cf_busy_status>$(LINE8_GSM_CF_BUSY_STATUS=''?'Not Set':LINE8_GSM_CF_BUSY_STATUS)</l8_cf_busy_status>
+<l8_cf_noreply_status>$(LINE8_GSM_CF_NOREPLY_STATUS=''?'Not Set':LINE8_GSM_CF_NOREPLY_STATUS)</l8_cf_noreply_status>
+<l8_cf_notreachable_status>$(LINE8_GSM_CF_NOTREACHABLE_STATUS=''?'Not Set':LINE8_GSM_CF_NOTREACHABLE_STATUS)</l8_cf_notreachable_status>
+<%endif>
+<%endif>
+
+<%if $(type='list') || $(type='') >
+
+<%if $(TELPORT -ge 1)>
+<%if $(LINE1_WARN!='')>
+        <l1_module_status_gsm>&lt;a href="?type=list&amp;rst=1&amp;line1=1">&lt;font color="#FF0000">1&lt;/font>&lt;/a></l1_module_status_gsm>
+<%else>
+        <l1_module_status_gsm>1</l1_module_status_gsm>
+<%endif>
+        <l1_module_title_gsm>$(LINE1_WARN)</l1_module_title_gsm>
+<%if $(M1_DOWN!='0')>
+        <l1_module_status>&lt;a href="?type=list&amp;down=0&amp;line=1">&lt;font color="#FF0000">N&lt;/font>&lt;/a></l1_module_status>
+        <l1_module_title>Click to turn on module</l1_module_title>
+<%else>
+        <l1_module_status>&lt;a href="?type=list&amp;down=1&amp;line=1">Y&lt;/a></l1_module_status>
+        <l1_module_title>Click to shut down module</l1_module_title>
+<%endif>
+<%if $(LINE1_GSM_SIM='INSERTED')>
+        <l1_gsm_sim>Y</l1_gsm_sim>
+<%elif $(LINE1_GSM_SIM='NOT INSERTED')>
+        <l1_gsm_sim>&lt;font color="#FF0000">N&lt;/font></l1_gsm_sim>
+<%else>
+        <l1_gsm_sim>&lt;font color="#FF0000">$(LINE1_GSM_SIM)&lt;/font></l1_gsm_sim>
+<%endif>
+<%if $(LINE1_GSM_STATUS='LOGIN')>
+        <l1_gsm_status>Y</l1_gsm_status>
+<%else>
+        <l1_gsm_status>&lt;font color="#FF0000">N&lt;/font></l1_gsm_status>
+<%endif>
+        <l1_status_line>$(STATUS_LINE0='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l1_status_line>
+        <l1_line_state>$(LINE1_STATE)</l1_line_state>
+<%if $(L1_SMS_SENDER='1')>
+        <l1_sms_login>$(LINE1_SMS_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l1_sms_login>
+<%else>
+        <l1_sms_login></l1_sms_login>
+<%endif>
+        <l1_smb_login>$(LINE1_SMB_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l1_smb_login>
+<%if $(LINE1_GSM_SIGNAL='99') || $(LINE1_GSM_SIGNAL -lt 10)>
+        <l1_gsm_signal>&lt;font color="#FF0000">$(LINE1_GSM_SIGNAL)&lt;/font></l1_gsm_signal>
+<%elif $(LINE1_GSM_SIGNAL -lt 15)>
+        <l1_gsm_signal>&lt;font color="#FF8000">$(LINE1_GSM_SIGNAL)&lt;/font></l1_gsm_signal>
+<%else>
+        <l1_gsm_signal>$(LINE1_GSM_SIGNAL)</l1_gsm_signal>
+<%endif>
+        <l1_gsm_cur_oper>$(LINE1_GSM_CUR_OPER)</l1_gsm_cur_oper>
+<%if $(LINE1_GSM_BST!='AUTO')>
+        <l1_gsm_cur_bst>$(LINE1_GSM_CUR_BST)</l1_gsm_cur_bst>
+<%else>
+        <l1_gsm_cur_bst></l1_gsm_cur_bst>
+<%endif>
+<%if $(LINE1_GSM_BST!='AUTO')>
+        <l1_lac>$(LINE1_LAC)</l1_lac>
+<%else>
+        <l1_lac></l1_lac>
+<%endif>
+        <l1_sim_remain>$(LINE1_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE1_SIM_REMAIN_M)</l1_sim_remain>
+        <l1_nocall_t>$(LINE1_NOCALL_T)</l1_nocall_t>
+        <l1_acd>$(LINE1_ACD)</l1_acd>
+        <l1_asr>$(LINE1_ASR)</l1_asr>
+        <l1_callc>$(LINE1_CALLC)</l1_callc>
+        <l1_rct>$(LINE1_RCT)</l1_rct>
+        <l1_sms_count>$(LINE1_SMS_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE1_SMS_REMAIN)</l1_sms_count>
+        <l1_call_count>$(LINE1_CALL_C_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE1_CALL_C_REMAIN)</l1_call_count>
+<%endif>
+
+<%if $(TELPORT -ge 2)>
+<%if $(LINE2_WARN!='')>
+        <l2_module_status_gsm>&lt;a href="?type=list&amp;rst=1&amp;line2=1">&lt;font color="#FF0000">2&lt;/font>&lt;/a></l2_module_status_gsm>
+<%else>
+        <l2_module_status_gsm>2</l2_module_status_gsm>
+<%endif>
+        <l2_module_title_gsm>$(LINE2_WARN)</l2_module_title_gsm>
+<%if $(M2_DOWN!='0')>
+        <l2_module_status>&lt;a href="?type=list&amp;down=0&amp;line=2">&lt;font color="#FF0000">N&lt;/font>&lt;/a></l2_module_status>
+        <l2_module_title>Click to turn on module</l2_module_title>
+<%else>
+        <l2_module_status>&lt;a href="?type=list&amp;down=1&amp;line=2">Y&lt;/a></l2_module_status>
+        <l2_module_title>Click to shut down module</l2_module_title>
+<%endif>
+<%if $(LINE2_GSM_SIM='INSERTED')>
+        <l2_gsm_sim>Y</l2_gsm_sim>
+<%elif $(LINE2_GSM_SIM='NOT INSERTED')>
+        <l2_gsm_sim>&lt;font color="#FF0000">N&lt;/font></l2_gsm_sim>
+<%else>
+        <l2_gsm_sim>&lt;font color="#FF0000">$(LINE2_GSM_SIM)&lt;/font></l2_gsm_sim>
+<%endif>
+<%if $(LINE2_GSM_STATUS='LOGIN')>
+        <l2_gsm_status>Y</l2_gsm_status>
+<%else>
+        <l2_gsm_status>&lt;font color="#FF0000">N&lt;/font></l2_gsm_status>
+<%endif>
+        <l2_status_line>$(STATUS_LINE1='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l2_status_line>
+        <l2_line_state>$(LINE2_STATE)</l2_line_state>
+<%if $(L2_SMS_SENDER='1')>
+        <l2_sms_login>$(LINE2_SMS_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l2_sms_login>
+<%else>
+        <l2_sms_login></l2_sms_login>
+<%endif>
+        <l2_smb_login>$(LINE2_SMB_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l2_smb_login>
+<%if $(LINE2_GSM_SIGNAL='99') || $(LINE2_GSM_SIGNAL -lt 10)>
+        <l2_gsm_signal>&lt;font color="#FF0000">$(LINE2_GSM_SIGNAL)&lt;/font></l2_gsm_signal>
+<%elif $(LINE2_GSM_SIGNAL -lt 15)>
+        <l2_gsm_signal>&lt;font color="#FF8000">$(LINE2_GSM_SIGNAL)&lt;/font></l2_gsm_signal>
+<%else>
+        <l2_gsm_signal>$(LINE2_GSM_SIGNAL)</l2_gsm_signal>
+<%endif>
+        <l2_gsm_cur_oper>$(LINE2_GSM_CUR_OPER)</l2_gsm_cur_oper>
+<%if $(LINE2_GSM_BST!='AUTO')>
+        <l2_gsm_cur_bst>$(LINE2_GSM_CUR_BST)</l2_gsm_cur_bst>
+<%else>
+        <l2_gsm_cur_bst></l2_gsm_cur_bst>
+<%endif>
+<%if $(LINE2_GSM_BST!='AUTO')>
+        <l2_lac>$(LINE2_LAC)</l2_lac>
+<%else>
+        <l2_lac></l2_lac>
+<%endif>
+        <l2_sim_remain>$(LINE2_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE2_SIM_REMAIN_M)</l2_sim_remain>
+        <l2_nocall_t>$(LINE2_NOCALL_T)</l2_nocall_t>
+        <l2_acd>$(LINE2_ACD)</l2_acd>
+        <l2_asr>$(LINE2_ASR)</l2_asr>
+        <l2_callc>$(LINE2_CALLC)</l2_callc>
+        <l2_rct>$(LINE2_RCT)</l2_rct>
+        <l2_sms_count>$(LINE2_SMS_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE2_SMS_REMAIN)</l2_sms_count>
+        <l2_call_count>$(LINE2_CALL_C_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE2_CALL_C_REMAIN)</l2_call_count>
+<%endif>
+
+<%if $(TELPORT -ge 3)>
+<%if $(LINE3_WARN!='')>
+        <l3_module_status_gsm>&lt;a href="?type=list&amp;rst=1&amp;line3=1">&lt;font color="#FF0000">3&lt;/font>&lt;/a></l3_module_status_gsm>
+<%else>
+        <l3_module_status_gsm>3</l3_module_status_gsm>
+<%endif>
+        <l3_module_title_gsm>$(LINE3_WARN)</l3_module_title_gsm>
+<%if $(M3_DOWN!='0')>
+        <l3_module_status>&lt;a href="?type=list&amp;down=0&amp;line=3">&lt;font color="#FF0000">N&lt;/font>&lt;/a></l3_module_status>
+        <l3_module_title>Click to turn on module</l3_module_title>
+<%else>
+        <l3_module_status>&lt;a href="?type=list&amp;down=1&amp;line=3">Y&lt;/a></l3_module_status>
+        <l3_module_title>Click to shut down module</l3_module_title>
+<%endif>
+<%if $(LINE3_GSM_SIM='INSERTED')>
+        <l3_gsm_sim>Y</l3_gsm_sim>
+<%elif $(LINE3_GSM_SIM='NOT INSERTED')>
+        <l3_gsm_sim>&lt;font color="#FF0000">N&lt;/font></l3_gsm_sim>
+<%else>
+        <l3_gsm_sim>&lt;font color="#FF0000">$(LINE3_GSM_SIM)&lt;/font></l3_gsm_sim>
+<%endif>
+<%if $(LINE3_GSM_STATUS='LOGIN')>
+        <l3_gsm_status>Y</l3_gsm_status>
+<%else>
+        <l3_gsm_status>&lt;font color="#FF0000">N&lt;/font></l3_gsm_status>
+<%endif>
+        <l3_status_line>$(STATUS_LINE2='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l3_status_line>
+        <l3_line_state>$(LINE3_STATE)</l3_line_state>
+<%if $(L3_SMS_SENDER='1')>
+        <l3_sms_login>$(LINE3_SMS_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l3_sms_login>
+<%else>
+        <l3_sms_login></l3_sms_login>
+<%endif>
+        <l3_smb_login>$(LINE3_SMB_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l3_smb_login>
+<%if $(LINE3_GSM_SIGNAL='99') || $(LINE3_GSM_SIGNAL -lt 10)>
+        <l3_gsm_signal>&lt;font color="#FF0000">$(LINE3_GSM_SIGNAL)&lt;/font></l3_gsm_signal>
+<%elif $(LINE3_GSM_SIGNAL -lt 15)>
+        <l3_gsm_signal>&lt;font color="#FF8000">$(LINE3_GSM_SIGNAL)&lt;/font></l3_gsm_signal>
+<%else>
+        <l3_gsm_signal>$(LINE3_GSM_SIGNAL)</l3_gsm_signal>
+<%endif>
+        <l3_gsm_cur_oper>$(LINE3_GSM_CUR_OPER)</l3_gsm_cur_oper>
+<%if $(LINE3_GSM_BST!='AUTO')>
+        <l3_gsm_cur_bst>$(LINE3_GSM_CUR_BST)</l3_gsm_cur_bst>
+<%else>
+        <l3_gsm_cur_bst></l3_gsm_cur_bst>
+<%endif>
+<%if $(LINE3_GSM_BST!='AUTO')>
+        <l3_lac>$(LINE3_LAC)</l3_lac>
+<%else>
+        <l3_lac></l3_lac>
+<%endif>
+        <l3_sim_remain>$(LINE3_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE3_SIM_REMAIN_M)</l3_sim_remain>
+        <l3_nocall_t>$(LINE3_NOCALL_T)</l3_nocall_t>
+        <l3_acd>$(LINE3_ACD)</l3_acd>
+        <l3_asr>$(LINE3_ASR)</l3_asr>
+        <l3_callc>$(LINE3_CALLC)</l3_callc>
+        <l3_rct>$(LINE3_RCT)</l3_rct>
+        <l3_sms_count>$(LINE3_SMS_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE3_SMS_REMAIN)</l3_sms_count>
+        <l3_call_count>$(LINE3_CALL_C_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE3_CALL_C_REMAIN)</l3_call_count>
+<%endif>
+
+<%if $(TELPORT -ge 4)>
+<%if $(LINE4_WARN!='')>
+        <l4_module_status_gsm>&lt;a href="?type=list&amp;rst=1&amp;line4=1">&lt;font color="#FF0000">4&lt;/font>&lt;/a></l4_module_status_gsm>
+<%else>
+        <l4_module_status_gsm>4</l4_module_status_gsm>
+<%endif>
+        <l4_module_title_gsm>$(LINE4_WARN)</l4_module_title_gsm>
+<%if $(M4_DOWN!='0')>
+        <l4_module_status>&lt;a href="?type=list&amp;down=0&amp;line=4">&lt;font color="#FF0000">N&lt;/font>&lt;/a></l4_module_status>
+        <l4_module_title>Click to turn on module</l4_module_title>
+<%else>
+        <l4_module_status>&lt;a href="?type=list&amp;down=1&amp;line=4">Y&lt;/a></l4_module_status>
+        <l4_module_title>Click to shut down module</l4_module_title>
+<%endif>
+<%if $(LINE4_GSM_SIM='INSERTED')>
+        <l4_gsm_sim>Y</l4_gsm_sim>
+<%elif $(LINE4_GSM_SIM='NOT INSERTED')>
+        <l4_gsm_sim>&lt;font color="#FF0000">N&lt;/font></l4_gsm_sim>
+<%else>
+        <l4_gsm_sim>&lt;font color="#FF0000">$(LINE4_GSM_SIM)&lt;/font></l4_gsm_sim>
+<%endif>
+<%if $(LINE4_GSM_STATUS='LOGIN')>
+        <l4_gsm_status>Y</l4_gsm_status>
+<%else>
+        <l4_gsm_status>&lt;font color="#FF0000">N&lt;/font></l4_gsm_status>
+<%endif>
+        <l4_status_line>$(STATUS_LINE3='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l4_status_line>
+        <l4_line_state>$(LINE4_STATE)</l4_line_state>
+<%if $(L4_SMS_SENDER='1')>
+        <l4_sms_login>$(LINE4_SMS_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l4_sms_login>
+<%else>
+        <l4_sms_login></l4_sms_login>
+<%endif>
+        <l4_smb_login>$(LINE4_SMB_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l4_smb_login>
+<%if $(LINE4_GSM_SIGNAL='99') || $(LINE4_GSM_SIGNAL -lt 10)>
+        <l4_gsm_signal>&lt;font color="#FF0000">$(LINE4_GSM_SIGNAL)&lt;/font></l4_gsm_signal>
+<%elif $(LINE4_GSM_SIGNAL -lt 15)>
+        <l4_gsm_signal>&lt;font color="#FF8000">$(LINE4_GSM_SIGNAL)&lt;/font></l4_gsm_signal>
+<%else>
+        <l4_gsm_signal>$(LINE4_GSM_SIGNAL)</l4_gsm_signal>
+<%endif>
+        <l4_gsm_cur_oper>$(LINE4_GSM_CUR_OPER)</l4_gsm_cur_oper>
+<%if $(LINE4_GSM_BST!='AUTO')>
+        <l4_gsm_cur_bst>$(LINE4_GSM_CUR_BST)</l4_gsm_cur_bst>
+<%else>
+        <l4_gsm_cur_bst></l4_gsm_cur_bst>
+<%endif>
+<%if $(LINE4_GSM_BST!='AUTO')>
+        <l4_lac>$(LINE4_LAC)</l4_lac>
+<%else>
+        <l4_lac></l4_lac>
+<%endif>
+        <l4_sim_remain>$(LINE4_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE4_SIM_REMAIN_M)</l4_sim_remain>
+        <l4_nocall_t>$(LINE4_NOCALL_T)</l4_nocall_t>
+        <l4_acd>$(LINE4_ACD)</l4_acd>
+        <l4_asr>$(LINE4_ASR)</l4_asr>
+        <l4_callc>$(LINE4_CALLC)</l4_callc>
+        <l4_rct>$(LINE4_RCT)</l4_rct>
+        <l4_sms_count>$(LINE4_SMS_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE4_SMS_REMAIN)</l4_sms_count>
+        <l4_call_count>$(LINE4_CALL_C_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE4_CALL_C_REMAIN)</l4_call_count>
+<%endif>
+
+<%if $(TELPORT -ge 5)>
+<%if $(LINE5_WARN!='')>
+        <l5_module_status_gsm>&lt;a href="?type=list&amp;rst=1&amp;line5=1">&lt;font color="#FF0000">5&lt;/font>&lt;/a></l5_module_status_gsm>
+<%else>
+        <l5_module_status_gsm>5</l5_module_status_gsm>
+<%endif>
+        <l5_module_title_gsm>$(LINE5_WARN)</l5_module_title_gsm>
+<%if $(M5_DOWN!='0')>
+        <l5_module_status>&lt;a href="?type=list&amp;down=0&amp;line=5">&lt;font color="#FF0000">N&lt;/font>&lt;/a></l5_module_status>
+        <l5_module_title>Click to turn on module</l5_module_title>
+<%else>
+        <l5_module_status>&lt;a href="?type=list&amp;down=1&amp;line=5">Y&lt;/a></l5_module_status>
+        <l5_module_title>Click to shut down module</l5_module_title>
+<%endif>
+<%if $(LINE5_GSM_SIM='INSERTED')>
+        <l5_gsm_sim>Y</l5_gsm_sim>
+<%elif $(LINE5_GSM_SIM='NOT INSERTED')>
+        <l5_gsm_sim>&lt;font color="#FF0000">N&lt;/font></l5_gsm_sim>
+<%else>
+        <l5_gsm_sim>&lt;font color="#FF0000">$(LINE5_GSM_SIM)&lt;/font></l5_gsm_sim>
+<%endif>
+<%if $(LINE5_GSM_STATUS='LOGIN')>
+        <l5_gsm_status>Y</l5_gsm_status>
+<%else>
+        <l5_gsm_status>&lt;font color="#FF0000">N&lt;/font></l5_gsm_status>
+<%endif>
+        <l5_status_line>$(STATUS_LINE4='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l5_status_line>
+        <l5_line_state>$(LINE5_STATE)</l5_line_state>
+<%if $(L5_SMS_SENDER='1')>
+        <l5_sms_login>$(LINE5_SMS_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l5_sms_login>
+<%else>
+        <l5_sms_login></l5_sms_login>
+<%endif>
+        <l5_smb_login>$(LINE5_SMB_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l5_smb_login>
+<%if $(LINE5_GSM_SIGNAL='99') || $(LINE5_GSM_SIGNAL -lt 10)>
+        <l5_gsm_signal>&lt;font color="#FF0000">$(LINE5_GSM_SIGNAL)&lt;/font></l5_gsm_signal>
+<%elif $(LINE5_GSM_SIGNAL -lt 15)>
+        <l5_gsm_signal>&lt;font color="#FF8000">$(LINE5_GSM_SIGNAL)&lt;/font></l5_gsm_signal>
+<%else>
+        <l5_gsm_signal>$(LINE5_GSM_SIGNAL)</l5_gsm_signal>
+<%endif>
+        <l5_gsm_cur_oper>$(LINE5_GSM_CUR_OPER)</l5_gsm_cur_oper>
+<%if $(LINE5_GSM_BST!='AUTO')>
+        <l5_gsm_cur_bst>$(LINE5_GSM_CUR_BST)</l5_gsm_cur_bst>
+<%else>
+        <l5_gsm_cur_bst></l5_gsm_cur_bst>
+<%endif>
+<%if $(LINE5_GSM_BST!='AUTO')>
+        <l5_lac>$(LINE5_LAC)</l5_lac>
+<%else>
+        <l5_lac></l5_lac>
+<%endif>
+        <l5_sim_remain>$(LINE5_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE5_SIM_REMAIN_M)</l5_sim_remain>
+        <l5_nocall_t>$(LINE5_NOCALL_T)</l5_nocall_t>
+        <l5_acd>$(LINE5_ACD)</l5_acd>
+        <l5_asr>$(LINE5_ASR)</l5_asr>
+        <l5_callc>$(LINE5_CALLC)</l5_callc>
+        <l5_rct>$(LINE5_RCT)</l5_rct>
+        <l5_sms_count>$(LINE5_SMS_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE5_SMS_REMAIN)</l5_sms_count>
+        <l5_call_count>$(LINE5_CALL_C_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE5_CALL_C_REMAIN)</l5_call_count>
+<%endif>
+
+<%if $(TELPORT -ge 6)>
+<%if $(LINE6_WARN!='')>
+        <l6_module_status_gsm>&lt;a href="?type=list&amp;rst=1&amp;line6=1">&lt;font color="#FF0000">6&lt;/font>&lt;/a></l6_module_status_gsm>
+<%else>
+        <l6_module_status_gsm>6</l6_module_status_gsm>
+<%endif>
+        <l6_module_title_gsm>$(LINE6_WARN)</l6_module_title_gsm>
+<%if $(M6_DOWN!='0')>
+        <l6_module_status>&lt;a href="?type=list&amp;down=0&amp;line=6">&lt;font color="#FF0000">N&lt;/font>&lt;/a></l6_module_status>
+        <l6_module_title>Click to turn on module</l6_module_title>
+<%else>
+        <l6_module_status>&lt;a href="?type=list&amp;down=1&amp;line=6">Y&lt;/a></l6_module_status>
+        <l6_module_title>Click to shut down module</l6_module_title>
+<%endif>
+<%if $(LINE6_GSM_SIM='INSERTED')>
+        <l6_gsm_sim>Y</l6_gsm_sim>
+<%elif $(LINE6_GSM_SIM='NOT INSERTED')>
+        <l6_gsm_sim>&lt;font color="#FF0000">N&lt;/font></l6_gsm_sim>
+<%else>
+        <l6_gsm_sim>&lt;font color="#FF0000">$(LINE6_GSM_SIM)&lt;/font></l6_gsm_sim>
+<%endif>
+<%if $(LINE6_GSM_STATUS='LOGIN')>
+        <l6_gsm_status>Y</l6_gsm_status>
+<%else>
+        <l6_gsm_status>&lt;font color="#FF0000">N&lt;/font></l6_gsm_status>
+<%endif>
+        <l6_status_line>$(STATUS_LINE5='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l6_status_line>
+        <l6_line_state>$(LINE6_STATE)</l6_line_state>
+<%if $(L6_SMS_SENDER='1')>
+        <l6_sms_login>$(LINE6_SMS_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l6_sms_login>
+<%else>
+        <l6_sms_login></l6_sms_login>
+<%endif>
+        <l6_smb_login>$(LINE6_SMB_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l6_smb_login>
+<%if $(LINE6_GSM_SIGNAL='99') || $(LINE6_GSM_SIGNAL -lt 10)>
+        <l6_gsm_signal>&lt;font color="#FF0000">$(LINE6_GSM_SIGNAL)&lt;/font></l6_gsm_signal>
+<%elif $(LINE6_GSM_SIGNAL -lt 15)>
+        <l6_gsm_signal>&lt;font color="#FF8000">$(LINE6_GSM_SIGNAL)&lt;/font></l6_gsm_signal>
+<%else>
+        <l6_gsm_signal>$(LINE6_GSM_SIGNAL)</l6_gsm_signal>
+<%endif>
+        <l6_gsm_cur_oper>$(LINE6_GSM_CUR_OPER)</l6_gsm_cur_oper>
+<%if $(LINE6_GSM_BST!='AUTO')>
+        <l6_gsm_cur_bst>$(LINE6_GSM_CUR_BST)</l6_gsm_cur_bst>
+<%else>
+        <l6_gsm_cur_bst></l6_gsm_cur_bst>
+<%endif>
+<%if $(LINE6_GSM_BST!='AUTO')>
+        <l6_lac>$(LINE6_LAC)</l6_lac>
+<%else>
+        <l6_lac></l6_lac>
+<%endif>
+        <l6_sim_remain>$(LINE6_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE6_SIM_REMAIN_M)</l6_sim_remain>
+        <l6_nocall_t>$(LINE6_NOCALL_T)</l6_nocall_t>
+        <l6_acd>$(LINE6_ACD)</l6_acd>
+        <l6_asr>$(LINE6_ASR)</l6_asr>
+        <l6_callc>$(LINE6_CALLC)</l6_callc>
+        <l6_rct>$(LINE6_RCT)</l6_rct>
+        <l6_sms_count>$(LINE6_SMS_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE6_SMS_REMAIN)</l6_sms_count>
+        <l6_call_count>$(LINE6_CALL_C_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE6_CALL_C_REMAIN)</l6_call_count>
+<%endif>
+
+<%if $(TELPORT -ge 7)>
+<%if $(LINE7_WARN!='')>
+        <l7_module_status_gsm>&lt;a href="?type=list&amp;rst=1&amp;line7=1">&lt;font color="#FF0000">7&lt;/font>&lt;/a></l7_module_status_gsm>
+<%else>
+        <l7_module_status_gsm>7</l7_module_status_gsm>
+<%endif>
+        <l7_module_title_gsm>$(LINE7_WARN)</l7_module_title_gsm>
+<%if $(M7_DOWN!='0')>
+        <l7_module_status>&lt;a href="?type=list&amp;down=0&amp;line=7">&lt;font color="#FF0000">N&lt;/font>&lt;/a></l7_module_status>
+        <l7_module_title>Click to turn on module</l7_module_title>
+<%else>
+        <l7_module_status>&lt;a href="?type=list&amp;down=1&amp;line=7">Y&lt;/a></l7_module_status>
+        <l7_module_title>Click to shut down module</l7_module_title>
+<%endif>
+<%if $(LINE7_GSM_SIM='INSERTED')>
+        <l7_gsm_sim>Y</l7_gsm_sim>
+<%elif $(LINE7_GSM_SIM='NOT INSERTED')>
+        <l7_gsm_sim>&lt;font color="#FF0000">N&lt;/font></l7_gsm_sim>
+<%else>
+        <l7_gsm_sim>&lt;font color="#FF0000">$(LINE7_GSM_SIM)&lt;/font></l7_gsm_sim>
+<%endif>
+<%if $(LINE7_GSM_STATUS='LOGIN')>
+        <l7_gsm_status>Y</l7_gsm_status>
+<%else>
+        <l7_gsm_status>&lt;font color="#FF0000">N&lt;/font></l7_gsm_status>
+<%endif>
+        <l7_status_line>$(STATUS_LINE6='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l7_status_line>
+        <l7_line_state>$(LINE7_STATE)</l7_line_state>
+<%if $(L7_SMS_SENDER='1')>
+        <l7_sms_login>$(LINE7_SMS_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l7_sms_login>
+<%else>
+        <l7_sms_login></l7_sms_login>
+<%endif>
+        <l7_smb_login>$(LINE7_SMB_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l7_smb_login>
+<%if $(LINE7_GSM_SIGNAL='99') || $(LINE7_GSM_SIGNAL -lt 10)>
+        <l7_gsm_signal>&lt;font color="#FF0000">$(LINE7_GSM_SIGNAL)&lt;/font></l7_gsm_signal>
+<%elif $(LINE7_GSM_SIGNAL -lt 15)>
+        <l7_gsm_signal>&lt;font color="#FF8000">$(LINE7_GSM_SIGNAL)&lt;/font></l7_gsm_signal>
+<%else>
+        <l7_gsm_signal>$(LINE7_GSM_SIGNAL)</l7_gsm_signal>
+<%endif>
+        <l7_gsm_cur_oper>$(LINE7_GSM_CUR_OPER)</l7_gsm_cur_oper>
+<%if $(LINE7_GSM_BST!='AUTO')>
+        <l7_gsm_cur_bst>$(LINE7_GSM_CUR_BST)</l7_gsm_cur_bst>
+<%else>
+        <l7_gsm_cur_bst></l7_gsm_cur_bst>
+<%endif>
+<%if $(LINE7_GSM_BST!='AUTO')>
+        <l7_lac>$(LINE7_LAC)</l7_lac>
+<%else>
+        <l7_lac></l7_lac>
+<%endif>
+        <l7_sim_remain>$(LINE7_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE7_SIM_REMAIN_M)</l7_sim_remain>
+        <l7_nocall_t>$(LINE7_NOCALL_T)</l7_nocall_t>
+        <l7_acd>$(LINE7_ACD)</l7_acd>
+        <l7_asr>$(LINE7_ASR)</l7_asr>
+        <l7_callc>$(LINE7_CALLC)</l7_callc>
+        <l7_rct>$(LINE7_RCT)</l7_rct>
+        <l7_sms_count>$(LINE7_SMS_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE7_SMS_REMAIN)</l7_sms_count>
+        <l7_call_count>$(LINE7_CALL_C_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE7_CALL_C_REMAIN)</l7_call_count>
+<%endif>
+
+<%if $(TELPORT -ge 8)>
+<%if $(LINE8_WARN!='')>
+        <l8_module_status_gsm>&lt;a href="?type=list&amp;rst=1&amp;line8=1">&lt;font color="#FF0000">8&lt;/font>&lt;/a></l8_module_status_gsm>
+<%else>
+        <l8_module_status_gsm>8</l8_module_status_gsm>
+<%endif>
+        <l8_module_title_gsm>$(LINE8_WARN)</l8_module_title_gsm>
+<%if $(M8_DOWN!='0')>
+        <l8_module_status>&lt;a href="?type=list&amp;down=0&amp;line=8">&lt;font color="#FF0000">N&lt;/font>&lt;/a></l8_module_status>
+        <l8_module_title>Click to turn on module</l8_module_title>
+<%else>
+        <l8_module_status>&lt;a href="?type=list&amp;down=1&amp;line=8">Y&lt;/a></l8_module_status>
+        <l8_module_title>Click to shut down module</l8_module_title>
+<%endif>
+<%if $(LINE8_GSM_SIM='INSERTED')>
+        <l8_gsm_sim>Y</l8_gsm_sim>
+<%elif $(LINE8_GSM_SIM='NOT INSERTED')>
+        <l8_gsm_sim>&lt;font color="#FF0000">N&lt;/font></l8_gsm_sim>
+<%else>
+        <l8_gsm_sim>&lt;font color="#FF0000">$(LINE8_GSM_SIM)&lt;/font></l8_gsm_sim>
+<%endif>
+<%if $(LINE8_GSM_STATUS='LOGIN')>
+        <l8_gsm_status>Y</l8_gsm_status>
+<%else>
+        <l8_gsm_status>&lt;font color="#FF0000">N&lt;/font></l8_gsm_status>
+<%endif>
+        <l8_status_line>$(STATUS_LINE7='LOGIN'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l8_status_line>
+        <l8_line_state>$(LINE8_STATE)</l8_line_state>
+<%if $(L8_SMS_SENDER='1')>
+        <l8_sms_login>$(LINE8_SMS_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l8_sms_login>
+<%else>
+        <l8_sms_login></l8_sms_login>
+<%endif>
+        <l8_smb_login>$(LINE8_SMB_LOGIN='Y'?'Y':'&lt;font color="#FF0000">N&lt;/font>')</l8_smb_login>
+<%if $(LINE8_GSM_SIGNAL='99') || $(LINE8_GSM_SIGNAL -lt 10)>
+        <l8_gsm_signal>&lt;font color="#FF0000">$(LINE8_GSM_SIGNAL)&lt;/font></l8_gsm_signal>
+<%elif $(LINE8_GSM_SIGNAL -lt 15)>
+        <l8_gsm_signal>&lt;font color="#FF8000">$(LINE8_GSM_SIGNAL)&lt;/font></l8_gsm_signal>
+<%else>
+        <l8_gsm_signal>$(LINE8_GSM_SIGNAL)</l8_gsm_signal>
+<%endif>
+        <l8_gsm_cur_oper>$(LINE8_GSM_CUR_OPER)</l8_gsm_cur_oper>
+<%if $(LINE8_GSM_BST!='AUTO')>
+        <l8_gsm_cur_bst>$(LINE8_GSM_CUR_BST)</l8_gsm_cur_bst>
+<%else>
+        <l8_gsm_cur_bst></l8_gsm_cur_bst>
+<%endif>
+<%if $(LINE8_GSM_BST!='AUTO')>
+        <l8_lac>$(LINE8_LAC)</l8_lac>
+<%else>
+        <l8_lac></l8_lac>
+<%endif>
+        <l8_sim_remain>$(LINE8_SIM_REMAIN_M='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE8_SIM_REMAIN_M)</l8_sim_remain>
+        <l8_nocall_t>$(LINE8_NOCALL_T)</l8_nocall_t>
+        <l8_acd>$(LINE8_ACD)</l8_acd>
+        <l8_asr>$(LINE8_ASR)</l8_asr>
+        <l8_callc>$(LINE8_CALLC)</l8_callc>
+        <l8_rct>$(LINE8_RCT)</l8_rct>
+        <l8_sms_count>$(LINE8_SMS_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE8_SMS_REMAIN)</l8_sms_count>
+        <l8_call_count>$(LINE8_CALL_C_REMAIN='0'?'&lt;font color="#FF0000">0&lt;/font>':LINE8_CALL_C_REMAIN)</l8_call_count>
+<%endif>
+
+<%endif>
+</status>

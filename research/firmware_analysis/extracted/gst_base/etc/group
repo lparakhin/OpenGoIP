@@ -1,0 +1,4 @@
+root:x:0:root
+ftp:x:50:
+grantk:*:505:
+nobody:*:507:

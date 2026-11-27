@@ -1,0 +1,679 @@
+<%if $(httpd.requestMethod='POST')>
+  <%set SMB_RC4_KEY:=$(smb_rc4_key)>
+  <%set SMB_MODE:=$(smb_mode)>
+  <%if $(SMB_MODE='cli')>
+  <%set SMB_MODE:=$(data_mode)>
+  <%if $(SMB_MODE='cli')>
+  <%set SMB_SVR:=$(smb_svr)>
+  <%set SMB_ID:=$(smb_id)>
+  <%set SMB_KEY:=$(smb_key)>
+  <%set SMB_NET_TYPE:=$(smb_net_type='on'?'1':'0')>
+  <%endif>
+  <%if $(SMB_MODE='sche_local')>
+  <%set SMB_SERVER:=$(smb_server)>
+  <%set SMB_ID:=$(smb_id_relay)>
+  <%set SMB_KEY:=$(smb_key_relay)>
+  <%endif>
+  <%else>
+  <%set SCHE_LC_PORT:=$(sche_local_port)>
+  <%set SCHE_LC_TCP_PORT:=$(sche_local_tcp_port)>
+  <%set EXP_UNIT:=$(exp_unit)>
+  <%set CHOOSE_SIM_MODE:=$(choose_sim_mode)>
+  <%set M_B_LINES:=$(smb_simc)>
+  <%set M1_ID:=$(m1_id)>
+  <%set M1_KEY:=$(m1_key)>
+  <%set M1_LINE:=$(m1_line)>
+  <%set M2_ID:=$(m2_id)>
+  <%set M2_KEY:=$(m2_key)>
+  <%set M2_LINE:=$(m2_line)>
+  <%set M3_ID:=$(m3_id)>
+  <%set M3_KEY:=$(m3_key)>
+  <%set M3_LINE:=$(m3_line)>
+  <%set M4_ID:=$(m4_id)>
+  <%set M4_KEY:=$(m4_key)>
+  <%set M4_LINE:=$(m4_line)>
+  <%set M5_ID:=$(m5_id)>
+  <%set M5_KEY:=$(m5_key)>
+  <%set M5_LINE:=$(m5_line)>
+  <%set M6_ID:=$(m6_id)>
+  <%set M6_KEY:=$(m6_key)>
+  <%set M6_LINE:=$(m6_line)>
+  <%set M7_ID:=$(m7_id)>
+  <%set M7_KEY:=$(m7_key)>
+  <%set M7_LINE:=$(m7_line)>
+  <%set M8_ID:=$(m8_id)>
+  <%set M8_KEY:=$(m8_key)>
+  <%set M8_LINE:=$(m8_line)>
+  <%set M9_KEY:=$(m9_key)>
+  <%set M9_LINE:=$(m9_line)>
+  <%set M10_ID:=$(m10_id)>
+  <%set M10_KEY:=$(m10_key)>
+  <%set M10_LINE:=$(m10_line)>
+  <%set M11_ID:=$(m11_id)>
+  <%set M11_KEY:=$(m11_key)>
+  <%set M11_LINE:=$(m11_line)>
+  <%set M12_ID:=$(m12_id)>
+  <%set M12_KEY:=$(m12_key)>
+  <%set M12_LINE:=$(m12_line)>
+  <%set M13_ID:=$(m13_id)>
+  <%set M13_KEY:=$(m13_key)>
+  <%set M13_LINE:=$(m13_line)>
+  <%set M14_ID:=$(m14_id)>
+  <%set M14_KEY:=$(m14_key)>
+  <%set M14_LINE:=$(m14_line)>
+  <%set M15_ID:=$(m15_id)>
+  <%set M15_KEY:=$(m15_key)>
+  <%set M15_LINE:=$(m15_line)>
+  <%set M16_ID:=$(m16_id)>
+  <%set M16_KEY:=$(m16_key)>
+  <%set M16_LINE:=$(m16_line)>
+  <%endif>
+<%endif>	
+
+      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+        <tr>
+         <td colspan="2" class="title2" height="25" >SIM Bank设置</td>
+        </tr>
+
+        <tr>
+         <td colspan="2">
+
+         <div id="smb_setting" class="visable">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+             <td align="center" valign="top">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+            <tr>
+
+             <td width="120" height="25" class="title1">SIM Bank模式</td>
+             <td width="160" class="text">
+  <select name="smb_mode" id="smb_mode_select" class="select" onchange="toggle_selected('smb_mode', 'hide')">
+<%if $(LOCAL_SCH_LIMIT!='1')>
+<%if $(SMB_MODE='cli') || $(SMB_MODE='sche_local')>
+     <option value="cli" $(SMB_MODE='cli'?'selected':'')>外部服务器</option>
+<%else>
+     <option value="cli">外部服务器</option>
+<%endif>
+<%endif>
+     <option value="svr" $(SMB_MODE='svr'?'selected':'')>内置服务器</option>
+  </select>
+             </td>
+		
+            </tr>
+
+            <tr>
+             <td colspan="2">
+              
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                
+                <tr>
+                 <td colspan="2">
+            <div id="smb_mode_cli_div" class="$(SMB_MODE!='svr'?'visable':'invisible')">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+             
+             <td width="120" height="25" class="title1">SIM数据交互途径</td>
+             <td width="160" class="text">
+  <select name="data_mode" id="data_mode_select" class="select" onchange="toggle_selected('data_mode', 'hide')">
+     <option value="cli" $(SMB_MODE='cli'?'selected':'')>外部服务器</option>
+     <option value="sche_local" $(SMB_MODE='sche_local'?'selected':'')>SIM数据中转模式</option>
+  </select>  
+             </td>
+                
+            </tr>
+            <tr>
+             <td colspan="2">
+
+                   <div class="invisible"><br><span class="stitle">SIM Bank模式 - 客户端模式</span></div>
+
+                <div id="data_mode_cli_div" class="$(SMB_MODE!='sche_local'?'visable':'invisible')">
+
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">服务器地址</td>
+                     <td width="160" class="text">
+                      <input type="text" name="smb_svr" id="smb_svr" value="$(SMB_SVR)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">用户号</td>
+                     <td width="160" class="text">
+                      <input type="text" name="smb_id" id="smb_id" value="$(SMB_ID)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">密码</td>
+                     <td width="160" class="text">
+                      <input type="text" name="smb_key" id="smb_key" value="$(SMB_KEY)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">网络协议</td>
+                     <td width="160" class="text">
+                      <input type="radio" name="smb_net_type" value="off" id="smb_net_type_disable" disabledbyelement="" $(SMB_NET_TYPE!='1'?'checked':'')><span>UDP</span>
+                      <input type="radio" name="smb_net_type" value="on" id="smb_net_type_enable" disabledbyelement="" $(SMB_NET_TYPE='1'?'checked':'')><span>TCP</span>             </td>
+                    </tr>
+
+                  </table>
+                </div>
+		</td></tr>
+            <tr>
+             <td colspan="2">
+                   <div class="invisible"><br><span class="stitle">SIM Bank模式 - SIM数据中转模式</span></div>
+
+                <div id="data_mode_sche_local_div" class="$(SMB_MODE='sche_local'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+
+                    <tr>
+                     <td width="120" height="25" class="title1">服务器地址</td>
+                     <td width="160" class="text">
+                      <input type="text" name="smb_server" id="smb_server" value="$(SMB_SERVER)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">用户号</td>
+                     <td width="160" class="text">
+                      <input type="text" name="smb_id_relay" id="smb_id_relay" value="$(SMB_ID)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">密码</td>
+                     <td width="160" class="text">
+                      <input type="text" name="smb_key_relay" id="smb_key_relay" value="$(SMB_KEY)" class="edit">
+                     </td>
+                    </tr>
+
+                  </table>
+                </div>
+                  </table>
+                </div>
+                </td></tr>
+
+                <tr>
+                 <td width="120" height="25" class="title1">加密密钥</td>
+                 <td width="160" class="text">
+                  <input type="text" name="smb_rc4_key" id="smb_rc4_key" value="$(SMB_RC4_KEY)" class="edit">
+                 </td>
+                </tr>
+
+            <tr>
+             <td colspan="2">
+                   <div class="invisible"><br><span class="stitle">SIM Bank模式 - 服务器模式</span></div>
+
+                <div id="smb_mode_svr_div" class="$(SMB_MODE='svr'?'visable':'invisible')">
+                  <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                    <tr>
+                     <td width="120" height="25" class="title1">本地UDP端口</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sche_local_port" id="sche_local_port" value="$(SCHE_LC_PORT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">本地TCP端口</td>
+                     <td width="160" class="text">
+                      <input type="text" name="sche_local_tcp_port" id="sche_local_tcp_port" value="$(SCHE_LC_TCP_PORT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">计费周期(秒)</td>
+                     <td width="160" class="text">
+                      <input type="text" name="exp_unit" id="exp_unit" value="$(EXP_UNIT)" class="edit">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">选卡策略</td>
+
+                     <td width="160" class="text">
+                      <select name="choose_sim_mode" id="choose_sim_mode_select" class="select">
+                       <option value="0" $(CHOOSE_SIM_MODE='0'?'selected':'')>顺序</option>
+                       <option value="1" $(CHOOSE_SIM_MODE='1'?'selected':'')>随机</option>
+                       <option value="2" $(CHOOSE_SIM_MODE='2'?'selected':'')>最长时间未使用</option>
+                       <option value="3" $(CHOOSE_SIM_MODE='3'?'selected':'')>最小呼叫次数</option>
+                       <option value="4" $(CHOOSE_SIM_MODE='4'?'selected':'')>最小通话时长</option>
+                      </select>
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td width="120" height="25" class="title1">每线轮换SIM卡数</td>
+                     <td width="160" class="text">
+                      <input type="text" name="smb_simc" id="smb_simc" value="$(M_B_LINES)" class="edit"  onblur="onblur_check_integer(this, 1, 128)" onfocus="onfocus_check_integer(this, 1, 128)">
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td colspan="2" class="title1" height="25" >机器设置</td>
+                    </tr>
+
+                    <tr>
+                     <td colspan="2"> 
+                      <table id="machine_table" border="0" cellpadding="0" cellspacing="0" width="100%">
+                       <tr>
+                        <td class="title1">编号</td>
+                        <td class="title1">GoIP型号</td>
+                        <td class="title1">登录ID</td>
+                        <td class="title1">密码</td>
+                        <td class="title1">线路数</td>
+                        <td class="title1">Slot数</td>
+                        <td></td>
+                       </tr>
+<%if $(M1_LINE!='') && $(M1_ID!='') && $(M1_KEY!='')>
+                       <tr>
+                        <td class="text">1</td>
+                             <td class="text">
+  <select name="m1_line" id="m1_line_select" class="select2" onchange="check();">
+     <option value="1" $(M1_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M1_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M1_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M1_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M1_LINE='32'?'selected':'')>x32</option>
+  </select>
+                             </td>
+                        <td class="text"><input type="text" name="m1_id" id="m1_id" value="$(M1_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m1_key" id="m1_key" value="$(M1_KEY)" class="edit"></td>
+                        <td class="text" id="m1_lines"></td>
+                        <td class="text" id="m1_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M2_LINE!='') && $(M2_ID!='') && $(M2_KEY!='')>
+                       <tr>
+                        <td class="text">2</td>
+                             <td class="text">
+  <select name="m2_line" id="m2_line_select" class="select2" onchange="check();">
+     <option value="1" $(M2_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M2_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M2_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M2_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M2_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m2_id" id="m2_id" value="$(M2_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m2_key" id="m2_key" value="$(M2_KEY)" class="edit"></td>
+                        <td class="text" id="m2_lines"></td>
+                        <td class="text" id="m2_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M3_LINE!='') && $(M3_ID!='') && $(M3_KEY!='')>
+                       <tr>
+                        <td class="text">3</td>
+                             <td class="text">
+  <select name="m3_line" id="m3_line_select" class="select2" onchange="check();">
+     <option value="1" $(M3_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M3_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M3_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M3_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M3_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m3_id" id="m3_id" value="$(M3_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m3_key" id="m3_key" value="$(M3_KEY)" class="edit"></td>
+                        <td class="text" id="m3_lines"></td>
+                        <td class="text" id="m3_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M4_LINE!='') && $(M4_ID!='') && $(M4_KEY!='')>
+                       <tr>
+                        <td class="text">4</td>
+                             <td class="text">
+  <select name="m4_line" id="m4_line_select" class="select2" onchange="check();">
+     <option value="1" $(M4_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M4_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M4_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M4_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M4_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m4_id" id="m4_id" value="$(M4_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m4_key" id="m4_key" value="$(M4_KEY)" class="edit"></td>
+                        <td class="text" id="m4_lines"></td>
+                        <td class="text" id="m4_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M5_LINE!='') && $(M5_ID!='') && $(M5_KEY!='')>
+                       <tr>
+                        <td class="text">5</td>
+                             <td class="text">
+  <select name="m5_line" id="m5_line_select" class="select2" onchange="check();">
+     <option value="1" $(M5_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M5_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M5_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M5_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M5_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m5_id" id="m5_id" value="$(M5_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m5_key" id="m5_key" value="$(M5_KEY)" class="edit"></td>
+                        <td class="text" id="m5_lines"></td>
+                        <td class="text" id="m5_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M6_LINE!='') && $(M6_ID!='') && $(M6_KEY!='')>
+                       <tr>
+                        <td class="text">6</td>
+                             <td class="text">
+  <select name="m6_line" id="m6_line_select" class="select2" onchange="check();">
+     <option value="1" $(M6_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M6_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M6_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M6_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M6_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m6_id" id="m6_id" value="$(M6_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m6_key" id="m6_key" value="$(M6_KEY)" class="edit"></td>
+                        <td class="text" id="m6_lines"></td>
+                        <td class="text" id="m6_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M7_LINE!='') && $(M7_ID!='') && $(M7_KEY!='')>
+                       <tr>
+                        <td class="text">7</td>
+                             <td class="text">
+  <select name="m7_line" id="m7_line_select" class="select2" onchange="check();">
+     <option value="1" $(M7_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M7_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M7_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M7_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M7_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m7_id" id="m7_id" value="$(M7_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m7_key" id="m7_key" value="$(M7_KEY)" class="edit"></td>
+                        <td class="text" id="m7_lines"></td>
+                        <td class="text" id="m7_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M8_LINE!='') && $(M8_ID!='') && $(M8_KEY!='')>
+                       <tr>
+                        <td class="text">8</td>
+                             <td class="text">
+  <select name="m8_line" id="m8_line_select" class="select2" onchange="check();">
+     <option value="1" $(M8_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M8_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M8_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M8_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M8_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m8_id" id="m8_id" value="$(M8_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m8_key" id="m8_key" value="$(M8_KEY)" class="edit"></td>
+                        <td class="text" id="m8_lines"></td>
+                        <td class="text" id="m8_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M9_LINE!='') && $(M9_ID!='') && $(M9_KEY!='')>
+                       <tr>
+                        <td class="text">9</td>
+                             <td class="text">
+  <select name="m9_line" id="m9_line_select" class="select2" onchange="check();">
+     <option value="1" $(M9_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M9_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M9_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M9_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M9_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m9_id" id="m9_id" value="$(M9_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m9_key" id="m9_key" value="$(M9_KEY)" class="edit"></td>
+                        <td class="text" id="m9_lines"></td>
+                        <td class="text" id="m9_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M10_LINE!='') && $(M10_ID!='') && $(M10_KEY!='')>
+                       <tr>
+                        <td class="text">10</td>
+                             <td class="text">
+  <select name="m10_line" id="m10_line_select" class="select2" onchange="check();">
+     <option value="1" $(M10_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M10_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M10_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M10_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M10_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m10_id" id="m10_id" value="$(M10_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m10_key" id="m10_key" value="$(M10_KEY)" class="edit"></td>
+                        <td class="text" id="m10_lines"></td>
+                        <td class="text" id="m10_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M11_LINE!='') && $(M11_ID!='') && $(M11_KEY!='')>
+                       <tr>
+                        <td class="text">11</td>
+                             <td class="text">
+  <select name="m11_line" id="m11_line_select" class="select2" onchange="check();">
+     <option value="1" $(M11_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M11_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M11_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M11_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M11_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m11_id" id="m11_id" value="$(M11_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m11_key" id="m11_key" value="$(M11_KEY)" class="edit"></td>
+                        <td class="text" id="m11_lines"></td>
+                        <td class="text" id="m11_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M12_LINE!='') && $(M12_ID!='') && $(M12_KEY!='')>
+                       <tr>
+                        <td class="text">12</td>
+                             <td class="text">
+  <select name="m12_line" id="m12_line_select" class="select2" onchange="check();">
+     <option value="1" $(M12_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M12_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M12_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M12_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M12_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m12_id" id="m12_id" value="$(M12_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m12_key" id="m12_key" value="$(M12_KEY)" class="edit"></td>
+                        <td class="text" id="m12_lines"></td>
+                        <td class="text" id="m12_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M13_LINE!='') && $(M13_ID!='') && $(M13_KEY!='')>
+                       <tr>
+                        <td class="text">13</td>
+                             <td class="text">
+  <select name="m13_line" id="m13_line_select" class="select2" onchange="check();">
+     <option value="1" $(M13_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M13_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M13_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M13_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M13_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m13_id" id="m13_id" value="$(M13_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m13_key" id="m13_key" value="$(M13_KEY)" class="edit"></td>
+                        <td class="text" id="m13_lines"></td>
+                        <td class="text" id="m13_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M14_LINE!='') && $(M14_ID!='') && $(M14_KEY!='')>
+                       <tr>
+                        <td class="text">14</td>
+                             <td class="text">
+  <select name="m14_line" id="m14_line_select" class="select2" onchange="check();">
+     <option value="1" $(M14_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M14_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M14_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M14_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M14_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m14_id" id="m14_id" value="$(M14_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m14_key" id="m14_key" value="$(M14_KEY)" class="edit"></td>
+                        <td class="text" id="m14_lines"></td>
+                        <td class="text" id="m14_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M15_LINE!='') && $(M15_ID!='') && $(M15_KEY!='')>
+                       <tr>
+                        <td class="text">15</td>
+                             <td class="text">
+  <select name="m15_line" id="m15_line_select" class="select2" onchange="check();">
+     <option value="1" $(M15_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M15_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M15_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M15_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M15_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m15_id" id="m15_id" value="$(M15_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m15_key" id="m15_key" value="$(M15_KEY)" class="edit"></td>
+                        <td class="text" id="m15_lines"></td>
+                        <td class="text" id="m15_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+<%if $(M16_LINE!='') && $(M16_ID!='') && $(M16_KEY!='')>
+                       <tr>
+                        <td class="text">16</td>
+                             <td class="text">
+  <select name="m16_line" id="m16_line_select" class="select2" onchange="check();">
+     <option value="1" $(M16_LINE='1'?'selected':'')>x1</option>
+     <option value="4" $(M16_LINE='4'?'selected':'')>x4</option>
+     <option value="8" $(M16_LINE='8'?'selected':'')>x8</option>
+     <option value="16" $(M16_LINE='16'?'selected':'')>x16</option>
+     <option value="32" $(M16_LINE='32'?'selected':'')>x32</option>
+  </select>                  
+                             </td>
+                        <td class="text"><input type="text" name="m16_id" id="m16_id" value="$(M16_ID)" class="edit"></td>
+                        <td class="text"><input type="text" name="m16_key" id="m16_key" value="$(M16_KEY)" class="edit"></td>
+                        <td class="text" id="m16_lines"></td>
+                        <td class="text" id="m16_sims"></td>
+                        <td class="text"><input type='button' value='删除' onclick='deleteRow(this)'></td>
+                       </tr>
+<%endif>
+                       <tr>
+                        <td></td>
+                        <td class="text"><input type="button" onclick="insertRowInTable();" value="添加" /></td>
+                        <td></td>
+                        <td></td>
+                        <td class="text" id="lines_total"></td>
+                        <td class="text" id="sims_total"></td>
+                        <td class="text" id="sims_remain"></td>
+                       </tr>
+                      </table>
+                     </td>
+                    </tr>
+
+                    <tr>
+                     <td colspan="2">
+
+                     <div id="machine_conf" class="visable">
+                      <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                      </table>
+                     </div>
+                     </td>
+                    </tr>
+                  </table>
+                </div>
+                </td></tr>
+                   <div class="invisible"><br></div>
+                 </td>
+                </tr>
+
+              </table>
+
+             </td>
+            </tr>
+            </tr>
+
+          </table>
+         </div>
+         </td>
+        </tr>
+
+      </table>
+<script type="text/javascript">
+function check()
+{
+	var table = document.getElementById("machine_table");
+	var num=table.rows.length-2;
+	var i=1, lines_total=0, sims_total=0, sims_remain=128;
+	var no, lines;
+	for(i=1;i<=num;i++){
+		no=table.rows[i].cells[0].innerHTML;
+		table.rows[i].cells[0].innerHTML=i;
+		lines=Number(document.getElementById("m"+no+"_line_select").value);
+		line_sim=Number(document.getElementById("smb_simc").value);
+		if(line_sim<=0) line_sim=1;
+		document.getElementById("m"+no+"_line_select").name="m"+i+"_line";
+		document.getElementById("m"+no+"_line_select").id="m"+i+"_line_select";
+		document.getElementById("m"+no+"_id").name="m"+i+"_id";
+		document.getElementById("m"+no+"_id").id="m"+i+"_id";
+		document.getElementById("m"+no+"_key").name="m"+i+"_key";
+		document.getElementById("m"+no+"_key").id="m"+i+"_key";
+		document.getElementById("m"+no+"_lines").innerHTML=lines;
+		document.getElementById("m"+no+"_lines").id="m"+i+"_lines";
+		document.getElementById("m"+no+"_lines").className="text";
+		document.getElementById("m"+no+"_sims").innerHTML=lines * line_sim;
+		document.getElementById("m"+no+"_sims").id="m"+i+"_sims";
+		document.getElementById("m"+no+"_sims").className="text";
+		lines_total+=lines;
+		sims_total+=lines * line_sim;
+		sims_remain-=sims_total
+	}
+	document.getElementById("lines_total").innerHTML="总计:"+lines_total;
+	document.getElementById("sims_total").innerHTML="总计:"+sims_total;
+}
+function deleteRow(r)
+{
+	var i=r.parentNode.parentNode.rowIndex;
+	document.getElementById('machine_table').deleteRow(i);
+	check();
+}
+
+function insertRowInTable(){
+	var table = document.getElementById("machine_table");
+	var num=table.rows.length-2;
+	var newRow = table.insertRow(num+1);
+	var td;
+	num+=1;
+	td=newRow.insertCell();
+	td.innerHTML = newRow.rowIndex;
+	td.className = "text";
+	newRow.insertCell(-1).innerHTML = "<select name=\"m"+num+"_line\" id=\"m"+num+"_line_select\" class=\"select2\" onchange=\"check()\"><option value='1' >GoIPx1</option><option value='4' >GoIPx4</option><option value='8' >x8</option><option value='16' >GoIPx16</option><option value='32' >GoIPx32</option></select>";
+	newRow.insertCell(-1).innerHTML = "<input type=\"text\" name=\"m"+num+"_id\" id=\"m"+num+"_id\" class=\"edit\">";
+	newRow.insertCell(-1).innerHTML = "<input type=\"text\" name=\"m"+num+"_key\" id=\"m"+num+"_key\" class=\"edit\">";
+	td=newRow.insertCell(-1);
+	td.id="m"+num+"_lines";
+	td.innerHTML = "1";
+	td=newRow.insertCell(-1);
+	td.id="m"+num+"_sims";
+	td.innerHTML = "2";
+	newRow.insertCell(-1).innerHTML = "<input type='button' value='删除' onclick='deleteRow(this)'>";
+	check();
+}
+
+check();
+</script>

@@ -1,0 +1,390 @@
+#!/bin/sh
+
+setsyscfg ENDPOINT_TYPE=H323
+
+#if [ "${VPN_ENABLE}" = "1" ]
+if [ "${PPTP_ENABLE}" = "1" ]
+then
+	sleep 2
+	if ifconfig pptp0; then
+        setsyscfg VPN_STATUS=Connected
+	else
+        setsyscfg VPN_STATUS=Disconnect
+	fi
+fi
+
+if [ "${H323_QOS}" = "DIFFSERV" ]; then
+	tos=${H323_DIFFSERV}
+elif [ "${H323_QOS}" = "IPTOS" ]; then
+	tos=${H323_TOS}
+fi
+
+if [ "${H323_ENDPOINT_MODE}" = DIRECT_MODE ]
+then
+	H323_CONFIG_MODE=SINGLE_MODE
+	H323_GK_ADDR=null
+fi
+
+if [ "${H323_CONFIG_MODE}" = SINGLE_MODE ]
+then
+	LINES="0"
+	i=1
+	while [ $i -lt ${TELPORT} ]
+	do
+		LINES="$LINES,$i"
+		i=`expr $i + 1`
+	done
+	IPP_PARAMS="--group0_lines $LINES --group0_gkaddr ${H323_GK_ADDR}"
+	[ -n "${H323_PHONE_NUM}" ] && IPP_PARAMS="$IPP_PARAMS --group0_number ${H323_PHONE_NUM}"
+	[ -n "${H323_ID}" ] && IPP_PARAMS="$IPP_PARAMS --group0_number [h323-ID:]${H323_ID}"
+	[ -n "${H323_GW_PREFIX}" ] && IPP_PARAMS="$IPP_PARAMS --group0_gw_prefix ${H323_GW_PREFIX}"
+	[ "${H235_AUTH}" = 1 ] && IPP_PARAMS="$IPP_PARAMS --group0_h235_id ${H235_ID} --group0_h235_passwd ${H235_PASSWD}"
+	[ "${H323_VOS_ENABLE}" = 1 ] && IPP_PARAMS="$IPP_PARAMS --group0_crypt_mode ${H323_VOS_MODE}"
+	PHONE_NUMBER="${H323_PHONE_NUM}"
+
+elif [ "${H323_CONFIG_MODE}" = LINE_MODE ]
+then
+	if [ -n "${H323_LINE1_GKADDR}" ]
+	then
+		IPP_PARAMS1="--group0_gkaddr ${H323_LINE1_GKADDR}"
+		[ -n "${H323_LINE1_NUMBER}" ] && IPP_PARAMS1="$IPP_PARAMS1 --group0_number  ${H323_LINE1_NUMBER}"
+		[ -n "${H323_LINE1_H323_ID}" ] && IPP_PARAMS1="$IPP_PARAMS1 --group0_number  [h323-ID:]${H323_LINE1_H323_ID}"
+		[ -n "${H323_LINE1_GW_PREFIX}" ] && IPP_PARAMS1="$IPP_PARAMS1 --group0_gw_prefix ${H323_LINE1_GW_PREFIX}"
+		if [ "${H323_LINE1_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS1="$IPP_PARAMS1 --group0_crypt_mode ${H323_LINE1_VOS_MODE}"
+		fi
+		if [ "${H323_LINE1_AUTH}" = 1 ];  then
+			IPP_PARAMS1="$IPP_PARAMS1  --group0_h235_id ${H323_LINE1_H235_ID} --group0_h235_passwd ${H323_LINE1_H235_PASSWD}"
+		fi
+		IPP_PARAMS1="$IPP_PARAMS1 --group0_lines 0"
+		PHONE_NUMBER="${H323_LINE1_NUMBER}"
+	fi
+	if [ -n "${H323_LINE2_GKADDR}" -a "${TELPORT}" -ge 2 ]
+	then
+		IPP_PARAMS2="--group1_gkaddr ${H323_LINE2_GKADDR}"
+		[ -n "${H323_LINE2_NUMBER}" ] && IPP_PARAMS2="$IPP_PARAMS2 --group1_number  ${H323_LINE2_NUMBER}"
+		[ -n "${H323_LINE2_H323_ID}" ] && IPP_PARAMS2="$IPP_PARAMS2 --group1_number  [h323-ID:]${H323_LINE2_H323_ID}"
+		[ -n "${H323_LINE2_GW_PREFIX}" ] && IPP_PARAMS2="$IPP_PARAMS2 --group1_gw_prefix ${H323_LINE2_GW_PREFIX}"
+		if [ "${H323_LINE2_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS2="$IPP_PARAMS2 --group1_crypt_mode ${H323_LINE2_VOS_MODE}"
+		fi
+		if [ "${H323_LINE2_AUTH}" = 1 ];  then
+			IPP_PARAMS2="$IPP_PARAMS2  --group1_h235_id ${H323_LINE2_H235_ID} --group1_h235_passwd ${H323_LINE2_H235_PASSWD}"
+		fi
+		IPP_PARAMS2="$IPP_PARAMS2 --group1_lines 1"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_LINE2_NUMBER}" || PHONE_NUMBER="${H323_LINE2_NUMBER}"
+	fi
+	if [ -n "${H323_LINE3_GKADDR}" -a "${TELPORT}" -ge 3 ]
+	then
+		IPP_PARAMS3="--group2_gkaddr ${H323_LINE3_GKADDR}"
+		[ -n "${H323_LINE3_NUMBER}" ] && IPP_PARAMS3="$IPP_PARAMS3 --group2_number  ${H323_LINE3_NUMBER}"
+		[ -n "${H323_LINE3_H323_ID}" ] && IPP_PARAMS3="$IPP_PARAMS3 --group2_number  [h323-ID:]${H323_LINE3_H323_ID}"
+		[ -n "${H323_LINE3_GW_PREFIX}" ] && IPP_PARAMS3="$IPP_PARAMS3 --group2_gw_prefix ${H323_LINE3_GW_PREFIX}"
+		if [ "${H323_LINE3_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS3="$IPP_PARAMS3 --group2_crypt_mode ${H323_LINE3_VOS_MODE}"
+		fi
+		if [ "${H323_LINE3_AUTH}" = 1 ];  then
+			IPP_PARAMS3="$IPP_PARAMS3  --group2_h235_id ${H323_LINE3_H235_ID} --group2_h235_passwd ${H323_LINE3_H235_PASSWD}"
+		fi
+		IPP_PARAMS3="$IPP_PARAMS3 --group2_lines 2"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_LINE3_NUMBER}" || PHONE_NUMBER="${H323_LINE3_NUMBER}"
+	fi
+	if [ -n "${H323_LINE4_GKADDR}" -a "${TELPORT}" -ge 4 ]
+	then
+		IPP_PARAMS4="--group3_gkaddr ${H323_LINE4_GKADDR}"
+		[ -n "${H323_LINE4_NUMBER}" ] && IPP_PARAMS4="$IPP_PARAMS4 --group3_number  ${H323_LINE4_NUMBER}"
+		[ -n "${H323_LINE4_H323_ID}" ] && IPP_PARAMS4="$IPP_PARAMS4 --group3_number  [h323-ID:]${H323_LINE4_H323_ID}"
+		[ -n "${H323_LINE4_GW_PREFIX}" ] && IPP_PARAMS4="$IPP_PARAMS4 --group3_gw_prefix ${H323_LINE4_GW_PREFIX}"
+		if [ "${H323_LINE4_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS4="$IPP_PARAMS4 --group3_crypt_mode ${H323_LINE4_VOS_MODE}"
+		fi
+		if [ "${H323_LINE4_AUTH}" = 1 ];  then
+			IPP_PARAMS4="$IPP_PARAMS4  --group3_h235_id ${H323_LINE4_H235_ID} --group3_h235_passwd ${H323_LINE4_H235_PASSWD}"
+		fi
+		IPP_PARAMS4="$IPP_PARAMS4 --group3_lines 3"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_LINE4_NUMBER}" || PHONE_NUMBER="${H323_LINE4_NUMBER}"
+	fi
+	if [ -n "${H323_LINE5_GKADDR}" -a "${TELPORT}" -ge 5 ]
+	then
+		IPP_PARAMS5="--group4_gkaddr ${H323_LINE5_GKADDR}"
+		[ -n "${H323_LINE5_NUMBER}" ] && IPP_PARAMS5="$IPP_PARAMS5 --group4_number  ${H323_LINE5_NUMBER}"
+		[ -n "${H323_LINE5_H323_ID}" ] && IPP_PARAMS5="$IPP_PARAMS5 --group4_number  [h323-ID:]${H323_LINE5_H323_ID}"
+		[ -n "${H323_LINE5_GW_PREFIX}" ] && IPP_PARAMS5="$IPP_PARAMS5 --group4_gw_prefix ${H323_LINE5_GW_PREFIX}"
+		if [ "${H323_LINE5_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS5="$IPP_PARAMS5 --group4_crypt_mode ${H323_LINE5_VOS_MODE}"
+		fi
+		if [ "${H323_LINE5_AUTH}" = 1 ];  then
+			IPP_PARAMS5="$IPP_PARAMS5  --group4_h235_id ${H323_LINE5_H235_ID} --group4_h235_passwd ${H323_LINE5_H235_PASSWD}"
+		fi
+		IPP_PARAMS5="$IPP_PARAMS5 --group4_lines 4"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_LINE5_NUMBER}" || PHONE_NUMBER="${H323_LINE5_NUMBER}"
+	fi
+	if [ -n "${H323_LINE6_GKADDR}" -a "${TELPORT}" -ge 6 ]
+	then
+		IPP_PARAMS6="--group5_gkaddr ${H323_LINE6_GKADDR}"
+		[ -n "${H323_LINE6_NUMBER}" ] && IPP_PARAMS6="$IPP_PARAMS6 --group5_number  ${H323_LINE6_NUMBER}"
+		[ -n "${H323_LINE6_H323_ID}" ] && IPP_PARAMS6="$IPP_PARAMS6 --group5_number  [h323-ID:]${H323_LINE6_H323_ID}"
+		[ -n "${H323_LINE6_GW_PREFIX}" ] && IPP_PARAMS6="$IPP_PARAMS6 --group5_gw_prefix ${H323_LINE6_GW_PREFIX}"
+		if [ "${H323_LINE6_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS6="$IPP_PARAMS6 --group5_crypt_mode ${H323_LINE6_VOS_MODE}"
+		fi
+		if [ "${H323_LINE6_AUTH}" = 1 ];  then
+			IPP_PARAMS6="$IPP_PARAMS6  --group5_h235_id ${H323_LINE6_H235_ID} --group5_h235_passwd ${H323_LINE6_H235_PASSWD}"
+		fi
+		IPP_PARAMS6="$IPP_PARAMS6 --group5_lines 5"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_LINE6_NUMBER}" || PHONE_NUMBER="${H323_LINE6_NUMBER}"
+	fi
+	if [ -n "${H323_LINE7_GKADDR}" -a "${TELPORT}" -ge 7 ]
+	then
+		IPP_PARAMS7="--group6_gkaddr ${H323_LINE7_GKADDR}"
+		[ -n "${H323_LINE7_NUMBER}" ] && IPP_PARAMS7="$IPP_PARAMS7 --group6_number  ${H323_LINE7_NUMBER}"
+		[ -n "${H323_LINE7_H323_ID}" ] && IPP_PARAMS7="$IPP_PARAMS7 --group6_number  [h323-ID:]${H323_LINE7_H323_ID}"
+		[ -n "${H323_LINE7_GW_PREFIX}" ] && IPP_PARAMS7="$IPP_PARAMS7 --group6_gw_prefix ${H323_LINE7_GW_PREFIX}"
+		if [ "${H323_LINE7_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS7="$IPP_PARAMS7 --group6_crypt_mode ${H323_LINE7_VOS_MODE}"
+		fi
+		if [ "${H323_LINE7_AUTH}" = 1 ];  then
+			IPP_PARAMS7="$IPP_PARAMS7  --group6_h235_id ${H323_LINE7_H235_ID} --group6_h235_passwd ${H323_LINE7_H235_PASSWD}"
+		fi
+		IPP_PARAMS7="$IPP_PARAMS7 --group6_lines 6"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_LINE7_NUMBER}" || PHONE_NUMBER="${H323_LINE7_NUMBER}"
+	fi
+	if [ -n "${H323_LINE8_GKADDR}" -a "${TELPORT}" -ge 8 ]
+	then
+		IPP_PARAMS8="--group7_gkaddr ${H323_LINE8_GKADDR}"
+		[ -n "${H323_LINE8_NUMBER}" ] && IPP_PARAMS8="$IPP_PARAMS8 --group7_number  ${H323_LINE8_NUMBER}"
+		[ -n "${H323_LINE8_H323_ID}" ] && IPP_PARAMS8="$IPP_PARAMS8 --group7_number  [h323-ID:]${H323_LINE8_H323_ID}"
+		[ -n "${H323_LINE8_GW_PREFIX}" ] && IPP_PARAMS8="$IPP_PARAMS8 --group7_gw_prefix ${H323_LINE8_GW_PREFIX}"
+		if [ "${H323_LINE8_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS8="$IPP_PARAMS8 --group7_crypt_mode ${H323_LINE8_VOS_MODE}"
+		fi
+		if [ "${H323_LINE8_AUTH}" = 1 ];  then
+			IPP_PARAMS8="$IPP_PARAMS8  --group7_h235_id ${H323_LINE8_H235_ID} --group7_h235_passwd ${H323_LINE8_H235_PASSWD}"
+		fi
+		IPP_PARAMS8="$IPP_PARAMS8 --group7_lines 7"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_LINE8_NUMBER}" || PHONE_NUMBER="${H323_LINE8_NUMBER}"
+	fi
+elif [ "${H323_CONFIG_MODE}" = GROUP_MODE ]
+then
+	if [ -n "${H323_GROUP1_GKADDR}" ]
+	then
+		IPP_PARAMS1="--group0_gkaddr ${H323_GROUP1_GKADDR}"
+		[ -n "${H323_GROUP1_NUMBER}" ] && IPP_PARAMS1="$IPP_PARAMS1 --group0_number  ${H323_GROUP1_NUMBER}"
+		[ -n "${H323_GROUP1_H323_ID}" ] && IPP_PARAMS1="$IPP_PARAMS1 --group0_number  [h323-ID:]${H323_GROUP1_H323_ID}"
+		[ -n "${H323_GROUP1_GW_PREFIX}" ] && IPP_PARAMS1="$IPP_PARAMS1 --group0_gw_prefix ${H323_GROUP1_GW_PREFIX}"
+		if [ "${H323_G1_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS1="$IPP_PARAMS1 --group0_crypt_mode ${H323_G1_VOS_MODE}"
+		fi
+		if [ "${H323_GROUP1_AUTH}" = 1 ];  then
+			IPP_PARAMS1="$IPP_PARAMS1  --group0_h235_id ${H323_GROUP1_H235_ID} --group0_h235_passwd ${H323_GROUP1_H235_PASSWD}"
+		fi
+		[ "${H323_L1_IN_G1}" = 1 ] && G1_LINES="${G1_LINES}0,"
+		[ "${H323_L2_IN_G1}" = 1 -a ${TELPORT} -ge 2 ] && G1_LINES="${G1_LINES}1,"
+		[ "${H323_L3_IN_G1}" = 1 -a ${TELPORT} -ge 3 ] && G1_LINES="${G1_LINES}2,"
+		[ "${H323_L4_IN_G1}" = 1 -a ${TELPORT} -ge 4 ] && G1_LINES="${G1_LINES}3,"
+		[ "${H323_L5_IN_G1}" = 1 -a ${TELPORT} -ge 5 ] && G1_LINES="${G1_LINES}4,"
+		[ "${H323_L6_IN_G1}" = 1 -a ${TELPORT} -ge 6 ] && G1_LINES="${G1_LINES}5,"
+		[ "${H323_L7_IN_G1}" = 1 -a ${TELPORT} -ge 7 ] && G1_LINES="${G1_LINES}6,"
+		[ "${H323_L8_IN_G1}" = 1 -a ${TELPORT} -ge 8 ] && G1_LINES="${G1_LINES}7,"
+		[ -n "${G1_LINES}" ] && IPP_PARAMS1="$IPP_PARAMS1 --group0_lines $G1_LINES"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="${H323_GROUP1_NUMBER}"
+	fi
+	if [ -n "${H323_GROUP2_GKADDR}" ]
+	then
+		IPP_PARAMS2="--group1_gkaddr ${H323_GROUP2_GKADDR}"
+		[ -n "${H323_GROUP2_NUMBER}" ] && IPP_PARAMS2="$IPP_PARAMS2 --group1_number  ${H323_GROUP2_NUMBER}"
+		[ -n "${H323_GROUP2_H323_ID}" ] && IPP_PARAMS2="$IPP_PARAMS2 --group1_number  [h323-ID:]${H323_GROUP2_H323_ID}"
+		[ -n "${H323_GROUP2_GW_PREFIX}" ] && IPP_PARAMS2="$IPP_PARAMS2 --group1_gw_prefix ${H323_GROUP2_GW_PREFIX}"
+		if [ "${H323_G2_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS2="$IPP_PARAMS2 --group1_crypt_mode ${H323_G2_VOS_MODE}"
+		fi
+		if [ "${H323_GROUP2_AUTH}" = 1 ];  then
+			IPP_PARAMS2="$IPP_PARAMS2  --group1_h235_id ${H323_GROUP2_H235_ID} --group1_h235_passwd ${H323_GROUP2_H235_PASSWD}"
+		fi
+		[ "${H323_L1_IN_G2}" = 1 ] && G2_LINES="${G2_LINES}0,"
+		[ "${H323_L2_IN_G2}" = 1 -a ${TELPORT} -ge 2 ] && G2_LINES="${G2_LINES}1,"
+		[ "${H323_L3_IN_G2}" = 1 -a ${TELPORT} -ge 3 ] && G2_LINES="${G2_LINES}2,"
+		[ "${H323_L4_IN_G2}" = 1 -a ${TELPORT} -ge 4 ] && G2_LINES="${G2_LINES}3,"
+		[ "${H323_L5_IN_G2}" = 1 -a ${TELPORT} -ge 5 ] && G2_LINES="${G2_LINES}4,"
+		[ "${H323_L6_IN_G2}" = 1 -a ${TELPORT} -ge 6 ] && G2_LINES="${G2_LINES}5,"
+		[ "${H323_L7_IN_G2}" = 1 -a ${TELPORT} -ge 7 ] && G2_LINES="${G2_LINES}6,"
+		[ "${H323_L8_IN_G2}" = 1 -a ${TELPORT} -ge 8 ] && G2_LINES="${G2_LINES}7,"
+		[ -n "${G2_LINES}" ] && IPP_PARAMS2="$IPP_PARAMS2 --group1_lines $G2_LINES"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_GROUP2_NUMBER}" || PHONE_NUMBER="${H323_GROUP2_NUMBER}"
+	fi
+	if [ -n "${H323_GROUP3_GKADDR}" ]
+	then
+		IPP_PARAMS3="--group2_gkaddr ${H323_GROUP3_GKADDR}"
+		[ -n "${H323_GROUP3_NUMBER}" ] && IPP_PARAMS3="$IPP_PARAMS3 --group2_number  ${H323_GROUP3_NUMBER}"
+		[ -n "${H323_GROUP3_H323_ID}" ] && IPP_PARAMS3="$IPP_PARAMS3 --group2_number  [h323-ID:]${H323_GROUP3_H323_ID}"
+		[ -n "${H323_GROUP3_GW_PREFIX}" ] && IPP_PARAMS3="$IPP_PARAMS3 --group2_gw_prefix ${H323_GROUP3_GW_PREFIX}"
+		if [ "${H323_G3_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS3="$IPP_PARAMS3 --group2_crypt_mode ${H323_G3_VOS_MODE}"
+		fi
+		if [ "${H323_GROUP3_AUTH}" = 1 ];  then
+			IPP_PARAMS3="$IPP_PARAMS3  --group2_h235_id ${H323_GROUP3_H235_ID} --group2_h235_passwd ${H323_GROUP3_H235_PASSWD}"
+		fi
+		[ "${H323_L1_IN_G3}" = 1 ] && G3_LINES="${G3_LINES}0,"
+		[ "${H323_L2_IN_G3}" = 1 -a ${TELPORT} -ge 2 ] && G3_LINES="${G3_LINES}1,"
+		[ "${H323_L3_IN_G3}" = 1 -a ${TELPORT} -ge 3 ] && G3_LINES="${G3_LINES}2,"
+		[ "${H323_L4_IN_G3}" = 1 -a ${TELPORT} -ge 4 ] && G3_LINES="${G3_LINES}3,"
+		[ "${H323_L5_IN_G3}" = 1 -a ${TELPORT} -ge 5 ] && G3_LINES="${G3_LINES}4,"
+		[ "${H323_L6_IN_G3}" = 1 -a ${TELPORT} -ge 6 ] && G3_LINES="${G3_LINES}5,"
+		[ "${H323_L7_IN_G3}" = 1 -a ${TELPORT} -ge 7 ] && G3_LINES="${G3_LINES}6,"
+		[ "${H323_L8_IN_G3}" = 1 -a ${TELPORT} -ge 8 ] && G3_LINES="${G3_LINES}7,"
+		[ -n "${G3_LINES}" ] && IPP_PARAMS3="$IPP_PARAMS3 --group2_lines $G3_LINES"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_GROUP3_NUMBER}" || PHONE_NUMBER="${H323_GROUP3_NUMBER}"
+	fi
+	if [ -n "${H323_GROUP4_GKADDR}" ]
+	then
+		IPP_PARAMS4="--group3_gkaddr ${H323_GROUP4_GKADDR}"
+		[ -n "${H323_GROUP4_NUMBER}" ] && IPP_PARAMS4="$IPP_PARAMS4 --group3_number  ${H323_GROUP4_NUMBER}"
+		[ -n "${H323_GROUP4_H323_ID}" ] && IPP_PARAMS4="$IPP_PARAMS4 --group3_number  [h323-ID:]${H323_GROUP4_H323_ID}"
+		[ -n "${H323_GROUP4_GW_PREFIX}" ] && IPP_PARAMS4="$IPP_PARAMS4 --group3_gw_prefix ${H323_GROUP4_GW_PREFIX}"
+		if [ "${H323_G4_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS4="$IPP_PARAMS4 --group3_crypt_mode ${H323_G4_VOS_MODE}"
+		fi
+		if [ "${H323_GROUP4_AUTH}" = 1 ];  then
+			IPP_PARAMS4="$IPP_PARAMS4  --group3_h235_id ${H323_GROUP4_H235_ID} --group3_h235_passwd ${H323_GROUP4_H235_PASSWD}"
+		fi
+		[ "${H323_L1_IN_G4}" = 1 ] && G4_LINES="${G4_LINES}0,"
+		[ "${H323_L2_IN_G4}" = 1 -a ${TELPORT} -ge 2 ] && G4_LINES="${G4_LINES}1,"
+		[ "${H323_L3_IN_G4}" = 1 -a ${TELPORT} -ge 3 ] && G4_LINES="${G4_LINES}2,"
+		[ "${H323_L4_IN_G4}" = 1 -a ${TELPORT} -ge 4 ] && G4_LINES="${G4_LINES}3,"
+		[ "${H323_L5_IN_G4}" = 1 -a ${TELPORT} -ge 5 ] && G4_LINES="${G4_LINES}4,"
+		[ "${H323_L6_IN_G4}" = 1 -a ${TELPORT} -ge 6 ] && G4_LINES="${G4_LINES}5,"
+		[ "${H323_L7_IN_G4}" = 1 -a ${TELPORT} -ge 7 ] && G4_LINES="${G4_LINES}6,"
+		[ "${H323_L8_IN_G4}" = 1 -a ${TELPORT} -ge 8 ] && G4_LINES="${G4_LINES}7,"
+		[ -n "${G4_LINES}" ] && IPP_PARAMS4="$IPP_PARAMS4 --group3_lines $G4_LINES"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_GROUP4_NUMBER}" || PHONE_NUMBER="${H323_GROUP4_NUMBER}"
+	fi
+	if [ -n "${H323_GROUP5_GKADDR}" -a "${TELPORT}" -ge 5 ]
+	then
+		IPP_PARAMS5="--group4_gkaddr ${H323_GROUP5_GKADDR}"
+		[ -n "${H323_GROUP5_NUMBER}" ] && IPP_PARAMS5="$IPP_PARAMS5 --group4_number  ${H323_GROUP5_NUMBER}"
+		[ -n "${H323_GROUP5_H323_ID}" ] && IPP_PARAMS5="$IPP_PARAMS5 --group4_number  [h323-ID:]${H323_GROUP5_H323_ID}"
+		[ -n "${H323_GROUP5_GW_PREFIX}" ] && IPP_PARAMS5="$IPP_PARAMS5 --group4_gw_prefix ${H323_GROUP5_GW_PREFIX}"
+		if [ "${H323_G5_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS5="$IPP_PARAMS5 --group4_crypt_mode ${H323_G5_VOS_MODE}"
+		fi
+		if [ "${H323_GROUP5_AUTH}" = 1 ];  then
+			IPP_PARAMS5="$IPP_PARAMS5  --group4_h235_id ${H323_GROUP5_H235_ID} --group4_h235_passwd ${H323_GROUP5_H235_PASSWD}"
+		fi
+		[ "${H323_L1_IN_G5}" = 1 ] && G5_LINES="${G5_LINES}0,"
+		[ "${H323_L2_IN_G5}" = 1 ] && G5_LINES="${G5_LINES}1,"
+		[ "${H323_L3_IN_G5}" = 1 ] && G5_LINES="${G5_LINES}2,"
+		[ "${H323_L4_IN_G5}" = 1 ] && G5_LINES="${G5_LINES}3,"
+		[ "${H323_L5_IN_G5}" = 1 ] && G5_LINES="${G5_LINES}4,"
+		[ "${H323_L6_IN_G5}" = 1 -a ${TELPORT} -ge 6 ] && G5_LINES="${G5_LINES}5,"
+		[ "${H323_L7_IN_G5}" = 1 -a ${TELPORT} -ge 7 ] && G5_LINES="${G5_LINES}6,"
+		[ "${H323_L8_IN_G5}" = 1 -a ${TELPORT} -ge 8 ] && G5_LINES="${G5_LINES}7,"
+		[ -n "${G5_LINES}" ] && IPP_PARAMS5="$IPP_PARAMS5 --group4_lines $G5_LINES"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_GROUP5_NUMBER}" || PHONE_NUMBER="${H323_GROUP5_NUMBER}"
+	fi
+	if [ -n "${H323_GROUP6_GKADDR}" -a "${TELPORT}" -ge 6 ]
+	then
+		IPP_PARAMS6="--group5_gkaddr ${H323_GROUP6_GKADDR}"
+		[ -n "${H323_GROUP6_NUMBER}" ] && IPP_PARAMS6="$IPP_PARAMS6 --group5_number  ${H323_GROUP6_NUMBER}"
+		[ -n "${H323_GROUP6_H323_ID}" ] && IPP_PARAMS6="$IPP_PARAMS6 --group5_number  [h323-ID:]${H323_GROUP6_H323_ID}"
+		[ -n "${H323_GROUP6_GW_PREFIX}" ] && IPP_PARAMS6="$IPP_PARAMS6 --group5_gw_prefix ${H323_GROUP6_GW_PREFIX}"
+		if [ "${H323_G6_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS6="$IPP_PARAMS6 --group5_crypt_mode ${H323_G6_VOS_MODE}"
+		fi
+		if [ "${H323_GROUP6_AUTH}" = 1 ];  then
+			IPP_PARAMS6="$IPP_PARAMS6  --group5_h235_id ${H323_GROUP6_H235_ID} --group5_h235_passwd ${H323_GROUP6_H235_PASSWD}"
+		fi
+		[ "${H323_L1_IN_G6}" = 1 ] && G6_LINES="${G6_LINES}0,"
+		[ "${H323_L2_IN_G6}" = 1 ] && G6_LINES="${G6_LINES}1,"
+		[ "${H323_L3_IN_G6}" = 1 ] && G6_LINES="${G6_LINES}2,"
+		[ "${H323_L4_IN_G6}" = 1 ] && G6_LINES="${G6_LINES}3,"
+		[ "${H323_L5_IN_G6}" = 1 ] && G6_LINES="${G6_LINES}4,"
+		[ "${H323_L6_IN_G6}" = 1 ] && G6_LINES="${G6_LINES}5,"
+		[ "${H323_L7_IN_G6}" = 1 -a ${TELPORT} -ge 7 ] && G6_LINES="${G6_LINES}6,"
+		[ "${H323_L8_IN_G6}" = 1 -a ${TELPORT} -ge 8 ] && G6_LINES="${G6_LINES}7,"
+		[ -n "${G6_LINES}" ] && IPP_PARAMS6="$IPP_PARAMS6 --group5_lines $G6_LINES"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_GROUP6_NUMBER}" || PHONE_NUMBER="${H323_GROUP6_NUMBER}"
+	fi
+	if [ -n "${H323_GROUP7_GKADDR}" -a "${TELPORT}" -ge 7 ]
+	then
+		IPP_PARAMS7="--group6_gkaddr ${H323_GROUP7_GKADDR}"
+		[ -n "${H323_GROUP7_NUMBER}" ] && IPP_PARAMS7="$IPP_PARAMS7 --group6_number  ${H323_GROUP7_NUMBER}"
+		[ -n "${H323_GROUP7_H323_ID}" ] && IPP_PARAMS7="$IPP_PARAMS7 --group6_number  [h323-ID:]${H323_GROUP7_H323_ID}"
+		[ -n "${H323_GROUP7_GW_PREFIX}" ] && IPP_PARAMS7="$IPP_PARAMS7 --group6_gw_prefix ${H323_GROUP7_GW_PREFIX}"
+		if [ "${H323_G7_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS7="$IPP_PARAMS7 --group6_crypt_mode ${H323_G7_VOS_MODE}"
+		fi
+		if [ "${H323_GROUP7_AUTH}" = 1 ];  then
+			IPP_PARAMS7="$IPP_PARAMS7  --group6_h235_id ${H323_GROUP7_H235_ID} --group6_h235_passwd ${H323_GROUP7_H235_PASSWD}"
+		fi
+		[ "${H323_L1_IN_G7}" = 1 ] && G7_LINES="${G7_LINES}0,"
+		[ "${H323_L2_IN_G7}" = 1 ] && G7_LINES="${G7_LINES}1,"
+		[ "${H323_L3_IN_G7}" = 1 ] && G7_LINES="${G7_LINES}2,"
+		[ "${H323_L4_IN_G7}" = 1 ] && G7_LINES="${G7_LINES}3,"
+		[ "${H323_L5_IN_G7}" = 1 ] && G7_LINES="${G7_LINES}4,"
+		[ "${H323_L6_IN_G7}" = 1 ] && G7_LINES="${G7_LINES}5,"
+		[ "${H323_L7_IN_G7}" = 1 ] && G7_LINES="${G7_LINES}6,"
+		[ "${H323_L8_IN_G7}" = 1 -a ${TELPORT} -ge 8 ] && G7_LINES="${G7_LINES}7,"
+		[ -n "${G7_LINES}" ] && IPP_PARAMS7="$IPP_PARAMS7 --group6_lines $G7_LINES"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_GROUP7_NUMBER}" || PHONE_NUMBER="${H323_GROUP7_NUMBER}"
+	fi
+	if [ -n "${H323_GROUP8_GKADDR}" -a "${TELPORT}" -ge 8 ]
+	then
+		IPP_PARAMS8="--group7_gkaddr ${H323_GROUP8_GKADDR}"
+		[ -n "${H323_GROUP8_NUMBER}" ] && IPP_PARAMS8="$IPP_PARAMS8 --group7_number  ${H323_GROUP8_NUMBER}"
+		[ -n "${H323_GROUP8_H323_ID}" ] && IPP_PARAMS8="$IPP_PARAMS8 --group7_number  [h323-ID:]${H323_GROUP8_H323_ID}"
+		[ -n "${H323_GROUP8_GW_PREFIX}" ] && IPP_PARAMS8="$IPP_PARAMS8 --group7_gw_prefix ${H323_GROUP8_GW_PREFIX}"
+		if [ "${H323_G8_VOS_ENABLE}" = 1 ]; then
+		       	IPP_PARAMS8="$IPP_PARAMS8 --group7_crypt_mode ${H323_G8_VOS_MODE}"
+		fi
+		if [ "${H323_GROUP8_AUTH}" = 1 ];  then
+			IPP_PARAMS8="$IPP_PARAMS8  --group7_h235_id ${H323_GROUP8_H235_ID} --group7_h235_passwd ${H323_GROUP8_H235_PASSWD}"
+		fi
+		[ "${H323_L1_IN_G8}" = 1 ] && G8_LINES="${G8_LINES}0,"
+		[ "${H323_L2_IN_G8}" = 1 ] && G8_LINES="${G8_LINES}1,"
+		[ "${H323_L3_IN_G8}" = 1 ] && G8_LINES="${G8_LINES}2,"
+		[ "${H323_L4_IN_G8}" = 1 ] && G8_LINES="${G8_LINES}3,"
+		[ "${H323_L5_IN_G8}" = 1 ] && G8_LINES="${G8_LINES}4,"
+		[ "${H323_L6_IN_G8}" = 1 ] && G8_LINES="${G8_LINES}5,"
+		[ "${H323_L7_IN_G8}" = 1 ] && G8_LINES="${G8_LINES}6,"
+		[ "${H323_L8_IN_G8}" = 1 ] && G8_LINES="${G8_LINES}7,"
+		[ -n "${G8_LINES}" ] && IPP_PARAMS8="$IPP_PARAMS8 --group7_lines $G8_LINES"
+		[ -n "$PHONE_NUMBER" ] && PHONE_NUMBER="$PHONE_NUMBER,${H323_GROUP8_NUMBER}" || PHONE_NUMBER="${H323_GROUP8_NUMBER}"
+	fi
+	IPP_PARAMS="--enable-group-prefix=1"
+fi
+
+setsyscfg PHONE_NUMBER=$PHONE_NUMBER
+
+if [ "${H323_ENDPOINT_MODE}" = DIRECT_MODE ]
+then
+	[ -z "${Q931_PORT}" ] && transport="--q931-port=1720"
+	[ -n "${H323_DEFAULT_GATEWAY}" ] && GROUP0="${H323_DEFAULT_GATEWAY}"
+	[ -n "${H323_TRUNK1_GATEWAY}" ] && GROUP0="$GROUP0,${H323_TRUNK1_GATEWAY}"
+        [ -n "${H323_TRUNK2_GATEWAY}" ] && GROUP0="$GROUP0,${H323_TRUNK2_GATEWAY}"
+	transport="$transport --group0_callerip="
+        transport="$transport$GROUP0"
+else
+
+[ -n "${H323_NAT_TRAVERSAL}" -a "${H323_NAT_TRAVERSAL}" != NONE ] && transport="-t ${H323_NAT_TRAVERSAL}"
+
+[ "${H323_NAT_TRAVERSAL}" = "CITRON" ] && transport="--enable_citron=1"
+
+if [ "${H323_NAT_TRAVERSAL}" = "RELAY" ]
+then
+	transport="$transport --relay-server=${H323_RELAY_SERVER} --relay-bind-ext1"
+	[ -n "${H323_RELAY_SERVER1}" ] && transport="$transport --relay-server=${H323_RELAY_SERVER1}"
+	[ -n "${H323_RELAY_SERVER2}" ] && transport="$transport --relay-server=${H323_RELAY_SERVER2}"
+	[ -n "${H323_RELAY_SERVER3}" ] && transport="$transport --relay-server=${H323_RELAY_SERVER3}"
+	[ -n "${H323_RELAY_SERVER4}" ] && transport="$transport --relay-server=${H323_RELAY_SERVER4}"
+
+	[ "${H323_RELAY_ENCRYPT}" = 1 ] && transport="$transport --relay-encrypt"
+	[ "${H323_RELAY_MODE}" = 1 ] && transport="$transport --relay-udp-ext1"
+	[ "${H323_RELAY_MODE}" = 2 ] && transport="$transport --relay-udp-over-tcp"
+fi
+fi
+
+#[ "${EARLY_MEDIA}" = "1" ] && IPP_PARAMS="$IPP_PARAMS --enable-early-media 1"
+IPP_PARAMS="$IPP_PARAMS --enable-early-media 1 --faststart-extend 1 --billing_support 1"
+
+echo IPPSTART > /etc/ipin
+exec /usr/bin/ipp $IPP_PARAMS  $IPP_PARAMS1 $IPP_PARAMS2 $IPP_PARAMS3 $IPP_PARAMS4 $IPP_PARAMS5 $IPP_PARAMS6 $IPP_PARAMS7 $IPP_PARAMS8 $transport
