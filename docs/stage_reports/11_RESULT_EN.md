@@ -32,3 +32,18 @@ Carrier commands and tariff rules require verified operator evidence. Balance qu
 The call fixture supplies controlled dial, progress, and hangup. Live calls require a gateway profile with verified call reference ownership and safe restart behavior. End-to-end temporary routing has a SoftSIM fixture. SIMbank and PC/SC have independent offline provider tests and still need end-to-end scheduler acceptance. Broad voice media and external outbox delivery remain outside this lab. [Native SIM evidence](../NATIVE_SIM_PROTOCOL_SPEC_EN.md) · [SIM activity requirements](../SIM_OVERVIEW_BALANCE_ACTIVITY_REQUIREMENTS_EN.md)
 
 Stage 12 builds the portal and NOC dashboard. [Stage 12 prompt](../../prompts/12_portal_summary.md)
+
+## Free call directory follow-up
+
+ACT-23 and ACT-T17 add separate free call evidence for the home and visited networks. Migration 012 preserves old call history. It leaves legacy destinations without approval unless they match a current directory entry at planning time. An unverified legacy job cannot dial. The worker parses the English and Russian examples, stores the original SMS in the protected inbox, and creates pending candidates under the current SIM and serving PLMN. [Migration](../../goipcontrol/migrations/012_free_call_destinations.sql) · [Directory and evidence](../FREE_CALL_NUMBERS_EN.md)
+
+The PostgreSQL integration tests verify a domestic short code, both welcome SMS examples, one-time roaming approval, a serving PLMN change before dial, and withdrawal of an approved number. The 011 upgrade test preserves the historical destination and creates no approved entry. [Integration tests](../../tests_postgres/test_subscription_activity.py)
+
+| Check | Result |
+|---|---|
+| `python3 tools/check_dev.py` | 122 application and codec tests and 60 reference tests passed. JavaScript syntax passed. |
+| `bash tools/test_postgres.sh --ui` | 63 PostgreSQL tests passed. The FastAPI DOM check covered 22 sections and 17 dialogs. |
+| `npm run test:ui` | The SQLite DOM check covered 20 sections and 14 dialogs. |
+| `python3 tools/build_openapi.py` | Runtime and published OpenAPI agree on 97 paths and 128 operations. |
+
+The initial home sources to check are the official support pages for MTS Russia and MTN South Africa. The cloud environment denied requests to both sites during this check. The directory has no preloaded home entries. [Home source list](../FREE_CALL_NUMBERS_EN.md#home-operator-sources-to-verify)

@@ -89,6 +89,13 @@ try {
       english(document.querySelector('#modal').textContent, 'activity policy editor');
       document.querySelector('#modal [data-close]').click();
       dialogs++;
+      document.querySelector('[data-subscription="free-numbers"]').click();
+      await waitFor(() => document.querySelector('[data-subscription="free-add"]'), 'Free call directory');
+      document.querySelector('[data-subscription="free-add"]').click();
+      await waitFor(() => document.querySelector('#subscription-free-home [name=source_url]'), 'Home free call entry');
+      english(document.querySelector('#modal').textContent, 'home free call entry');
+      document.querySelector('#modal [data-close]').click();
+      dialogs++;
       simSummary = true;
     }
     if (hash === '#softsim') {

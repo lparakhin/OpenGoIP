@@ -8,7 +8,7 @@ from portal.db import uid
 
 from .database import Connection
 from .jobs import QueueError, queue_in_transaction
-from . import balance
+from . import balance, free_calls
 from .network_store import clock, encoded
 from .subscription_store import actor, binding_for, event, live_context, sim_identity
 
@@ -137,10 +137,11 @@ def allocation(db, run, now):
                                                  (line, now)).fetchone():
         state(db, run, 'deferred_busy', 'line_arbiter_busy', now)
         return
-    context, reason, _ = live_context(db, sim['id'], line, now)
+    context, reason, projection = live_context(db, sim['id'], line, now)
     if context is None:
         state(db, run, 'waiting_registration', reason, now)
         return
+    route_id, dial = None, run['destination']
     if run['kind'] == 'sms':
         target = uid()
         db.execute('INSERT INTO messages (id,direction,line_id,sim_id,recipient,text,status,created_at) '
@@ -149,10 +150,15 @@ def allocation(db, run, now):
         job_id = job(db, user, 'sms.send', target, {'activity_run': run['id']})
         queue_in_transaction(db, job_id, 'sms_lab')
     else:
+        route, reason = free_calls.select(db, sim, context, projection, now, run['spec'].get('destination'))
+        if route is None:
+            state(db, run, 'deferred_free_call_number', reason, now)
+            return
+        route_id, dial = route['id'], route['dial']
         job_id = job(db, user, 'activity.call', line, {'activity_run': run['id']})
         queue_in_transaction(db, job_id, 'activity_call_lab')
-    db.execute('UPDATE activity_runs SET job_id=?,line_id=?,context=?::jsonb WHERE id=?',
-               (job_id, line, encoded(context), run['id']))
+    db.execute('UPDATE activity_runs SET job_id=?,line_id=?,context=?::jsonb,call_destination_id=?,destination=? WHERE id=?',
+               (job_id, line, encoded(context), route_id, dial, run['id']))
     state(db, run, 'queued', 'native_job_queued', now)
 
 
@@ -188,7 +194,7 @@ def dispatch(db, run, epoch, now, *, charge=False):
         return True
     sim = row(db, 'sims', run['sim_id'])
     policy = effective(db, sim)
-    context, reason, _ = live_context(db, sim['id'], run['line_id'], now, epoch=epoch)
+    context, reason, projection = live_context(db, sim['id'], run['line_id'], now, epoch=epoch)
     user = policy_actor(db, policy, sim, run['line_id'], run['kind'])
     if not user or (policy['id'], policy['revision']) != (run['policy_id'], run['revision']):
         reason = 'policy_or_permission_changed'
@@ -201,6 +207,10 @@ def dispatch(db, run, epoch, now, *, charge=False):
         condition = balance.projection(db, sim, now)['health']
         if (rule == 'require_healthy' and condition != 'healthy') or (rule == 'block_critical' and condition == 'critical'):
             reason = 'balance_policy_blocked'
+    if not reason and run['kind'] == 'call':
+        route, missing = free_calls.select(db, sim, context, projection, now, run['spec'].get('destination'))
+        if route is None or (route['id'], route['dial']) != (run['call_destination_id'], run['destination']):
+            reason = missing or 'free_call_destination_changed'
     if not reason and charge and run['dispatched_at'] is None:
         reason = quota_reason(db, run, now)
     if reason or run['completed_at'] is not None:
@@ -265,7 +275,7 @@ def materialize(db, sim, policy, kind, spec, now, *, force=False):
     result = db.execute('INSERT INTO activity_runs (id,policy_id,revision,sim_id,identity,spec,kind,destination,occurrence,next_try,deadline,state,reason,completed_at) '
                         'VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id',
                         (run_id, policy['id'], policy['revision'], sim['id'], sim_identity(sim), encoded(spec), kind,
-                         spec['destination'], due, due + jitter(sim['id'], kind, due, spec.get('jitter', 0)),
+                         spec['destination'] if kind == 'sms' else '', due, due + jitter(sim['id'], kind, due, spec.get('jitter', 0)),
                          due + timedelta(seconds=spec.get('grace', 1800)), initial,
                          'organic_sms:' + covered if covered else 'scheduled_occurrence', now if covered else None)).fetchone()
     if result:

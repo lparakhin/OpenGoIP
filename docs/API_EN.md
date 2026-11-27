@@ -1,6 +1,6 @@
 # Portal API
 
-The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 93 paths and 123 operations. [Machine-readable contract](openapi.json)
+The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 97 paths and 128 operations. [Machine-readable contract](openapi.json)
 
 ## Basic address
 
@@ -25,6 +25,8 @@ SoftSIM metadata is available at `GET /api/v1/software-sims`, `GET /api/v1/softw
 `GET /api/v1/sims/summary` returns independent registration, balance, and activity states with filtered counts and pagination. `GET /api/v1/sims/summary/export` returns the filtered CSV. `GET /api/v1/sims/{id}/balances` and `GET /api/v1/sims/{id}/activity` return history. An operator can request a balance query at `POST /api/v1/sims/{id}/balance-queries`. An administrator can publish a profile at `POST /api/v1/balance-profiles` or set an expiring manual override at `POST /api/v1/sims/{id}/balance-override`. [Subscription lab guide](SUBSCRIPTION_ACTIVITY_LAB_EN.md)
 
 `/api/v1/sim-activity-policies` supports policy creation and reading. An administrator can edit, preview at an expected revision, enable, pause, run, or retire a policy. Retirement uses `DELETE` with the `expected_revision` JSON field and keeps the run ledger. Use the CSRF token and idempotency key for writes. `GET /api/v1/sim-activity-runs` returns scoped runs, and `GET /api/v1/subscription/events` returns redacted events. [Machine-readable contract](openapi.json)
+
+Administrators use `/api/v1/free-call-destinations` to read the free call directory and add a home number with its official source. `GET /api/v1/free-call-destinations/{id}` gives access to the source evidence. `POST /api/v1/free-call-destinations/{id}/approve` approves a welcome SMS candidate. `POST /api/v1/free-call-destinations/{id}/retire` removes a number from selection. Both operations keep the audit record and take an empty JSON object. [Free call directory](FREE_CALL_NUMBERS_EN.md)
 
 ## Entry and change
 

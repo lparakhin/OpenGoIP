@@ -9,7 +9,7 @@ from portal.db import uid
 from portal.permissions import visibility
 from portal.resources import APIError, audit, row
 
-from . import activity, balance, network_store
+from . import activity, balance, free_calls, network_store
 from .jobs import QueueError
 from .subscription_store import binding_for, live_context
 
@@ -18,13 +18,14 @@ ROOT = '/api/v1/'
 SIM = re.compile(r'sims/([^/]+)/(balances|balance-queries|balance-override|activity)')
 POLICY = re.compile(r'sim-activity-policies/([^/]+)(?:/(preview|enable|pause|run))?')
 RUN = re.compile(r'sim-activity-runs/([^/]+)(?:/(cancel))?')
+CALL_NUMBER = re.compile(r'free-call-destinations/([^/]+)(?:/(approve|retire))?')
 PATHS = ('sims/summary', 'sims/summary/export', 'balance-profiles', 'sim-activity-policies', 'sim-activity-runs',
-         'subscription/events')
+         'subscription/events', 'free-call-destinations')
 
 
 def handles(path):
     tail = path.removeprefix(ROOT)
-    return tail in PATHS or any(pattern.fullmatch(tail) for pattern in (SIM, POLICY, RUN))
+    return tail in PATHS or any(pattern.fullmatch(tail) for pattern in (SIM, POLICY, RUN, CALL_NUMBER))
 
 
 def visible_sims(db, user, params=None):
@@ -77,7 +78,9 @@ def run_public(run, administrative=False):
     if not administrative and public['reason'].startswith('organic_sms:'):
         public['reason'] = 'organic_sms'
     if administrative:
-        public['destination'] = run['destination']
+        public['destination'] = run['destination'] or None
+        if run['kind'] == 'call':
+            public['call_destination_id'] = run['call_destination_id']
     return public
 
 
@@ -191,6 +194,16 @@ def coverage(db, user, policy):
 def read(db, user, path, query):
     path = path.removeprefix(ROOT)
     now = network_store.clock(db)
+    if path == 'free-call-destinations':
+        require_admin(user)
+        records = db.execute('SELECT * FROM free_call_destinations ORDER BY retired_at NULLS FIRST, '
+                             'approved_at NULLS FIRST, observed_at DESC,priority,id')
+        items = (free_calls.public(record,now) for record in records)
+        return page([item for item in items if all(key not in query or item[key]==query[key]
+                    for key in ('home_plmn','serving_plmn','state'))],query)
+    if match := CALL_NUMBER.fullmatch(path):
+        require_admin(user)
+        return free_calls.details(db,match[1],now)
     if path in ('sims/summary','sims/summary/export'):
         items = summarize(db,user,query,now)
         if path.endswith('/export'):
@@ -282,6 +295,10 @@ def mutate(db,user,tail,method,body,now):
             raise ValueError('Select the currency for the override')
         return balance.override(db,user,sim,body['currency'],string(body['amount'],24),integer(body['seconds'],60,604800),now)
     require_admin(user)
+    if tail=='free-call-destinations':
+        return free_calls.add_home(db,user,body,now)
+    if match := CALL_NUMBER.fullmatch(tail):
+        return free_calls.change(db,user,match[1],match[2],body,now)
     if tail=='balance-profiles':
         fields(body,('code','expected_revision','spec'))
         code = string(body['code'],48)

@@ -159,11 +159,11 @@ def timezone(value):
 
 
 def activity_action(kind, spec):
-    obj = fields(spec, ('mode', 'timezone', 'destination', 'qualify'),
+    obj = fields(spec, ('mode', 'timezone', 'qualify'),
                  ('seconds', 'at', 'weekday', 'day', 'window', 'jitter', 'grace', 'backoff', 'per_sim', 'per_destination',
-                  'global_limit', 'text', 'max_segments', 'setup_seconds', 'ring_seconds', 'connected_seconds', 'max_minutes'))
+                  'global_limit', 'text', 'max_segments', 'setup_seconds', 'ring_seconds', 'connected_seconds', 'max_minutes',
+                  'destination'))
     timezone(obj['timezone'])
-    destination(obj['destination'])
     if obj['mode'] in ('interval', 'inactivity'):
         integer(obj.get('seconds'), 60, 86400 * 366)
     elif obj['mode'] in ('daily', 'weekly', 'monthly'):
@@ -184,6 +184,7 @@ def activity_action(kind, spec):
     ):
         integer(obj.get(key, default), low, high)
     if kind == 'sms':
+        destination(obj.get('destination'))
         if obj['qualify'] not in ('submitted', 'delivered'):
             raise ValueError('Select the required SMS result')
         parts = sms_wire.segments(string(obj.get('text'), 320), sms_wire.Profile('activity-validation'))
@@ -191,6 +192,8 @@ def activity_action(kind, spec):
         if len(parts) > limit:
             raise ValueError('The activity template exceeds the segment quota')
     elif kind == 'call':
+        if 'destination' in obj:
+            destination(obj['destination'], service=True)
         if obj['qualify'] not in ('ringing', 'connected'):
             raise ValueError('Select the required call progress')
         for key, default, last in (('setup_seconds', 15, 60), ('ring_seconds', 20, 120),

@@ -6,7 +6,7 @@ import json
 from goipcore import sms_wire as wire
 from goipcore import telemetry
 
-from . import activity, balance, network_store
+from . import activity, balance, free_calls, network_store
 from .database import Connection
 from .jobs import Lease, QueueError, active_attempt, change_status, close_attempt, snapshot_matches, start_attempt
 
@@ -349,6 +349,7 @@ class SmsLedger:
                 delivery(db, epoch, event.metadata['sms_no'], event.metadata['num'], admission.profile)
             if inserted and event.kind == 'RECEIVE':
                 balance.consume_sms(db, admission.line_id, epoch, inserted['id'])
+                free_calls.capture(db, context, epoch, inserted['id'], event.text)
             return (wire.acknowledge(event),)
 
     def network_ticket(self, peer):

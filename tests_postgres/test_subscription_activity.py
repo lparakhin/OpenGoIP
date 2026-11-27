@@ -13,6 +13,7 @@ from goipcontrol.softsim_api import create as create_softsim, change as change_s
 from goipcontrol.softsim_lab import SoftSimLab
 from goipcontrol.softsim_secrets import SoftSimVault
 from goipcore.sms_wire import Profile
+from tests.test_free_calls import MTS_WELCOME, MTN_WELCOME
 from tests.test_subscription import PROFILE
 from tests.test_softsim import KEY, OPC
 
@@ -222,6 +223,7 @@ class SubscriptionTests(NetworkFixture):
 
     def test_call_watchdog_restarts_without_dial_and_holds_uncertain_line(self):
         asyncio.run(self.connect())
+        self.home_free_number(CALL['destination'])
         policy=self.policy({'call':CALL})
         run,=self.plan(policy)
         calls=CallLab(self.settings)
@@ -247,6 +249,75 @@ class SubscriptionTests(NetworkFixture):
         self.post(f'bindings/{self.binding}/actions',{'action':'release','expected_generation':1},status=409)
         self.assertTrue(calls.observe(ref.reference,ref.line_id,ref.epoch,'absent'))
         self.assertEqual(self.run_view(unresolved)['state'],'unknown')
+
+    def home_free_number(self, dial, priority=100):
+        return self.post('free-call-destinations',{'home_plmn':'25002','dial':dial,'priority':priority,
+                         'source_url':'https://operator.example/home-free-call','source_note':'Synthetic fixture only'})
+
+    def test_call_route_switches_from_home_shortcode_to_reviewed_roaming_number(self):
+        async def execute():
+            ticket=await self.connect()
+            self.post(f'groups/{self.group}/roaming-policy',{'mode':'allowed'})
+            await self.reply(90,'carrier',MTN_WELCOME)
+            self.assertEqual(self.read('/api/v1/free-call-destinations')['total'],0)
+
+            # A stored policy destination only has priority inside the approved scope.
+            policy=self.policy({'call':CALL})
+            home_run,=self.plan(policy)
+            home_details=self.run_view(home_run)
+            self.assertEqual(home_details['reason'],'free_call_home_number_missing')
+            self.assertIsNone(home_details['job_id'])
+
+            self.home_free_number('+12025550125',priority=10)
+            short=self.home_free_number('0890',priority=1)
+            self.sql('UPDATE activity_runs SET next_try=clock_timestamp() WHERE id=?',(home_run,))
+            self.scheduler.tick()
+            calls=CallLab(self.settings)
+            work=self.run_view(home_run)
+            home=calls.begin(calls.claim(work['job_id']))
+            self.assertEqual((home.destination,work['call_destination_id']),('0890',short['id']))
+            self.assertTrue(calls.observe(home.reference,home.line_id,home.epoch,'busy'))
+
+            moving,=self.plan(policy)
+            home_lease=calls.claim(self.run_view(moving)['job_id'])
+            await self.observe(self.worker,ticket,'+COPS: 0,2,"25099",7')
+            await self.observe(self.worker,ticket,'+CREG: 1,5')
+            self.assertIsNone(calls.begin(home_lease))
+            self.assertEqual(self.run_view(moving)['state'],'blocked')
+            await self.reply(91,'carrier',MTN_WELCOME)
+            await self.reply(91,'carrier',MTN_WELCOME)
+            await self.reply(92,'carrier',' '.join(MTS_WELCOME.split()))
+            entries=self.read('/api/v1/free-call-destinations',serving_plmn='25099')['items']
+            self.assertEqual({item['dial'] for item in entries},{'+2783135','+27831350000','+74957660166'})
+            self.assertEqual(len(entries),3)
+            self.assertTrue(all(item['state']=='pending_review' and item['sim_id']==self.sim for item in entries))
+            self.assertTrue(all('welcome_sms' not in item for item in entries))
+            route=next(item for item in entries if item['dial']=='+27831350000')
+            detail=f"/api/v1/free-call-destinations/{route['id']}"
+            self.assertEqual(self.read(detail)['welcome_sms']['text'],MTN_WELCOME)
+            viewer=self.post('users',{'username':'call-viewer','password':'Local-Test-Password!','role':'viewer'})
+            with self.client() as limited:
+                self.login(limited,'call-viewer')
+                self.assertEqual(limited.get(detail).status_code,403,viewer['id'])
+
+            run,=self.plan(policy)
+            pending=self.run_view(run)
+            self.assertEqual(pending['reason'],'free_call_roaming_number_missing_or_unapproved')
+            self.assertIsNone(pending['job_id'])
+            self.post(f"free-call-destinations/{route['id']}/approve",{})
+            self.sql('UPDATE activity_runs SET next_try=clock_timestamp() WHERE id=?',(run,))
+            self.scheduler.tick()
+            job_id=self.run_view(run)['job_id']
+            roaming=calls.begin(calls.claim(job_id))
+            self.assertEqual(roaming.destination,route['dial'])
+            self.assertTrue(calls.observe(roaming.reference,roaming.line_id,roaming.epoch,'busy'))
+
+            fenced,=self.plan(policy)
+            lease=calls.claim(self.run_view(fenced)['job_id'])
+            self.post(f"free-call-destinations/{route['id']}/retire",{})
+            self.assertIsNone(calls.begin(lease))
+            self.assertEqual(self.run_view(fenced)['state'],'blocked')
+        asyncio.run(execute())
 
     def test_temporary_softsim_binding_fair_capacity_and_release(self):
         self.sql("UPDATE bindings SET desired_state='released' WHERE id=?", (self.binding,))
@@ -294,6 +365,22 @@ class SubscriptionTests(NetworkFixture):
 
 
 class SubscriptionMigrationTests(PostgresCase):
+    def test_schema_eleven_preserves_old_call_runs_without_approving_the_number(self):
+        migrate(self.settings,target=11)
+        admin=self.seed_user()
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('s','Legacy SIM','fixture')")
+            db.execute("INSERT INTO activity_policies(id,name,scope,subject,owner,revision,enabled,spec) "
+                       "VALUES('p','Legacy activity','sim','s',?,1,true,'{}')",(admin,))
+            db.execute("INSERT INTO activity_policy_history(policy_id,revision,enabled,spec,actor_id) VALUES('p',1,true,'{}',?)",(admin,))
+            db.execute("INSERT INTO activity_runs(id,policy_id,revision,sim_id,identity,spec,kind,destination,occurrence,next_try,deadline,state,reason) "
+                       "VALUES('r','p',1,'s','legacy','{}','call','+12025550124',now(),now(),now(),'due','fixture')")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute("SELECT destination,call_destination_id FROM activity_runs WHERE id='r'").fetchone(),
+                             {'destination':'+12025550124','call_destination_id':None})
+            self.assertIsNone(db.execute('SELECT id FROM free_call_destinations').fetchone())
+
     def test_schema_ten_sms_inbox_remains_uncorrelated(self):
         migrate(self.settings,target=10)
         with Connection(self.settings) as db:

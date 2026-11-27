@@ -73,6 +73,8 @@ ACT-12. Watchdog performs hangup at expiry/ cancellation and checks terminal sta
 
 ACT-13. One active policy call per line and one active dispatch lease by SIM; busy production call/SMS/USSD treated modem arbiter by capability. By default, scheduled activity does not interrupt an existing user session. Limit concurrent calls, attempts/day, connected minutes/day and destination set. When the limit is reached, it is blocked/deferred with reason and overdue incident; not endless repetitions. Cash ceiling - only with a proven tariff model, not a fictitious cost guarantee.
 
+ACT-23. The scheduler must use free voice numbers for scheduled calls. A home directory entry must identify the home operator and the source that confirms the charge. It can contain an international number or a domestic service code. A roaming entry from a welcome SMS must identify the SIM and serving PLMN and must have approval before selection. The scheduler must check the entry and the network context again before dial. An unavailable or unapproved number must defer the call. [Free call directory](FREE_CALL_NUMBERS_EN.md)
+
 ## 6. All SIM, temporary binding and fault tolerance
 
 ACT-14. SIM in bank/PCSC/software provider without line must have a temporary destination path through scheduler. Policy sets compatible line pool, reservation lease, current assignment preservation, and restoration. Get exclusive provider+line lease, perform the usual bind/reset/registration controller, then action; after terminal cleanup release/restore according to policy. Do not overplay reset/APDU or take away a busy SIM for the sake of green statistics.
@@ -121,6 +123,7 @@ ACT-22. Events/outbox: balance.updated/unparsed/stale/low; sim.activity.due/over
 |ACT-T14|Exceeding quota or unknown cost|Enforced action limits; cost unknown is not substituted for the exact sum |
 |ACT-T15|UI Summary open/rebooted|Does not run balance query, SMS or call by itself |
 |ACT-T16|Cross-group API/export and raw SMS/USSD|No leakage SIM, balances, destinations or body |
+|ACT-T17|The same SIM changes from its home network to roaming. The welcome SMS gives two free voice numbers.|The scheduler uses the home directory on the home PLMN. It waits for approval in roaming and then uses the approved number for that SIM and serving PLMN. A network change or retired number prevents a queued call from dialing.|
 
 ## 9. Sources and boundaries
 

@@ -1,6 +1,6 @@
 # SIM balance and scheduled activity lab
 
-Use the FastAPI entry point and PostgreSQL schema 11. The local fixtures use synthetic SIM identities, gateway sessions, balance responses, SMS acknowledgments, and call progress. [PostgreSQL development guide](POSTGRESQL_DEVELOPMENT_EN.md) · [Integration fixtures](../tests_postgres/test_subscription_activity.py)
+Use the FastAPI entry point and PostgreSQL schema 12. The local fixtures use synthetic SIM identities, gateway sessions, balance responses, SMS acknowledgments, and call progress. [PostgreSQL development guide](POSTGRESQL_DEVELOPMENT_EN.md) · [Integration fixtures](../tests_postgres/test_subscription_activity.py)
 
 ## Read the SIM status
 
@@ -22,7 +22,7 @@ An operator can request a method from the SIM panel. A profile with `refresh_sec
 
 Create an all-SIM, group, or SIM policy in **Activity policies**. A SIM policy takes priority over a group policy, then the all-SIM policy. Pause keeps the same precedence. Retirement removes the policy from selection and retains its history. Preview coverage before enabling a revision. The portal uses a JSON editor for the settings. The API validates the scope and settings before saving the revision. [API contract](openapi.json)
 
-The example uses reserved North American numbering plan test destinations. Run it only against the offline fixture. SMS and calls have independent destinations, schedules, windows, and qualification criteria. Set `satisfy` to `all` or `any` for the projected policy health when both are present.
+The example uses a reserved North American test destination for SMS. The call action selects a free call number for the current network. Add a synthetic directory entry before you run the offline call fixture. SMS and calls have independent schedules, windows, and qualification criteria. Set `satisfy` to `all` or `any` for the projected policy health when both are present. [Free call directory](FREE_CALL_NUMBERS_EN.md)
 
 ```json
 {
@@ -44,7 +44,6 @@ The example uses reserved North American numbering plan test destinations. Run i
       "weekday": 0,
       "at": "11:30",
       "timezone": "Europe/Moscow",
-      "destination": "+12025550124",
       "qualify": "connected",
       "setup_seconds": 10,
       "ring_seconds": 20,

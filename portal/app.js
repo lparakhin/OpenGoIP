@@ -171,7 +171,7 @@ function subscriptionLabel(value){const text=String(value||'unknown').replaceAll
 function subscriptionBadge(value){
   const kind=['registered_home','registered_roaming','healthy','succeeded','skipped_covered'].includes(value)?'good':
     ['denied','critical','failed','overdue','blocked'].includes(value)?'bad':
-    ['low','searching','due','queued','awaiting_result','deferred_busy','deferred_capacity','waiting_registration'].includes(value)?'warn':'';
+    ['low','searching','due','queued','awaiting_result','deferred_busy','deferred_capacity','deferred_free_call_number','waiting_registration','pending_review'].includes(value)?'warn':'';
   return `<span class="badge ${kind}">${esc(subscriptionLabel(value))}</span>`;
 }
 function summarySearch(params){return new URLSearchParams(Object.entries(params).filter(([,value])=>value));}
@@ -196,7 +196,7 @@ async function subscriptionPage(spec,ticket){
     ['Critical balance',data.counts.critical_balance],['Missing balance',data.counts.missing_balance],['Activity due',data.counts.due],
     ['Activity overdue',data.counts.overdue],['Waiting for capacity',data.counts.deferred_capacity],['Activity disabled',data.counts.disabled_activity]];
   $('#content').innerHTML=pageHead(spec)+`<div class="kpis">${counts.map(([label,value])=>`<div class="kpi"><span class="kpi-label">${label}</span><div class="kpi-value">${value}</div></div>`).join('')}</div>
-    <section class="panel"><div class="panel-title"><button data-subscription="policies">Activity policies</button><a href="/api/v1/sims/summary/export?${esc(search)}" download>Download CSV</a></div>
+    <section class="panel"><div class="panel-title"><button data-subscription="policies">Activity policies</button>${me.role==='admin'?' <button data-subscription="free-numbers">Free call numbers</button>':''}<a href="/api/v1/sims/summary/export?${esc(search)}" download>Download CSV</a></div>
     <form id="subscription-filters" class="settings-form">
     <label>SIM label<input name="q" value="${esc(simSummaryFilters.q||'')}"></label>
     <label>Source${choice('source',['dbl_sim_bank','pcsc_reader','software_sim','gateway_local'])}</label>
@@ -204,7 +204,7 @@ async function subscriptionPage(spec,ticket){
     <label>Registration${choice('network',['registered_home','registered_roaming','searching','denied','unbound','not_observed'])}</label>
     <label>Balance${choice('balance',['recognized','unparsed','no_query','no_response','not_configured','stale','deferred','unsupported'])}</label>
     <label>Balance health${choice('balance_health',['healthy','low','critical','unknown'])}</label>
-    <label>Activity${choice('activity',['healthy','unknown','overdue','deferred_capacity','disabled'])}</label>
+    <label>Activity${choice('activity',['healthy','unknown','overdue','deferred_capacity','deferred_free_call_number','disabled'])}</label>
     <div><button type="submit">Apply filters</button></div></form>
     ${rows?`<div class="table-wrap"><table><thead><tr><th>SIM</th><th>Source and gateway</th><th>Registration</th><th>Balance</th><th>Activity</th><th>Overall</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><h3>No SIM records match the filters</h3></div>'}
     <div class="pager"><span>${data.total?offset+1:0}–${Math.min(offset+data.items.length,data.total)} of ${data.total}</span><button data-page="prev" ${offset===0?'disabled':''}>Previous</button><button data-page="next" ${offset+50>=data.total?'disabled':''}>Next</button></div></section>`;
@@ -234,8 +234,41 @@ function subscriptionEditor(record){
     <label>Name<input name="name" required value="${esc(record?.name||'')}"></label>
     ${record?'':'<label>Scope<select name="scope"><option value="all">All SIM cards</option><option value="group">Group</option><option value="sim">SIM</option></select></label><label data-scope hidden>Scope member<select name="subject"><option value="">Select scope member</option></select></label>'}
     <label>Policy settings<textarea name="spec" rows="12" required>${esc(JSON.stringify(initial,null,2))}</textarea></label>
-    <p class="field-hint">Use an IANA timezone and an E.164 destination for each action. A new or edited policy is paused.</p><p id="form-error" class="error" role="alert"></p>
+    <p class="field-hint">Use an IANA timezone for each action and an E.164 destination for SMS. Calls use the free call directory for the current network. A new or edited policy is paused.</p><p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary" type="submit">Save</button></div></form>`);
+}
+async function showFreeNumbers(offset=0){
+  const list=await api(`free-call-destinations?limit=25&offset=${offset}`);
+  const rows=list.items.map(item=>`<div class="module-row"><div><strong>${esc(item.dial)}</strong>
+    <small>Home ${esc(item.home_plmn)}${item.serving_plmn?` · Roaming on ${esc(item.serving_plmn)}`:''}${item.brand?` · ${esc(item.brand)}`:''}</small></div>
+    <div class="row-actions">${subscriptionBadge(item.state)}<button data-subscription="free-detail" data-id="${esc(item.id)}">Review source</button></div></div>`).join('');
+  modal('Free call numbers',`<div class="modal-actions"><button class="primary" data-subscription="free-add">Add home number</button></div>
+    ${rows||'<p>No free call numbers are available.</p>'}
+    ${list.total>25?`<div class="pager"><span>${offset+1}–${offset+list.items.length} of ${list.total}</span>
+      <button data-subscription="free-numbers" data-offset="${Math.max(0,offset-25)}" ${offset===0?'disabled':''}>Previous</button>
+      <button data-subscription="free-numbers" data-offset="${offset+25}" ${offset+25>=list.total?'disabled':''}>Next</button></div>`:''}`);
+}
+function editHomeFreeNumber(){
+  modal('Add home free call number',`<form id="subscription-free-home" class="settings-form">
+    <label>Home PLMN<input name="home_plmn" pattern="[0-9]{5,6}" inputmode="numeric" required></label>
+    <label>MVNO operator ID<input name="brand" maxlength="64"></label>
+    <label>Dial number<input name="dial" maxlength="16" required></label>
+    <label>Official operator page<input name="source_url" type="url" maxlength="1024" required></label>
+    <label>Free call conditions for these subscribers<textarea name="source_note" maxlength="500" required></textarea></label>
+    <p id="form-error" class="error" role="alert"></p><div class="modal-actions"><button type="button" data-subscription="free-numbers">Back</button>
+    <button class="primary" type="submit">Add number</button></div></form>`);
+}
+async function showFreeNumber(id){
+  const item=await api(`free-call-destinations/${id}`);
+  const context=item.serving_plmn?`SIM ${entityName('sims',item.sim_id)} · Roaming on ${item.serving_plmn}`:`Home PLMN ${item.home_plmn}`;
+  const evidence=item.welcome_sms?`<p>Welcome SMS sender ${esc(item.welcome_sms.sender)}</p><p class="welcome-sms-text">${esc(item.welcome_sms.text)}</p>`:
+    `<p>${esc(item.source_note)}</p><p><a href="${esc(item.source_url)}" target="_blank" rel="noopener noreferrer">Official operator page</a></p>`;
+  modal(`Free call number ${item.dial}`,`<p>${esc(context)} · ${subscriptionBadge(item.state)}</p>
+    ${evidence}<p>Recorded ${date(item.observed_at)} · Valid until ${date(item.expires_at)}</p>
+    ${item.state==='pending_review'?'<p>Confirm that the operator offers this call free of charge to this SIM on the recorded network.</p>':''}
+    <div class="modal-actions"><button data-subscription="free-numbers">Back</button>
+    ${item.state==='pending_review'?`<button class="primary" data-subscription="free-approve" data-id="${esc(id)}">Approve number</button>`:''}
+    ${item.state!=='retired'?`<button data-subscription="free-retire" data-id="${esc(id)}">Retire number</button>`:''}</div>`);
 }
 document.addEventListener('change',event=>{
   const form=event.target.closest('#subscription-policy');
@@ -251,6 +284,14 @@ document.addEventListener('click',async event=>{
   try{
     if(action==='sim')return await showSubscription(id);
     if(action==='policies')return await showPolicies();
+    if(action==='free-numbers')return await showFreeNumbers(Number(button.dataset.offset||0));
+    if(action==='free-add')return editHomeFreeNumber();
+    if(action==='free-detail')return await showFreeNumber(id);
+    if(action==='free-approve'||action==='free-retire'){
+      button.disabled=true;
+      await api(`free-call-destinations/${id}/${action.slice(5)}`,{method:'POST',body:'{}'});
+      return await showFreeNumber(id);
+    }
     if(action==='add')return subscriptionEditor();
     if(action==='edit')return subscriptionEditor(await api(`sim-activity-policies/${id}`));
     if(action==='preview'){
@@ -279,6 +320,9 @@ document.addEventListener('submit',async event=>{
       const result=await api(`sims/${form.dataset.id}/balance-queries`,{method:'POST',body:JSON.stringify(data)});
       toast(subscriptionLabel(result.reason));
       await showSubscription(form.dataset.id);
+    }else if(form.id==='subscription-free-home'){
+      await api('free-call-destinations',{method:'POST',body:JSON.stringify(data)});
+      await showFreeNumbers();
     }else{
       const spec=JSON.parse(data.spec);
       const id=form.dataset.id;
