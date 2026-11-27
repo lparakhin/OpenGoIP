@@ -1,0 +1,100 @@
+from contextlib import contextmanager
+from dataclasses import dataclass
+from importlib.resources import files
+
+import psycopg
+from psycopg.rows import dict_row
+
+from .settings import Settings
+
+
+class SchemaError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Migration:
+    version: int
+    filename: str
+
+
+MIGRATIONS = (
+    Migration(1, '001_initial.sql'),
+    Migration(2, '002_session_indexes.sql'),
+    Migration(3, '003_inventory_jobs.sql'),
+    Migration(4, '004_sms_ussd_lab.sql'),
+    Migration(5, '005_remote_lab.sql'),
+    Migration(6, '006_network_observations.sql'),
+    Migration(7, '007_sim_control_lab.sql'),
+)
+CURRENT_VERSION = MIGRATIONS[-1].version
+WRITE_LOCK = 572019571
+
+
+class Connection:
+    backend_name = 'PostgreSQL'
+    group_scopes = True
+    list_order = '_row_order'
+    integrity_error = psycopg.IntegrityError
+
+    def __init__(self, settings: Settings):
+        self.raw = psycopg.connect(
+            settings.database_url.get_secret_value(),
+            autocommit=True,
+            connect_timeout=3,
+            row_factory=dict_row,
+        )
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.raw.close()
+
+    def execute(self, statement, parameters=()):
+        # Shared portal statements use qmark placeholders. Values stay bound.
+        if parameters:
+            return self.raw.execute(statement.replace('?', '%s'), parameters)
+        return self.raw.execute(statement)
+
+    def begin_write(self):
+        # Serialize portal writes and worker state transitions.
+        self.execute('BEGIN')
+        try:
+            self.execute('SELECT pg_advisory_xact_lock(?)', (WRITE_LOCK,))
+        except Exception:
+            self.execute('ROLLBACK')
+            raise
+
+    @contextmanager
+    def write_transaction(self):
+        with self.raw.transaction():
+            self.execute('SELECT pg_advisory_xact_lock(?)', (WRITE_LOCK,))
+            yield self
+
+
+def schema_versions(db: Connection) -> list[int]:
+    exists = db.execute("SELECT to_regclass('schema_version') AS name").fetchone()
+    if exists['name'] is None:
+        return []
+    return [row['version'] for row in db.execute('SELECT version FROM schema_version ORDER BY version')]
+
+
+def require_current_schema(db: Connection):
+    if schema_versions(db) != [migration.version for migration in MIGRATIONS]:
+        raise SchemaError('Apply the current database migrations')
+
+
+def migrate(settings: Settings, target: int = CURRENT_VERSION):
+    if target not in {migration.version for migration in MIGRATIONS}:
+        raise SchemaError('Unknown migration target')
+    with Connection(settings) as db, db.raw.transaction():
+        db.execute('SELECT pg_advisory_xact_lock(?)', (WRITE_LOCK,))
+        versions = schema_versions(db)
+        expected = [migration.version for migration in MIGRATIONS if migration.version <= target]
+        if versions != expected[:len(versions)]:
+            raise SchemaError('Unsupported migration history or downgrade')
+        for migration in MIGRATIONS[len(versions):len(expected)]:
+            sql = files('goipcontrol').joinpath('migrations', migration.filename).read_text(encoding='utf-8')
+            db.execute(sql)
+            db.execute('INSERT INTO schema_version(version) VALUES(?)', (migration.version,))

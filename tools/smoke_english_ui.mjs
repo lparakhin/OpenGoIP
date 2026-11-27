@@ -8,13 +8,15 @@ import assert from 'node:assert/strict';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const state = await mkdtemp(join(tmpdir(), 'goip-en-ui-'));
+const backend = process.env.GOIP_TEST_BACKEND || 'sqlite';
 const server = spawn(process.env.GOIP_TEST_PYTHON || 'python3',
-  ['tools/english_ui_fixture.py', '--state', state], { cwd: root, stdio: 'ignore' });
+  ['tools/english_ui_fixture.py', '--state', state, '--backend', backend], { cwd: root, stdio: 'ignore' });
 let dom;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(test, label) {
   const deadline = Date.now() + 12000;
   while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error('Portal fixture exited (' + server.exitCode + ')');
     if (await test()) return;
     await pause(30);
   }
@@ -67,11 +69,25 @@ try {
   await waitFor(() => document.querySelectorAll('#nav a').length === 20, 'navigation');
   const routes = [...document.querySelectorAll('#nav a')].map(a => [a.getAttribute('href'), a.textContent]);
   let dialogs = 0;
+  let network = false;
   for (const [hash, title] of routes) {
     window.location.hash = hash;
     await waitFor(() => document.querySelector('#content h1')?.textContent === title &&
       !document.querySelector('#content .loading'), hash);
     english(document.querySelector('#content').textContent, hash);
+    if (hash === '#lines' && backend === 'postgres') {
+      await waitFor(() => document.querySelectorAll('#network-panel .network-r').length === 2, 'network badges');
+      const current = document.querySelector('#network-panel .network-r[aria-label="Roaming"]');
+      const stale = document.querySelector('#network-panel .network-r.network-stale');
+      assert.match(current.title, /CS.*CREG_query/);
+      assert.ok(current.parentElement.querySelector('.good'));
+      assert.match(stale.title, /seconds old/);
+      english(document.querySelector('#network-panel').textContent, 'network summary');
+      document.querySelector('#content [data-detail]').click();
+      await waitFor(() => document.querySelector('.network-detail')?.textContent.includes('Cell 00AB (16 bits)'), 'network details');
+      document.querySelector('#modal [data-close]').click();
+      network = true;
+    }
     const create = document.querySelector('#content [data-action="create"]');
     if (create) {
       create.click();
@@ -82,7 +98,7 @@ try {
     }
   }
   assert.deepEqual(failures, []);
-  process.stdout.write(JSON.stringify({ sections: routes.length, dialogs,
+  process.stdout.write(JSON.stringify({ sections: routes.length, dialogs, network,
     login_error: 'English', html_language: 'en', content_language: 'en',
     check_type: 'DOM integration; not a visual browser/layout test' }) + '\n');
 } finally {

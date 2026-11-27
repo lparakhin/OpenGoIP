@@ -1,0 +1,250 @@
+"""Durable admission, leases, and recovery for the offline job worker."""
+from dataclasses import dataclass
+import json
+
+from portal.db import uid
+from portal.permissions import JOB_TARGETS
+from portal.resources import APIError, audit, row
+
+from .database import Connection, require_current_schema
+from .settings import Settings
+
+
+class QueueError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Lease:
+    attempt_id: str
+    job_id: str
+    worker_id: str
+    fence: int
+
+
+PLAN_FIELDS = (
+    'device_id', 'profile_id', 'site_id', 'line_id', 'sim_id', 'source_id', 'slot_id',
+    'binding_id', 'binding_generation',
+)
+
+
+def change_status(db, job_id, status, reason):
+    db.execute('UPDATE jobs SET status=?, reason=? WHERE id=?', (status, reason, job_id))
+    audit(db, {'username': 'job-worker'}, 'job.' + status, job_id)
+
+
+def plan_snapshot(db, job):
+    actor = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1', (job['actor_id'],)).fetchone()
+    if actor is None or actor['role'] not in ('admin', 'operator'):
+        raise QueueError('The job actor no longer has permission')
+    target = JOB_TARGETS.get(job['kind'])
+    if target is None:
+        raise QueueError('The job kind has no worker contract')
+    try:
+        subject = row(db, target, job['target_id'], actor)
+        line_id = subject.get('line_id')
+        device_id = subject['id'] if target == 'devices' else subject.get('device_id')
+        if line_id is not None:
+            device_id = row(db, 'lines', line_id, actor)['device_id']
+        device = row(db, 'devices', device_id, actor)
+        profile_id = device['profile_id']
+        if not device['enabled'] or profile_id is None:
+            raise QueueError('The device needs an enabled synthetic profile')
+        profile = row(db, 'device_profiles', profile_id)
+        if profile['evidence_kind'] != 'synthetic' or job['kind'] not in profile['capabilities']:
+            raise QueueError('The job requires a synthetic profile with this capability')
+
+        binding = None
+        if target == 'bindings':
+            binding = subject
+            intent = 'bound' if job['kind'] == 'sim.bind' else 'release_requested'
+            payload = json.loads(job['payload'])
+            if not isinstance(payload, dict):
+                raise QueueError('The job parameters are invalid')
+            generation = payload.get('generation', 1)
+            if binding['desired_state'] != intent or binding['generation'] != generation:
+                raise QueueError('The binding intent has changed')
+        elif line_id is not None:
+            binding = db.execute(
+                "SELECT id,sim_id,generation,desired_state FROM bindings WHERE line_id=? AND desired_state<>'released'",
+                (line_id,),
+            ).fetchone()
+            if binding and binding['desired_state'] != 'bound':
+                raise QueueError('The line binding is being released')
+
+        sim_id = binding['sim_id'] if binding else None
+        recorded_sim = subject.get('sim_id')
+        if recorded_sim is not None and recorded_sim != sim_id:
+            raise QueueError('The requested SIM no longer matches the line')
+        source_id = slot_id = None
+        if sim_id is not None:
+            sim = row(db, 'sims', sim_id, actor)
+            source_id, slot_id = sim['source_id'], sim['slot_id']
+            if not sim['enabled']:
+                raise QueueError('The assigned SIM is disabled')
+            if source_id and not row(db, 'sim_sources', source_id, actor)['enabled']:
+                raise QueueError('The SIM source is disabled')
+    except APIError as error:
+        raise QueueError('The job target is unavailable to its actor') from error
+    except (TypeError, ValueError) as error:
+        raise QueueError('The job parameters are invalid') from error
+    return (device_id, profile_id, device['site_id'], line_id, sim_id, source_id, slot_id,
+            binding['id'] if binding else None, binding['generation'] if binding else None)
+
+
+def snapshot_matches(db, job_id):
+    job = row(db, 'jobs', job_id)
+    plan = db.execute('SELECT * FROM job_plans WHERE job_id=?', (job_id,)).fetchone()
+    try:
+        return plan_snapshot(db, job) == tuple(plan[field] for field in PLAN_FIELDS)
+    except QueueError:
+        return False
+
+
+def check_seconds(seconds):
+    if type(seconds) is not int or not 1 <= seconds <= 300:
+        raise QueueError('Use a lease from 1 to 300 seconds')
+
+
+def active_attempt(db, lease, phases):
+    attempt = db.execute(
+        'SELECT phase FROM job_attempts WHERE id=? AND job_id=? AND worker_id=? AND fence=? '
+        'AND lease_until > clock_timestamp()',
+        (lease.attempt_id, lease.job_id, lease.worker_id, lease.fence),
+    ).fetchone()
+    if attempt is None or attempt['phase'] not in phases:
+        raise QueueError('The worker lease is stale or expired')
+
+
+def close_attempt(db, attempt_id, phase, *, require_lease=False):
+    condition = ' AND lease_until > clock_timestamp()' if require_lease else ''
+    updated = db.execute(
+        'UPDATE job_attempts SET phase=?, finished_at=clock_timestamp() WHERE id=?' + condition,
+        (phase, attempt_id),
+    )
+    if updated.rowcount != 1:
+        raise QueueError('The worker lease expired during the operation')
+
+
+def start_attempt(db, lease):
+    active_attempt(db, lease, ('claimed',))
+    if not snapshot_matches(db, lease.job_id):
+        close_attempt(db, lease.attempt_id, 'abandoned', require_lease=True)
+        change_status(db, lease.job_id, 'failed', 'Authorization or the target snapshot changed before execution')
+        return False
+    updated = db.execute(
+        "UPDATE job_attempts SET phase='dispatching', dispatch_started_at=clock_timestamp() "
+        'WHERE id=? AND lease_until > clock_timestamp()', (lease.attempt_id,),
+    )
+    if updated.rowcount != 1:
+        raise QueueError('The worker lease expired before execution')
+    change_status(db, lease.job_id, 'dispatching', 'Synthetic execution started')
+    return True
+
+
+def execution_mode(mode):
+    if mode not in ('simulation', 'sms_lab', 'sim_lab'):
+        raise QueueError('Select a synthetic execution mode')
+    return mode
+
+
+def require_generic_simulation(db, job_id):
+    plan = db.execute('SELECT execution_mode FROM job_plans WHERE job_id=?', (job_id,)).fetchone()
+    if plan is None or plan['execution_mode'] != 'simulation':
+        raise QueueError('The job requires its protocol worker')
+
+
+class JobQueue:
+    def __init__(self, settings: Settings):
+        self.settings = settings
+
+    def queue_simulation(self, job_id: str, *, mode='simulation'):
+        execution_mode(mode)
+        with Connection(self.settings) as db, db.write_transaction():
+            require_current_schema(db)
+            job = db.execute('SELECT * FROM jobs WHERE id=?', (job_id,)).fetchone()
+            if job is None or job['status'] != 'waiting_adapter':
+                raise QueueError('Only a job waiting for an adapter can enter simulation')
+            if mode == 'sms_lab' and job['kind'] not in ('sms.send', 'ussd.start'):
+                raise QueueError('The native lab accepts SMS and USSD jobs')
+            if mode == 'sim_lab' and job['kind'] not in ('sim.bind', 'sim.unbind'):
+                raise QueueError('The SIM lab accepts bind and release jobs')
+            snapshot = plan_snapshot(db, job)
+            if mode == 'sim_lab' and snapshot[PLAN_FIELDS.index('slot_id')] is None:
+                raise QueueError('The SIM lab requires an inventory bank slot')
+            fields = ','.join(('job_id', *PLAN_FIELDS, 'execution_mode'))
+            placeholders = ','.join('?' for _ in range(len(snapshot) + 2))
+            db.execute(f'INSERT INTO job_plans ({fields}) VALUES({placeholders})', (job_id, *snapshot, mode))
+            change_status(db, job_id, 'queued', 'Queued for synthetic execution')
+
+    def claim(self, worker_id: str, seconds: int = 30, *, job_id: str | None = None, mode='simulation') -> Lease | None:
+        execution_mode(mode)
+        check_seconds(seconds)
+        if not worker_id or len(worker_id) > 64:
+            raise QueueError('Enter a worker identifier of at most 64 characters')
+        with Connection(self.settings) as db, db.write_transaction():
+            restriction = 'AND jobs.id=?' if job_id is not None else ''
+            queued = db.execute(
+                "SELECT jobs.id, plan.device_id FROM jobs JOIN job_plans plan ON plan.job_id=jobs.id "
+                f"WHERE jobs.status='queued' AND plan.execution_mode=? {restriction} "
+                "AND NOT EXISTS (SELECT 1 FROM job_attempts a WHERE a.device_id=plan.device_id "
+                "AND a.phase IN ('claimed','dispatching')) ORDER BY jobs._row_order LIMIT 1",
+                (mode, job_id) if job_id is not None else (mode,),
+            ).fetchone()
+            if queued is None:
+                return None
+            job_id = queued['id']
+            attempt_id = uid()
+            attempt = db.execute(
+                'INSERT INTO job_attempts (id,job_id,device_id,fence,worker_id,phase,claimed_at,lease_until) '
+                "SELECT ?,?,?,COALESCE(MAX(fence),0)+1,?,'claimed',clock_timestamp(),"
+                "clock_timestamp() + (? * INTERVAL '1 second') FROM job_attempts WHERE job_id=? RETURNING fence",
+                (attempt_id, job_id, queued['device_id'], worker_id, seconds, job_id),
+            ).fetchone()
+            change_status(db, job_id, 'claimed', 'A synthetic worker holds the lease')
+            return Lease(attempt_id, job_id, worker_id, attempt['fence'])
+
+    def start(self, lease: Lease) -> bool:
+        with Connection(self.settings) as db, db.write_transaction():
+            require_generic_simulation(db, lease.job_id)
+            return start_attempt(db, lease)
+
+    def renew(self, lease: Lease, seconds: int = 30):
+        check_seconds(seconds)
+        with Connection(self.settings) as db, db.write_transaction():
+            active_attempt(db, lease, ('claimed', 'dispatching'))
+            updated = db.execute(
+                "UPDATE job_attempts SET lease_until=GREATEST(lease_until,clock_timestamp() + (? * INTERVAL '1 second')) "
+                'WHERE id=? AND lease_until > clock_timestamp()', (seconds, lease.attempt_id),
+            )
+            if updated.rowcount != 1:
+                raise QueueError('The worker lease expired before renewal')
+
+    def finish(self, lease: Lease, outcome: str) -> str:
+        reasons = {'simulated': 'The synthetic worker completed', 'failed': 'The synthetic worker reported failure',
+                   'unknown': 'The synthetic result is unknown'}
+        if outcome not in reasons:
+            raise QueueError('Select a valid synthetic outcome')
+        with Connection(self.settings) as db, db.write_transaction():
+            require_generic_simulation(db, lease.job_id)
+            active_attempt(db, lease, ('dispatching',))
+            if not snapshot_matches(db, lease.job_id):
+                outcome = 'unknown'
+            close_attempt(db, lease.attempt_id, outcome, require_lease=True)
+            change_status(db, lease.job_id, outcome, reasons[outcome])
+        return outcome
+
+    def recover(self) -> int:
+        with Connection(self.settings) as db, db.write_transaction():
+            attempts = db.execute(
+                "SELECT id,job_id,phase FROM job_attempts WHERE phase IN ('claimed','dispatching') "
+                'AND lease_until <= clock_timestamp() ORDER BY lease_until LIMIT 100',
+            ).fetchall()
+            for attempt in attempts:
+                if attempt['phase'] == 'claimed':
+                    close_attempt(db, attempt['id'], 'abandoned')
+                    change_status(db, attempt['job_id'], 'queued', 'The lease expired before execution')
+                else:
+                    close_attempt(db, attempt['id'], 'unknown')
+                    change_status(db, attempt['job_id'], 'unknown', 'The lease expired after execution began')
+            return len(attempts)

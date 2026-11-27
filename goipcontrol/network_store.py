@@ -1,0 +1,199 @@
+"""PostgreSQL observation history, projection, and roaming outbox."""
+from datetime import timedelta
+import hashlib
+import json
+
+from goipcore.roaming import policy_verdict, project_registration, resolve_operators
+from goipcore.telemetry import DOMAINS
+
+
+EMPTY_CATALOG = {'networks': [], 'complete_mcc': [], 'mvno_rules': []}
+
+
+def encoded(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+
+
+def fingerprint(value):
+    return hashlib.sha256(encoded(value).encode()).hexdigest()
+
+
+def identity_stamp(context):
+    return fingerprint([context['sim_id'], context['imsi'], context['iccid']])
+
+
+def line_context(db, line_id):
+    result = db.execute(
+        'SELECT l.id AS line_id,l.ordinal,d.id AS device_id,d.name AS gateway,d.enabled,d.profile_id, '
+        'd.site_id, gs.name AS site,gs.country AS site_country,gs.timezone AS site_timezone, '
+        'b.id AS binding_id,b.generation AS binding_generation,b.desired_state,b.observed_state, '
+        's.id AS sim_id,s.label AS sim_alias,s.imsi,s.iccid,s.group_id AS sim_group,s.source_id,s.slot_id, '
+        'ps.country AS provider_country,src.enabled AS source_enabled '
+        'FROM lines l JOIN devices d ON d.id=l.device_id LEFT JOIN sites gs ON gs.id=d.site_id '
+        "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
+        "LEFT JOIN sims s ON s.id=b.sim_id AND s.enabled=1 AND b.desired_state='bound' AND b.observed_state='bound' "
+        'LEFT JOIN sim_sources src ON src.id=s.source_id LEFT JOIN sites ps ON ps.id=src.site_id WHERE l.id=?',
+        (line_id,),
+    ).fetchone()
+    if result is not None:
+        result['stamp'] = fingerprint([result[key] for key in (
+            'profile_id', 'binding_id', 'binding_generation', 'desired_state', 'observed_state',
+            'sim_id', 'imsi', 'iccid', 'source_id', 'slot_id', 'source_enabled',
+        )])
+    return result
+
+
+def registry(db):
+    entry = db.execute('SELECT revision,source,data FROM network_registry_revisions ORDER BY revision DESC LIMIT 1').fetchone()
+    return entry if entry else {'revision': None, 'source': None, 'data': EMPTY_CATALOG}
+
+
+def subscription(db, context, catalog):
+    evidence = db.execute('SELECT evidence FROM network_sim_evidence WHERE sim_id=? AND identity_stamp=?',
+                          (context['sim_id'], identity_stamp(context))).fetchone() if context['sim_id'] else None
+    return resolve_operators(context, evidence['evidence'] if evidence else {}, catalog['data'])
+
+
+def effective_policy(db, context):
+    entry = db.execute(
+        'SELECT revision,policy FROM network_policy_revisions WHERE sim_id=? OR group_id=? '
+        'ORDER BY (sim_id IS NOT NULL) DESC,revision DESC LIMIT 1', (context['sim_id'], context['sim_group']),
+    ).fetchone()
+    return entry if entry else {'revision': None, 'policy': {}}
+
+
+def clock(db):
+    return db.execute('SELECT clock_timestamp() AS now').fetchone()['now']
+
+
+def public_report(row):
+    return {
+        'id': row['id'], 'epoch': row['epoch'], 'domain': row['domain'], 'kind': row['kind'],
+        'source': row['source'], 'profile': row['profile'], 'binding_generation': row['binding_generation'],
+        'observed_at': row['observed_at'].isoformat() if row['observed_at'] else None,
+        'received_at': row['received_at'].isoformat(), 'valid_until': row['valid_until'].isoformat(),
+        'values': row['normalized'],
+    }
+
+
+def latest_reports(db, context):
+    return db.execute(
+        'SELECT * FROM (SELECT DISTINCT ON (kind,domain,source,profile,epoch) * FROM network_observations '
+        'WHERE line_id=? AND context_stamp=? '
+        'ORDER BY kind,domain,source,profile,epoch,COALESCE(observed_at,received_at) DESC,id) recent '
+        'ORDER BY COALESCE(observed_at,received_at) DESC,id DESC LIMIT 128',
+        (context['line_id'], context['stamp']),
+    ).fetchall()
+
+
+def serving_details(reports, epoch, now, online, catalog):
+    candidates = [row for row in reports if online and row['epoch'] == epoch and row['valid_until'] > now
+                  and row['normalized'].get('serving_plmn')]
+    codes = {row['normalized']['serving_plmn'] for row in candidates}
+    if len(codes) != 1:
+        return {'plmn': None, 'operator': None, 'country': None, 'basis': 'conflict' if codes else 'unknown',
+                'report': None}
+    plmn = codes.pop()
+    match = next((item for item in catalog['data']['networks'] if item['plmn'] == plmn), {})
+    return {'plmn': plmn, 'operator': match.get('name'), 'country': match.get('country'),
+            'basis': 'reported', 'report': public_report(candidates[0])}
+
+
+def snapshot(db, context, now, catalog=None):
+    catalog = registry(db) if catalog is None else catalog
+    current = db.execute('SELECT epoch,network_valid_until FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL',
+                         (context['line_id'],)).fetchone()
+    epoch = current['epoch'] if current else None
+    online = bool(context['enabled'] and current and current['network_valid_until'] and current['network_valid_until'] > now)
+    reports = latest_reports(db, context)
+    operators = subscription(db, context, catalog)
+    serving = serving_details(reports, epoch, now, online, catalog)
+    policy = effective_policy(db, context)
+    domains = {}
+    for domain in DOMAINS:
+        matches = [report for report in reports if report['kind'] == 'registration' and report['domain'] == domain]
+        registration = project_registration([{**r, 'values': r['normalized']} for r in matches], epoch, now, online)
+        report = registration['report']
+        registration['report'] = public_report(report) if report else None
+        registration['conflicts'] = [public_report(r) for r in registration['conflicts']]
+        registration['policy'] = {'revision': policy['revision'], **policy_verdict(
+            policy['policy'], registration['roaming_state'], operators['home_plmn'], serving['plmn'],
+        )}
+        if context['sim_id'] is None:
+            registration['policy'] = {'revision': None, 'verdict': 'block', 'activity_allowed': False,
+                                      'reason': 'sim_unobserved', 'alert': False}
+        domains[domain] = registration
+    diagnostics = [
+        {**public_report(r), 'freshness': 'fresh' if online and r['epoch'] == epoch and r['valid_until'] > now else 'stale'}
+        for r in reports if r['kind'] != 'registration'
+    ][:24]
+    locations = {key: context[key] for key in (
+        'site_id', 'site', 'site_country', 'site_timezone', 'provider_country',
+    )}
+    home = operators['home_plmn']
+    compared = None if not home or not serving['plmn'] else serving['plmn'] not in (
+        home, *operators['equivalent_home_plmns'],
+    )
+    return {'line_id': context['line_id'], 'ordinal': context['ordinal'], 'gateway': context['gateway'],
+            'sim_id': context['sim_id'], 'sim_alias': context['sim_alias'], 'catalog_revision': catalog['revision'],
+            **locations, 'subscription': operators, 'serving': serving, 'plmn_mismatch': compared,
+            'domains': domains, 'diagnostics': diagnostics, 'as_of': now.isoformat()}
+
+
+def emit(db, observation_id, snapshot_value, domain, kind, before=None):
+    projected = snapshot_value['domains'][domain]
+    report = projected['report']
+    serving = snapshot_value['serving']['report']
+    payload = {
+        'sim_alias': snapshot_value['sim_alias'], 'gateway': snapshot_value['gateway'],
+        'site': snapshot_value['site'], 'site_country': snapshot_value['site_country'],
+        'domain': domain, 'previous': before, 'roaming_state': projected['roaming_state'],
+        'roaming_badge': projected['roaming_badge'], 'freshness': projected['freshness'],
+        'home_plmn': snapshot_value['subscription']['home_plmn'],
+        'home_operator': snapshot_value['subscription']['home_operator'],
+        'serving_plmn': snapshot_value['serving']['plmn'], 'policy': projected['policy'],
+        'serving_source': serving['source'] if serving else None,
+        'source': report['source'], 'observed_at': report['observed_at'] or report['received_at'],
+        'portal_path': '/#lines',
+    }
+    db.execute('INSERT INTO network_events (observation_id,line_id,sim_id,domain,kind,payload) VALUES(?,?,?,?,?,?::jsonb) '
+               'ON CONFLICT (observation_id,domain,kind) DO NOTHING',
+               (observation_id, snapshot_value['line_id'], snapshot_value['sim_id'], domain, kind, encoded(payload)))
+
+
+def record(db, context, epoch, observation, *, seconds, observed_at=None, sequence=None):
+    now = clock(db)
+    if observed_at is not None and (observed_at.utcoffset() is None or observed_at > now + timedelta(seconds=5)):
+        raise ValueError('Invalid observation timestamp')
+    valid = min(now, observed_at) + timedelta(seconds=seconds) if observed_at is not None else now + timedelta(seconds=seconds)
+    basis = observed_at.isoformat() if observed_at else sequence
+    mark = fingerprint([context['stamp'], observation.source, observation.profile, basis,
+                        observation.raw, observation.values])
+    changes_projection = observation.kind == 'registration' or 'serving_plmn' in observation.values
+    before = snapshot(db, context, now) if changes_projection else None
+    inserted = db.execute(
+        'INSERT INTO network_observations (line_id,sim_id,epoch,binding_id,binding_generation,context_stamp,'
+        'kind,domain,source,profile,observed_at,received_at,valid_until,raw,normalized,fingerprint) '
+        'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?::jsonb,?) ON CONFLICT (epoch,fingerprint) DO NOTHING RETURNING id',
+        (context['line_id'], context['sim_id'], epoch, context['binding_id'], context['binding_generation'], context['stamp'],
+         observation.kind, observation.domain, observation.source, observation.profile, observed_at, now, valid,
+         encoded(observation.raw), encoded(observation.values), mark),
+    ).fetchone()
+    if inserted is None:
+        return None
+    if before is not None:
+        after = snapshot(db, context, now)
+        domains = (observation.domain,) if observation.kind == 'registration' else DOMAINS
+        for domain in domains:
+            old, new = before['domains'][domain], after['domains'][domain]
+            old_state, new_state = old['roaming_state'], new['roaming_state']
+            if not new['report'] or new_state not in ('home','roaming'):
+                continue
+            selected = new['report']['id'] == inserted['id']
+            if selected and old_state in ('home','roaming') and old_state != new_state:
+                emit(db, inserted['id'], after, domain, 'network.roaming.changed', before=old_state)
+            if new_state == 'roaming' and new['policy']['alert'] and not (
+                old_state == 'roaming' and old['policy']['alert']
+            ):
+                emit(db, inserted['id'], after, domain, 'network.roaming.policy_blocked')
+    return inserted['id']

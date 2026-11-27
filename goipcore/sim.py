@@ -7,6 +7,12 @@ import struct
 MANAGER_MAGIC = 0x56781234
 DEVICE_MAGIC = 0x43215678
 
+def signature(key: bytes, sequence: int, wire_id: int) -> bytes:
+    material = key + b'%d%x' % (sequence, wire_id)
+    if not key or b'\0' in key or len(material) >= 64:
+        raise ValueError('The key is outside the verified profile')
+    return hashlib.md5(material).digest()
+
 def binding_command(sim_id: int, line_id: int) -> bytes:
     if not 0 < sim_id <= 0xffffffff or not 0 <= line_id <= 0xffffffff:
         raise ValueError('Invalid ID')
@@ -44,10 +50,7 @@ class DevicePacket:
         if len(self.raw) < 32:
             raise ValueError('Missing MD5')
         seq, = struct.unpack_from('<i', self.raw, 12)
-        material = key + b'%d%x' % (seq, self.device_id)
-        if not key or b'\0' in key or len(material) >= 64:
-            raise ValueError('The key is outside the verified profile')
-        return hmac.compare_digest(hashlib.md5(material).digest(), self.raw[16:32])
+        return hmac.compare_digest(signature(key, seq, self.device_id), self.raw[16:32])
 
 def split_encrypted_tcp_plaintext(buffer: bytes, max_frame=4096):
     """Frames after external decryption. This function does not define RC4 boundaries."""

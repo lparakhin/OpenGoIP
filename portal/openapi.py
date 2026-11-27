@@ -1,0 +1,203 @@
+"""Runtime contract for the portal API."""
+from copy import deepcopy
+from .permissions import JOB_TARGETS
+
+def string(description='',limit=256,**extra):return {'type':'string','maxLength':limit,'description':description,**extra}
+def refid():return {'type':['string','null'],'description':'Internal inventory ID. An empty value is allowed only for an optional relationship.'}
+def request(properties,required=()):
+    for name in required:
+        field=properties[name]
+        if field.get('type')==['string','null']:field['type']='string'
+        if field.get('type')=='string':field.setdefault('minLength',1)
+    return {'type':'object','properties':properties,'required':list(required)}
+
+schemas={
+ 'DeviceCreate':request({'name':string(),'kind':{'type':'string','enum':['gateway','simbank']},'model':string(),'firmware':string(),'host':string(),'serial':string(),'capacity':{'type':'integer','minimum':1,'maximum':256,'default':16},'group_id':refid(),'secret_ref':string('Secret reference, not the key value.')},['name','kind']),
+ 'SIMCreate':request({'label':string(),'iccid':string('Empty or18–22digits.',pattern='^([0-9]{18,22})?$'),'imsi':string('Empty or5–15digits.',pattern='^([0-9]{5,15})?$'),'phone':string(),'operator':string(),'group_id':refid(),'slot_id':refid()},['label']),
+ 'BindingCreate':request({'sim_id':refid(),'line_id':refid()},['sim_id','line_id']),
+ 'MessageCreate':request({'line_id':refid(),'recipient':string(pattern='^\\+?[0-9]{3,20}$'),'text':string('At most3000 UTF-8bytes, not only characters.',3000)},['line_id','recipient','text']),
+ 'USSDCreate':request({'line_id':refid(),'command':string('No CR/LF/NUL.',512)},['line_id','command']),
+ 'RemoteCreate':request({'device_id':refid()},['device_id']),
+ 'ConfigCreate':request({'device_id':refid(),'name':string(),'text':string('KEY=value. Saves a redacted preview, not a raw backup.',500000)},['device_id','name','text']),
+ 'GroupCreate':request({'name':string(),'description':string(limit=2000)},['name']),
+ 'ScheduleCreate':request({'name':string(),'group_id':refid(),'timezone':string(default='Europe/Moscow'),'interval_minutes':{'type':'integer','minimum':1,'maximum':525600,'default':60}},['name']),
+ 'ContactCreate':request({'name':string(),'phone':string(pattern='^\\+?[0-9]{3,20}$'),'group_id':refid()},['name','phone']),
+ 'TemplateCreate':request({'name':string(),'text':string(limit=3000)},['name','text']),
+ 'WebhookCreate':request({'name':string(),'url':string('HTTPS without userinfo. Delivery is currently disabled.',2000,format='uri')},['name','url']),
+ 'UserCreate':request({'username':string(limit=64),'password':string(limit=256,minLength=12,writeOnly=True),'role':{'type':'string','enum':['admin','operator','viewer'],'default':'viewer'}},['username','password']),
+ 'SettingsPatch':request({'portal_name':string(),'timezone':string(),'retention_days':string('A number from1to3650 as a string.',pattern='^[0-9]+$')}),
+ 'WirePatch':request({'wire_id':string(limit=64)},['wire_id']),
+ 'Login':request({'username':string(limit=64),'password':string(limit=256,writeOnly=True)},['username','password']),
+ 'Error':request({'error':{'type':'string'}},['error']),
+ 'ObjectResult':{'type':'object','properties':{'id':{'type':'string'},'job_id':{'type':'string'}}},
+ 'ListResult':{'type':'object','required':['items','total','offset','limit'],'properties':{'items':{'type':'array','items':{'type':'object'}},'total':{'type':'integer'},'offset':{'type':'integer'},'limit':{'type':'integer'}}},
+ 'UserRead':request({'id':string(),'username':string(),'role':{'type':'string','enum':['admin','operator','viewer']},'enabled':{'type':'integer','enum':[0,1]},'created_at':{'type':'string','format':'date-time'}}),
+}
+
+errors={str(n):{'description':t,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Error'}}}} for n,t in [(400,'Invalid request or missing Idempotency-Key'),(401,'No active session'),(403,'Insufficient permissions, CSRF, or Origin'),(404,'Not found'),(409,'Uniqueness, state, or idempotency conflict'),(413,'Request size limit exceeded'),(415,'Expected application/json'),(422,'Field validation error'),(503,'Database temporarily unavailable')]}
+paths={}
+def operation(method,path,summary,body=None,read='object',public=False,description='',params=()):
+    responses={'200':{'description':'Success','content':{'application/json':{'schema':{'$ref':'#/components/schemas/ListResult'} if read=='list' else {'type':'object'}}}},**errors}
+    op={'summary':summary,'description':description,'responses':responses,'security':[] if public else [{'SessionCookie':[]}],'parameters':list(params)}
+    if '{id}' in path:op['parameters'].append({'name':'id','in':'path','required':True,'schema':{'type':'string'}})
+    if method in ('post','patch'):
+        if not public:op['parameters'].append({'name':'X-CSRF-Token','in':'header','required':True,'schema':{'type':'string'}})
+        if path not in ('/api/v1/login','/api/v1/logout'):op['parameters'].append({'name':'Idempotency-Key','in':'header','required':True,'schema':{'type':'string','minLength':1,'maxLength':200}})
+        op['requestBody']={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/'+body} if isinstance(body,str) else body or {'type':'object'}}}}
+        if path in ['/api/v1/'+x for x in ('bindings','messages','ussd','remotes')] or path in ('/api/v1/devices/{id}/actions','/api/v1/bindings/{id}/actions'):
+            responses['202']={'description':'Created a device job in waiting_adapter. It has not executed.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/ObjectResult'}}}}
+    paths.setdefault(path,{})[method]=op
+
+operation('get','/health','Portal process health',public=True)
+operation('post','/api/v1/login','Sign in','Login',public=True,description='At most five failed attempts per minute per IP. Returns a cookie and csrf.');paths['/api/v1/login']['post']['responses']['429']={'description':'Sign-in rate limit'}
+operation('post','/api/v1/logout','Sign out',description='Deletes the current server session.')
+del paths['/api/v1/logout']['post']['requestBody']
+operation('get','/api/v1/me','Current account and CSRF token')
+for name in ['dashboard','server','export']:operation('get','/api/v1/'+name,{'dashboard':'Overview','server':'Components and settings','export':'Inventory export without SMS content or credentials'}[name],description='Export requires admin.' if name=='export' else '')
+collections=['devices','lines','slots','sims','groups','bindings','messages','ussd','remotes','configs','schedules','contacts','templates','webhooks','jobs','audit','users']
+query=[{'name':n,'in':'query','schema':{'type':'integer','minimum':m,'default':v} if n in ('limit','offset') else {'type':'string'}} for n,m,v in [('q',0,''),('limit',1,200),('offset',0,0)]]
+for col in collections:
+    operation('get','/api/v1/'+col,'List '+col,read='list',params=query,description='limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer.')
+    operation('get','/api/v1/'+col+'/{id}','Get '+col)
+for col,model in {'devices':'DeviceCreate','sims':'SIMCreate','groups':'GroupCreate','bindings':'BindingCreate','messages':'MessageCreate','ussd':'USSDCreate','remotes':'RemoteCreate','configs':'ConfigCreate','schedules':'ScheduleCreate','contacts':'ContactCreate','templates':'TemplateCreate','webhooks':'WebhookCreate','users':'UserCreate'}.items():
+    operation('post','/api/v1/'+col,'Create '+col,model,description='Admin changes inventory. Operator and admin can use bindings/messages/ussd/remotes. Device operations remain waiting_adapter. Schedules/webhooks are created disabled.')
+for col,actions in {'devices':['enable','disable','reboot','config_backup'],'sims':['enable','disable'],'users':['enable','disable'],'bindings':['release'],'jobs':['cancel']}.items():
+    props={'action':{'type':'string','enum':actions}}
+    required=['action']
+    if col=='bindings':props['expected_generation']={'type':'integer','minimum':1};required.append('expected_generation')
+    operation('post','/api/v1/'+col+'/{id}/actions','Action on '+col,request(props,required),description='cancel is available before dispatch except for SIM binding jobs. A binding release only creates release_requested; the reservation remains until controller confirmation.')
+operation('patch','/api/v1/lines/{id}','Change Wire ID','WirePatch',description='Admin only.')
+operation('patch','/api/v1/settings','Change settings','SettingsPatch',description='Admin only. Saves the retention policy without executing cleanup.')
+BASELINE=deepcopy({'openapi':'3.1.0','info':{'title':'GoIP Control — implemented API','version':'0.2.0','description':'Development server. Device adapters are not connected. Future endpoints are excluded from this contract.'},'servers':[{'url':'http://127.0.0.1:8080'}],'paths':paths,'components':{'securitySchemes':{'SessionCookie':{'type':'apiKey','in':'cookie','name':'goip_session'}},'schemas':schemas}})
+
+schemas['DeviceCreate']['properties'].update(site_id=refid(), profile_id=refid())
+schemas['SIMCreate']['properties']['source_id'] = refid()
+schemas.update({
+    'SiteCreate': request({
+        'name': string(), 'group_id': refid(), 'country': string(limit=2, pattern='^[A-Z]{2}$'),
+        'timezone': string('IANA time zone.'),
+    }, ('name', 'group_id', 'country', 'timezone')),
+    'DeviceProfileCreate': request({
+        'code': string(limit=64), 'revision': {'type': 'integer', 'minimum': 1, 'default': 1},
+        'device_kind': {'type': 'string', 'enum': ['gateway', 'simbank']},
+        'model': string(), 'firmware': string(),
+        'evidence_kind': {'type': 'string', 'enum': ['unknown', 'static', 'synthetic', 'hardware']},
+        'evidence_ref': string('Required when the evidence kind is specified and is not unknown.'),
+        'capabilities': {'type': 'array', 'maxItems': len(JOB_TARGETS),
+                         'items': {'type': 'string', 'enum': list(JOB_TARGETS)}},
+    }, ('code', 'device_kind', 'model', 'firmware')),
+    'SIMSourceCreate': request({
+        'name': string(), 'kind': {'type': 'string', 'enum': ['pcsc_reader', 'software_sim']},
+        'group_id': refid(), 'site_id': refid(),
+    }, ('name', 'kind', 'group_id')),
+    'DeviceAssignment': request({'group_id': refid(), 'site_id': refid(), 'profile_id': refid()}),
+    'SIMAssignment': request({'group_id': refid(), 'source_id': refid()}),
+    'SitePatch': request({'name': string(), 'country': string(limit=2, pattern='^[A-Z]{2}$'), 'timezone': string()}),
+    'SIMSourcePatch': request({'name': string(), 'enabled': {'type': 'boolean'}, 'site_id': refid()}),
+    'GroupMembership': request({'user_id': refid(), 'action': {'type': 'string', 'enum': ['grant', 'revoke']}},
+                               ('user_id', 'action')),
+})
+for name in ('DeviceAssignment', 'SIMAssignment', 'SitePatch', 'SIMSourcePatch'):
+    schemas[name].update(minProperties=1, additionalProperties=False)
+for resource, schema in (('sites', 'SiteCreate'), ('device-profiles', 'DeviceProfileCreate'), ('sim-sources', 'SIMSourceCreate')):
+    path = '/api/v1/' + resource
+    operation('get', path, 'List ' + resource, read='list', params=query, description='Group scope applies to sites and SIM sources.')
+    operation('get', path + '/{id}', 'Get inventory record')
+    operation('post', path, 'Create inventory record', schema, description='Admin only.')
+operation('patch', '/api/v1/devices/{id}', 'Assign a group, site, or profile', 'DeviceAssignment', description='Admin only.')
+operation('patch', '/api/v1/sims/{id}', 'Assign a group or SIM source', 'SIMAssignment', description='Admin only.')
+operation('patch', '/api/v1/sites/{id}', 'Update site metadata', 'SitePatch', description='Admin only.')
+operation('patch', '/api/v1/sim-sources/{id}', 'Update a standalone SIM source', 'SIMSourcePatch', description='Admin only.')
+operation('get', '/api/v1/groups/{id}/memberships', 'List user IDs in a group', description='Admin only.')
+operation('post', '/api/v1/groups/{id}/memberships', 'Grant or revoke group membership', 'GroupMembership', description='Admin only.')
+operation('get', '/api/v1/jobs/{id}/attempts', 'List fenced job attempts', description='Group scope applies to the job target.')
+schemas['RemoteLabLease'] = request({
+    'ttl_seconds': {'type': 'integer', 'minimum': 15, 'maximum': 300, 'default': 120},
+    'idle_seconds': {'type': 'integer', 'minimum': 5, 'maximum': 300,
+                     'description': 'Defaults to the smaller of 30 seconds and ttl_seconds.'},
+})
+schemas['RemoteLabLease']['additionalProperties'] = False
+operation('get', '/api/v1/remotes/{id}/lease', 'Inspect an offline remote web lease',
+          description='The request owner or an administrator with device access can inspect the lease.')
+operation('post', '/api/v1/remotes/{id}/lease', 'Issue an offline remote web lease', 'RemoteLabLease',
+          description='Requires an enabled synthetic profile and a pending remote.open job owned by the caller. '
+                      'An unused one-time grant is returned separately from the session origin.')
+operation('post', '/api/v1/remotes/{id}/revoke', 'Revoke an offline remote web lease',
+          request({}), description='Closes the authorized lease and prevents another web connection.')
+
+plmn_field = {'type':'string','pattern':'^[0-9]{5,6}$'}
+plmn_list = {'type':'array','maxItems':500,'items':plmn_field}
+network_filters = [{'name':name,'in':'query','schema':schema} for name,schema in (
+    ('domain',{'type':'string','enum':['CS','PS','EPS','unspecified'],'default':'CS'}),
+    ('site_id',{'type':'string'}), ('home_plmn',plmn_field), ('serving_plmn',plmn_field),
+    ('roaming',{'type':'string','enum':['home','roaming','unknown','conflict']}),
+)]
+cursor_field = {'type':'integer','minimum':0}
+schemas['RoamingPolicy'] = request({
+    'mode':{'type':'string','enum':['allowed','prohibited','observe']},'home_plmns':plmn_list,
+    'serving_plmns':plmn_list,'on_unknown':{'type':'string','enum':['block','observe']},
+}, ('mode',))
+schemas['SubscriptionEvidence'] = request({
+    'mnc_length':{'type':['integer','null'],'enum':[2,3,None]},'source':string(),
+    'equivalent_home_plmns':plmn_list,'spn':string(limit=64),'gid1':string(limit=64),'gid2':string(limit=64),
+}, ('source',))
+schemas['SIMNetworkConfig'] = request({'evidence':{'$ref':'#/components/schemas/SubscriptionEvidence'},
+                                       'policy':{'$ref':'#/components/schemas/RoamingPolicy'}})
+schemas['OperatorRegistry'] = request({
+    'source':string(), 'complete_mcc':{'type':'array','items':{'type':'string','pattern':'^[0-9]{3}$'}},
+    'networks':{'type':'array','maxItems':5000,'items':request(
+        {'plmn':plmn_field,'name':string(),'source':string(),'operator_id':string(),
+         'country':{'type':['string','null'],'pattern':'^[A-Z]{2}$'}},('plmn','name','source'))},
+    'mvno_rules':{'type':'array','maxItems':5000,'items':request(
+        {'plmn':plmn_field,'brand':string(),'operator_id':string(),'source':string(),
+         'priority':{'type':'integer','minimum':0,'maximum':1000},
+         'match':request({name:string(limit=64) for name in ('imsi_prefix','iccid_prefix','spn','gid1','gid2')})},
+        ('plmn','brand','operator_id','source','priority','match'))},
+}, ('source','networks'))
+operation('get','/api/v1/lines/{id}/network','Current network observations')
+operation('get','/api/v1/lines/{id}/network/history','Network observation history',params=[
+    {'name':'before','in':'query','schema':cursor_field},
+    {'name':'raw','in':'query','schema':{'type':'integer','enum':[0,1]},'description':'Admin only.'},
+])
+operation('get','/api/v1/sims/{id}/operator-resolution','Resolve home PLMN and subscription brand')
+operation('post','/api/v1/sims/{id}/network-config','Save SIM evidence or roaming policy','SIMNetworkConfig')
+operation('post','/api/v1/groups/{id}/roaming-policy','Create a group roaming policy revision','RoamingPolicy')
+operation('get','/api/v1/network/operator-registry','Inspect the operator registry',description='Admin only.')
+operation('post','/api/v1/network/operator-registry','Publish an operator registry revision','OperatorRegistry',
+          description='Admin only. Supply sources and identify any complete MCC coverage explicitly.')
+operation('get','/api/v1/network/summary','Summarize one registration domain',description='Counts are for the filtered lines.',
+          params=network_filters + [{'name':name,'in':'query','schema':cursor_field} for name in ('limit','offset')])
+operation('get','/api/v1/network/export','Export the scoped network summary as CSV',params=network_filters)
+paths['/api/v1/network/export']['get']['responses']['200']['content'] = {'text/csv':{'schema':{'type':'string'}}}
+operation('get','/api/v1/network/events','List scoped network outbox events',
+          params=[{'name':'after','in':'query','schema':cursor_field}])
+schemas['SIMLabStatus'] = request({
+    'binding_id': string(), 'synthetic': {'const': True}, 'generation': {'type': 'integer', 'minimum': 1},
+    'phase': {'type': 'string', 'enum': ['unobserved', 'awaiting_report', 'waiting_reset', 'reset_pending',
+                                        'ready', 'exchanging', 'unknown', 'detached', 'released']},
+    'echoed': {'type': 'boolean'}, 'card_epoch': {'type': 'integer', 'minimum': 0},
+    'exchange_epoch': {'type': 'integer', 'minimum': 0},
+}, ('binding_id', 'synthetic', 'generation', 'phase'))
+operation('get','/api/v1/bindings/{id}/sim-lab','Inspect the synthetic SIM binding controller',
+          description='Reports the lab phase within the binding scope. Manager echo and local epochs are available after lab dispatch.')
+paths['/api/v1/bindings/{id}/sim-lab']['get']['responses']['200']['content']['application/json']['schema'] = {
+    '$ref': '#/components/schemas/SIMLabStatus',
+}
+
+def contract(*, postgres=False):
+    document = deepcopy(BASELINE)
+    if postgres:
+        document['info'].update(version='0.3.0', description='FastAPI portal with PostgreSQL group scopes. Device adapters are not connected.')
+        document['paths'] = deepcopy(paths)
+        document['components']['schemas'] = deepcopy(schemas)
+        document['paths']['/ready'] = {
+            'get': {
+                'summary': 'PostgreSQL readiness',
+                'security': [],
+                'responses': {
+                    '200': {'description': 'The database is reachable and migrations are current'},
+                    '503': {'description': 'The database or its schema is unavailable'},
+                },
+            },
+        }
+    return document

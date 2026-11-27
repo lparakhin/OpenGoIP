@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export UV_CACHE_DIR="${UV_CACHE_DIR:-${TMPDIR:-/tmp}/opengoip-uv-cache}"
+image='postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73'
+export POSTGRES_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+container="$(docker run --detach --rm --publish 127.0.0.1::5432 \
+    --env POSTGRES_PASSWORD --env POSTGRES_DB=goip_test "$image")"
+trap 'docker stop "$container" >/dev/null' EXIT
+
+for attempt in {1..30}; do
+    if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres -d goip_test >/dev/null 2>&1; then
+        break
+    fi
+    if [[ "$attempt" == 30 ]]; then
+        echo 'PostgreSQL did not become ready.' >&2
+        exit 1
+    fi
+    sleep 1
+done
+
+address="$(docker port "$container" 5432/tcp)"
+export GOIP_TEST_DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@${address}/goip_test"
+unset POSTGRES_PASSWORD
+
+PYTHONDONTWRITEBYTECODE=1 uv run --locked python -m unittest discover -s tests_postgres -v
+if [[ "${1:-}" == --ui ]]; then
+    export GOIP_TEST_BACKEND=postgres
+    export GOIP_TEST_PYTHON="$(uv run --locked python -c 'import sys; print(sys.executable)')"
+    PYTHONDONTWRITEBYTECODE=1 npm run test:ui
+fi

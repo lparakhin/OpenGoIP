@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "opengoip-control"
+version = "0.18.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165,<1",
+    "h11>=0.16,<1",
+    "psycopg[binary]>=3.3,<4",
+    "pydantic-settings>=2.16,<3",
+    "uvicorn>=0.54,<1",
+]
+
+[dependency-groups]
+dev = ["httpx2>=2.16,<3"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["goipcontrol", "portal", "goipcore"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/goipcontrol", "/portal", "/goipcore", "/pyproject.toml"]

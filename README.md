@@ -28,6 +28,8 @@ python3 server.py
 
 The first command prompts for a password. Open http://127.0.0.1:8080 . There is no default password.
 
+For the FastAPI backend, follow the [PostgreSQL development guide](docs/POSTGRESQL_DEVELOPMENT_EN.md). The guide covers startup, migrations, SQLite import, and integration tests. Both backends keep hardware requests in `waiting_adapter` until the required workers are implemented and admitted.
+
 ## Repository contents
 
 - `goipcore/`, `portal/`, `server.py`, and `tests/`: the current implementation and tests.

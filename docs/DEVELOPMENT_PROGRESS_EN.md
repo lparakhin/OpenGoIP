@@ -1,10 +1,17 @@
 # Development progress
 
-2026-11-12. English repository0.18 prepared. Current runtime: stdlib/SQLite prototype. Production migration and hardware admission remain pending.
+The development repository supports FastAPI with PostgreSQL and the legacy stdlib/SQLite entry point. Production deployment and hardware admission remain pending.
 
 | Stages | Status |
 |---|---|
-|00|not_started: delivery checks passed, but the coding assistant must complete the full baseline gap audit|
-|01–15|not_started|
+| 00 | Local audit complete. 84 application tests, 60 protocol tests, and the 20-section DOM check passed. Two primary asset hashes require recovery. [Stage 00 report](stage_reports/00_RESULT_EN.md) |
+| 01 | Architecture and contracts complete. [Stage 01 report](stage_reports/01_RESULT_EN.md) |
+| 02 | PostgreSQL foundation, schema upgrades, SQLite import, and API compatibility verified. [Stage 02 report](stage_reports/02_RESULT_EN.md) |
+| 03 | PostgreSQL inventory, group permissions, and durable job lifecycle verified with a synthetic worker. [Stage 03 report](stage_reports/03_RESULT_EN.md) |
+| 04 | Native SMS and USSD codecs, durable exchanges, and restart behavior verified in the PostgreSQL offline lab. [Stage 04 report](stage_reports/04_RESULT_EN.md) |
+| 05 | RADMIN codec, reverse-web isolation, and scoped session revocation verified in the offline lab. [Stage 05 report](stage_reports/05_RESULT_EN.md) |
+| 06 | Network observations, operator resolution, and roaming verified in the PostgreSQL offline lab and portal. [Stage 06 report](stage_reports/06_RESULT_EN.md) |
+| 07 | Manager and native SIM sessions, binding reconciliation, and UDP and encrypted TCP framing verified in the PostgreSQL offline lab. [Stage 07 report](stage_reports/07_RESULT_EN.md) |
+| 08–15 | Pending |
 
-Next: prompts/00_baseline_audit.md. Record status, report path, commit if available, test outcomes, and remaining hardware gates. Translation/localization is not implementation of the production stages.
+Next stage is [08 SIMbank and card transport](../prompts/08_simbank_bridge.md).

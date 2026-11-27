@@ -1,36 +1,113 @@
 """Start an isolated local portal for the English DOM smoke test."""
 from pathlib import Path
 import argparse
+import asyncio
+from contextlib import closing
+from datetime import datetime, timezone
 import json
+import os
 import secrets
+import socket
 import sys
+from functools import partial
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from portal.db import initialize, connect, add_user
 from portal.http import Server
 
+def write_credentials(state, password, port):
+    credentials = state / 'fixture.json'
+    pending = credentials.with_suffix('.tmp')
+    with os.fdopen(os.open(pending, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'w') as handle:
+        json.dump({'url': f'http://127.0.0.1:{port}', 'username': 'englishqa', 'password': password}, handle)
+    pending.replace(credentials)
+
+
+def sqlite_fixture(state, password, credentials):
+    database = state / 'portal.db'
+    initialize(database)
+    with closing(connect(database)) as connection:
+        add_user(connection, 'englishqa', password, 'admin')
+    with Server(('127.0.0.1', 0), database) as server:
+        credentials(server.server_port)
+        server.serve_forever()
+
+
+def seed_network_fixture(settings, actor):
+    from goipcontrol.database import Connection
+    from goipcontrol.network_api import configure
+    from goipcontrol.sms_lab import Admission
+    from goipcontrol.sms_worker import Datagram, OfflineSmsWorker
+    from goipcore.sms_wire import Profile
+    from goipcore.telemetry import EC25
+    from portal.api import dispatch
+
+    with Connection(settings) as db:
+        def create(path, **body):
+            return dispatch(db, actor, 'POST', '/api/v1/' + path, body, idem=secrets.token_hex(8))['id']
+
+        group = create('groups', name='Network fixture')
+        profile = create('device-profiles', code='dom-fixture', device_kind='gateway',
+                         model='Fixture', firmware='1', evidence_kind='synthetic',
+                         evidence_ref='DOM fixture', capabilities=['sms.send'])
+        device = create('devices', name='Fixture gateway', kind='gateway', model='Fixture', firmware='1',
+                        capacity=2, profile_id=profile, group_id=group)
+        lines = db.execute('SELECT id,wire_id FROM lines WHERE device_id=? ORDER BY ordinal', (device,)).fetchall()
+        configure(db, actor, f'groups/{group}/roaming-policy', {'mode':'allowed'}, 'dom-policy')
+        for line in lines:
+            sim = create('sims', label='Fixture subscription', group_id=group)
+            binding = create('bindings', sim_id=sim, line_id=line['id'])
+            db.execute("UPDATE bindings SET observed_state='bound' WHERE id=?", (binding,))
+
+    async def collect():
+        for index, line in enumerate(lines):
+            peer = 'network-dom-' + str(index)
+            worker = OfflineSmsWorker(settings, Admission(line['id'], line['wire_id'], b'locked-fixture', 1,
+                                      Profile('dom-fixture', keepalive_seconds=180), modem_profiles=(EC25,)), peer)
+            packet = f"req:1;id:{line['wire_id']};pass:locked-fixture;".encode()
+            await worker.receive(Datagram(peer, packet))
+            ticket = await worker.network_ticket(peer)
+            await worker.observe_modem(ticket, '+CREG: 2,5,"001A","00AB",0', profile=EC25, form='query',
+                                       observed_at=datetime.now(timezone.utc))
+        with Connection(settings) as db:
+            db.execute("UPDATE sms_lab_sessions SET network_valid_until=clock_timestamp()-interval '1 second' "
+                       "WHERE peer='network-dom-1'")
+    asyncio.run(collect())
+
+
+def postgres_fixture(password, credentials):
+    import uvicorn
+    from goipcontrol.app import create_app
+    from goipcontrol.database import Connection, migrate
+    from goipcontrol.settings import Settings
+
+    settings = Settings(database_url=os.environ['GOIP_TEST_DATABASE_URL'], secure_cookie=False)
+    migrate(settings)
+    with Connection(settings) as connection:
+        owner = add_user(connection, 'englishqa', password, 'admin')
+    seed_network_fixture(settings, {'id':owner,'username':'englishqa','role':'admin'})
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        listener.listen()
+        config = uvicorn.Config(create_app(settings), access_log=False, log_level='warning')
+        credentials(listener.getsockname()[1])
+        uvicorn.Server(config).run(sockets=[listener])
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--state', required=True)
+    parser.add_argument('--backend', choices=('sqlite', 'postgres'), default='sqlite')
     args = parser.parse_args()
     state = Path(args.state)
     state.mkdir(parents=True, exist_ok=True)
-    database = state / 'portal.db'
-    initialize(database)
     password = secrets.token_urlsafe(24)
-    connection = connect(database)
-    add_user(connection, 'englishqa', password, 'admin')
-    connection.close()
-    server = Server(('127.0.0.1', 0), database)
-    credentials = state / 'fixture.json'
-    credentials.write_text(json.dumps({'url': 'http://127.0.0.1:' + str(server.server_port),
-                                       'username': 'englishqa', 'password': password}))
-    credentials.chmod(0o600)
-    try:
-        server.serve_forever()
-    finally:
-        server.server_close()
+    credentials = partial(write_credentials, state, password)
+    if args.backend == 'postgres':
+        postgres_fixture(password, credentials)
+    else:
+        sqlite_fixture(state, password, credentials)
 
 if __name__ == '__main__':
     main()

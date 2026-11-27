@@ -1,3 +1,21 @@
+# Development stage status
+
+Stage 00 verified the stdlib/SQLite baseline. See the [gap matrix](BASELINE_GAP_MATRIX_EN.md) and [stage report](stage_reports/00_RESULT_EN.md) for the baseline checks and archive differences.
+
+Stage 01 defined the [architecture decisions](ARCHITECTURE_DECISIONS_EN.md) and [application contracts](APPLICATION_CONTRACTS_EN.md). The [stage report](stage_reports/01_RESULT_EN.md) records the design inputs and regression checks.
+
+Stage 02 added a FastAPI backend with PostgreSQL, migrations, a SQLite import, and compatible portal routes. See the [development guide](POSTGRESQL_DEVELOPMENT_EN.md) and [stage report](stage_reports/02_RESULT_EN.md). Production deployment and hardware admission are pending. Device requests remain in `waiting_adapter`.
+
+Stage 03 added sites, device profiles, SIM sources, and group permissions to PostgreSQL. A synthetic worker verifies durable attempts, leases, fencing, outbox events, and restart recovery. See the [inventory and jobs guide](INVENTORY_AND_JOBS_EN.md) and [stage report](stage_reports/03_RESULT_EN.md).
+
+Stage 04 added native SMS and USSD codecs, an async offline worker, and a durable PostgreSQL lab ledger. See the [lab guide](SMS_USSD_LAB_EN.md) and [stage report](stage_reports/04_RESULT_EN.md). Live SMS and USSD transport remain pending hardware admission.
+
+Stage 05 added the RADMIN duplex codec, scoped PostgreSQL leases, and isolated reverse-web handling for synthetic devices. See the [lab guide](RADMIN_LAB_EN.md) and [stage report](stage_reports/05_RESULT_EN.md). Live RADMIN transport and hardware admission remain pending.
+
+Stage 06 added profile-specific network observations, operator resolution, and domain-specific roaming. The portal shows the scoped projection and CSV. See the [network guide](NETWORK_ROAMING_EN.md) and [stage report](stage_reports/06_RESULT_EN.md). Live telemetry and notification delivery remain pending.
+
+Stage 07 added independent manager and native SIM sessions, synthetic binding reconciliation, and UDP and encrypted TCP framing. See the [SIM lab guide](SIM_CONTROL_LAB_EN.md) and [stage report](stage_reports/07_RESULT_EN.md). The live SIM data path and hardware acceptance remain pending.
+
 # English edition0.18
 
 Portal text, API/core messages, CLI messages, documentation, and development prompts now use English. The current code is still the stdlib/SQLite prototype. This language change does not complete production stages or hardware admission. See ENGLISH_EDITION_DELIVERY_EN.md and english_validation.json.

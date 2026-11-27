@@ -1,0 +1,169 @@
+"""PostgreSQL inventory operations used by the shared portal service."""
+import json
+import re
+from zoneinfo import ZoneInfo
+
+from .db import now, uid
+from .permissions import JOB_TARGETS
+from .resources import APIError, audit, foreign, integer, row, text
+
+
+def require_admin(user):
+    if user['role'] != 'admin':
+        raise APIError(403, 'Administrator permissions are required')
+
+
+def site_assignment(db, body, group):
+    site = foreign(db, body, 'site_id', 'sites', optional=True)
+    if site is not None and row(db, 'sites', site)['group_id'] != group:
+        raise APIError(422, 'The site and inventory record must belong to the same group')
+    return site
+
+
+def device_assignment(db, ident, body):
+    device = row(db, 'devices', ident)
+    group = foreign(db, body, 'group_id', 'groups', optional=True) if 'group_id' in body else device['group_id']
+    values = {**device, **body, 'group_id': group}
+    site = site_assignment(db, values, group)
+    profile = foreign(db, values, 'profile_id', 'device_profiles', optional=True)
+    if profile is not None:
+        definition = row(db, 'device_profiles', profile)
+        if (definition['device_kind'], definition['model'], definition['firmware']) != (
+            device['kind'], device['model'], device['firmware'],
+        ):
+            raise APIError(422, 'The profile must match the device kind, model, and firmware')
+    db.execute('UPDATE devices SET group_id=?, site_id=?, profile_id=? WHERE id=?',
+               (group, site, profile, ident))
+
+
+def sim_assignment(db, ident, body):
+    sim = row(db, 'sims', ident)
+    values = {**sim, **body}
+    group = foreign(db, values, 'group_id', 'groups', optional=True)
+    source = foreign(db, values, 'source_id', 'sim_sources', optional=True)
+    if sim['slot_id'] is not None:
+        bank = row(db, 'slots', sim['slot_id'])['device_id']
+        if source is not None and source != bank:
+            raise APIError(422, 'The SIM source must match the slot bank')
+        source = bank
+    db.execute('UPDATE sims SET group_id=?, source_id=? WHERE id=?', (group, source, ident))
+
+
+def site_fields(body):
+    name = text(body, 'name', required=True)
+    country = text(body, 'country', limit=2, required=True)
+    if not re.fullmatch(r'[A-Z]{2}', country):
+        raise APIError(422, 'Enter a two-letter uppercase country code')
+    timezone = text(body, 'timezone', required=True)
+    try:
+        ZoneInfo(timezone)
+    except (KeyError, ValueError):
+        raise APIError(422, 'Unknown time zone') from None
+    return name, country, timezone
+
+
+def create_inventory(db, kind, body):
+    ident = uid()
+    created = now()
+    if kind == 'sites':
+        group = foreign(db, body, 'group_id', 'groups')
+        name, country, timezone = site_fields(body)
+        db.execute('INSERT INTO sites (id,name,group_id,country,timezone,created_at) VALUES(?,?,?,?,?,?)',
+                   (ident, name, group, country, timezone, created))
+    elif kind == 'sim_sources':
+        provider = text(body, 'kind', required=True)
+        if provider not in ('pcsc_reader', 'software_sim'):
+            raise APIError(422, 'Select a PC/SC reader or software SIM source')
+        group = foreign(db, body, 'group_id', 'groups')
+        site = site_assignment(db, body, group)
+        name = text(body, 'name', required=True)
+        db.execute('INSERT INTO sim_sources (id,name,kind,group_id,site_id,created_at) VALUES(?,?,?,?,?,?)',
+                   (ident, name, provider, group, site, created))
+    else:
+        code = text(body, 'code', limit=64, required=True)
+        revision = integer(body, 'revision', 1, 1, 2_147_483_647)
+        device_kind = text(body, 'device_kind', required=True)
+        evidence = text(body, 'evidence_kind', default='unknown')
+        if device_kind not in ('gateway', 'simbank') or evidence not in ('unknown', 'static', 'synthetic', 'hardware'):
+            raise APIError(422, 'Select a valid device kind and evidence kind')
+        reference = text(body, 'evidence_ref', required=evidence != 'unknown')
+        capabilities = body.get('capabilities', [])
+        if not isinstance(capabilities, list) or len(capabilities) > len(JOB_TARGETS) or any(
+            not isinstance(capability, str) or capability not in JOB_TARGETS for capability in capabilities
+        ):
+            raise APIError(422, 'Select known profile capabilities')
+        db.execute(
+            'INSERT INTO device_profiles '
+            '(id,code,revision,device_kind,model,firmware,evidence_kind,evidence_ref,capabilities,created_at) '
+            'VALUES(?,?,?,?,?,?,?,?,?::jsonb,?)',
+            (ident, code, revision, device_kind, text(body, 'model', required=True),
+             text(body, 'firmware', required=True), evidence, reference, json.dumps(sorted(set(capabilities))), created),
+        )
+    return ident
+
+
+def update_assignment(db, user, kind, ident, body):
+    require_admin(user)
+    allowed = {'group_id', 'site_id', 'profile_id'} if kind == 'devices' else {'group_id', 'source_id'}
+    if not body or body.keys() - allowed:
+        raise APIError(422, 'Select an inventory assignment to update')
+    if kind == 'devices':
+        device_assignment(db, ident, body)
+    else:
+        sim_assignment(db, ident, body)
+    audit(db, user, kind + '.assignment', ident)
+    return {'id': ident}
+
+
+def update_inventory(db, user, kind, ident, body):
+    require_admin(user)
+    item = row(db, kind, ident)
+    values = {**item, **body}
+    if kind == 'sites' and body and body.keys() <= {'name', 'country', 'timezone'}:
+        db.execute('UPDATE sites SET name=?, country=?, timezone=? WHERE id=?', (*site_fields(values), ident))
+    elif kind == 'sim_sources' and body and body.keys() <= {'name', 'enabled', 'site_id'}:
+        if item['device_id'] is not None:
+            raise APIError(409, 'Change a device-backed SIM source through its device')
+        if 'enabled' in body and not isinstance(body['enabled'], bool):
+            raise APIError(422, 'Select whether the SIM source is enabled')
+        name = text(values, 'name', required=True)
+        site = site_assignment(db, values, item['group_id'])
+        db.execute('UPDATE sim_sources SET name=?, enabled=?, site_id=? WHERE id=?',
+                   (name, int(values['enabled']), site, ident))
+    else:
+        raise APIError(422, 'Select inventory fields to update')
+    audit(db, user, kind + '.update', ident)
+    return {'id': ident}
+
+
+def membership(db, user, group, body):
+    require_admin(user)
+    row(db, 'groups', group)
+    member = foreign(db, body, 'user_id', 'users')
+    operation = body.get('action')
+    if operation == 'grant':
+        db.execute('INSERT INTO group_memberships (group_id,user_id) VALUES(?,?) ON CONFLICT DO NOTHING',
+                   (group, member))
+    elif operation == 'revoke':
+        db.execute('DELETE FROM group_memberships WHERE group_id=? AND user_id=?', (group, member))
+    else:
+        raise APIError(422, 'Select grant or revoke')
+    audit(db, user, 'group_membership.' + operation, group, member)
+    return {'id': group, 'user_id': member}
+
+
+def memberships(db, user, group):
+    require_admin(user)
+    row(db, 'groups', group)
+    return {'items': list(db.execute('SELECT user_id FROM group_memberships WHERE group_id=? ORDER BY user_id', (group,)))}
+
+
+def job_attempts(db, user, job_id):
+    row(db, 'jobs', job_id, user)
+    return {'items': [
+        {key: value.isoformat() if hasattr(value, 'isoformat') else value for key, value in item.items()}
+        for item in db.execute(
+            'SELECT id, fence, phase, claimed_at, lease_until, dispatch_started_at, finished_at '
+            'FROM job_attempts WHERE job_id=? ORDER BY fence', (job_id,),
+        )
+    ]}

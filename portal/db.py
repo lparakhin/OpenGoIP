@@ -7,8 +7,17 @@ from datetime import datetime,timezone
 
 def now():return datetime.now(timezone.utc).isoformat(timespec='seconds')
 def uid():return secrets.token_hex(16)
+
+class SQLiteConnection(sqlite3.Connection):
+    backend_name = 'SQLite'
+    list_order = 'rowid'
+    integrity_error = sqlite3.IntegrityError
+
+    def begin_write(self):
+        self.execute('BEGIN IMMEDIATE')
+
 def connect(path):
-    db=sqlite3.connect(path,timeout=10,isolation_level=None)
+    db=sqlite3.connect(path,timeout=10,isolation_level=None,factory=SQLiteConnection)
     db.row_factory=sqlite3.Row
     db.execute('PRAGMA foreign_keys=ON');db.execute('PRAGMA journal_mode=WAL');db.execute('PRAGMA synchronous=FULL')
     return db

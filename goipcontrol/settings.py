@@ -1,0 +1,25 @@
+from psycopg import ProgrammingError
+from psycopg.conninfo import conninfo_to_dict
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix='GOIP_', hide_input_in_errors=True)
+
+    database_url: SecretStr
+    secure_cookie: bool = True
+
+    @field_validator('database_url')
+    @classmethod
+    def validate_database_url(cls, value: SecretStr) -> SecretStr:
+        try:
+            options = conninfo_to_dict(value.get_secret_value())
+        except ProgrammingError:
+            raise ValueError('Use a valid PostgreSQL connection string') from None
+        if not options.get('dbname') or not options.get('user'):
+            raise ValueError('Specify a PostgreSQL database and user')
+        for port in options.get('port', '').split(','):
+            if port and (not port.isascii() or not port.isdecimal() or len(port) > 5 or not 1 <= int(port) <= 65535):
+                raise ValueError('Specify a PostgreSQL port from 1 to 65535')
+        return value

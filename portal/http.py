@@ -1,15 +1,11 @@
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
-from http.cookies import SimpleCookie
 from urllib.parse import urlsplit,parse_qs
 from pathlib import Path
-import hashlib
-import hmac
 import json
-import secrets
-import time
 import sqlite3
 from . import db as database
-from .api import dispatch,APIError,audit
+from .api import dispatch,APIError
+from . import auth
 
 STATIC=Path(__file__).resolve().parent
 
@@ -43,21 +39,6 @@ class Handler(BaseHTTPRequestHandler):
         except (json.JSONDecodeError,UnicodeDecodeError):raise APIError(400,'Invalid JSON')
         if not isinstance(body,dict):raise APIError(400,'Expected a JSON object')
         return body
-    def session(self,db):
-        cookie=SimpleCookie()
-        try:cookie.load(self.headers.get('Cookie',''))
-        except Exception:raise APIError(401,'Sign in to the portal')
-        token=cookie['goip_session'].value if 'goip_session' in cookie else ''
-        result=db.execute('SELECT u.id,u.username,u.role,s.csrf,s.token_hash FROM sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=? AND expires>? AND u.enabled=1',
-            (hashlib.sha256(token.encode()).hexdigest(),time.time())).fetchone()
-        if not result:raise APIError(401,'Sign in to the portal')
-        return dict(result)
-    def csrf(self,user):
-        if not hmac.compare_digest(self.headers.get('X-CSRF-Token',''),user['csrf']):raise APIError(403,'Invalid CSRF token')
-        origin=self.headers.get('Origin')
-        if origin:
-            parsed=urlsplit(origin)
-            if parsed.netloc!=self.headers.get('Host'):raise APIError(403,'Invalid Origin')
     def route(self):
         path=urlsplit(self.path).path
         if self.command=='GET' and path in ('/','/app.js','/style.css'):
@@ -72,27 +53,21 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.command=='GET' and path=='/health':self.send(200,{'portal':'ok','mode':'development'});return
             if self.command=='POST' and path=='/api/v1/login':
-                origin=self.headers.get('Origin')
-                if origin and urlsplit(origin).netloc!=self.headers.get('Host'):raise APIError(403,'Invalid Origin')
-                body=self.body();ip=self.client_address[0];at=time.time()
-                db.execute('DELETE FROM login_failures WHERE at<?',(at-60,))
-                failures=db.execute('SELECT COUNT(*) FROM login_failures WHERE ip=?',(ip,)).fetchone()[0]
-                if failures>=5:raise APIError(429,'Try signing in again in one minute')
-                username=body.get('username','')
-                if not isinstance(username,str):raise APIError(422,'Invalid username')
-                user=db.execute('SELECT * FROM users WHERE username=? AND enabled=1',(username,)).fetchone()
-                if not user or not database.password_verify(body.get('password',''),user['password']):
-                    db.execute('INSERT INTO login_failures VALUES(?,?)',(ip,at));raise APIError(401,'Invalid username or password')
-                token=secrets.token_urlsafe(32);csrf=secrets.token_urlsafe(24)
-                db.execute('INSERT INTO sessions VALUES(?,?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),user['id'],csrf,at+8*3600))
-                audit(db,dict(user),'user.login',user['id'])
-                cookie='goip_session='+token+'; Path=/; HttpOnly; SameSite=Strict'+('; Secure' if self.server.secure_cookie else '')
-                self.send(200,{'username':user['username'],'role':user['role'],'csrf':csrf}, {'Set-Cookie':cookie});return
-            user=self.session(db)
-            if self.command=='GET' and path=='/api/v1/me':self.send(200,{k:user[k] for k in ('id','username','role','csrf')});return
-            if self.command in ('POST','PATCH'):self.csrf(user)
+                auth.check_origin(self.headers.get('Origin'), self.headers.get('Host'))
+                value, token = auth.sign_in(db, self.body(), self.client_address[0])
+                self.send(200, value, {'Set-Cookie': auth.session_cookie(token, self.server.secure_cookie)})
+                return
+            user = auth.session(db, self.headers.get('Cookie', ''))
+            if self.command=='GET' and path=='/api/v1/me':
+                self.send(200, auth.current_user(user))
+                return
+            if self.command in ('POST','PATCH'):
+                auth.check_csrf(user, self.headers.get('X-CSRF-Token', ''))
+                auth.check_origin(self.headers.get('Origin'), self.headers.get('Host'))
             if self.command=='POST' and path=='/api/v1/logout':
-                db.execute('DELETE FROM sessions WHERE token_hash=?',(user['token_hash'],));self.send(200,{'ok':True},{'Set-Cookie':'goip_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'});return
+                auth.sign_out(db, user)
+                self.send(200, {'ok': True}, {'Set-Cookie': auth.session_cookie('', self.server.secure_cookie, expire=True)})
+                return
             query={k:v[-1] for k,v in parse_qs(urlsplit(self.path).query).items()}
             value=dispatch(db,user,self.command,path,self.body() if self.command in ('POST','PATCH') else None,query,self.headers.get('Idempotency-Key'))
             self.send(202 if isinstance(value,dict) and 'job_id' in value else 200,value)

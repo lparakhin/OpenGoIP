@@ -1,0 +1,439 @@
+"""PostgreSQL ledger for the offline native SMS and USSD worker."""
+from dataclasses import asdict, dataclass, field
+import hashlib
+import json
+
+from goipcore import sms_wire as wire
+from goipcore import telemetry
+
+from . import network_store
+from .database import Connection
+from .jobs import Lease, QueueError, active_attempt, change_status, close_attempt, snapshot_matches, start_attempt
+
+
+SMS_LAB = 'sms_lab'
+USSD_REPLIES = ('USSD', 'USSDERROR', 'USSDEXIT')
+RECIPIENT_ID = 1
+
+
+@dataclass(frozen=True)
+class Admission:
+    line_id: str
+    wire_id: str
+    key: bytes = field(repr=False)
+    credential_version: int
+    profile: wire.Profile
+    native_network_profile: str | None = None
+    modem_profiles: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        wire.token(self.wire_id.encode('ascii'))
+        wire.token(self.key)
+        if not self.line_id or self.credential_version < 1:
+            raise ValueError('Invalid lab admission')
+        if self.native_network_profile not in (None, telemetry.GSM_HEX) or any(
+            profile not in (telemetry.EC25, telemetry.QUECCELL) for profile in self.modem_profiles
+        ):
+            raise ValueError('Unknown network observation profile')
+
+
+@dataclass(frozen=True)
+class NetworkTicket:
+    peer: str
+    epoch: int
+    context_stamp: str
+
+
+def identity_stamp(db, admission):
+    """Read current inventory under the portal and worker write lock."""
+    current = db.execute(
+        'SELECT l.wire_id, d.profile_id, d.site_id, b.id AS binding_id, b.generation, b.desired_state, '
+        'b.observed_state, b.sim_id, s.source_id, s.slot_id '
+        'FROM lines l JOIN devices d ON d.id=l.device_id JOIN device_profiles p ON p.id=d.profile_id '
+        "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
+        'LEFT JOIN sims s ON s.id=b.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id '
+        "WHERE l.id=? AND d.enabled=1 AND d.kind='gateway' AND p.evidence_kind='synthetic' "
+        "AND jsonb_exists_any(p.capabilities,ARRAY['sms.send','ussd.start']) "
+        'AND (s.id IS NULL OR s.enabled=1) AND (src.id IS NULL OR src.enabled=1)',
+        (admission.line_id,),
+    ).fetchone()
+    if current is None or current['wire_id'] != admission.wire_id or current['desired_state'] == 'release_requested':
+        return None
+    # Fingerprint the configured evidence and inventory, without credentials or caller content.
+    identity = {'inventory': dict(current), 'wire_profile': asdict(admission.profile)}
+    if admission.native_network_profile or admission.modem_profiles:
+        identity.update(native_network_profile=admission.native_network_profile, modem_profiles=admission.modem_profiles,
+                        network_context=network_store.line_context(db, admission.line_id)['stamp'])
+    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+
+
+def admitted_session(db, admission, peer):
+    stamp = identity_stamp(db, admission)
+    if stamp is None:
+        return None
+    return db.execute(
+        'SELECT epoch FROM sms_lab_sessions WHERE line_id=? AND peer=? AND retired_at IS NULL '
+        'AND identity_stamp=? AND profile_name=? AND credential_version=? '
+        "AND last_seen + (? * INTERVAL '1 second') > clock_timestamp()",
+        (admission.line_id, peer, stamp, admission.profile.name, admission.credential_version,
+         admission.profile.keepalive_seconds),
+    ).fetchone()
+
+
+def register(db, admission, peer, observation):
+    stamp = identity_stamp(db, admission)
+    if stamp is None:
+        return False
+    current = db.execute(
+        'SELECT credential_version FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL',
+        (admission.line_id,),
+    ).fetchone()
+    if current and current['credential_version'] > admission.credential_version:
+        return False
+    previous = db.execute('SELECT * FROM sms_lab_sessions WHERE peer=?', (peer,)).fetchone()
+    if previous is not None:
+        if previous['retired_at'] is not None or (
+            previous['line_id'], previous['identity_stamp'], previous['profile_name'], previous['credential_version']
+        ) != (admission.line_id, stamp, admission.profile.name, admission.credential_version):
+            return False
+        db.execute(
+            'UPDATE sms_lab_sessions SET last_seen=clock_timestamp(), observation=?::jsonb,'
+            "network_valid_until=clock_timestamp() + (? * INTERVAL '1 second') WHERE epoch=?",
+            (json.dumps(observation, ensure_ascii=False), admission.profile.keepalive_seconds, previous['epoch']),
+        )
+    else:
+        db.execute('UPDATE sms_lab_sessions SET retired_at=clock_timestamp() WHERE line_id=? AND retired_at IS NULL',
+                   (admission.line_id,))
+        db.execute(
+            'INSERT INTO sms_lab_sessions (line_id,peer,credential_version,profile_name,identity_stamp,observation,network_valid_until) '
+            "VALUES(?,?,?,?,?,?::jsonb,clock_timestamp() + (? * INTERVAL '1 second'))",
+            (admission.line_id, peer, admission.credential_version, admission.profile.name, stamp,
+             json.dumps(observation, ensure_ascii=False), admission.profile.keepalive_seconds),
+        )
+    return True
+
+
+def record_event(db, epoch, event):
+    row = db.execute(
+        'INSERT INTO sms_lab_events (epoch,kind,sequence,fingerprint,collision,metadata,text) '
+        'VALUES(?,?,?,?,EXISTS (SELECT 1 FROM sms_lab_events WHERE epoch=? AND kind=? AND sequence=?),?::jsonb,?) '
+        'ON CONFLICT (epoch,kind,sequence,fingerprint) DO NOTHING RETURNING id',
+        (epoch, event.kind, event.sequence, event.fingerprint, epoch, event.kind, event.sequence,
+         json.dumps(event.metadata, ensure_ascii=False), event.text),
+    ).fetchone()
+    if row is not None:
+        db.execute('INSERT INTO sms_lab_outbox (observation_id,kind) VALUES(?,?)', (row['id'], event.kind))
+    return row
+
+
+def reconcile_reports(db, epoch, destination, reference, window):
+    """Link a report only when its time, destination and reference select one part."""
+    db.execute(
+        "WITH candidates AS (SELECT e.id, MIN(p.native_id) AS native_id "
+        "FROM sms_lab_events e JOIN sms_lab_runs r ON r.epoch=e.epoch "
+        "JOIN sms_lab_parts p ON p.job_id=r.job_id "
+        "WHERE e.epoch=? AND e.kind='DELIVER' AND e.part_id IS NULL "
+        "AND e.metadata->>'num'=? AND (e.metadata->>'sms_no')::int=? "
+        "AND p.destination=? AND e.received_at >= p.send_at "
+        "AND e.received_at <= p.send_at + (? * INTERVAL '1 second') "
+        "AND (p.reference=? OR p.phase IN ('await_result','unknown')) "
+        "GROUP BY e.id HAVING COUNT(*)=1 AND COUNT(p.reference)=1) "
+        "UPDATE sms_lab_events e SET part_id=c.native_id FROM candidates c WHERE e.id=c.id",
+        (epoch, destination, reference, destination, window, reference),
+    )
+
+
+def apply_delivery_mapping(db, epoch, reference, destination, profile):
+    for native, state in profile.delivery_states:
+        db.execute(
+            "UPDATE sms_lab_parts p SET delivery_state=? WHERE p.reference=? AND p.destination=? "
+            "AND p.delivery_state='unknown' AND EXISTS (SELECT 1 FROM sms_lab_events e "
+            "WHERE e.part_id=p.native_id AND e.epoch=? AND (e.metadata->>'state')::int=?) "
+            "AND NOT EXISTS (SELECT 1 FROM sms_lab_events e "
+            "WHERE e.part_id=p.native_id AND e.epoch=? AND (e.metadata->>'state')::int=ANY(?))",
+            (state, reference, destination, epoch, native, epoch,
+             [code for code, other in profile.delivery_states if other != state]),
+        )
+
+
+def delivery(db, epoch, reference, destination, profile):
+    reconcile_reports(db, epoch, destination, reference, profile.report_window_seconds)
+    apply_delivery_mapping(db, epoch, reference, destination, profile)
+
+
+def touch(db, job_id, profile):
+    db.execute("UPDATE sms_lab_runs SET deadline=clock_timestamp() + (? * INTERVAL '1 second') WHERE job_id=?",
+               (profile.timeout_seconds, job_id))
+
+
+def finish(db, lease, state):
+    db.execute('UPDATE sms_lab_runs SET state=? WHERE job_id=?', (state, lease.job_id))
+    outcome = state if state in ('failed', 'unknown') else 'simulated'
+    close_attempt(db, lease.attempt_id, outcome, require_lease=True)
+    reason = {'failed': 'The synthetic protocol exchange failed',
+              'unknown': 'The synthetic protocol outcome is unknown',
+              'simulated': 'The synthetic protocol exchange completed'}[outcome]
+    change_status(db, lease.job_id, outcome, reason)
+
+
+def active_run(db, epoch, job_id=None):
+    restriction = ' AND r.job_id=?' if job_id is not None else ''
+    return db.execute(
+        'SELECT r.*, (r.deadline > clock_timestamp()) AS timely, '
+        'a.worker_id,a.fence FROM sms_lab_runs r JOIN job_attempts a ON a.id=r.attempt_id '
+        "WHERE r.epoch=? AND r.state='active' AND a.phase='dispatching' "
+        'AND a.lease_until > clock_timestamp()' + restriction,
+        (epoch, job_id) if job_id is not None else (epoch,),
+    ).fetchone()
+
+
+def lease_for(run):
+    return Lease(run['attempt_id'], run['job_id'], run['worker_id'], run['fence'])
+
+
+def announce_next(db, job_id, profile):
+    part = db.execute(
+        "SELECT native_id,text FROM sms_lab_parts WHERE job_id=? AND phase='pending' ORDER BY ordinal LIMIT 1",
+        (job_id,),
+    ).fetchone()
+    if part is None:
+        return None
+    db.execute("UPDATE sms_lab_parts SET phase='announce' WHERE native_id=?", (part['native_id'],))
+    touch(db, job_id, profile)
+    return wire.announce(part['native_id'], part['text'], profile)
+
+
+def send_ussd_step(db, job_id, admission, command):
+    wire.encode_text(command, admission.profile, command=True)
+    step = db.execute(
+        "INSERT INTO sms_lab_ussd_steps (job_id,phase) VALUES(?,'waiting') RETURNING native_id", (job_id,),
+    ).fetchone()
+    touch(db, job_id, admission.profile)
+    return wire.ussd(step['native_id'], admission.key, command, admission.profile)
+
+
+def sms_reply(db, run, reply, admission):
+    part = db.execute('SELECT * FROM sms_lab_parts WHERE job_id=? AND native_id=?',
+                      (run['job_id'], reply.request_id)).fetchone()
+    if part is None:
+        return ()
+    phase, native = part['phase'], part['native_id']
+    lease, profile = lease_for(run), admission.profile
+    if reply.kind == 'PASSWORD' and phase == 'announce':
+        db.execute("UPDATE sms_lab_parts SET phase='authenticate',retries=0 WHERE native_id=?", (native,))
+        touch(db, lease.job_id, profile)
+        return (wire.password(native, admission.key),)
+    if reply.kind == 'SEND' and phase in ('announce', 'authenticate'):
+        # Commit the point of possible submission before the packet can leave the worker.
+        active_attempt(db, lease, ('dispatching',))
+        db.execute("UPDATE sms_lab_parts SET phase='await_result',send_at=clock_timestamp() WHERE native_id=?", (native,))
+        touch(db, lease.job_id, profile)
+        return (wire.submit(native, RECIPIENT_ID, part['destination']),)
+    if reply.recipient_id is not None and reply.recipient_id != RECIPIENT_ID:
+        return ()
+    if reply.kind == 'OK' and phase == 'await_result':
+        db.execute("UPDATE sms_lab_parts SET phase='submitted',reference=?,submitted_at=clock_timestamp() WHERE native_id=?",
+                   (reply.reference, native))
+        if reply.reference is not None:
+            delivery(db, run['epoch'], reply.reference, part['destination'], profile)
+        next_packet = announce_next(db, lease.job_id, profile)
+        if next_packet is None:
+            finish(db, lease, 'submitted')
+            return (wire.done(native),)
+        return wire.done(native), next_packet
+    if reply.kind == 'ERROR' and phase in ('announce', 'authenticate', 'await_result'):
+        definitive = reply.recipient_id == RECIPIENT_ID and reply.error_code == 'modem_error'
+        status = 'unknown' if phase == 'await_result' and not definitive else 'failed'
+        db.execute('UPDATE sms_lab_parts SET phase=? WHERE native_id=?', (status, native))
+        finish(db, lease, status)
+    return ()
+
+
+def ussd_reply(db, run, reply, admission):
+    step = db.execute('SELECT native_id,phase FROM sms_lab_ussd_steps WHERE job_id=? ORDER BY native_id DESC LIMIT 1',
+                      (run['job_id'],)).fetchone()
+    if step is None or step['native_id'] != reply.request_id:
+        return
+    lease, phase = lease_for(run), step['phase']
+    if phase == 'waiting' and reply.kind == 'USSD':
+        marker = admission.profile.menu_prefix
+        interactive = marker is not None and reply.text.startswith(marker)
+        db.execute('UPDATE sms_lab_ussd_steps SET phase=?,response=? WHERE native_id=?',
+                   ('interactive' if interactive else 'answered', reply.text, reply.request_id))
+        if interactive:
+            touch(db, lease.job_id, admission.profile)
+        else:
+            finish(db, lease, 'responded')
+    elif phase in ('waiting', 'closing') and reply.kind == 'USSDERROR':
+        status = 'failed' if phase == 'waiting' else 'unknown'
+        db.execute('UPDATE sms_lab_ussd_steps SET phase=? WHERE native_id=?', (status, reply.request_id))
+        finish(db, lease, status)
+    elif phase == 'closing' and reply.kind == 'USSDEXIT':
+        db.execute("UPDATE sms_lab_ussd_steps SET phase='closed' WHERE native_id=?", (reply.request_id,))
+        finish(db, lease, 'closed')
+
+
+class SmsLedger:
+    def __init__(self, settings, admission):
+        self.settings = settings
+        self.admission = admission
+
+    def receive(self, peer, packet):
+        admission = self.admission
+        try:
+            if packet.startswith((b'req:', b'RECEIVE:', b'DELIVER:', b'USSN:', b'CELLINFO:', b'CGATT:', b'BCCH:')):
+                event = wire.parse_event(packet, admission.profile)
+                return self.event(peer, event)
+            reply = wire.parse_reply(packet, admission.profile)
+        except ValueError:
+            return ()
+        with Connection(self.settings) as db, db.write_transaction():
+            session = admitted_session(db, admission, peer)
+            run = active_run(db, session['epoch']) if session else None
+            if run is None or not run['timely'] or not snapshot_matches(db, run['job_id']):
+                return ()
+            if run['kind'] == 'sms.send' and reply.kind not in USSD_REPLIES:
+                return sms_reply(db, run, reply, admission)
+            if run['kind'] == 'ussd.start' and reply.kind in USSD_REPLIES:
+                ussd_reply(db, run, reply, admission)
+            return ()
+
+    def event(self, peer, event):
+        admission = self.admission
+        if event.wire_id != admission.wire_id or not event.authenticated(admission.key):
+            return ()
+        with Connection(self.settings) as db, db.write_transaction():
+            if event.kind == 'req' and not register(db, admission, peer, event.metadata):
+                return ()
+            session = admitted_session(db, admission, peer)
+            if session is None:
+                return ()
+            epoch = session['epoch']
+            if event.kind in ('req', *wire.NETWORK_REPORTS):
+                observation = telemetry.native_observation(event.kind, event.sequence, event.wire_id, event.metadata,
+                                                           admission.native_network_profile)
+                if observation:
+                    context = network_store.line_context(db, admission.line_id)
+                    network_store.record(db, context, epoch, observation, seconds=admission.profile.keepalive_seconds,
+                                         sequence=event.sequence)
+                return (wire.acknowledge(event),)
+            if record_event(db, epoch, event) and event.kind == 'DELIVER':
+                delivery(db, epoch, event.metadata['sms_no'], event.metadata['num'], admission.profile)
+            return (wire.acknowledge(event),)
+
+    def network_ticket(self, peer):
+        admission = self.admission
+        with Connection(self.settings) as db, db.write_transaction():
+            session = admitted_session(db, admission, peer)
+            if session is None:
+                return None
+            context = network_store.line_context(db, admission.line_id)
+            return NetworkTicket(peer, session['epoch'], context['stamp'])
+
+    def observe_modem(self, ticket, line, *, profile, form, observed_at):
+        """Persist a correlated local fixture response. This method issues no modem command."""
+        admission = self.admission
+        if profile not in admission.modem_profiles or observed_at is None:
+            raise ValueError('A correlated response and an admitted modem profile are required')
+        observation = telemetry.modem_observation(line, profile, form)
+        with Connection(self.settings) as db, db.write_transaction():
+            session = admitted_session(db, admission, ticket.peer)
+            context = network_store.line_context(db, admission.line_id)
+            if session is None or session['epoch'] != ticket.epoch or context['stamp'] != ticket.context_stamp:
+                return None
+            return network_store.record(db, context, ticket.epoch, observation,
+                                        seconds=admission.profile.keepalive_seconds, observed_at=observed_at)
+
+    def begin(self, lease, peer):
+        admission = self.admission
+        with Connection(self.settings) as db, db.write_transaction():
+            session = admitted_session(db, admission, peer)
+            plan = db.execute(
+                'SELECT p.*, j.kind, j.target_id FROM job_plans p JOIN jobs j ON j.id=p.job_id WHERE p.job_id=?',
+                (lease.job_id,),
+            ).fetchone()
+            if session is None or plan is None or plan['line_id'] != admission.line_id or plan['execution_mode'] != SMS_LAB:
+                raise QueueError('The native lab requires a current session and a matching job plan')
+            if not start_attempt(db, lease):
+                return ()
+            db.execute(
+                'INSERT INTO sms_lab_runs (job_id,attempt_id,epoch,kind,state,deadline) '
+                "VALUES(?,?,?,?,'active',clock_timestamp())",
+                (lease.job_id, lease.attempt_id, session['epoch'], plan['kind']),
+            )
+            if plan['kind'] == 'ussd.start':
+                request = db.execute('SELECT command FROM ussd WHERE id=?', (plan['target_id'],)).fetchone()
+                try:
+                    return (send_ussd_step(db, lease.job_id, admission, request['command']),)
+                except ValueError:
+                    finish(db, lease, 'failed')
+                    return ()
+            message = db.execute('SELECT text,recipient FROM messages WHERE id=?', (plan['target_id'],)).fetchone()
+            try:
+                wire.phone(message['recipient'])
+                parts = wire.segments(message['text'], admission.profile)
+            except ValueError:
+                finish(db, lease, 'failed')
+                return ()
+            for ordinal, text in enumerate(parts, 1):
+                db.execute('INSERT INTO sms_lab_parts (job_id,ordinal,destination,text) VALUES(?,?,?,?)',
+                           (lease.job_id, ordinal, message['recipient'], text))
+            return (announce_next(db, lease.job_id, admission.profile),)
+
+    def ussd_control(self, lease, peer, command=None):
+        admission = self.admission
+        with Connection(self.settings) as db, db.write_transaction():
+            active_attempt(db, lease, ('dispatching',))
+            session = admitted_session(db, admission, peer)
+            run = active_run(db, session['epoch'], lease.job_id) if session else None
+            if run is None or run['kind'] != 'ussd.start' or not run['timely'] or not snapshot_matches(db, lease.job_id):
+                raise QueueError('The USSD exchange is unavailable')
+            step = db.execute(
+                'SELECT native_id,phase FROM sms_lab_ussd_steps WHERE job_id=? ORDER BY native_id DESC LIMIT 1',
+                (lease.job_id,),
+            ).fetchone()
+            if step['phase'] != 'interactive':
+                raise QueueError('The USSD exchange is not interactive')
+            if command is not None:
+                db.execute("UPDATE sms_lab_ussd_steps SET phase='answered' WHERE native_id=?", (step['native_id'],))
+                return (send_ussd_step(db, lease.job_id, admission, command),)
+            db.execute("UPDATE sms_lab_ussd_steps SET phase='closing' WHERE native_id=?", (step['native_id'],))
+            touch(db, lease.job_id, admission.profile)
+            return (wire.ussd_exit(step['native_id'], admission.key),)
+
+    def tick(self, lease, peer):
+        admission = self.admission
+        with Connection(self.settings) as db, db.write_transaction():
+            active_attempt(db, lease, ('dispatching',))
+            run = db.execute(
+                'SELECT r.*, (r.deadline > clock_timestamp()) AS timely FROM sms_lab_runs r WHERE attempt_id=?',
+                (lease.attempt_id,),
+            ).fetchone()
+            if run is None:
+                raise QueueError('The lease does not own a native exchange')
+            session = admitted_session(db, admission, peer)
+            current = session is not None and run['epoch'] == session['epoch'] and snapshot_matches(db, lease.job_id)
+            if current and run['timely']:
+                return ()
+            if run['kind'] == 'sms.send':
+                part = db.execute(
+                    "SELECT * FROM sms_lab_parts WHERE job_id=? AND phase IN ('announce','authenticate','await_result')",
+                    (lease.job_id,),
+                ).fetchone()
+                if current and part['phase'] != 'await_result' and part['retries'] < admission.profile.handshake_retries:
+                    native = part['native_id']
+                    db.execute('UPDATE sms_lab_parts SET retries=retries+1 WHERE native_id=?', (native,))
+                    touch(db, lease.job_id, admission.profile)
+                    packet = (wire.announce(native, part['text'], admission.profile) if part['phase'] == 'announce'
+                              else wire.password(native, admission.key))
+                    return (packet,)
+                state = 'unknown' if part['phase'] == 'await_result' else 'failed'
+                db.execute('UPDATE sms_lab_parts SET phase=? WHERE native_id=?', (state, part['native_id']))
+            else:
+                state = 'unknown'
+                db.execute(
+                    "UPDATE sms_lab_ussd_steps SET phase='unknown' WHERE job_id=? AND phase IN ('waiting','interactive','closing')",
+                    (lease.job_id,),
+                )
+            finish(db, lease, state)
+            return ()
