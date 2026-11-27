@@ -1,0 +1,106 @@
+# English edition0.18
+
+Portal text, API/core messages, CLI messages, documentation, and development prompts now use English. The current code is still the stdlib/SQLite prototype. This language change does not complete production stages or hardware admission. See ENGLISH_EDITION_DELIVERY_EN.md and english_validation.json.
+
+# Delivery 0.17: Repository preparation
+
+The entrypoints, prompts, and research inputs are prepared. Production stages00–15 are not complete. See. REPOSITORY_DELIVERY_EN.md and DEVELOPMENT_PROGRESS_EN.md. Current requirements: distributed concept0.16, Summary1.2, SIM overview1.1. Runtime baseline former; no new live adapters added.
+
+# Supplement 0.15: SIM balances and activity scheduler
+
+Added SIMOV-01..05, BAL-01..08, ACT-01..22 and 22 acceptance scenarios. Dashboard expanded DASH-32..37/T18..23. Requirements include limited scheduled call controller; broad SIP/RTP/analytics remains phase 2. Live balance parsers, periodic SMS/calls scheduler, temporary attach planner and new API are not implemented. Code baseline0.3, protocol research0.13. Status pages must not report synthetic results as real.
+
+# Supplement 0.14: requirements for Summary dashboard
+
+Added DASH-01..31 and DASH-T01..17 to SUMMARY_DASHBOARD_REQUIREMENTS_EN.md. New Summary/NOC frontend, aggregation API and wallboard not implemented; demo/synthetic metrics not allowed as live measurements. Code baseline0.3; protocol documentation 0.13, set 0.14. The current status indicators below are not an acceptance of the new dashboard..
+
+# Current Supplement 0.13
+
+Documentation extended by source-derived tables and security requirements.60 offline reference tests; product baseline0.3.81 tests. native adapters/card engine/proxy workers still not implemented; research model production worker. not counted See. STATIC_RESEARCH_COMPLETION_EN.md and SECURITY_AND_REMOTE_ACCESS_EN.md. The historical status is maintained below.
+
+# Supplement 0.12: Protocols SIM, SMS and RADMIN
+
+Read docs/SIM_COMMAND_CONTRACTS_EN.md, docs/SMS_WIRE_PROTOCOL_SPEC_EN.md and docs/RADMIN_WIRE_PROTOCOL_SPEC_EN.md (for file docs, adjacent documents). Network live workers are not added. Own offline references: tools/protocol_reference_v0_12.42 tests. The full specification with evidence is at research/GoIP_Implementation_Spec_v0_12.zip.. The previous statuses below are preserved as history.
+
+# Current status and limits of readiness
+
+This is the primary source of the actual status of code 0.3 and documentation 0.4. Documents in the previous package describe the target architecture; if they diverge from this table, the actual status is taken here.
+
+| The Domain | Implemented and verified | More is needed. |
+|---|---|---|
+| Portal web | 20 routes, tables, forms, search, pages, details, mass device jobs | Hardware live- states, complex filters, all target workflows |
+| HTTP/API | Own server, JSON API, error handling, login/logout/me | ASGI/runtime for use, versioned API evolution |
+| Identity | 3 roles, scrypt, server sessions, cookie, CSRF, Origin, limiting login attempts | Group scopes, MFA/OIDC, password lifecycle, session UI |
+| Inventory | Devices, lines, slots, SIM, groups; creation and enable/disable | edit/archive/import and provenance of each observation |
+| Binding | Uniqueness of active SIM/ lines, desired/observed, release_requested and generation | Network controller, observed reports, fencing after reconnect |
+| SMS | Queue entities, text protocol, kernel sender, idempotency | UDP listener/sender worker, inbox ingestion, DLR, multipart |
+| USSD | Job API and wire-state machine kernels | Live dialog worker and UI of the next step |
+| Remote | RC4/ registration RADMIN in the core, request session in API | Network listener, duplex proxy, TTL/revoke controller |
+| Config | Masked text import for viewing | Full-fledged backup storage, diff/apply/read-back |
+| Schedules | Definitions off and timezone validation | Performer, windows, exceptions, enable workflow |
+| Webhooks | Definitions HTTPS endpoints off | Signature, outbox, retry/replay, SSRF policy |
+| Server | Real settings portal, schema state, JSON catalog export | Adapter metrics, service lifecycle, retention executor |
+| Audit | Persistent append-only records of user transactions | External durable storage and expanded exports |
+| Tests | 81 unittest (32 core + 28 portal/HTTP/backup + 21 network/operator), JS syntax check | Hardware fixtures, load/end-to-end tests, authenticated browser QA |
+
+## Results of the audit
+
+- All 81 tests were completed during the inspection of the 0.4 kit. `test_results.txt` contains a conclusion.
+- Competing binding of the two connections, rollback, query repeat API-, CSRF/Origin, role hiding password and SMS body, data retention were tested.
+- The login page is open and visually verified in the browser.
+- Authorized browser scripts are not manually verified: sign-in UI was not filled in through automation. Authorization and operations API were verified by HTTP- tests.
+- SQLite and HTTP runtime are locally verified. Docker/systemd/Nginx examples were not run in this environment.
+- The original services and gateway did not start or connect during operation.
+
+## Operating boundaries
+
+The current server is designed for development and internal test bench.. By default, he listens to 127.0.0.1. Scaling, production HTTP runtime, TLS front, scopes and background workers are included in the plan prior to operational tolerance. The content SMS in the current SQLite is kept plain text; real data requires a selected storage policy and storage protection.
+
+Do not show waiting_adapter job as performed. Do not include schedules, webhook delivery or retention, just because their settings are saved. Import masked configuration is not recoverable backup.
+
+## Addendum 0.3: Network and USSD- profiles
+
+81 test. Autonomous parsers CELLINFO/CGATT/BCCH, clear profile normalization, resolver MNC2/3 and USSD selector. added Details - NETWORK_OPERATOR_PORTAL_AUDIT_EN.md. The world PLMN/MVNO registry, telemetry collector network tables/endpoints and new network screens are not yet implemented. The historical figures for inspections above are at 0.2.
+
+
+## Documentation 0.4, 2026-11-11
+
+Complemented mandatory requirements of independent implementation without PHP, full hardware compatibility of the current fleet, production Python/FastAPI/PostgreSQL and TypeScript/React, external API and Telegram/email integrations. EXTERNAL_API_REQUIREMENTS_EN.md and MESSAGING_EMAIL_REQUIREMENTS_EN.md are targeted contracts. The current running OpenAPI remains the same: 47 paths/61 operations, cookie sessions; production stack, scoped Bearer/OAuth, bots/mail adapters, notification delivery and their new screens are NOT implemented. Tests 81/JS syntax are old code and do not confirm the availability of new requirements.
+
+## Research Supplement 0.5
+
+Two firmware functions were extracted, and 11 applications ELF/3190 functions were disassembled. Report - FIRMWARE_FINDINGS_EN.md. parser accepts extended RECEIVE, but so far rejects AT events and negative sequence edge case. The application code and the current OpenAPI have not changed; hardware validation/live adapters are still missing. The requirements for independent implementation of 0.4 are maintained.
+
+## Research Supplement 0.6
+
+Added GoIP-1 GHSFVT-1.1-68-9: 6 ARM- programs / 1947 functions, a total of 17 / 5137. GOIP1_COMPARISON_EN.md shares common protocols and family profiles. Product code and OpenAPI have not been changed. AT events and negative-sequence gap remain unimplemented, live adapters not included.
+
+## 0.7
+
+Added GS-4.01-102: CRAMFS/XOBJ/ARM ET_REL, 5 programs / 1370 C- functions. A total of 22 selected programs/6507 functions. Added AT manual catalog and requirements ATREF/GS. Code and hardware acceptance were not expanded. The full AT manuals M25/M26/MC8618 and special RSIM extensions remain documentary gaps.
+
+## Compatibility audit 0.8
+
+Basic result and admission criteria: COMPATIBILITY_AUDIT_EN.md and compatibility_matrix.json. Full compatibility is not confirmed; live adapters is not implemented. Eight offline probes are reproduced, AT events and signed sequence remain spaces. machine capability catalog added GS; it is a static evidence, not hardware admission. 81 unit test and JS syntax check re-passed.
+
+
+## Requirements PC/SC 0.9
+
+Added the ability to use SIM of the standard contact PC/SC- readers on Windows/Linux, locally and through the remote agent. Requirements PCSC-01..30 and acceptance PCSC-T01..12 are at PCSC_SIM_SOURCE_REQUIREMENTS_EN.md.
+
+Actual status: PC/SC provider/agent/GoIPSimBridge, new UI/API and no migrations; hardware verification missing. Code baseline 0.3 and existing 81 test do not confirm PC/SC support. The audit information 0.8 of four firmware families is retained.
+
+
+## SoftSIM requirements 0.10
+
+Added draft software_sim backend, separate section portal for IMSI/Ki/OPc and assignment of virtual card gateway line. SSIM-01..24 and SSIM-T01..12 are described in SOFTSIM_REQUIREMENTS_EN.md.. SoftSIM engine, secret store integration, SQN persistence, new UI/API and hardware pairing are not yet implemented. Code baseline0.3 is retained. The81 existing tests do not establish SoftSIM support.
+
+
+## Sheet 0.11
+
+source-linked analysis of key paths: 57 function extracts, bank EF table and scan 22 firmware programs. Defined encrypted TCP prefix buffering reference codec; 14 offline tests passed. These tests are not included in the previous 81 baseline tests and are not hardware interop tests. The full live workers and SoftSIM engine are still not implemented. The proven conclusions/interpretations/open variants are divided into three new documents.
+
+
+## Verification of five tasks 0.11.1
+
+FIVE_ITEM_COMPLETION_AUDIT_EN.md records the partial status of the five study tasks. Completely verified offline reference framing encrypted TCP, but not all session recovery. In command table, the error mark ICCID report as stub. was corrected. Runtime and hardware status did not change.

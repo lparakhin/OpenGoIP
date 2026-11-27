@@ -1,0 +1,783 @@
+[
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/all_cmd.php",
+    "sha256": "1e5c7c1a9cb6ca5c4bbbdfbc4a30168a3dd991289156ecac31e3ac42f21d19b2",
+    "action_literals": [
+      "mingsenupload"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/cron.php",
+    "sha256": "7cef422e6b15490eb12e96fa10011260af0cd6c0d9876aa19bd81465e48ed9d7",
+    "action_literals": [
+      "del"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/crowd.php",
+    "sha256": "9d1516738f49842264adc40a0995b707d65e5edac56d43c73dc798034e58bf74",
+    "action_literals": [
+      "add",
+      "addadmin",
+      "admin",
+      "del",
+      "deladmin",
+      "main",
+      "modify",
+      "saveadd",
+      "saveaddadmin",
+      "savemodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/databackup.php",
+    "sha256": "961bb4d524cbc9d4931047a7e6c94e768d22adda88c5691d9d290a3524330f0e",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/datarestore.php",
+    "sha256": "0eacdd67ac805b7c78b593051b1f5922180a22e51b41a5e0c857ee0c23c1f6f5",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/dologin.php",
+    "sha256": "c925340d3f8162cb90e2cbbb764dd8dacde01ff3091f81cf048a7d9d6c4faf4e",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/dosend.php",
+    "sha256": "669192ce071af2a7565ed2efe4993711e03d62ad52d6dcf061eb6b6ec10129a7",
+    "action_literals": [
+      "upload"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/global.php",
+    "sha256": "cd5df9fe3f2d5e16ecb9971760fdf7cc8c322fc167c92a601e6a32d57b6d2770",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/goip.php",
+    "sha256": "f0336551fed0a6c9dfe0a3fc75cc5453bfcc5edbd070a0c80a90ff6b501924d5",
+    "action_literals": [
+      "add",
+      "del",
+      "fwd_http_enable",
+      "http_addr",
+      "mail_addr",
+      "main",
+      "modify",
+      "reset_remain_count",
+      "reset_remain_count_d",
+      "saveadd",
+      "savemodify",
+      "search",
+      "set_group",
+      "set_prov",
+      "sms_fwd_mail"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/goip_group.php",
+    "sha256": "4b9ee96ffd323eedacae1b2d2a4cd5548b234d519e7e6ff8b2d1334160e28098",
+    "action_literals": [
+      "add",
+      "del",
+      "main",
+      "modify",
+      "saveadd",
+      "savemodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/goip_record.php",
+    "sha256": "8bf97cafcd5f802ccfff576438b34ec776a62f14058b28c53cf63af2b8589741",
+    "action_literals": [
+      "del",
+      "delall"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/groups.php",
+    "sha256": "bf7670aad3d1e36a004570869c900c080fd43f30adc31865a3bc70ca340fc234",
+    "action_literals": [
+      "add",
+      "addadmin",
+      "admin",
+      "del",
+      "deladmin",
+      "main",
+      "modify",
+      "receivers",
+      "recv",
+      "saveadd",
+      "savemodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/imei_db.php",
+    "sha256": "cc3d648d4ba44d1ac6bbaf5770f792309c28d84f58ade17bec19fe996eeecfdb",
+    "action_literals": [
+      "add",
+      "del",
+      "main",
+      "mingsenupload",
+      "modify",
+      "saveadd",
+      "savemodify",
+      "upload"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/left.php",
+    "sha256": "91ec0098aa8494f0c64d024086dfbaf391609888e4cdb39008ec6c629a8ed92a",
+    "action_literals": [],
+    "menu_links": [
+      "all_send.php",
+      "cron.php",
+      "crowd.php",
+      "databackup.php",
+      "datarestore.php",
+      "do_all_send.php",
+      "filesms.php",
+      "goip.php",
+      "goip_cdr.php",
+      "goip_group.php",
+      "goip_record.php",
+      "groups.php",
+      "imei_db.php",
+      "main.php",
+      "provider.php",
+      "receive.php",
+      "receiver.php",
+      "receiver.php?action=add",
+      "recharge.php",
+      "recharge_card.php",
+      "report.php",
+      "send.php?type=all",
+      "send.php?type=crowd",
+      "send.php?type=group",
+      "send.php?type=re",
+      "sendinfo.php",
+      "sms_count.php",
+      "sys.php",
+      "upload.php",
+      "user.php?action=modifymsg",
+      "user.php?action=modifyself",
+      "user.php?job=modify",
+      "ussd_ch.php",
+      "ussdinfo.php",
+      "xmlfile.php"
+    ]
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/login.php",
+    "sha256": "3349a1f7314794045e8925a7efea381ba5dc61d2e35f21f420c0d8ce6388c8f8",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/provider.php",
+    "sha256": "be7f45adb25109a46ac427fa24a888ff00ddaf50ba4809868f018633328d2929",
+    "action_literals": [
+      "add",
+      "save"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/re_nums.php",
+    "sha256": "93f31d686e925b749d59b648256823f0260ce109d2ce856702373dc0ae3b9d26",
+    "action_literals": [
+      "save"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/receive.php",
+    "sha256": "f2f90047f99bf355c9886c9269a3211dfa71a0f798bbe103983ff1eb63d5d09a",
+    "action_literals": [
+      "del",
+      "delall",
+      "read",
+      "search"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/receiver.php",
+    "sha256": "a15df5858e42271b2f8c25a121dfdf1234130051e774788378030aa3135cb3f0",
+    "action_literals": [
+      "add",
+      "del",
+      "delall",
+      "groups",
+      "groupsmodify",
+      "modify",
+      "saveadd",
+      "savemodify",
+      "search"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/recharge.php",
+    "sha256": "36db56cf2177fcaec99b05fdba06f98f0e333f60fd507ee58d61520f6a5b1d8a",
+    "action_literals": [
+      "add",
+      "del",
+      "main",
+      "modify",
+      "saveadd",
+      "savemodify",
+      "search",
+      "start"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/recharge_card.php",
+    "sha256": "c78cbd3ce5893566892d4982fdc4cd8043b224fd37c9342c680ebd5b4500a502",
+    "action_literals": [
+      "add",
+      "del",
+      "main",
+      "mingsenupload",
+      "modify",
+      "saveadd",
+      "savemodify",
+      "upload"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/report.php",
+    "sha256": "9056c06ec430c2a4d46d3e2a13b0681a708cbfa338500e8f0bb93a4be4921ef5",
+    "action_literals": [
+      "email",
+      "main",
+      "savemodify",
+      "send_mail"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/send.php",
+    "sha256": "9f3071f876fd7929c140b2d0553783f59e881dea1ddd6002a7479f88b07d579c",
+    "action_literals": [
+      "modify",
+      "send"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/sendinfo.php",
+    "sha256": "838e39b01d0f2eef34e56bf3a3afa1174596b9eba3c98f8349c94e626e0a304b",
+    "action_literals": [
+      "del",
+      "delall"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/sys.php",
+    "sha256": "5226973df7b31353b5bbb4ce584ba81e85101a9bdb1ffc5231870b8dfe275164",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/upload.php",
+    "sha256": "b958e241890b6298ae3c0a4987b46d37b5bf6cec58cec715911195670a07d4c0",
+    "action_literals": [
+      "mingsenupload"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/user.php",
+    "sha256": "0147f00867d1111e99167cefe9939cdd8ec1390f02f0792a30492682a124321c",
+    "action_literals": [
+      "add",
+      "del",
+      "modify",
+      "modifymsg",
+      "modifyself",
+      "saveadd",
+      "savemodify",
+      "savemodifymsg",
+      "savemodifyself"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/ussd.php",
+    "sha256": "552c6eb4d9556bc3108bbae895a82e1cfe35975065852958659ff0da57d5cfbf",
+    "action_literals": [
+      "exit"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/ussd_upload.php",
+    "sha256": "80025a8c25881892857a80298e067f9f6f533e7be080f4c07ca749e16353669e",
+    "action_literals": [
+      "mingsenupload"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/ussdinfo.php",
+    "sha256": "2def7d8119b485acb84dad0f7df5ac39e79fbc678810bde62123967e5799e7da",
+    "action_literals": [
+      "del",
+      "delall",
+      "search"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SMS",
+    "file": "goip_install-v1.30.1/goip_install/goip/xmlfile.php",
+    "sha256": "59d1cf05d7f8b29675037fb550325bbc026afb94e0785f02236a33d33a136c57",
+    "action_literals": [
+      "request",
+      "send"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/all_device_line.php",
+    "sha256": "6b812257c05d87cdc25fe41557baca21f4412d180de312855dc864b332403578",
+    "action_literals": [
+      "main",
+      "modify",
+      "moremodify",
+      "netcheck",
+      "reboot",
+      "reboot_module",
+      "savemodify",
+      "savemoremodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/all_sim.php",
+    "sha256": "5f9e0d6ceeb58fc99c58238b886f6b06984ec9b6a0a912ce41f3917cc7f551ce",
+    "action_literals": [
+      "awaken",
+      "export",
+      "main",
+      "modify",
+      "moremodify",
+      "netcheck",
+      "reboot",
+      "reset_limit",
+      "reset_period",
+      "savemodify",
+      "savemoremodify",
+      "set_imei_db"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/all_sim_stk.php",
+    "sha256": "100c21558b4422fc7b48416d81a25623eb9092c76ef6b66432ec2e4c8b26cd55",
+    "action_literals": [
+      "awaken",
+      "main",
+      "modify",
+      "moremodify",
+      "netcheck",
+      "reboot",
+      "reset_limit",
+      "reset_period",
+      "savemodify",
+      "savemoremodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/api.php",
+    "sha256": "dceffb38d3fe867e4eef66529702b24f1a7cbf91759a43fb4cdb63ff7572c545",
+    "action_literals": [
+      "bind",
+      "dial",
+      "disable",
+      "enable",
+      "group",
+      "imei",
+      "limit"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/call_record.php",
+    "sha256": "e4eabc09a1fd47cf8b396aac9e84de53472186592bbbe986ffc4115211dc7b48",
+    "action_literals": [
+      "del",
+      "delall"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/call_record1.php",
+    "sha256": "f51e0f25d48501eb1e3ad40d04a77b35a9bf2a53fd0caca8d34830d28d127123",
+    "action_literals": [
+      "del",
+      "delall"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/databackup.php",
+    "sha256": "23c404b99c99001dfc1cc28cfdf9fe69d002ec28d1280725d0e8f03da367c4c4",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/datarestore.php",
+    "sha256": "3b43ee32442753b289074173c95cb684797d475188ac8aacc1199b0102667a12",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/device_line.php",
+    "sha256": "3c5d1ee6fb126011c3573690161e001964204afb5c07a42029907abb29058755",
+    "action_literals": [
+      "main",
+      "modify",
+      "netcheck",
+      "reboot",
+      "reboot_module",
+      "savemodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/dologin.php",
+    "sha256": "37c9c23cdf7a1ad821b2c6e178f5a938a2ea85150f43a90dbef4c6a168823b34",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/global.php",
+    "sha256": "b73a60e62f95d4c655d0e94883ceb2cf562134f50a939aca2531b82163597d85",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/goip.php",
+    "sha256": "bdc0396b9706ce6928e3f161135217a2a4ebfb7be5856607c7ee3d2340465f79",
+    "action_literals": [
+      "add",
+      "del",
+      "main",
+      "modify",
+      "reboot",
+      "reboot_module",
+      "saveadd",
+      "savemodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/goip_team.php",
+    "sha256": "98254dbaa444d62bd59e8891c213c8d5bccad23de6181727a787fdbc2d9cc706",
+    "action_literals": [
+      "add",
+      "del",
+      "main",
+      "modify",
+      "receivers",
+      "recv",
+      "saveadd",
+      "savemodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/human.php",
+    "sha256": "056e9cc0ce2d57026e9c96c379aa7f4cb406c812afdd8475dfb0561aa9dd57a6",
+    "action_literals": [
+      "add",
+      "del",
+      "greceivers",
+      "grecv",
+      "modify",
+      "saveadd",
+      "savemodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/imei_db.php",
+    "sha256": "38e91f4fa8fc2017d269f82fe0cbcf5f81b860c16da6b0d0606b89a7709d503d",
+    "action_literals": [
+      "add",
+      "del",
+      "main",
+      "mingsenupload",
+      "modify",
+      "saveadd",
+      "savemodify",
+      "upload"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/left.php",
+    "sha256": "d188098d9347b1ef24740809f034467b32e820948985b415c78c6ee9a4743c22",
+    "action_literals": [],
+    "menu_links": [
+      "all_device_line.php",
+      "all_sim.php",
+      "call_record.php",
+      "cdr.php",
+      "databackup.php",
+      "datarestore.php",
+      "human.php",
+      "imei_db.php",
+      "logs.php",
+      "main.php",
+      "restart.php",
+      "rm_device.php",
+      "scheduler.php",
+      "sim_bank.php",
+      "sim_team.php",
+      "sys.php",
+      "template.php",
+      "user.php?action=modifyself",
+      "user.php?job=modify"
+    ]
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/login.php",
+    "sha256": "9234e6652db92a2fbe028fe9f34de1f5376035736c2517ec1e7730288131784f",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/logs.php",
+    "sha256": "435a2de2317497c114bced9e4b18b860818ec97a067d23075a1bc3f2675f53f9",
+    "action_literals": [
+      "del",
+      "delall"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/rm_device.php",
+    "sha256": "759ce65ccc4d159181fcbc9479c48ef6a44dea4df0336b9515b5f5375d60d801",
+    "action_literals": [
+      "add",
+      "del",
+      "main",
+      "modify",
+      "reboot",
+      "saveadd",
+      "savemodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/rule.php",
+    "sha256": "de870f5b21d328fd67045638a7529d0c63228d035d36c33d875254e02d99e17c",
+    "action_literals": [
+      "add",
+      "del",
+      "main",
+      "modify",
+      "saveadd",
+      "savemodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/scheduler.php",
+    "sha256": "59ba3f6e7fb5112c6064dda960c30a592cd4a13cb87e04c5f977dea26518f611",
+    "action_literals": [
+      "add",
+      "del",
+      "modify",
+      "saveadd",
+      "savemodify",
+      "select",
+      "truncate"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/sim.php",
+    "sha256": "a770f99f474f3997a7fb7f92867db6fbaba6a034691a34d3423a3c671a0e44b1",
+    "action_literals": [
+      "awaken",
+      "main",
+      "modify",
+      "netcheck",
+      "reboot",
+      "reset_limit",
+      "reset_period",
+      "savemodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/sim_bank.php",
+    "sha256": "01829c845deae7bfdba45008e217ff09cb009e13c3f8749b82f2ecc50b6bef13",
+    "action_literals": [
+      "add",
+      "del",
+      "main",
+      "modify",
+      "reboot",
+      "saveadd",
+      "savemodify"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/sim_period.php",
+    "sha256": "09dac6aa97cbece940525abd833369462c181c8df4aea785113caa5c3320affc",
+    "action_literals": [
+      "modify",
+      "modifymore",
+      "reset"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/sim_team.php",
+    "sha256": "268fac32a8e239c5ec31db7cc2743227548ff8b01262dcb336a2a1e8c9ac12bf",
+    "action_literals": [
+      "add",
+      "del",
+      "greceivers",
+      "grecv",
+      "main",
+      "modify",
+      "receivers",
+      "recv",
+      "restart",
+      "saveadd",
+      "savemodify",
+      "scheduler",
+      "stop"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/sys.php",
+    "sha256": "339b2c728e0e159674ba2b1c685a19a2d0b8418586e3b3a2a2270b93a49d3e20",
+    "action_literals": [],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/template.php",
+    "sha256": "564c4ccc68259b8148c0bc15abf2ce6b2124d2fe58d456f674495482de6b2bd0",
+    "action_literals": [
+      "add",
+      "del",
+      "modify",
+      "saveadd",
+      "savemodify",
+      "truncate"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/upload.php",
+    "sha256": "217b1790925ff5fc9c60b65d48ac38d4615e918628219fef3bd4297b16b7af74",
+    "action_literals": [
+      "mingsenupload"
+    ],
+    "menu_links": []
+  },
+  {
+    "subsystem": "SIM",
+    "file": "smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/user.php",
+    "sha256": "5930c8e59be1a2c4c51b3b5a50e7455314b2087ca1f6a99813e13729e8e7523a",
+    "action_literals": [
+      "add",
+      "del",
+      "modify",
+      "modifymsg",
+      "modifyself",
+      "saveadd",
+      "savemodify",
+      "savemodifymsg",
+      "savemodifyself"
+    ],
+    "menu_links": []
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "new_requirements": 35,
+  "new_acceptance_scenarios": 22,
+  "summary_requirements": 37,
+  "summary_acceptance_scenarios": 23,
+  "previous_requirements_preserved": true,
+  "runtime_openapi_unchanged": true,
+  "live_balances_or_scheduled_calls_executed": false
+}

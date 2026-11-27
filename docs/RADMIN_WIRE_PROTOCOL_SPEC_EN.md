@@ -1,0 +1,73 @@
+# RADMIN: wire protocol and reverse web broker 0.13
+
+Date: 2026-11-11. Sources: radmsrv1.09 x86 and GS radmcli ARM. This is a description of the compatibility of the original broker, not a transfer of the original executables/PHP.. S - the fact of the initial assembly; R is our implementation. Scheduler RC4 is not to be moved here.
+
+## 1. Appointment and regimes
+
+Device opens outgoing TCP to server RADMIN. The server stores this connection as a waiting reverse tunnel. After connecting the user/portal proxy, the first application bytes runs local-service connection on the device. The result is bidirectional TCP byte stream to local web service. RADMIN is not typed configuration API and does not have SMS/SIM opcodes.
+
+| Registration prefix | Server mode | Proven scope |
+|---|---:|---|
+| `RADMIN: ` | 1 | Reverse web; GS builder found |
+| `RLOGIN: ` | 2 | Server parser supports; emission of every firmware is not proven |
+| `TELNET: ` | 3 | GS builder found; interactive access requires separate permission |
+
+Strings or an open web tunnel do not establish the ability to change every setting in every modem profile. Typed config adapter must read and check the form firmware, then execute read-back.. The voice remains a separate phase.
+
+## 2. TCP registration and cryptography
+
+Plaintext registration: `RADMIN: <device-id>\n` (real LF byte0A, no symbols backslash-n transmitted). Similarly, RLOGIN/TELNET.. ID - text, not LE32 native SIM ID. Identity key broker: device-id + mode + configured tenant mapping. Each compound has its own RC4 state objects, but legacy deployment uses configured shared key..
+
+| Direction | Initialization RC4 | Which bytes consumes keystream? |
+|---|---|---|
+| device→server | Fresh at TCP connect/accept | Registration, then all stream response without reset RC4 |
+| server→device | Fresh when idle connection is transmitted to a user | Only the first application bytes requests and the subsequent stream; server registration does not include this. |
+
+S: device radmc_reconnect0001160c encrypt registration and retains advanced encrypt state. Server radmsrv_conn_callback0804beda decrypt registration and retains advanced decrypt state. Device radmc_callback0001133c creates fresh decrypt state for reverse direction only. Server radmcli_accept_callback0804c277 makes fresh encrypt state at handoff. These are two independent continuous streams. RC4 is not reset by recv/send, packet or HTTP request. Do not add RC4-drop, IV, length prefix or per-message digest: in this legacy path.
+
+R: registration parser on our side accumulates decrypted bytes to LF; cap256 bytes including LF is the limit of reference on the size of the original buffer. Prohibition of NUL/CR/ Empty ID and new policy of permissible ID - our input checks, not all vendor IDs. The remainder after LF is not lost: it has already been deciphered advanced state. Process malformed/oversize/wrong-key as closing connection; do not attempt to automatically change the key over network input. At retry create new two state, never continue keystream old TCP.
+
+In the original server parser, the last resulting byte must be LF; it is less resistant to segmentation/coalescing.. Our robust parser decides to receive our server; it does not change the code of the old peer.. Registration has no separate found protocol ACK. Do not send `OK`, newline or OPEN after registration:, the device may take it for the first service bytes..
+
+## 3. Waiting connection and activation
+
+1. Device connects, sends encrypted registration, and waits for data. Server authenticates/matches configured identity and notes idle tunnel available.
+2. Portal creates an authorized remote session. Broker reserves exactly one idle connection and receives frontend TCP stream. Originally, it is radmcli local listener; our front end can be authenticated reverse proxy..
+3. Server starts encrypting bytes HTTP request with fresh server→device state.
+4. Device callback uses `recv(...,1,MSG_PEEK)`. Byte stays in the socket. Data availability triggers connection to configured local service and handoff at do_forward. **There are no separate OPEN commands in this path.** Do not send your own trigger byte.
+5. Device response is encrypted with the same device→server state as was already used for registration; server continues with corresponding decrypt state.
+6. After handoff device, it calls reconnect and creates a new idle reverse connection.. The tunnel continues to operate independently. The new registration must not close the active tunnel..
+
+One handoff connects one frontend TCP session to one device TCP session. HTTP keep-alive and several HTTP requests inside it do not require a new registration. A few frontend TCP connections require a separate idle reverse connections.. One registered tunnel cannot be considered arbitrary multiplex all browser connections.. Portal proxy must limit concurrency, wait for replacement connection, or return an apparent unavailable/busy error.
+
+## 4. Buffers and backpressure
+
+S: server do_forward08049c98, psock_read08049dc7, tsock_write08049e85, tsock_read08049f1f and psock_write08049fd9 store transformed buffer and offset at partial writes. Device makes it symmetrical.
+
+R: read plaintext convert once and put ciphertext in bounded queue; at short send/EAGAIN continue with saved offset. A repeat of encrypt of the remaining portion will advance RC4 in error. At the entrance decrypt exactly each first read ciphertext byte. When filling the queue, stop reads of the opposite party until drain. send0/EOF/error closes or terminates the party according to fixed tunnel policy; original full half-close semantics is not proven, our basic policy closes both parties and records reason. Do not insert framing into stream.
+
+Do not log the contents of HTTP/Telnet. Tenant/user rights checked to reserve/handoff. Device legacy shared key does not replace portal authentication. The modern exterior requires TLS, scope gateway.remote_web, short TTL, CSRF protection, audit start/end/revoke and insulation session.. The device does not need to understand the new portal tokens.. Local listener ports originals not published as user API.
+
+## 5. Timers and recovery
+
+| Source | Meaning. | What does it mean? |
+|---|---:|---|
+| GS radmc_create000119a0 | default30000ms or configured seconds×1000 | Local reconnect/timeout callback idle client |
+| GS radmc_keepalive0001191c | timeout/reconnect | **No network heartbeat packet found** |
+| Server new_client0804baf0 / timeout_del0804c240 |1800000ms | Idle identity/listener record lifetime,30min |
+
+Do not send an invented `PING` every30s. It would enter the local service stream. TCP keepalive OS can be included as a transport policy, it is not application frame. After a loss of idle connection server shows unavailable, device reconnect registers a new one. At replacement idle, only the old idle. is closed. Active tunnels have their own handles and TTL; revoke closes them explicitly. At server restart, all active streams are broken; a new device registration is needed, the old HTTP transaction is not replay automatically.
+
+## 6. Broker state and API
+
+Device connection states: accepting → registration → idle → reserved → forwarding → closed. A new idle registration is allowed with an existing forwarding.. Reservation is tied to authenticated user, gateway UUID, mode, lease ID and deadline. TTL expiration/revoke releases reserved connection or closes forwarding. Do not assign one socket to two users.
+
+Minimum application operations: create remote session, inspect readiness/expiry, connect proxy, revoke, list/audit. External API returns opaque session URL/ID, state pending/ready/active/closed and reason, but not RC4 key, local port or raw device login.. Connection after expiry is prohibited. The rights to check also at WebSocket/stream upgrade and every new frontend connection. Redirects/Cookie/Host/Origin web UI to handle in scoped proxy; server device credentials to store in secret store. HTML rewrite is not considered sufficient protection browser session.
+
+## 7. Verification of implementation
+
+Offline reference checks RC4 known vector, registration in all split positions, continued device→server state, fresh reverse state, binary stream and partial write without repeating encrypt. it is a synthetic vectors.. Hardware acceptance: fresh connect; first real HTTP GET without trigger; response after consumed registration; two consecutive handoff; reconnect at active tunnel; mixed split/concat; wrong key/ID; ACL/revoke/TTL; device reboot. Success reverse web not tolerance for TELNET and not proof of full typed config compatibility GST/GHSFVT/GS.
+
+## 8. Security requirements0.13
+
+See. SECURITY_AND_REMOTE_ACCESS_EN.md: device web - separate origin; session-scoped upstream of inventory, isolated cookies/credentials, restrictions redirects/downloads and TTL/revoke. Article Shuffling Bytes refers to 67-5/M26FBR03A02 RSIM, not evidence affected status68-9. Wire protocol is not extended by hidden Telnet accounts or debug access.

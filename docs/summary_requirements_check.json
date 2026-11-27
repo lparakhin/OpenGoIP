@@ -1,0 +1,9 @@
+{
+  "requirements": 31,
+  "acceptance_scenarios": 17,
+  "reference_photos": 2,
+  "references_validated": true,
+  "original_requirements_preserved": true,
+  "dashboard_implemented": false,
+  "openapi_changed": false
+}

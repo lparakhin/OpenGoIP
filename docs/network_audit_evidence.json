@@ -1,0 +1,73 @@
+{
+  "date": "2026-11-08",
+  "method": "static_manual_review_selected_paths",
+  "runtime_originals_executed": false,
+  "hardware_validated": false,
+  "files": [
+    {
+      "research_path": "tmp/goip_original/goip_install-v1.30.1/goip_install/goip/goip.htm",
+      "sha256": "d981e7d9da6d5c7c309fe6ceadaaaa12e2806c47aeac18146b5ca7b2acc5f8aa",
+      "bytes": 28847
+    },
+    {
+      "research_path": "tmp/goip_original/goip_install-v1.30.1/goip_install/goip/state.php",
+      "sha256": "dfe6ac3e19cf7a33fe451590178579fecfe94bc91d085894213ef35c1371e1f8",
+      "bytes": 7810
+    },
+    {
+      "research_path": "tmp/goip_original/goip_install-v1.30.1/goip_install/goip/en/auto_num.php",
+      "sha256": "b06f13be8b2234ae144e8dd5bb6561f817d72d725210ceaf940a5d0b4e1b6ea5",
+      "bytes": 1130
+    },
+    {
+      "research_path": "tmp/goip_original/goip_install-v1.30.1/goip_install/goip/recharge.php",
+      "sha256": "36db56cf2177fcaec99b05fdba06f98f0e333f60fd507ee58d61520f6a5b1d8a",
+      "bytes": 13956
+    },
+    {
+      "research_path": "tmp/goip_original/goip_install-v1.30.1/goip_install/goip/ussd.php",
+      "sha256": "552c6eb4d9556bc3108bbae895a82e1cfe35975065852958659ff0da57d5cfbf",
+      "bytes": 16241
+    },
+    {
+      "research_path": "tmp/goip_original/smb_scheduler_install-v1.21/smb_scheduler_install/smb_scheduler/api.php",
+      "sha256": "dceffb38d3fe867e4eef66529702b24f1a7cbf91759a43fb4cdb63ff7572c545",
+      "bytes": 10938
+    },
+    {
+      "research_path": "goip_reverse/results/goip_install-v1.30.1__goip_install__goip__goipcron_x64/functions/00405965_do_record.c",
+      "sha256": "4bb75c8cb3d8852c491f57e6298bbb29eb83298bbdc57203f4eeecc203659caa",
+      "bytes": 8397
+    },
+    {
+      "research_path": "goip_reverse/results/goip_install-v1.30.1__goip_install__goip__goipcron_x64/functions/00406309_keepalive_sendto.c",
+      "sha256": "767aeb1761be899c324645a4e9ae3cf741c70ed182597b4c573e531b9f9fba93",
+      "bytes": 15749
+    },
+    {
+      "research_path": "goip_reverse/results/goip_install-v1.30.1__goip_install__goip__goipcron_x64/functions/00411ffb_auto_get_num_start_check.c",
+      "sha256": "d68ad78937f831976eb57e1c0fa8f98f7548141b60f649c92ebfa9536e0258e5",
+      "bytes": 1218
+    },
+    {
+      "research_path": "goip_reverse/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805a7b6_handle_module_log.c",
+      "sha256": "ec8c363eb378c340ae45df792430c9267a99ec9f864c4efb2ccac3dd5000d353",
+      "bytes": 937
+    },
+    {
+      "research_path": "goip_reverse/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__xchanged/functions/0804d2bb_handle_bottom_msg.c",
+      "sha256": "de0566c30b981b6ef1c19e318a2a7e624571e853a122259f5a3a52cb2bfc86c5",
+      "bytes": 80443
+    },
+    {
+      "research_path": "goip_reverse/results/radmsrv_install-v1.09__radmsrv__radmsrv/functions/0804a53d_create_http_server.c",
+      "sha256": "cd595d2709afecebb6e4556d95a850698547d178b1e582627deefdba9bc6ebcc",
+      "bytes": 799
+    },
+    {
+      "research_path": "goip_reverse/results/radmsrv_install-v1.09__radmsrv__radmsrv/functions/0804a748_show_radmclient_list.c",
+      "sha256": "af36379f35c9f620fb373a2c644fff88951f5de5ed94adbd3a184dbdb0de6c7e",
+      "bytes": 22719
+    }
+  ]
+}

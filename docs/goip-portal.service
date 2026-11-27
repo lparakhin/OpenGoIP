@@ -1,0 +1,21 @@
+[Unit]
+Description=GoIP Control development portal
+After=network.target
+
+[Service]
+Type=simple
+User=goip
+Group=goip
+WorkingDirectory=/opt/goip-platform
+StateDirectory=goip-platform
+ExecStart=/usr/bin/python3 /opt/goip-platform/server.py --db /var/lib/goip-platform/portal.db --host 127.0.0.1 --port 8080 --secure-cookie
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/goip-platform
+
+[Install]
+WantedBy=multi-user.target

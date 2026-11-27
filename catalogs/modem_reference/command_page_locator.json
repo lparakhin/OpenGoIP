@@ -1,0 +1,1686 @@
+{
+  "AT+CFUN": [
+    {
+      "document": "Quectel_GSM_QuecCell_V1_1.pdf",
+      "pdf_pages_1_based": [
+        15,
+        22
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        4,
+        26,
+        27
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        183,
+        184
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        5,
+        28,
+        29
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CSQ": [
+    {
+      "document": "Quectel_GSM_QuecCell_V1_1.pdf",
+      "pdf_pages_1_based": [
+        10
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        5,
+        24,
+        43,
+        59,
+        60
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        16,
+        152
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        23,
+        60,
+        80,
+        81
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QENG": [
+    {
+      "document": "Quectel_GSM_QuecCell_V1_1.pdf",
+      "pdf_pages_1_based": [
+        4,
+        7,
+        8,
+        9,
+        12,
+        13,
+        17,
+        18,
+        19,
+        20
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QLOCKF": [
+    {
+      "document": "Quectel_GSM_QuecCell_V1_1.pdf",
+      "pdf_pages_1_based": [
+        4,
+        7,
+        11,
+        18,
+        19,
+        20
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CALM": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        172
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CCFC": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        155,
+        157
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        64
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        81,
+        177,
+        178,
+        179
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CCWA": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        158,
+        160
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        59,
+        61
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        81,
+        179,
+        180,
+        220,
+        227
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CEER": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        5,
+        38,
+        39
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        43,
+        45
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        6,
+        9,
+        10,
+        40,
+        234
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CGATT": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        7,
+        111,
+        120
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        217,
+        218
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        148,
+        149,
+        169
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CGDCONT": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        7,
+        112,
+        113,
+        116,
+        117
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        212,
+        213,
+        214,
+        237,
+        238,
+        246,
+        248
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        149,
+        151,
+        154,
+        165,
+        166,
+        167
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CGMM": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        4,
+        18
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        18,
+        19
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        5,
+        15,
+        17
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CGMR": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        4,
+        18
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        19
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        5,
+        16,
+        17
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CGREG": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        7,
+        119
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        155,
+        156,
+        157
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        3,
+        8,
+        168,
+        169,
+        219,
+        221,
+        222,
+        226
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CHLD": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        160,
+        161
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        51,
+        59,
+        61,
+        62
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        104,
+        181,
+        182
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CIMI": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        5,
+        46
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        21
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        6,
+        62
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CLCC": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        6,
+        38,
+        40,
+        63,
+        65,
+        73,
+        74,
+        161
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        74,
+        75,
+        76
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        40,
+        91,
+        93,
+        103,
+        105,
+        111,
+        182
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CLCK": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        5,
+        46,
+        47,
+        48
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        145,
+        146,
+        148,
+        149,
+        150,
+        151
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        6,
+        63,
+        64,
+        67
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CLIP": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        161,
+        162,
+        163
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        54,
+        55,
+        56
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        183,
+        184,
+        220,
+        227
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CLIR": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        163
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        56,
+        59,
+        65,
+        66
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        184,
+        185,
+        220
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CLVL": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        173
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        190,
+        220
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CMEE": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        4,
+        28,
+        29,
+        43
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        42,
+        279
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        5,
+        29,
+        30,
+        219
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CMGD": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        6,
+        84,
+        85
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        137
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        123,
+        124
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CMGF": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        6,
+        81,
+        87,
+        92,
+        93,
+        97
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        109,
+        114,
+        123,
+        124,
+        125,
+        132,
+        134,
+        135,
+        136,
+        139
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        119,
+        120,
+        124,
+        125,
+        126,
+        127,
+        128,
+        130,
+        131,
+        132,
+        134,
+        135,
+        136,
+        137,
+        141,
+        143,
+        144,
+        145,
+        146,
+        220,
+        228
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CMGL": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        6,
+        85,
+        87
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        128,
+        129
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        124,
+        125,
+        127
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CMGR": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        6,
+        88,
+        90,
+        101,
+        103
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        111,
+        112,
+        114,
+        115,
+        131,
+        132,
+        134,
+        135,
+        136
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        127,
+        131,
+        142,
+        143,
+        146,
+        147
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CMGS": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        6,
+        91,
+        92
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        118,
+        121,
+        123,
+        124,
+        125,
+        129,
+        139
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        131,
+        132,
+        133,
+        134,
+        144,
+        145
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CNMI": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        6,
+        96,
+        97,
+        98
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        118,
+        119,
+        120,
+        121,
+        122,
+        124,
+        125
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        122,
+        137,
+        138,
+        139,
+        141,
+        220,
+        226,
+        227
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CNUM": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        7,
+        109
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        23
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        112
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+COPS": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        5,
+        27,
+        56,
+        57
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        157,
+        158,
+        160,
+        173,
+        183,
+        184
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        3,
+        6,
+        28,
+        29,
+        76,
+        77,
+        78,
+        82,
+        83
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CPAS": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        5,
+        39,
+        40
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        73,
+        74
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        6,
+        39,
+        40
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CPBS": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        7,
+        105
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        21,
+        47,
+        94,
+        95,
+        96,
+        98,
+        100
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        113,
+        114,
+        115,
+        116,
+        220
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CPBW": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        7,
+        106,
+        107,
+        163,
+        165
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        21,
+        48,
+        95,
+        100,
+        101,
+        102
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        115,
+        116,
+        117,
+        184,
+        187
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CPIN": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        5,
+        27,
+        28,
+        29,
+        48,
+        49,
+        50,
+        51
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        143,
+        145,
+        146,
+        147
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        6,
+        28,
+        29,
+        30,
+        65,
+        66,
+        68
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CPMS": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        6,
+        82,
+        83,
+        84,
+        103
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        108,
+        128,
+        129,
+        131,
+        132
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        121,
+        122,
+        140,
+        220
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CREG": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        5,
+        57,
+        58,
+        59
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        154,
+        155,
+        160
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        3,
+        6,
+        78,
+        79,
+        219,
+        221,
+        222,
+        226
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CRS": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        5,
+        8,
+        51,
+        52,
+        172
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        34,
+        35,
+        39
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        6,
+        69
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CSCA": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        6,
+        81,
+        82
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        111,
+        112
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        120,
+        121
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CSMS": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        6,
+        80
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        107,
+        119
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        118,
+        119,
+        131,
+        138,
+        220
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CSSN": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        168
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        87
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        187,
+        220,
+        227
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CUSD": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        167
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        88,
+        91
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        188,
+        189,
+        220,
+        227
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+GSN": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        4,
+        19,
+        20
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        19
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        5,
+        18,
+        19
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+IPR": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        5,
+        35,
+        36
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        175,
+        176
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        3,
+        6,
+        36,
+        37,
+        221
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QCCID": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        5,
+        54
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        6,
+        70,
+        71
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QIACT": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        7,
+        128,
+        129
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        215
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QICSGP": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        128,
+        139,
+        142
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        215
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QMIC": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        175
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        9,
+        199
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QSIDET": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        174
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        4,
+        9,
+        198
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+VTD": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        170
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        42
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        193,
+        194
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+VTS": [
+    {
+      "document": "Quectel_M35_AT_V1_0.pdf",
+      "pdf_pages_1_based": [
+        8,
+        171
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        192,
+        193,
+        194
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CBAND": [
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        164
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CCID": [
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        39,
+        40
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CHUP": [
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        71
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        94,
+        95
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CNMA": [
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        119,
+        120,
+        121,
+        123,
+        125
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    },
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        8,
+        137,
+        138
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+GTRAT": [
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        173
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+GTSET": [
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        40,
+        191,
+        192,
+        260,
+        263,
+        264
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+MAVOL": [
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        202,
+        203
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+MIPCALL": [
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        248,
+        249,
+        267,
+        270,
+        271,
+        278
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+VTA": [
+    {
+      "document": "Fibocom_H3_Family_AT.pdf",
+      "pdf_pages_1_based": [
+        199
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+CVHU": [
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        7,
+        94,
+        220
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QCFG": [
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        3,
+        6,
+        37,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        48,
+        49,
+        50,
+        51,
+        52,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QDAI": [
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        3,
+        9,
+        195,
+        196,
+        197
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QHTTPCFG": [
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        212
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QHTTPGET": [
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        212
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QHTTPREADFILE": [
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        212
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QHTTPURL": [
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        212
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QRXGAIN": [
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        9,
+        200,
+        201
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QTONEDET": [
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        3,
+        9,
+        202
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ],
+  "AT+QURCCFG": [
+    {
+      "document": "Quectel_EC25_EC21_AT_V1_3.pdf",
+      "pdf_pages_1_based": [
+        3,
+        5,
+        31,
+        32,
+        56
+      ],
+      "meaning": "text occurrence, may be TOC/example; not confirmation of model/firmware support"
+    }
+  ]
+}

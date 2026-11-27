@@ -1,0 +1,45 @@
+{
+  "catalog_version": 1,
+  "scope": "Начальные примеры, не мировой справочник. Роуминг требует отдельной проверки. Срок ревизии 90 дней — политика проекта. PLMN → brand здесь не задаётся.",
+  "profiles": [
+    {
+      "id": "mts-ru-balance",
+      "operator_id": "mts-ru",
+      "purpose": "balance",
+      "command": "*100#",
+      "billing": "any",
+      "roaming": "home",
+      "source": "https://support.mts.ru/mts_mobilnaya_svyaz/balans-i-spisaniya/kak-proverit-balans",
+      "verified_at": "2026-11-08",
+      "review_after": "2027-02-06",
+      "risk": "read",
+      "auto_enabled": false
+    },
+    {
+      "id": "beeline-ru-prepaid-balance",
+      "operator_id": "beeline-ru",
+      "purpose": "balance",
+      "command": "*102#",
+      "billing": "prepaid",
+      "roaming": "home",
+      "source": "https://balahna.beeline.ru/customers/support/new-abonent/poleznie-komandy/upravlenie-balansom/",
+      "verified_at": "2026-11-08",
+      "review_after": "2027-02-06",
+      "risk": "read",
+      "auto_enabled": false
+    },
+    {
+      "id": "beeline-ru-postpaid-balance",
+      "operator_id": "beeline-ru",
+      "purpose": "balance",
+      "command": "*110*321#",
+      "billing": "postpaid",
+      "roaming": "home",
+      "source": "https://balahna.beeline.ru/customers/support/new-abonent/poleznie-komandy/upravlenie-balansom/",
+      "verified_at": "2026-11-08",
+      "review_after": "2027-02-06",
+      "risk": "read",
+      "auto_enabled": false
+    }
+  ]
+}

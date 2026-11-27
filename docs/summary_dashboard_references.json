@@ -1,0 +1,14 @@
+[
+  {
+    "name": "image(3).png",
+    "path": "reference_images/summary_reference_01.png",
+    "sha256": "dce1b13acb42c4702d1023f6a8047ab790c295e91eaf4d8a460317a76ef59a89",
+    "role": "user_visual_reference_docs_only"
+  },
+  {
+    "name": "image(4).png",
+    "path": "reference_images/summary_reference_02.png",
+    "sha256": "d77efebe1e5f0ec47d7f6c82382b1a6bbe01e98ff67883de4d3f5dfbc3afe932",
+    "role": "user_visual_reference_docs_only"
+  }
+]
