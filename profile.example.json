@@ -1,0 +1,32 @@
+{
+  "profile_id": "goip-lab-candidate",
+  "model": null,
+  "firmware": null,
+  "hardware_verified": false,
+  "change_operations_enabled": false,
+  "sms": {
+    "success_keepalive_status": 200,
+    "max_utf8_bytes": 3000,
+    "multipart_verified": false
+  },
+  "sim": {
+    "manager_layout": "aligned",
+    "udp_port_default": 56011,
+    "tcp_port_default": 56012,
+    "signed_registration_verified_in_lab": false,
+    "apdu_verified": false
+  },
+  "remote": {
+    "mode": "RADMIN",
+    "port_default": 1920,
+    "hardware_verified": false
+  },
+  "telemetry": {
+    "parser_profile": "goip-gsm-cellinfo-hex-v1",
+    "profile_status": "candidate",
+    "hardware_verified": false,
+    "serving_numeric_plmn_verified": false,
+    "at_passthrough_verified": false,
+    "bcch_layout_verified": false
+  }
+}

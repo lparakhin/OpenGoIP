@@ -1,0 +1,48 @@
+# GoIP Control — English development repository 0.18
+
+An independent platform for SIM/Remote SIM, SMS/USSD, RADMIN, and distributed GoIP/SIMbank management. The initial fleet has 10–20 gatewayss with 1 or 4 ports and approximately 50 active lines. SIM inventory is a separate count. The target stack is Python 3.12+, FastAPI, PostgreSQL, TypeScript, and React.
+
+This is a separate English edition of the 0.17 development repository. The working portal, API messages, editable documentation, and development prompts use English. Original firmware, vendor manuals, source snapshots, and research evidence retain their original language and bytes. Russian SMS/USSD fixtures remain valid payload examples.
+
+## Start development
+
+1. Extract the archive and open `goip-control-en` as the project root.
+2. Run `python3 tools/repository_checks.py --verify-manifest`.
+3. Run `python3 tools/check_dev.py`. On Windows, use `python` if `python3` is not available. Use Node.js24.x, version24.15.0 or later, for the DOM test dependency. Node.js must be in PATH.
+4. Read [START_HERE.md](START_HERE.md) and [AGENTS.md](AGENTS.md).
+5. For Codex, use [CODEX_FIRST_TURN.md](CODEX_FIRST_TURN.md). For Claude Code, use [CLAUDE_FIRST_TURN.md](CLAUDE_FIRST_TURN.md).
+6. Continue with [prompts/README_EN.md](prompts/README_EN.md). Record completed work in [DEVELOPMENT_PROGRESS_EN.md](docs/DEVELOPMENT_PROGRESS_EN.md).
+
+The archive does not include a Git history or remote. To create a local repository, run `git init -b main`, `git add .`, and `git commit -m "Initial English development repository"` with your own Git identity.
+
+## What is implemented
+
+The current development server uses Python standard-library modules and SQLite. It has authentication, inventory, jobs, and a portal with 20 sections. Device adapters are not connected. Hardware operations remain `waiting_adapter`; they do not send commands to devices. The target production stack and new Summary, balance, activity, PC/SC, and SoftSIM services are not complete.
+
+Run the existing development server:
+
+```bash
+python3 server.py --init-admin admin
+python3 server.py
+```
+
+The first command prompts for a password. Open http://127.0.0.1:8080 . There is no default password.
+
+## Repository contents
+
+- `goipcore/`, `portal/`, `server.py`, and `tests/`: the current implementation and tests.
+- `docs/`: English requirements, protocol specifications, implementation status, and acceptance criteria.
+- `prompts/`: 16 development stages, each with dependencies, inputs, and completion criteria.
+- `research/hardware/firmware/`: four original firmware PKG files.
+- `research/hardware/manuals/` and `research/modems/documents/`: 22 vendor PDF files.
+- `research/firmware_analysis/`, `server_analysis/`, `implementation_spec/`, and `github_comparison/`: expanded research evidence.
+- `research/original_software/`, `third_party/`, and `archives/`: original installers, pinned source snapshots, and research archives. Do not execute these inputs or use them as product engines.
+- `research/source_documentation_ru/`: immutable source documents for translation traceability. These files are not the English working documentation.
+
+Read [research/INDEX_EN.md](research/INDEX_EN.md), [LANGUAGE_REQUIREMENTS_EN.md](docs/LANGUAGE_REQUIREMENTS_EN.md), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Verification and integrity
+
+Run `python3 tools/check_dev.py` for application tests, offline protocol tests, and JavaScript syntax. Run `npm ci` and `npm run test:ui` for the20-section DOM integration check. This uses dialog-method shims and does not validate browser layout. These checks do not establish hardware compatibility. Run `python3 tools/repository_manifest.py` after intended changes to update the delivery manifest. `python3 tools/fetch_research_assets.py` verifies retained assets locally; `--download-missing` restores only recorded missing assets with matching SHA-256.
+
+The original firmware/manuals and technical payloads are not translated. Full AT manuals for M25/M26, MC8618, and RSIM extensions remain unavailable. The English edition does not close these research gaps. Broad SIP/RTP/media voice support is a later phase. Controlled scheduled activity calls remain part of the current requirements.

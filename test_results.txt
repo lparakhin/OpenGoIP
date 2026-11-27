@@ -1,0 +1,166 @@
+RUN /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 -m unittest discover -s tests -v
+test_bound_length (test_core.RemoteTests.test_bound_length) ... ok
+test_rc4_known_vector (test_core.RemoteTests.test_rc4_known_vector) ... ok
+test_rc4_stream_boundaries (test_core.RemoteTests.test_rc4_stream_boundaries) ... ok
+test_reject_shell (test_core.RemoteTests.test_reject_shell) ... ok
+test_reject_unknown (test_core.RemoteTests.test_reject_unknown) ... ok
+test_split_registration_and_tail (test_core.RemoteTests.test_split_registration_and_tail) ... ok
+test_binding_golden (test_core.SIMTests.test_binding_golden) ... ok
+test_binding_report_group (test_core.SIMTests.test_binding_report_group) ... ok
+test_registration_digest (test_core.SIMTests.test_registration_digest) ... ok
+test_short_control (test_core.SIMTests.test_short_control) ... ok
+test_tcp_fragment_and_coalesce (test_core.SIMTests.test_tcp_fragment_and_coalesce) ... ok
+test_tcp_invalid_length (test_core.SIMTests.test_tcp_invalid_length) ... ok
+test_truncated_header (test_core.SIMTests.test_truncated_header) ... ok
+test_ack_after_durable (test_core.SMSTests.test_ack_after_durable) ... ok
+test_auth (test_core.SMSTests.test_auth) ... ok
+test_duplicate_fields (test_core.SMSTests.test_duplicate_fields) ... ok
+test_duplicate_sent_ok (test_core.SMSTests.test_duplicate_sent_ok) ... ok
+test_error_wrong_recipient (test_core.SMSTests.test_error_wrong_recipient) ... ok
+test_keepalive_profile (test_core.SMSTests.test_keepalive_profile) ... ok
+test_send_fsm (test_core.SMSTests.test_send_fsm) ... ok
+test_text_preserved (test_core.SMSTests.test_text_preserved) ... ok
+test_timeout_unknown (test_core.SMSTests.test_timeout_unknown) ... ok
+test_ussd_interactive (test_core.SMSTests.test_ussd_interactive) ... ok
+test_ussd_no_blind_retry (test_core.SMSTests.test_ussd_no_blind_retry) ... ok
+test_ussd_wrong_id (test_core.SMSTests.test_ussd_wrong_id) ... ok
+test_wrong_recipient (test_core.SMSTests.test_wrong_recipient) ... ok
+test_binding_conflict (test_core.StoreTests.test_binding_conflict) ... ok
+test_binding_stale_release (test_core.StoreTests.test_binding_stale_release) ... ok
+test_commit_survives_reopen (test_core.StoreTests.test_commit_survives_reopen) ... ok
+test_idempotent_job (test_core.StoreTests.test_idempotent_job) ... ok
+test_inbound_dedup_no_secret (test_core.StoreTests.test_inbound_dedup_no_secret) ... ok
+test_independent_connections_conflict (test_core.StoreTests.test_independent_connections_conflict) ... ok
+test_english_document_and_response_language (test_english_language.EnglishLanguageTests.test_english_document_and_response_language) ... ok
+test_english_session_error (test_english_language.EnglishLanguageTests.test_english_session_error) ... ok
+test_portal_system_sources_remain_english (test_english_language.EnglishLanguageTests.test_portal_system_sources_remain_english) ... ok
+test_bcch_not_invented_as_neighbours (test_network.NetworkTests.test_bcch_not_invented_as_neighbours) ... ok
+test_csq_unknown_and_saturated_edges (test_network.NetworkTests.test_csq_unknown_and_saturated_edges) ... ok
+test_ef_ad_service130_and_reserved (test_network.NetworkTests.test_ef_ad_service130_and_reserved) ... ok
+test_keepalive_extensions_preserved_without_credentials (test_network.NetworkTests.test_keepalive_extensions_preserved_without_credentials) ... ok
+test_nci_36_bits_and_cell_ranges (test_network.NetworkTests.test_nci_36_bits_and_cell_ranges) ... ok
+test_numeric_plmn_leading_zero (test_network.NetworkTests.test_numeric_plmn_leading_zero) ... ok
+test_standalone_ambiguous_data_rejected (test_network.NetworkTests.test_standalone_ambiguous_data_rejected) ... ok
+test_standalone_report_and_commit_before_ack (test_network.NetworkTests.test_standalone_report_and_commit_before_ack) ... ok
+test_unknown_profile_does_not_guess_cell_base_or_rat (test_network.NetworkTests.test_unknown_profile_does_not_guess_cell_base_or_rat) ... ok
+test_ambiguous_profiles_are_not_fallback_probe (test_network.OperatorTests.test_ambiguous_profiles_are_not_fallback_probe) ... ok
+test_automatic_requires_policy_current_identity_and_gateway_admission (test_network.OperatorTests.test_automatic_requires_policy_current_identity_and_gateway_admission) ... ok
+test_choose_verified_home_profile (test_network.OperatorTests.test_choose_verified_home_profile) ... ok
+test_expired_profile (test_network.OperatorTests.test_expired_profile) ... ok
+test_imsi_ambiguity (test_network.OperatorTests.test_imsi_ambiguity) ... ok
+test_incomplete_registry_cannot_confirm (test_network.OperatorTests.test_incomplete_registry_cannot_confirm) ... ok
+test_length_from_ef_ad_disambiguates (test_network.OperatorTests.test_length_from_ef_ad_disambiguates) ... ok
+test_length_needs_provenance_and_imsi_is_digits (test_network.OperatorTests.test_length_needs_provenance_and_imsi_is_digits) ... ok
+test_numeric_plmn_not_brand (test_network.OperatorTests.test_numeric_plmn_not_brand) ... ok
+test_roaming_and_billing_constraints (test_network.OperatorTests.test_roaming_and_billing_constraints) ... ok
+test_seed_profiles_have_provenance_and_are_not_auto_enabled (test_network.OperatorTests.test_seed_profiles_have_provenance_and_are_not_auto_enabled) ... ok
+test_serving_network_alone_never_selects_home_ussd (test_network.OperatorTests.test_serving_network_alone_never_selects_home_ussd) ... ok
+test_backup_live_database (test_portal.BackupTests.test_backup_live_database) ... ok
+test_backup_no_overwrite (test_portal.BackupTests.test_backup_no_overwrite) ... ok
+test_login_and_csrf (test_portal.HTTPTests.test_login_and_csrf) ... ok
+test_logout_revokes (test_portal.HTTPTests.test_logout_revokes) ... ok
+test_origin (test_portal.HTTPTests.test_origin) ... ok
+test_static_csp (test_portal.HTTPTests.test_static_csp) ... ok
+test_unauthorized (test_portal.HTTPTests.test_unauthorized) ... ok
+test_audit_immutable (test_portal.PortalTests.test_audit_immutable) ... ok
+test_bank_slots (test_portal.PortalTests.test_bank_slots) ... ok
+test_binding_unique_and_observed_unknown (test_portal.PortalTests.test_binding_unique_and_observed_unknown) ... ok
+test_cancel_job_updates_message (test_portal.PortalTests.test_cancel_job_updates_message) ... ok
+test_config_redacted (test_portal.PortalTests.test_config_redacted) ... ok
+test_device_creates_lines (test_portal.PortalTests.test_device_creates_lines) ... ok
+test_export_no_credentials_or_messages (test_portal.PortalTests.test_export_no_credentials_or_messages) ... ok
+test_idempotency_replay (test_portal.PortalTests.test_idempotency_replay) ... ok
+test_invalid_capacity_rolls_back (test_portal.PortalTests.test_invalid_capacity_rolls_back) ... ok
+test_invalid_timezone (test_portal.PortalTests.test_invalid_timezone) ... ok
+test_password_hash (test_portal.PortalTests.test_password_hash) ... ok
+test_release_generation_and_reservation (test_portal.PortalTests.test_release_generation_and_reservation) ... ok
+test_schedule_disabled (test_portal.PortalTests.test_schedule_disabled) ... ok
+test_sms_waits_not_sent (test_portal.PortalTests.test_sms_waits_not_sent) ... ok
+test_sql_path_rejected (test_portal.PortalTests.test_sql_path_rejected) ... ok
+test_two_connections_binding_conflict (test_portal.PortalTests.test_two_connections_binding_conflict) ... ok
+test_user_hash_not_exposed (test_portal.PortalTests.test_user_hash_not_exposed) ... ok
+test_ussd_line_serialization (test_portal.PortalTests.test_ussd_line_serialization) ... ok
+test_viewer_cannot_modify (test_portal.PortalTests.test_viewer_cannot_modify) ... ok
+test_viewer_message_redaction (test_portal.PortalTests.test_viewer_message_redaction) ... ok
+test_webhook_not_executed (test_portal.PortalTests.test_webhook_not_executed) ... ok
+
+----------------------------------------------------------------------
+Ran 84 tests in 3.032s
+
+OK
+RUN /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 -m unittest discover -s tools/protocol_reference_v0_13 -v
+test_aux_is_not_role (test_protocol_reference.ControlTests.test_aux_is_not_role) ... ok
+test_bad_size_and_aux (test_protocol_reference.ControlTests.test_bad_size_and_aux) ... ok
+test_empty_matrix (test_protocol_reference.ControlTests.test_empty_matrix) ... ok
+test_imei_and_text (test_protocol_reference.ControlTests.test_imei_and_text) ... ok
+test_limit_layouts (test_protocol_reference.ControlTests.test_limit_layouts) ... ok
+test_no_guess_control100 (test_protocol_reference.ControlTests.test_no_guess_control100) ... ok
+test_disconnect_rejects_old_response (test_protocol_reference.FenceTests.test_disconnect_rejects_old_response) ... ok
+test_rebind_rejects_callbacks (test_protocol_reference.FenceTests.test_rebind_rejects_callbacks) ... ok
+test_reset_atr_exchange (test_protocol_reference.FenceTests.test_reset_atr_exchange) ... ok
+test_second_reset_rejects_old_atr (test_protocol_reference.FenceTests.test_second_reset_rejects_old_atr) ... ok
+test_unknown_does_not_replay (test_protocol_reference.FenceTests.test_unknown_does_not_replay) ... ok
+test_all_registration_splits (test_protocol_reference.RadmTests.test_all_registration_splits) ... ok
+test_backpressure_does_not_advance_state (test_protocol_reference.RadmTests.test_backpressure_does_not_advance_state) ... ok
+test_bad_registration (test_protocol_reference.RadmTests.test_bad_registration) ... ok
+test_byte_feed_and_continuation (test_protocol_reference.RadmTests.test_byte_feed_and_continuation) ... ok
+test_partial_eof (test_protocol_reference.RadmTests.test_partial_eof) ... ok
+test_queue_short_writes (test_protocol_reference.RadmTests.test_queue_short_writes) ... ok
+test_reverse_direction_starts_fresh (test_protocol_reference.RadmTests.test_reverse_direction_starts_fresh) ... ok
+test_vector (test_protocol_reference.RadmTests.test_vector) ... ok
+test_at_argument_order (test_protocol_reference.SmsTests.test_at_argument_order) ... ok
+test_errors (test_protocol_reference.SmsTests.test_errors) ... ok
+test_event_missing_fields (test_protocol_reference.SmsTests.test_event_missing_fields) ... ok
+test_length_bytes (test_protocol_reference.SmsTests.test_length_bytes) ... ok
+test_no_multitoken (test_protocol_reference.SmsTests.test_no_multitoken) ... ok
+test_sent_is_not_delivered (test_protocol_reference.SmsTests.test_sent_is_not_delivered) ... ok
+test_sms_tail (test_protocol_reference.SmsTests.test_sms_tail) ... ok
+test_ussn_deliver (test_protocol_reference.SmsTests.test_ussn_deliver) ... ok
+test_wrong_result (test_protocol_reference.SmsTests.test_wrong_result) ... ok
+test_bad_magic_and_failed_state (test_sim_wire_reference.WireTests.test_bad_magic_and_failed_state) ... ok
+test_coalesced_independent_rc4_frames (test_sim_wire_reference.WireTests.test_coalesced_independent_rc4_frames) ... ok
+test_digest_does_not_cover_payload (test_sim_wire_reference.WireTests.test_digest_does_not_cover_payload) ... ok
+test_digest_material (test_sim_wire_reference.WireTests.test_digest_material) ... ok
+test_header_offsets (test_sim_wire_reference.WireTests.test_header_offsets) ... ok
+test_long_key_rejected (test_sim_wire_reference.WireTests.test_long_key_rejected) ... ok
+test_one_byte_at_a_time (test_sim_wire_reference.WireTests.test_one_byte_at_a_time) ... ok
+test_oversize (test_sim_wire_reference.WireTests.test_oversize) ... ok
+test_rc4_published_vector (test_sim_wire_reference.WireTests.test_rc4_published_vector) ... ok
+test_reset_seq_is_id_profile (test_sim_wire_reference.WireTests.test_reset_seq_is_id_profile) ... ok
+test_rewrite_id_preserves_forwarded_digest_but_not_verification (test_sim_wire_reference.WireTests.test_rewrite_id_preserves_forwarded_digest_but_not_verification) ... ok
+test_short_control_frame (test_sim_wire_reference.WireTests.test_short_control_frame) ... ok
+test_split_every_position (test_sim_wire_reference.WireTests.test_split_every_position) ... ok
+test_truncated_eof (test_sim_wire_reference.WireTests.test_truncated_eof) ... ok
+test_catalog_golden_vectors (test_static_models.CatalogContracts.test_catalog_golden_vectors) ... ok
+test_accounting_rounding (test_static_models.StaticContracts.test_accounting_rounding) ... ok
+test_ack_stops_remaining_retries (test_static_models.StaticContracts.test_ack_stops_remaining_retries) ... ok
+test_at_zero_budget_once (test_static_models.StaticContracts.test_at_zero_budget_once) ... ok
+test_bank_split_and_coalesced_equal (test_static_models.StaticContracts.test_bank_split_and_coalesced_equal) ... ok
+test_deliver_two_budget_three (test_static_models.StaticContracts.test_deliver_two_budget_three) ... ok
+test_disabled_gate (test_static_models.StaticContracts.test_disabled_gate) ... ok
+test_duplicate_reset_extends_unmute_no_new_power (test_static_models.StaticContracts.test_duplicate_reset_extends_unmute_no_new_power) ... ok
+test_first_reset_timeline (test_static_models.StaticContracts.test_first_reset_timeline) ... ok
+test_g1_gst_unsolicited_gate_differs (test_static_models.StaticContracts.test_g1_gst_unsolicited_gate_differs) ... ok
+test_gs_only_first_byte_modified (test_static_models.StaticContracts.test_gs_only_first_byte_modified) ... ok
+test_gs_reset_coalesced_only_one_drop (test_static_models.StaticContracts.test_gs_reset_coalesced_only_one_drop) ... ok
+test_gs_reset_split_suppresses_two_chunks (test_static_models.StaticContracts.test_gs_reset_split_suppresses_two_chunks) ... ok
+test_gs_split_and_coalesced_differ (test_static_models.StaticContracts.test_gs_split_and_coalesced_differ) ... ok
+test_gs_unsolicited_3b_passes (test_static_models.StaticContracts.test_gs_unsolicited_3b_passes) ... ok
+test_model_does_not_claim_complete_reader (test_static_models.StaticContracts.test_model_does_not_claim_complete_reader) ... ok
+test_xor_is_not_protocol_proof (test_static_models.StaticContracts.test_xor_is_not_protocol_proof) ... ok
+test_zero_unit_rejected (test_static_models.StaticContracts.test_zero_unit_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 60 tests in 0.017s
+
+OK
+RUN node --check portal/app.js
+Offline baseline passed; hardware compatibility remains unverified.
+
+DOM integration:
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> test:ui
+> node tools/smoke_english_ui.mjs
+
+{"sections":20,"dialogs":14,"login_error":"English","html_language":"en","content_language":"en","check_type":"DOM integration; not a visual browser/layout test"}

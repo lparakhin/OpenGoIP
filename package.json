@@ -1,0 +1,14 @@
+{
+  "name": "goip-control-development-en",
+  "private": true,
+  "scripts": {
+    "dev": "python3 server.py --host 0.0.0.0",
+    "test:ui": "node tools/smoke_english_ui.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "31.0.0"
+  },
+  "engines": {
+    "node": "^24.15.0"
+  }
+}

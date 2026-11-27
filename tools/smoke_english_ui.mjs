@@ -1,0 +1,93 @@
+import { JSDOM, CookieJar, VirtualConsole } from 'jsdom';
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm, access } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const state = await mkdtemp(join(tmpdir(), 'goip-en-ui-'));
+const server = spawn(process.env.GOIP_TEST_PYTHON || 'python3',
+  ['tools/english_ui_fixture.py', '--state', state], { cwd: root, stdio: 'ignore' });
+let dom;
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function waitFor(test, label) {
+  const deadline = Date.now() + 12000;
+  while (Date.now() < deadline) {
+    if (await test()) return;
+    await pause(30);
+  }
+  throw new Error('Timeout: ' + label);
+}
+function english(text, label) {
+  assert.ok(!/[\u0400-\u04ff]/u.test(text), 'Non-English system text: ' + label);
+}
+try {
+  const fixturePath = join(state, 'fixture.json');
+  await waitFor(async () => { try { await access(fixturePath); return true; } catch { return false; } }, 'fixture');
+  const fixture = JSON.parse(await readFile(fixturePath, 'utf8'));
+  const jar = new CookieJar();
+  const console = new VirtualConsole();
+  const failures = [];
+  console.on('jsdomError', error => {
+    if (!String(error.message).includes('Could not parse CSS')) failures.push(String(error.message));
+  });
+  const response = await fetch(fixture.url);
+  assert.equal(response.headers.get('content-language'), 'en');
+  dom = new JSDOM(await response.text(), {
+    url: fixture.url, resources: 'usable', runScripts: 'dangerously',
+    pretendToBeVisual: true, cookieJar: jar, virtualConsole: console,
+    beforeParse(window) {
+      // jsdom does not implement native dialog methods. This harness checks
+      // application text/workflows, not browser dialog or layout behavior.
+      window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+      window.HTMLDialogElement.prototype.close = function () { this.open = false; };
+      window.fetch = async (path, options = {}) => {
+        const headers = new Headers(options.headers || {});
+        headers.set('Cookie', jar.getCookieStringSync(fixture.url));
+        headers.set('Origin', fixture.url);
+        const result = await fetch(new URL(path, fixture.url), { ...options, headers });
+        for (const cookie of result.headers.getSetCookie()) jar.setCookieSync(cookie, fixture.url);
+        return result;
+      };
+    }
+  });
+  const window = dom.window, document = window.document;
+  assert.equal(document.documentElement.lang, 'en');
+  await waitFor(() => !document.querySelector('#login').hidden, 'login');
+  const form = document.querySelector('#login-form');
+  form.elements.username.value = fixture.username;
+  form.elements.password.value = 'wrong-password';
+  form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await waitFor(() => document.querySelector('#login-error').textContent.length > 0, 'login error');
+  assert.equal(document.querySelector('#login-error').textContent, 'Invalid username or password');
+  form.elements.password.value = fixture.password;
+  form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await waitFor(() => document.querySelectorAll('#nav a').length === 20, 'navigation');
+  const routes = [...document.querySelectorAll('#nav a')].map(a => [a.getAttribute('href'), a.textContent]);
+  let dialogs = 0;
+  for (const [hash, title] of routes) {
+    window.location.hash = hash;
+    await waitFor(() => document.querySelector('#content h1')?.textContent === title &&
+      !document.querySelector('#content .loading'), hash);
+    english(document.querySelector('#content').textContent, hash);
+    const create = document.querySelector('#content [data-action="create"]');
+    if (create) {
+      create.click();
+      await waitFor(() => document.querySelector('#modal').open, 'dialog ' + hash);
+      english(document.querySelector('#modal').textContent, 'dialog ' + hash);
+      document.querySelector('#modal [data-close]').click();
+      dialogs++;
+    }
+  }
+  assert.deepEqual(failures, []);
+  process.stdout.write(JSON.stringify({ sections: routes.length, dialogs,
+    login_error: 'English', html_language: 'en', content_language: 'en',
+    check_type: 'DOM integration; not a visual browser/layout test' }) + '\n');
+} finally {
+  dom?.window.close();
+  server.kill('SIGTERM');
+  await pause(150);
+  await rm(state, { recursive: true, force: true });
+}
