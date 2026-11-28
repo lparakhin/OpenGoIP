@@ -2,6 +2,8 @@
 
 ## Start the PostgreSQL portal
 
+For a full VPS setup and optional GitHub Actions publication and rollout, use the [deployment guide](GITHUB_DEPLOYMENT_EN.md).
+
 Use Docker Compose and the PostgreSQL deployment files. The PostgreSQL service uses a persistent volume and has no published database port. The migration service must finish successfully before Compose starts the portal. The application runs as a non-root user. Its database owner has permission to change the application schema. Cluster administration uses a separate account. [Compose configuration](../compose.postgres.yaml) · [Application image](../Dockerfile.postgres)
 
 1. Create `data/ops` with mode `0700`.

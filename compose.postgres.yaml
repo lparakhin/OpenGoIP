@@ -1,5 +1,5 @@
 x-application: &application
-  image: opengoip-control-postgres:local
+  image: ${GOIP_PORTAL_IMAGE:-opengoip-control-postgres:local}
   build:
     context: .
     dockerfile: Dockerfile.postgres

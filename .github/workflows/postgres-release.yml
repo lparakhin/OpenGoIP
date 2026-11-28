@@ -1,0 +1,133 @@
+name: PostgreSQL portal release
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Update the configured staging server
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          version: '0.13.9'
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.15.0'
+          cache: npm
+      - name: Install locked dependencies
+        run: |
+          uv sync --locked
+          npm ci
+      - name: Check application and contract
+        run: |
+          uv run --locked python tools/check_dev.py
+          uv run --locked python tools/build_openapi.py --check
+          uv run --locked python tools/repository_checks.py --verify-manifest
+          npm run check:portal
+          npm run test:ui
+      - name: Check PostgreSQL and portal workflows
+        run: bash tools/test_postgres.sh --ui
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and test the release image
+        run: |
+          docker build --file Dockerfile.postgres --tag opengoip-control-postgres:local .
+          bash tools/test_postgres_restore.sh
+      - name: Publish the tested image
+        id: publish
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOCKER_CONFIG: ${{ runner.temp }}/opengoip-docker
+        run: |
+          install -d -m 0700 "$DOCKER_CONFIG"
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tag="$repository:sha-$GITHUB_SHA"
+          docker tag opengoip-control-postgres:local "$tag"
+          docker push "$tag"
+          digests=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag")
+          image=
+          while IFS= read -r digest; do
+            if [[ "${digest%@*}" == "$repository" && "${digest##*@}" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+              image=$digest
+              break
+            fi
+          done <<< "$digests"
+          test -n "$image"
+          printf 'image=%s\n' "$image" >> "$GITHUB_OUTPUT"
+          printf 'Tested image: `%s`\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: staging
+    concurrency:
+      group: opengoip-staging
+      cancel-in-progress: false
+    steps:
+      - name: Update the staging portal
+        shell: bash
+        env:
+          RELEASE_IMAGE: ${{ needs.publish.outputs.image }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
+          port=${DEPLOY_SSH_PORT:-22}
+          if [[ ! "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ||
+                ! "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ||
+                ! "$port" =~ ^[1-9][0-9]{0,4}$ ]] || ((port > 65535)); then
+            echo 'Check the staging SSH host, user, and port.' >&2
+            exit 1
+          fi
+          if [[ "${RELEASE_IMAGE%@*}" != "$repository" ||
+                ! "${RELEASE_IMAGE##*@}" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo 'The release image must have a digest from this package.' >&2
+            exit 1
+          fi
+          : "${DEPLOY_SSH_KEY:?Set the staging deployment key}"
+          : "${DEPLOY_KNOWN_HOSTS:?Set the verified staging host key}"
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh -F /dev/null -T -i "$ssh_dir/key" -p "$port" -l "$DEPLOY_USER" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            -o UserKnownHostsFile="$ssh_dir/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+            -- "$DEPLOY_HOST" "$RELEASE_IMAGE"

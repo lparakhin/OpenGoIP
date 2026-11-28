@@ -4,6 +4,11 @@
   "generated_on": "2026-11-28",
   "files": [
     {
+      "path": ".github/workflows/postgres-release.yml",
+      "bytes": 5112,
+      "sha256": "5118e620bd035027feb8b6d78eb475f4c8e34802724a3fdece60cd2c1d75ae11"
+    },
+    {
       "path": ".gitignore",
       "bytes": 65,
       "sha256": "87845d85f5888f3bda1941d004f22e30a329a74ee21e2a178bac3f5b0a9b714e"
@@ -95,8 +100,8 @@
     },
     {
       "path": "compose.postgres.yaml",
-      "bytes": 1462,
-      "sha256": "7152500fdb720aea37a9b967f5129332658824e327b835715ab06c9b7611bd62"
+      "bytes": 1484,
+      "sha256": "542b66ffa229a2ba4e53957b4890e00df972123f3921e9f462ba732e7760b3ad"
     },
     {
       "path": "compose.yaml",
@@ -112,6 +117,11 @@
       "path": "deploy/postgres-init.sh",
       "bytes": 350,
       "sha256": "029df9845e4a8ccf52d526965469b51bd2db3bb6dca8c378f12c4a2c1aacf22e"
+    },
+    {
+      "path": "deploy/rollout-postgres.sh",
+      "bytes": 2737,
+      "sha256": "bbbd6f83d9787fe65dc6cc78e6fc3208a9065858bd322d6ff7c938543d7c4721"
     },
     {
       "path": "docs/ACCEPTANCE_EN.md",
@@ -207,6 +217,11 @@
       "path": "docs/FREE_CALL_NUMBERS_EN.md",
       "bytes": 4250,
       "sha256": "4eb9136ac35744f2eb025f00989222f996cbf36838fda64616c37e249a63ac85"
+    },
+    {
+      "path": "docs/GITHUB_DEPLOYMENT_EN.md",
+      "bytes": 11363,
+      "sha256": "0216e00dd15998f1d8e826018d23bbf0f900f490ae3856fa73efbdc65c05e969"
     },
     {
       "path": "docs/GOIP1_COMPARISON_EN.md",
@@ -340,8 +355,8 @@
     },
     {
       "path": "docs/RUNBOOK_EN.md",
-      "bytes": 11833,
-      "sha256": "0fcdd604cb354c0c4037249bffb792cbb98dbe0051ca6d71db653e5edf4eaaa7"
+      "bytes": 11961,
+      "sha256": "b45c8d90297523ad47e764cddb4bf4a29d52e47634146c8d36cd4ae223c181cb"
     },
     {
       "path": "docs/SECURITY_AND_REMOTE_ACCESS_EN.md",
@@ -130935,8 +130950,8 @@
     },
     {
       "path": "tools/test_postgres_restore.sh",
-      "bytes": 6008,
-      "sha256": "9f96d8c542a6b8d74c2df9efe69703869c0b2b578d810643b5cac859e02fed64"
+      "bytes": 6065,
+      "sha256": "0b30282a382a06af180b2a68156fd3fd28a28f1010befdfffb6d77407da8a7ad"
     },
     {
       "path": "tsconfig.json",

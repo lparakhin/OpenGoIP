@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 scratch="$(mktemp -d /tmp/goip-restore-XXXXXX)"
 project="goiprestore$(python3 -c 'import secrets; print(secrets.token_hex(5))')"
 export GOIP_PORTAL_ENV_FILE="$scratch/portal.env" GOIP_POSTGRES_ENV_FILE="$scratch/postgres.env"
+export GOIP_PORTAL_IMAGE=opengoip-control-postgres:local
 GOIP_PORTAL_PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 export GOIP_PORTAL_PORT
 compose=(docker compose --project-name "$project" --file compose.postgres.yaml)
