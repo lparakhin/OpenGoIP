@@ -217,9 +217,10 @@ class ExternalTests(NetworkFixture):
         mail_path = '/api/v1/inbound/email/'+mail['id']
         tg_headers = {'X-Telegram-Bot-Api-Secret-Token':IN_KEY}
         provider = self.external
+        tg_date = int(datetime.now(UTC).timestamp())
 
         def tg(sequence, text, *, actor=42, callback=False, thread=17, headers=tg_headers):
-            message = {'chat':{'id':-12345},'message_thread_id':thread,'date':int(datetime.now(UTC).timestamp())}
+            message = {'chat':{'id':-12345},'message_thread_id':thread,'date':tg_date}
             sender = {'id':actor,'is_bot':False}
             if callback:
                 value = {'callback_query':{'message':message,'from':sender,'data':text}}

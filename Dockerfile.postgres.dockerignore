@@ -1,0 +1,10 @@
+**
+!pyproject.toml
+!uv.lock
+!goipcontrol/
+!goipcontrol/**
+!goipcore/
+!goipcore/**
+!portal/
+!portal/**
+**/__pycache__/

@@ -18,6 +18,7 @@ The development repository supports FastAPI with PostgreSQL and the legacy stdli
 | 11 | SIM Summary, correlated balance queries, and scheduled SMS and controlled calls verified in the PostgreSQL lab. The free call directory supports manual home and roaming entries and optional welcome SMS numbers. [Stage 11 report](stage_reports/11_RESULT_EN.md) · [Free call directory](FREE_CALL_NUMBERS_EN.md) |
 | 12 | The React NOC Summary and common inventory tables are available in the PostgreSQL portal. The offline checks cover scoped metrics, drilldown, layout revisions, and wallboards. [Stage 12 report](stage_reports/12_RESULT_EN.md) · [NOC guide](NOC_SUMMARY_EN.md) |
 | 13 | Scoped service tokens, a durable event feed, signed webhooks, and Telegram and email reply drafts pass the offline PostgreSQL tests. The portal has reply previews and delivery history. Live provider admission remains pending. [Stage 13 report](stage_reports/13_RESULT_EN.md) · [Integration guide](INTEGRATIONS_EN.md) |
-| 14–15 | Pending |
+| 14 | The PostgreSQL deployment and restore exercise, runtime metrics, grouped transport expiry, and fixed DIST-08 benchmark are available. The Remote SIM latency test covers a synthetic transport profile. Hardware and production admission remain pending. [Stage 14 report](stage_reports/14_RESULT_EN.md) · [Runbook](RUNBOOK_EN.md) |
+| 15 | Hardware acceptance and release remain pending. |
 
-Next stage is [14 Operations and capacity](../prompts/14_operations_capacity.md).
+The [hardware acceptance plan](../prompts/15_hardware_acceptance.md) defines the remaining bench evidence.

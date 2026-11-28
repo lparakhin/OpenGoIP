@@ -20,7 +20,8 @@ export type Line = {
 export type Gateway = { id:string; name:string; site_id:string|null; state:string; observed_at:string|null };
 export type Site = { id:string; name:string; country:string; longitude:number|null; latitude:number|null; location_source:string|null };
 export type Incident = {
-  id:string; line_id:string; gateway:string; ordinal:number; title:string; severity:'warning'|'critical';
+  id:string; line_id:string|null; gateway:string; ordinal:number|null; title:string; severity:'warning'|'critical';
+  affected_gateways?:number; affected_lines?:number;
   reported_at:string|null; acknowledged:boolean; suppressed:boolean; suppressed_until:string|null;
   suppression_reason:string|null;
 };

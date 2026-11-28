@@ -1,0 +1,54 @@
+x-application: &application
+  image: opengoip-control-postgres:local
+  build:
+    context: .
+    dockerfile: Dockerfile.postgres
+  env_file:
+    - ${GOIP_PORTAL_ENV_FILE:-./data/ops/portal.env}
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    env_file:
+      - ${GOIP_POSTGRES_ENV_FILE:-./data/ops/postgres.env}
+    environment:
+      POSTGRES_DB: goip
+      POSTGRES_USER: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres-init.sh:/docker-entrypoint-initdb.d/10-goip.sh:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "goip", "-d", "goip"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  migrate:
+    <<: *application
+    command: ["migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  portal:
+    <<: *application
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${GOIP_PORTAL_PORT:-8080}:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/opt/goip-venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready',timeout=3).read()"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+
+volumes:
+  postgres_data:

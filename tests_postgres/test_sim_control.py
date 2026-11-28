@@ -94,6 +94,28 @@ class SimFixture(PostgresCase):
 
 
 class SimControlTests(SimFixture):
+    def test_summary_expires_binding_evidence_when_the_bank_path_expires(self):
+        binding = self.binding()
+        self.register(self.module, 'metrics-module')
+        bank = self.register(self.bank, 'metrics-bank')
+        self.manager_presence('metrics-manager', 5)
+        manager, _ = self.begin(binding['job_id'])
+        route = self.controller.manager_reply(manager, self.report()).route
+        self.assertIsNotNone(route)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE bindings SET observed_state='bound' WHERE id=?", (binding['id'],))
+
+        def summary():
+            result = self.http.get('/api/v1/dashboards/summary', params={'line_id':self.line})
+            self.assertEqual(result.status_code, 200, result.text)
+            return result.json()['lines'][0]
+
+        self.assertEqual(summary()['binding'], 'matching')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sim_lab_sessions SET valid_until=clock_timestamp()-interval '1 second' WHERE epoch=?",
+                       (bank.epoch,))
+        self.assertEqual(summary()['binding'], 'unconfirmed')
+
     def test_manager_confirmation_peer_types_and_card_exchange_are_independent(self):
         binding = self.binding()
         binding_id, job = binding['id'], binding['job_id']

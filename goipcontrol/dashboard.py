@@ -111,7 +111,23 @@ def matches(values, filters):
     return all(values.get(name) == value for name, value in filters.items())
 
 
-def link_state(db, context, now):
+def current_bindings(db, contexts, now):
+    ids = [item['binding_id'] for item in contexts.values() if item['binding_id']]
+    if not ids:
+        return set()
+    return {(row['binding_id'],row['generation']) for row in db.execute(
+        "SELECT r.binding_id,r.generation FROM sim_lab_runs r JOIN sim_lab_sessions m ON m.epoch=r.module_epoch "
+        "JOIN sim_lab_sessions b ON b.epoch=r.bank_epoch "
+        "JOIN sim_lab_managers a ON a.epoch=r.manager_epoch WHERE r.binding_id=ANY(?) "
+        "AND r.phase IN ('ready','exchanging','waiting_reset') AND m.retired_at IS NULL AND a.retired_at IS NULL "
+        "AND b.retired_at IS NULL AND m.valid_until>? AND a.valid_until>? AND b.valid_until>? "
+        "UNION ALL SELECT binding_id,binding_generation FROM softsim_sessions "
+        "WHERE binding_id=ANY(?) AND ended_at IS NULL AND expires_at>? "
+        "UNION ALL SELECT binding_id,generation FROM pcsc_leases WHERE binding_id=ANY(?) AND ended_at IS NULL "
+        "AND expires_at>?", (ids,now,now,now,ids,now,ids,now))}
+
+
+def link_state(context, current):
     if not context['binding_id']:
         return 'unbound'
     if context['synthetic_binding']:
@@ -120,20 +136,10 @@ def link_state(db, context, now):
         return 'pending'
     if context['desired_state'] != context['observed_state']:
         return 'mismatch'
-    evidence = db.execute(
-        "SELECT EXISTS (SELECT 1 FROM sim_lab_runs r JOIN sim_lab_sessions m ON m.epoch=r.module_epoch "
-        "JOIN sim_lab_managers a ON a.epoch=r.manager_epoch WHERE r.binding_id=? AND r.generation=? "
-        "AND r.phase IN ('ready','exchanging','waiting_reset') AND m.retired_at IS NULL AND a.retired_at IS NULL "
-        "AND m.valid_until>? AND a.valid_until>?) OR EXISTS (SELECT 1 FROM softsim_sessions "
-        "WHERE binding_id=? AND binding_generation=? AND ended_at IS NULL AND expires_at>?) "
-        "OR EXISTS (SELECT 1 FROM pcsc_leases WHERE binding_id=? AND generation=? AND ended_at IS NULL "
-        "AND expires_at>?) AS current",
-        (context['binding_id'], context['binding_generation'], now, now, context['binding_id'],
-         context['binding_generation'], now, context['binding_id'], context['binding_generation'], now)).fetchone()
-    return 'matching' if evidence['current'] else 'unconfirmed'
+    return 'matching' if (context['binding_id'],context['binding_generation']) in current else 'unconfirmed'
 
 
-def line_projection(db, context, observation, sim, provider, domain, now):
+def line_projection(context, observation, sim, provider, domain, current):
     state = observation['domains'][domain]
     report = state['report'] or {}
     recent = [item for item in observation['diagnostics'] if item['freshness'] == 'fresh']
@@ -153,7 +159,7 @@ def line_projection(db, context, observation, sim, provider, domain, now):
             'source': provider['kind'] if provider else None, 'source_id': provider['id'] if provider else None,
             'source_label': provider['name'] if provider else None,
             'binding_id': context['binding_id'], 'binding_generation': context['binding_generation'],
-            'binding': link_state(db, context, now), 'desired': context['desired_state'], 'observed': context['observed_state'],
+            'binding': link_state(context, current), 'desired': context['desired_state'], 'observed': context['observed_state'],
             'observed_at': report.get('observed_at') or report.get('received_at'), 'observed_source': report.get('source')}
 
 
@@ -169,18 +175,19 @@ def inventory(db, user, filters, domain, now):
     gateways = {row['id']: row for row in candidates if matches({**row, 'device_id': row['id']}, gateway_filters)}
     catalog = network_store.registry(db)
     lines, available = [], []
-    for line in scope_records(db, user, 'lines'):
-        gateway = gateways.get(line['device_id'])
-        if not gateway:
-            continue
-        context = network_store.line_context(db, line['id'])
+    ordered_ids = [line['id'] for line in scope_records(db, user, 'lines') if line['device_id'] in gateways]
+    contexts = network_store.line_contexts(db,ordered_ids)
+    for context in contexts.values():
         if context['binding_id'] and context['binding_id'] not in visible_bindings:
             context.update(sim_id=None, sim_alias=None, imsi=None, iccid=None, sim_group=None, binding_id=None,
                            binding_generation=None, desired_state=None, observed_state=None, synthetic_binding=False, stamp='')
+    current = current_bindings(db,contexts,now)
+    observations = network_store.snapshots(db,contexts,now,catalog)
+    for ident in ordered_ids:
+        context = contexts[ident]
         sim = sims.get(context['sim_id'])
-        observation = network_store.snapshot(db, context, now, catalog)
         provider = sources.get(sim['source_id']) if sim else None
-        item = line_projection(db, context, observation, sim, provider, domain, now)
+        item = line_projection(context, observations[ident], sim, provider, domain, current)
         available.append(item)
         if matches(item, {key: value for key, value in filters.items() if key in LINE_FILTERS}):
             lines.append(item)
@@ -313,8 +320,28 @@ def service_states(db, user, devices, lines, start, end, now):
             {'label':'Host and worker runtime','status':'unobserved'},{'label':'Integration delivery','status':'unavailable'}]
 
 
-def incidents(db, lines, now):
-    active = []
+def site_transport_incidents(devices, lines, sites):
+    by_site = {}
+    for device in devices:
+        if device['state'] != 'disabled' and device['site_id'] in sites:
+            by_site.setdefault(device['site_id'], []).append(device)
+    active, grouped = [], set()
+    for site_id, members in by_site.items():
+        if len(members) < 2 or any(device['state'] != 'stale' for device in members):
+            continue
+        affected = [line['id'] for line in lines if line['enabled'] and line['site_id'] == site_id]
+        grouped.update(affected)
+        active.append({'id':'site-transport-'+site_id, 'kind':'site_transport_expired', 'site_id':site_id,
+                       'line_id':None, 'gateway':sites[site_id]['name'], 'ordinal':None,
+                       'title':'Site transport observations expired', 'severity':'critical',
+                       'affected_gateways':len(members), 'affected_lines':len(affected),
+                       'reported_at':max(device['observed_at'] for device in members),
+                       'suppressed':False, 'acknowledged':False, 'suppressed_until':None, 'suppression_reason':None})
+    return active, grouped
+
+
+def incidents(db, lines, now, devices, sites):
+    active, grouped = site_transport_incidents(devices, lines, sites)
     observations = {line['id']:line for line in lines}
     actions = {row['id']:row for row in db.execute('SELECT * FROM dashboard_incident_actions WHERE line_id=ANY(?)',
                                                   (list(observations),))}
@@ -328,7 +355,7 @@ def incidents(db, lines, now):
             causes.append(('roaming_blocked','critical','Roaming policy blocks activity'))
         if line['binding']=='mismatch':
             causes.append(('binding_mismatch','warning','Binding state differs'))
-        if line['freshness']=='stale':
+        if line['freshness']=='stale' and line['id'] not in grouped:
             causes.append(('registration_stale','warning','Registration observation expired'))
         for code, level, title in causes:
             key = sha256(network_store.encoded([line['id'],line['binding_generation'],code,line['policy_revision']]).encode()).hexdigest()[:28]
@@ -339,7 +366,7 @@ def incidents(db, lines, now):
                            'acknowledged':bool(action.get('acknowledged_at')),
                            'suppressed_until':action['suppressed_until'].isoformat() if suppressed else None,
                            'suppression_reason':action.get('suppression_reason') if suppressed else None})
-    active.sort(key=lambda item:(SEVERITY[item['severity']],item['suppressed'],item['gateway'],item['ordinal']))
+    active.sort(key=lambda item:(SEVERITY[item['severity']],item['suppressed'],item['gateway'],item['ordinal'] or 0))
     return active
 
 
@@ -406,7 +433,8 @@ def summary(db, user, query):
     devices=transport(db,gateways,lines,now)
     points,bucket,sms=bucketed(db,user,start,end,previous_start,now,allowed_lines if not set(filters).intersection(LINE_FILTERS) else line_ids,filters)
     queue=queue_rows(db,user,line_ids,now)
-    incidents_now=incidents(db,lines,now)
+    site_devices = devices if set(filters) <= {'site_id', 'group_id'} else []
+    incidents_now=incidents(db,lines,now,site_devices,sites)
     trends=db.execute(
         'SELECT n.line_id,n.kind,n.created_at FROM network_events n LEFT JOIN sims ON sims.id=n.sim_id '
         'WHERE n.line_id=ANY(?) AND n.created_at>=? AND n.created_at<? AND (n.sim_id IS NULL OR n.sim_id=ANY(?)) '

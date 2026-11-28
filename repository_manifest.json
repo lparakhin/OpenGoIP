@@ -34,6 +34,16 @@
       "sha256": "52aa8333089176cdcf2dab7679eac4d56a8752f5eaf6a89a1e5c21fd30dc0bc6"
     },
     {
+      "path": "Dockerfile.postgres",
+      "bytes": 769,
+      "sha256": "79a94e57ff96bd7ebcefeeadf392e00b7e5b6cddc8f3afacdada9dfc6624069a"
+    },
+    {
+      "path": "Dockerfile.postgres.dockerignore",
+      "bytes": 118,
+      "sha256": "19a7cf88da633f7d6384f79bb4a5d51a7a7f4f327b54a93b3d985989096aac37"
+    },
+    {
       "path": "README.md",
       "bytes": 4560,
       "sha256": "7fee7fe258bd80b9b03f2d8bd4faf14ac2c1b88a73f848b90c88e70d04a07c21"
@@ -84,9 +94,24 @@
       "sha256": "478deef61fca628ea2b9ae806ce939a719df3a2cc385ba557b6531e06aa3fbd9"
     },
     {
+      "path": "compose.postgres.yaml",
+      "bytes": 1462,
+      "sha256": "7152500fdb720aea37a9b967f5129332658824e327b835715ab06c9b7611bd62"
+    },
+    {
       "path": "compose.yaml",
       "bytes": 377,
       "sha256": "8bf61d9dda340d2f10de2ab263c068396b686fc5af5b9b3d4b20c3d8c3be654d"
+    },
+    {
+      "path": "deploy/nginx-postgres.example.conf",
+      "bytes": 764,
+      "sha256": "3e50e122831f5e8c5fb3ed6d93b80c34c38fcf1a6f7f8542215f1f8655538052"
+    },
+    {
+      "path": "deploy/postgres-init.sh",
+      "bytes": 350,
+      "sha256": "029df9845e4a8ccf52d526965469b51bd2db3bb6dca8c378f12c4a2c1aacf22e"
     },
     {
       "path": "docs/ACCEPTANCE_EN.md",
@@ -95,8 +120,8 @@
     },
     {
       "path": "docs/API_EN.md",
-      "bytes": 7644,
-      "sha256": "3669dc3b8705f2b9566eea3dab6f33a64b65102cd29512ea7a3a166b0ff1cbe7"
+      "bytes": 7865,
+      "sha256": "2a28de2483465ea9fc071081dd6a210a079cac18b1d6a2e6ee9916ad76647fff"
     },
     {
       "path": "docs/APPLICATION_CONTRACTS_EN.md",
@@ -145,8 +170,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 3044,
-      "sha256": "050b331e8cdcdade39a8e86836e30ebcb870d72034f2cbcd6bda9c16134eba10"
+      "bytes": 3440,
+      "sha256": "77bae332910aa559a874619fa16950c8a9c456aadd75d746f55972ce59cf345b"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -210,13 +235,13 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 14653,
-      "sha256": "c102dcff3f7d155e6e53c95a720311fe450e72f301c57319545a7834c25c0352"
+      "bytes": 15174,
+      "sha256": "76ea7e290d256acbff8b7cb7c3d5732307a4ff0bf874bb3905c0d6f7879c51f3"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
-      "bytes": 10609,
-      "sha256": "8b8822a2752a64dbdd3c82faf2ce3cfbc5228be9d31a08a24f9188eff80787a2"
+      "bytes": 10694,
+      "sha256": "e1229c7dda02595865ebf1d750315e7b77d080e02355822bd044c516b790cb6c"
     },
     {
       "path": "docs/INVENTORY_AND_JOBS_EN.md",
@@ -315,8 +340,8 @@
     },
     {
       "path": "docs/RUNBOOK_EN.md",
-      "bytes": 4062,
-      "sha256": "794297f3e41ec53aed37ad56e324d1fd9503cbb6ecde0c6eb313fad043e42380"
+      "bytes": 11833,
+      "sha256": "0fcdd604cb354c0c4037249bffb792cbb98dbe0051ca6d71db653e5edf4eaaa7"
     },
     {
       "path": "docs/SECURITY_AND_REMOTE_ACCESS_EN.md",
@@ -430,8 +455,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 758113,
-      "sha256": "b1a866e328f1be5504dc40d69fa1714a521ce8aba3905c4c86f85868322abee3"
+      "bytes": 761459,
+      "sha256": "6e5558a8ebaf84c66622fba654e635a7c57c70adc0b1a1f825da04c00ffb18e7"
     },
     {
       "path": "docs/php_inventory.json",
@@ -544,6 +569,16 @@
       "sha256": "1770e032f5ee8675149e85b8352e1d2deff4cada411dd31375ef9e64a04f764b"
     },
     {
+      "path": "docs/stage_reports/14_DIST08_EVIDENCE.json",
+      "bytes": 5628,
+      "sha256": "6b845fb8f801395b68b84b901904ad2c97b30d4898bce7c7bf52d4c758aa2bb1"
+    },
+    {
+      "path": "docs/stage_reports/14_RESULT_EN.md",
+      "bytes": 10023,
+      "sha256": "1502d9f57b4719c292d5bd060f74a2c4b93d81a6678c8b4c5957b4cd3b20ccbd"
+    },
+    {
       "path": "docs/summary_dashboard_references.json",
       "bytes": 447,
       "sha256": "3a2064d1c8fa3c6c6cfe6dbec45810580491950f8f41fc28af2dfb7af4b41550"
@@ -565,8 +600,8 @@
     },
     {
       "path": "goipcontrol/__main__.py",
-      "bytes": 3521,
-      "sha256": "b724dea69f969909ffa5ae7008586c1f690fc6359b4dd29f066a8b29f6535207"
+      "bytes": 4844,
+      "sha256": "fd07b449a9d76d5e72c8b9a2269df49e53c1d1e54b8d5dd60abc545d08b8a54b"
     },
     {
       "path": "goipcontrol/activity.py",
@@ -580,8 +615,8 @@
     },
     {
       "path": "goipcontrol/app.py",
-      "bytes": 18334,
-      "sha256": "4bc43d9e50b310e3c60c8db7429c3a8e59c1cfd927242356d70c7603660c611c"
+      "bytes": 19177,
+      "sha256": "d07103eb0ec8dc11498598ddc1fbe1ba77436a072de11ea417a15db9e5afac70"
     },
     {
       "path": "goipcontrol/balance.py",
@@ -595,8 +630,8 @@
     },
     {
       "path": "goipcontrol/dashboard.py",
-      "bytes": 30905,
-      "sha256": "5063be31545c4bb38674c256c50c68d16a055f65a4d3c189eb613fbcb1b394ee"
+      "bytes": 32579,
+      "sha256": "9ed131143a26c8bddac0aee2b12d3892a06158c41e2164d3cea28653acb9c7a1"
     },
     {
       "path": "goipcontrol/dashboard_api.py",
@@ -615,8 +650,8 @@
     },
     {
       "path": "goipcontrol/external_auth.py",
-      "bytes": 10079,
-      "sha256": "4caff7a56e054acff1e036b4157ebccebf8e565f65a9c59bde11f85b896f39fd"
+      "bytes": 10098,
+      "sha256": "6006baf25aac212ffe4b1fcbac281000c92976c47fd31cabf6ca9b838a758f25"
     },
     {
       "path": "goipcontrol/free_calls.py",
@@ -735,8 +770,13 @@
     },
     {
       "path": "goipcontrol/network_store.py",
-      "bytes": 11282,
-      "sha256": "61395ecbaeb5c6c6fcf9bb9cfc9248afdefaa791b03905e54b6c8d174363d53a"
+      "bytes": 13759,
+      "sha256": "e7bf6afb1ae9dc0cc65f36cc77a868efa7ef2c23737b8f3304d2a7a780bdc6a1"
+    },
+    {
+      "path": "goipcontrol/operations.py",
+      "bytes": 5247,
+      "sha256": "53a9fcd0a88ca6a6ec662450e34b0ee48d61a3dc8d522eed33785dbf0d0597a1"
     },
     {
       "path": "goipcontrol/pcsc_service.py",
@@ -747,6 +787,11 @@
       "path": "goipcontrol/pcsc_store.py",
       "bytes": 14398,
       "sha256": "b00d55021b0a98947401ad04c133cc9dd049e7e4e0a948a8a8eb8e59858e39d8"
+    },
+    {
+      "path": "goipcontrol/postgres_backup.py",
+      "bytes": 6867,
+      "sha256": "dcdee003f13a25e69e97bf3a5e0f7d05293283072db669f8f5ef1ff0e82593eb"
     },
     {
       "path": "goipcontrol/remote_http.py",
@@ -970,8 +1015,8 @@
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 43568,
-      "sha256": "6237b480bf07b65013863223d13f0bc52962616fd459a2dcec981c4b3c7666a6"
+      "bytes": 43986,
+      "sha256": "2f56d90920e78ae31460f665d53eb6cb4e4956a0cf021f2f3ccd1e6a637f79df"
     },
     {
       "path": "portal/permissions.py",
@@ -990,8 +1035,8 @@
     },
     {
       "path": "portal/react/index.tsx",
-      "bytes": 40565,
-      "sha256": "f89ecf55146df3ee072c54c70c162ab842f54f69ca33ae28788f345b221e60e9"
+      "bytes": 40780,
+      "sha256": "2cceb31c34fa30560897b0e1add55ed3e064891544819dbbb53aa3bf136fb9c9"
     },
     {
       "path": "portal/react/records.tsx",
@@ -1000,8 +1045,8 @@
     },
     {
       "path": "portal/react/types.ts",
-      "bytes": 4194,
-      "sha256": "0043d10936997f56b247b1040a8e866ae57cd2e16f84ef6c9e768453e818da60"
+      "bytes": 4257,
+      "sha256": "e1fae2826aeed30079a39fa094cf51f77130145826fcda1405dba2c6b0e0b36f"
     },
     {
       "path": "portal/react/typings.d.ts",
@@ -1030,8 +1075,8 @@
     },
     {
       "path": "portal/summary.js",
-      "bytes": 347431,
-      "sha256": "296eb917881fa82806270b79193c8965ae778e9cfd38faf623510d88fe5f4e22"
+      "bytes": 347570,
+      "sha256": "ba2c8da22a63fc2d2a4ded7f0d19b9fb744aff82437f3ec3c8128e359589a6a6"
     },
     {
       "path": "profile.example.json",
@@ -130670,8 +130715,8 @@
     },
     {
       "path": "tests_postgres/test_external_integrations.py",
-      "bytes": 21515,
-      "sha256": "6277f3900fbb420aef1274f1259fcf6ddbf30cb398279251a94b61d8eb7a821b"
+      "bytes": 21541,
+      "sha256": "4f815f8e2eb273f9807f36d129b07938c902439218da75d5b94d6f1773baf4fe"
     },
     {
       "path": "tests_postgres/test_foundation.py",
@@ -130689,6 +130734,11 @@
       "sha256": "a3f9ea8b7b4f50f24664a2d4bf98b02247c963399193eb64cf5c78938dde3b66"
     },
     {
+      "path": "tests_postgres/test_operations.py",
+      "bytes": 4644,
+      "sha256": "41e6723bcda5c95e26f1e28304713dbfa8c791b2f9af6210f00e70af62d239b4"
+    },
+    {
       "path": "tests_postgres/test_pcsc_integration.py",
       "bytes": 13117,
       "sha256": "1eccfd9d71c5f9f4b798580e353ea3c82c66771c4c8d57091a4d633b7909521f"
@@ -130700,8 +130750,8 @@
     },
     {
       "path": "tests_postgres/test_sim_control.py",
-      "bytes": 20231,
-      "sha256": "f73b6df92a5e5e1ae3fffbcbbbb2f991fb01b1fee253469bab074e81a0b83212"
+      "bytes": 21368,
+      "sha256": "41a6f6f3c67a0f3c65e63ef4794b7d19cf0c38d93bfe0523dac12eac483db1ee"
     },
     {
       "path": "tests_postgres/test_simbank.py",
@@ -130734,6 +130784,21 @@
       "sha256": "46198b2e776adbd6d9e4ba0cb193e8f897243ed6322ef8b3f732928de8922618"
     },
     {
+      "path": "tools/benchmark_dist08.py",
+      "bytes": 20865,
+      "sha256": "a0b8f48d471303161369f9049abba3b36f8861f69d8a11bb9513934894935c7c"
+    },
+    {
+      "path": "tools/benchmark_dist08_browser.mjs",
+      "bytes": 2173,
+      "sha256": "000bd32764e395f26f1b3c1c3ac59f4636d2c0948014022030025c4012217764"
+    },
+    {
+      "path": "tools/benchmark_remote_sim.py",
+      "bytes": 5161,
+      "sha256": "dae5f0394195ef9b55c445ffa733add8838da6813a834dc2e254dfdc2234a290"
+    },
+    {
       "path": "tools/build_openapi.py",
       "bytes": 1019,
       "sha256": "627daf5f825841e2fb6087a77032f2d1573f3f90122798663830bc00404aa440"
@@ -130747,6 +130812,11 @@
       "path": "tools/check_dev.py",
       "bytes": 721,
       "sha256": "3717fcfa39652891d3f3194505ea4534ea2db102c3673f8fc679cdade6ddf29d"
+    },
+    {
+      "path": "tools/dist08_workload.json",
+      "bytes": 601,
+      "sha256": "446eb9fa809faca5efd8f88874aa9261ef3cd38b617b1d23ba558bfc2fb74814"
     },
     {
       "path": "tools/english_ui_fixture.py",
@@ -130860,8 +130930,13 @@
     },
     {
       "path": "tools/test_postgres.sh",
-      "bytes": 1595,
-      "sha256": "2b25320b6f5973ba84ba4fb9f13e443368daf159f7101cc9f3299467ea657397"
+      "bytes": 1905,
+      "sha256": "0de36742c0f0b144570cdc11d4b6d8af26160430ba6cfe5f20a7fafff883ceb7"
+    },
+    {
+      "path": "tools/test_postgres_restore.sh",
+      "bytes": 6008,
+      "sha256": "9f96d8c542a6b8d74c2df9efe69703869c0b2b578d810643b5cac859e02fed64"
     },
     {
       "path": "tsconfig.json",

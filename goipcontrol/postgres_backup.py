@@ -1,0 +1,153 @@
+"""Create and verify a private PostgreSQL database backup bundle."""
+
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from hashlib import file_digest
+import json
+import os
+from pathlib import Path
+import subprocess
+from tempfile import NamedTemporaryFile
+
+from psycopg.conninfo import conninfo_to_dict
+
+from .database import Connection, MIGRATIONS, schema_versions
+
+
+FORMAT = 1
+ARCHIVE = 'database.dump'
+MANIFEST = 'manifest.json'
+VERSIONS = [migration.version for migration in MIGRATIONS]
+
+
+class BackupError(RuntimeError):
+    pass
+
+
+@contextmanager
+def client_environment(settings):
+    options = conninfo_to_dict(settings.database_url.get_secret_value())
+    options.setdefault('connect_timeout', '5')
+    if any(value != value.strip() or '\n' in value or '\r' in value for value in options.values()):
+        raise BackupError('Use a libpq connection profile without surrounding whitespace or newlines')
+    with NamedTemporaryFile(mode='w', encoding='utf-8', prefix='goip-libpq-') as service:
+        service.write('[goip_backup]\n')
+        for name, value in options.items():
+            service.write(name+'='+value+'\n')
+        service.flush()
+        yield {**os.environ, 'PGSERVICEFILE':service.name, 'PGSERVICE':'goip_backup'}
+
+
+def client(command, *arguments, environment=None, incoming=None, outgoing=None):
+    try:
+        subprocess.run(
+            [command, *arguments], env=environment, stdin=incoming if incoming is not None else subprocess.DEVNULL,
+            stdout=outgoing if outgoing is not None else subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            check=True, timeout=3600,
+        )
+    except FileNotFoundError:
+        raise BackupError('Install the PostgreSQL client tools for this server version') from None
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        raise BackupError(f'{command} failed. Check database access, versions, and storage') from None
+
+
+def valid_versions(versions):
+    return isinstance(versions, list) and bool(versions) and versions == VERSIONS[:len(versions)]
+
+
+def create(settings, destination):
+    path = Path(destination)
+    with Connection(settings) as db:
+        versions = schema_versions(db)
+        if not valid_versions(versions):
+            raise BackupError('The database schema version is unsupported')
+    path.mkdir(mode=0o700)
+    archive, manifest = path / ARCHIVE, path / MANIFEST
+    try:
+        with open(archive, 'xb', opener=private_file) as stream, client_environment(settings) as environment:
+            client('pg_dump', '--dbname=service=goip_backup', '--format=custom', '--no-owner', '--no-privileges', '--lock-wait-timeout=5s',
+                   environment=environment, outgoing=stream)
+        with Connection(settings) as db:
+            if schema_versions(db) != versions:
+                raise BackupError('The schema changed during backup')
+        with archive.open('rb') as stream:
+            digest = file_digest(stream, 'sha256').hexdigest()
+        result = {'format':FORMAT, 'schema_versions':versions, 'created_at':datetime.now(UTC).isoformat(),
+                  'bytes':archive.stat().st_size, 'sha256':digest}
+        with open(manifest, 'x', encoding='utf-8', opener=private_file) as stream:
+            stream.write(json.dumps(result, indent=2)+'\n')
+        return result
+    except Exception:
+        archive.unlink(missing_ok=True)
+        manifest.unlink(missing_ok=True)
+        path.rmdir()
+        raise
+
+
+def private_file(path, flags):
+    return os.open(path, flags, 0o600)
+
+
+@contextmanager
+def checked_archive(directory):
+    path = Path(directory)
+    metadata = path / MANIFEST
+    bundle = path / ARCHIVE
+    if metadata.is_symlink() or bundle.is_symlink() or not metadata.is_file() or not bundle.is_file():
+        raise BackupError('The backup bundle must contain two regular files')
+    if metadata.stat().st_size > 4096:
+        raise BackupError('The backup manifest is too large')
+    try:
+        recorded = json.loads(metadata.read_text(encoding='utf-8'))
+    except (UnicodeError, ValueError):
+        raise BackupError('The backup manifest is invalid') from None
+    if not isinstance(recorded, dict) or recorded.get('format') != FORMAT or not valid_versions(recorded.get('schema_versions')):
+        raise BackupError('The backup manifest or schema version is unsupported')
+    with bundle.open('rb') as stream:
+        if (os.fstat(stream.fileno()).st_size != recorded.get('bytes')
+                or file_digest(stream, 'sha256').hexdigest() != recorded.get('sha256')):
+            raise BackupError('The backup checksum or file size differs from the manifest')
+        stream.seek(0)
+        yield recorded, stream
+
+
+def verify(directory):
+    with checked_archive(directory) as (recorded, stream):
+        client('pg_restore', '--list', incoming=stream)
+        return recorded
+
+
+def empty_database(db):
+    return not db.execute(
+        "SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname <> 'public' AND nspname <> 'information_schema' "
+        "AND nspname !~ '^pg_') OR EXISTS(SELECT 1 FROM pg_class WHERE relnamespace='public'::regnamespace) "
+        "OR EXISTS(SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace) "
+        "OR EXISTS(SELECT 1 FROM pg_type WHERE typnamespace='public'::regnamespace) "
+        "OR EXISTS(SELECT 1 FROM pg_extension WHERE extname<>'plpgsql') AS occupied"
+    ).fetchone()['occupied']
+
+
+def pause_restored_access(db, version):
+    db.execute('DELETE FROM sessions')
+    if version >= 5:
+        db.execute("UPDATE remote_lab_leases SET state='revoked' WHERE state IN ('issued','ready','active')")
+    if version >= 11:
+        db.execute('UPDATE activity_policies SET enabled=false WHERE enabled')
+    if version >= 15:
+        db.execute('UPDATE external_tokens SET revoked_at=clock_timestamp() WHERE revoked_at IS NULL')
+        db.execute('UPDATE integration_channels SET enabled=false,inbound_enabled=false,revision=revision+1 '
+                   'WHERE enabled OR inbound_enabled')
+
+
+def restore(settings, directory):
+    with checked_archive(directory) as (recorded, stream), client_environment(settings) as environment:
+        with Connection(settings) as db:
+            if not empty_database(db):
+                raise BackupError('Restore requires a new database with an empty public schema')
+        client('pg_restore', '--dbname=service=goip_backup', '--single-transaction', '--exit-on-error',
+               '--no-owner', '--no-privileges', environment=environment, incoming=stream)
+    with Connection(settings) as db, db.write_transaction():
+        if schema_versions(db) != recorded['schema_versions']:
+            raise BackupError('The restored schema version differs from the manifest')
+        pause_restored_access(db, recorded['schema_versions'][-1])
+    return recorded

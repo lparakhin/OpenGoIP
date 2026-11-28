@@ -1,0 +1,19 @@
+{
+  "fixture": "DIST-08-v1",
+  "gateway_ports": [1, 4, 1, 4, 1, 4, 1, 4, 1, 4, 1, 4, 1, 4, 1, 4, 1, 4, 1, 4],
+  "sites": ["FI", "DE", "RU"],
+  "sim_inventory": 70,
+  "history_days": 30,
+  "registration_samples_per_line_hour": 1,
+  "historical_sms_jobs_per_hour": 3,
+  "historical_ussd_jobs_per_hour": 1,
+  "historical_inbound_sms_per_hour": 2,
+  "users": 5,
+  "browser_cold_rounds": 2,
+  "browser_warm_rounds": 4,
+  "poll_seconds": 5,
+  "visibility_waves": 4,
+  "messages_per_wave": 10,
+  "scheduled_sms_due": 50,
+  "targets_seconds": {"browser_cold": 3, "browser_warm": 1, "ingest_visibility": 10}
+}

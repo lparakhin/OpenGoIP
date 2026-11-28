@@ -28,6 +28,8 @@ Stage 12 added the TypeScript and React NOC Summary and common records tables. T
 
 Stage 13 added group-scoped Bearer tokens, signed webhook delivery, and a durable event feed. The PostgreSQL portal accepts verified Telegram and email updates and shows SMS reply drafts that use the common job service. Synthetic provider tests verify retries, identity checks, and dispatch after revocation. Live provider admission remains pending. [Integration guide](INTEGRATIONS_EN.md) · [Stage report](stage_reports/13_RESULT_EN.md)
 
+Stage 14 added a FastAPI and PostgreSQL Compose deployment, private backup bundles, a restore exercise, aggregate operational metrics, and a redacted HTTP access log. The NOC groups expired transport observations by site. The benchmark records results for 20 synthetic gateways, 50 lines, 30 days of history, and five users. The Remote SIM test uses a synthetic controller and provider. Production capacity and hardware admission remain pending. [Runbook](RUNBOOK_EN.md) · [Stage report](stage_reports/14_RESULT_EN.md)
+
 # English edition0.18
 
 Portal text, API/core messages, CLI messages, documentation, and development prompts now use English. The current code is still the stdlib/SQLite prototype. This language change does not complete production stages or hardware admission. See ENGLISH_EDITION_DELIVERY_EN.md and english_validation.json.

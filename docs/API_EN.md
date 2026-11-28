@@ -1,12 +1,14 @@
 # Portal API
 
-The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 132 paths and 169 operations. [Machine-readable contract](openapi.json)
+The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 133 paths and 170 operations. [Machine-readable contract](openapi.json)
 
 ## Basic address
 
 Local: http://127.0.0.1:8080. The paths start at `/api/v1/`. `/health` – A separate public check of the process portal, not the health of all hardware adapters.
 
 The FastAPI backend also provides `GET /ready`. It returns HTTP 200 when PostgreSQL is reachable and migrations are current. It returns HTTP 503 when the database or schema is unavailable. Use `/openapi.json` for the implemented FastAPI contract.
+
+`GET /api/v1/server/metrics` returns global request, database, job, delivery, and transport measurements. Use a portal administrator or an HTTPS service token with `ops.metrics.read`. [Operations runbook](RUNBOOK_EN.md)
 
 PostgreSQL adds sites, device profiles, SIM sources, administrator-managed group membership, and job attempts. See [Inventory and jobs](INVENTORY_AND_JOBS_EN.md) for group access rules and synthetic job states.
 

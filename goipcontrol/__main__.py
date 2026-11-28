@@ -1,6 +1,8 @@
 import argparse
 import getpass
 import json
+import logging
+import os
 from pathlib import Path
 import sqlite3
 
@@ -14,6 +16,7 @@ from .database import Connection, SchemaError, migrate, require_current_schema
 from .jobs import JobQueue, QueueError
 from .integrations import Worker
 from .legacy_import import LegacyImportError, import_sqlite
+from . import postgres_backup
 from .settings import Settings
 
 
@@ -30,9 +33,18 @@ def main():
     commands.add_parser('run-simulation', help='Recover expired attempts and execute one synthetic job')
     commands.add_parser('subscription-tick', help='Plan due balance and activity jobs without transmitting')
     commands.add_parser('integration-tick', help='Send one due notification to a configured destination')
+    server = commands.add_parser('serve', help='Run the ASGI portal with redacted access logs')
+    server.add_argument('--host', default='127.0.0.1')
+    server.add_argument('--port', type=int, default=8080)
+    backup = commands.add_parser('postgres-backup', help='Create, verify, or restore a PostgreSQL backup bundle')
+    backup.add_argument('action', choices=('create','verify','restore'))
+    backup.add_argument('directory', type=Path)
     args = parser.parse_args()
     try:
-        settings = Settings()
+        if args.command == 'postgres-backup' and args.action == 'verify':
+            print(json.dumps(postgres_backup.verify(args.directory)))
+            return
+        settings = Settings(_secrets_dir=os.environ.get('GOIP_SECRETS_DIR'))
         if args.command == 'migrate':
             migrate(settings)
             print('Database migrations are current.')
@@ -55,6 +67,16 @@ def main():
             with Connection(settings) as db:
                 require_current_schema(db)
             print(json.dumps({'attempted': Worker(settings).tick()}))
+        elif args.command == 'postgres-backup':
+            action = postgres_backup.create if args.action == 'create' else postgres_backup.restore
+            print(json.dumps(action(settings, args.directory)))
+        elif args.command == 'serve':
+            from uvicorn import run
+            from .app import create_app
+
+            logging.basicConfig(format='%(message)s', level=logging.INFO)
+            run(create_app(settings), host=args.host, port=args.port, access_log=False,
+                forwarded_allow_ips=os.environ.get('FORWARDED_ALLOW_IPS','127.0.0.1'))
         else:
             queue = JobQueue(settings)
             recovered = queue.recover()
@@ -65,9 +87,9 @@ def main():
             print(json.dumps({'recovered': recovered, 'job_id': lease.job_id if lease else None, 'outcome': outcome}))
     except ValidationError:
         parser.exit(1, 'Check the GOIP_DATABASE_URL and GOIP_SECURE_COOKIE settings.\n')
-    except (SchemaError, LegacyImportError, QueueError, ValueError) as error:
+    except (SchemaError, LegacyImportError, QueueError, postgres_backup.BackupError, ValueError) as error:
         parser.exit(1, f'{error}\n')
-    except (psycopg.Error, sqlite3.Error):
+    except (psycopg.Error, sqlite3.Error, OSError):
         parser.exit(1, 'Database operation failed. Check connectivity, permissions, and data constraints.\n')
 
 

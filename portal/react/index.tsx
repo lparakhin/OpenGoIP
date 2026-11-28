@@ -121,10 +121,11 @@ function IncidentList({items,wallboard,manage,action,zone}:{items:Incident[];wal
   if (!items.length) return <Empty>No active incidents in the current observations.</Empty>;
   return <ul className="noc-incidents">{items.slice(0,wallboard?4:12).map(incident=><li key={incident.id}>
     <span className={'noc-incident-dot '+incident.severity} aria-hidden="true"/>
-    <div><strong>{incident.title}</strong><small>{incident.gateway} · Line {incident.ordinal} · {time(incident.reported_at,zone,true)}</small>
+    <div><strong>{incident.title}</strong><small>{incident.gateway} · {incident.line_id ? 'Line '+incident.ordinal :
+      incident.affected_gateways+' gateways, '+incident.affected_lines+' lines'} · {time(incident.reported_at,zone,true)}</small>
       <small>{incident.suppressed?'Suppressed until '+time(incident.suppressed_until,zone,true):incident.acknowledged?'Acknowledged':label(incident.severity)}</small>
       {incident.suppression_reason&&!wallboard&&<small>{incident.suppression_reason}</small>}</div>
-    {manage&&!wallboard&&<button onClick={()=>action(incident)}>Manage</button>}
+    {manage&&!wallboard&&incident.line_id&&<button onClick={()=>action(incident)}>Manage</button>}
   </li>)}</ul>;
 }
 
@@ -397,12 +398,13 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
     return ()=>{stopped=true;controller.abort();if(id!==null)clearInterval(id);};
   },[query,api,board,pause,refresh,settings.refresh,isHistory,expire]);
 
+  const hasSnapshot=data!==null;
   useEffect(()=>{
-    if (board||pause||isHistory||typeof EventSource==='undefined') return;
+    if (!hasSnapshot||board||pause||isHistory||typeof EventSource==='undefined') return;
     const events=new EventSource('/api/v1/dashboards/events?'+query);
     events.addEventListener('refresh',()=>setRefresh(value=>value+1));
     return ()=>events.close();
-  },[board,pause,isHistory,query]);
+  },[hasSnapshot,board,pause,isHistory,query]);
 
   useEffect(()=>{
     const tick=setInterval(()=>setClock(Date.now()),1000);
@@ -544,7 +546,7 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
       <label>Line state<select value={filters.status||''} onChange={e=>updateFilter('status',e.target.value)}><option value="">All</option>
         {['registered_home','registered_roaming','searching','denied','not_registered','unknown'].map(value=><option key={value} value={value}>{label(value)}</option>)}</select></label>
       <button onClick={()=>setFilters({})}>Clear filters</button></div>}</>}
-    <p className="noc-asof" role="status">
+    <p className="noc-asof" role="status" data-snapshot={data?.snapshot_id}>
       {data?'Snapshot '+time(data.as_of,zone,true)+' · '+age+' s ago':'Waiting for snapshot'}
       {range&&data?' · '+time(data.window.from,zone,true)+' to '+time(data.window.to,zone,true):''}
       {Object.keys(data?.applied_filters||{}).length>0?' · '+Object.keys(data?.applied_filters||{}).length+' active filters':''}

@@ -1,0 +1,225 @@
+{
+  "initial_browser_and_api_p95_seconds": {
+    "cold": 4.3563,
+    "warm": 1.6439,
+    "parallel_api": 1.3025
+  },
+  "fleet": {
+    "fixture": "DIST-08-v1",
+    "recorded_at": "2026-11-28T09:17:07.668219+00:00",
+    "workload": {
+      "fixture": "DIST-08-v1",
+      "gateway_ports": [
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4
+      ],
+      "sites": [
+        "FI",
+        "DE",
+        "RU"
+      ],
+      "sim_inventory": 70,
+      "history_days": 30,
+      "registration_samples_per_line_hour": 1,
+      "historical_sms_jobs_per_hour": 3,
+      "historical_ussd_jobs_per_hour": 1,
+      "historical_inbound_sms_per_hour": 2,
+      "users": 5,
+      "browser_cold_rounds": 2,
+      "browser_warm_rounds": 4,
+      "poll_seconds": 5,
+      "visibility_waves": 4,
+      "messages_per_wave": 10,
+      "scheduled_sms_due": 50,
+      "targets_seconds": {
+        "browser_cold": 3,
+        "browser_warm": 1,
+        "ingest_visibility": 10
+      }
+    },
+    "platform": {
+      "python": "3.12.14",
+      "architecture": "x86_64",
+      "kernel": "6.18.57",
+      "affinity_cpus": 5,
+      "cpu_max": "400000 100000",
+      "memory_max": "34359738368",
+      "postgresql": "PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "chromium": "156.0.8078.79",
+      "cache": "New Chromium contexts for cold pages. Same context for warm refreshes. PostgreSQL warmed by fixture load."
+    },
+    "duration_seconds": 64.334,
+    "initial_registration_seconds": 5.0255,
+    "history_rows": {
+      "network_observations": 36150,
+      "sms_lab_events": 1440,
+      "jobs": 2930,
+      "event_outbox": 2930,
+      "integration_events": 2930
+    },
+    "final_rows": {
+      "network_observations": 36348,
+      "sms_lab_events": 1480,
+      "jobs": 2980,
+      "event_outbox": 3030,
+      "integration_events": 3170
+    },
+    "database_bytes": 35700736,
+    "database_block_counters": {
+      "blks_hit": 3198215,
+      "blks_read": 755
+    },
+    "application_cpu_seconds": 8.501,
+    "application_peak_rss_kib": 124044,
+    "child_peak_rss_kib": 187180,
+    "browser_cold_seconds": {
+      "samples": 10,
+      "p50": 2.8343,
+      "p95": 3.4688,
+      "max": 3.4688
+    },
+    "browser_warm_seconds": {
+      "samples": 20,
+      "p50": 0.6949,
+      "p95": 0.929,
+      "max": 0.9626
+    },
+    "parallel_api_response_seconds": {
+      "samples": 25,
+      "p50": 0.6906,
+      "p95": 0.9382,
+      "max": 0.9421
+    },
+    "polling": {
+      "visibility_seconds": {
+        "samples": 4,
+        "p50": 5.8073,
+        "p95": 5.8752,
+        "max": 5.8752
+      },
+      "max_parallel_poll_seconds": 0.8694
+    },
+    "site_outage": {
+      "site_devices": 7,
+      "stale_lines": 16,
+      "grouped_incidents": 1,
+      "false_denied": 0,
+      "site_reconnect_seconds": 2.3221,
+      "full_reconnect_seconds": 6.9099,
+      "old_epoch_rejected": true,
+      "fleet_online": 20
+    },
+    "due_burst": {
+      "due": 50,
+      "duration_seconds": 1.3676,
+      "concurrent_summary_seconds": 0.4991,
+      "duplicate_runs": 0,
+      "states": {
+        "queued": 50
+      },
+      "planned_per_second": 36.56
+    }
+  },
+  "remote_sim": {
+    "profile": {
+      "id": "synthetic-gateway-tcp-rc4-bank-udp-rc4",
+      "provider": "Synthetic SIMbank",
+      "gateway_transport": "tcp_rc4",
+      "bank_transport": "udp_rc4",
+      "reset_atr_budget_seconds": 0.25,
+      "exchange_p95_budget_seconds": 0.25,
+      "lost_responses_allowed": 0
+    },
+    "runs": [
+      {
+        "network": {
+          "name": "reference",
+          "one_way_ms": 6,
+          "jitter_ms": 2,
+          "drop_every": 0
+        },
+        "reset_atr_seconds": 0.0959,
+        "exchange_seconds": {
+          "samples": 12,
+          "p50": 0.1453,
+          "p95": 0.2433,
+          "max": 0.2433
+        },
+        "requests": 12,
+        "unknown": 0,
+        "provider_executions": 12,
+        "replayed_exchanges": 0,
+        "fixture_admission": "admitted",
+        "reasons": []
+      },
+      {
+        "network": {
+          "name": "delayed",
+          "one_way_ms": 75,
+          "jitter_ms": 25,
+          "drop_every": 0
+        },
+        "reset_atr_seconds": 0.3402,
+        "exchange_seconds": {
+          "samples": 12,
+          "p50": 0.4273,
+          "p95": 0.4996,
+          "max": 0.4996
+        },
+        "requests": 12,
+        "unknown": 0,
+        "provider_executions": 12,
+        "replayed_exchanges": 0,
+        "fixture_admission": "degraded",
+        "reasons": [
+          "Reset/ATR exceeds the fixture budget",
+          "Exchange p95 exceeds the fixture budget"
+        ]
+      },
+      {
+        "network": {
+          "name": "delayed_with_loss",
+          "one_way_ms": 75,
+          "jitter_ms": 25,
+          "drop_every": 4
+        },
+        "reset_atr_seconds": 0.3199,
+        "exchange_seconds": {
+          "samples": 9,
+          "p50": 0.4608,
+          "p95": 0.5093,
+          "max": 0.5093
+        },
+        "requests": 12,
+        "unknown": 3,
+        "provider_executions": 12,
+        "replayed_exchanges": 0,
+        "fixture_admission": "degraded",
+        "reasons": [
+          "Reset/ATR exceeds the fixture budget",
+          "Exchange p95 exceeds the fixture budget",
+          "A provider response was lost"
+        ]
+      }
+    ],
+    "network_model": "Four application-level directional delays per exchange. Loss is injected after provider execution."
+  }
+}

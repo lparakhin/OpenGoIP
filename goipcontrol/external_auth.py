@@ -20,7 +20,7 @@ SCOPES = frozenset({
     'inventory.read','network.read','sim.read','sim.identifiers.read','bindings.read','bindings.write',
     'messages.read','messages.body.read','messages.send','ussd.read','ussd.body.read','ussd.execute',
     'remote.open','config.read','config.backup','devices.maintain','jobs.read','jobs.cancel','events.read',
-    'dashboard.read','server.read',
+    'dashboard.read','server.read','ops.metrics.read',
 })
 LIMITS = {'read':120,'sms':20,'ussd':10,'maintenance':10,'remote':6}
 

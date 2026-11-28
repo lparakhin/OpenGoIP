@@ -22,6 +22,7 @@ Rotate a token with `replace_token` in the issue request. This revokes the speci
 | `remote.open`, `config.read`, `config.backup`, `devices.maintain` | Remote request records and jobs, redacted configurations, backup jobs, and typed reboot jobs |
 | `jobs.read`, `jobs.cancel` | Job records, attempts, and cancellation before dispatch |
 | `events.read`, `dashboard.read`, `server.read` | Event feed, scoped dashboard projections, and server metadata |
+| `ops.metrics.read` | Global operational measurements at `/api/v1/server/metrics` |
 
 Bearer collection reads use a default page size of 50 and a maximum of 500. Pass the returned `cursor` with the same filters on the next request. A change to group access invalidates the cursor. The message APIs omit sender and recipient. Identifiers and bodies require their separate scopes.
 

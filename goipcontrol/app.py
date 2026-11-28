@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 import re
 from urllib.parse import parse_qs
-from uuid import uuid4
 
 from fastapi import FastAPI, Request
 import psycopg
@@ -20,6 +19,7 @@ from portal.openapi import contract
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
 from . import channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
 from . import network_api, softsim_api, subscription_api
+from . import operations
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
@@ -116,7 +116,7 @@ def integration_error(error, request_id):
                      'field_errors':[],'request_id':request_id,'retryable':status in (429,503)},status,headers)
 
 
-def serve_api(settings, request, data, remote_lab=None, request_id=None):
+def serve_api(settings, request, data, remote_lab=None, request_id=None, measurements=None):
     method = request.method
     path = request.scope['path']
     origin = request.headers.get('origin')
@@ -133,9 +133,12 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None):
             return response(value, headers={'X-Request-ID':request_id})
         if 'authorization' in request.headers:
             actor = bearer(db, request)
+            request.state.actor_id = actor['id']
             if method == 'GET':
                 headers = external_auth.charge(db, actor['id'], 'read')
-                return response(external_api.read(db, actor, path, query), headers={**headers, 'X-Request-ID':request_id})
+                value = (operations.metrics(db, actor, measurements, service=True) if path == operations.METRICS_PATH
+                         else external_api.read(db, actor, path, query))
+                return response(value, headers={**headers, 'X-Request-ID':request_id})
             if method != 'POST':
                 raise APIError(403, 'This method is unavailable to a service token')
             body = parse_body(request, data)
@@ -153,11 +156,14 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None):
             return response(value, headers={'Set-Cookie': auth.session_cookie(token, settings.secure_cookie)})
 
         user = auth.session(db, request.headers.get('cookie', ''))
+        request.state.actor_id = user['id']
         wallboard = request.headers.get(dashboard_api.WALLBOARD_HEADER)
         if wallboard is not None:
             query = dashboard_api.wallboard_scope(db, user, wallboard, method, path, query)
         if path == '/api/v1/me':
             return response(auth.current_user(user))
+        if path == operations.METRICS_PATH:
+            return response(operations.metrics(db, user, measurements))
         if method in ('POST', 'PATCH', 'DELETE'):
             auth.check_csrf(user, request.headers.get('x-csrf-token', ''))
             auth.check_origin(origin, host)
@@ -225,13 +231,18 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None):
 
 
 def portal_file(name, media_type):
-    return FileResponse(STATIC / name, media_type=media_type, headers=STATIC_HEADERS)
+    headers = STATIC_HEADERS
+    if name == 'index.html':
+        headers = {**headers, 'Link':'</summary.js>; rel=preload; as=script, </summary.css>; rel=preload; as=style'}
+    return FileResponse(STATIC / name, media_type=media_type, headers=headers)
 
 
 def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
     if settings is None:
         settings = Settings()
     app = FastAPI(title='GoIP Control', openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
+    measurements = operations.Measurements()
+    app.add_middleware(operations.AccessMeasurements, measurements=measurements)
     document = contract(postgres=True)
     app.openapi = lambda: document
 
@@ -260,11 +271,11 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
         path = request.scope['path']
         integration = ('authorization' in request.headers or integration_api.handles(path)
                        or path.startswith('/api/v1/inbound/') or bearer_only(path))
-        request_id = uuid4().hex if integration else None
+        request_id = request.state.request_id
         try:
             has_body = request.method in ('POST', 'PATCH', 'DELETE') and path != '/api/v1/logout'
             data = await bounded_body(request) if has_body else b''
-            return await run_in_threadpool(serve_api, settings, request, data, remote_lab, request_id)
+            return await run_in_threadpool(serve_api, settings, request, data, remote_lab, request_id, measurements)
         except APIError as error:
             if integration:
                 return integration_error(error, request_id)
@@ -284,7 +295,7 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
 
     @app.get('/api/v1/events/stream')
     async def external_events(request: Request):
-        request_id = uuid4().hex
+        request_id = request.state.request_id
         query = dict(request.query_params)
         if 'last-event-id' in request.headers and 'cursor' not in query:
             query['cursor'] = request.headers['last-event-id']
@@ -293,6 +304,7 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
             with Connection(settings) as db:
                 require_current_schema(db)
                 actor = bearer(db, request)
+                request.state.actor_id = actor['id']
                 headers = external_auth.charge(db, actor['id'], 'read') if first else {}
                 return external_api.read(db, actor, '/api/v1/events', query), headers
 
@@ -328,7 +340,7 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
         if 'authorization' in request.headers:
             error = (APIError(400, 'Use only one authentication method') if 'goip_session' in request.cookies
                      else APIError(403, 'This route is unavailable to a service token'))
-            return integration_error(error, uuid4().hex)
+            return integration_error(error, request.state.request_id)
         if request.headers.get(dashboard_api.WALLBOARD_HEADER) is not None:
             return response({'error': 'The wallboard uses read-only snapshot requests'}, 403)
         query = dict(request.query_params)
@@ -336,7 +348,9 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
         def marker():
             with Connection(settings) as db:
                 require_current_schema(db)
-                return dashboard.event_marker(db, auth.session(db, cookie), query)
+                actor = auth.session(db, cookie)
+                request.state.actor_id = actor['id']
+                return dashboard.event_marker(db, actor, query)
 
         try:
             initial = await run_in_threadpool(marker)

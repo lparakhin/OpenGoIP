@@ -1,4 +1,5 @@
 """PostgreSQL observation history, projection, and roaming outbox."""
+from collections import defaultdict
 from datetime import timedelta
 import hashlib
 import json
@@ -22,8 +23,8 @@ def identity_stamp(context):
     return fingerprint([context['sim_id'], context['imsi'], context['iccid']])
 
 
-def line_context(db, line_id):
-    result = db.execute(
+def line_contexts(db, line_ids):
+    results = db.execute(
         'SELECT l.id AS line_id,l.ordinal,d.id AS device_id,d.name AS gateway,d.enabled,d.profile_id, '
         'd.site_id, gs.name AS site,gs.country AS site_country,gs.timezone AS site_timezone, '
         'b.id AS binding_id,b.generation AS binding_generation,b.desired_state,b.observed_state, '
@@ -36,15 +37,21 @@ def line_context(db, line_id):
         'AND at.ready AND at.ended_at IS NULL AND at.release_job IS NULL '
         "LEFT JOIN sims s ON s.id=b.sim_id AND s.enabled=1 AND b.desired_state='bound' "
         "AND (b.observed_state='bound' OR at.run_id IS NOT NULL) "
-        'LEFT JOIN sim_sources src ON src.id=s.source_id LEFT JOIN sites ps ON ps.id=src.site_id WHERE l.id=?',
-        (line_id,),
-    ).fetchone()
-    if result is not None:
+        'LEFT JOIN sim_sources src ON src.id=s.source_id LEFT JOIN sites ps ON ps.id=src.site_id WHERE l.id=ANY(?)',
+        (line_ids,),
+    )
+    contexts = {}
+    for result in results:
         result['stamp'] = fingerprint([result[key] for key in (
             'profile_id', 'binding_id', 'binding_generation', 'desired_state', 'observed_state', 'synthetic_binding',
             'sim_id', 'imsi', 'iccid', 'source_id', 'slot_id', 'source_enabled',
         )])
-    return result
+        contexts[result['line_id']] = result
+    return contexts
+
+
+def line_context(db, line_id):
+    return line_contexts(db, [line_id]).get(line_id)
 
 
 def registry(db):
@@ -80,12 +87,17 @@ def public_report(row):
     }
 
 
-def latest_reports(db, context):
-    return db.execute(
+def reports_query(line, stamp):
+    return (
         'SELECT * FROM (SELECT DISTINCT ON (kind,domain,source,profile,epoch) * FROM network_observations '
-        'WHERE line_id=? AND context_stamp=? '
+        f'WHERE line_id={line} AND context_stamp={stamp} '
         'ORDER BY kind,domain,source,profile,epoch,COALESCE(observed_at,received_at) DESC,id) recent '
-        'ORDER BY COALESCE(observed_at,received_at) DESC,id DESC LIMIT 128',
+        'ORDER BY COALESCE(observed_at,received_at) DESC,id DESC LIMIT 128'
+    )
+
+
+def latest_reports(db, context):
+    return db.execute(reports_query('?', '?'),
         (context['line_id'], context['stamp']),
     ).fetchall()
 
@@ -107,12 +119,47 @@ def snapshot(db, context, now, catalog=None):
     catalog = registry(db) if catalog is None else catalog
     current = db.execute('SELECT epoch,network_valid_until FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL',
                          (context['line_id'],)).fetchone()
-    epoch = current['epoch'] if current else None
-    online = bool(context['enabled'] and current and current['network_valid_until'] and current['network_valid_until'] > now)
     reports = latest_reports(db, context)
     operators = subscription(db, context, catalog)
-    serving = serving_details(reports, epoch, now, online, catalog)
     policy = effective_policy(db, context)
+    return projection(context, now, catalog, current, reports, operators, policy)
+
+
+def snapshots(db, contexts, now, catalog):
+    if not contexts:
+        return {}
+    line_ids = list(contexts)
+    stamps = [context['stamp'] for context in contexts.values()]
+    sim_ids = [context['sim_id'] for context in contexts.values() if context['sim_id']]
+    group_ids = [context['sim_group'] for context in contexts.values() if context['sim_group']]
+    current = {row['line_id']:row for row in db.execute(
+        'SELECT line_id,epoch,network_valid_until FROM sms_lab_sessions WHERE line_id=ANY(?) AND retired_at IS NULL',
+        (line_ids,))}
+    history = defaultdict(list)
+    for report in db.execute('SELECT report.* FROM unnest(?::text[],?::text[]) AS selected(line_ref,stamp) '
+                             f'CROSS JOIN LATERAL ({reports_query("selected.line_ref", "selected.stamp")}) AS report '
+                             'ORDER BY COALESCE(report.observed_at,report.received_at) DESC,report.id DESC',
+                             (line_ids,stamps)):
+        history[report['line_id']].append(report)
+    evidence = {(row['sim_id'],row['identity_stamp']):row['evidence'] for row in db.execute(
+        'SELECT sim_id,identity_stamp,evidence FROM network_sim_evidence WHERE sim_id=ANY(?)',(sim_ids,))}
+    policies = {(row['sim_id'],row['group_id']):row for row in db.execute(
+        'SELECT DISTINCT ON (sim_id,group_id) sim_id,group_id,revision,policy FROM network_policy_revisions '
+        'WHERE sim_id=ANY(?) OR group_id=ANY(?) ORDER BY sim_id,group_id,revision DESC',(sim_ids,group_ids))}
+    default_policy = {'revision':None,'policy':{}}
+    projected = {}
+    for line_id, context in contexts.items():
+        observed = evidence.get((context['sim_id'],identity_stamp(context)),{})
+        operators = resolve_operators(context,observed,catalog['data'])
+        policy = policies.get((context['sim_id'],None)) or policies.get((None,context['sim_group']),default_policy)
+        projected[line_id] = projection(context,now,catalog,current.get(line_id),history[line_id],operators,policy)
+    return projected
+
+
+def projection(context, now, catalog, current, reports, operators, policy):
+    epoch = current['epoch'] if current else None
+    online = bool(context['enabled'] and current and current['network_valid_until'] and current['network_valid_until'] > now)
+    serving = serving_details(reports, epoch, now, online, catalog)
     domains = {}
     for domain in DOMAINS:
         matches = [report for report in reports if report['kind'] == 'registration' and report['domain'] == domain]

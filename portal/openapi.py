@@ -466,6 +466,10 @@ for method, supported in (('get',bearer_reads|bearer_only),('post',bearer_writes
         for parameter in op['parameters']:
             if parameter['name']=='X-CSRF-Token':
                 parameter.update(required=False,description='Required for cookie authentication.')
+operation('get','/api/v1/server/metrics','Read aggregate runtime measurements',
+          description='Requires a portal administrator or an HTTPS service token with ops.metrics.read. Measurements are global.')
+paths['/api/v1/server/metrics']['get']['security']=[{'SessionCookie':[]},{'BearerToken':[]}]
+paths['/api/v1/server/metrics']['get']['responses']['429']={'description':'Service identity rate limit reached.'}
 for name in ('MessageCreate','USSDCreate','BindingCreate','RemoteCreate'):
     schemas[name]['properties']['valid_until']=string('Optional deadline for Bearer requests.',limit=44,format='date-time')
 schemas['MessageCreate']['properties'].update(sim_id=refid(),expected_generation={'type':'integer','minimum':1})
