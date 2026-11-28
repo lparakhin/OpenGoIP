@@ -110,8 +110,8 @@
     },
     {
       "path": "deploy/bootstrap-ip-vps.sh",
-      "bytes": 12889,
-      "sha256": "270395335524ff23254970653b267f308723f1725c566b1bfa0bdecc318f7cff"
+      "bytes": 13034,
+      "sha256": "f64440578f7b43b47c672b3e4f2eb92609b57a64a3674de74342629312a9ea02"
     },
     {
       "path": "deploy/nginx-postgres.example.conf",
@@ -595,8 +595,8 @@
     },
     {
       "path": "docs/stage_reports/14_RESULT_EN.md",
-      "bytes": 10952,
-      "sha256": "7fc5a0a7bed050ec3dca6ecd6e664402a3f3996741aa346d2784e93d37bada8a"
+      "bytes": 11149,
+      "sha256": "5031361bd2bb2ebbed1307bb1e5ccbc2dd48ae9031f9847eef1e757bb23ff71f"
     },
     {
       "path": "docs/summary_dashboard_references.json",

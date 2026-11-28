@@ -298,7 +298,8 @@ main() {
     if [[ -n $(ss -H -ltn '( sport = :443 )') && ! -f /etc/nginx/conf.d/opengoip-ip-https.conf ]]; then
         fail 'An existing HTTPS listener is in use. Review the existing site first.'
     fi
-    scratch=$(mktemp -d)
+    # Keep the checkout on the same filesystem as the destination for the final rename.
+    scratch=$(mktemp -d -- "$(dirname -- "$app_dir")/.opengoip-bootstrap.XXXXXX")
     trap 'rm -rf -- "$scratch"' EXIT
     install_dependencies
     launch_portal

@@ -67,6 +67,8 @@ The bootstrap script installs the Compose portal on a new Debian or Ubuntu VPS. 
 
 `bash -n deploy/bootstrap-ip-vps.sh` passed. The script rejected incorrect arguments. The sparse Git checkout retrieved the application and deployment files at the selected commit. It omitted the research archive. The portal image built from the sparse checkout with the cloud proxy CA mounted as a temporary build secret. The isolated Compose test used the existing portal image. It reached schema 15 and kept the database and initial administrator password on the second run. `nginx -t` passed with a test IP certificate. Public certificate issuance remains a check on the VPS.
 
+The bootstrap creates the temporary checkout next to the destination on the same filesystem. It renames the directory into place after Git completes the checkout and the script writes its marker.
+
 ## Remaining acceptance
 
 Investigate the first useful Summary latency on the target host before capacity admission. Repeat the workload against approved device profiles and measure physical site paths and host storage. Confirm the production backup retention and recovery time with the deployment operator. The separate hardware acceptance plan defines safe bench procedures and required evidence. [Hardware acceptance plan](../../prompts/15_hardware_acceptance.md)
