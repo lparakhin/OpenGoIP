@@ -230,8 +230,8 @@
     },
     {
       "path": "docs/GATEWAY_REGISTRATION_EN.md",
-      "bytes": 3301,
-      "sha256": "88e2564cf1dde097a8565e5c854734be8fac743ede32b35fd53433fea35f3578"
+      "bytes": 3710,
+      "sha256": "7ff9f39162a1b1453660d5131096f239cd921cc3df6b3e39e526c9a5b815fe37"
     },
     {
       "path": "docs/GITHUB_DEPLOYMENT_EN.md",
@@ -290,8 +290,8 @@
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
-      "bytes": 21782,
-      "sha256": "f904fd6bc17d11483d11c265c765229689c16998463c0ceecdedf79291ac7a54"
+      "bytes": 23897,
+      "sha256": "db47cc0a6ea1659128eaa68aa4c97a004dfce7c39fecdf953d663b87a47f6e02"
     },
     {
       "path": "docs/NETWORK_OPERATOR_PORTAL_AUDIT_EN.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 1765,
-      "sha256": "5b28f6fb8930bae7783a1ea5e740b8b81db53ccf84c5f3a80d2c8b9cdf08fad7"
+      "bytes": 2426,
+      "sha256": "f9fe5b23df32ebbc64f5fefe32b78919a49b62b85924f9cb3c945116a939660f"
     },
     {
       "path": "docs/summary_dashboard_references.json",

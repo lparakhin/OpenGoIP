@@ -2,6 +2,8 @@
 
 Use the PostgreSQL portal and schema 16. The registration service accepts two independent GoIP transports. Connect the gateway and the server through a protected device network. The native SMS protocol sends passwords in plaintext. RADMIN uses legacy RC4. Configure the host firewall to allow the device traffic on the protected path.
 
+The gateway also has an independent **Remote SIM** client. That client uses its own server address, base ID, password, and transport settings. The current Compose listener has SMS and RADMIN registration. Remote SIM uses the separate SIM controller lab in OpenGoIP. [Native SIM settings](NATIVE_SIM_PROTOCOL_SPEC_EN.md#goip-1-server-settings-and-line-identity) · [SIM controller lab](SIM_CONTROL_LAB_EN.md)
+
 ## Prepare the server
 
 Use the [deployment procedure](GITHUB_DEPLOYMENT_EN.md) to update the portal image and back up the database. Keep the gateway wrapping key outside the database. Use the same key for the portal and the listener. For a Compose installation, add the key to the protected portal environment file from a root shell.
