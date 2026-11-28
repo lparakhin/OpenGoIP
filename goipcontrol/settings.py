@@ -13,6 +13,14 @@ class Settings(BaseSettings):
     secure_cookie: bool = True
     softsim_wrapping_key: SecretStr | None = None
     integration_wrapping_key: SecretStr | None = None
+    gateway_wrapping_key: SecretStr | None = None
+
+    @field_validator('gateway_wrapping_key')
+    @classmethod
+    def validate_gateway_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not re.fullmatch('[0-9a-fA-F]{64}', value.get_secret_value()):
+            raise ValueError('Gateway registration requires a 256-bit wrapping key in hexadecimal')
+        return value
 
     @field_validator('integration_wrapping_key')
     @classmethod

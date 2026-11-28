@@ -1,0 +1,25 @@
+services:
+  gateway-registration:
+    image: ${GOIP_PORTAL_IMAGE:-opengoip-control-postgres:local}
+    env_file:
+      - ${GOIP_PORTAL_ENV_FILE:-./data/ops/portal.env}
+    command:
+      - gateway-listen
+      - --host
+      - 0.0.0.0
+      - --allow-network
+      - ${GOIP_DEVICE_NETWORK:?Set the IPv4 network of the protected device path}
+    ports:
+      - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address of the protected device interface}:44444:44444/udp"
+      - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address of the protected device interface}:1920:1920/tcp"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped

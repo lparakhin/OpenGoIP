@@ -82,4 +82,4 @@ class OperationsTests(PostgresCase):
             db.execute('DROP TABLE integration_events')
         migrate(self.settings)
         with self.client() as client:
-            self.assertEqual(client.get('/ready').json()['schema_version'],15)
+            self.assertEqual(client.get('/ready').json()['schema_version'],16)

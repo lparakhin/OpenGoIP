@@ -137,6 +137,8 @@ def pause_restored_access(db, version):
         db.execute('UPDATE external_tokens SET revoked_at=clock_timestamp() WHERE revoked_at IS NULL')
         db.execute('UPDATE integration_channels SET enabled=false,inbound_enabled=false,revision=revision+1 '
                    'WHERE enabled OR inbound_enabled')
+    if version >= 16:
+        db.execute('UPDATE gateway_credentials SET last_seen=NULL WHERE last_seen IS NOT NULL')
 
 
 def restore(settings, directory):

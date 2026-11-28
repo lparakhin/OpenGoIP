@@ -93,7 +93,8 @@ def postgres_fixture(password, credentials):
     schema = 'ui_' + secrets.token_hex(12)
     with psycopg.connect(database_url, autocommit=True) as db:
         db.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(schema)))
-    settings = Settings(database_url=make_conninfo(database_url, options='-c search_path='+schema), secure_cookie=False)
+    settings = Settings(database_url=make_conninfo(database_url, options='-c search_path='+schema),
+                        secure_cookie=False, gateway_wrapping_key=secrets.token_hex(32))
     try:
         migrate(settings)
         with Connection(settings) as connection:

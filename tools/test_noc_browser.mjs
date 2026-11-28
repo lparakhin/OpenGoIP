@@ -114,7 +114,7 @@ try {
   await page.goto(new URL('#gateways',fixture.url).href);
   await page.getByRole('button',{name:/Add gateway$/}).click();
   const form=page.locator('#entity-form');
-  await form.getByText('Live device registration is unavailable in this deployment.',{exact:false}).waitFor();
+  await form.getByText('Save the gateway, then open its details to configure registration.',{exact:false}).waitFor();
   const save=form.getByRole('button',{name:'Save',exact:true});
   assert.ok(await save.evaluate(button=>{
     const {left,top,width,height,bottom}=button.getBoundingClientRect();
@@ -127,6 +127,11 @@ try {
   await save.click();
   assert.equal((await created).status(),200);
   await page.getByText('Inventory browser gateway',{exact:true}).waitFor();
+  await page.getByText('Inventory browser gateway',{exact:true}).click();
+  await page.getByRole('button',{name:'Gateway registration',exact:true}).click();
+  assert.equal(await form.getByLabel('SMS password').getAttribute('type'),'password');
+  await form.getByRole('button',{name:'Remote Control',exact:true}).click();
+  assert.equal(await form.getByLabel('Remote Server Key').getAttribute('type'),'password');
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
     flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway inventory creation']})+'\n');

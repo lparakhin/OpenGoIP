@@ -18,7 +18,7 @@ from portal.openapi import contract
 
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
 from . import channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
-from . import network_api, softsim_api, subscription_api
+from . import gateway_registration, network_api, softsim_api, subscription_api
 from . import operations
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
@@ -209,6 +209,12 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
                 return response(softsim_api.write(db, settings, user, path, body,
                                                   request.headers.get('idempotency-key'), request.scope['scheme'] == 'https'))
             return response(softsim_api.read(db, user, path, query))
+        if match := gateway_registration.ROUTE.fullmatch(path):
+            if method == 'GET':
+                return response(gateway_registration.read(db, settings, user, match[1]))
+            return response(gateway_registration.write(db, settings, user, match[1], method, body,
+                                                        request.headers.get('idempotency-key'),
+                                                        request.scope['scheme'] == 'https'))
         if match := SIM_LAB_STATUS.fullmatch(path):
             return response(sim_binding_status(db, user, match[1]))
         if match := SIMBANK_SLOT_STATUS.fullmatch(path):

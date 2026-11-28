@@ -478,6 +478,20 @@ for name in ('devices','bindings'):
         'valid_until']=string('Optional deadline for Bearer requests.',limit=44,format='date-time')
 
 
+gateway_registration_route = '/api/v1/devices/{id}/registration'
+gateway_transport = {'protocol': {'type': 'string', 'enum': ['sms', 'radmin']},
+                     'line': {'type': 'integer', 'minimum': 0, 'maximum': 256,
+                              'description': 'Physical line for SMS. Use 0 for RADMIN.'}}
+operation('get', gateway_registration_route, 'Read gateway registration metadata',
+          description='Administrator access. Returns the last accepted registration for each configured transport.')
+operation('post', gateway_registration_route, 'Configure gateway registration', request({
+    **gateway_transport, 'wire_id': string(limit=128), 'source_ip': string(format='ipv4'),
+    'secret': string(limit=128, writeOnly=True),
+}, ('protocol', 'line', 'wire_id', 'source_ip', 'secret')), description='Administrator access over HTTPS.')
+operation('delete', gateway_registration_route, 'Revoke gateway registration credentials',
+          request(gateway_transport, ('protocol', 'line')), description='Administrator access over HTTPS.')
+
+
 def contract(*, postgres=False):
     document = deepcopy(BASELINE)
     if postgres:

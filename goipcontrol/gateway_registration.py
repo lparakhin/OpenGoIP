@@ -1,0 +1,155 @@
+"""Write-only credentials and registration evidence for native gateway transports."""
+
+import hashlib
+import hmac
+from ipaddress import IPv4Address
+import json
+import os
+import re
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from portal.db import uid
+from portal.resources import APIError, audit, integer, row
+
+from goipcore import remote, sms_wire
+
+
+ROUTE = re.compile(r'/api/v1/devices/([^/]+)/registration')
+CREDENTIALS = (
+    'SELECT c.* FROM gateway_credentials c JOIN devices d ON d.id=c.device_id '
+    "WHERE d.enabled=1 AND d.kind='gateway' "
+)
+
+
+def wrapping_key(settings):
+    value = settings.gateway_wrapping_key
+    if value is None:
+        raise APIError(503, 'The gateway credential store is unavailable')
+    return bytes.fromhex(value.get_secret_value())
+
+
+def related_data(generation):
+    return b'gateway-registration/' + generation.encode('ascii')
+
+
+def decrypt(key, credential):
+    return AESGCM(key).decrypt(credential['nonce'], credential['ciphertext'],
+                               related_data(credential['generation']))
+
+
+def device(db, user, device_id):
+    if user['role'] != 'admin':
+        raise APIError(403, 'Administrator permissions are required')
+    result = row(db, 'devices', device_id, user)
+    if result['kind'] != 'gateway':
+        raise APIError(404, 'Gateway registration is unavailable for this device')
+
+
+def read(db, settings, user, device_id):
+    device(db, user, device_id)
+    items = db.execute(
+        'SELECT protocol,line,wire_id,source_ip,last_seen::text AS last_seen '
+        'FROM gateway_credentials WHERE device_id=? ORDER BY protocol,line', (device_id,),
+    ).fetchall()
+    return {'items': items, 'credential_store_ready': settings.gateway_wrapping_key is not None}
+
+
+def target(body):
+    protocol = body.get('protocol')
+    if protocol == 'sms':
+        return protocol, integer(body, 'line', None, 1, 256)
+    if protocol == 'radmin' and type(body.get('line')) is int and body['line'] == 0:
+        return protocol, 0
+    raise APIError(422, 'Select the gateway transport and its applicable line')
+
+
+def material(body, protocol):
+    wire_id, secret, source_ip = (body.get('wire_id'), body.get('secret'), body.get('source_ip'))
+    try:
+        if not all(isinstance(value, str) for value in (wire_id, secret, source_ip)):
+            raise ValueError
+        source_ip = IPv4Address(source_ip)
+        if source_ip.is_unspecified or source_ip.is_multicast or int(source_ip) == 0xffffffff:
+            raise ValueError
+        if protocol == 'sms':
+            sms_wire.token(wire_id.encode('ascii'))
+            sms_wire.token(secret.encode('ascii'))
+        elif not remote.WIRE_ID.fullmatch(wire_id) or not re.fullmatch(r'[ -~]{1,128}', secret):
+            raise ValueError
+    except ValueError:
+        raise APIError(422, 'Enter a valid source IPv4 address, device ID, and credential') from None
+    return wire_id, secret.encode('ascii'), str(source_ip)
+
+
+def write(db, settings, user, device_id, method, body, idem, https):
+    if not https:
+        raise APIError(403, 'Gateway provisioning requires HTTPS')
+    device(db, user, device_id)
+    if not idem or len(idem) > 200:
+        raise APIError(400, 'Required: Idempotency-Key')
+    required = {'protocol', 'line'}
+    if method == 'POST':
+        required |= {'wire_id', 'secret', 'source_ip'}
+    if body.keys() != required:
+        raise APIError(422, 'Complete the fields for this gateway registration operation')
+    protocol, line = target(body)
+    try:
+        with db.write_transaction():
+            live = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1',
+                              (user['id'],)).fetchone()
+            if live is None:
+                raise APIError(403, 'Administrator permissions are required')
+            device(db, live, device_id)
+            scope = f'{method}/api/v1/devices/{device_id}/registration'
+            encoded = json.dumps(body, sort_keys=True).encode()
+            if method == 'POST':
+                key = wrapping_key(settings)
+                fingerprint_key = hmac.digest(key, b'gateway-registration/idempotency', 'sha256')
+                digest = hmac.digest(fingerprint_key, encoded, 'sha256').hex()
+            else:
+                digest = hashlib.sha256(encoded).hexdigest()
+            previous = db.execute('SELECT fingerprint FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
+                                  (live['id'], scope, idem)).fetchone()
+            if previous:
+                if not hmac.compare_digest(previous['fingerprint'], digest):
+                    raise APIError(409, 'Idempotency-Key was used with different content')
+                return {'ok': True}
+
+            if method == 'DELETE':
+                removed = db.execute('DELETE FROM gateway_credentials WHERE device_id=? AND protocol=? AND line=?',
+                                     (device_id, protocol, line))
+                if removed.rowcount:
+                    audit(db, live, 'gateway.registration.revoked', device_id)
+            else:
+                configure(db, live, device_id, protocol, line, key, body)
+            db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)',
+                       (live['id'], scope, idem, digest, '{"ok":true}'))
+            return {'ok': True}
+    except db.integrity_error:
+        raise APIError(409, 'This device ID and source address are already configured for this transport') from None
+
+
+def configure(db, user, device_id, protocol, line, key, body):
+    if protocol == 'sms' and db.execute(
+        'SELECT 1 FROM lines WHERE device_id=? AND ordinal=?', (device_id, line),
+    ).fetchone() is None:
+        raise APIError(422, 'Select a physical line on this gateway')
+    wire_id, secret, source_ip = material(body, protocol)
+    generation, nonce = uid(), os.urandom(12)
+    ciphertext = AESGCM(key).encrypt(nonce, secret, related_data(generation))
+    db.execute(
+        'INSERT INTO gateway_credentials (device_id,protocol,line,wire_id,source_ip,generation,nonce,ciphertext) '
+        'VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (device_id,protocol,line) DO UPDATE SET '
+        'wire_id=EXCLUDED.wire_id,source_ip=EXCLUDED.source_ip,generation=EXCLUDED.generation,'
+        'nonce=EXCLUDED.nonce,ciphertext=EXCLUDED.ciphertext,last_seen=NULL',
+        (device_id, protocol, line, wire_id, source_ip, generation, nonce, ciphertext),
+    )
+    audit(db, user, 'gateway.registration.configured', device_id)
+
+
+def record(db, generation):
+    result = db.execute(
+        'UPDATE gateway_credentials c SET last_seen=clock_timestamp() FROM devices d '
+        'WHERE c.device_id=d.id AND d.enabled=1 AND c.generation=?', (generation,),
+    )
+    return result.rowcount == 1

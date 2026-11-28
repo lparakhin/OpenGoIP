@@ -36,6 +36,11 @@ def main():
     server = commands.add_parser('serve', help='Run the ASGI portal with redacted access logs')
     server.add_argument('--host', default='127.0.0.1')
     server.add_argument('--port', type=int, default=8080)
+    listener = commands.add_parser('gateway-listen', help='Accept native gateway registration')
+    listener.add_argument('--host', default='127.0.0.1')
+    listener.add_argument('--allow-network', default='127.0.0.0/8')
+    listener.add_argument('--sms-port', type=int, default=44444)
+    listener.add_argument('--radmin-port', type=int, default=1920)
     backup = commands.add_parser('postgres-backup', help='Create, verify, or restore a PostgreSQL backup bundle')
     backup.add_argument('action', choices=('create','verify','restore'))
     backup.add_argument('directory', type=Path)
@@ -70,6 +75,14 @@ def main():
         elif args.command == 'postgres-backup':
             action = postgres_backup.create if args.action == 'create' else postgres_backup.restore
             print(json.dumps(action(settings, args.directory)))
+        elif args.command == 'gateway-listen':
+            import asyncio
+            from .gateway_listener import listen
+
+            if settings.gateway_wrapping_key is None:
+                raise ValueError('Set GOIP_GATEWAY_WRAPPING_KEY before starting the gateway listener.')
+            logging.basicConfig(format='%(message)s', level=logging.INFO)
+            asyncio.run(listen(settings, args.host, args.sms_port, args.radmin_port, args.allow_network))
         elif args.command == 'serve':
             from uvicorn import run
             from .app import create_app
