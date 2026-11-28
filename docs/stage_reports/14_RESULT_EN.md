@@ -61,6 +61,12 @@ The loss case drops every fourth reply after the synthetic provider executes the
 | `uv build --out-dir /tmp/opengoip-s14-dist` | The source archive and wheel built. |
 | `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` | Manifest regeneration and repository composition verified. |
 
+## VPS bootstrap with IPv4
+
+The bootstrap script installs the Compose portal on a new Debian or Ubuntu VPS. It configures Nginx and certificate renewal for a public IPv4 address. The operator supplies the address and a full Git commit SHA. [Bootstrap script](../../deploy/bootstrap-ip-vps.sh) · [Deployment procedure](../GITHUB_DEPLOYMENT_EN.md)
+
+`bash -n deploy/bootstrap-ip-vps.sh` passed. The script rejected incorrect arguments. The isolated Compose test used the existing portal image. It reached schema 15 and kept the database and initial administrator password on the second run. `nginx -t` passed with a test IP certificate. Public certificate issuance remains a check on the VPS.
+
 ## Remaining acceptance
 
 Investigate the first useful Summary latency on the target host before capacity admission. Repeat the workload against approved device profiles and measure physical site paths and host storage. Confirm the production backup retention and recovery time with the deployment operator. The separate hardware acceptance plan defines safe bench procedures and required evidence. [Hardware acceptance plan](../../prompts/15_hardware_acceptance.md)

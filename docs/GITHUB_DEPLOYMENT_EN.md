@@ -2,7 +2,19 @@
 
 Use this procedure for a staging or laboratory portal. The procedure assumes a Linux VPS with an x86-64 processor, Docker Engine, Docker Compose v2, Nginx, Certbot, Git, OpenSSL, and an SSH account. Use the application and operations checks in the runbook to assess the deployment. Device dispatch requires separate hardware acceptance. [Runbook](RUNBOOK_EN.md) · [Acceptance criteria](../prompts/15_hardware_acceptance.md)
 
-## Install the portal on the VPS
+## Install with a public IPv4 address
+
+Use this procedure on a new Debian or Ubuntu VPS with systemd. Permit inbound TCP ports 80 and 443. Let's Encrypt uses port 80 to validate the IPv4 address. Nginx serves the portal on port 443.
+
+Download [bootstrap-ip-vps.sh](../deploy/bootstrap-ip-vps.sh) from a trusted repository revision. Replace `PUBLIC_IPV4` with the VPS address. Replace `GIT_COMMIT_SHA` with the full commit SHA of the release to install. Run this command as root on the VPS.
+
+```bash
+bash bootstrap-ip-vps.sh PUBLIC_IPV4 GIT_COMMIT_SHA
+```
+
+The script sets up Docker Compose, PostgreSQL, the portal, Nginx, and certificate renewal. The portal listens on host loopback port 18080. To sign in as `admin`, read the initial password on the VPS at `/srv/opengoip/data/ops/admin-password`. After installation, open `/ready` on the public HTTPS address to check the database and schema version.
+
+## Install with a DNS name
 
 ### 1. Select the source revision
 

@@ -109,6 +109,11 @@
       "sha256": "8bf61d9dda340d2f10de2ab263c068396b686fc5af5b9b3d4b20c3d8c3be654d"
     },
     {
+      "path": "deploy/bootstrap-ip-vps.sh",
+      "bytes": 12079,
+      "sha256": "487bc4d7b6c69c125244aa834551ec208b038831817a54f0b7b4cfd271b12854"
+    },
+    {
       "path": "deploy/nginx-postgres.example.conf",
       "bytes": 764,
       "sha256": "3e50e122831f5e8c5fb3ed6d93b80c34c38fcf1a6f7f8542215f1f8655538052"
@@ -180,8 +185,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 3440,
-      "sha256": "77bae332910aa559a874619fa16950c8a9c456aadd75d746f55972ce59cf345b"
+      "bytes": 3544,
+      "sha256": "d90e398f476f1ca7622bfb46ffcb450440284f8e79637edbf2ce738f94d1375d"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -220,8 +225,8 @@
     },
     {
       "path": "docs/GITHUB_DEPLOYMENT_EN.md",
-      "bytes": 11363,
-      "sha256": "0216e00dd15998f1d8e826018d23bbf0f900f490ae3856fa73efbdc65c05e969"
+      "bytes": 12261,
+      "sha256": "7c1893d20315919e4a0a92feded7b9748c05fd94ca72102cafb919fcf0a3a302"
     },
     {
       "path": "docs/GOIP1_COMPARISON_EN.md",
@@ -590,8 +595,8 @@
     },
     {
       "path": "docs/stage_reports/14_RESULT_EN.md",
-      "bytes": 10023,
-      "sha256": "1502d9f57b4719c292d5bd060f74a2c4b93d81a6678c8b4c5957b4cd3b20ccbd"
+      "bytes": 10715,
+      "sha256": "3de251ab0a1a4aec7be3ec81b10bff01dc14125cc7681ed83d858151c0f33521"
     },
     {
       "path": "docs/summary_dashboard_references.json",
