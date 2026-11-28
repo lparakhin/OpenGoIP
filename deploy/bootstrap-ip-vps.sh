@@ -75,16 +75,19 @@ CONFIG
 }
 
 install_dependencies() {
+    printf '==> Install system packages\n'
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
     apt-get install -y --no-install-recommends ca-certificates curl git nginx openssl python3-venv
     if ! command -v docker >/dev/null; then
         apt-get install -y --no-install-recommends docker.io
     fi
+    printf '==> Start Docker and check Docker Compose\n'
     systemctl enable --now docker.service
     local compose_help
     compose_help=$(docker compose up --help 2>/dev/null || true)
     if [[ $compose_help != *--wait-timeout* ]]; then
+        printf '==> Download Docker Compose\n'
         local asset url checksum plugin
         asset="docker-compose-linux-$(uname -m)"
         url="https://github.com/docker/compose/releases/download/v2.40.3/$asset"
@@ -103,13 +106,18 @@ install_dependencies() {
 }
 
 prepare_checkout() {
+    printf '==> Prepare OpenGoIP sources at %s\n' "$revision"
     if [[ ! -e $app_dir && ! -L $app_dir ]]; then
         (
             umask 022
             git init --quiet "$scratch/source"
-            git -C "$scratch/source" remote add origin https://github.com/lparakhin/OpenGoIP.git
-            git -C "$scratch/source" fetch --quiet --depth=1 origin "$revision"
-            git -C "$scratch/source" switch --quiet --detach "$revision"
+            cd "$scratch/source"
+            git remote add origin https://github.com/lparakhin/OpenGoIP.git
+            git config remote.origin.promisor true
+            git config remote.origin.partialclonefilter blob:none
+            git sparse-checkout set --cone deploy docs goipcontrol goipcore portal
+            git -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=90 fetch --depth=1 --filter=blob:none --progress origin "$revision"
+            git -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=90 switch --detach "$revision"
         )
         install -d -m 0700 "$scratch/source/data/ops"
         printf '%s\n' "$public_ip" > "$scratch/source/data/ops/ip-bootstrap-server"
@@ -183,7 +191,9 @@ launch_portal() {
     if [[ -n $(ss -H -ltn "( sport = :$loopback_port )") && -z $("${compose[@]}" ps -q portal) ]]; then
         fail "Port $loopback_port is in use by another service."
     fi
-    "${compose[@]}" build
+    printf '==> Build the portal image\n'
+    "${compose[@]}" --progress plain build
+    printf '==> Start PostgreSQL\n'
     "${compose[@]}" up -d --wait --wait-timeout 120 postgres
     local gateway
     gateway=$(docker network inspect --format '{{(index .IPAM.Config 0).Gateway}}' "${project}_default")
@@ -191,6 +201,7 @@ launch_portal() {
     sed '/^FORWARDED_ALLOW_IPS=/d' "$ops/portal.env" > "$ops/portal.env.new"
     printf 'FORWARDED_ALLOW_IPS=%s\n' "$gateway" >> "$ops/portal.env.new"
     mv -- "$ops/portal.env.new" "$ops/portal.env"
+    printf '==> Run database migrations and start the portal\n'
     "${compose[@]}" up -d --no-build --wait --wait-timeout 120 portal
     create_administrator
     curl --noproxy 127.0.0.1 -fsS --max-time 10 "http://127.0.0.1:$loopback_port/ready"
@@ -198,6 +209,7 @@ launch_portal() {
 }
 
 enable_https() {
+    printf '==> Configure Nginx and request the IP certificate\n'
     install -d -m 0755 "$webroot"
     http_site | install_config /etc/nginx/conf.d/opengoip-ip-http.conf
     systemctl enable --now nginx.service
@@ -252,6 +264,7 @@ UNIT
 }
 
 main() {
+    trap 'printf "OpenGoIP setup stopped at line %s (exit %s).\n" "$LINENO" "$?" >&2' ERR
     [[ $# == 2 ]] || fail 'Usage: bootstrap-ip-vps.sh PUBLIC_IPV4 GIT_COMMIT_SHA'
     public_ip=$1
     revision=$2

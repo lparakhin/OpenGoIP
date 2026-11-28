@@ -65,7 +65,7 @@ The loss case drops every fourth reply after the synthetic provider executes the
 
 The bootstrap script installs the Compose portal on a new Debian or Ubuntu VPS. It configures Nginx and certificate renewal for a public IPv4 address. The operator supplies the address and a full Git commit SHA. [Bootstrap script](../../deploy/bootstrap-ip-vps.sh) · [Deployment procedure](../GITHUB_DEPLOYMENT_EN.md)
 
-`bash -n deploy/bootstrap-ip-vps.sh` passed. The script rejected incorrect arguments. The isolated Compose test used the existing portal image. It reached schema 15 and kept the database and initial administrator password on the second run. `nginx -t` passed with a test IP certificate. Public certificate issuance remains a check on the VPS.
+`bash -n deploy/bootstrap-ip-vps.sh` passed. The script rejected incorrect arguments. The sparse Git checkout retrieved the application and deployment files at the selected commit. It omitted the research archive. The portal image built from the sparse checkout with the cloud proxy CA mounted as a temporary build secret. The isolated Compose test used the existing portal image. It reached schema 15 and kept the database and initial administrator password on the second run. `nginx -t` passed with a test IP certificate. Public certificate issuance remains a check on the VPS.
 
 ## Remaining acceptance
 

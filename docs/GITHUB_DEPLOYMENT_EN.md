@@ -14,6 +14,8 @@ bash bootstrap-ip-vps.sh PUBLIC_IPV4 GIT_COMMIT_SHA
 
 The script sets up Docker Compose, PostgreSQL, the portal, Nginx, and certificate renewal. The portal listens on host loopback port 18080. To sign in as `admin`, read the initial password on the VPS at `/srv/opengoip/data/ops/admin-password`. After installation, open `/ready` on the public HTTPS address to check the database and schema version.
 
+The script reports each installation step. On a new installation, Git downloads the application, deployment files, and documentation. If the script stops, keep the log for the step that failed. Use the same application commit SHA when you retry.
+
 ## Install with a DNS name
 
 ### 1. Select the source revision
