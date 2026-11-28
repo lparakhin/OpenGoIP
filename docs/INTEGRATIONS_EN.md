@@ -1,0 +1,90 @@
+# External API and integration connections
+
+The FastAPI and PostgreSQL backend serves the version-one integration API. The PostgreSQL schema must be at version 015. Serve the API over HTTPS. If a proxy terminates TLS, configure the application server to accept scheme information only from that proxy. The machine-readable contract lists supported routes. [OpenAPI](openapi.json)
+
+## Service identities
+
+1. Sign in as a portal administrator over HTTPS.
+2. Use `POST /api/v1/integration-principals` with a `label` and a list of group IDs in `groups`.
+3. Use `POST /api/v1/integration-principals/{id}/tokens` with a list of `scopes` and `duration_seconds`. The maximum lifetime is 90 days.
+4. Save the token from this response in the client's secret store. Later responses contain token metadata. An idempotent retry of issuance returns the ID and expiry.
+5. Send the token in `Authorization: Bearer <token>`. For portal writes, use the session cookie, `X-CSRF-Token`, and `Idempotency-Key`. For Bearer writes, use `Idempotency-Key`.
+
+Rotate a token with `replace_token` in the issue request. This revokes the specified token in the same transaction. Revoke one token with `POST /api/v1/integration-tokens/{id}/revoke` and an empty JSON object. Use the existing group membership endpoints to change access.
+
+| Scope | Access |
+|---|---|
+| `inventory.read`, `network.read` | Scoped inventory and network observations |
+| `sim.read`, `sim.identifiers.read` | SIM metadata, balance and activity history. The optional identifier scope adds IMSI, ICCID, and phone number to SIM records. |
+| `bindings.read`, `bindings.write` | Binding reads, requests, and releases at the expected generation |
+| `messages.read`, `messages.body.read`, `messages.send` | SMS metadata and attempts, optional body access, and outgoing SMS jobs |
+| `ussd.read`, `ussd.body.read`, `ussd.execute` | USSD metadata, optional command and response text, and USSD start jobs |
+| `remote.open`, `config.read`, `config.backup`, `devices.maintain` | Remote request records and jobs, redacted configurations, backup jobs, and typed reboot jobs |
+| `jobs.read`, `jobs.cancel` | Job records, attempts, and cancellation before dispatch |
+| `events.read`, `dashboard.read`, `server.read` | Event feed, scoped dashboard projections, and server metadata |
+
+Bearer collection reads use a default page size of 50 and a maximum of 500. Pass the returned `cursor` with the same filters on the next request. A change to group access invalidates the cursor. The message APIs omit sender and recipient. Identifiers and bodies require their separate scopes.
+
+An SMS request selects `line_id` and can also select `sim_id` and `expected_generation`. Supply `valid_until` for a deadline within the next 24 hours. The default is 10 minutes. The response returns HTTP 202 and the job URL in `Location`. Poll the job to see the observed outcome. A duplicate request key and payload returns the same job. A changed payload with the same key returns HTTP 409. The database keeps the idempotency records. The device worker checks the current authority and target before dispatch. A revoked token can stop future dispatch. A device can already have received an earlier request.
+
+The default limits apply per service identity across all its tokens.
+
+| Request class | Requests per minute |
+|---|---:|
+| Read | 120 |
+| SMS | 20 |
+| USSD | 10 |
+| Maintenance | 10 |
+| Remote request | 6 |
+
+The API returns rate limit headers on accepted requests and `Retry-After` on HTTP 429. Errors include an English message, a machine code, and a request ID.
+
+## Event feed
+
+Read `GET /api/v1/events` with `events.read`. The optional filters are `group_id` and `event_type`. Save the cursor that the server returns with each page. The server also supplies pages on the `GET /api/v1/events/stream` SSE connection. Reconnect with `Last-Event-ID` or use polling. The server checks access again on each page.
+
+Events start after migration 015. This release keeps event history in PostgreSQL. An event contains its ID, type, timestamps, resource reference, correlation reference, and redacted data. The SMS receive event has an empty `data` object. A caller with `messages.read` and `messages.body.read` can read the original body from `GET /api/v1/inbox/{id}` when the event remains in scope.
+
+## Notification connections
+
+Use `POST /api/v1/integrations` as an administrator. Set one service identity, one group, and the event types for the connection. Available event selections are `job.updated`, `sms.received`, `sms.delivery_state.changed`, `network.roaming.changed`, `network.roaming.policy_blocked`, `balance.*`, and `sim.activity.*`. The default settings disable outbound and inbound operation. `PATCH /api/v1/integrations/{id}` requires the full configuration and `expected_revision`.
+
+Set `secret_ref` to a distinct environment variable named `GOIP_INTEGRATION_SECRET_*`. When using intake, set a separate `inbound_ref`. The API returns whether each reference is configured. Store the values outside the repository. Supply the references to the application process and the outbound secret to the worker.
+
+| Provider | Destination and required credential |
+|---|---|
+| Webhook | A public HTTPS URL. Set a signing key of at least 32 bytes. The transport pins the public DNS result and checks the TLS certificate. |
+| Telegram | The exact `chat_id` and, for a topic, `thread_id`, as strings. Set the Bot API token for a bot that has access to that chat or topic. |
+| Email | A single `address`. The outbound secret contains a JSON object with `host`, `mode`, `username`, `password`, and the verified technical `from` address. Use `starttls` for port 587 or `tls` for port 465. |
+
+Enable a connection only after its destination is authorized. The Integrations page can queue a synthetic test for an enabled connection. The corresponding API route is `POST /api/v1/integrations/{id}/test`. Schedule `python -m goipcontrol integration-tick` separately from device workers. Each invocation processes at most one due delivery. Delivery history and replay are available in the portal and at `/api/v1/integration-deliveries`. A replay gets a new delivery ID and uses the original event ID.
+
+### Webhook signatures and delivery results
+
+The HTTP transport has a 10-second socket timeout. Redirect responses stop the delivery. The signing input is the exact request body, preceded by the ASCII bytes `v1\n<timestamp>\n<delivery_id>\n`. Compute HMAC-SHA256 and compare the lowercase hexadecimal result with `X-GoIP-Signature` after its `v1=` prefix.
+
+Use `X-GoIP-Timestamp` as UTC Unix seconds, and select the key with `X-GoIP-Key-ID`. Check the age and deduplicate by `X-GoIP-Event-ID`. `X-GoIP-Delivery-ID` and `X-GoIP-Attempt` identify each delivery and attempt. Automatic retries keep the delivery and event IDs. Update the receiver's trusted keys before you change the configured signing key or key ID.
+
+| Result | Worker action |
+|---|---|
+| 2xx | Record `acknowledged`. For email, this is SMTP submission acceptance. |
+| 429 or 5xx | Retry with jitter and a delay from one second up to one hour. Honor a numeric `Retry-After` within that limit. |
+| 401 or 403 | Suspend the delivery and disable outbound delivery for this connection revision. |
+| 410 | Record `failed_terminal` and disable outbound delivery for this connection revision. |
+| Other HTTP failure | Record `failed_terminal`. |
+| Unconfirmed webhook result | Retry with the same event and delivery IDs. |
+| Unconfirmed Telegram or SMTP submission | Record `unknown`. Review the provider result before manual replay. |
+
+A delivery normally has a 24-hour retry window. A connection has a maximum of 1000 pending, retrying, or dispatching deliveries. The worker checks the connection revision, event scope, and current group permissions before a delivery attempt. A notification result leaves the source job and SMS delivery state independent.
+
+## Verified inbound SMS replies
+
+Set the process environment variable `GOIP_INTEGRATION_WRAPPING_KEY` to 32 random bytes in hexadecimal. The portal uses AES-GCM to store draft text. Deploy the same key to the application instances that serve intake and confirmations.
+
+Use the Integrations page over HTTPS to get a one-time pairing code for your portal account. For Telegram, enter the numeric Telegram user ID that will redeem the code. Send `/pair <code>` as that user from the configured chat and topic within five minutes. The Bot API must send its configured `X-Telegram-Bot-Api-Secret-Token` header to `/api/v1/inbound/telegram/{id}`. Supply a separate intake secret of at least 24 bytes. The application checks the update ID, sender, chat, and topic.
+
+For email pairing, send `/pair <code>` in plain text from the configured mailbox. A trusted inbound provider adapter must verify the sender and deliver a signed JSON object to `/api/v1/inbound/email/{id}`. Use the provider event ID in `provider_event_id`, a verified envelope address in `envelope_from`, the boolean `verified_sender`, and the MIME message in `raw`. Use `reply_ref` only for a verified recipient alias that matches the configured technical mailbox and contains a GoIP reply reference. Sign the exact JSON request body with HMAC-SHA256 over `v1\n<timestamp>\n<raw_body>`. Send the UTC Unix timestamp in `X-GoIP-Timestamp` and the lower-case hexadecimal signature in `X-GoIP-Inbound-Signature` with prefix `v1=`. The time window is five minutes. Quoted text, attachments, autoresponders, bounces, and the display `From` header cannot authorize an action.
+
+When an inbound SMS has a replyable international sender and a current SIM and device session, notifications can include a one-time reply reference. In Telegram, use `/reply <reference> <text>`. In email, reply to the technical address with the generated alias. Open the draft in the portal, check the original recipient, SIM, line, and text, then select **Create SMS job**. The part count is unknown until the device worker selects an encoding. The draft and preview are valid for up to five minutes. The operator's identity, group, route, SIM, binding, and session are checked at confirmation and again before dispatch. The API requires the confirmation value from the authenticated preview.
+
+This release supports metadata forwarding and SMS reply drafts. Use the portal to see drafts and job results. A Telegram callback from a trusted client can pass the opaque confirmation value. The connector sends notification messages. Webhook responses go to the provider intake client. Live provider enrollment and admission require an authorized deployment.

@@ -8,6 +8,7 @@ from portal.resources import APIError, audit, row
 
 from .database import Connection, require_current_schema
 from .settings import Settings
+from .external_auth import dispatch_allowed
 
 
 class QueueError(RuntimeError):
@@ -130,7 +131,7 @@ def close_attempt(db, attempt_id, phase, *, require_lease=False):
 
 def start_attempt(db, lease):
     active_attempt(db, lease, ('claimed',))
-    if not snapshot_matches(db, lease.job_id):
+    if not snapshot_matches(db, lease.job_id) or not dispatch_allowed(db, lease.job_id):
         close_attempt(db, lease.attempt_id, 'abandoned', require_lease=True)
         change_status(db, lease.job_id, 'failed', 'Authorization or the target snapshot changed before execution')
         return False

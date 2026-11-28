@@ -33,6 +33,7 @@ MIGRATIONS = (
     Migration(12, '012_free_call_destinations.sql'),
     Migration(13, '013_manual_roaming_call_numbers.sql'),
     Migration(14, '014_noc_summary.sql'),
+    Migration(15, '015_external_integrations.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

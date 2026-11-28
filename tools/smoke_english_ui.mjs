@@ -86,6 +86,10 @@ try {
     await waitFor(() => document.querySelector('#content h1')?.textContent === title &&
       !document.querySelector('#content .loading'), hash);
     english(document.querySelector('#content').textContent, hash);
+    if (hash === '#webhooks' && backend === 'postgres') {
+      assert.match(document.querySelector('#content').textContent, /Open the portal over HTTPS to use integrations/);
+      assert.equal(document.querySelector('[data-integration]'), null);
+    }
     if (hash === '#dashboard' && backend === 'postgres') {
       await waitFor(() => {
         const alert = document.querySelector('.noc-notice.problem');

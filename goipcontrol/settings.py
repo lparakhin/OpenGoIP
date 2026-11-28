@@ -12,6 +12,15 @@ class Settings(BaseSettings):
     database_url: SecretStr
     secure_cookie: bool = True
     softsim_wrapping_key: SecretStr | None = None
+    integration_wrapping_key: SecretStr | None = None
+
+    @field_validator('integration_wrapping_key')
+    @classmethod
+    def validate_integration_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not re.fullmatch('[0-9a-fA-F]{64}',value.get_secret_value()):
+            raise ValueError('Integrations require a separate 256-bit draft key in hexadecimal')
+        return value
+
 
     @field_validator('softsim_wrapping_key')
     @classmethod

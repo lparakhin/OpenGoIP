@@ -96,6 +96,7 @@ async function load(){
     else if(key==='server')await serverPage(s);
     else if(key==='softsim')await softsimPage(s,ticket);
     else if(key==='sim-summary')await subscriptionPage(s,ticket);
+    else if(key==='webhooks'&&summaryEnabled)await integrationsPage(s,ticket);
     else await listPage(s,ticket);
     $('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
   }catch(e){if(ticket===requestSerial)$('#content').innerHTML=pageHead(s)+`<div class="notice">${esc(e.message)}</div>`;}
@@ -252,6 +253,91 @@ function recordActions(s,r){
 function selectOptions(kind,current){if(kind==='kind')return [['gateway','GoIP gateway'],['simbank','SIM Bank']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');if(kind==='role')return [['viewer','Viewer'],['operator','Operator'],['admin','Administrator']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');return '<option value="">Select...</option>'+Object.values(cache[kind]||{}).map(x=>`<option value="${x.id}" ${current===x.id?'selected':''}>${esc(entityName(kind,x.id))}</option>`).join('');}
 function field([name,type='text',required=false,value='']){if(name==='kind')value=route()==='banks'?'simbank':'gateway';const isSelect=['kind','role','groups','sims','lines','slots','devices'].includes(type);return `<label>${esc(labels[name]||name)}${required?' *':''}${isSelect?`<select name="${name}" ${required?'required':''}>${selectOptions(type,value)}</select>`:type==='textarea'?`<textarea name="${name}" ${required?'required':''}>${esc(value)}</textarea>`:`<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='number'?'min="1" max="525600"':''} ${type==='password'?'autocomplete="new-password" minlength="12"':''}>`}</label>${name==='secret_ref'?'<div class="field-hint">Enter only a reference to the secret store. Do not enter a device password.</div>':''}${name==='capacity'?'<div class="field-hint">Physical lines or slots will be created. This count does not change device capabilities.</div>':''}`;}
 function modal(title,body){$('#modal-content').innerHTML=`<div class="modal-head"><h2>${esc(title)}</h2><button class="quiet" data-close aria-label="Close">✕</button></div><div class="modal-body">${body}</div>`;$('#modal').showModal();}
+
+async function integrationsPage(spec,ticket){
+  const head=pageHead({...spec,create:null,desc:'Service connections, notification delivery, and SMS reply drafts.'});
+  if(location.protocol!=='https:'){
+    $('#content').innerHTML=head+'<div class="notice">Open the portal over HTTPS to use integrations.</div>';
+    return;
+  }
+  const administrative=me.role==='admin';
+  const [channels,drafts,deliveries]=await Promise.all([
+    api('integrations'),api('integration-commands'),administrative?api('integration-deliveries'):null,
+  ]);
+  if(ticket!==requestSerial)return;
+  const action=(kind,id,label)=>`<button data-integration="${kind}" data-id="${esc(id)}">${label}</button>`;
+  function section(title,rows,empty){
+    return `<section class="panel"><div class="panel-title"><h2>${title}</h2></div>${rows.join('')||`<div class="empty">${empty}</div>`}</section>`;
+  }
+  const connections=channels.items.map(channel=>{
+    const adminControl=administrative&&channel.enabled?action('test',channel.id,'Queue test'):'';
+    const pair=(!administrative||channel.inbound_enabled)?action('pair',channel.id,'Pair account'):'';
+    const state=administrative?` · ${channel.enabled?'Delivery enabled':'Delivery paused'}`:'';
+    return `<div class="module-row"><div>${esc(channel.name)}<small>${esc(channel.provider)}${state}</small></div><div class="head-actions" data-provider="${esc(channel.provider)}">${pair}${adminControl}</div></div>`;
+  });
+  const replyDrafts=drafts.items.map(draft=>{
+    const name=channels.items.find(channel=>channel.id===draft.channel_id)?.name||'SMS reply';
+    const expired=new Date(draft.expires_at)<=new Date();
+    const control=draft.job_id?`<a href="#jobs">View jobs</a>`:expired?'Expired':action('preview',draft.id,'Preview');
+    return `<div class="module-row"><div>${esc(name)}<small>${draft.job_id?'Job '+esc(draft.job_id):'Valid until '+date(draft.expires_at)+' MSK'}</small></div><div>${control}</div></div>`;
+  });
+  const notifications=deliveries?.items.map(delivery=>{
+    const destination=channels.items.find(channel=>channel.id===delivery.channel_id)?.name||'Connection';
+    return `<div class="module-row"><div>${esc(destination)}<small>${esc(delivery.status)} · ${delivery.attempts} attempts · ${date(delivery.created_at)} MSK</small></div>${action('delivery',delivery.id,'Details')}</div>`;
+  });
+  $('#content').innerHTML=head+section('SMS replies',replyDrafts,'No reply drafts.')+
+    section('Connections',connections,'No connections available.')+
+    (administrative?section('Delivery history',notifications,'No deliveries.'):'');
+}
+
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-integration]');
+  if(!button||!me)return;
+  const {integration:action,id}=button.dataset;
+  const post=(path,body={})=>api(path,{method:'POST',body:JSON.stringify(body)});
+  button.disabled=true;
+  try{
+    if(action==='preview'){
+      const draft=await api('integration-commands/'+id);
+      if(draft.job_id){toast('SMS job '+draft.job_id);await load();return;}
+      modal('Confirm SMS reply',`<p>Recipient <strong>${esc(draft.recipient)}</strong></p>
+        <p>SIM ${esc(entityName('sims',draft.sim_id))} · ${esc(entityName('lines',draft.line_id))}</p>
+        <pre class="detail-text" data-integration-sensitive>${esc(draft.text)}</pre><p>SMS parts ${esc(draft.parts??'unknown')}</p>
+        <div class="modal-actions"><button data-close>Cancel</button><button class="primary" data-integration="confirm"
+        data-id="${esc(id)}" data-confirmation="${esc(draft.confirmation)}">Create SMS job</button></div>`);
+    }else if(action==='confirm'){
+      const job=await post('integration-commands/'+id+'/confirm',{confirmation:button.dataset.confirmation});
+      $('#modal').close();$('#modal-content').replaceChildren();await load();toast('SMS job '+job.job_id+' is waiting for an adapter.');
+    }else if(action==='pair'){
+      const telegram=button.parentElement.dataset.provider==='telegram';
+      if(telegram){
+        modal('Pair Telegram account',`<label>Telegram user ID<input id="integration-actor" type="text" inputmode="numeric" maxlength="19"></label>
+          <div class="modal-actions"><button data-close>Cancel</button><button class="primary" data-integration="pair-code" data-id="${esc(id)}">Get pairing code</button></div>`);
+      }else{
+        const pair=await post('integrations/'+id+'/pair');
+        modal('Pair email account',`<p>Send this command as plain text from the configured mailbox within five minutes.</p><pre class="detail-text" data-integration-sensitive>${esc('/pair '+pair.pairing_code)}</pre>`);
+      }
+    }else if(action==='pair-code'){
+      const pair=await post('integrations/'+id+'/pair',{provider_actor:$('#integration-actor').value.trim()});
+      $('#modal').close();
+      modal('Telegram pairing code',`<p>Send this command from your Telegram account in the configured chat within five minutes.</p><pre class="detail-text" data-integration-sensitive>${esc('/pair '+pair.pairing_code)}</pre>`);
+    }else if(action==='delivery'){
+      const delivery=await api('integration-deliveries/'+id);
+      const attempts=delivery.history.map(attempt=>`<li>Attempt ${attempt.number} · ${esc(attempt.result_code??'pending')} · ${date(attempt.started_at)} MSK</li>`);
+      const replay=['acknowledged','unknown','expired','failed_terminal','suspended'].includes(delivery.status);
+      modal('Delivery history',`<p>Event ${esc(delivery.event_id)}</p><p>${esc(delivery.status)} · ${esc(delivery.last_code??'pending')}</p>
+        ${attempts.length?`<ul>${attempts.join('')}</ul>`:''}${replay?`<div class="modal-actions"><button class="primary" data-integration="replay" data-id="${esc(id)}">Replay notification</button></div>`:''}`);
+    }else if(action==='test'||action==='replay'){
+      await post(action==='test'?'integrations/'+id+'/test':'integration-deliveries/'+id+'/replay');
+      if($('#modal').open)$('#modal').close();await load();toast('Notification queued.');
+    }
+  }catch(error){toast(error.message);}
+  finally{button.disabled=false;}
+});
+
+$('#modal').addEventListener('close',()=>{
+  if(!$('#modal').open&&$('#modal-content [data-integration-sensitive]'))$('#modal-content').replaceChildren();
+});
 function subscriptionLabel(value){const text=String(value||'unknown').replaceAll('_',' ');return text.charAt(0).toUpperCase()+text.slice(1);}
 function subscriptionBadge(value){
   const kind=['registered_home','registered_roaming','healthy','succeeded','skipped_covered'].includes(value)?'good':

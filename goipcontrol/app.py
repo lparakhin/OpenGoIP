@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 from urllib.parse import parse_qs
+from uuid import uuid4
 
 from fastapi import FastAPI, Request
 import psycopg
@@ -17,7 +18,8 @@ from portal.api import APIError, dispatch
 from portal.openapi import contract
 
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
-from . import dashboard, dashboard_api, network_api, softsim_api, subscription_api
+from . import channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
+from . import network_api, softsim_api, subscription_api
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
@@ -39,6 +41,11 @@ STATIC_HEADERS = {
         "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     ),
 }
+
+
+def bearer_only(path):
+    return path == '/api/v1/events' or path.startswith('/api/v1/inbox/') or (
+        path.startswith('/api/v1/messages/') and path.endswith(('/parts','/attempts')))
 
 
 def response(value, status=200, headers=None):
@@ -75,13 +82,70 @@ def parse_body(request, data):
     return value
 
 
-def serve_api(settings, request, data, remote_lab=None):
+def tls(request):
+    if request.scope['scheme'] != 'https':
+        raise APIError(403, 'HTTPS is required for integration requests')
+
+
+def bearer(db, request):
+    tls(request)
+    if 'goip_session' in request.cookies or dashboard_api.WALLBOARD_HEADER in request.headers:
+        raise APIError(400, 'Use only one authentication method')
+    return external_auth.authenticate(db, request.headers.get('authorization'))
+
+
+def integration_response(value, request_id, headers=None):
+    headers = {'X-Request-ID': request_id, **(headers or {})}
+    if 'job_id' in value:
+        headers['Location'] = '/api/v1/jobs/' + value['job_id']
+        return response({**value, 'request_id': request_id}, 202, headers)
+    return response(value, headers=headers)
+
+
+def integration_error(error, request_id):
+    status = error.status
+    headers = {'X-Request-ID': request_id}
+    if status == 401:
+        headers['WWW-Authenticate'] = 'Bearer'
+    if status == 429:
+        headers['Retry-After'] = str(getattr(error, 'retry_after', 60))
+    codes = {400:'bad_request',401:'unauthorized',403:'forbidden',404:'not_found',409:'conflict',
+             413:'payload_too_large',415:'unsupported_media_type',422:'invalid_request',429:'rate_limited',
+             500:'internal_error',503:'unavailable'}
+    return response({'error':error.message,'message':error.message,'code':codes.get(status,'request_failed'),
+                     'field_errors':[],'request_id':request_id,'retryable':status in (429,503)},status,headers)
+
+
+def serve_api(settings, request, data, remote_lab=None, request_id=None):
     method = request.method
     path = request.scope['path']
     origin = request.headers.get('origin')
     host = request.headers.get('host')
     with Connection(settings) as db:
         require_current_schema(db)
+        query = {key: values[-1] for key, values in parse_qs(request.url.query).items()}
+        if match := integration_api.INBOUND.fullmatch(path):
+            tls(request)
+            if 'authorization' in request.headers or 'goip_session' in request.cookies:
+                raise APIError(400, 'Use only provider authentication for inbound requests')
+            value = channel_ingress.receive(db, settings, match[2], match[1], parse_body(request, data),
+                                            bytes(data), request.headers)
+            return response(value, headers={'X-Request-ID':request_id})
+        if 'authorization' in request.headers:
+            actor = bearer(db, request)
+            if method == 'GET':
+                headers = external_auth.charge(db, actor['id'], 'read')
+                return response(external_api.read(db, actor, path, query), headers={**headers, 'X-Request-ID':request_id})
+            if method != 'POST':
+                raise APIError(403, 'This method is unavailable to a service token')
+            body = parse_body(request, data)
+            scope, bucket = external_api.write_contract(path.removeprefix(external_api.ROOT).split('/'), body)
+            external_auth.requires(actor, scope)
+            headers = external_auth.charge(db, actor['id'], bucket)
+            value = external_api.write(db, actor, path, body, request.headers.get('idempotency-key'))
+            return integration_response(value, request_id, headers)
+        if bearer_only(path):
+            raise APIError(401, 'A valid Bearer token is required')
         if path == '/api/v1/login':
             auth.check_origin(origin, host)
             ip = request.client.host if request.client else 'unknown'
@@ -89,7 +153,6 @@ def serve_api(settings, request, data, remote_lab=None):
             return response(value, headers={'Set-Cookie': auth.session_cookie(token, settings.secure_cookie)})
 
         user = auth.session(db, request.headers.get('cookie', ''))
-        query = {key: values[-1] for key, values in parse_qs(request.url.query).items()}
         wallboard = request.headers.get(dashboard_api.WALLBOARD_HEADER)
         if wallboard is not None:
             query = dashboard_api.wallboard_scope(db, user, wallboard, method, path, query)
@@ -103,6 +166,14 @@ def serve_api(settings, request, data, remote_lab=None):
             cookie = auth.session_cookie('', settings.secure_cookie, expire=True)
             return response({'ok': True}, headers={'Set-Cookie': cookie})
         body = parse_body(request, data) if method in ('POST', 'PATCH', 'DELETE') else None
+        if integration_api.handles(path):
+            tls(request)
+            auth.current_user(user)
+            if method == 'GET':
+                value = integration_api.read(db, settings, user, path)
+                return response(value, headers={'X-Request-ID':request_id})
+            value = integration_api.write(db, settings, user, path, method, body, request.headers.get('idempotency-key'))
+            return integration_response(value, request_id)
         if match := REMOTE_CONTROL.fullmatch(path):
             if remote_lab is None or request.scope['scheme'] != 'https' or host != remote_lab.portal_host:
                 raise APIError(503, 'The offline remote web broker is unavailable')
@@ -186,22 +257,78 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
         return response({'database': 'ok', 'schema_version': CURRENT_VERSION})
 
     async def api(request: Request):
+        path = request.scope['path']
+        integration = ('authorization' in request.headers or integration_api.handles(path)
+                       or path.startswith('/api/v1/inbound/') or bearer_only(path))
+        request_id = uuid4().hex if integration else None
         try:
-            has_body = request.method in ('POST', 'PATCH', 'DELETE') and request.scope['path'] != '/api/v1/logout'
+            has_body = request.method in ('POST', 'PATCH', 'DELETE') and path != '/api/v1/logout'
             data = await bounded_body(request) if has_body else b''
-            return await run_in_threadpool(serve_api, settings, request, data, remote_lab)
+            return await run_in_threadpool(serve_api, settings, request, data, remote_lab, request_id)
         except APIError as error:
+            if integration:
+                return integration_error(error, request_id)
             return response({'error': error.message}, error.status)
         except (psycopg.OperationalError, psycopg.errors.UndefinedTable, SchemaError):
+            if integration:
+                return integration_error(APIError(503, 'Storage is temporarily unavailable'), request_id)
             return response({'error': 'Storage is temporarily unavailable'}, 503)
         except (ValueError, TypeError) as error:
+            if integration:
+                return integration_error(APIError(422, 'One or more fields are invalid'), request_id)
             return response({'error': str(error)}, 422)
         except psycopg.Error:
+            if integration:
+                return integration_error(APIError(500, 'Internal error. Check the server configuration'), request_id)
             return response({'error': 'Internal error. Check the server configuration'}, 500)
+
+    @app.get('/api/v1/events/stream')
+    async def external_events(request: Request):
+        request_id = uuid4().hex
+        query = dict(request.query_params)
+        if 'last-event-id' in request.headers and 'cursor' not in query:
+            query['cursor'] = request.headers['last-event-id']
+
+        def page(first=False):
+            with Connection(settings) as db:
+                require_current_schema(db)
+                actor = bearer(db, request)
+                headers = external_auth.charge(db, actor['id'], 'read') if first else {}
+                return external_api.read(db, actor, '/api/v1/events', query), headers
+
+        try:
+            batch, headers = await run_in_threadpool(page, True)
+        except APIError as error:
+            return integration_error(error, request_id)
+        except (psycopg.Error, SchemaError):
+            return integration_error(APIError(503, 'Storage is temporarily unavailable'), request_id)
+
+        async def stream_events():
+            current = batch
+            for index in range(10):
+                query['cursor'] = current['cursor']
+                yield 'id: '+current['cursor']+'\nevent: page\ndata: '+json.dumps(current)+'\n\n'
+                if index == 9:
+                    break
+                await sleep(5)
+                if await request.is_disconnected():
+                    break
+                try:
+                    current, _ = await run_in_threadpool(page)
+                except (APIError, psycopg.Error, SchemaError):
+                    break
+
+        return StreamingResponse(stream_events(), media_type='text/event-stream', headers={
+            **JSON_HEADERS, **headers, 'X-Request-ID':request_id, 'X-Accel-Buffering':'no',
+        })
 
     @app.get('/api/v1/dashboards/events')
     async def dashboard_events(request: Request):
         cookie = request.headers.get('cookie', '')
+        if 'authorization' in request.headers:
+            error = (APIError(400, 'Use only one authentication method') if 'goip_session' in request.cookies
+                     else APIError(403, 'This route is unavailable to a service token'))
+            return integration_error(error, uuid4().hex)
         if request.headers.get(dashboard_api.WALLBOARD_HEADER) is not None:
             return response({'error': 'The wallboard uses read-only snapshot requests'}, 403)
         query = dict(request.query_params)
@@ -238,7 +365,7 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
         return StreamingResponse(updates(), media_type='text/event-stream', headers=JSON_HEADERS)
 
     for path, methods in document['paths'].items():
-        if path.startswith('/api/v1/') and path!='/api/v1/dashboards/events':
+        if path.startswith('/api/v1/') and path not in ('/api/v1/dashboards/events','/api/v1/events/stream'):
             app.add_api_route(path, api, methods=[method.upper() for method in methods])
     for path, name, media_type in (
         ('/', 'index.html', 'text/html'),

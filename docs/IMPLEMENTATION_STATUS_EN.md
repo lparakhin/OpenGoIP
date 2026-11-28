@@ -26,6 +26,8 @@ Stage 11 added SIM Summary, correlated USSD and SMS balance observations, recurr
 
 Stage 12 added the TypeScript and React NOC Summary and common records tables. The PostgreSQL portal serves scoped metrics, a local site map, versioned layouts, and read-only wallboard sessions. The test fixture checks responsive layout in Chromium. The existing management forms use the same job and inventory services. Load acceptance and hardware admission remain pending. [NOC guide](NOC_SUMMARY_EN.md) · [Stage report](stage_reports/12_RESULT_EN.md)
 
+Stage 13 added group-scoped Bearer tokens, signed webhook delivery, and a durable event feed. The PostgreSQL portal accepts verified Telegram and email updates and shows SMS reply drafts that use the common job service. Synthetic provider tests verify retries, identity checks, and dispatch after revocation. Live provider admission remains pending. [Integration guide](INTEGRATIONS_EN.md) · [Stage report](stage_reports/13_RESULT_EN.md)
+
 # English edition0.18
 
 Portal text, API/core messages, CLI messages, documentation, and development prompts now use English. The current code is still the stdlib/SQLite prototype. This language change does not complete production stages or hardware admission. See ENGLISH_EDITION_DELIVERY_EN.md and english_validation.json.

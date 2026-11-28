@@ -8,6 +8,8 @@ from goipcore import telemetry
 
 from . import activity, balance, free_calls, network_store
 from .database import Connection
+from .external_auth import dispatch_allowed
+from .integration_events import add_inbound_event
 from .jobs import Lease, QueueError, active_attempt, change_status, close_attempt, snapshot_matches, start_attempt
 
 
@@ -229,8 +231,11 @@ def sms_reply(db, run, reply, admission):
         request = balance.by_job(db, lease.job_id)
         scheduled = activity.job_run(db, lease.job_id)
         now = network_store.clock(db)
-        if not balance.dispatch(db, request, run['epoch'], now) or not activity.dispatch(db, scheduled, run['epoch'], now, charge=True):
-            outcome = 'unknown' if scheduled and scheduled['dispatched_at'] else 'failed'
+        if (not dispatch_allowed(db, lease.job_id) or not balance.dispatch(db, request, run['epoch'], now)
+                or not activity.dispatch(db, scheduled, run['epoch'], now, charge=True)):
+            submitted = db.execute('SELECT 1 FROM sms_lab_parts WHERE job_id=? AND send_at IS NOT NULL LIMIT 1',
+                                   (lease.job_id,)).fetchone()
+            outcome = 'unknown' if submitted or (scheduled and scheduled['dispatched_at']) else 'failed'
             db.execute('UPDATE sms_lab_parts SET phase=? WHERE native_id=?', (outcome, native))
             finish(db, lease, outcome)
             return ()
@@ -348,6 +353,7 @@ class SmsLedger:
             if inserted and event.kind == 'DELIVER':
                 delivery(db, epoch, event.metadata['sms_no'], event.metadata['num'], admission.profile)
             if inserted and event.kind == 'RECEIVE':
+                add_inbound_event(db, inserted['id'], context)
                 balance.consume_sms(db, admission.line_id, epoch, inserted['id'])
                 free_calls.capture(db, context, epoch, inserted['id'], event.text)
             return (wire.acknowledge(event),)

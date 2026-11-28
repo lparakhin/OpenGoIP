@@ -12,6 +12,7 @@ from portal.db import add_user, uid
 from .activity import Scheduler
 from .database import Connection, SchemaError, migrate, require_current_schema
 from .jobs import JobQueue, QueueError
+from .integrations import Worker
 from .legacy_import import LegacyImportError, import_sqlite
 from .settings import Settings
 
@@ -28,6 +29,7 @@ def main():
     enqueue.add_argument('job_id')
     commands.add_parser('run-simulation', help='Recover expired attempts and execute one synthetic job')
     commands.add_parser('subscription-tick', help='Plan due balance and activity jobs without transmitting')
+    commands.add_parser('integration-tick', help='Send one due notification to a configured destination')
     args = parser.parse_args()
     try:
         settings = Settings()
@@ -49,6 +51,10 @@ def main():
             with Connection(settings) as db:
                 require_current_schema(db)
             print(json.dumps({'created': len(Scheduler(settings).tick())}))
+        elif args.command == 'integration-tick':
+            with Connection(settings) as db:
+                require_current_schema(db)
+            print(json.dumps({'attempted': Worker(settings).tick()}))
         else:
             queue = JobQueue(settings)
             recovered = queue.recover()

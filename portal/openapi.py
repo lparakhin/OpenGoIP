@@ -378,10 +378,107 @@ operation('post',dashboard_root+'/incidents/{id}/actions','Acknowledge or suppre
     'domain':{'type':'string','enum':['CS','PS','EPS','unspecified']},'reason':string(limit=200),
     'seconds':{'type':'integer','minimum':60,'maximum':86400}},('line_id','action')))
 
+external_filters = [{'name':key,'in':'query','schema':{'type':'string'}} for key in ('cursor','group_id','event_type')]
+external_filters.append({'name':'limit','in':'query','schema':{'type':'integer','minimum':1,'maximum':500,'default':50}})
+for path, summary in (('events','Read the scoped integration event feed'),('events/stream','Stream scoped integration event pages'),
+                      ('inbox/{id}','Read an inbound SMS event'),('messages/{id}/parts','Read SMS part states'),
+                      ('messages/{id}/attempts','Read SMS job attempts')):
+    parameters = external_filters if path.startswith('events') else []
+    if path == 'events/stream':
+        parameters = [*parameters,{'name':'Last-Event-ID','in':'header','schema':{'type':'string'}}]
+    operation('get','/api/v1/'+path,summary,params=parameters)
+paths['/api/v1/events/stream']['get']['responses']['200']['content']={'text/event-stream':{'schema':{'type':'string'}}}
+
+principal_spec = request({'label':string(limit=100),'groups':{'type':'array','maxItems':50,'items':string(limit=64)}},
+                         ('label','groups'))
+token_spec = request({'scopes':{'type':'array','items':string(limit=64)},'replace_token':string(limit=64),
+                      'duration_seconds':{'type':'integer','minimum':1,'maximum':7776000}},('scopes','duration_seconds'))
+channel_fields = {'name':string(limit=100),'principal_id':string(limit=64),'group_id':string(limit=64),
+                  'provider':{'type':'string','enum':['webhook','telegram','email']},
+                  'destination':{'oneOf':[request({'url':string(limit=2000,format='uri')},('url',)),
+                                          request({'chat_id':string(limit=20),'thread_id':string(limit=10)},('chat_id',)),
+                                          request({'address':string(limit=254,format='email')},('address',))]},
+                  'secret_ref':string(limit=128,writeOnly=True),'key_id':string(limit=64),
+                  'event_types':{'type':'array','items':string(limit=64)},'enabled':{'type':'boolean','default':False},
+                  'inbound_enabled':{'type':'boolean','default':False},'inbound_ref':string(limit=128,writeOnly=True)}
+channel_required = ('name','principal_id','group_id','provider','destination','secret_ref','key_id','event_types')
+for path, summary in (
+    ('integration-principals','List service identities'),('integration-principals/{id}/tokens','List service token metadata'),
+    ('integrations','List integration connections'),('integrations/{id}','Read an integration connection'),
+    ('integrations/{id}/identities','List linked provider identities'),('integrations/{id}/deliveries','List destination deliveries'),
+    ('integration-deliveries','List delivery records'),('integration-deliveries/{id}','Read delivery attempts'),
+    ('integration-commands','List your integration command drafts'),('integration-commands/{id}','Preview your command draft'),
+):
+    operation('get','/api/v1/'+path,summary,description='HTTPS and portal sign-in are required.')
+for method, path, summary, spec in (
+    ('post','integration-principals','Create a group-scoped service identity',principal_spec),
+    ('post','integration-principals/{id}/tokens','Issue or replace an expiring service token',token_spec),
+    ('post','integration-tokens/{id}/revoke','Revoke a service token',request({})),
+    ('post','integrations','Create an integration connection',request(channel_fields,channel_required)),
+    ('patch','integrations/{id}','Update an integration connection',request(
+        {**channel_fields,'expected_revision':{'type':'integer','minimum':1}},(*channel_required,'expected_revision'))),
+    ('post','integrations/{id}/pair','Issue a one-time provider pairing code',request(
+        {'provider_actor':string('Telegram user ID. The configured mailbox supplies the email identity.',limit=19)})),
+    ('post','integrations/{id}/test','Queue a synthetic test notification for this destination',request({})),
+    ('post','integrations/{id}/revoke-identity','Revoke a provider identity link',request(
+        {'provider_actor':string(limit=254)},('provider_actor',))),
+    ('post','integration-deliveries/{id}/replay','Replay an inactive delivery',request({})),
+    ('post','integration-commands/{id}/confirm','Confirm your previewed SMS reply',request(
+        {'confirmation':string(limit=16,writeOnly=True)},('confirmation',))),
+):
+    operation(method,'/api/v1/'+path,summary,spec,description='HTTPS and portal sign-in are required.')
+paths['/api/v1/integration-commands/{id}/confirm']['post']['responses']['202']={'description':'SMS job accepted.'}
+for provider, params, body in (
+    ('telegram',['X-Telegram-Bot-Api-Secret-Token'],request({'update_id':{'type':'integer'}},('update_id',))),
+    ('email',['X-GoIP-Timestamp','X-GoIP-Inbound-Signature'],request({
+        'provider_event_id':string(limit=160),'verified_sender':{'const':True},'envelope_from':string(limit=254),
+        'raw':string(limit=65536),'reply_ref':string(limit=64)},('provider_event_id','verified_sender','envelope_from','raw'))),
+):
+    path='/api/v1/inbound/'+provider+'/{id}'
+    operation('post',path,'Accept a verified '+provider+' update',body,public=True,description='HTTPS is required.',
+              params=[{'name':name,'in':'header','required':True,'schema':{'type':'string'}} for name in params])
+    paths[path]['post']['parameters']=[p for p in paths[path]['post']['parameters'] if p['name']!='Idempotency-Key']
+
+bearer_collections=('devices','groups','sites','lines','slots','device-profiles','sim-sources','sims','bindings',
+                    'messages','ussd','remotes','configs','jobs')
+for collection in bearer_collections:
+    op=paths['/api/v1/'+collection]['get']
+    op['parameters']=[*op['parameters'],*[
+        {'name':name,'in':'query','schema':{'type':'string'}} for name in
+        ('cursor','from','to','group_id','site_id','device_id','line_id','sim_id','source_id','profile_id','direction','status','kind')]]
+    op['description']+=' For Bearer requests, use a cursor and the filters that apply to this resource.'
+    op['responses']['200']['content']['application/json']['schema']={'oneOf':[
+        {'$ref':'#/components/schemas/ListResult'},request({'items':{'type':'array','items':{'type':'object'}},
+        'cursor':{'type':['string','null']},'has_more':{'type':'boolean'}},('items','cursor','has_more'))]}
+bearer_reads={item+suffix for item in bearer_collections for suffix in ('','/{id}')} | {
+    'server','jobs/{id}/attempts','network/summary','lines/{id}/network','lines/{id}/network/history',
+    'sims/{id}/operator-resolution','sims/{id}/balances','sims/{id}/activity',
+    'dashboards/summary','dashboards/metrics','dashboards/topology','dashboards/incidents',
+}
+bearer_writes={'bindings','messages','ussd','remotes','devices/{id}/actions','bindings/{id}/actions','jobs/{id}/actions'}
+bearer_only={'events','events/stream','inbox/{id}','messages/{id}/parts','messages/{id}/attempts'}
+for method, supported in (('get',bearer_reads|bearer_only),('post',bearer_writes)):
+    for route in supported:
+        op=paths['/api/v1/'+route][method]
+        op['security']=([{'SessionCookie':[]}] if route not in bearer_only else [])+[{'BearerToken':[]}]
+        op['description']+=' Bearer access requires HTTPS, the operation scope, and current group access.'
+        op['responses']['429']={'description':'Service identity rate limit reached.'}
+        for parameter in op['parameters']:
+            if parameter['name']=='X-CSRF-Token':
+                parameter.update(required=False,description='Required for cookie authentication.')
+for name in ('MessageCreate','USSDCreate','BindingCreate','RemoteCreate'):
+    schemas[name]['properties']['valid_until']=string('Optional deadline for Bearer requests.',limit=44,format='date-time')
+schemas['MessageCreate']['properties'].update(sim_id=refid(),expected_generation={'type':'integer','minimum':1})
+for name in ('devices','bindings'):
+    paths[f'/api/v1/{name}/{{id}}/actions']['post']['requestBody']['content']['application/json']['schema']['properties'][
+        'valid_until']=string('Optional deadline for Bearer requests.',limit=44,format='date-time')
+
+
 def contract(*, postgres=False):
     document = deepcopy(BASELINE)
     if postgres:
-        document['info'].update(version='0.3.0', description='FastAPI portal with PostgreSQL group scopes. Device adapters are not connected.')
+        document['info'].update(version='0.4.0', description='FastAPI portal and integration API with PostgreSQL group scopes.')
+        document['components']['securitySchemes']['BearerToken']={'type':'http','scheme':'bearer'}
         document['paths'] = deepcopy(paths)
         document['components']['schemas'] = deepcopy(schemas)
         document['paths']['/ready'] = {

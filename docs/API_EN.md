@@ -1,6 +1,6 @@
 # Portal API
 
-The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 109 paths and 142 operations. [Machine-readable contract](openapi.json)
+The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 132 paths and 169 operations. [Machine-readable contract](openapi.json)
 
 ## Basic address
 
@@ -56,14 +56,14 @@ GET /dashboard – counts real databases and a recent audit. GET /server: State 
 
 ## Roles of the current version
 
-Admin: directory, users, settings and operations. Operator: view plus binding/message/USSD/remote jobs and allowable actions. Viewer: browsing only, without text SMS. Scopes for individual groups has not yet been implemented.
+Administrators manage the inventory, users, settings, and integration connections. Operators can view their group's resources and request supported jobs. Viewers can read scoped metadata. The external API also checks the service token's operation and field scopes.
 
 ## Targeted extensions API
 
-Future endpoints include device archival, inventory dry-run import, explicit job retry policy, USSD steps, remote lease revocation and proxy URLs, raw configuration backup and apply, schedule activation, signed webhooks and replay, service operations, metrics, MFA, and scoped API tokens. See the [requirements](REQUIREMENTS_EN.md) and [portal specification](PORTAL_SPEC_EN.md).
+Future endpoints include device archival, inventory dry-run import, explicit job retry policy, USSD steps, raw configuration backup and apply, service operations, and MFA. [Requirements](REQUIREMENTS_EN.md) · [Portal specification](PORTAL_SPEC_EN.md)
 
 Version API to be matched by migration: do not add a field with other semantics to existing status/desired_state.
 
 ## External integrations, requirements 0.4
 
-Full target external access contract EXTERNAL_API_REQUIREMENTS_EN.md Telegram/email — MESSAGING_EMAIL_REQUIREMENTS_EN.md. Scoped Bearer/OAuth, new resources, and event delivery are not implemented yet. This file/openapi.json still describes the current development API, not the new external contract.
+HTTPS service clients can use scoped Bearer tokens on supported routes. The runtime contract identifies those routes. The integration API also provides an event feed, signed delivery, delivery history, and command previews for verified Telegram and email replies. [Integration guide](INTEGRATIONS_EN.md) · [External API requirements](EXTERNAL_API_REQUIREMENTS_EN.md) · [Messaging and email requirements](MESSAGING_EMAIL_REQUIREMENTS_EN.md)

@@ -48,7 +48,8 @@ def sign_in(db, body, ip):
         failures = db.execute('SELECT COUNT(*) AS total FROM login_failures WHERE ip=?', (ip,)).fetchone()
         if failures['total'] >= 5:
             raise APIError(429, 'Try signing in again in one minute')
-        user = db.execute('SELECT * FROM users WHERE username=? AND enabled=1', (username,)).fetchone()
+        interactive = ' AND NOT EXISTS (SELECT 1 FROM external_principals p WHERE p.id=users.id)' if getattr(db,'group_scopes',False) else ''
+        user = db.execute('SELECT * FROM users WHERE username=? AND enabled=1'+interactive, (username,)).fetchone()
         accepted = user is not None and password_verify(body.get('password', ''), user['password'])
         if accepted:
             token = secrets.token_urlsafe(32)

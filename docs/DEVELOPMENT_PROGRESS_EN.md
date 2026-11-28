@@ -17,6 +17,7 @@ The development repository supports FastAPI with PostgreSQL and the legacy stdli
 | 10 | SoftSIM filesystem, GSM-MILENAGE, USIM AKA, encrypted writes, and durable anti-replay state verified in the offline bridge. [Stage 10 report](stage_reports/10_RESULT_EN.md) |
 | 11 | SIM Summary, correlated balance queries, and scheduled SMS and controlled calls verified in the PostgreSQL lab. The free call directory supports manual home and roaming entries and optional welcome SMS numbers. [Stage 11 report](stage_reports/11_RESULT_EN.md) · [Free call directory](FREE_CALL_NUMBERS_EN.md) |
 | 12 | The React NOC Summary and common inventory tables are available in the PostgreSQL portal. The offline checks cover scoped metrics, drilldown, layout revisions, and wallboards. [Stage 12 report](stage_reports/12_RESULT_EN.md) · [NOC guide](NOC_SUMMARY_EN.md) |
-| 13–15 | Pending |
+| 13 | Scoped service tokens, a durable event feed, signed webhooks, and Telegram and email reply drafts pass the offline PostgreSQL tests. The portal has reply previews and delivery history. Live provider admission remains pending. [Stage 13 report](stage_reports/13_RESULT_EN.md) · [Integration guide](INTEGRATIONS_EN.md) |
+| 14–15 | Pending |
 
-Next stage is [13 External API and integrations](../prompts/13_api_integrations.md).
+Next stage is [14 Operations and capacity](../prompts/14_operations_capacity.md).
