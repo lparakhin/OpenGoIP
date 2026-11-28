@@ -185,8 +185,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 3575,
-      "sha256": "06d77934a41b897f636f7c08ee237b73af5f8d3cd57c759fbf361513200ea129"
+      "bytes": 3621,
+      "sha256": "58365a36074f96d71c113042ac958b0a08cca6d4ca418b3c657b5f65fef4caf2"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -580,8 +580,8 @@
     },
     {
       "path": "docs/stage_reports/12_RESULT_EN.md",
-      "bytes": 5684,
-      "sha256": "8f1697962d9199f9cd0225dbfe45adf44d37ff0d7b852c7ff7bb6aed857a6285"
+      "bytes": 6051,
+      "sha256": "f93c117c45ddbe6157c94a3d27bd23d149562eea70a876ec6e9525167c6419c8"
     },
     {
       "path": "docs/stage_reports/13_RESULT_EN.md",
@@ -1005,8 +1005,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 65851,
-      "sha256": "f5a0475e6f195e83759e83059a5ffaa6961b07afad552f23c5ef5aedd662b9ba"
+      "bytes": 66175,
+      "sha256": "d5d0d3aca9106c8dd11a4dc469374e435a7d461f64c1eba775adb718f224aa72"
     },
     {
       "path": "portal/auth.py",
@@ -1085,8 +1085,8 @@
     },
     {
       "path": "portal/style.css",
-      "bytes": 10368,
-      "sha256": "ecf467548d8eeb64b04235831ae5f35f2b1916ba4b926d5ae05db4663773c89d"
+      "bytes": 11078,
+      "sha256": "2d033ddf44314271af91633d2e6d3e1954a34fb3585b3a05c4f42da8f618f432"
     },
     {
       "path": "portal/summary.css",
@@ -130945,8 +130945,8 @@
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 6820,
-      "sha256": "9bbea4c119f5f3f260a5d3320b889da6aff0cd41f4bae826622913e1ec0ae5a3"
+      "bytes": 7936,
+      "sha256": "cbfe6f9974de69f397912c06abec3842830579bde55b945ff58d1e7554eec49a"
     },
     {
       "path": "tools/test_postgres.sh",

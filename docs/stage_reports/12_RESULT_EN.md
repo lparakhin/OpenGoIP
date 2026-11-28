@@ -2,6 +2,8 @@
 
 The FastAPI portal now opens the TypeScript and React NOC Summary. It has the dark operations layout, eight KPIs, time charts, site map, gateway matrix, SIM topology, incidents, and saved layouts. The common records tables also use React on FastAPI. Specialized management forms continue to use the existing portal components and job services. [NOC guide](../NOC_SUMMARY_EN.md)
 
+The inventory form keeps its actions visible while the fields scroll. The gateway form shows that live registration is unavailable in the portal deployment. The Chromium check uses a 390 × 680 viewport and verifies that the Save button is available before scrolling. It then saves a gateway through the normal API. [Browser check](../../tools/test_noc_browser.mjs)
+
 ## Requirements and evidence
 
 | Requirements | Implementation and verification |

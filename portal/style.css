@@ -6,3 +6,35 @@
 .network-stale{opacity:.62;border-style:dashed}
 .network-detail{margin-top:18px}
 .welcome-sms-text{white-space:pre-wrap;overflow-wrap:anywhere}
+
+#modal-content:has(#entity-form) {
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+}
+#modal-content:has(#entity-form) > .modal-head { flex: none; }
+#modal-content:has(#entity-form) > .modal-body {
+    display: flex;
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: 0;
+}
+#entity-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+.entity-form-fields {
+    min-height: 0;
+    overflow: auto;
+    padding: 0 4px 4px;
+}
+#entity-form > #form-error { flex: none; }
+#entity-form > #form-error:empty { display: none; }
+#entity-form > .modal-actions {
+    flex: none;
+    border-top: 1px solid var(--line);
+    margin-top: 0;
+    padding: 12px 0;
+}

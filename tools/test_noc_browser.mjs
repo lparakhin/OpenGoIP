@@ -109,9 +109,27 @@ try {
   await page.getByText('SIM operations',{exact:false}).first().waitFor();
   await page.getByRole('button',{name:'Exit wallboard'}).click();
   await page.getByRole('button',{name:'Wallboard',exact:true}).waitFor();
+
+  await checkViewport(390,680);
+  await page.goto(new URL('#gateways',fixture.url).href);
+  await page.getByRole('button',{name:/Add gateway$/}).click();
+  const form=page.locator('#entity-form');
+  await form.getByText('Live device registration is unavailable in this deployment.',{exact:false}).waitFor();
+  const save=form.getByRole('button',{name:'Save',exact:true});
+  assert.ok(await save.evaluate(button=>{
+    const {left,top,width,height,bottom}=button.getBoundingClientRect();
+    return top>=0&&bottom<=innerHeight&&button.contains(document.elementFromPoint(left+width/2,top+height/2));
+  }), 'The Save button must be within the viewport before scrolling.');
+  await form.getByLabel('Name').first().fill('Inventory browser gateway');
+  await form.getByLabel('Lines / slots').fill('1');
+  const created=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/devices'&&
+    response.request().method()==='POST');
+  await save.click();
+  assert.equal((await created).status(),200);
+  await page.getByText('Inventory browser gateway',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
-    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation']})+'\n');
+    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway inventory creation']})+'\n');
 } finally {
   await browser?.close();
   if (server.exitCode===null) {
