@@ -1,3 +1,4 @@
+from asyncio import sleep
 from functools import partial
 import json
 from pathlib import Path
@@ -8,7 +9,7 @@ from fastapi import FastAPI, Request
 import psycopg
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
-from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 import portal
 from portal import auth
@@ -16,7 +17,7 @@ from portal.api import APIError, dispatch
 from portal.openapi import contract
 
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
-from . import network_api, softsim_api, subscription_api
+from . import dashboard, dashboard_api, network_api, softsim_api, subscription_api
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
@@ -88,6 +89,10 @@ def serve_api(settings, request, data, remote_lab=None):
             return response(value, headers={'Set-Cookie': auth.session_cookie(token, settings.secure_cookie)})
 
         user = auth.session(db, request.headers.get('cookie', ''))
+        query = {key: values[-1] for key, values in parse_qs(request.url.query).items()}
+        wallboard = request.headers.get(dashboard_api.WALLBOARD_HEADER)
+        if wallboard is not None:
+            query = dashboard_api.wallboard_scope(db, user, wallboard, method, path, query)
         if path == '/api/v1/me':
             return response(auth.current_user(user))
         if method in ('POST', 'PATCH', 'DELETE'):
@@ -103,7 +108,16 @@ def serve_api(settings, request, data, remote_lab=None):
                 raise APIError(503, 'The offline remote web broker is unavailable')
             return response(remote_control(db, remote_lab, user, match[1], method, match[2], body,
                                            request.headers.get('idempotency-key')))
-        query = {key: values[-1] for key, values in parse_qs(request.url.query).items()}
+        if path.startswith(dashboard_api.ROOT):
+            route = path.removeprefix(dashboard_api.ROOT)
+            if method in ('POST', 'PATCH', 'DELETE'):
+                return response(dashboard_api.write(db, user, route, method, body, request.headers.get('idempotency-key')))
+            value = dashboard_api.read(db, user, route, query, wallboard=wallboard is not None)
+            if isinstance(value, bytes):
+                return Response(value, media_type='text/csv', headers={
+                    **JSON_HEADERS, 'Content-Disposition': 'attachment; filename="noc-summary.csv"',
+                })
+            return response(value)
         if subscription_api.handles(path):
             if method in ('POST','PATCH','DELETE'):
                 return response(subscription_api.write(db,user,path,method,body,request.headers.get('idempotency-key')))
@@ -185,13 +199,53 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
         except psycopg.Error:
             return response({'error': 'Internal error. Check the server configuration'}, 500)
 
+    @app.get('/api/v1/dashboards/events')
+    async def dashboard_events(request: Request):
+        cookie = request.headers.get('cookie', '')
+        if request.headers.get(dashboard_api.WALLBOARD_HEADER) is not None:
+            return response({'error': 'The wallboard uses read-only snapshot requests'}, 403)
+        query = dict(request.query_params)
+
+        def marker():
+            with Connection(settings) as db:
+                require_current_schema(db)
+                return dashboard.event_marker(db, auth.session(db, cookie), query)
+
+        try:
+            initial = await run_in_threadpool(marker)
+        except APIError as error:
+            return response({'error': error.message}, error.status)
+        except (psycopg.Error, SchemaError):
+            return response({'error': 'Storage is temporarily unavailable'}, 503)
+
+        async def updates():
+            previous = initial
+            yield ': connected\n\n'
+            for _ in range(9):
+                await sleep(5)
+                if await request.is_disconnected():
+                    break
+                try:
+                    current = await run_in_threadpool(marker)
+                except (APIError, psycopg.Error, SchemaError):
+                    break
+                if current != previous:
+                    yield 'event: refresh\ndata: {}\n\n'
+                    previous = current
+                else:
+                    yield ': heartbeat\n\n'
+
+        return StreamingResponse(updates(), media_type='text/event-stream', headers=JSON_HEADERS)
+
     for path, methods in document['paths'].items():
-        if path.startswith('/api/v1/'):
+        if path.startswith('/api/v1/') and path!='/api/v1/dashboards/events':
             app.add_api_route(path, api, methods=[method.upper() for method in methods])
     for path, name, media_type in (
         ('/', 'index.html', 'text/html'),
         ('/app.js', 'app.js', 'text/javascript'),
         ('/style.css', 'style.css', 'text/css'),
+        ('/summary.js', 'summary.js', 'text/javascript'),
+        ('/summary.css', 'summary.css', 'text/css'),
     ):
         app.add_api_route(path, partial(portal_file, name, media_type), methods=['GET'], include_in_schema=False)
     return app

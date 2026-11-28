@@ -48,11 +48,13 @@ def seed_network_fixture(settings, actor):
             return dispatch(db, actor, 'POST', '/api/v1/' + path, body, idem=secrets.token_hex(8))['id']
 
         group = create('groups', name='Network fixture')
+        site = create('sites', name='Fixture site', country='RU', timezone='Europe/Moscow', group_id=group,
+                      latitude=55.75, longitude=37.62, location_source='Synthetic coordinates')
         profile = create('device-profiles', code='dom-fixture', device_kind='gateway',
                          model='Fixture', firmware='1', evidence_kind='synthetic',
                          evidence_ref='DOM fixture', capabilities=['sms.send'])
         device = create('devices', name='Fixture gateway', kind='gateway', model='Fixture', firmware='1',
-                        capacity=2, profile_id=profile, group_id=group)
+                        capacity=2, profile_id=profile, group_id=group, site_id=site)
         lines = db.execute('SELECT id,wire_id FROM lines WHERE device_id=? ORDER BY ordinal', (device,)).fetchall()
         configure(db, actor, f'groups/{group}/roaming-policy', {'mode':'allowed'}, 'dom-policy')
         for line in lines:
@@ -70,6 +72,8 @@ def seed_network_fixture(settings, actor):
             ticket = await worker.network_ticket(peer)
             await worker.observe_modem(ticket, '+CREG: 2,5,"001A","00AB",0', profile=EC25, form='query',
                                        observed_at=datetime.now(timezone.utc))
+            incoming = f"RECEIVE:3;id:{line['wire_id']};password:locked-fixture;srcnum:carrier;msg:Fixture text".encode()
+            await worker.receive(Datagram(peer, incoming))
         with Connection(settings) as db:
             db.execute("UPDATE sms_lab_sessions SET network_valid_until=clock_timestamp()-interval '1 second' "
                        "WHERE peer='network-dom-1'")
@@ -77,22 +81,33 @@ def seed_network_fixture(settings, actor):
 
 
 def postgres_fixture(password, credentials):
+    import psycopg
+    from psycopg import sql
+    from psycopg.conninfo import make_conninfo
     import uvicorn
     from goipcontrol.app import create_app
     from goipcontrol.database import Connection, migrate
     from goipcontrol.settings import Settings
 
-    settings = Settings(database_url=os.environ['GOIP_TEST_DATABASE_URL'], secure_cookie=False)
-    migrate(settings)
-    with Connection(settings) as connection:
-        owner = add_user(connection, 'englishqa', password, 'admin')
-    seed_network_fixture(settings, {'id':owner,'username':'englishqa','role':'admin'})
-    with socket.socket() as listener:
-        listener.bind(('127.0.0.1', 0))
-        listener.listen()
-        config = uvicorn.Config(create_app(settings), access_log=False, log_level='warning')
-        credentials(listener.getsockname()[1])
-        uvicorn.Server(config).run(sockets=[listener])
+    database_url = os.environ['GOIP_TEST_DATABASE_URL']
+    schema = 'ui_' + secrets.token_hex(12)
+    with psycopg.connect(database_url, autocommit=True) as db:
+        db.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(schema)))
+    settings = Settings(database_url=make_conninfo(database_url, options='-c search_path='+schema), secure_cookie=False)
+    try:
+        migrate(settings)
+        with Connection(settings) as connection:
+            owner = add_user(connection, 'englishqa', password, 'admin')
+        seed_network_fixture(settings, {'id':owner,'username':'englishqa','role':'admin'})
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1', 0))
+            listener.listen()
+            config = uvicorn.Config(create_app(settings), access_log=False, log_level='warning')
+            credentials(listener.getsockname()[1])
+            uvicorn.Server(config).run(sockets=[listener])
+    finally:
+        with psycopg.connect(database_url, autocommit=True) as db:
+            db.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(schema)))
 
 
 def main():

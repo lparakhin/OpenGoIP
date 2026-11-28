@@ -64,14 +64,23 @@ def site_fields(body):
     return name, country, timezone
 
 
+def site_coordinates(body):
+    latitude,longitude,source=(body.get(key) for key in ('latitude','longitude','location_source'))
+    if latitude is longitude is source is None:
+        return None,None,None
+    if type(latitude) not in (int,float) or type(longitude) not in (int,float) or not (-90<=latitude<=90 and -180<=longitude<=180):
+        raise APIError(422, 'Enter valid latitude and longitude or clear both coordinates')
+    return latitude,longitude,text(body,'location_source',required=True)
+
+
 def create_inventory(db, kind, body):
     ident = uid()
     created = now()
     if kind == 'sites':
         group = foreign(db, body, 'group_id', 'groups')
         name, country, timezone = site_fields(body)
-        db.execute('INSERT INTO sites (id,name,group_id,country,timezone,created_at) VALUES(?,?,?,?,?,?)',
-                   (ident, name, group, country, timezone, created))
+        db.execute('INSERT INTO sites (id,name,group_id,country,timezone,created_at,latitude,longitude,location_source) VALUES(?,?,?,?,?,?,?,?,?)',
+                   (ident, name, group, country, timezone, created,*site_coordinates(body)))
     elif kind == 'sim_sources':
         provider = text(body, 'kind', required=True)
         if provider not in ('pcsc_reader', 'software_sim'):
@@ -121,8 +130,9 @@ def update_inventory(db, user, kind, ident, body):
     require_admin(user)
     item = row(db, kind, ident)
     values = {**item, **body}
-    if kind == 'sites' and body and body.keys() <= {'name', 'country', 'timezone'}:
-        db.execute('UPDATE sites SET name=?, country=?, timezone=? WHERE id=?', (*site_fields(values), ident))
+    if kind == 'sites' and body and body.keys() <= {'name','country','timezone','latitude','longitude','location_source'}:
+        db.execute('UPDATE sites SET name=?,country=?,timezone=?,latitude=?,longitude=?,location_source=? WHERE id=?',
+                   (*site_fields(values),*site_coordinates(values),ident))
     elif kind == 'sim_sources' and body and body.keys() <= {'name', 'enabled', 'site_id'}:
         if item['device_id'] is not None:
             raise APIError(409, 'Change a device-backed SIM source through its device')

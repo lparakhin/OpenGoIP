@@ -37,7 +37,7 @@ The empty catalogue is shown as empty. Addition GoIP does not mean that it is de
 
 ## General rules of the interface
 
-- Russian interface by default; identifiers, protocol field names and devices are saved.
+- The interface uses English. The portal preserves identifiers, protocol field names, and user-supplied values.
 - Tables with search, pages of 50 entries, explicit total, understandable empty/error states.
 - There are no fields in the form that silently trigger an unconfirmed action.
 - Mass operation shows a list of selected devices and creates a separate task for each.
@@ -69,6 +69,8 @@ read-only diagnostics and commands are available from the card, authorized by ca
 An administrator with a pure database creates gateway with four lines and SIM Bank with slots, registers SIM, sets Wire ID, creates binding and sees it as requested. Then it creates SMS and USSD and sees the reason for the waiting. The observer cannot change the catalogue and does not receive the text SMS.. Any action you can find is job and audit event..
 
 Once the adapters are connected, the same scenario must end with actual device events without changing the state interface model.
+
+The PostgreSQL portal opens the NOC Summary after sign-in by default. The workflow guide gives the display controls, scopes, and wallboard behavior. [NOC Summary](NOC_SUMMARY_EN.md)
 
 
 ## Sources SIM / PC/SC - screen design 0.9

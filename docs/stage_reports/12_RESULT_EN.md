@@ -1,0 +1,36 @@
+# Stage 12 result
+
+The FastAPI portal now opens the TypeScript and React NOC Summary. It has the dark operations layout, eight KPIs, time charts, site map, gateway matrix, SIM topology, incidents, and saved layouts. The common records tables also use React on FastAPI. Specialized management forms continue to use the existing portal components and job services. [NOC guide](../NOC_SUMMARY_EN.md)
+
+## Requirements and evidence
+
+| Requirements | Implementation and verification |
+|---|---|
+| DASH-01–07, DASH-T01, DASH-T17 | The React Summary has six built-in presets, personal and shared layouts, revision checks, panel visibility and placement, dark, light, and system themes, and a saved start page. Chromium verifies layout saving and measures wallboard size. PostgreSQL tests verify revision conflicts and ownership. [React portal](../../portal/react/index.tsx) · [Portal CSS](../../portal/summary.css) · [Layout service](../../goipcontrol/dashboard_api.py) |
+| DASH-08–11, DASH-16, DASH-17, DASH-T02–04, DASH-T09 | The eight KPIs use scoped PostgreSQL evidence. The tests separate native SMS submission from delivery, deduplicate inbound SMS, and verify a 25-hour local calendar day. Host measurements, delivery coverage, and unavailable sources have explicit states. [Query service](../../goipcontrol/dashboard.py) · [Integration cases](../../tests_postgres/test_dashboard.py) |
+| DASH-12–15, DASH-32–39, DASH-T05, DASH-T10–11, DASH-T18–23, ROAM-T01–04 | The matrix and topology use scoped gateway and current binding evidence. The map uses configured coordinates and a location source. It makes no location inference. The SIM provider panel, existing SIM Summary, registration, and roaming marks preserve source, balance, and activity boundaries. [Portal charts](../../portal/react/charts.tsx) · [Inventory coordinates](../../portal/inventory.py) · [Subscription lab](../SUBSCRIPTION_ACTIVITY_LAB_EN.md) |
+| DASH-18–21, DASH-26–30, DASH-T06–08, DASH-T15 | Snapshot reads use one PostgreSQL repeatable-read transaction. History uses the known event attribution. The portal retains the last successful snapshot on disconnect. A scoped SSE stream invalidates network snapshots. Polling covers other sources and expiry. Browser checks include keyboard drilldown and PNG and PDF export. CSV rechecks the caller's scope. [Runtime API](../../goipcontrol/app.py) · [Dashboard routes](../../goipcontrol/dashboard_api.py) · [Browser test](../../tools/test_noc_browser.mjs) |
+| DASH-22–25, DASH-T12–13, DASH-T16 | Operators can acknowledge and suppress projected incidents for a bounded period. Stable incident keys combine repeated evidence from the same line, cause, and generation. The wallboard restricts requests with its own capability, masks SIM details, and displays critical evidence during rotation. Tests check revocation, expiry, maintenance, and rotation. [Dashboard service](../../goipcontrol/dashboard_api.py) · [Migration 014](../../goipcontrol/migrations/014_noc_summary.sql) |
+
+## Commands and results
+
+| Command | Result |
+|---|---|
+| `npm ci`, then `npm run check:portal` | The locked dependencies installed, the TypeScript check passed, and the generated bundle matched. |
+| `python3 tools/check_dev.py` with the locked environment on `PATH` | 122 application tests and 60 protocol reference tests passed. JavaScript syntax passed. |
+| `bash tools/test_postgres.sh --ui` and the `GOIP_TEST_MODULE=test_dashboard` DOM rerun | The full PostgreSQL suite passed 71 tests, including the schema 013 upgrade. The DOM rerun passed 22 sections and 19 dialogs after the fixture adapted cancellation signals between jsdom and Node.js. |
+| `npm run test:ui` | The legacy SQLite entry point passed its 20-section, 14-dialog DOM check. |
+| `GOIP_TEST_MODULE=test_dashboard bash tools/test_postgres.sh --browser` | The six new PostgreSQL cases and Chromium flows passed. No horizontal overflow at 390 × 844 or 1366 × 768. No wallboard page scroll at 1600 × 900, 1920 × 1080, or 3840 × 2160. |
+| `python3 tools/build_openapi.py` | The runtime and published contracts contain 109 paths and 142 operations. |
+| `uv build --out-dir /tmp/opengoip-s12-dist` | The source archive and wheel built. |
+| `python3 tools/repository_manifest.py`, then `python3 tools/repository_checks.py --verify-manifest` | Repository composition and manifest hashes passed. |
+
+## Remaining work
+
+The browser checks use synthetic gateway and provider sessions. Hardware admission remains pending. The dashboard reports measured API and database availability and recorded leases. Host metrics, integration-delivery health, and full live worker measurements need their own sources. Cell coordinates need a verified data provider. The projection supports active incidents and maintenance actions. A durable recovered-incident history and configurable hysteresis remain pending.
+
+DASH-31 and DASH-T14 require the full 30-day steady, reconnect, and burst acceptance workload. The current integration and browser fixtures verify behavior. They do not establish the target p95 timings or capacity. [Distributed deployment requirements](../DISTRIBUTED_DEPLOYMENT_AND_ROAMING_CONCEPT_EN.md)
+
+The regression run exposed a PC/SC disconnect path where a database timeout during cleanup could mask an unknown APDU result. The broker's disconnect and replacement paths now own cleanup of a closed transport. If cleanup on a current peer fails, the provider closes that peer to fence its lease and preserves the original result. [PC/SC service](../../goipcontrol/pcsc_service.py)
+
+Stage 13 adds the external API and integrations. [Stage 13 prompt](../../prompts/13_api_integrations.md)

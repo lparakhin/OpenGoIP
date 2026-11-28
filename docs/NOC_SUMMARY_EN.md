@@ -1,0 +1,45 @@
+# NOC Summary
+
+Use the FastAPI portal with PostgreSQL schema 14. Summary opens after sign-in unless the user saved a different start page. The left navigation opens the existing inventory, subscriber, SMS, USSD, configuration, job, and support workflows. The dashboard reads the same data and uses the same authorization as these workflows. [PostgreSQL development](POSTGRESQL_DEVELOPMENT_EN.md)
+
+## Read the dashboard
+
+- Select a preset, a scope, a period, and a registration domain. Open **More filters** for the home and serving PLMN, roaming, equipment profile, or SIM source. A filter does not grant access to another group.
+- Read the scope and time zone below **Summary**. The time stamp identifies the last successful snapshot. A disconnected dashboard retains that snapshot and shows its age.
+- Select a KPI, a status, a line, or an item in the topology to open a table. Press Escape to return to the same view. You can change the chart interval with the pointer or enter an exact UTC interval in **Custom**.
+- Use **Edit layout** to change theme, time zone, refresh interval, panel order or width, and start page. A personal layout belongs to its owner. Administrators can save shared layouts. When a revision has changed, the API rejects the old update.
+- Use **CSV** for the scoped metric table. **PNG** exports the eight KPI tiles and snapshot metadata. **PDF** opens the browser print dialog. Select **Save as PDF** in that dialog. A share link includes the preset, period, and registration domain. The recipient still needs permission to view the data.
+
+The rolling presets are 15 minutes, 1 hour, 6 hours, 24 hours, and 7 days. **Today** and **Yesterday** follow the selected IANA time zone. The past calendar day can contain 23, 24, or 25 hours. Traffic and events use the selected window. Status, inventory, queue, and active incidents use the newest evidence. The detail endpoint returns a new scoped snapshot when the user opens it. [API contract](openapi.json)
+
+## Interpret the observations
+
+| Indicator | Rule |
+|---|---|
+| Gateways online | Count gateways with fresh transport evidence. An absent or expired session gives unknown or stale coverage. |
+| Lines registered | Count fresh registration in the selected domain. Show home and roaming separately. A fresh roaming line displays **R**. An expired roaming observation displays a muted **R**. |
+| SIM bindings | Count current controller evidence for the desired generation. Pending, mismatched, and unconfirmed links remain separate. |
+| SMS submitted | Count logical messages with a complete set of native submission acknowledgments. Segments appear separately. |
+| Confirmed delivery | Count messages that have a delivery report for every segment. The denominator is the submitted cohort. The coverage gives the number of correlated segment reports. A cohort without reports gives **N/A**. |
+| SMS queue | Count waiting for adapter, queued, claimed, and dispatching jobs. Show unknown outcomes separately and include the oldest pending age when available. |
+| Critical incidents | Count current critical conditions after the active maintenance suppression. The incident list retains suppressed conditions and the suppression reason. |
+| API and database | Show that the current API request and PostgreSQL query succeeded. Worker leases, USSD outcomes, and RADMIN leases have separate evidence. Host measurements require a runtime source. |
+
+The chart records unique durable inbound events and confirmed submissions. A gap shows that the bucket has no measurement for that series. The service uses historical attribution from the event and job records. A filter that has no durable SMS attribution can produce an unavailable result. The SIM provider panel shows readiness evidence by provider. It keeps currencies separate and gives scheduled activity its own status. [Network observations](NETWORK_ROAMING_EN.md) · [Subscription activity](SUBSCRIPTION_ACTIVITY_LAB_EN.md)
+
+Administrators can add or clear site coordinates from the map panel. Enter the location source with latitude and longitude. The map uses only these configured coordinates. An unlocated site stays in the list. The local base map comes from Natural Earth through the locked `world-atlas` package. The browser sends no coordinates or subscriber data to a map service. [Natural Earth terms](https://www.naturalearthdata.com/about/terms-of-use/)
+
+## Use wallboard mode
+
+1. Apply the dashboard filters for the display.
+2. Select **Wallboard**. The server opens a read-only capability bound to the portal session. The portal removes management controls and masks SIM details.
+3. Select **Pause** to stop refresh and rotation, or press Space. Use the arrow keys to change presets. Read any critical incident in the permanent strip at the top.
+4. Select **Exit wallboard** to revoke the capability and return to the portal. The portal signs out and clears the display when the capability expires.
+
+Wallboard rotation defaults to 30 seconds. The layout settings permit an interval from 15 through 120 seconds. The terminal session defaults to 30 minutes. Use a dedicated assigned account for a display that remains accessible to other people. Browser fullscreen permission can depend on the display policy.
+
+## Develop and test
+
+Run `npm ci` and `npm run build:portal` after you edit the TypeScript or React sources. The checked-in browser bundle keeps the Python installation usable without a Node.js process. Run `npm run check:portal` to check the TypeScript and compare the build with the checked-in bundle. The legacy SQLite server uses its original portal assets.
+
+Run `bash tools/test_postgres.sh --ui` for PostgreSQL and DOM integration. Run `GOIP_TEST_MODULE=test_dashboard bash tools/test_postgres.sh --browser` for the Chromium checks. Set `GOIP_TEST_CHROMIUM` to the path of an installed Chromium executable when necessary. Set `GOIP_TEST_NOC_ARTIFACTS` to a directory if you need screenshots from the synthetic fixture. [Stage 12 report](stage_reports/12_RESULT_EN.md)

@@ -1,6 +1,6 @@
 # Portal API
 
-The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 97 paths and 128 operations. [Machine-readable contract](openapi.json)
+The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 109 paths and 142 operations. [Machine-readable contract](openapi.json)
 
 ## Basic address
 
@@ -29,6 +29,8 @@ SoftSIM metadata is available at `GET /api/v1/software-sims`, `GET /api/v1/softw
 Administrators use `/api/v1/free-call-destinations` to read the directory and add free call numbers. For a home entry, supply the official source page. For a manual roaming entry, supply `home_plmn`, `serving_plmn`, an international `dial` number, and a `source_note` with the free call conditions. `sim_id` and `source_url` are optional for roaming entries. The server approves a manual entry on creation.
 
 `GET /api/v1/free-call-destinations/{id}` gives access to the source evidence. `POST /api/v1/free-call-destinations/{id}/approve` approves a welcome SMS candidate. `POST /api/v1/free-call-destinations/{id}/retire` removes a number from selection. Both operations keep the audit record and take an empty JSON object. [Free call directory](FREE_CALL_NUMBERS_EN.md)
+
+`GET /api/v1/dashboards/summary` gives a scoped snapshot. The `metrics`, `topology`, `incidents`, `drilldown`, and `export` routes use the same query service. The `events` stream sends an invalidation notification when scoped network evidence changes. The portal also polls for other source changes and freshness transitions. Layout writes require an expected revision when the layout already exists. A wallboard request adds `X-GoIP-Wallboard` to the authenticated snapshot request. Its separate capability cannot grant permission to a management route. [NOC guide](NOC_SUMMARY_EN.md)
 
 ## Entry and change
 

@@ -239,7 +239,7 @@ class RemoteCard:
                 raise PcscError('unsupported')
             return self.info.atr
         except PcscError:
-            self.close()
+            self.withdraw_after_error()
             raise
 
     def transmit(self, apdu):
@@ -247,12 +247,24 @@ class RemoteCard:
         try:
             return response_apdu(self.broker.call(self.grant, 'EXCHANGE', apdu))
         except ValueError:
-            self.close()
+            self.withdraw_after_error()
             raise PcscError('unknown') from None
         except PcscError as error:
             if error.outcome != 'busy':
-                self.close()
+                self.withdraw_after_error()
             raise
+
+    def withdraw_after_error(self):
+        try:
+            peer = self.broker.node(self.grant)
+        except PcscError:
+            # Disconnect or replacement owns cleanup for the fenced epoch.
+            return
+        try:
+            self.close()
+        except psycopg.OperationalError:
+            # Close the current peer to fence the card without masking its outcome.
+            peer.close()
 
     def close(self):
         return self.broker.drop(self.grant)

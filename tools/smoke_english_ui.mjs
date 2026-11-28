@@ -51,7 +51,14 @@ try {
         const headers = new Headers(options.headers || {});
         headers.set('Cookie', jar.getCookieStringSync(fixture.url));
         headers.set('Origin', fixture.url);
-        const result = await fetch(new URL(path, fixture.url), { ...options, headers });
+        let signal;
+        if (options.signal) {
+          const controller = new AbortController();
+          signal = controller.signal;
+          if (options.signal.aborted) controller.abort();
+          else options.signal.addEventListener('abort', () => controller.abort(), { once: true });
+        }
+        const result = await fetch(new URL(path, fixture.url), { ...options, headers, signal });
         for (const cookie of result.headers.getSetCookie()) jar.setCookieSync(cookie, fixture.url);
         return result;
       };
@@ -79,6 +86,18 @@ try {
     await waitFor(() => document.querySelector('#content h1')?.textContent === title &&
       !document.querySelector('#content .loading'), hash);
     english(document.querySelector('#content').textContent, hash);
+    if (hash === '#dashboard' && backend === 'postgres') {
+      await waitFor(() => {
+        const alert = document.querySelector('.noc-notice.problem');
+        if (alert) throw new Error(alert.textContent);
+        return document.querySelectorAll('.noc-metric').length === 8;
+      }, 'NOC snapshot');
+      assert.ok(document.querySelector('.noc-map .site-online'));
+      document.querySelector('.noc-metric').click();
+      await waitFor(() => document.querySelector('.noc-dialog tbody tr'), 'scoped drilldown');
+      document.querySelector('.noc-dialog-head button').click();
+      dialogs++;
+    }
     if (hash === '#sim-summary') {
       await waitFor(() => document.querySelector('#subscription-filters'), 'SIM summary filters');
       assert.ok(document.querySelector('a[href^="/api/v1/sims/summary/export"]'));

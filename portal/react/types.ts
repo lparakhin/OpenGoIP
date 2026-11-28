@@ -1,0 +1,63 @@
+export type User = { id: string; username: string; role: 'admin'|'operator'|'viewer' };
+export type Api = <T>(path: string, options?: RequestInit) => Promise<T>;
+export type Filters = Record<string, string>;
+export type Point = {time: string; submitted: number|null; received: number|null; failed: number|null};
+export type Metric = {
+  metric_id: string; title: string; unit: string; value: number|null; numerator: number|null;
+  denominator: number|null; sample_count: number|null; unknown_count: number; previous: number|null;
+  definition: string; coverage: string|null; detail: string|null; reason: string|null; dataset: string;
+  status: string; as_of: string;
+};
+export type Line = {
+  id: string; ordinal: number; gateway: string; device_id: string; enabled: boolean;
+  status: string; freshness: string; roaming_badge: 'current'|'stale'|null; policy_blocked: boolean;
+  source: string|null; source_label: string|null; binding: string; desired: string|null; observed: string|null;
+  sim_label: string|null; home_plmn: string|null; serving_plmn: string|null; home_operator: string|null;
+  serving_operator: string|null; home_confidence: string; rat: string|null; observed_at: string|null;
+  observed_source: string|null; signal: {value: number|null; unit: string}|null;
+  cell: {value_hex: string; bits: number}|null; lac: {hex:string}|null; tac: {hex:string}|null;
+};
+export type Gateway = { id:string; name:string; site_id:string|null; state:string; observed_at:string|null };
+export type Site = { id:string; name:string; country:string; longitude:number|null; latitude:number|null; location_source:string|null };
+export type Incident = {
+  id:string; line_id:string; gateway:string; ordinal:number; title:string; severity:'warning'|'critical';
+  reported_at:string|null; acknowledged:boolean; suppressed:boolean; suppressed_until:string|null;
+  suppression_reason:string|null;
+};
+export type Snapshot = {
+  snapshot_id:string; as_of:string; window:{from:string;to:string;mode:'live'|'history'}; effective_scope:string;
+  domain:string; applied_filters:Filters; options?:Record<string,[string,string][]>; metrics:Metric[]; series:Point[];
+  sms:{submitted:number;segments:number;reported:number;delivered:number;last:string|null;pending:number};
+  sites:Site[]; gateways:Gateway[]; lines:Line[]; incidents:Incident[];
+  source_summary:{type:string;total:number;enabled:number;ready:number}[];
+  balances:{currency:string;health:string;count:number}[]; activity:{kind:string;state:string;count:number}[];
+  queue_counts:Record<string,number>;
+  services:{label:string;status:string}[];
+  events:{time:string;gateway:string;ordinal:number;line_id:string;kind:string}[];
+};
+export type PanelId = 'traffic'|'map'|'network'|'matrix'|'topology'|'incidents'|'sources'|'queue'|'services'|'events';
+export type PanelSetting = {id:PanelId; width:'normal'|'wide'};
+export type Settings = {
+  panels:PanelSetting[]; theme:'dark'|'light'|'system'; start_page:string; refresh:number;
+  rotation:number; timezone:string; filters?:Filters; period?:string; domain?:string;
+};
+export type Layout = {id:string;name:string;shared:boolean;revision:number;settings:Settings;builtin?:boolean;owned?:boolean};
+export type Inspect = (dataset:string, item?:string, title?:string, state?:string) => void;
+
+export const panelTitles:Record<PanelId,string> = {
+  traffic:'SMS activity',map:'Gateway sites',network:'Registration',matrix:'Gateway line matrix',topology:'SIM topology',
+  incidents:'Incidents',sources:'SIM providers',queue:'SMS queue',services:'Services and sources',events:'Network events',
+};
+export const providerNames:Record<string,string> = {
+  gateway_local:'Gateway local',dbl_sim_bank:'SIM Bank',pcsc_reader:'PC/SC',software_sim:'SoftSIM',
+};
+export function label(value:string|null|undefined) {
+  if (!value) return 'Unknown';
+  const text=value.replace(/[_.]/g,' ');
+  return text[0].toUpperCase()+text.slice(1);
+}
+export function time(value:string|null, zone:string, showDate=false) {
+  if (!value) return 'Unavailable';
+  return new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',
+    ...(showDate?{day:'2-digit',month:'short'}:{})}).format(new Date(value));
+}

@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { access, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const root=dirname(dirname(fileURLToPath(import.meta.url)));
+const scratch=await mkdtemp(join(tmpdir(),'goip-noc-browser-'));
+const server=spawn(process.env.GOIP_TEST_PYTHON||'python3',
+  ['tools/english_ui_fixture.py','--state',scratch,'--backend','postgres'],{cwd:root,stdio:'inherit'});
+const file=join(scratch,'fixture.json');
+let browser;
+try {
+  const until=Date.now()+15000;
+  while (true) {
+    if (server.exitCode!==null) throw Error('Portal fixture stopped with status '+server.exitCode);
+    try { await access(file); break; }
+    catch { if(Date.now()>until)throw Error('Portal fixture did not start');await delay(100); }
+  }
+  const fixture=JSON.parse(await readFile(file,'utf8'));
+  browser=await chromium.launch({executablePath:process.env.GOIP_TEST_CHROMIUM||'/usr/bin/chromium',headless:true,
+    args:['--disable-dev-shm-usage']});
+  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
+  const errors=[];
+  page.on('pageerror',error=>{errors.push(error.message);});
+  const capture=async label=>{
+    const out=process.env.GOIP_TEST_NOC_ARTIFACTS;
+    if (out) {await mkdir(out,{recursive:true});await page.screenshot({path:join(out,label+'.png')});}
+  };
+  const widths=[];
+  async function checkViewport(width,height){
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>document.fonts.ready);
+    const layout=await page.evaluate(()=>({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,
+      viewportWidth:innerWidth,viewportHeight:innerHeight}));
+    assert.ok(layout.width<=layout.viewportWidth+1,JSON.stringify(layout));
+    widths.push([width,height]);
+    return layout;
+  }
+  await page.goto(fixture.url);
+  await page.getByLabel('Username').fill(fixture.username);
+  await page.getByLabel('Password').fill(fixture.password);
+  const eventStream=page.waitForResponse(response=>response.url().includes('/api/v1/dashboards/events?')&&response.ok());
+  await page.getByRole('button',{name:'Sign in'}).click();
+  await page.locator('.noc-metric').last().waitFor();
+  assert.match((await eventStream).headers()['content-type'],/text\/event-stream/);
+  assert.equal(await page.locator('.noc-metric').count(),8);
+  assert.equal(await page.locator('.noc-map .site-online').count(),1);
+  assert.equal(await page.locator('.noc-matrix-cell .current').count(),1);
+  assert.equal(await page.locator('.noc-matrix-cell .stale').count(),1);
+  assert.match(await page.locator('.noc-asof').textContent(),/Snapshot/);
+  assert.equal(await page.getByText('Fixture text').count(),0);
+  await capture('summary-1920');
+  await checkViewport(1366,768);
+  await checkViewport(390,844);
+  await capture('summary-mobile');
+  await checkViewport(1920,1080);
+
+  await page.locator('.noc-metric').first().click();
+  await page.locator('.noc-dialog tbody tr').first().waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.noc-dialog').waitFor({state:'detached'});
+  const image=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download KPI summary PNG'}).click();
+  assert.equal((await image).suggestedFilename(),'noc-summary.png');
+  const pdf=await page.pdf({printBackground:true});
+  assert.match(pdf.subarray(0,10).toString(),/^%PDF/);
+
+  await page.getByRole('button',{name:'Edit layout'}).click();
+  await page.getByLabel('Layout name').fill('Browser personal view');
+  await page.getByRole('button',{name:'Save as new layout'}).click();
+  await page.getByText('Layout saved',{exact:false}).waitFor();
+  await page.getByRole('button',{name:'Network',exact:true}).click();
+  await page.getByText('Configured locations').waitFor();
+
+  const pull='**/api/v1/dashboards/summary?*';
+  await page.route(pull, route=>route.abort());
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.getByText('Showing the last successful snapshot.',{exact:false}).waitFor();
+  assert.equal(await page.locator('.noc-metric').count(),8);
+  await page.unroute(pull);
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.getByText('Showing the last successful snapshot.',{exact:false}).waitFor({state:'detached'});
+  await page.getByLabel('Period',{exact:true}).selectOption('custom');
+  await page.getByLabel('Start (UTC)').fill(new Date(Date.now()-3600000).toISOString().slice(0,16));
+  await page.getByLabel('End (UTC)').fill(new Date(Date.now()-60000).toISOString().slice(0,16));
+  await page.getByRole('button',{name:'Apply interval'}).click();
+  await page.getByText('Traffic and events use the selected window.',{exact:false}).waitFor();
+  await page.getByLabel('Period',{exact:true}).selectOption('24h');
+
+  await page.getByRole('button',{name:'Wallboard',exact:true}).click();
+  await page.locator('.noc-wall-alert').waitFor();
+  assert.equal(await page.locator('.sidebar').isVisible(),false);
+  assert.equal(await page.getByRole('button',{name:'Edit layout'}).count(),0);
+  for (const [width,height] of [[1600,900],[1920,1080],[3840,2160]]) {
+    const layout=await checkViewport(width,height);
+    assert.ok(layout.height<=layout.viewportHeight+1,JSON.stringify(layout));
+    await capture('wallboard-'+width);
+    const bounds=await page.locator('.noc-wallboard').evaluate(element=>({bottom:element.getBoundingClientRect().bottom,
+      panels:[...element.querySelectorAll('.noc-panel')].map(panel=>[panel.getAttribute('aria-label'),Math.round(panel.getBoundingClientRect().top),
+        Math.round(panel.getBoundingClientRect().bottom),getComputedStyle(panel).gridColumn])}));
+    assert.ok(bounds.bottom<=layout.viewportHeight+1,JSON.stringify({...bounds,...layout}));
+  }
+  await page.keyboard.press('ArrowRight');
+  await page.getByText('SIM operations',{exact:false}).first().waitFor();
+  await page.getByRole('button',{name:'Exit wallboard'}).click();
+  await page.getByRole('button',{name:'Wallboard',exact:true}).waitFor();
+  assert.deepEqual(errors,[]);
+  process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
+    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation']})+'\n');
+} finally {
+  await browser?.close();
+  if (server.exitCode===null) {
+    server.kill('SIGTERM');
+    await Promise.race([once(server,'exit'),delay(1500)]);
+  }
+  await rm(scratch,{recursive:true,force:true});
+}

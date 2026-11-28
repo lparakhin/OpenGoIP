@@ -24,9 +24,17 @@ address="$(docker port "$container" 5432/tcp)"
 export GOIP_TEST_DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@${address}/goip_test"
 unset POSTGRES_PASSWORD
 
-PYTHONDONTWRITEBYTECODE=1 uv run --locked python -m unittest discover -s tests_postgres -v
-if [[ "${1:-}" == --ui ]]; then
+if [[ -n "${GOIP_TEST_MODULE:-}" ]]; then
+    PYTHONPATH="tests_postgres${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1 uv run --locked python -m unittest -v "$GOIP_TEST_MODULE"
+else
+    PYTHONDONTWRITEBYTECODE=1 uv run --locked python -m unittest discover -s tests_postgres -v
+fi
+if [[ "${1:-}" == --ui || "${1:-}" == --browser ]]; then
     export GOIP_TEST_BACKEND=postgres
     export GOIP_TEST_PYTHON="$(uv run --locked python -c 'import sys; print(sys.executable)')"
-    PYTHONDONTWRITEBYTECODE=1 npm run test:ui
+    if [[ "$1" == --browser ]]; then
+        PYTHONDONTWRITEBYTECODE=1 npm run test:browser
+    else
+        PYTHONDONTWRITEBYTECODE=1 npm run test:ui
+    fi
 fi

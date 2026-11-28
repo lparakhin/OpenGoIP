@@ -1,0 +1,160 @@
+import asyncio
+from datetime import UTC, datetime, timedelta
+from dataclasses import replace
+import json
+from uuid import uuid4
+
+from goipcontrol.database import Connection, migrate
+from goipcontrol.dashboard import window
+from goipcontrol.sms_worker import Datagram, OfflineSmsWorker
+from goipcore.sms_wire import Profile
+
+from test_foundation import PostgresCase
+from test_network_observations import NetworkFixture
+
+
+ROOT = '/api/v1/dashboards/'
+
+
+class DashboardTests(NetworkFixture):
+    def metric(self, data, name):
+        return next(item for item in data['metrics'] if item['metric_id'] == name)
+
+    def command(self, path, method, body, code=200, client=None, csrf=None):
+        response = (client or self.portal).request(method, '/api/v1/'+path, json=body,
+            headers={**(self.csrf if csrf is None else csrf), 'Idempotency-Key': uuid4().hex})
+        self.assertEqual(response.status_code,code,response.text)
+        return response.json()
+
+    def test_fresh_stale_and_filtered_projection_with_site_coordinates(self):
+        blank = self.read(ROOT+'summary')
+        self.assertEqual(len(blank['metrics']),8)
+        self.assertIsNone(self.metric(blank,'gateway_online_now')['value'])
+        self.assertEqual(self.metric(blank,'line_registered_now')['denominator'],1)
+        self.assertIsNone(self.metric(blank,'line_registered_now')['value'])
+        self.assertTrue(all(item['latitude'] is None for item in blank['sites']))
+        self.command('sites/'+self.site,'PATCH',{'latitude':55.75,'longitude':37.62,'location_source':'Synthetic site'})
+        self.command('sites/'+self.site,'PATCH',{'latitude':100},422)
+
+        async def register():
+            worker = OfflineSmsWorker(self.settings,self.admission,'dashboard-test')
+            ticket = await self.register(worker)
+            await self.observe(worker,ticket,'+COPS: 0,2,"25099",7')
+            await self.observe(worker,ticket,'+CREG: 1,5')
+        asyncio.run(register())
+        result=self.read(ROOT+'summary',line_id=self.line['id'])
+        self.assertEqual(self.metric(result,'line_registered_now')['value'],1)
+        self.assertEqual(result['lines'][0]['roaming_badge'],'current')
+        self.assertEqual(result['sites'][0]['latitude'],55.75)
+        self.assertEqual(result['lines'][0]['serving_plmn'],'25099')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sms_lab_sessions SET network_valid_until=clock_timestamp()-interval '1 second'")
+        stale=self.read(ROOT+'summary',site_id=self.site)
+        self.assertEqual(stale['lines'][0]['roaming_badge'],'stale')
+        self.assertIsNone(self.metric(stale,'gateway_online_now')['value'])
+        self.assertEqual(self.metric(stale,'gateway_online_now')['status'],'stale')
+        self.assertTrue(any(item['title']=='Registration observation expired' for item in stale['incidents']))
+
+    def test_scopes_layout_revisions_and_wallboard_expiry(self):
+        self.post('users',{'username':'observer','password':'Local-Test-Password!','role':'viewer'})
+        restricted=self.post('groups',{'name':'Other group'})['id']
+        device=self.post('devices',{'name':'Other gateway','kind':'gateway','capacity':1,'group_id':restricted})['id']
+        with self.client() as observer:
+            headers=self.login(observer,'observer')
+            user=observer.get('/api/v1/me').json()
+            self.post(f'groups/{self.group}/memberships',{'action':'grant','user_id':user['id']})
+            scope=observer.get(ROOT+'summary').json()
+            self.assertNotIn(device,json.dumps(scope))
+            hidden=observer.get(ROOT+'summary',params={'device_id':device}).json()
+            self.assertFalse(hidden['lines'])
+            csv=observer.get(ROOT+'export',params={'device_id':device})
+            self.assertEqual(csv.status_code,200)
+            self.assertNotIn('Other gateway',csv.text)
+            state=observer.get(ROOT+'layouts').json()['items'][0]['settings']
+            new={'name':'Local view','shared':False,'settings':state}
+            saved=self.command('dashboards/layouts','POST',new,client=observer,csrf=headers)
+            self.command('dashboards/layouts/'+saved['id'],'PATCH',{**new,'revision':1},client=observer,csrf=headers)
+            self.command('dashboards/layouts/'+saved['id'],'PATCH',{**new,'revision':1},409,observer,headers)
+            self.command('dashboards/layouts','POST',{**new,'shared':True},403,observer,headers)
+            token='a'*64
+            session=self.command('dashboards/wallboard-sessions','POST',
+                {'filters':{'site_id':self.site},'seconds':60,'token':token},client=observer,csrf=headers)
+            self.assertNotIn('token',session)
+            terminal={'X-GoIP-Wallboard':token}
+            snapshot=observer.get(ROOT+'summary',params={'site_id':'foreign-site'},headers=terminal)
+            self.assertEqual(snapshot.status_code,200)
+            self.assertEqual(snapshot.json()['applied_filters'],{'site_id':self.site})
+            self.assertIsNone(snapshot.json()['lines'][0]['sim_label'])
+            self.assertNotIn('options',snapshot.json())
+            self.assertEqual(observer.get('/api/v1/sims',headers=terminal).status_code,403)
+            self.assertEqual(observer.get(ROOT+'export',headers=terminal).status_code,403)
+            self.command('dashboards/wallboard-sessions/'+session['id']+'/revoke','POST',{},client=observer,csrf=headers)
+            self.assertEqual(observer.get(ROOT+'summary',headers=terminal).status_code,401)
+            next_token='b'*64
+            self.command('dashboards/wallboard-sessions','POST',
+                {'filters':{},'seconds':60,'token':next_token},client=observer,csrf=headers)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE dashboard_wallboards SET expires_at=clock_timestamp()-interval '1 second'")
+            self.assertEqual(observer.get(ROOT+'summary',headers={'X-GoIP-Wallboard':next_token}).status_code,401)
+
+    def test_sms_cohort_delivery_and_inbound_dedup(self):
+        async def exercise():
+            worker=OfflineSmsWorker(self.settings,replace(self.admission,profile=Profile('noc',delivery_states=((0,'delivered'),))),'noc')
+            await self.register(worker)
+            wire=self.line['wire_id']
+            inbound=f'RECEIVE:7;id:{wire};password:fixture-key;srcnum:carrier;msg:<script>secret</script>'
+            for _ in range(2):
+                await worker.receive(Datagram('peer-1',inbound.encode()))
+            sent=self.post('messages',{'line_id':self.line['id'],'recipient':'+12025550123','text':'Not a dashboard body'},status=202)
+            await worker.queue_job(sent['job_id'])
+            lease=await worker.claim(sent['job_id'])
+            packet,=await worker.begin(lease,'peer-1')
+            native=packet.split()[1].decode()
+            await worker.receive(Datagram('peer-1',f'SEND {native}'.encode()))
+            await worker.receive(Datagram('peer-1',f'OK {native} 1 41'.encode()))
+            result=self.read(ROOT+'summary',period='15m')
+            self.assertEqual(self.metric(result,'sms_submitted')['value'],1)
+            self.assertIsNone(self.metric(result,'sms_confirmed_delivery_rate')['value'])
+            self.assertEqual(sum(item['received'] or 0 for item in result['series']),1)
+            self.assertNotIn('secret',json.dumps(result))
+            self.assertNotIn('12025550123',json.dumps(result))
+            self.assertEqual(self.portal.get(ROOT+'summary',params={'from':'bad','to':'bad'}).status_code,422)
+            now=datetime.now(UTC)
+            history=self.read(ROOT+'summary',**{'from':(now-timedelta(minutes=10)).isoformat(),'to':now.isoformat()})
+            self.assertEqual(history['window']['mode'],'history')
+            self.assertEqual(self.metric(history,'sms_submitted')['value'],1)
+        asyncio.run(exercise())
+
+    def test_incident_actions_use_the_scoped_current_line(self):
+        async def denied():
+            worker=OfflineSmsWorker(self.settings,self.admission,'noc-denied')
+            ticket=await self.register(worker)
+            await self.observe(worker,ticket,'+CREG: 1,3')
+        asyncio.run(denied())
+        incidents=self.read(ROOT+'incidents')['incidents']
+        incident=next(item for item in incidents if item['title']=='Registration denied')
+        action='dashboards/incidents/'+incident['id']+'/actions'
+        self.command(action,'POST',{'line_id':self.line['id'],'action':'acknowledge'})
+        self.command(action,'POST',{'line_id':self.line['id'],'action':'suppress','seconds':90,'reason':'Maintenance fixture'})
+        result=self.read(ROOT+'summary')
+        record=next(item for item in result['incidents'] if item['id']==incident['id'])
+        self.assertTrue(record['acknowledged'])
+        self.assertTrue(record['suppressed'])
+        self.assertEqual(self.metric(result,'incident_counts')['value'],0)
+
+    def test_calendar_history_preserves_the_local_dst_day(self):
+        day=datetime(2026,11,2,12,tzinfo=UTC)
+        start,end,mode=window({'period':'yesterday','timezone':'America/New_York'},day)
+        self.assertEqual((start,end,mode),(datetime(2026,11,1,4,tzinfo=UTC),datetime(2026,11,2,5,tzinfo=UTC),'history'))
+
+
+class DashboardMigrationTests(PostgresCase):
+    def test_schema_thirteen_inventory_remains_without_inferred_location(self):
+        migrate(self.settings,target=13)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO groups(id,name,created_at) VALUES('g','Old group','old')")
+            db.execute("INSERT INTO sites(id,name,group_id,country,timezone,created_at) VALUES('s','Old site','g','RU','UTC','old')")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            site=db.execute("SELECT country,latitude,longitude,location_source FROM sites WHERE id='s'").fetchone()
+            self.assertEqual(site,{'country':'RU','latitude':None,'longitude':None,'location_source':None})

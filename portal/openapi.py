@@ -342,6 +342,42 @@ operation('get','/api/v1/free-call-destinations/{id}','Read free call evidence',
 operation('post','/api/v1/free-call-destinations/{id}/approve','Approve a welcome SMS number',request({}),description='Admin only.')
 operation('post','/api/v1/free-call-destinations/{id}/retire','Retire a free call number',request({}),description='Admin only.')
 
+coordinates = {'latitude':{'type':['number','null'],'minimum':-90,'maximum':90},
+               'longitude':{'type':['number','null'],'minimum':-180,'maximum':180},
+               'location_source':{'type':['string','null'],'maxLength':256}}
+for name in ('SiteCreate','SitePatch'):
+    schemas[name]['properties'].update(coordinates)
+dashboard_root = '/api/v1/dashboards'
+dashboard_filters = [{'name':key,'in':'query','schema':{'type':'string'}} for key in (
+    'site_id','group_id','device_id','line_id','model','firmware','profile_id','source_id','source',
+    'home_plmn','serving_plmn','roaming','rat','status','period','domain','from','to','timezone')]
+wallboard_header = {'name':'X-GoIP-Wallboard','in':'header','schema':{'type':'string','maxLength':64},
+                    'description':'Optional read-only capability bound to the current portal session.'}
+for key, purpose in (('summary','Read a scoped NOC snapshot'),('metrics','Read scoped metric cohorts and time buckets'),
+                     ('topology','Read scoped gateway, site, and binding paths'),('incidents','Read scoped incidents and events')):
+    operation('get',f'{dashboard_root}/{key}',purpose,params=dashboard_filters+[wallboard_header])
+operation('get',dashboard_root+'/export','Export the scoped dashboard snapshot as CSV',params=dashboard_filters)
+paths[dashboard_root+'/export']['get']['responses']['200']['content']={'text/csv':{'schema':{'type':'string'}}}
+operation('get',dashboard_root+'/events','Listen for scoped network snapshot invalidation',params=dashboard_filters)
+paths[dashboard_root+'/events']['get']['responses']['200']['content']={'text/event-stream':{'schema':{'type':'string'}}}
+operation('get',dashboard_root+'/drilldown','Read a bounded dashboard drilldown',params=dashboard_filters+[
+    {'name':key,'in':'query','schema':{'type':'string'}} for key in ('dataset','item','state','limit','offset')])
+layout_fields={'name':string(limit=80),'shared':{'type':'boolean'},'settings':{'type':'object'}}
+schemas['DashboardLayoutCreate']=request(layout_fields,('name','shared','settings'))
+schemas['DashboardLayoutUpdate']=request({**layout_fields,'revision':subscription_revision},('name','shared','settings','revision'))
+operation('get',dashboard_root+'/layouts','List built-in, personal, and shared layouts')
+operation('post',dashboard_root+'/layouts','Save a dashboard layout','DashboardLayoutCreate')
+operation('patch',dashboard_root+'/layouts/{id}','Update a dashboard layout revision','DashboardLayoutUpdate')
+operation('delete',dashboard_root+'/layouts/{id}','Delete a dashboard layout revision',request({'revision':subscription_revision},('revision',)))
+operation('post',dashboard_root+'/wallboard-sessions','Create an expiring dashboard-only capability',request({
+    'filters':{'type':'object'},'seconds':{'type':'integer','minimum':60,'maximum':7200},
+    'token':{'type':'string','pattern':'^[0-9a-f]{64}$','writeOnly':True}},('filters','seconds','token')))
+operation('post',dashboard_root+'/wallboard-sessions/{id}/revoke','Revoke a wallboard session',request({}))
+operation('post',dashboard_root+'/incidents/{id}/actions','Acknowledge or suppress an active incident',request({
+    'line_id':string(limit=64),'action':{'type':'string','enum':['acknowledge','suppress']},
+    'domain':{'type':'string','enum':['CS','PS','EPS','unspecified']},'reason':string(limit=200),
+    'seconds':{'type':'integer','minimum':60,'maximum':86400}},('line_id','action')))
+
 def contract(*, postgres=False):
     document = deepcopy(BASELINE)
     if postgres:
