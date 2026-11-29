@@ -41,6 +41,9 @@ def main():
     listener.add_argument('--allow-network', default='127.0.0.0/8')
     listener.add_argument('--sms-port', type=int, default=44444)
     listener.add_argument('--radmin-port', type=int, default=1920)
+    sim_listener = commands.add_parser('remote-sim-listen', help='Accept native Remote SIM registration')
+    sim_listener.add_argument('--host', default='127.0.0.1')
+    sim_listener.add_argument('--allow-network', default='127.0.0.0/8')
     backup = commands.add_parser('postgres-backup', help='Create, verify, or restore a PostgreSQL backup bundle')
     backup.add_argument('action', choices=('create','verify','restore'))
     backup.add_argument('directory', type=Path)
@@ -83,6 +86,14 @@ def main():
                 raise ValueError('Set GOIP_GATEWAY_WRAPPING_KEY before starting the gateway listener.')
             logging.basicConfig(format='%(message)s', level=logging.INFO)
             asyncio.run(listen(settings, args.host, args.sms_port, args.radmin_port, args.allow_network))
+        elif args.command == 'remote-sim-listen':
+            import asyncio
+            from .remote_sim_listener import listen
+
+            if settings.gateway_wrapping_key is None:
+                raise ValueError('Set GOIP_GATEWAY_WRAPPING_KEY before starting the Remote SIM listener.')
+            logging.basicConfig(format='%(message)s', level=logging.INFO)
+            asyncio.run(listen(settings, args.host, args.allow_network))
         elif args.command == 'serve':
             from uvicorn import run
             from .app import create_app

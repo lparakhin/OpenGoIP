@@ -13,11 +13,13 @@ from portal.resources import APIError, audit, integer, row
 
 from goipcore import remote, sms_wire
 
+from . import remote_sim_registration
+
 
 ROUTE = re.compile(r'/api/v1/devices/([^/]+)/registration')
 CREDENTIALS = (
     'SELECT c.* FROM gateway_credentials c JOIN devices d ON d.id=c.device_id '
-    "WHERE d.enabled=1 AND d.kind='gateway' "
+    'WHERE d.enabled=1 '
 )
 
 
@@ -41,24 +43,24 @@ def device(db, user, device_id):
     if user['role'] != 'admin':
         raise APIError(403, 'Administrator permissions are required')
     result = row(db, 'devices', device_id, user)
-    if result['kind'] != 'gateway':
-        raise APIError(404, 'Gateway registration is unavailable for this device')
+    return result
 
 
 def read(db, settings, user, device_id):
-    device(db, user, device_id)
+    inventory = device(db, user, device_id)
     items = db.execute(
         'SELECT protocol,line,wire_id,source_ip,last_seen::text AS last_seen '
         'FROM gateway_credentials WHERE device_id=? ORDER BY protocol,line', (device_id,),
     ).fetchall()
-    return {'items': items, 'credential_store_ready': settings.gateway_wrapping_key is not None}
+    return {'items': items, 'kind': inventory['kind'], 'sim': remote_sim_registration.metadata(db, device_id),
+            'credential_store_ready': settings.gateway_wrapping_key is not None}
 
 
 def target(body):
     protocol = body.get('protocol')
     if protocol == 'sms':
         return protocol, integer(body, 'line', None, 1, 256)
-    if protocol == 'radmin' and type(body.get('line')) is int and body['line'] == 0:
+    if protocol in ('radmin', 'sim') and type(body.get('line')) is int and body['line'] == 0:
         return protocol, 0
     raise APIError(422, 'Select the gateway transport and its applicable line')
 
@@ -89,7 +91,8 @@ def write(db, settings, user, device_id, method, body, idem, https):
         raise APIError(400, 'Required: Idempotency-Key')
     required = {'protocol', 'line'}
     if method == 'POST':
-        required |= {'wire_id', 'secret', 'source_ip'}
+        required |= (remote_sim_registration.FIELDS if body.get('protocol') == 'sim' else
+                     {'wire_id', 'secret', 'source_ip'})
     if body.keys() != required:
         raise APIError(422, 'Complete the fields for this gateway registration operation')
     protocol, line = target(body)
@@ -99,7 +102,9 @@ def write(db, settings, user, device_id, method, body, idem, https):
                               (user['id'],)).fetchone()
             if live is None:
                 raise APIError(403, 'Administrator permissions are required')
-            device(db, live, device_id)
+            inventory = device(db, live, device_id)
+            if protocol == 'sms' and inventory['kind'] != 'gateway':
+                raise APIError(422, 'Select a gateway for native SMS')
             scope = f'{method}/api/v1/devices/{device_id}/registration'
             encoded = json.dumps(body, sort_keys=True).encode()
             if method == 'POST':
@@ -116,10 +121,16 @@ def write(db, settings, user, device_id, method, body, idem, https):
                 return {'ok': True}
 
             if method == 'DELETE':
-                removed = db.execute('DELETE FROM gateway_credentials WHERE device_id=? AND protocol=? AND line=?',
-                                     (device_id, protocol, line))
+                if protocol == 'sim':
+                    removed = db.execute('DELETE FROM remote_sim_credentials WHERE device_id=?', (device_id,))
+                else:
+                    removed = db.execute('DELETE FROM gateway_credentials WHERE device_id=? AND protocol=? AND line=?',
+                                         (device_id, protocol, line))
                 if removed.rowcount:
                     audit(db, live, 'gateway.registration.revoked', device_id)
+            elif protocol == 'sim':
+                remote_sim_registration.configure(db, inventory, key, body)
+                audit(db, live, 'remote_sim.registration.configured', device_id)
             else:
                 configure(db, live, device_id, protocol, line, key, body)
             db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)',

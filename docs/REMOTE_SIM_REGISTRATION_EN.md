@@ -1,0 +1,48 @@
+# Register a GoIP gateway or SIMbank with Remote SIM
+
+Remote SIM uses its own server address, ID, and password. Configure RADMIN and the gateway SMS Server separately. For a gateway with four lines, add four lines to inventory. For an SMBT32, add 32 slots. This procedure uses one Remote SIM base ID per device. A GST configuration with different server groups per device requires a separate profile.
+
+## Start the registration service
+
+Deploy the PostgreSQL portal with schema 17. Configure the same `GOIP_GATEWAY_WRAPPING_KEY` for the portal and the listener. Use the [gateway registration procedure](GATEWAY_REGISTRATION_EN.md) to create or preserve the key. Connect the device and server through a protected network. Replace the example addresses with the address of the device interface and the network that the listener sees.
+
+```bash
+cd /srv/opengoip
+export GOIP_DEVICE_BIND_IP=10.42.0.10
+export GOIP_DEVICE_NETWORK=10.42.0.0/24
+docker compose -p opengoip -f compose.postgres.yaml build portal
+docker compose -p opengoip -f compose.postgres.yaml \
+  -f deploy/gateway-registration.compose.yaml -f deploy/remote-sim-registration.compose.yaml \
+  up -d --wait --wait-timeout 120 portal gateway-registration remote-sim-registration
+```
+
+This command starts the SMS and RADMIN listener and the Remote SIM listener together.
+
+| Device transport | Encryption Key | Server port |
+|---|---|---|
+| UDP | Empty | 56011/UDP |
+| TCP | Empty | 56012/TCP |
+| UDP | Set | 56211/UDP |
+| TCP | Set | 56212/TCP |
+
+Use the default firmware port selection. The firmware adds 200 to the base port if you set an Encryption Key. If you configure a base port explicitly, use 56011 for UDP or 56012 for TCP. The legacy digest and optional RC4 depend on the protected network for transport security.
+
+## Configure the device
+
+1. Open the device in the portal. Select **Gateway registration** or **SIMbank registration**, then select **Remote SIM**.
+2. Enter the source IPv4 address that the listener sees, the numeric base ID, and the SIM password. Select the transport and enter the same Encryption Key as on the device if you select RC4. For a gateway, also record its **SIM Data Format**.
+3. On a gateway, enable the Remote SIM settings in **Preferences**. Set **Server** to the address of the Remote SIM listener. Set **ID**, **Password**, **Net protocol**, and **Encryption Key** to the values you saved in the portal.
+4. On an SMBT32, select **Use External SIM Server** and then **SIM Server**. Enter the Remote SIM server address, base ID, password, and transport. The bank also has direct-to-GoIP and embedded server modes. This procedure uses the external server mode.
+5. Check **Last accepted registration** for each line or slot. Use **Revoke** to remove the device's Remote SIM credentials. To renew credentials, save the complete set with the new password and update the device.
+
+The firmware calculates each wire ID as `base ID × 100 + line or slot number`. For base ID 90100, the gateway lines use 9010001 to 9010004. An SMBT32 with the same base ID uses 9010001 to 9010032. The server distinguishes the module and bank roles even when their wire IDs overlap. [GST line setup](../research/firmware_analysis/results/gst_smb_module/annotated/0000dda8_FUN_0000dda8.c#L127-L139) · [SMBT32 external setup](../research/firmware_analysis/results/smb_sim/annotated/0000c734_FUN_0000c734.c#L20-L87) · [SMBT32 wire ID](../research/firmware_analysis/results/smb_sim/annotated/0000ba98_FUN_0000ba98.c#L82)
+
+Registration covers signed A1, A3, and A101 frames. The listener echoes a valid frame after it records the result. Each successful registration supplies evidence for that line or slot. SIM binding, reset, ATR, APDU relay, and cellular registration require separate evidence. Verify the exact firmware versions on the authorized bench before using the devices in service. [Stage 15 report](stage_reports/15_RESULT_EN.md)
+
+## Auto-provision in the reviewed firmware
+
+The GoIP-1, GST, and SMBT32 firmware scripts download configuration when Auto-provision is enabled. At startup they use the configured Provision Server address. If this field is empty, they check the DHCP-provided address. DHCP option 166 is `cfgsvr`. In the GST and SMBT32 scripts, it takes precedence over the DHCP TFTP server value if both are present. Set Auto-provision and give the device a reachable first server address before it can download its profile. [GoIP-1 startup](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/autocfg.start) · [GST DHCP option](../research/firmware_analysis/extracted/gst_base/etc/dhcp.options) · [GST DHCP handling](../research/firmware_analysis/extracted/gst_base/etc/udhcpc/default.bound#L47-L57) · [SMBT32 startup](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/autocfg.start)
+
+The scripts expand a URL or file-name pattern. The SMBT32 defaults use the device serial number followed by `.cfg`. The scripts use HTTP or FTP URLs, or TFTP for their file downloads. TFTP startup can apply a common file before the device file and has a default file fallback. GST adds `&type=5vt` to the HTTP or FTP URL during startup. The scripts can decrypt a configuration file with a provision key, then load it with `setsyscfg` and save it. A positive refresh interval schedules subsequent downloads. The GST and GoIP-1 refresh scripts leave `syscfgctl apply` disabled. Check on the device which settings take effect before a restart. [SMBT32 defaults](../research/firmware_analysis/extracted/smb_app_lzma/etc/syscfg.default#L34-L37) · [GST startup](../research/firmware_analysis/extracted/gst_base/etc/init.d/autocfg.start) · [GST refresh](../research/firmware_analysis/extracted/gst_base/etc/init.d/autocfg.refresh) · [GoIP-1 refresh](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/autocfg.refresh)
+
+The firmware can obtain server settings from a per-device profile. OpenGoIP currently uses manual registration settings. For a provision server trial, use a protected device network and one profile for the exact firmware build. Start with one setting that does not contain a credential. Check the request path, file contents, settings after refresh, and settings after a restart. Keep automatic firmware upgrades disabled during the trial.

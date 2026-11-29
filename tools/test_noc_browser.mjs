@@ -132,9 +132,25 @@ try {
   assert.equal(await form.getByLabel('SMS password').getAttribute('type'),'password');
   await form.getByRole('button',{name:'Remote Control',exact:true}).click();
   assert.equal(await form.getByLabel('Remote Server Key').getAttribute('type'),'password');
+  await form.getByRole('button',{name:'Remote SIM',exact:true}).click();
+  await form.getByLabel('Remote SIM base ID').waitFor();
+  assert.equal(await form.getByLabel('SIM password').getAttribute('type'),'password');
+  assert.equal(await form.getByLabel('Encryption Key').getAttribute('type'),'password');
+  await form.getByRole('button',{name:'Close',exact:true}).click();
+
+  await page.goto(new URL('#banks',fixture.url).href);
+  await page.getByRole('button',{name:/Add SIM Bank$/}).first().click();
+  await form.getByLabel('Name').first().fill('Inventory browser SIMbank');
+  await form.getByLabel('Lines / slots').fill('32');
+  await form.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByText('Inventory browser SIMbank',{exact:true}).click();
+  await page.getByRole('button',{name:'SIMbank registration',exact:true}).click();
+  await form.getByLabel('Remote SIM base ID').waitFor();
+  assert.equal(await form.getByRole('button',{name:'SMS Server',exact:true}).count(),0);
+  assert.equal(await form.getByLabel('SIM Data Format').count(),0);
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
-    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway inventory creation']})+'\n');
+    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','registration forms']})+'\n');
 } finally {
   await browser?.close();
   if (server.exitCode===null) {

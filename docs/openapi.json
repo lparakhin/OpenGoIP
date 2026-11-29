@@ -26595,15 +26595,135 @@
     },
     "/api/v1/devices/{id}/registration": {
       "get": {
-        "summary": "Read gateway registration metadata",
-        "description": "Administrator access. Returns the last accepted registration for each configured transport.",
+        "summary": "Read device registration metadata",
+        "description": "Administrator access. The response omits credentials.",
         "responses": {
           "200": {
             "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "gateway",
+                        "simbank"
+                      ]
+                    },
+                    "credential_store_ready": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "protocol": {
+                            "type": "string",
+                            "enum": [
+                              "sms",
+                              "radmin"
+                            ],
+                            "minLength": 1
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 256,
+                            "description": "Physical line for SMS. Use 0 for RADMIN."
+                          },
+                          "wire_id": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "description": ""
+                          },
+                          "source_ip": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "ipv4"
+                          },
+                          "last_seen": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Last accepted registration, if available."
+                          }
+                        }
+                      }
+                    },
+                    "sim": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ordinal": {
+                            "type": "integer",
+                            "description": "Physical line or slot number."
+                          },
+                          "role": {
+                            "type": "integer",
+                            "enum": [
+                              1,
+                              2
+                            ],
+                            "description": "1 for a bank slot. 2 for a gateway line."
+                          },
+                          "base_id": {
+                            "type": "integer"
+                          },
+                          "wire_id": {
+                            "type": "integer"
+                          },
+                          "source_ip": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "ipv4"
+                          },
+                          "transport": {
+                            "type": "string",
+                            "enum": [
+                              "udp",
+                              "tcp",
+                              "udp_rc4",
+                              "tcp_rc4"
+                            ]
+                          },
+                          "data_format": {
+                            "type": "string",
+                            "enum": [
+                              "long",
+                              "short",
+                              ""
+                            ]
+                          },
+                          "last_seen": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Last accepted registration, if available."
+                          },
+                          "last_command": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "enum": [
+                              1,
+                              3,
+                              101,
+                              null
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -26716,8 +26836,8 @@
         ]
       },
       "post": {
-        "summary": "Configure gateway registration",
-        "description": "Administrator access over HTTPS.",
+        "summary": "Configure device registration",
+        "description": "Administrator access over HTTPS. Remote SIM provisions all lines or slots of the device.",
         "responses": {
           "200": {
             "description": "Success",
@@ -26858,49 +26978,123 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "protocol": {
-                    "type": "string",
-                    "enum": [
-                      "sms",
-                      "radmin"
-                    ],
-                    "minLength": 1
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "protocol": {
+                        "type": "string",
+                        "enum": [
+                          "sms",
+                          "radmin"
+                        ],
+                        "minLength": 1
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 256,
+                        "description": "Physical line for SMS. Use 0 for RADMIN."
+                      },
+                      "wire_id": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "source_ip": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "format": "ipv4",
+                        "minLength": 1
+                      },
+                      "secret": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "description": "",
+                        "writeOnly": true,
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "protocol",
+                      "line",
+                      "wire_id",
+                      "source_ip",
+                      "secret"
+                    ]
                   },
-                  "line": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 256,
-                    "description": "Physical line for SMS. Use 0 for RADMIN."
-                  },
-                  "wire_id": {
-                    "type": "string",
-                    "maxLength": 128,
-                    "description": "",
-                    "minLength": 1
-                  },
-                  "source_ip": {
-                    "type": "string",
-                    "maxLength": 256,
-                    "description": "",
-                    "format": "ipv4",
-                    "minLength": 1
-                  },
-                  "secret": {
-                    "type": "string",
-                    "maxLength": 128,
-                    "description": "",
-                    "writeOnly": true,
-                    "minLength": 1
+                  {
+                    "type": "object",
+                    "properties": {
+                      "protocol": {
+                        "type": "string",
+                        "const": "sim",
+                        "minLength": 1
+                      },
+                      "line": {
+                        "type": "integer",
+                        "const": 0
+                      },
+                      "base_id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 42949672
+                      },
+                      "source_ip": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "format": "ipv4",
+                        "minLength": 1
+                      },
+                      "transport": {
+                        "type": "string",
+                        "enum": [
+                          "udp",
+                          "tcp",
+                          "udp_rc4",
+                          "tcp_rc4"
+                        ],
+                        "minLength": 1
+                      },
+                      "secret": {
+                        "type": "string",
+                        "maxLength": 63,
+                        "description": "",
+                        "writeOnly": true,
+                        "minLength": 1
+                      },
+                      "encryption_key": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "description": "",
+                        "writeOnly": true,
+                        "minLength": 0
+                      },
+                      "data_format": {
+                        "type": "string",
+                        "enum": [
+                          "long",
+                          "short",
+                          ""
+                        ],
+                        "minLength": 0,
+                        "description": "Select Long or Short for a gateway. Use an empty string for a SIMbank."
+                      }
+                    },
+                    "required": [
+                      "protocol",
+                      "line",
+                      "base_id",
+                      "source_ip",
+                      "transport",
+                      "secret",
+                      "encryption_key",
+                      "data_format"
+                    ]
                   }
-                },
-                "required": [
-                  "protocol",
-                  "line",
-                  "wire_id",
-                  "source_ip",
-                  "secret"
                 ]
               }
             }
@@ -26908,7 +27102,7 @@
         }
       },
       "delete": {
-        "summary": "Revoke gateway registration credentials",
+        "summary": "Revoke device registration credentials",
         "description": "Administrator access over HTTPS.",
         "responses": {
           "200": {
@@ -27056,7 +27250,8 @@
                     "type": "string",
                     "enum": [
                       "sms",
-                      "radmin"
+                      "radmin",
+                      "sim"
                     ],
                     "minLength": 1
                   },
@@ -27064,7 +27259,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 256,
-                    "description": "Physical line for SMS. Use 0 for RADMIN."
+                    "description": "Physical line for SMS. Use 0 for RADMIN or Remote SIM."
                   }
                 },
                 "required": [

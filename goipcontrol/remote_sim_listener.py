@@ -1,0 +1,169 @@
+"""Protected Remote SIM device registration. Card traffic has a separate admission path."""
+
+import asyncio
+from contextlib import AsyncExitStack
+from ipaddress import IPv4Address, IPv4Network
+import logging
+import socket
+
+from cryptography.exceptions import InvalidTag
+from goipcore import sim_transport as wire
+
+from .database import Connection, require_current_schema
+from .gateway_registration import wrapping_key
+from . import remote_sim_registration as records
+
+
+LOG = logging.getLogger(__name__)
+CONNECTION_LIMIT = 256
+FIRST_REGISTRATION_SECONDS = 5
+REGISTRATION_IDLE_SECONDS = 120
+
+
+def normalize(packet, transport, cipher=b''):
+    if transport == 'tcp_rc4':
+        decoder = wire.EncryptedFrames(cipher, max_frame=records.SIGNED_LENGTH + 4)
+        frames = decoder.feed(packet)
+        decoder.eof()
+        if len(frames) != 1:
+            raise ValueError('Expected one encrypted SIM registration')
+        return frames[0]
+    return wire.udp_frame(packet, transport, cipher) if transport == 'udp_rc4' else packet
+
+
+def accepted(db, frame, entry, password, cipher, transport, generation):
+    if ((frame.source_role, frame.wire_id) != (entry['role'], entry['wire_id'])
+            or frame.command not in wire.REGISTER or (generation and entry['generation'] != generation)
+            or not frame.authentic(password)):
+        return None
+    reply = (wire.encode_transport(frame.encode(), transport, cipher)
+             if transport.endswith('_rc4') else frame.encode())
+    db.execute('UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=? WHERE generation=?',
+               (frame.command, entry['generation']))
+    return reply, entry['generation']
+
+
+def register(settings, key, packet, source, transport, generation=None):
+    size = records.SIGNED_LENGTH + (4 if transport == 'tcp_rc4' else 0)
+    if len(packet) != size:
+        return None
+    with Connection(settings) as db, db.write_transaction():
+        if not transport.endswith('_rc4'):
+            frame = wire.SignedFrame.decode(packet)
+            if frame.command not in wire.REGISTER:
+                return None
+            entry = db.execute(
+                records.ENABLED_ENDPOINTS + 'AND c.role=? AND c.wire_id=? AND c.source_ip=? AND c.transport=?',
+                (frame.source_role, frame.wire_id, source, transport),
+            ).fetchone()
+            if entry is None:
+                return None
+            password, cipher = records.decrypt(key, entry)
+            return accepted(db, frame, entry, password, cipher, transport, generation)
+
+        entries = db.execute(records.ENABLED_ENDPOINTS + 'AND c.source_ip=? AND c.transport=? LIMIT ?',
+                             (source, transport, records.MAX_SOURCE_ENDPOINTS + 1)).fetchall()
+        if len(entries) > records.MAX_SOURCE_ENDPOINTS:
+            return None
+        for entry in entries:
+            if generation and entry['generation'] != generation:
+                continue
+            try:
+                password, cipher = records.decrypt(key, entry)
+                frame = wire.SignedFrame.decode(normalize(packet, transport, cipher))
+                result = accepted(db, frame, entry, password, cipher, transport, generation)
+                if result is not None:
+                    return result
+            except (ValueError, InvalidTag):
+                continue
+    return None
+
+
+class SimDatagrams(asyncio.DatagramProtocol):
+    def __init__(self, settings, key, allowed, mode):
+        self.settings = settings
+        self.key = key
+        self.allowed = allowed
+        self.mode = mode
+        self.queue = asyncio.Queue(maxsize=64)
+
+    def connection_made(self, transport):
+        self.transport = transport
+
+    def datagram_received(self, packet, peer):
+        if len(packet) == records.SIGNED_LENGTH and IPv4Address(peer[0]) in self.allowed and not self.queue.full():
+            self.queue.put_nowait((packet, peer))
+
+    async def run(self):
+        while True:
+            packet, peer = await self.queue.get()
+            try:
+                result = await asyncio.to_thread(register, self.settings, self.key, packet, peer[0], self.mode)
+                if result is not None:
+                    self.transport.sendto(result[0], peer)
+            except (ValueError, InvalidTag):
+                continue
+            except Exception:
+                LOG.error('Remote SIM UDP registration processing failed')
+
+
+class SimConnections:
+    def __init__(self, settings, key, allowed):
+        self.settings = settings
+        self.key = key
+        self.allowed = allowed
+        self.clients = 0
+
+    async def handle(self, reader, writer, mode):
+        peer = writer.get_extra_info('peername')
+        if not peer or IPv4Address(peer[0]) not in self.allowed or self.clients >= CONNECTION_LIMIT:
+            writer.close()
+            return
+        self.clients += 1
+        generation = None
+        size = records.SIGNED_LENGTH + (4 if mode == 'tcp_rc4' else 0)
+        try:
+            while True:
+                timeout = REGISTRATION_IDLE_SECONDS if generation else FIRST_REGISTRATION_SECONDS
+                packet = await asyncio.wait_for(reader.readexactly(size), timeout)
+                result = await asyncio.to_thread(register, self.settings, self.key, packet, peer[0], mode, generation)
+                if result is None:
+                    return
+                reply, generation = result
+                writer.write(reply)
+                await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
+        except (TimeoutError, asyncio.IncompleteReadError, ConnectionError, ValueError, InvalidTag):
+            pass
+        except Exception:
+            LOG.error('Remote SIM TCP registration processing failed')
+        finally:
+            self.clients -= 1
+            writer.close()
+
+
+async def listen(settings, host, network):
+    host, allowed = str(IPv4Address(host)), IPv4Network(network)
+    key = wrapping_key(settings)
+    with Connection(settings) as db:
+        require_current_schema(db)
+    connections = SimConnections(settings, key, allowed)
+    datagrams = []
+    async with AsyncExitStack() as stack:
+        for mode, port in records.TRANSPORTS.items():
+            if mode.startswith('tcp'):
+                server = await asyncio.start_server(
+                    lambda reader, writer, mode=mode: connections.handle(reader, writer, mode),
+                    host, port, family=socket.AF_INET,
+                )
+                await stack.enter_async_context(server)
+            else:
+                listener = SimDatagrams(settings, key, allowed, mode)
+                transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
+                    lambda: listener, local_addr=(host, port), family=socket.AF_INET,
+                )
+                stack.callback(transport.close)
+                datagrams.append(listener)
+        LOG.info('Remote SIM device registration listeners are active')
+        async with asyncio.TaskGroup() as tasks:
+            for listener in datagrams:
+                tasks.create_task(listener.run())

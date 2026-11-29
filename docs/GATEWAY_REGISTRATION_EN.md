@@ -1,8 +1,8 @@
 # Register a GoIP gateway
 
-Use the PostgreSQL portal and schema 16. The registration service accepts two independent GoIP transports. Connect the gateway and the server through a protected device network. The native SMS protocol sends passwords in plaintext. RADMIN uses legacy RC4. Configure the host firewall to allow the device traffic on the protected path.
+Use the PostgreSQL portal. SMS and RADMIN registration require schema 16 or later. Connect the gateway and the server through a protected device network. The native SMS protocol sends passwords in plaintext. RADMIN uses legacy RC4. Configure the host firewall to allow the device traffic on the protected path.
 
-The gateway also has an independent **Remote SIM** client. That client uses its own server address, base ID, password, and transport settings. The current Compose listener has SMS and RADMIN registration. Remote SIM uses the separate SIM controller lab in OpenGoIP. [Native SIM settings](NATIVE_SIM_PROTOCOL_SPEC_EN.md#goip-1-server-settings-and-line-identity) · [SIM controller lab](SIM_CONTROL_LAB_EN.md)
+**Remote SIM** has its own server address, base ID, password, transport, and listener. It requires schema 17. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md)
 
 ## Prepare the server
 
@@ -39,6 +39,8 @@ The base Compose file publishes the portal. The additional file publishes UDP 44
 5. Check **Last accepted registration** for each transport. The portal reports authentication evidence. SMS submission, cellular registration, and remote web access have separate acceptance checks.
 
 The **SMPP SMSC** settings belong to a separate service. Use separate credentials for each transport. The portal encrypts credentials at rest and displays metadata and the last acceptance time. Use **Revoke** to remove an admission. Retain the wrapping key with the approved server secrets during backup and recovery.
+
+For a SIMbank with RADMIN support, open **SIMbank registration** and select **Remote Control**. Use its own ID, key, and source IPv4 address. For a gateway with multiple lines, repeat the **SMS Server** step for each configured SMS client ID. [SMBT32 RADMIN client](../research/firmware_analysis/results/smb_radmcli/annotated/0000a650_FUN_0000a650.c#L46-L54)
 
 ## Verify the bench
 

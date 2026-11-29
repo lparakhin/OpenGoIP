@@ -602,29 +602,46 @@ function createForm(){
   </form>`);
 }
 
-async function showGatewayRegistration(id,protocol='sms'){
-  protocol=protocol==='radmin'?'radmin':'sms';
+async function showGatewayRegistration(id,protocol){
   const path='devices/'+encodeURIComponent(id)+'/registration';
-  const {items,credential_store_ready:ready}=await api(path);
-  const sms=protocol==='sms';
-  const configured=items.filter(item=>item.protocol===protocol).map(item=>`<li>
-    <strong>${esc(item.wire_id)}</strong> · ${esc(item.source_ip)}${sms?' · Line '+item.line:''}
+  const {items,sim:simItems,kind,credential_store_ready:ready}=await api(path);
+  const bank=kind==='simbank';
+  const choices=bank?{sim:'Remote SIM',radmin:'Remote Control'}:
+    {sms:'SMS Server',radmin:'Remote Control',sim:'Remote SIM'};
+  protocol=Object.hasOwn(choices,protocol)?protocol:Object.keys(choices)[0];
+  const sms=protocol==='sms', sim=protocol==='sim';
+  const registrations=sim?simItems:items.filter(item=>item.protocol===protocol);
+  const simSettings=sim?registrations[0]:undefined;
+  const configured=registrations.map(item=>`<li>
+    <strong>${esc(item.wire_id)}</strong> · ${esc(item.source_ip)}
+    ${sim?' · '+(bank?'Slot ':'Line ')+item.ordinal:sms?' · Line '+item.line:''}
     <small>Last accepted registration: ${item.last_seen?date(item.last_seen):'None'}</small>
-    <button type="button" data-revoke-registration="${esc(id)}" data-protocol="${protocol}" data-line="${item.line}">Revoke</button>
+    ${sim?'':`<button type="button" data-revoke-registration="${esc(id)}" data-protocol="${protocol}" data-line="${item.line}">Revoke</button>`}
   </li>`).join('');
-  const fields=sms?'<label>Physical line<input name="line" type="number" min="1" max="256" value="1" required></label>':'';
-  modal('Gateway registration',`<form id="entity-form" data-gateway-id="${esc(id)}" data-protocol="${protocol}" autocomplete="off">
+  const tabs=Object.entries(choices).map(([value,label])=>`<button type="button" data-gateway-registration="${esc(id)}" data-protocol="${value}" aria-pressed="${protocol===value}">${label}</button>`).join('');
+  const transports={tcp:'TCP · 56012',udp:'UDP · 56011',tcp_rc4:'TCP with RC4 · 56212',udp_rc4:'UDP with RC4 · 56211'};
+  const simTransportOptions=Object.entries(transports).map(([value,label])=>
+    `<option value="${value}" ${simSettings?.transport===value?'selected':''}>${label}</option>`).join('');
+  const format=bank?'<input name="data_format" type="hidden" value="">':
+    `<label>SIM Data Format<select name="data_format"><option value="long">Long Command</option>
+      <option value="short" ${simSettings?.data_format==='short'?'selected':''}>Short Command</option></select></label>`;
+  const simFields=`<label>Remote SIM base ID<input name="base_id" type="number" min="1" max="42949672" value="${esc(simSettings?.base_id??'')}" required></label>
+    <label>Net protocol<select name="transport">${simTransportOptions}</select></label>
+    <label>Encryption Key<input name="encryption_key" type="password" maxlength="128" autocomplete="new-password"></label>
+    ${format}<p class="field-hint">Use the device base ID. The server derives each line or slot ID. Enter an Encryption Key for an RC4 transport.</p>`;
+  const registrationFields=sms?'<label>Physical line<input name="line" type="number" min="1" max="256" value="1" required></label>':'';
+  const idField=sim?simFields:registrationFields+
+    `<label>${sms?'SMS Client ID':'Remote Server ID'}<input name="wire_id" required maxlength="128"></label>`;
+  modal(bank?'SIMbank registration':'Gateway registration',`<form id="entity-form" data-gateway-id="${esc(id)}" data-protocol="${protocol}" autocomplete="off">
     <div class="entity-form-fields">
-      <div class="modal-actions">
-        <button type="button" data-gateway-registration="${esc(id)}" data-protocol="sms" aria-pressed="${sms}">SMS Server</button>
-        <button type="button" data-gateway-registration="${esc(id)}" data-protocol="radmin" aria-pressed="${!sms}">Remote Control</button>
-      </div>
-      ${configured?'<ul>'+configured+'</ul>':'<p>No credentials configured for this transport.</p>'}
-      <p class="field-hint">${sms?'UDP port 44444. Use the settings from the SMS page.':'TCP port 1920. Use the settings from Preferences → Remote Control.'}</p>
-      ${ready?`${fields}<label>${sms?'SMS Client ID':'Remote Server ID'}<input name="wire_id" required maxlength="128"></label>
-        <label>${sms?'SMS password':'Remote Server Key'}<input name="secret" type="password" required maxlength="128" autocomplete="new-password"></label>
-        <label>Source IPv4 address<input name="source_ip" required maxlength="15"></label>
-        <p class="field-hint">Use the gateway source address as seen by the listener on the protected network.</p>`:
+      <div class="modal-actions">${tabs}</div>
+      ${configured?`<details><summary>${registrations.length} configured endpoint(s)</summary><ul>${configured}</ul></details>`:'<p>No credentials configured for this transport.</p>'}
+      ${sim&&configured?`<button type="button" data-revoke-registration="${esc(id)}" data-protocol="sim" data-line="0">Revoke SIM credentials</button>`:''}
+      <p class="field-hint">${sim?'The Remote SIM listener records authenticated registrations.':sms?'UDP port 44444. Use the settings from the SMS page.':'TCP port 1920. Use the settings from Preferences → Remote Control.'}</p>
+      ${ready?`${idField}
+        <label>${sim?'SIM password':sms?'SMS password':'Remote Server Key'}<input name="secret" type="password" required maxlength="${sim?63:128}" autocomplete="new-password"></label>
+        <label>Source IPv4 address<input name="source_ip" value="${esc(simSettings?.source_ip??'')}" required maxlength="15"></label>
+        <p class="field-hint">Enter the source address observed by the listener on the protected network.</p>`:
         '<p class="error">Configure the gateway credential store on the server first.</p>'}
     </div>
     <p id="form-error" class="error" role="alert"></p>
@@ -633,10 +650,9 @@ async function showGatewayRegistration(id,protocol='sms'){
 }
 
 $('#modal').addEventListener('close',()=>{
-  const secret=$('#entity-form[data-gateway-id] [name=secret]');
-  if(secret)secret.value='';
+  for(const input of document.querySelectorAll('#entity-form[data-gateway-id] input[type=password]'))input.value='';
 });
-function detail(id){const s=specs[route()],r=currentRows.find(x=>x.id===id);if(!r)return;modal(r.name||r.label||s.title,`<div class="detail-grid">${Object.entries(r).filter(([k])=>!['text','redacted_text','password'].includes(k)).map(([k,v])=>`<div><small>${esc(labels[k]||captions[k]||k)}</small><p>${cell(k,v)}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='devices'?`<p>${summaryEnabled&&r.kind==='gateway'&&me.role==='admin'?`<button type="button" data-gateway-registration="${esc(r.id)}">Gateway registration</button> `:''}<a href="#${r.kind==='gateway'?'lines':'slots'}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
+function detail(id){const s=specs[route()],r=currentRows.find(x=>x.id===id);if(!r)return;modal(r.name||r.label||s.title,`<div class="detail-grid">${Object.entries(r).filter(([k])=>!['text','redacted_text','password'].includes(k)).map(([k,v])=>`<div><small>${esc(labels[k]||captions[k]||k)}</small><p>${cell(k,v)}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> `:''}<a href="#${r.kind==='gateway'?'lines':'slots'}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Device adapters','Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.gatewayRegistration){
     await showGatewayRegistration(button.dataset.gatewayRegistration,button.dataset.protocol);return;
@@ -648,8 +664,9 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
 document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id.startsWith('subscription-'))return;if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.dataset.gatewayId){
       const {gatewayId:id,protocol}=form.dataset;
       const body={...data,protocol,line:protocol==='sms'?Number(data.line):0};
+      if(protocol==='sim')body.base_id=Number(data.base_id);
       await api('devices/'+encodeURIComponent(id)+'/registration',{method:'POST',body:JSON.stringify(body)});
-      form.elements.secret.value='';
+      for(const input of form.querySelectorAll('input[type=password]'))input.value='';
       await showGatewayRegistration(id,protocol);toast('Credentials saved.');return;
     }if(form.id==='entity-form'){const s=specs[route()];for(const [key,type] of fields[s.table])if(type==='number')data[key]=Number(data[key]);const result=await api(s.table,{method:'POST',body:JSON.stringify(data)});$('#modal').close();toast(result.job_id?'Job created. Waiting for a device adapter.':'Saved.');await load();}else if(form.id==='settings-form'){await api('settings',{method:'PATCH',body:JSON.stringify(data)});toast('Settings saved.');}else if(form.id==='wire-form'){await api('lines/'+form.dataset.id,{method:'PATCH',body:JSON.stringify(data)});$('#modal').close();await load();}else if(form.id==='action-form'){await api(specs[route()].table+'/'+form.dataset.id+'/actions',{method:'POST',body:JSON.stringify({action:form.dataset.op,expected_generation:Number(form.dataset.generation)})});$('#modal').close();await load();toast('Action recorded.');}else if(form.id==='bulk-form'){const results=[];for(const id of form.dataset.ids.split(',')){try{const r=await api('devices/'+id+'/actions',{method:'POST',body:JSON.stringify({action:'reboot'})});results.push(entityName('devices',id)+': job '+r.job_id.slice(0,10));}catch(error){results.push(entityName('devices',id)+': '+error.message);}}$('#bulk-results').innerHTML='<pre class="detail-text">'+esc(results.join('\n'))+'</pre>';if(submit)submit.hidden=true;}}catch(error){const target=form.querySelector('#form-error')||$('#login-error');if(target)target.textContent=error.message;else toast(error.message);}finally{if(submit)submit.disabled=false;}});
 document.addEventListener('input',e=>{if(e.target.id==='search'){search=e.target.value;offset=0;clearTimeout(window.searchTimer);window.searchTimer=setTimeout(async()=>{await listPage(specs[route()]);const input=$('#search');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}},300);}});

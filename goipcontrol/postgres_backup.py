@@ -139,6 +139,8 @@ def pause_restored_access(db, version):
                    'WHERE enabled OR inbound_enabled')
     if version >= 16:
         db.execute('UPDATE gateway_credentials SET last_seen=NULL WHERE last_seen IS NOT NULL')
+    if version >= 17:
+        db.execute('UPDATE remote_sim_credentials SET last_seen=NULL,last_command=NULL WHERE last_seen IS NOT NULL')
 
 
 def restore(settings, directory):

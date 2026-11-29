@@ -479,17 +479,56 @@ for name in ('devices','bindings'):
 
 
 gateway_registration_route = '/api/v1/devices/{id}/registration'
+sim_transports = ['udp', 'tcp', 'udp_rc4', 'tcp_rc4']
+sim_formats = ['long', 'short', '']
 gateway_transport = {'protocol': {'type': 'string', 'enum': ['sms', 'radmin']},
                      'line': {'type': 'integer', 'minimum': 0, 'maximum': 256,
                               'description': 'Physical line for SMS. Use 0 for RADMIN.'}}
-operation('get', gateway_registration_route, 'Read gateway registration metadata',
-          description='Administrator access. Returns the last accepted registration for each configured transport.')
-operation('post', gateway_registration_route, 'Configure gateway registration', request({
+operation('get', gateway_registration_route, 'Read device registration metadata',
+          description='Administrator access. The response omits credentials.')
+registration_time = {'type': ['string', 'null'], 'description': 'Last accepted registration, if available.'}
+registration_metadata = {
+    'type': 'object',
+    'properties': {
+        'kind': {'type': 'string', 'enum': ['gateway', 'simbank']},
+        'credential_store_ready': {'type': 'boolean'},
+        'items': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            **gateway_transport, 'wire_id': string(limit=128), 'source_ip': string(format='ipv4'),
+            'last_seen': registration_time,
+        }}},
+        'sim': {'type': 'array', 'items': {'type': 'object', 'properties': {
+            'ordinal': {'type': 'integer', 'description': 'Physical line or slot number.'},
+            'role': {'type': 'integer', 'enum': [1, 2], 'description': '1 for a bank slot. 2 for a gateway line.'},
+            'base_id': {'type': 'integer'}, 'wire_id': {'type': 'integer'}, 'source_ip': string(format='ipv4'),
+            'transport': {'type': 'string', 'enum': sim_transports},
+            'data_format': {'type': 'string', 'enum': sim_formats},
+            'last_seen': registration_time, 'last_command': {'type': ['integer', 'null'], 'enum': [1, 3, 101, None]},
+        }}},
+    },
+}
+paths[gateway_registration_route]['get']['responses']['200']['content']['application/json']['schema'] = registration_metadata
+gateway_credentials = request({
     **gateway_transport, 'wire_id': string(limit=128), 'source_ip': string(format='ipv4'),
     'secret': string(limit=128, writeOnly=True),
-}, ('protocol', 'line', 'wire_id', 'source_ip', 'secret')), description='Administrator access over HTTPS.')
-operation('delete', gateway_registration_route, 'Revoke gateway registration credentials',
-          request(gateway_transport, ('protocol', 'line')), description='Administrator access over HTTPS.')
+}, ('protocol', 'line', 'wire_id', 'source_ip', 'secret'))
+remote_sim_credentials = request({
+    'protocol': {'type': 'string', 'const': 'sim'}, 'line': {'type': 'integer', 'const': 0},
+    'base_id': {'type': 'integer', 'minimum': 1, 'maximum': 42949672},
+    'source_ip': string(format='ipv4'),
+    'transport': {'type': 'string', 'enum': sim_transports},
+    'secret': string(limit=63, writeOnly=True), 'encryption_key': string(limit=128, writeOnly=True, minLength=0),
+    'data_format': {'type': 'string', 'enum': sim_formats, 'minLength': 0,
+                    'description': 'Select Long or Short for a gateway. Use an empty string for a SIMbank.'},
+}, ('protocol', 'line', 'base_id', 'source_ip', 'transport', 'secret', 'encryption_key', 'data_format'))
+operation('post', gateway_registration_route, 'Configure device registration',
+          {'oneOf': [gateway_credentials, remote_sim_credentials]},
+          description='Administrator access over HTTPS. Remote SIM provisions all lines or slots of the device.')
+revocation_transport = {
+    'protocol': {'type': 'string', 'enum': ['sms', 'radmin', 'sim']},
+    'line': {**gateway_transport['line'], 'description': 'Physical line for SMS. Use 0 for RADMIN or Remote SIM.'},
+}
+operation('delete', gateway_registration_route, 'Revoke device registration credentials',
+          request(revocation_transport, ('protocol', 'line')), description='Administrator access over HTTPS.')
 
 
 def contract(*, postgres=False):
