@@ -27272,6 +27272,470 @@
         }
       }
     },
+    "/api/v1/devices/{id}/setup": {
+      "get": {
+        "summary": "Read device setup",
+        "description": "Administrator access over HTTPS. Treat the Provision Server URL as a credential.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "gateway",
+                        "simbank"
+                      ]
+                    },
+                    "credential_store_ready": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "protocol": {
+                            "type": "string",
+                            "enum": [
+                              "sms",
+                              "radmin"
+                            ],
+                            "minLength": 1
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 256,
+                            "description": "Physical line for SMS. Use 0 for RADMIN."
+                          },
+                          "wire_id": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "description": ""
+                          },
+                          "source_ip": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "ipv4"
+                          },
+                          "last_seen": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Last accepted registration, if available."
+                          }
+                        }
+                      }
+                    },
+                    "sim": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ordinal": {
+                            "type": "integer",
+                            "description": "Physical line or slot number."
+                          },
+                          "role": {
+                            "type": "integer",
+                            "enum": [
+                              1,
+                              2
+                            ],
+                            "description": "1 for a bank slot. 2 for a gateway line."
+                          },
+                          "base_id": {
+                            "type": "integer"
+                          },
+                          "wire_id": {
+                            "type": "integer"
+                          },
+                          "source_ip": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "ipv4"
+                          },
+                          "transport": {
+                            "type": "string",
+                            "enum": [
+                              "udp",
+                              "tcp",
+                              "udp_rc4",
+                              "tcp_rc4"
+                            ]
+                          },
+                          "data_format": {
+                            "type": "string",
+                            "enum": [
+                              "long",
+                              "short",
+                              ""
+                            ]
+                          },
+                          "last_seen": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Last accepted registration, if available."
+                          },
+                          "last_command": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "enum": [
+                              1,
+                              3,
+                              101,
+                              null
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "capacity": {
+                      "type": "integer"
+                    },
+                    "serial": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": ""
+                    },
+                    "setup": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "radmin": {
+                          "type": "boolean"
+                        },
+                        "sms": {
+                          "type": "boolean"
+                        },
+                        "sim": {
+                          "type": "boolean"
+                        },
+                        "server_ip": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "description": "Protected address of the OpenGoIP listeners.",
+                          "format": "ipv4",
+                          "minLength": 1
+                        },
+                        "source_ip": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "description": "IPv4 address that the OpenGoIP listeners see.",
+                          "format": "ipv4",
+                          "minLength": 1
+                        },
+                        "profile": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "goip1-ghsfvt",
+                            "goip-gst",
+                            "goip-gs",
+                            "smbt32",
+                            null
+                          ],
+                          "minLength": 1
+                        },
+                        "refresh_seconds": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 86400
+                        },
+                        "last_download": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Last accepted registration, if available."
+                        },
+                        "provision_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Save device setup",
+        "description": "Administrator access over HTTPS. Updates the selected services atomically. Use null to omit a service or stop Auto-provision.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceSetup"
+              }
+            }
+          }
+        }
+      }
+    },
     "/ready": {
       "get": {
         "summary": "PostgreSQL readiness",
@@ -27368,6 +27832,9 @@
               "null"
             ],
             "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+          },
+          "setup": {
+            "$ref": "#/components/schemas/DeviceSetup"
           }
         },
         "required": [
@@ -29262,6 +29729,186 @@
           "shared",
           "settings",
           "revision"
+        ]
+      },
+      "DeviceSetup": {
+        "type": "object",
+        "properties": {
+          "server_ip": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "Protected address of the OpenGoIP listeners.",
+            "format": "ipv4",
+            "minLength": 1
+          },
+          "source_ip": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "IPv4 address that the OpenGoIP listeners see.",
+            "format": "ipv4",
+            "minLength": 1
+          },
+          "radmin": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "wire_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "",
+                    "minLength": 1
+                  },
+                  "secret": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Leave empty to keep the saved credential.",
+                    "minLength": 0,
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "wire_id",
+                  "secret"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sms": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "wire_id": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "",
+                  "minLength": 1
+                },
+                "secret": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "Leave empty to keep the saved credential.",
+                  "minLength": 0,
+                  "writeOnly": true
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 256,
+                  "description": "Physical SMS line number."
+                }
+              },
+              "required": [
+                "wire_id",
+                "secret",
+                "line"
+              ]
+            }
+          },
+          "sim": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "base_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 42949672
+                  },
+                  "transport": {
+                    "type": "string",
+                    "enum": [
+                      "udp",
+                      "tcp",
+                      "udp_rc4",
+                      "tcp_rc4"
+                    ],
+                    "minLength": 1
+                  },
+                  "secret": {
+                    "type": "string",
+                    "maxLength": 63,
+                    "description": "Leave empty to keep the saved credential.",
+                    "minLength": 0,
+                    "writeOnly": true
+                  },
+                  "encryption_key": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "",
+                    "writeOnly": true,
+                    "minLength": 0
+                  },
+                  "data_format": {
+                    "type": "string",
+                    "enum": [
+                      "long",
+                      "short",
+                      ""
+                    ],
+                    "minLength": 0,
+                    "description": "Select Long or Short for a gateway. Use an empty string for a SIMbank."
+                  }
+                },
+                "required": [
+                  "base_id",
+                  "transport",
+                  "secret",
+                  "encryption_key",
+                  "data_format"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provision": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "profile": {
+                    "type": "string",
+                    "enum": [
+                      "goip1-ghsfvt",
+                      "goip-gst",
+                      "goip-gs",
+                      "smbt32"
+                    ],
+                    "minLength": 1
+                  },
+                  "refresh_seconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 86400
+                  }
+                },
+                "required": [
+                  "profile",
+                  "refresh_seconds"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "server_ip",
+          "source_ip",
+          "radmin",
+          "sms",
+          "sim",
+          "provision"
         ]
       }
     }

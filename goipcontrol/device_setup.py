@@ -1,0 +1,223 @@
+"""Configure native admissions together and render authorized firmware profiles."""
+
+import hmac
+from ipaddress import IPv4Address
+import json
+import re
+
+from portal.api import create
+from portal.db import uid
+from portal.resources import APIError, audit, integer
+
+from . import gateway_registration as registration, remote_sim_registration as remote_sim
+
+
+ROUTE = re.compile(r'/api/v1/devices/([^/]+)/setup')
+SERIAL = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
+CONFIG_VALUE = re.compile(r'[-A-Za-z0-9_.@+!%:,=/]*')
+PORT = 3977
+PROFILES = {'goip1-ghsfvt': ('gateway', 1, 1), 'goip-gst': ('gateway', 2, 32),
+            'goip-gs': ('gateway', 1, 8), 'smbt32': ('simbank', 32, 32)}
+
+
+def ipv4(value):
+    try:
+        if isinstance(value, str):
+            address = IPv4Address(value)
+            if not (address.is_unspecified or address.is_multicast or int(address) == 0xffffffff):
+                return str(address)
+    except ValueError:
+        pass
+    raise APIError(422, 'Enter valid IPv4 addresses for the server and the device source')
+
+
+def fields(body, names):
+    if not isinstance(body, dict) or body.keys() != names:
+        raise APIError(422, 'Complete the connection settings for the selected services')
+
+
+def supplied_secret(body, key, current=None):
+    value = body[key]
+    if value == '' and current is not None:
+        return current.decode('ascii')
+    return value
+
+
+def token(key, token_id):
+    return hmac.digest(key, b'device-provision-url/' + token_id.encode('ascii'), 'sha256')[:16].hex()
+
+
+def read(db, settings, user, ident):
+    result = registration.read(db, settings, user, ident)
+    device = registration.device(db, user, ident)
+    setup = db.execute(
+        'SELECT server_ip,source_ip,radmin,sms,sim,profile,refresh_seconds,token_id,last_download::text AS last_download '
+        'FROM device_setup WHERE device_id=?', (ident,),
+    ).fetchone()
+    if setup is not None:
+        token_id = setup.pop('token_id')
+        setup['provision_url'] = None
+        if token_id and settings.gateway_wrapping_key is not None:
+            proof = token(registration.wrapping_key(settings), token_id)
+            setup['provision_url'] = f"http://{setup['server_ip']}:{PORT}/cfg/{token_id}.{proof}?"
+    return {**result, 'capacity': device['capacity'], 'serial': device['serial'], 'setup': setup}
+
+
+def save_legacy(db, user, ident, protocol, line, key, body, source, current):
+    fields(body, {'wire_id', 'secret'} if protocol == 'radmin' else {'wire_id', 'secret', 'line'})
+    previous_secret = registration.decrypt(key, current) if current else None
+    body = {**body, 'source_ip': source, 'secret': supplied_secret(body, 'secret', previous_secret)}
+    wire_id, secret, _ = registration.material(body, protocol)
+    if protocol == 'sms' and max(len(wire_id), len(secret)) > 64:
+        raise APIError(422, 'Use 64 characters or fewer in each SMS Client ID and password')
+    if not current or (wire_id, secret, source) != (current['wire_id'], previous_secret, current['source_ip']):
+        registration.configure(db, user, ident, protocol, line, key, body)
+
+
+def save_sim(db, device, key, body, source):
+    fields(body, remote_sim.FIELDS - {'source_ip'})
+    entries = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal',
+                         (device['id'],)).fetchall()
+    previous = entries[0] if entries else None
+    old_password, old_cipher = remote_sim.decrypt(key, previous) if previous else (None, None)
+    cipher_to_keep = old_cipher if previous and body['transport'] == previous['transport'] else None
+    body = {**body, 'source_ip': source, 'secret': supplied_secret(body, 'secret', old_password),
+            'encryption_key': supplied_secret(body, 'encryption_key', cipher_to_keep)}
+    base, transport, ip, password, cipher, data_format = remote_sim.credentials(body, device['kind'])
+    if (len(entries) != device['capacity'] or previous is None or
+            (base, transport, ip, password, cipher, data_format) !=
+            (previous['base_id'], previous['transport'], previous['source_ip'], old_password, old_cipher,
+             previous['data_format'])):
+        remote_sim.configure(db, device, key, body)
+
+
+def configure(db, user, device, key, body):
+    fields(body, {'server_ip', 'source_ip', 'radmin', 'sms', 'sim', 'provision'})
+    ident, kind = device['id'], device['kind']
+    server, source = ipv4(body['server_ip']), ipv4(body['source_ip'])
+    radmin, sms, sim, provision = (body[name] for name in ('radmin', 'sms', 'sim', 'provision'))
+    ordinals = list(range(1, device['capacity'] + 1))
+    if not (radmin is not None or sms is not None or sim is not None):
+        raise APIError(422, 'Select at least one device service')
+    if sms is not None and (kind != 'gateway' or not isinstance(sms, list) or len(sms) != len(ordinals)
+                            or any(not isinstance(item, dict) or type(item.get('line')) is not int for item in sms)
+                            or sorted(item['line'] for item in sms) != ordinals):
+        raise APIError(422, 'Enter one SMS Client ID and password for each physical gateway line')
+    previous = db.execute('SELECT * FROM device_setup WHERE device_id=?', (ident,)).fetchone()
+    profile, refresh = (previous['profile'], previous['refresh_seconds']) if previous else (None, 0)
+    token_id = None
+    if provision is not None:
+        fields(provision, {'profile', 'refresh_seconds'})
+        profile = provision['profile']
+        limits = PROFILES.get(profile) if isinstance(profile, str) else None
+        if (limits is None or kind != limits[0] or not limits[1] <= device['capacity'] <= limits[2]
+                or not SERIAL.fullmatch(device['serial'])):
+            raise APIError(422, 'Select a firmware profile that matches the device, line count, and serial number')
+        refresh = integer(provision, 'refresh_seconds', None, 0, 86400)
+        token_id = (previous['token_id'] if previous and previous['profile'] == profile else None) or uid()
+
+    entries = {(entry['protocol'], entry['line']): entry for entry in db.execute(
+        'SELECT * FROM gateway_credentials WHERE device_id=?', (ident,),
+    ).fetchall()}
+    if radmin is not None:
+        save_legacy(db, user, ident, 'radmin', 0, key, radmin, source, entries.get(('radmin', 0)))
+    for entry in sms or ():
+        line = entry['line']
+        save_legacy(db, user, ident, 'sms', line, key, entry, source, entries.get(('sms', line)))
+    if sim is not None:
+        save_sim(db, device, key, sim, source)
+
+    active = (radmin is not None, sms is not None, sim is not None)
+    if token_id:
+        render(db, key, ident, server, source, profile, refresh, device['capacity'], *active)
+    db.execute(
+        'INSERT INTO device_setup(device_id,server_ip,source_ip,radmin,sms,sim,profile,refresh_seconds,token_id) '
+        'VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET '
+        'server_ip=excluded.server_ip,source_ip=excluded.source_ip,radmin=excluded.radmin,sms=excluded.sms,'
+        'sim=excluded.sim,profile=excluded.profile,refresh_seconds=excluded.refresh_seconds,token_id=excluded.token_id,'
+        'last_download=CASE WHEN device_setup.token_id=excluded.token_id THEN device_setup.last_download END',
+        (ident, server, source, *active, profile, refresh, token_id),
+    )
+    audit(db, user, 'device.setup.saved', ident)
+
+
+def write(db, settings, user, ident, body, idem):
+    if user['role'] != 'admin':
+        raise APIError(403, 'Administrator permissions are required')
+    if not idem or len(idem) > 200:
+        raise APIError(400, 'Required: Idempotency-Key')
+    key = registration.wrapping_key(settings)
+    scope = f'POST/api/v1/devices/{ident}/setup' if ident is not None else 'POST/api/v1/devices'
+    fingerprint_key = hmac.digest(key, b'device-setup/idempotency', 'sha256')
+    digest = hmac.digest(fingerprint_key, json.dumps(body, sort_keys=True).encode(), 'sha256').hex()
+    try:
+        with db.write_transaction():
+            live = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1',
+                              (user['id'],)).fetchone()
+            if live is None or live['role'] != 'admin':
+                raise APIError(403, 'Administrator permissions are required')
+            previous = db.execute('SELECT fingerprint,response FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
+                                  (live['id'], scope, idem)).fetchone()
+            if previous:
+                if not hmac.compare_digest(previous['fingerprint'], digest):
+                    raise APIError(409, 'Idempotency-Key was used with different content')
+                value = json.loads(previous['response'])
+                registration.device(db, live, value['id'])
+                return value
+            setup = body
+            if ident is None:
+                inventory = {name: value for name, value in body.items() if name != 'setup'}
+                ident = create(db, live, 'devices', inventory)['id']
+                setup = body['setup']
+            configure(db, live, registration.device(db, live, ident), key, setup)
+            result = {'id': ident}
+            db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)',
+                       (live['id'], scope, idem, digest, json.dumps(result)))
+            return result
+    except db.integrity_error:
+        raise APIError(409, 'A device, native ID, or source address is already in use') from None
+
+
+def render(db, key, ident, server, source, profile, refresh, capacity, radmin, sms, sim):
+    values = {'AUTOCFG_REFRESH': str(refresh)}
+    if radmin or sms:
+        entries = {(entry['protocol'], entry['line']): entry for entry in db.execute(
+            'SELECT * FROM gateway_credentials WHERE device_id=? AND source_ip=?', (ident, source),
+        ).fetchall()}
+
+        def credential(protocol, line):
+            entry = entries.get((protocol, line))
+            if not entry:
+                raise APIError(422, 'Restore the missing service credential before publishing the profile')
+            return entry['wire_id'], registration.decrypt(key, entry).decode('ascii')
+
+        if radmin:
+            remote_id, password = credential('radmin', 0)
+            values.update(RADMIN_ENABLE='1', RADMIN_SERVER=server, RADMIN_PORT='1920',
+                          RADMIN_ID=remote_id, RADMIN_KEY=password)
+        for line in range(1, capacity + 1) if sms else ():
+            sms_id, password = credential('sms', line)
+            if max(len(sms_id), len(password)) > 64:
+                raise APIError(422, 'Use 64 characters or fewer in each SMS Client ID and password')
+            prefix = f'L{line}_SMS_'
+            values.update({prefix + 'SENDER': '1', prefix + 'SERVER': server, prefix + 'PORT': '44444',
+                           prefix + 'CLI_ID': sms_id, prefix + 'CLI_PASSWD': password})
+    if sim:
+        entries = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? AND source_ip=? ORDER BY ordinal',
+                             (ident, source)).fetchall()
+        if len(entries) != capacity:
+            raise APIError(422, 'Restore the missing Remote SIM credentials before publishing the profile')
+        entry = entries[0]
+        password, cipher = remote_sim.decrypt(key, entry)
+        values.update(SMB_SVR=server, SMB_ID=str(entry['base_id']), SMB_KEY=password.decode('ascii'),
+                      SMB_NET_TYPE='1' if entry['transport'].startswith('tcp') else '0',
+                      SMB_RC4_KEY=cipher.decode('ascii'))
+        if profile == 'smbt32':
+            values['SMB_MODE'] = 'cli'
+        else:
+            values.update(RMSIM_ENABLE='1', SMB_RMSIM='1', SIMPIPE='1' if entry['data_format'] == 'short' else '2')
+            if profile == 'goip-gst':
+                values['SMB_SVR1'] = ''
+    if any(not CONFIG_VALUE.fullmatch(value) for value in values.values()):
+        raise APIError(422, 'Use letters, digits, or -_.@+!%:,=/ in Auto-provision credentials')
+    return ''.join(f'{name}="{value}"\n' for name, value in values.items()).encode('ascii')

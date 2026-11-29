@@ -13,6 +13,7 @@ from portal.db import add_user, uid
 
 from .activity import Scheduler
 from .database import Connection, SchemaError, migrate, require_current_schema
+from .device_setup import PORT as PROVISION_PORT
 from .jobs import JobQueue, QueueError
 from .integrations import Worker
 from .legacy_import import LegacyImportError, import_sqlite
@@ -44,6 +45,9 @@ def main():
     sim_listener = commands.add_parser('remote-sim-listen', help='Accept native Remote SIM registration')
     sim_listener.add_argument('--host', default='127.0.0.1')
     sim_listener.add_argument('--allow-network', default='127.0.0.0/8')
+    provision = commands.add_parser('provision-listen', help='Serve Auto-provision profiles on the device network')
+    provision.add_argument('--host', default='127.0.0.1')
+    provision.add_argument('--allow-network', required=True)
     backup = commands.add_parser('postgres-backup', help='Create, verify, or restore a PostgreSQL backup bundle')
     backup.add_argument('action', choices=('create','verify','restore'))
     backup.add_argument('directory', type=Path)
@@ -94,6 +98,14 @@ def main():
                 raise ValueError('Set GOIP_GATEWAY_WRAPPING_KEY before starting the Remote SIM listener.')
             logging.basicConfig(format='%(message)s', level=logging.INFO)
             asyncio.run(listen(settings, args.host, args.allow_network))
+        elif args.command == 'provision-listen':
+            from uvicorn import run
+            from .provision_listener import create_app
+
+            if settings.gateway_wrapping_key is None:
+                raise ValueError('Set GOIP_GATEWAY_WRAPPING_KEY before starting the Auto-provision listener.')
+            run(create_app(settings, args.allow_network), host=args.host, port=PROVISION_PORT,
+                access_log=False, proxy_headers=False, limit_concurrency=64)
         elif args.command == 'serve':
             from uvicorn import run
             from .app import create_app

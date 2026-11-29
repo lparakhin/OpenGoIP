@@ -32,6 +32,8 @@ Stage 14 added a FastAPI and PostgreSQL Compose deployment, private backup bundl
 
 Stage 15 adds optional listeners for SMS, RADMIN, and Remote SIM registration and write-only credentials. Local socket tests verify authentication and rejection. Remote SIM accepts each configured gateway line and SIMbank slot as a separate endpoint. Hardware acceptance, live SIM binding and card relay, SMS and USSD dispatch, and remote web forwarding remain pending. [Gateway registration](GATEWAY_REGISTRATION_EN.md) · [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md) · [Stage report](stage_reports/15_RESULT_EN.md)
 
+The PostgreSQL portal can save device inventory and the selected connection credentials in one operation. The optional Auto-provision listener serves device-specific files for the reviewed GHSFVT, GST, GS, and SMBT32 firmware families. [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
+
 # English edition0.18
 
 Portal text, API/core messages, CLI messages, documentation, and development prompts now use English. The current code is still the stdlib/SQLite prototype. This language change does not complete production stages or hardware admission. See ENGLISH_EDITION_DELIVERY_EN.md and english_validation.json.

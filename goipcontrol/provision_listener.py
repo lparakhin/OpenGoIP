@@ -1,0 +1,66 @@
+"""Private HTTP listener for the firmware's serial-number configuration request."""
+
+import hmac
+from ipaddress import IPv4Address, IPv4Network
+import logging
+import re
+
+from cryptography.exceptions import InvalidTag
+from fastapi import FastAPI, Request
+import psycopg
+from starlette.responses import Response
+
+from portal.resources import APIError
+
+from . import device_setup, gateway_registration
+from .database import Connection, require_current_schema
+
+
+LOG = logging.getLogger(__name__)
+TICKET = re.compile(r'([0-9a-f]{32})\.([0-9a-f]{32})')
+NAME = re.compile(rb'([A-Za-z0-9][A-Za-z0-9_-]{0,63})\.cfg(?:&type=5vt)?')
+HEADERS = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
+
+
+def create_app(settings, network):
+    allowed = IPv4Network(network)
+    if not allowed.prefixlen:
+        raise ValueError('Select the IPv4 network of the protected device interface')
+    key = gateway_registration.wrapping_key(settings)
+    with Connection(settings) as db:
+        require_current_schema(db)
+    app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
+
+    @app.get('/cfg/{ticket}')
+    def profile(request: Request, ticket: str):
+        proof = TICKET.fullmatch(ticket)
+        name = NAME.fullmatch(request.scope['query_string'])
+        if not (proof and name and request.client):
+            return Response(status_code=404, headers=HEADERS)
+        try:
+            source = IPv4Address(request.client.host)
+        except ValueError:
+            return Response(status_code=404, headers=HEADERS)
+        if source not in allowed or not hmac.compare_digest(device_setup.token(key, proof[1]), proof[2]):
+            return Response(status_code=404, headers=HEADERS)
+        try:
+            with Connection(settings) as db, db.write_transaction():
+                setup = db.execute(
+                    'SELECT c.*,d.capacity FROM device_setup c JOIN devices d ON d.id=c.device_id '
+                    'WHERE c.token_id=? AND c.source_ip=? AND d.serial=? AND d.enabled=1',
+                    (proof[1], str(source), name[1].decode('ascii')),
+                ).fetchone()
+                if not setup:
+                    return Response(status_code=404, headers=HEADERS)
+                body = device_setup.render(db, key, setup['device_id'], setup['server_ip'], setup['source_ip'],
+                                           setup['profile'], setup['refresh_seconds'], setup['capacity'],
+                                           setup['radmin'], setup['sms'], setup['sim'])
+                db.execute('UPDATE device_setup SET last_download=clock_timestamp() WHERE token_id=?', (proof[1],))
+            return Response(body, media_type='text/plain', headers=HEADERS)
+        except (APIError, InvalidTag):
+            return Response(status_code=404, headers=HEADERS)
+        except psycopg.Error:
+            LOG.error('The Auto-provision database is unavailable')
+            return Response(status_code=503, headers=HEADERS)
+
+    return app

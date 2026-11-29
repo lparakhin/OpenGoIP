@@ -114,7 +114,7 @@ try {
   await page.goto(new URL('#gateways',fixture.url).href);
   await page.getByRole('button',{name:/Add gateway$/}).click();
   const form=page.locator('#entity-form');
-  await form.getByText('Save the gateway, then open its details to configure registration.',{exact:false}).waitFor();
+  await form.getByLabel('Set up device connections').waitFor();
   const save=form.getByRole('button',{name:'Save',exact:true});
   assert.ok(await save.evaluate(button=>{
     const {left,top,width,height,bottom}=button.getBoundingClientRect();
@@ -138,6 +138,36 @@ try {
   assert.equal(await form.getByLabel('Encryption Key').getAttribute('type'),'password');
   await form.getByRole('button',{name:'Close',exact:true}).click();
 
+  await page.route(/\/api\/v1\/devices(?:\/[^/]+\/setup)?$/,route=>
+    route.continue({headers:{...route.request().headers(),'x-forwarded-proto':'https'}}));
+  await page.getByRole('button',{name:/Add gateway$/}).click();
+  await form.getByLabel('Name').first().fill('Managed browser gateway');
+  await form.getByLabel('Serial number').fill('BrowserGST0123');
+  await form.getByLabel('Lines / slots').fill('4');
+  await form.getByLabel('Set up device connections').check();
+  await form.getByLabel('OpenGoIP server IPv4 address').fill('10.42.0.10');
+  await form.getByLabel('Device source IPv4 address').fill('10.42.0.11');
+  await form.getByLabel('Remote Server ID').fill('BrowserGST0123');
+  await form.getByLabel('Remote Server Key').fill('browser-remote-key');
+  for(let i=1;i<=4;i++){
+    const line=form.getByRole('group',{name:`Line ${i}`,exact:true});
+    await line.getByLabel('SMS Client ID').fill(`BrowserGST0123-${i}`);
+    await line.getByLabel('SMS password').fill(`browser-sms-${i}`);
+  }
+  await form.getByLabel('Remote SIM base ID').fill('602');
+  await form.getByLabel('SIM password').fill('browser-sim-secret');
+  await form.getByLabel('Auto-provision').check();
+  assert.equal(await form.getByLabel('Firmware profile').inputValue(),'goip-gst');
+  const setupSaved=page.waitForResponse(response=>response.url().endsWith('/api/v1/devices')&&response.request().method()==='POST');
+  await save.click();
+  assert.equal((await setupSaved).status(),200);
+  const provisionUrl=form.getByLabel('Provision Server URL');
+  await provisionUrl.waitFor();
+  assert.match(await provisionUrl.inputValue(),/^http:\/\/10\.42\.0\.10:3977\/cfg\/[^?]+\?$/);
+  assert.equal(await form.getByLabel('Remote Server Key').inputValue(),'');
+  assert.equal(await form.getByRole('group',{name:'Line 4',exact:true}).getByLabel('SMS Client ID').inputValue(),'BrowserGST0123-4');
+  await form.getByRole('button',{name:'Close',exact:true}).click();
+
   await page.goto(new URL('#banks',fixture.url).href);
   await page.getByRole('button',{name:/Add SIM Bank$/}).first().click();
   await form.getByLabel('Name').first().fill('Inventory browser SIMbank');
@@ -150,7 +180,7 @@ try {
   assert.equal(await form.getByLabel('SIM Data Format').count(),0);
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
-    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','registration forms']})+'\n');
+    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','registration forms','four-line gateway setup and Auto-provision URL']})+'\n');
 } finally {
   await browser?.close();
   if (server.exitCode===null) {

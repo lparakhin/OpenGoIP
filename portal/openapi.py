@@ -530,6 +530,44 @@ revocation_transport = {
 operation('delete', gateway_registration_route, 'Revoke device registration credentials',
           request(revocation_transport, ('protocol', 'line')), description='Administrator access over HTTPS.')
 
+setup_route = '/api/v1/devices/{id}/setup'
+setup_secret = string('Leave empty to keep the saved credential.', 128, minLength=0, writeOnly=True)
+setup_legacy = {'wire_id': string(limit=128), 'secret': setup_secret}
+setup_sim = {name: field for name, field in remote_sim_credentials['properties'].items()
+             if name not in ('protocol', 'line', 'source_ip')}
+setup_sim['secret'] = {**setup_secret, 'maxLength': 63}
+firmware_profile = {'type': 'string', 'enum': ['goip1-ghsfvt', 'goip-gst', 'goip-gs', 'smbt32']}
+refresh_interval = {'type': 'integer', 'minimum': 0, 'maximum': 86400}
+setup_fields = {
+    'server_ip': string('Protected address of the OpenGoIP listeners.', format='ipv4'),
+    'source_ip': string('IPv4 address that the OpenGoIP listeners see.', format='ipv4'),
+    'radmin': {'anyOf': [request(setup_legacy, tuple(setup_legacy)), {'type': 'null'}]},
+    'sms': {'type': ['array', 'null'], 'items': request({
+        'wire_id': string(limit=64), 'secret': {**setup_secret, 'maxLength': 64},
+        'line': {**gateway_transport['line'], 'minimum': 1, 'description': 'Physical SMS line number.'},
+    }, ('wire_id', 'secret', 'line'))},
+    'sim': {'anyOf': [request(setup_sim, tuple(setup_sim)), {'type': 'null'}]},
+    'provision': {'anyOf': [request({'profile': firmware_profile, 'refresh_seconds': refresh_interval},
+                                   ('profile', 'refresh_seconds')), {'type': 'null'}]},
+}
+schemas['DeviceSetup'] = request(setup_fields, tuple(setup_fields))
+schemas['DeviceCreate']['properties']['setup'] = {'$ref': '#/components/schemas/DeviceSetup'}
+operation('get', setup_route, 'Read device setup', description='Administrator access over HTTPS. Treat the Provision Server URL as a credential.')
+paths[setup_route]['get']['responses']['200']['content']['application/json']['schema'] = {
+    'type': 'object', 'properties': {**registration_metadata['properties'],
+        'capacity': {'type': 'integer'}, 'serial': string(),
+        'setup': {'type': ['object', 'null'], 'properties': {
+            **{name: {'type': 'boolean'} for name in ('radmin', 'sms', 'sim')},
+            'server_ip': setup_fields['server_ip'], 'source_ip': setup_fields['source_ip'],
+            'profile': {**firmware_profile, 'type': ['string', 'null'], 'enum': firmware_profile['enum'] + [None]},
+            'refresh_seconds': refresh_interval, 'last_download': registration_time,
+            'provision_url': {'type': ['string', 'null'], 'format': 'uri'},
+        }},
+    },
+}
+operation('post', setup_route, 'Save device setup', 'DeviceSetup',
+          description='Administrator access over HTTPS. Updates the selected services atomically. Use null to omit a service or stop Auto-provision.')
+
 
 def contract(*, postgres=False):
     document = deepcopy(BASELINE)

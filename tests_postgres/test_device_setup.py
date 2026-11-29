@@ -1,0 +1,188 @@
+from copy import deepcopy
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from goipcontrol import gateway_registration, provision_listener
+from goipcontrol.database import Connection, migrate
+from goipcontrol.postgres_backup import pause_restored_access
+from portal.api import dispatch
+
+from test_foundation import PostgresCase
+
+
+SOURCE = '10.42.0.14'
+ADDRESS = '10.42.0.10'
+
+
+def fixture(kind='gateway', capacity=4, serial='FIXTURE123', profile='goip-gst', base=703):
+    return {
+        'name': serial, 'kind': kind, 'serial': serial, 'capacity': capacity,
+        'setup': {
+            'server_ip': ADDRESS, 'source_ip': SOURCE,
+            'radmin': {'wire_id': serial, 'secret': 'fixture-remote-secret'},
+            'sms': ([{'line': line, 'wire_id': f'{serial}-{line}', 'secret': f'fixture-sms-{line}'}
+                     for line in range(1, capacity + 1)] if kind == 'gateway' else None),
+            'sim': {'base_id': base, 'secret': 'fixture-sim-secret', 'encryption_key': 'fixture-rc4-key',
+                    'transport': 'tcp_rc4', 'data_format': 'long' if kind == 'gateway' else ''},
+            'provision': {'profile': profile, 'refresh_seconds': 900},
+        },
+    }
+
+
+class DeviceSetupTests(PostgresCase):
+    def setUp(self):
+        super().setUp()
+        self.settings.gateway_wrapping_key = SecretStr('a4' * 32)
+        migrate(self.settings, target=17)
+        self.admin = self.seed_user()
+        self.seed_user('viewer', 'viewer')
+
+    def submit(self, client, headers, body, path='/api/v1/devices', idem=None):
+        return client.post(path, headers={**headers, 'Idempotency-Key': idem or uuid4().hex}, json=body)
+
+    @staticmethod
+    def path(ident):
+        return f'/api/v1/devices/{ident}/setup'
+
+    def firmware(self, source=SOURCE):
+        return TestClient(provision_listener.create_app(self.settings, '10.42.0.0/24'),
+                          client=(source, 4400), base_url=f'http://{ADDRESS}:3977')
+
+    def test_gateway_setup_and_vendor_request(self):
+        migrate(self.settings)
+        body = fixture()
+        with self.client() as portal, self.firmware() as gst, self.firmware('10.42.0.15') as other_peer:
+            headers = self.login(portal)
+            response = self.submit(portal, headers, body, idem='create-fixture')
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(self.submit(portal, headers, body, idem='create-fixture').json(), response.json())
+            changed = {**body, 'name': 'a different gateway'}
+            self.assertEqual(self.submit(portal, headers, changed, idem='create-fixture').status_code, 409)
+            manual = {name: value for name, value in changed.items() if name != 'setup'}
+            self.assertEqual(self.submit(portal, headers, manual, idem='create-fixture').status_code, 409)
+            path = self.path(response.json()['id'])
+            metadata = portal.get(path)
+            self.assertNotIn('fixture-remote-secret', metadata.text)
+            self.assertNotIn('fixture-sms-4', metadata.text)
+            self.assertNotIn('fixture-sim-secret', metadata.text)
+            self.assertNotIn('fixture-rc4-key', metadata.text)
+            self.assertIsNone(metadata.json()['setup']['last_download'])
+            url = metadata.json()['setup']['provision_url']
+            self.assertTrue(url.endswith('?'))
+            fetch = url + 'FIXTURE123.cfg'
+            self.assertEqual(portal.get(urlsplit(fetch).path + '?FIXTURE123.cfg').status_code, 404)
+            self.assertEqual(other_peer.get(fetch, headers={'X-Forwarded-For': SOURCE}).status_code, 404)
+            self.assertEqual(gst.get(url + 'different.cfg').status_code, 404)
+            self.assertEqual(gst.get(fetch + '&bogus=1').status_code, 404)
+            wrong_ticket = url[:-2] + ('a' if url[-2] != 'a' else 'b') + '?FIXTURE123.cfg'
+            self.assertEqual(gst.get(wrong_ticket).status_code, 404)
+            startup = gst.get(fetch + '&type=5vt')
+            self.assertEqual(startup.status_code, 200)
+            self.assertEqual(startup.headers['Cache-Control'], 'no-store')
+            self.assertEqual(startup.content, gst.get(fetch).content)
+            cfg = dict(line.split('=', 1) for line in startup.text.splitlines())
+            self.assertEqual(cfg['RADMIN_PORT'], '"1920"')
+            self.assertEqual(cfg['RADMIN_SERVER'], f'"{ADDRESS}"')
+            self.assertEqual(cfg['RADMIN_KEY'], '"fixture-remote-secret"')
+            for line in range(1, 5):
+                self.assertEqual(cfg[f'L{line}_SMS_CLI_ID'], f'"FIXTURE123-{line}"')
+                self.assertEqual(cfg[f'L{line}_SMS_CLI_PASSWD'], f'"fixture-sms-{line}"')
+                self.assertEqual(cfg[f'L{line}_SMS_PORT'], '"44444"')
+            self.assertEqual(cfg['SMB_RC4_KEY'], '"fixture-rc4-key"')
+            self.assertEqual(cfg['SMB_NET_TYPE'], '"1"')
+            self.assertEqual(cfg['SMB_ID'], '"703"')
+            self.assertEqual(cfg['SIMPIPE'], '"2"')
+            self.assertEqual([item['wire_id'] for item in metadata.json()['sim']], list(range(70301, 70305)))
+            self.assertTrue(portal.get(path).json()['setup']['last_download'])
+            self.assertNotIn('UPGRD_AUTO', cfg)
+
+            edit = deepcopy(body['setup'])
+            edit['radmin']['secret'] = ''
+            for entry in edit['sms']:
+                entry['secret'] = ''
+            edit['sim']['secret'] = edit['sim']['encryption_key'] = ''
+            edit['provision']['refresh_seconds'] = 0
+            self.assertEqual(self.submit(portal, headers, edit, path).status_code, 200)
+            self.assertEqual(portal.get(path).json()['setup']['provision_url'], url)
+            self.assertIn('AUTOCFG_REFRESH="0"\n', gst.get(fetch).text)
+            with self.client() as viewer:
+                self.login(viewer, 'viewer')
+                self.assertEqual(viewer.get(path).status_code, 403)
+            cookie = portal.cookies.get('goip_session')
+            self.assertEqual(portal.get(f'http://portal.test{path}',
+                                        headers={'Cookie': f'goip_session={cookie}'}).status_code, 403)
+            revoked_path = path.removesuffix('/setup') + '/registration'
+            deleted = portal.request('DELETE', revoked_path, json={'line': 4, 'protocol': 'sms'},
+                                     headers={**headers, 'Idempotency-Key': 'revoke-line-4'})
+            self.assertEqual(deleted.status_code, 200)
+            self.assertEqual(gst.get(fetch).status_code, 404)
+
+    def test_atomic_rollback_and_restore_revocation(self):
+        migrate(self.settings)
+        with self.client() as portal, self.firmware() as goip1:
+            headers = self.login(portal)
+            body = fixture(capacity=1, serial='GoIP1Fixture', profile='goip1-ghsfvt')
+            bad = deepcopy(body)
+            bad['setup']['radmin']['secret'] = 'bad"vendor-quoted-value'
+            invalid = self.submit(portal, headers, bad)
+            self.assertEqual(invalid.status_code, 422)
+            self.assertNotIn(bad['setup']['radmin']['secret'], invalid.text)
+            with Connection(self.settings) as db:
+                for table in ('devices', 'gateway_credentials', 'remote_sim_credentials', 'device_setup'):
+                    self.assertEqual(db.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'], 0)
+            ident = self.submit(portal, headers, body).json()['id']
+            path = self.path(ident)
+            url = portal.get(path).json()['setup']['provision_url']
+            single = goip1.get(url + 'GoIP1Fixture.cfg')
+            self.assertIn('L1_SMS_SENDER="1"', single.text)
+            self.assertNotIn('SMB_SVR1', single.text)
+            gs = fixture(serial='GSFixture', profile='goip-gs', base=705)
+            gs_id = self.submit(portal, headers, gs).json()['id']
+            gs_url = portal.get(self.path(gs_id)).json()['setup']['provision_url']
+            gs_profile = goip1.get(gs_url + 'GSFixture.cfg')
+            self.assertEqual(gs_profile.status_code, 200)
+            self.assertIn('L4_SMS_SENDER="1"', gs_profile.text)
+            self.assertNotIn('SMB_SVR1', gs_profile.text)
+            with Connection(self.settings) as db, db.write_transaction():
+                pause_restored_access(db, 18)
+            self.assertEqual(goip1.get(url + 'GoIP1Fixture.cfg').status_code, 404)
+            self.login(portal)
+            self.assertIsNone(portal.get(path).json()['setup']['provision_url'])
+
+    def test_bank_profile_and_existing_credentials(self):
+        body = fixture(kind='simbank', capacity=32, serial='SmbFixture', profile='smbt32')
+        user = {'id': self.admin, 'role': 'admin', 'username': 'admin'}
+        with Connection(self.settings) as db:
+            details = {name: value for name, value in body.items() if name != 'setup'}
+            ident = dispatch(db, user, 'POST', '/api/v1/devices', details, idem='existing-bank')['id']
+            gateway_registration.write(db, self.settings, user, ident, 'POST',
+                                       {'protocol': 'radmin', 'line': 0, 'source_ip': SOURCE,
+                                        **body['setup']['radmin']}, 'existing-radmin', True)
+        migrate(self.settings)
+        with self.client() as portal, self.firmware() as bank:
+            headers = self.login(portal)
+            path = self.path(ident)
+            self.assertEqual(portal.get(path).json()['items'][0]['wire_id'], 'SmbFixture')
+            body['setup']['radmin']['secret'] = ''
+            body['setup']['sim'].update(transport='udp', encryption_key='')
+            result = self.submit(portal, headers, body['setup'], path)
+            self.assertEqual(result.status_code, 200, result.text)
+            metadata = portal.get(path).json()
+            url = metadata['setup']['provision_url']
+            answer = bank.get(url + 'SmbFixture.cfg')
+            self.assertEqual(answer.status_code, 200)
+            self.assertIn('SMB_MODE="cli"\n', answer.text)
+            self.assertIn('SMB_NET_TYPE="0"\n', answer.text)
+            self.assertIn('RADMIN_KEY="fixture-remote-secret"\n', answer.text)
+            self.assertNotIn('SMS_SENDER', answer.text)
+            self.assertNotIn('SIMPIPE', answer.text)
+            self.assertEqual(len(metadata['sim']), 32)
+            body['setup']['provision'] = None
+            self.assertEqual(self.submit(portal, headers, body['setup'], path).status_code, 200)
+            self.assertEqual(bank.get(url + 'SmbFixture.cfg').status_code, 404)
+            body['setup']['provision'] = {'profile': 'smbt32', 'refresh_seconds': 600}
+            self.assertEqual(self.submit(portal, headers, body['setup'], path).status_code, 200)
+            self.assertNotEqual(portal.get(path).json()['setup']['provision_url'], url)

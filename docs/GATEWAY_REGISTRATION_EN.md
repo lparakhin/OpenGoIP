@@ -4,6 +4,8 @@ Use the PostgreSQL portal. SMS and RADMIN registration require schema 16 or late
 
 **Remote SIM** has its own server address, base ID, password, transport, and listener. It requires schema 17. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md)
 
+Use **Device setup** to save the selected RADMIN, SMS Server, and Remote SIM settings in one operation. Optional Auto-provision serves the same settings to the device over the protected network. [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
+
 ## Prepare the server
 
 Use the [deployment procedure](GITHUB_DEPLOYMENT_EN.md) to update the portal image and back up the database. Keep the gateway wrapping key outside the database. Use the same key for the portal and the listener. For a Compose installation, add the key to the protected portal environment file from a root shell.

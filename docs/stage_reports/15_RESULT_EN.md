@@ -22,4 +22,12 @@ Migration 017 adds encrypted Remote SIM credentials and registration evidence pe
 | COMP-P0-03, deployment | An isolated Compose run verified four SMS credentials and two RADMIN credentials alongside four Remote SIM module IDs and 32 bank slot IDs. `bash tools/test_postgres_restore.sh` restored the database on schema 17. |
 | COMP-P0-01 to COMP-P0-04 | Physical registration and live binding, reset, ATR, and APDU relay remain pending. The tests do not establish card framing for native plaintext TCP or acceptance of a particular four-port firmware build. |
 
-Auto-provision startup and refresh scripts confirm that the device can download a configuration file after its first server address is available. The initial address can come from the device settings or DHCP option 166. The registration release uses manual configuration. [Firmware Auto-provision](../REMOTE_SIM_REGISTRATION_EN.md#auto-provision-in-the-reviewed-firmware)
+## Central device setup and Auto-provision
+
+Migration 018 stores the selected device services and the profile access state. A single administrator request can create inventory and configure the existing encrypted credentials. The protected HTTP listener checks the per-device URL, serial number, and source IPv4 address. It responds to the standard serial-number request and the GST startup request. [Implementation and firmware evidence](../DEVICE_AUTO_PROVISION_EN.md)
+
+| Requirement | Verification |
+|---|---|
+| SEC-01, SEC-03 to SEC-06, COMP-P0-03 | `GOIP_TEST_MODULE=test_device_setup bash tools/test_postgres.sh --browser` tests atomic creation, idempotency, profile selection, the four firmware variants, credential retention, source checks, revocation, and restore invalidation. Chromium submits the four-line gateway form and checks the profile URL and separate credential fields. |
+| COMP-P0-03, deployment | An isolated Compose run starts the portal and all three listeners. A synthetic GST peer downloads its configuration over HTTP 3977. The SMS, RADMIN, and Remote SIM listeners accept the credentials from that configuration. The backup exercise restores schema 18. |
+| COMP-P0-01 to COMP-P0-06 | Hardware read-back, firmware-specific apply behavior, and native registration after a physical download remain to be verified. |
