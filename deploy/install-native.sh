@@ -178,8 +178,9 @@ server {
 }
 NGINX
 install_nginx "$scratch/http.conf" /etc/nginx/conf.d/opengoip-ip-http.conf
-systemctl enable --now nginx.service
-systemctl reload nginx.service
+# A reload can keep the old wildcard socket when the listener moves to one address.
+systemctl enable nginx.service
+systemctl restart nginx.service
 
 if [[ $tls_mode == acme ]]; then
     cert_dir="/etc/letsencrypt/live/$cert_name"
@@ -224,7 +225,6 @@ server {
 }
 NGINX
 install_nginx "$scratch/https.conf" /etc/nginx/conf.d/opengoip-ip-https.conf
-systemctl reload nginx.service
 systemctl enable --now opengoip.target
 
 for service in serve gateway-listen remote-sim-listen provision-listen; do
@@ -239,6 +239,7 @@ for port in 44444 56011 56211; do
     ss -H -lun "src $server_ip sport = :$port" | grep . >/dev/null ||
         fail "No OpenGoIP listener is bound to UDP port $port."
 done
+systemctl restart nginx.service
 readiness_tls=()
 if [[ $tls_mode == local ]]; then readiness_tls=(--cacert "$cert_dir/fullchain.pem"); fi
 curl --noproxy '*' --max-time 12 -fsS "${readiness_tls[@]}" "https://$server_ip/ready" >/dev/null

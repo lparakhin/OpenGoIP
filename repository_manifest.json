@@ -125,8 +125,8 @@
     },
     {
       "path": "deploy/install-native.sh",
-      "bytes": 9940,
-      "sha256": "322d69a4313094093fa325dff30975e3718e821830d7bd1fff6c8b8b20897a65"
+      "bytes": 10020,
+      "sha256": "c588c9a0eaca5ca6642556d52a357a3ea01d2f08ee84b1afbf6d7e193c6bd49e"
     },
     {
       "path": "deploy/native/opengoip-admin",
@@ -255,8 +255,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 4018,
-      "sha256": "843ccee294994705e65ea962076be20c9b037ca30ffba91d4f01e4e38cbda3ae"
+      "bytes": 4033,
+      "sha256": "24fdb628f67c318a0fcc2bb1c3aa524857f9a2b1200f3dc03ae08e0f09aaa25d"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -360,8 +360,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 6124,
-      "sha256": "200315406372cd2e4e135a735fb55de5f13fb8723232209349e1306eedeb5901"
+      "bytes": 6404,
+      "sha256": "129f3d6d09bb95b49546865f0f0a269dfb44f4dc7bcc35307499680fd9632173"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -690,8 +690,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 10961,
-      "sha256": "c541da2df04e7ae531997e55c0c2b52887610854e663868ba4e1b89d16f1aa4c"
+      "bytes": 11314,
+      "sha256": "1193d0892971c8a14ec8898236a4d34f45b3a1dae921bdf16e6b8f9140b4d36f"
     },
     {
       "path": "docs/summary_dashboard_references.json",

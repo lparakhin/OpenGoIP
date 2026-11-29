@@ -30,6 +30,8 @@ Use Ubuntu or Debian with systemd, Python 3.12 or later, and PostgreSQL 15 or la
 
 The installer uses systemd, a native PostgreSQL database, and Nginx. The portal listens on loopback. The devices connect directly to the listener sockets on the IPv4 interface. The installer starts the services at boot and checks the local sockets and the HTTPS readiness endpoint.
 
+The installer restarts Nginx to bind its listeners to the detected address. If an earlier installation returns `502` over HTTPS while `http://127.0.0.1:8080/ready` shows schema 22, run `nginx -t && systemctl restart nginx.service`. Then check the HTTPS readiness endpoint again.
+
 The installer adds the required allow rules to the host firewall. It supports firewalld, UFW, and nftables input chains. Allow the same destination ports in the VPS provider firewall if that firewall is enabled. The provider operates that firewall outside the VPS.
 
 | Service | Protocol | Port |
