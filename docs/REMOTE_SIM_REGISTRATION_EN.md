@@ -4,7 +4,7 @@ Remote SIM uses its own server address, ID, and password. Configure RADMIN and t
 
 ## Start the registration service
 
-Deploy the PostgreSQL portal with schema 17 or later. Configure the same `GOIP_GATEWAY_WRAPPING_KEY` for the portal and the listener. Use the [gateway registration procedure](GATEWAY_REGISTRATION_EN.md) to create or preserve the key. Connect the device and server through a protected network. Replace the example addresses with the address of the device interface and the network that the listener sees.
+Deploy the PostgreSQL portal with schema 17 or later. Configure the same `GOIP_GATEWAY_WRAPPING_KEY` for the portal and the listener. Use the [gateway registration procedure](GATEWAY_REGISTRATION_EN.md) to create or preserve the key. Replace the example addresses with the VPS interface address and the device source addresses. For Internet access, use the public address on the devices and list each site's egress address. [Direct Internet setup](DEVICE_AUTO_PROVISION_EN.md#start-the-listeners)
 
 ```bash
 cd /srv/opengoip
@@ -25,7 +25,7 @@ This command starts the SMS and RADMIN listener and the Remote SIM listener toge
 | UDP | Set | 56211/UDP |
 | TCP | Set | 56212/TCP |
 
-Use the default firmware port selection. The firmware adds 200 to the base port if you set an Encryption Key. If you configure a base port explicitly, use 56011 for UDP or 56012 for TCP. The legacy digest and optional RC4 depend on the protected network for transport security.
+Use the default firmware port selection. The firmware adds 200 to the base port if you set an Encryption Key. If you configure a base port explicitly, use 56011 for UDP or 56012 for TCP. The legacy digest checks the registration credential. Use an encrypted network path if you require transport security.
 
 ## Configure the device
 
@@ -45,4 +45,4 @@ The GoIP-1, GST, and SMBT32 firmware scripts download configuration when Auto-pr
 
 The scripts expand a URL or file-name pattern. The SMBT32 defaults use the device serial number followed by `.cfg`. The scripts use HTTP or FTP URLs, or TFTP for their file downloads. TFTP startup can apply a common file before the device file and has a default file fallback. GST adds `&type=5vt` to the HTTP or FTP URL during startup. The scripts can decrypt a configuration file with a provision key, then load it with `setsyscfg` and save it. A positive refresh interval schedules subsequent downloads. The GST and GoIP-1 refresh scripts leave `syscfgctl apply` disabled. Check on the device which settings take effect before a restart. [SMBT32 defaults](../research/firmware_analysis/extracted/smb_app_lzma/etc/syscfg.default#L34-L37) · [GST startup](../research/firmware_analysis/extracted/gst_base/etc/init.d/autocfg.start) · [GST refresh](../research/firmware_analysis/extracted/gst_base/etc/init.d/autocfg.refresh) · [GoIP-1 refresh](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/autocfg.refresh)
 
-OpenGoIP can serve a per-device configuration file over HTTP on a protected device network. Use the profile for the device firmware. Check the settings after refresh and restart as part of acceptance. [Auto-provision setup](DEVICE_AUTO_PROVISION_EN.md)
+OpenGoIP can serve a per-device configuration file over HTTP to the approved source addresses. Use the profile for the device firmware. Check the settings after refresh and restart as part of acceptance. [Auto-provision setup](DEVICE_AUTO_PROVISION_EN.md)

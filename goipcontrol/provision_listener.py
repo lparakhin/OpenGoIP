@@ -1,7 +1,7 @@
-"""Private HTTP listener for the firmware's serial-number configuration request."""
+"""Source-restricted HTTP listener for the firmware's serial-number configuration request."""
 
 import hmac
-from ipaddress import IPv4Address, IPv4Network
+from ipaddress import IPv4Address
 import logging
 import re
 
@@ -14,6 +14,7 @@ from portal.resources import APIError
 
 from . import device_setup, gateway_registration
 from .database import Connection, require_current_schema
+from .device_networks import DeviceNetworks
 
 
 LOG = logging.getLogger(__name__)
@@ -23,9 +24,9 @@ HEADERS = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
 
 
 def create_app(settings, network):
-    allowed = IPv4Network(network)
-    if not allowed.prefixlen:
-        raise ValueError('Select the IPv4 network of the protected device interface')
+    allowed = DeviceNetworks(network)
+    if any(not entry.prefixlen for entry in allowed.networks):
+        raise ValueError('Auto-provision requires specific device IPv4 addresses or networks')
     key = gateway_registration.wrapping_key(settings)
     with Connection(settings) as db:
         require_current_schema(db)

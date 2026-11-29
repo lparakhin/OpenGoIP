@@ -1,5 +1,4 @@
 import asyncio
-from ipaddress import IPv4Network
 import socket
 from uuid import uuid4
 
@@ -7,6 +6,7 @@ from pydantic import SecretStr
 
 from goipcontrol import gateway_registration, remote_sim_listener
 from goipcontrol.database import Connection, migrate
+from goipcontrol.device_networks import DeviceNetworks
 from goipcore import sim_transport as wire
 from portal.api import dispatch
 
@@ -45,9 +45,9 @@ class RemoteSimRegistrationTests(PostgresCase):
     def path(device):
         return '/api/v1/devices/' + device + '/registration'
 
-    def provision(self, client, headers, device, transport):
+    def provision(self, client, headers, device, transport, *, source='127.0.0.1'):
         result = client.post(self.path(device), headers={**headers, 'Idempotency-Key': uuid4().hex}, json={
-            'protocol': 'sim', 'line': 0, 'source_ip': '127.0.0.1', 'base_id': BASE_ID,
+            'protocol': 'sim', 'line': 0, 'source_ip': source, 'base_id': BASE_ID,
             'transport': transport, 'secret': PASSWORD, 'encryption_key': CIPHER if transport.endswith('_rc4') else '',
             'data_format': 'long' if device == self.gateway else '',
         })
@@ -78,7 +78,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             headers = self.login(admin)
             for tcp, udp in (('tcp', 'udp'), ('tcp_rc4', 'udp_rc4')):
                 self.provision(admin, headers, self.gateway, tcp)
-                self.provision(admin, headers, self.bank, udp)
+                self.provision(admin, headers, self.bank, udp, source='127.0.0.3')
                 asyncio.run(self.exercise_tcp(tcp))
                 asyncio.run(self.exercise_udp(udp))
                 gateway = admin.get(self.path(self.gateway)).json()['sim'][0]
@@ -94,7 +94,8 @@ class RemoteSimRegistrationTests(PostgresCase):
         return wire.encode_transport(frame, transport, CIPHER.encode()) if transport.endswith('_rc4') else frame
 
     async def exercise_tcp(self, mode):
-        connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, IPv4Network('127.0.0.1/32'))
+        allowed = DeviceNetworks('127.0.0.1/32,127.0.0.3/32')
+        connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, allowed)
 
         async def handle(reader, writer):
             await connections.handle(reader, writer, mode)
@@ -120,11 +121,13 @@ class RemoteSimRegistrationTests(PostgresCase):
 
     async def exercise_udp(self, mode):
         loop = asyncio.get_running_loop()
-        listener = remote_sim_listener.SimDatagrams(self.settings, WRAPPING_KEY, IPv4Network('127.0.0.1/32'), mode)
+        allowed = DeviceNetworks('127.0.0.1/32,127.0.0.3/32')
+        listener = remote_sim_listener.SimDatagrams(self.settings, WRAPPING_KEY, allowed, mode)
         transport, _ = await loop.create_datagram_endpoint(lambda: listener, local_addr=('127.0.0.1', 0))
         worker = asyncio.create_task(listener.run())
         peer = transport.get_extra_info('sockname')
         sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sender.bind(('127.0.0.3', 0))
         sender.setblocking(False)
         try:
             wrong = self.packet(ID + 31, 1, wire.BANK, mode, 'wrong')

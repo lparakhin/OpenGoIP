@@ -2,7 +2,7 @@
 
 import asyncio
 from contextlib import AsyncExitStack
-from ipaddress import IPv4Address, IPv4Network
+from ipaddress import IPv4Address
 import logging
 import socket
 
@@ -10,6 +10,7 @@ from cryptography.exceptions import InvalidTag
 from goipcore import sim_transport as wire
 
 from .database import Connection, require_current_schema
+from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
 from . import remote_sim_registration as records
 
@@ -142,7 +143,7 @@ class SimConnections:
 
 
 async def listen(settings, host, network):
-    host, allowed = str(IPv4Address(host)), IPv4Network(network)
+    host, allowed = str(IPv4Address(host)), DeviceNetworks(network)
     key = wrapping_key(settings)
     with Connection(settings) as db:
         require_current_schema(db)

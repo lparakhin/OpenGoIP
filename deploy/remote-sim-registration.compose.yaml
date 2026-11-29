@@ -8,12 +8,12 @@ services:
       - --host
       - 0.0.0.0
       - --allow-network
-      - ${GOIP_DEVICE_NETWORK:?Set the IPv4 network of the protected device path}
+      - ${GOIP_DEVICE_NETWORK:?Set the allowed source IPv4 addresses or CIDR networks}
     ports:
-      - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address of the protected device interface}:56011:56011/udp"
-      - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address of the protected device interface}:56012:56012/tcp"
-      - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address of the protected device interface}:56211:56211/udp"
-      - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address of the protected device interface}:56212:56212/tcp"
+      - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address for the device listeners}:56011:56011/udp"
+      - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address for the device listeners}:56012:56012/tcp"
+      - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address for the device listeners}:56211:56211/udp"
+      - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address for the device listeners}:56212:56212/tcp"
     depends_on:
       migrate:
         condition: service_completed_successfully

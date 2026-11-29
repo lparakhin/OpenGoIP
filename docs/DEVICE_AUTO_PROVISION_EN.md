@@ -4,26 +4,30 @@ Use **Set up device connections** in **Add gateway** or **Add SIM Bank**. One sa
 
 ## Start the listeners
 
-Use PostgreSQL schema 18. Keep one `GOIP_GATEWAY_WRAPPING_KEY` in the protected portal environment file. See [Gateway registration](GATEWAY_REGISTRATION_EN.md) for the key procedure. Connect the devices to the server over a protected device network. The reviewed firmware uses HTTP for Auto-provision. Limit TCP 3977 to the device network and keep this listener off the public portal interface.
+Use PostgreSQL schema 18. Keep one `GOIP_GATEWAY_WRAPPING_KEY` in the protected portal environment file. See [Gateway registration](GATEWAY_REGISTRATION_EN.md) for the key procedure. Devices can connect to the VPS public IPv4 address from different sites. They initiate the connections, so a site router can use ordinary outbound NAT.
 
-Use the address of the protected host interface and the device source network. Replace the example addresses with your addresses.
+Set `GOIP_DEVICE_BIND_IP` to the IPv4 address assigned to the VPS interface that receives device traffic. If the provider maps the public address to an internal address, bind to that internal address and use the public address in the device setup. Set `GOIP_DEVICE_NETWORK` to a comma-separated list of the public egress addresses or CIDR networks for the sites. Use `/32` for each individual egress address. For a private deployment, use the device addresses or CIDR networks seen on that interface. Replace the example addresses with your addresses.
 
 ```bash
 cd /srv/opengoip
-export GOIP_DEVICE_BIND_IP=10.42.0.10
-export GOIP_DEVICE_NETWORK=10.42.0.0/24
+export GOIP_DEVICE_BIND_IP=192.0.2.10
+export GOIP_DEVICE_NETWORK=198.51.100.41/32,203.0.113.26/32
 docker compose -p opengoip -f compose.postgres.yaml build portal
 docker compose -p opengoip -f compose.postgres.yaml \
   -f deploy/gateway-registration.compose.yaml \
   -f deploy/remote-sim-registration.compose.yaml \
   -f deploy/auto-provision.compose.yaml \
-  up -d --wait --wait-timeout 120 portal gateway-registration remote-sim-registration auto-provision
+  up -d --no-build --wait --wait-timeout 120 portal gateway-registration remote-sim-registration auto-provision
 ```
+
+On the VPS or provider firewall, restrict TCP ports 3977 and 1920, UDP port 44444, and the Remote SIM ports in use to the approved egress addresses. The application checks the source list before it checks the device credentials. Auto-provision checks the serial number and URL token. Native SMS sends the password in plaintext. Auto-provision sends the URL and configuration in plaintext over HTTP. Source restrictions control access to the listener. Use an encrypted network path when transport confidentiality is required. [Remote SIM ports](REMOTE_SIM_REGISTRATION_EN.md#start-the-registration-service)
+
+If a site's egress address changes, update `GOIP_DEVICE_NETWORK`, run the Compose start command again, and update **Device source IPv4 address** for each affected device. An address behind NAT can share the site's public egress address with other devices. Use distinct device IDs and configuration URLs.
 
 ## Save the device settings
 
 1. Set the actual line or slot count. For Auto-provision, also enter the exact device serial number.
-2. Select **Set up device connections**. Enter the OpenGoIP IPv4 address on the protected network and the source IPv4 address that the listeners see.
+2. Select **Set up device connections**. Enter the OpenGoIP IPv4 address that the device can reach and the source IPv4 address that the listeners see. For Internet access, enter the VPS public address and the site's public egress address.
 3. Select each service to manage. Enter the RADMIN ID and key for the device. On a gateway, enter the SMS Client ID and password for each line. For Remote SIM, enter the numeric base ID and SIM password. Select the transport, any RC4 key, and the gateway SIM data format.
 4. Select **Auto-provision** and the firmware family. Set the refresh interval in seconds. Use `0` to turn off scheduled refresh.
 5. Save the setup. Use **Copy Provision Server URL** to copy the new device URL. Keep the final `?` in the URL.
@@ -49,6 +53,6 @@ For the first test on each firmware build, use a device on an isolated bench. Ve
 
 ## Firmware evidence
 
-The firmware starts Auto-provision with `AUTOCFG=1`. In the reviewed builds, `AUTOCFG_URL_PATTERN` expands to the server URL plus `${SN}.cfg`. The scripts fetch the file with `wget`, load it with `setsyscfg -f`, and save it with `syscfgctl save`. The refresh scripts can save settings before a service applies them. The HTTP listener accepts the standard request and the GST startup suffix. The deployment uses the plain firmware file format on the protected network. Set any firmware-specific configuration encryption mode to its plain-file setting for this listener. [GoIP-1 defaults](../research/firmware_analysis/extracted/goip1_root/usr/etc/syscfg.default#L20-L24) · [GST startup](../research/firmware_analysis/extracted/gst_base/etc/init.d/autocfg.start#L19-L31) · [GST refresh](../research/firmware_analysis/extracted/gst_base/etc/init.d/autocfg.refresh#L65-L76) · [GS startup](../research/firmware_analysis/extracted/gs_app/etc/rc.d/init.d/autocfg.start#L19-L31) · [SMBT32 startup](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/autocfg.start#L19-L31)
+The firmware starts Auto-provision with `AUTOCFG=1`. In the reviewed builds, `AUTOCFG_URL_PATTERN` expands to the server URL plus `${SN}.cfg`. The scripts fetch the file with `wget`, load it with `setsyscfg -f`, and save it with `syscfgctl save`. The refresh scripts can save settings before a service applies them. The HTTP listener accepts the standard request and the GST startup suffix. This listener uses the plain firmware file format. Set any firmware-specific configuration encryption mode to its plain-file setting for this listener. [GoIP-1 defaults](../research/firmware_analysis/extracted/goip1_root/usr/etc/syscfg.default#L20-L24) · [GST startup](../research/firmware_analysis/extracted/gst_base/etc/init.d/autocfg.start#L19-L31) · [GST refresh](../research/firmware_analysis/extracted/gst_base/etc/init.d/autocfg.refresh#L65-L76) · [GS startup](../research/firmware_analysis/extracted/gs_app/etc/rc.d/init.d/autocfg.start#L19-L31) · [SMBT32 startup](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/autocfg.start#L19-L31)
 
 The gateway firmware reads `L<n>_SMS_*` for each physical line. The profile also sets the device-level `RADMIN_*` and `SMB_*` fields. The SMBT32 profile sets `SMB_MODE="cli"` for the external SIM server and uses the bank's own ID and password. Scheduler used separate credentials for the module and bank roles. [GST SMS settings](../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/include/line4_sms_settings.html#L1-L8) · [GoIP-1 SMS settings](../research/firmware_analysis/extracted/goip1_root/usr/share/httpd/default/en_US/include/line1_sms_settings.html#L1-L8) · [RADMIN settings](../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/include/ata_remote_setting.html#L1-L18) · [GS Remote SIM settings](../research/firmware_analysis/extracted/gs_app/share/httpd/default/en_US/include/preference.html#L36-L47) · [SMBT32 mode](../research/firmware_analysis/extracted/smb_app_lzma/share/httpd/default/en_US/include/smb_setting.html#L1-L10) · [Original Scheduler](../research/server_analysis/GoIP_Reverse_Analysis/reference_php/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__sqlsend.php#L36-L48)

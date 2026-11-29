@@ -1,5 +1,4 @@
 import asyncio
-from ipaddress import IPv4Network
 import socket
 from uuid import uuid4
 
@@ -7,6 +6,7 @@ from pydantic import SecretStr
 
 from goipcontrol import gateway_listener
 from goipcontrol.database import Connection, migrate
+from goipcontrol.device_networks import DeviceNetworks
 from goipcore.remote import RC4
 from portal.api import dispatch
 
@@ -66,7 +66,7 @@ class GatewayRegistrationTests(PostgresCase):
         with self.client() as admin:
             headers = self.login(admin)
             self.configure(admin, headers, 'sms', 'fixture-sms-key')
-            self.configure(admin, headers, 'radmin', 'fixture-radmin-key')
+            self.configure(admin, headers, 'radmin', 'fixture-radmin-key', source='127.0.0.3')
             asyncio.run(self.exercise_sockets())
             items = admin.get(self.path).json()['items']
             self.assertEqual({item['protocol'] for item in items if item['last_seen']}, {'sms', 'radmin'})
@@ -74,7 +74,7 @@ class GatewayRegistrationTests(PostgresCase):
     async def exercise_sockets(self):
         loop = asyncio.get_running_loop()
         key = bytes.fromhex('a1' * 32)
-        allowed = IPv4Network('127.0.0.1/32')
+        allowed = DeviceNetworks('127.0.0.1/32,127.0.0.3/32')
         udp = gateway_listener.SmsDatagrams(self.settings, key, allowed)
         transport, _ = await loop.create_datagram_endpoint(lambda: udp, local_addr=('127.0.0.1', 0))
         worker = asyncio.create_task(udp.run())
@@ -97,7 +97,7 @@ class GatewayRegistrationTests(PostgresCase):
         tcp = gateway_listener.RadminConnections(self.settings, key, allowed)
         async with await asyncio.start_server(tcp.handle, '127.0.0.1', 0) as server:
             address = server.sockets[0].getsockname()
-            reader, writer = await asyncio.open_connection(*address)
+            reader, writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
             writer.write(RC4(b'wrong').update(b'RADMIN: fixture-gateway\n'))
             await writer.drain()
             writer.write_eof()
@@ -106,7 +106,7 @@ class GatewayRegistrationTests(PostgresCase):
             await writer.wait_closed()
             self.assertEqual(tcp.active, {})
 
-            reader, writer = await asyncio.open_connection(*address)
+            reader, writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
             encrypted = RC4(b'fixture-radmin-key').update(b'RADMIN: fixture-gateway\n')
             try:
                 writer.write(encrypted[:4])

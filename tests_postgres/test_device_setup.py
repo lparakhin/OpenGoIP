@@ -15,6 +15,8 @@ from test_foundation import PostgresCase
 
 SOURCE = '10.42.0.14'
 ADDRESS = '10.42.0.10'
+OTHER_SITE = '198.51.100.41'
+ALLOWED_SITES = f'{SOURCE}/32, {OTHER_SITE}/32'
 
 
 def fixture(kind='gateway', capacity=4, serial='FIXTURE123', profile='goip-gst', base=703):
@@ -48,13 +50,13 @@ class DeviceSetupTests(PostgresCase):
         return f'/api/v1/devices/{ident}/setup'
 
     def firmware(self, source=SOURCE):
-        return TestClient(provision_listener.create_app(self.settings, '10.42.0.0/24'),
+        return TestClient(provision_listener.create_app(self.settings, ALLOWED_SITES),
                           client=(source, 4400), base_url=f'http://{ADDRESS}:3977')
 
     def test_gateway_setup_and_vendor_request(self):
         migrate(self.settings)
         body = fixture()
-        with self.client() as portal, self.firmware() as gst, self.firmware('10.42.0.15') as other_peer:
+        with self.client() as portal, self.firmware() as gst, self.firmware(OTHER_SITE) as other_peer:
             headers = self.login(portal)
             response = self.submit(portal, headers, body, idem='create-fixture')
             self.assertEqual(response.status_code, 200, response.text)
@@ -75,6 +77,8 @@ class DeviceSetupTests(PostgresCase):
             fetch = url + 'FIXTURE123.cfg'
             self.assertEqual(portal.get(urlsplit(fetch).path + '?FIXTURE123.cfg').status_code, 404)
             self.assertEqual(other_peer.get(fetch, headers={'X-Forwarded-For': SOURCE}).status_code, 404)
+            with self.firmware('10.42.0.15') as outside_allowlist:
+                self.assertEqual(outside_allowlist.get(fetch).status_code, 404)
             self.assertEqual(gst.get(url + 'different.cfg').status_code, 404)
             self.assertEqual(gst.get(fetch + '&bogus=1').status_code, 404)
             wrong_ticket = url[:-2] + ('a' if url[-2] != 'a' else 'b') + '?FIXTURE123.cfg'
@@ -122,7 +126,7 @@ class DeviceSetupTests(PostgresCase):
 
     def test_atomic_rollback_and_restore_revocation(self):
         migrate(self.settings)
-        with self.client() as portal, self.firmware() as goip1:
+        with self.client() as portal, self.firmware() as goip1, self.firmware(OTHER_SITE) as gs_client:
             headers = self.login(portal)
             body = fixture(capacity=1, serial='GoIP1Fixture', profile='goip1-ghsfvt')
             bad = deepcopy(body)
@@ -140,9 +144,10 @@ class DeviceSetupTests(PostgresCase):
             self.assertIn('L1_SMS_SENDER="1"', single.text)
             self.assertNotIn('SMB_SVR1', single.text)
             gs = fixture(serial='GSFixture', profile='goip-gs', base=705)
+            gs['setup']['source_ip'] = OTHER_SITE
             gs_id = self.submit(portal, headers, gs).json()['id']
             gs_url = portal.get(self.path(gs_id)).json()['setup']['provision_url']
-            gs_profile = goip1.get(gs_url + 'GSFixture.cfg')
+            gs_profile = gs_client.get(gs_url + 'GSFixture.cfg')
             self.assertEqual(gs_profile.status_code, 200)
             self.assertIn('L4_SMS_SENDER="1"', gs_profile.text)
             self.assertNotIn('SMB_SVR1', gs_profile.text)
@@ -151,6 +156,8 @@ class DeviceSetupTests(PostgresCase):
             self.assertEqual(goip1.get(url + 'GoIP1Fixture.cfg').status_code, 404)
             self.login(portal)
             self.assertIsNone(portal.get(path).json()['setup']['provision_url'])
+        with self.assertRaisesRegex(ValueError, 'requires specific device IPv4'):
+            provision_listener.create_app(self.settings, '0.0.0.0/1,128.0.0.0/1')
 
     def test_bank_profile_and_existing_credentials(self):
         body = fixture(kind='simbank', capacity=32, serial='SmbFixture', profile='smbt32')

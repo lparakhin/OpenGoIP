@@ -1,10 +1,10 @@
 # Register a GoIP gateway
 
-Use the PostgreSQL portal. SMS and RADMIN registration require schema 16 or later. Connect the gateway and the server through a protected device network. The native SMS protocol sends passwords in plaintext. RADMIN uses legacy RC4. Configure the host firewall to allow the device traffic on the protected path.
+Use the PostgreSQL portal. SMS and RADMIN registration require schema 16 or later. You can use the VPS public IPv4 address or an address on a private route. The native SMS protocol sends passwords in plaintext. RADMIN uses legacy RC4. Restrict access to the approved source addresses. [Direct Internet setup](DEVICE_AUTO_PROVISION_EN.md#start-the-listeners)
 
 **Remote SIM** has its own server address, base ID, password, transport, and listener. It requires schema 17. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md)
 
-Use **Device setup** to save the selected RADMIN, SMS Server, and Remote SIM settings in one operation. Optional Auto-provision serves the same settings to the device over the protected network. [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
+Use **Device setup** to save the selected RADMIN, SMS Server, and Remote SIM settings in one operation. Optional Auto-provision serves the same settings to the approved device address. [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
 
 ## Prepare the server
 
@@ -20,7 +20,7 @@ cd /srv/opengoip
 )
 ```
 
-Set these variables for the protected interface and the network from which the listener receives gateway traffic. Replace the example addresses with your addresses.
+Set these variables for the VPS interface and the source addresses from which the listener receives gateway traffic. You can specify multiple source IPv4 addresses or CIDR networks. Separate the entries with commas. Replace the example addresses with your addresses.
 
 ```bash
 export GOIP_DEVICE_BIND_IP=10.42.0.10
@@ -35,8 +35,8 @@ The base Compose file publishes the portal. The additional file publishes UDP 44
 ## Configure the gateway
 
 1. Add the gateway to inventory with its actual number of lines. Open its details and select **Gateway registration**.
-2. In **SMS Server**, select the physical line. Enter the **SMS Client ID** and **Password** that the gateway will use on the SMS page of that line. Set **SMS Server IP** on the gateway to the protected listener address and **SMS Server Port** to 44444.
-3. In **Remote Control**, enter the **Remote Server ID** and **Remote Server Key** that the gateway will use in Preferences. Set **Remote Server** on the gateway to the protected listener address and **Remote Server Port** to 1920. Enable **Remote Control**.
+2. In **SMS Server**, select the physical line. Enter the **SMS Client ID** and **Password** that the gateway will use on the SMS page of that line. Set **SMS Server IP** on the gateway to the listener address that the gateway can reach. Set **SMS Server Port** to 44444.
+3. In **Remote Control**, enter the **Remote Server ID** and **Remote Server Key** that the gateway will use in Preferences. Set **Remote Server** on the gateway to the listener address that the gateway can reach. Set **Remote Server Port** to 1920. Enable **Remote Control**.
 4. For each transport, enter the gateway source IPv4 address as seen by the listener. Save the portal credentials before changing the destination on the gateway.
 5. Check **Last accepted registration** for each transport. The portal reports authentication evidence. SMS submission, cellular registration, and remote web access have separate acceptance checks.
 

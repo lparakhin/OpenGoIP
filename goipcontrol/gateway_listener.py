@@ -1,7 +1,7 @@
 """Opt-in native listeners for gateway registration on the device network."""
 
 import asyncio
-from ipaddress import IPv4Address, IPv4Network
+from ipaddress import IPv4Address
 import logging
 import socket
 
@@ -10,6 +10,7 @@ from cryptography.exceptions import InvalidTag
 from goipcore import remote, sms_wire
 
 from .database import Connection, require_current_schema
+from .device_networks import DeviceNetworks
 from . import gateway_registration as registration
 
 
@@ -139,7 +140,7 @@ class RadminConnections:
 
 async def listen(settings, host, sms_port, radmin_port, network):
     host = str(IPv4Address(host))
-    allowed = IPv4Network(network)
+    allowed = DeviceNetworks(network)
     key = registration.wrapping_key(settings)
     with Connection(settings) as db:
         require_current_schema(db)

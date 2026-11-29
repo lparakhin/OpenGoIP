@@ -619,6 +619,7 @@ function setupSections(data={}){
   const source=setup?.source_ip||remote?.source_ip||sim?.source_ip||items[0]?.source_ip||'';
   return `<label>OpenGoIP server IPv4 address<input name="setup_server" required maxlength="15" value="${esc(setup?.server_ip||'')}"></label>
     <label>Device source IPv4 address<input name="setup_source" required maxlength="15" value="${esc(source)}"></label>
+    <p class="field-hint">If the device connects over the Internet, use the site's public egress IPv4 address.</p>
     ${setupService('radmin','RADMIN · TCP 1920',setup?.radmin??true,`
       <label>Remote Server ID<input name="setup_radmin_id" required maxlength="128" value="${esc(remote?.wire_id||'')}"></label>
       ${setupPassword('radmin_secret','Remote Server Key',128)}`)}
@@ -634,7 +635,7 @@ function setupSections(data={}){
     ${setupService('provision','Auto-provision · HTTP 3977',Boolean(setup?.provision_url),`
       <label>Firmware profile<select name="setup_profile" data-profile="${esc(setup?.profile||'')}" required></select></label>
       <label>Refresh interval, seconds<input name="setup_refresh" type="number" min="0" max="86400" required value="${setup?.profile?setup.refresh_seconds:600}"></label>
-      <p class="field-hint">Use the exact serial number from the device. Connect it through the protected device network.</p>
+      <p class="field-hint">Use the exact device serial number. The device downloads the profile over HTTP.</p>
       ${setup?.provision_url?`
         <label>Provision Server URL<input data-provision-url type="password" readonly value="${esc(setup.provision_url)}"></label>
         <div class="modal-actions"><button type="button" data-copy-provision>Copy Provision Server URL</button></div>
@@ -750,7 +751,7 @@ async function showGatewayRegistration(id,protocol){
       ${ready?`${idField}
         <label>${sim?'SIM password':sms?'SMS password':'Remote Server Key'}<input name="secret" type="password" required maxlength="${sim?63:128}" autocomplete="new-password"></label>
         <label>Source IPv4 address<input name="source_ip" value="${esc(simSettings?.source_ip??'')}" required maxlength="15"></label>
-        <p class="field-hint">Enter the source address observed by the listener on the protected network.</p>`:
+        <p class="field-hint">Enter the source IPv4 address that the listener sees. For Internet access, use the site's public egress address.</p>`:
         '<p class="error">Configure the gateway credential store on the server first.</p>'}
     </div>
     <p id="form-error" class="error" role="alert"></p>

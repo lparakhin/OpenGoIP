@@ -31,3 +31,12 @@ Migration 018 stores the selected device services and the profile access state. 
 | SEC-01, SEC-03 to SEC-06, COMP-P0-03 | `GOIP_TEST_MODULE=test_device_setup bash tools/test_postgres.sh --browser` tests atomic creation, idempotency, profile selection, the four firmware variants, credential retention, source checks, revocation, and restore invalidation. Chromium submits the four-line gateway form and checks the profile URL and separate credential fields. |
 | COMP-P0-03, deployment | An isolated Compose run starts the portal and all three listeners. A synthetic GST peer downloads its configuration over HTTP 3977. The SMS, RADMIN, and Remote SIM listeners accept the credentials from that configuration. The backup exercise restores schema 18. |
 | COMP-P0-01 to COMP-P0-06 | Hardware read-back, firmware-specific apply behavior, and native registration after a physical download remain to be verified. |
+
+## Direct Internet access from multiple sites
+
+The listeners accept a comma-separated list of source IPv4 addresses or CIDR networks. A VPS can publish the listeners on its public IPv4 interface. Each device continues to use its own source address and credentials. The PostgreSQL schema remains at 18. [Deployment and port details](../DEVICE_AUTO_PROVISION_EN.md#start-the-listeners)
+
+| Requirement | Verification |
+|---|---|
+| DIST-05, COMP-P0-03 | PostgreSQL tests exercise SMS, RADMIN, and Remote SIM registrations from two source addresses. Provisioning tests accept profiles from two separate sites and reject mismatched or unlisted sources. |
+| DIST-05, deployment | A Compose test starts all listeners with two source addresses. The gateway and bank fixtures download their own profiles and register. The profile listener rejects a request from a third address and a request for the other device's profile. |

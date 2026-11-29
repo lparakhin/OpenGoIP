@@ -539,7 +539,7 @@ setup_sim['secret'] = {**setup_secret, 'maxLength': 63}
 firmware_profile = {'type': 'string', 'enum': ['goip1-ghsfvt', 'goip-gst', 'goip-gs', 'smbt32']}
 refresh_interval = {'type': 'integer', 'minimum': 0, 'maximum': 86400}
 setup_fields = {
-    'server_ip': string('Protected address of the OpenGoIP listeners.', format='ipv4'),
+    'server_ip': string('Address of the OpenGoIP listeners that the devices can reach.', format='ipv4'),
     'source_ip': string('IPv4 address that the OpenGoIP listeners see.', format='ipv4'),
     'radmin': {'anyOf': [request(setup_legacy, tuple(setup_legacy)), {'type': 'null'}]},
     'sms': {'type': ['array', 'null'], 'items': request({
