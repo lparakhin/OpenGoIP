@@ -10,11 +10,15 @@ from .sim import DEVICE_MAGIC, MANAGER_MAGIC, binding_command, signature
 BANK = 1
 MODULE = 2
 REGISTER = (1, 3, 101)
+BANK_TEXT_LENGTHS = {76: 15, 77: 20}
+BANK_REPORTS = (10, 11, 93, *BANK_TEXT_LENGTHS)
+HEX_DIGITS = b'0123456789ABCDEFabcdef'
 TRANSPORTS = ('udp', 'udp_rc4', 'tcp_rc4')
 MAX_FRAME = 4096
 HEADER = struct.Struct('<IIHHi')
 SIGNED_ROLES = {0:(BANK,MODULE), 1:(BANK,MODULE), 3:(MODULE,), 10:(BANK,), 11:(BANK,),
-                50:(MODULE,), 100:(MODULE,), 101:(MODULE,), 200:(MODULE,), 201:(BANK,)}
+                50:(MODULE,), 76:(BANK,), 77:(BANK,), 93:(BANK,), 100:(MODULE,),
+                101:(MODULE,), 200:(MODULE,), 201:(BANK,)}
 CONTROLS = (10, 11, 90, 91, 201)
 
 
@@ -44,7 +48,10 @@ class SignedFrame:
         body = raw[32:]
         if command == 100 and len(body) != 8:
             raise ValueError('The signed probe requires two timestamp words')
-        if command not in (0,100) and body:
+        if expected := BANK_TEXT_LENGTHS.get(command):
+            if len(body) != expected or any(byte not in HEX_DIGITS for byte in body):
+                raise ValueError('Invalid SMBT32 inventory report')
+        elif command not in (0,100) and body:
             raise ValueError('Unexpected signed frame body')
         if command == 0 and not body:
             raise ValueError('An opaque card fragment is empty')
@@ -176,6 +183,15 @@ def udp_frame(data, transport, key=b'', *, max_frame=MAX_FRAME):
     return RC4(key).update(data) if transport == 'udp_rc4' else data
 
 
+def encrypted_frame_size(prefix, key, max_frame=MAX_FRAME):
+    if len(prefix) != 8:
+        raise ValueError('Invalid encrypted TCP prefix')
+    magic, length = struct.unpack('<II', RC4(key).update(prefix))
+    if magic != DEVICE_MAGIC or not 16 <= length <= max_frame:
+        raise ValueError('Invalid encrypted TCP prefix')
+    return length
+
+
 class EncryptedFrames:
     def __init__(self, key, max_frame=MAX_FRAME):
         if not key or not 16 <= max_frame <= 65535:
@@ -198,10 +214,7 @@ class EncryptedFrames:
                 self._buffer.extend(data[index:end])
                 index = end
                 if self._size is None and len(self._buffer) == 8:
-                    magic, length = struct.unpack('<II', RC4(self._key).update(self._buffer))
-                    if magic != DEVICE_MAGIC or not 16 <= length <= self._max:
-                        raise ValueError('Invalid encrypted TCP prefix')
-                    self._size = length
+                    self._size = encrypted_frame_size(self._buffer, self._key, self._max)
                 if self._size is not None and len(self._buffer) == self._size:
                     plain = RC4(self._key).update(self._buffer)
                     result.append(plain[:4] + plain[8:])

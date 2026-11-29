@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import AsyncExitStack
+from dataclasses import dataclass, field
 from ipaddress import IPv4Address
 import logging
 import socket
@@ -19,12 +20,21 @@ LOG = logging.getLogger(__name__)
 CONNECTION_LIMIT = 256
 FIRST_REGISTRATION_SECONDS = 5
 REGISTRATION_IDLE_SECONDS = 120
+MAX_PACKET = records.SIGNED_LENGTH + max(wire.BANK_TEXT_LENGTHS.values())
+ADMITTED_COMMANDS = wire.REGISTER + wire.BANK_REPORTS
 MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND (c.source_ip=? OR c.source_ip IS NULL) AND c.transport=?'
+
+
+@dataclass(frozen=True)
+class Admitted:
+    reply: bytes | None
+    generation: str
+    cipher: bytes = field(repr=False)
 
 
 def normalize(packet, transport, cipher=b''):
     if transport == 'tcp_rc4':
-        decoder = wire.EncryptedFrames(cipher, max_frame=records.SIGNED_LENGTH + 4)
+        decoder = wire.EncryptedFrames(cipher, max_frame=MAX_PACKET + 4)
         frames = decoder.feed(packet)
         decoder.eof()
         if len(frames) != 1:
@@ -35,9 +45,12 @@ def normalize(packet, transport, cipher=b''):
 
 def accepted(db, frame, entry, password, cipher, transport, generation, peer):
     if ((frame.source_role, frame.wire_id) != (entry['role'], entry['wire_id'])
-            or frame.command not in wire.REGISTER or (generation and entry['generation'] != generation)
+            or frame.command not in ADMITTED_COMMANDS
+            or (generation and entry['generation'] != generation)
             or not frame.authentic(password)):
         return None
+    if frame.command in wire.BANK_REPORTS:
+        return Admitted(None, entry['generation'], cipher)
     reply = (wire.encode_transport(frame.encode(), transport, cipher)
              if transport.endswith('_rc4') else frame.encode())
     with db.write_transaction():
@@ -48,19 +61,19 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer):
         )
         if updated.rowcount == 1:
             device_connections.write(db, 'sim', transport, 'accepted', peer, entry['device_id'], entry['ordinal'])
-            return reply, entry['generation']
+            return Admitted(reply, entry['generation'], cipher)
     return None
 
 
 def register(settings, key, packet, source, transport, generation=None, *, port=None):
     peer = (source, port)
-    size = records.SIGNED_LENGTH + (4 if transport == 'tcp_rc4' else 0)
-    if len(packet) != size:
+    offset = 4 if transport == 'tcp_rc4' else 0
+    if not records.SIGNED_LENGTH + offset <= len(packet) <= MAX_PACKET + offset:
         return None
     with Connection(settings) as db:
         if not transport.endswith('_rc4'):
             frame = wire.SignedFrame.decode(packet)
-            if frame.command not in wire.REGISTER:
+            if frame.command not in ADMITTED_COMMANDS:
                 return None
             entry = db.execute(
                 MATCHING_SOURCE + ' AND c.role=? AND c.wire_id=?',
@@ -100,6 +113,22 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
     return None
 
 
+async def read_tcp_packet(reader, mode, cipher):
+    if mode == 'tcp_rc4':
+        if not cipher:
+            # The initial keepalive or bank state report has no body.
+            return await reader.readexactly(records.SIGNED_LENGTH + 4)
+        prefix = await reader.readexactly(8)
+        size = wire.encrypted_frame_size(prefix, cipher, MAX_PACKET + 4)
+    else:
+        prefix = await reader.readexactly(wire.HEADER.size)
+        _, _, command, role, _ = wire.HEADER.unpack(prefix)
+        size = records.SIGNED_LENGTH
+        if role == wire.BANK:
+            size += wire.BANK_TEXT_LENGTHS.get(command, 0)
+    return prefix + await reader.readexactly(size - len(prefix))
+
+
 class SimDatagrams(asyncio.DatagramProtocol):
     def __init__(self, settings, key, allowed, mode):
         self.settings = settings
@@ -112,7 +141,8 @@ class SimDatagrams(asyncio.DatagramProtocol):
         self.transport = transport
 
     def datagram_received(self, packet, peer):
-        if len(packet) == records.SIGNED_LENGTH and IPv4Address(peer[0]) in self.allowed and not self.queue.full():
+        if (records.SIGNED_LENGTH <= len(packet) <= MAX_PACKET
+                and IPv4Address(peer[0]) in self.allowed and not self.queue.full()):
             self.queue.put_nowait((packet, peer))
 
     async def run(self):
@@ -123,10 +153,10 @@ class SimDatagrams(asyncio.DatagramProtocol):
                     result = await asyncio.to_thread(register, self.settings, self.key, packet, peer[0], self.mode, port=peer[1])
                 except (ValueError, InvalidTag):
                     result = None
-                if result is not None:
-                    self.transport.sendto(result[0], peer)
-                else:
+                if result is None:
                     await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', self.mode, peer)
+                elif result.reply is not None:
+                    self.transport.sendto(result.reply, peer)
             except Exception:
                 LOG.error('Remote SIM UDP registration processing failed')
 
@@ -144,22 +174,23 @@ class SimConnections:
             writer.close()
             return
         self.clients += 1
-        generation = None
-        size = records.SIGNED_LENGTH + (4 if mode == 'tcp_rc4' else 0)
+        admitted = None
         try:
             while True:
-                timeout = REGISTRATION_IDLE_SECONDS if generation else FIRST_REGISTRATION_SECONDS
-                packet = await asyncio.wait_for(reader.readexactly(size), timeout)
+                generation = admitted.generation if admitted else None
+                timeout = REGISTRATION_IDLE_SECONDS if admitted else FIRST_REGISTRATION_SECONDS
                 try:
+                    packet = await asyncio.wait_for(read_tcp_packet(reader, mode, admitted.cipher if admitted else b''), timeout)
                     result = await asyncio.to_thread(register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1])
                 except (ValueError, InvalidTag):
                     result = None
                 if result is None:
                     await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer)
                     return
-                reply, generation = result
-                writer.write(reply)
-                await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
+                admitted = result
+                if admitted.reply is not None:
+                    writer.write(admitted.reply)
+                    await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
         except (TimeoutError, asyncio.IncompleteReadError, ConnectionError, ValueError, InvalidTag):
             pass
         except Exception:

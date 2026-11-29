@@ -9,6 +9,7 @@ from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcore import sim_transport as wire
 from portal.api import dispatch
+from tools.protocol_reference_v0_13 import sim_wire_reference as reference
 
 from test_foundation import PostgresCase
 
@@ -45,9 +46,9 @@ class RemoteSimRegistrationTests(PostgresCase):
     def path(device):
         return '/api/v1/devices/' + device + '/registration'
 
-    def provision(self, client, headers, device, transport, *, source='127.0.0.1'):
+    def provision(self, client, headers, device, transport, *, source='127.0.0.1', base_id=BASE_ID):
         result = client.post(self.path(device), headers={**headers, 'Idempotency-Key': uuid4().hex}, json={
-            'protocol': 'sim', 'line': 0, 'source_ip': source, 'base_id': BASE_ID,
+            'protocol': 'sim', 'line': 0, 'source_ip': source, 'base_id': base_id,
             'transport': transport, 'secret': PASSWORD, 'encryption_key': CIPHER if transport.endswith('_rc4') else '',
             'data_format': 'long' if device == self.gateway else '',
         })
@@ -99,7 +100,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                     wrong = self.packet(ident, 1, role, mode, 'wrong')
                     for address in ('192.0.2.8', '198.51.100.31'):
                         response = remote_sim_listener.register(self.settings, WRAPPING_KEY, frame, address, mode)
-                        self.assertEqual(response[0], frame)
+                        self.assertEqual(response.reply, frame)
                         self.assertIsNone(remote_sim_listener.register(self.settings, WRAPPING_KEY, wrong, address, mode))
 
     @staticmethod
@@ -148,6 +149,10 @@ class RemoteSimRegistrationTests(PostgresCase):
             await loop.sock_sendto(sender, wrong, peer)
             with self.assertRaises(TimeoutError):
                 await asyncio.wait_for(loop.sock_recvfrom(sender, 128), 0.3)
+            report = self.packet(ID + 31, 93, wire.BANK, mode)
+            await loop.sock_sendto(sender, report, peer)
+            with self.assertRaises(TimeoutError):
+                await asyncio.wait_for(loop.sock_recvfrom(sender, 128), 0.3)
             valid = self.packet(ID + 31, 1, wire.BANK, mode)
             await loop.sock_sendto(sender, valid, peer)
             answer, _ = await asyncio.wait_for(loop.sock_recvfrom(sender, 128), 5)
@@ -157,6 +162,71 @@ class RemoteSimRegistrationTests(PostgresCase):
             worker.cancel()
             await asyncio.gather(worker, return_exceptions=True)
             transport.close()
+
+    def test_smbt32_reports_do_not_interrupt_tcp_registration(self):
+        with self.client() as admin:
+            headers = self.login(admin)
+            for mode in ('tcp', 'tcp_rc4'):
+                with self.subTest(mode=mode):
+                    self.provision(admin, headers, self.bank, mode, base_id=1)
+                    asyncio.run(self.exercise_bank_tcp(mode))
+                    slot = admin.get(self.path(self.bank)).json()['sim'][0]
+                    self.assertEqual(slot['wire_id'], 101)
+                    self.assertTrue(slot['last_seen'])
+                    self.assertEqual(slot['last_command'], 1)
+
+    async def exercise_bank_tcp(self, mode):
+        connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
+
+        def packet(opcode, *, wire_id=101, sequence=101, body=b'', password=PASSWORD):
+            frame = reference.authenticated_packet(wire_id, opcode, 1, sequence, password.encode(), body)
+            return reference.encode_encrypted_tcp(frame, CIPHER.encode()) if mode == 'tcp_rc4' else frame
+
+        async def handle(reader, writer):
+            await connections.handle(reader, writer, mode)
+
+        async with await asyncio.start_server(handle, '127.0.0.1', 0) as server:
+            address = server.sockets[0].getsockname()
+            reader, writer = await asyncio.open_connection(*address)
+            try:
+                writer.write(packet(93, password='wrong-fixture-password'))
+                await writer.drain()
+                self.assertEqual(await asyncio.wait_for(reader.read(1), 5), b'')
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+            reader, writer = await asyncio.open_connection(*address)
+            try:
+                startup = packet(93)
+                writer.write(startup[:7])
+                await writer.drain()
+                writer.write(startup[7:])
+                await writer.drain()
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(reader.read(1), 0.15)
+                with Connection(self.settings) as db:
+                    self.assertIsNone(db.execute(
+                        'SELECT last_seen FROM remote_sim_credentials WHERE device_id=? AND ordinal=1', (self.bank,),
+                    ).fetchone()['last_seen'])
+
+                keepalive = packet(1)
+                writer.write(keepalive + packet(10))
+                await writer.drain()
+                self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
+                imsi = packet(76, sequence=102, body=b'250020123456789')
+                iccid = packet(77, sequence=103, body=b'8912345678901234567F')
+                writer.write(imsi + iccid[:13])
+                await writer.drain()
+                writer.write(iccid[13:] + keepalive)
+                await writer.drain()
+                self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
+                writer.write(packet(1, wire_id=102, sequence=102))
+                await writer.drain()
+                self.assertEqual(await asyncio.wait_for(reader.read(1), 5), b'')
+            finally:
+                writer.close()
+                await writer.wait_closed()
 
     def test_scope_card_data_and_revocation(self):
         with self.client() as admin:

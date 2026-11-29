@@ -143,6 +143,8 @@ The codes below are device protocol, not manager.. `→C` - from device to centr
 | 200/201 | bidirectional | Client type negotiation paths | Type-matching, not card file access |
 | 202 | →C | Single port check | Separate server handler |
 
+The reviewed SMBT32 can send A93 before A1 on TCP reconnect, followed by A10. After the A1 reply, the device can send the A76 and A77 identity reports. The bank's card reader formats the reported IMSI as 15 hexadecimal characters and the ICCID as 20 hexadecimal characters in this build. The TCP registration listener uses these exact lengths to read the two reports. Other SIM card frames retain their separate framing requirements. [Reconnect](../research/firmware_analysis/results/smb_sim/annotated/0000b440_FUN_0000b440.c#L34-L45) · [Signed state builder](../research/firmware_analysis/results/smb_sim/annotated/0000a058_FUN_0000a058.c#L30-L60) · [A1 handler](../research/firmware_analysis/results/smb_sim/annotated/0000ac74_FUN_0000ac74.c#L60-L71) · [Card reader](../research/firmware_analysis/results/smb_sim/annotated/0000d420_FUN_0000d420.c#L22-L77)
+
 U: Not all command bodies of this card are summarized in final typed schemas. Up to dispatch, source-linked serializer specific functions are required. The full raw C of each specified branch is stored in research; code of unknown type is not declared supported by one table. Types 10/11/50 are not file IDs/INS.
 
 ## 6. Manager binding and his own controller

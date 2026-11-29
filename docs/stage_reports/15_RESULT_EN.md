@@ -109,3 +109,11 @@ The portal reads the firmware `sim_status.xml` response through a scoped RADMIN 
 |---|---|
 | SIM-09/10, IAM-02/03 | `test_native_remote_web` upgrades schema 23, uses a synthetic RADMIN bank, and checks Basic authentication, presence, power, ICCID, IMSI, malformed XML, credential rotation, and viewer redaction. |
 | COMP-P0-06/07 | `bash tools/test_postgres.sh --browser` checks the PostgreSQL workflows and the bank actions and columns in Chromium. The production firmware response on the physical bank still needs verification. |
+
+## SMBT32 startup registration
+
+The TCP listener keeps the connection open after a valid signed bank state report. The SMBT32 reconnect sequence can send A93 first, then A1 and A10. The listener records registration when it accepts A1. A10, A11, A76, A77, and A93 provide no registration result. The listener consumes these reports without saving their payloads. [Native SIM specification](../NATIVE_SIM_PROTOCOL_SPEC_EN.md#5-teams-and-directions)
+
+| Requirement | Verification |
+|---|---|
+| COMP-P0-03, SEC-03 to SEC-06 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks signed A93 before A1 for base ID 1. The TCP cases split and combine frames, check the exact A1 reply, and send A76 and A77 after registration. The tests cover plain and RC4 modes, a wrong password, and a different slot on the same socket. Physical registration still needs verification. |
