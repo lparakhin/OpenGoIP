@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from goipcore import sim_transport as wire
 from goipcore.card_transport import ATR, MAX_ATR, CardProvider, T0Command, response_apdu, short_apdu
 from portal.db import uid
+from portal.inventory import bank_slot_observations
 from portal.resources import row
 
 from .database import Connection
@@ -30,6 +31,9 @@ class CardLease:
 
 def card_slot_status(db, user, slot_id):
     row(db, 'slots', slot_id, user)
+    observed = bank_slot_observations(db, user, [slot_id]).get(slot_id)
+    if observed:
+        return {'slot_id': slot_id, 'synthetic': False, **observed}
     state = db.execute(
         'SELECT s.presence,s.power,s.source_epoch,s.observed_at, '
         'EXISTS (SELECT 1 FROM sims c WHERE c.id=s.sim_id AND c.slot_id=s.slot_id AND c.enabled=1) AS identified '

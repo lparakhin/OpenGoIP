@@ -9,6 +9,7 @@ from portal.resources import APIError, audit, row
 
 from .database import Connection
 from .jobs import change_status
+from . import simbank_observations
 
 
 REMOTE_ID = re.compile(r'[0-9a-f]{32}')
@@ -260,7 +261,7 @@ class LeaseAuthority:
             audit(db, {'username': 'remote-broker'}, 'remote.ready', remote_id)
             return token
 
-    def authorize(self, remote_id, token, *, start=False, touch=False):
+    def authorize(self, remote_id, token, *, start=False, touch=False, bank_status=False, snapshot=None):
         if not TOKEN.fullmatch(token):
             return None
         with Connection(self.settings) as db, db.write_transaction():
@@ -268,6 +269,18 @@ class LeaseAuthority:
             if (not lease or lease['state'] not in ('ready','active') or bool(lease['radmin_generation']) != self.native
                     or not hmac.compare_digest(lease['web_session_hash'], digest(token))):
                 return None
+            if bank_status or snapshot is not None:
+                bank = self.native and db.execute(
+                    "SELECT id FROM devices WHERE id=? AND kind='simbank' AND capacity=?",
+                    (lease['device_id'], simbank_observations.SLOT_COUNT),
+                ).fetchone()
+                if not bank:
+                    raise APIError(409, 'SIM card status requires an SMBT32 SIM Bank')
+                if snapshot is not None:
+                    observed_at, observations = snapshot
+                    simbank_observations.store(
+                        db, bank['id'], lease['radmin_generation'], observed_at, observations,
+                    )
             if start or touch:
                 db.execute('UPDATE remote_lab_leases SET last_activity=clock_timestamp() WHERE remote_id=?', (remote_id,))
             if start and lease['state'] == 'ready':

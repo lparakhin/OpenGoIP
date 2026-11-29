@@ -5,7 +5,7 @@ let softsimTemplates=[], softsimRows=[];
 let simSummaryFilters={};
 let summaryEnabled=false, summaryAssets, closeSummary, closeRecords;
 const oldSummaryTitle='Platform overview';
-const statusNames={unknown:'Unknown',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',issued:'Grant issued',ready:'Ready',active:'Active',expired:'Expired',revoked:'Closed',queued:'Queued',claimed:'Claimed',dispatching:'Executing simulation',simulated:'Simulation complete',bound:'Bound',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
+const statusNames={unknown:'Unknown',present:'Present',absent:'Empty',on:'On',off:'Off',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',issued:'Grant issued',ready:'Ready',active:'Active',expired:'Expired',revoked:'Closed',queued:'Queued',claimed:'Claimed',dispatching:'Executing simulation',simulated:'Simulation complete',bound:'Bound',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
 const labels={name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'Phone number',operator:'Operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
 const specs={
  dashboard:{title:'Platform overview',desc:'Infrastructure status and recent activity.',icon:'grid'},
@@ -13,7 +13,7 @@ const specs={
  banks:{title:'SIM Bank',desc:'Remote SIM banks and physical slots.',table:'devices',filter:'kind=simbank',create:'Add SIM Bank',icon:'device',cols:['name','capacity','transport_state','peer_ip']},
  connections:{title:'Device connections',desc:'Registration results and source IP addresses observed by the listeners.',icon:'lines'},
  lines:{title:'GoIP lines',desc:'Physical lines. GSM-registration is separate from the server connection.',table:'lines',icon:'lines',cols:['device_id','ordinal','wire_id','gsm_state','signal']},
- slots:{title:'SIM Bank slots',desc:'Physical location and observed card presence.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
+ slots:{title:'SIM Bank slots',desc:'Card presence and identifiers from the last SIM Bank reading.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
  sims:{title:'SIM cards',desc:'SIM identifiers, operators, phone numbers, and history.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','phone','operator','enabled']},
  'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
  softsim:{title:'SoftSIM',desc:'Virtual SIM and USIM profiles.',icon:'sim'},
@@ -33,7 +33,7 @@ const specs={
  users:{title:'Users',desc:'User accounts and access roles.',table:'users',create:'Add user',icon:'user',cols:['username','role','enabled','created_at']},
  audit:{title:'Audit log',desc:'User operation history that cannot be changed through the API.',table:'audit',icon:'file',cols:['created_at','actor','action','entity_id']}
 };
-const captions={transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Presence SIM',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
+const captions={transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Card presence',power:'Power',observed_at:'Last read',identified:'Card identifiers read',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
 const fields={
  devices:[['name','text',true],['kind','kind',true],['model'],['firmware'],['host'],['serial'],['capacity','number',true,16],['group_id','groups'],['secret_ref']],
  sims:[['label','text',true],['iccid'],['imsi'],['phone'],['operator'],['group_id','groups'],['slot_id','slots']],
@@ -242,6 +242,7 @@ async function listPage(s,ticket=requestSerial){
   if(s.filter){const [key,value]=s.filter.split('=');params.set(key,value);}
   const traffic=summaryEnabled&&['messages','ussd'].includes(s.table);
   const trafficQuery=new URLSearchParams(location.hash.split('?')[1]||'');
+  if(s.table==='slots'&&trafficQuery.get('device_id'))params.set('device_id',trafficQuery.get('device_id'));
   if(traffic){
     for(const name of ['direction','line_id','status']){
       if(trafficQuery.get(name))params.set(name,trafficQuery.get(name));
@@ -252,7 +253,14 @@ async function listPage(s,ticket=requestSerial){
   if(ticket!==requestSerial)return;
   closeRecords?.();closeRecords=null;currentRows=data.items;
   const selection=s.table==='devices', canCreate=s.create&&editable(s.table);
-  const columns=s.cols.map(name=>({name,title:labels[name]||captions[name]||name}));
+  const slotColumns=['power',...(me.role==='viewer'?[]:['iccid','imsi']),'observed_at'];
+  const names=summaryEnabled&&s.table==='slots'?[...s.cols,...slotColumns]:s.cols;
+  const slotBanks=summaryEnabled&&s.table==='slots'&&me.role!=='viewer'?Object.values(cache.devices).filter(
+    device=>canReadBank(device)&&(!params.has('device_id')||device.id===params.get('device_id'))
+  ):[];
+  const readCards=slotBanks.length===1?
+    `<button data-op="read-sim-bank" data-id="${esc(slotBanks[0].id)}">Read SIM cards</button>`:'';
+  const columns=names.map(name=>({name,title:labels[name]||captions[name]||name}));
   const actions=data.items.map(record=>recordActions(s,record));
   const table=summaryEnabled?'<div id="records-table" class="table-wrap"></div>':
     `<div class="table-wrap"><table><thead><tr>${selection?'<th><input type="checkbox" id="select-all" aria-label="Select all"></th>':''}
@@ -266,12 +274,13 @@ async function listPage(s,ticket=requestSerial){
   $('#content').innerHTML=pageHead(s)+(['jobs','bindings','remotes'].includes(s.table)?notice():'')+
     (traffic?trafficToolbar(s,trafficQuery):'')+
     `<section class="panel"><div class="toolbar"><input id="search" aria-label="Search this section" placeholder="Search by name, ID or value..." value="${esc(search)}">
-    ${selection&&me.role!=='viewer'?'<button data-action="bulk">Restart selected devices</button>':''}<span class="count">Total: ${data.total}</span></div>
+    ${selection&&me.role!=='viewer'?'<button data-action="bulk">Restart selected devices</button>':''}${readCards}<span class="count">Total: ${data.total}</span></div>
     ${data.items.length?table:empty}<div class="pager"><span>${data.total?offset+1:0}–${Math.min(offset+data.items.length,data.total)} of ${data.total}</span>
     <button data-page="prev" ${offset===0?'disabled':''}>Previous</button><button data-page="next" ${offset+50>=data.total?'disabled':''}>Next</button></div></section>`;
   if(summaryEnabled&&data.items.length){
     const format=(name,value)=>{
       if(name.endsWith('_at')||name==='last_seen')return date(value);
+      if(name==='power')return statusNames[value]||'Unknown';
       const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[name];
       return ref?entityName(ref,value):String(value??'—');
     };
@@ -353,12 +362,18 @@ function recordActions(s,r){
   if(s.table==='lines'&&me.role==='admin')add('wire','Wire ID');
   if(['devices','sims','users'].includes(s.table)&&me.role==='admin')add(r.enabled?'disable':'enable',r.enabled?'Disable':'Enable');
   if(s.table==='devices')add('config_backup','Backup');
+  if(summaryEnabled&&s.table==='devices'&&canReadBank(r)){
+    add('read-sim-bank','Read SIM cards');
+  }
   if(summaryEnabled&&s.table==='devices'&&r.enabled)add('remote-web','Web interface');
   if(summaryEnabled&&s.table==='remotes'&&['issued','ready','active'].includes(r.status))add('remote-revoke','Close session');
   if(s.table==='devices'&&summaryEnabled&&me.role==='admin')add('delete','Delete');
   return list;
 }
-async function openRemoteWeb(deviceId, pendingId){
+function canReadBank(device){
+  return device.enabled&&device.kind==='simbank'&&device.capacity===32;
+}
+async function openRemoteWeb(deviceId, pendingId, view='web'){
   const target='goip-web-'+requestKey();
   const tab=window.open('about:blank',target);
   if(!tab)throw Error('Allow the portal to open a new tab for the device interface');
@@ -373,7 +388,7 @@ async function openRemoteWeb(deviceId, pendingId){
     }
     const form=document.createElement('form');
     Object.assign(form,{action:bootstrap.href,method:'POST',target,hidden:true});
-    for(const [name,value] of [['id',id],['code',lease.bootstrap_code]]){
+    for(const [name,value] of [['id',id],['code',lease.bootstrap_code],['view',view]]){
       const input=document.createElement('input');
       Object.assign(input,{name,value,type:'hidden'});
       form.append(input);
@@ -1041,7 +1056,7 @@ $('#modal').addEventListener('close',()=>{
   for(const input of document.querySelectorAll('#entity-form [data-credential],#entity-form [data-revealed],#entity-form [data-provision-url]'))input.value='';
   for(const button of document.querySelectorAll('#entity-form [data-eye]'))maskCredential(button);
 });
-function detail(id){const s=specs[route()],r=currentRows.find(x=>x.id===id);if(!r)return;modal(r.name||r.label||s.title,`<div class="detail-grid">${Object.entries(r).filter(([k])=>!['text','redacted_text','password'].includes(k)).map(([k,v])=>`<div><small>${esc(labels[k]||captions[k]||k)}</small><p>${cell(k,v)}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots'}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
+function detail(id){const s=specs[route()],r=currentRows.find(x=>x.id===id);if(!r)return;modal(r.name||r.label||s.title,`<div class="detail-grid">${Object.entries(r).filter(([k])=>!['text','redacted_text','password'].includes(k)).map(([k,v])=>`<div><small>${esc(labels[k]||captions[k]||k)}</small><p>${cell(k,v)}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.gatewayRegistration){
     await showGatewayRegistration(button.dataset.gatewayRegistration,button.dataset.protocol);return;
@@ -1058,6 +1073,8 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     toast('Provision Server URL copied.');return;
   }if(button.dataset.op==='remote-web'){
     await openRemoteWeb(button.dataset.id);return;
+  }if(button.dataset.op==='read-sim-bank'){
+    await openRemoteWeb(button.dataset.id,null,'sim-slots');return;
   }if(button.dataset.op==='remote-revoke'){
     await api('remotes/'+encodeURIComponent(button.dataset.id)+'/revoke',{method:'POST',body:'{}'});
     await load();toast('Remote session closed.');return;

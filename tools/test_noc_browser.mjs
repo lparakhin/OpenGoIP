@@ -239,9 +239,18 @@ try {
   await form.getByLabel('Remote SIM base ID').waitFor();
   assert.equal(await form.getByRole('button',{name:'SMS Server',exact:true}).count(),0);
   assert.equal(await form.getByLabel('SIM Data Format').count(),0);
+  await form.getByRole('button',{name:'Close',exact:true}).click();
+  const bankRow=page.getByRole('row').filter({hasText:'14501'});
+  await bankRow.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
+  await bankRow.getByRole('button',{name:'Open',exact:true}).click();
+  await page.getByRole('link',{name:/Open slots in the inventory/}).click();
+  await page.getByRole('columnheader',{name:'ICCID',exact:true}).waitFor();
+  await page.getByRole('columnheader',{name:'IMSI',exact:true}).waitFor();
+  await page.getByRole('columnheader',{name:'Last read',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
-    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','registration forms','four-line gateway setup and Auto-provision URL','connection log and source port','SMS inbox and compose','call workspace']})+'\n');
+    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','connection log and source port','SMS inbox and compose','call workspace']})+'\n');
 } finally {
   await browser?.close();
   if (server.exitCode===null) {

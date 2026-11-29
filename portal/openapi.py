@@ -186,13 +186,16 @@ paths['/api/v1/bindings/{id}/sim-lab']['get']['responses']['200']['content']['ap
     '$ref': '#/components/schemas/SIMLabStatus',
 }
 schemas['SIMBankSlotState'] = request({
-    'slot_id': string(), 'synthetic': {'const': True}, 'identified': {'type': 'boolean'},
+    'slot_id': string(), 'synthetic': {'type': 'boolean'}, 'identified': {'type': 'boolean'},
     'presence': {'type': 'string', 'enum': ['present', 'absent', 'unknown']},
     'power': {'type': 'string', 'enum': ['on', 'off', 'unknown']},
     'source_epoch': {'type': 'integer', 'minimum': 1}, 'observed_at': {'type': 'string', 'format': 'date-time'},
+    'iccid': {'type': ['string', 'null']}, 'imsi': {'type': ['string', 'null']},
 }, ('slot_id', 'synthetic', 'identified', 'presence', 'power'))
-operation('get','/api/v1/slots/{id}/card','Inspect synthetic card presence and power',
-          description='Returns scoped slot evidence from the current synthetic bank session.')
+operation('get','/api/v1/slots/{id}/card','Inspect card presence and power',
+          description='Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI or ICCID.')
+for path in ('/api/v1/slots', '/api/v1/slots/{id}'):
+    paths[path]['get']['description'] += ' An SMBT32 observation adds card presence, power, and observation time.'
 paths['/api/v1/slots/{id}/card']['get']['responses']['200']['content']['application/json']['schema'] = {
     '$ref': '#/components/schemas/SIMBankSlotState',
 }

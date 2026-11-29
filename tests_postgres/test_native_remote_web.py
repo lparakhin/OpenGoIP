@@ -6,7 +6,7 @@ import httpx2
 from pydantic import SecretStr
 
 from goipcontrol.app import create_app
-from goipcontrol.database import migrate
+from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.gateway_listener import RadminConnections
 from goipcontrol.native_remote_web import COOKIE, NativeBroker, create_app as create_remote
@@ -24,7 +24,7 @@ class NativeRemoteWebTests(PostgresCase):
         super().setUp()
         self.settings.gateway_wrapping_key = SecretStr('ab' * 32)
         self.settings.server_ipv4 = '192.0.2.20'
-        migrate(self.settings, target=22)
+        migrate(self.settings, target=23)
         migrate(self.settings)
         self.seed_user()
         self.config = native_config(self.settings)
@@ -49,11 +49,11 @@ class NativeRemoteWebTests(PostgresCase):
         self.assertEqual(record['status'], 'waiting_adapter')
         return self.write(f"remotes/{pending['id']}/lease", {'ttl_seconds': 300})
 
-    async def device_exchange(self, address, reply, *, started=None, hold=None):
+    async def device_exchange(self, address, reply, *, wire_id=b'synthetic-device', started=None, hold=None):
         reader, writer = await asyncio.open_connection(*address)
         outgoing, incoming = RC4(self.key), RC4(self.key)
         try:
-            registration = outgoing.update(b'RADMIN: synthetic-device\n')
+            registration = outgoing.update(b'RADMIN: ' + wire_id + b'\n')
             writer.write(registration[:5])
             await writer.drain()
             writer.write(registration[5:])
@@ -160,3 +160,84 @@ class NativeRemoteWebTests(PostgresCase):
 
     def test_original_page_assets_and_forms_over_native_socket(self):
         asyncio.run(asyncio.wait_for(self.exercise(), 25))
+
+    def test_read_simbank_over_native_socket_updates_scoped_slots(self):
+        group = self.write('groups', {'name': 'Fixture SIM Bank'})['id']
+        viewer = self.seed_user('slot-viewer', 'viewer')
+        with Connection(self.settings) as db:
+            db.execute('INSERT INTO group_memberships (group_id,user_id) VALUES(?,?)', (group, viewer))
+        self.device = self.write('devices', {
+            'name': 'Fixture SMBT32', 'kind': 'simbank', 'capacity': 32, 'group_id': group,
+        })['id']
+        self.write(f'devices/{self.device}/registration', {
+            'protocol': 'radmin', 'line': 0, 'wire_id': 'synthetic-bank', 'secret': self.key.decode(),
+        })
+        asyncio.run(asyncio.wait_for(self.read_bank(), 20))
+
+        slots = self.portal.get('/api/v1/slots', params={'device_id': self.device}).json()['items']
+        by_number = {slot['ordinal']: slot for slot in slots}
+        self.assertEqual(len(by_number), 32)
+        self.assertEqual((by_number[1]['presence'], by_number[1]['power']), ('present', 'on'))
+        self.assertEqual(by_number[1]['iccid'], '8912345678901234567')
+        self.assertEqual(by_number[1]['imsi'], '250020123456789')
+        self.assertEqual((by_number[2]['presence'], by_number[2]['power']), ('absent', 'on'))
+        self.assertIsNone(by_number[2]['iccid'])
+        self.assertEqual((by_number[32]['presence'], by_number[32]['power']), ('unknown', 'off'))
+        self.assertIsNone(by_number[32]['imsi'])
+        self.assertTrue(by_number[1]['observed_at'])
+        slot_path = '/api/v1/slots/' + by_number[1]['id']
+        card = self.portal.get(slot_path + '/card').json()
+        self.assertFalse(card['synthetic'])
+        self.assertEqual(card['imsi'], by_number[1]['imsi'])
+        self.assertEqual(self.portal.get('/api/v1/sims').json()['total'], 0)
+        with TestClient(create_app(self.settings), base_url=self.config.portal_origin) as scoped:
+            self.login(scoped, 'slot-viewer')
+            self.assertNotIn('iccid', scoped.get(slot_path).json())
+            self.assertNotIn('imsi', scoped.get(slot_path + '/card').json())
+            self.assertEqual(scoped.get(slot_path).json()['presence'], 'present')
+            self.assertEqual(scoped.get('/api/v1/slots', params={'q': by_number[1]['iccid']}).json()['total'], 0)
+        self.write(f'devices/{self.device}/registration', {
+            'protocol': 'radmin', 'line': 0, 'wire_id': 'synthetic-bank', 'secret': 'rotated-fixture-key',
+        })
+        self.assertEqual(self.portal.get(slot_path).json()['presence'], 'unknown')
+
+    async def read_bank(self):
+        lease = self.issue()
+        broker = NativeBroker()
+        listener = RadminConnections(self.settings, bytes.fromhex('ab' * 32),
+                                     DeviceNetworks('127.0.0.0/8'), broker)
+        app = create_remote(self.settings, self.config, broker)
+        async with await asyncio.start_server(listener.handle, '127.0.0.1', 0) as server:
+            address = server.sockets[0].getsockname()
+            async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url=lease['origin']) as browser:
+                grant = {'id': lease['id'], 'code': lease['bootstrap_code'], 'view': 'sim-slots'}
+                issued = await browser.post('/_goip/bootstrap', headers={'Origin': self.config.portal_origin}, data=grant)
+                self.assertEqual(issued.status_code, 303)
+                path = issued.headers['location']
+                self.assertTrue(path.endswith('/_goip/sim-slots'))
+
+                async def fetch(reply, **headers):
+                    peer = asyncio.create_task(self.device_exchange(address, reply, wire_id=b'synthetic-bank'))
+                    result = await browser.get(path, headers=headers)
+                    head, body = await peer
+                    self.assertIn(b'GET /default/en_US/sim_status.xml HTTP/1.1', head)
+                    self.assertEqual(body, b'')
+                    return result
+
+                challenge = response(status=b'401 Unauthorized', headers=(b'WWW-Authenticate: Basic realm="bank"',))
+                self.assertEqual((await fetch(challenge)).status_code, 401)
+                document = (
+                    '<?xml version="1.0" encoding="gb2312"?><status><l1_ol>SIM 1</l1_ol>'
+                    '<s1_p>1</s1_p><l1_ol>1</l1_ol><s1_iccid>8912345678901234567F</s1_iccid>'
+                    '<s1_imsi>250020123456789</s1_imsi><s2_p>1</s2_p><l2_ol>0</l2_ol>'
+                    '<s2_iccid>8912345678901234568</s2_iccid><s32_p>0</s32_p>'
+                    '<l32_ol>1</l32_ol><s32_imsi>250020123456780</s32_imsi><other>中文</other></status>'
+                ).encode('gb2312')
+                result = await fetch(response(document, headers=(b'Content-Type: text/xml',)),
+                                     Authorization='Basic ZGV2aWNlOnRlc3Q=')
+                self.assertEqual(result.status_code, 200, result.text)
+                self.assertIn('Present: 1. Empty: 1. Unknown: 30.', result.text)
+                self.assertNotIn('250020123456789', result.text)
+                invalid = b'<!DOCTYPE status [<!ENTITY fixture "1">]><status><s1_p>&fixture;</s1_p></status>'
+                self.assertEqual((await fetch(response(invalid))).status_code, 502)
+        await broker.close()

@@ -39,6 +39,10 @@ def list_items(db,user,collection,query):
     if conditions:sql+=' WHERE '+' AND '.join(conditions)
     sql+=' ORDER BY '+db.list_order+' DESC'
     values=[public_row(x) for x in db.execute(sql,args)]
+    if collection=='slots' and getattr(db,'group_scopes',False):
+        observations=inventory.bank_slot_observations(db,user,[item['id'] for item in values])
+        for item in values:
+            item.update(observations.get(item['id'],{}))
     for item in values:
         redact(db,user,collection,item)
     search=query.get('q','').casefold()
@@ -274,7 +278,10 @@ def dispatch(db,user,method,path,body=None,query=None,idem=None):
         if len(tail)==2 and tail[0] in collections(db):
             collection=tail[0]
             if collection=='users' and user['role']!='admin':raise APIError(403,'Access denied')
-            return redact(db,user,collection,row(db,collection,tail[1],user))
+            item=row(db,collection,tail[1],user)
+            if collection=='slots' and scoped:
+                item.update(inventory.bank_slot_observations(db,user,[item['id']]).get(item['id'],{}))
+            return redact(db,user,collection,item)
         raise APIError(404,'Unknown API')
     if method not in ('POST','PATCH'):raise APIError(405,'Method not supported')
     if not idem or len(idem)>200:raise APIError(400,'Required: Idempotency-Key')

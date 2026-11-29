@@ -71,6 +71,14 @@ The browser connects to the same OpenGoIP IP address on HTTPS port 8443. The dev
 
 The session lasts up to five minutes. Use **Close session** in **Remote access** to end it sooner. If the tab shows that it cannot reach the device, check the RADMIN registration log and try **Open** again.
 
+## Read cards from an SMBT32
+
+1. In **SIM Bank**, find the bank and select **Read SIM cards**. The action also appears in **SIM Bank slots** when the list shows one bank.
+2. If the device prompts for credentials, sign in with its web credentials. Wait for the tab to show how many slots are present, empty, or unknown.
+3. Return to **SIM Bank slots** and select **Refresh**. The table shows card presence, power, and the reading time. Administrators and operators also see ICCID and IMSI when the firmware reports them.
+
+The action reads the firmware status report through RADMIN. A slot with power off has unknown presence. Each reading is a snapshot. Select **Read SIM cards** again after you insert or remove cards. The SIM inventory remains separate from the slot readings.
+
 ## Admit SMS and USSD
 
 Authenticated incoming UTF-8 SMS appear in **SMS → Inbox** after the gateway registers on the SMS Server. The receiver saves a message before it acknowledges the packet. A repeated packet receives an ACK without a duplicate inbox item.

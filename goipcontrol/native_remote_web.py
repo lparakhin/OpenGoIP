@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from html import escape
 from html.parser import HTMLParser
 import re
@@ -18,10 +19,12 @@ from portal.resources import APIError
 from . import remote_http as http
 from .remote_lease import LeaseAuthority, lease_path
 from .remote_web import body_bytes, only_header
+from .simbank_observations import STATUS_PATH, parse_status
 
 
 COOKIE = '__Secure-goip_remote'
 PATH = re.compile(r'/device/([0-9a-f]{32})(/.*)')
+CARD_STATUS = '/_goip/sim-slots'
 BASIC = re.compile(r'Basic [A-Za-z0-9+/=]{1,1024}', re.IGNORECASE)
 DEVICE_HOST = re.compile(r'[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?')
 POLICY = {**http.POLICY, 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'same-origin'}
@@ -238,14 +241,18 @@ def create_app(settings, config, broker):
                     or only_header(request, 'content-type').partition(';')[0] != 'application/x-www-form-urlencoded'):
                 raise APIError(403, 'The remote web grant requires the portal origin')
             data = parse_qs((await body_bytes(request, 256)).decode('ascii'), strict_parsing=True)
-            if data.keys() != {'id', 'code'} or len(data['id']) != 1 or len(data['code']) != 1:
+            view = data.pop('view', ['web'])
+            if (data.keys() != {'id', 'code'} or len(data['id']) != 1 or len(data['code']) != 1
+                    or view not in (['web'], ['sim-slots'])):
                 raise APIError(403, 'The remote web grant is invalid or expired')
             remote_id = data['id'][0]
             path = lease_path(remote_id)
             token = await asyncio.to_thread(authority.redeem, remote_id, data['code'][0])
             if not token:
                 raise APIError(403, 'The remote web grant is invalid or expired')
-            result = RedirectResponse(path, status_code=303, headers=POLICY)
+            result = RedirectResponse(
+                path + (CARD_STATUS[1:] if view == ['sim-slots'] else ''), status_code=303, headers=POLICY,
+            )
             result.set_cookie(COOKIE, token, path=path, secure=True, httponly=True, samesite='strict', max_age=300)
             return result
         except APIError as error:
@@ -269,22 +276,46 @@ def create_app(settings, config, broker):
             remote_id = match[1]
             prefix = lease_path(remote_id)
             token = request.cookies.get(COOKIE, '')
+            query = request.scope['query_string']
+            bank_status = match[2] == CARD_STATUS
+            if bank_status and (request.method != 'GET' or query):
+                raise APIError(405, 'Use the SIM Bank status action in the portal')
 
             async def authorize(**options):
                 return await asyncio.to_thread(authority.authorize, remote_id, token, **options)
 
-            identity = await authorize()
+            identity = await authorize(bank_status=bank_status)
             if identity is None:
                 raise APIError(403, 'The remote web lease expired. Open the device again in the portal.')
-            query = request.scope['query_string']
-            target = match[2] + ('?' + query.decode('ascii') if query else '')
+            target = STATUS_PATH if bank_status else match[2] + ('?' + query.decode('ascii') if query else '')
             http.target_path(target)
             body = await body_bytes(request, http.REQUEST_LIMIT)
             auth = only_header(request, 'authorization')
+            observed_at = datetime.now(UTC)
             host, (status, headers, payload) = await broker.fetch(
                 remote_id, identity, authorize, request.method, target, body, only_header(request, 'content-type'),
                 auth.encode('ascii') if BASIC.fullmatch(auth) else None,
             )
+            if bank_status:
+                if status == 401 and 'WWW-Authenticate' in headers:
+                    return PlainTextResponse('Sign in to the SIM Bank web interface.', status_code=401,
+                                             headers={**POLICY, 'WWW-Authenticate': headers['WWW-Authenticate']})
+                if status != 200:
+                    raise APIError(502, 'The SIM Bank did not return its slot status report')
+                try:
+                    observations = parse_status(payload)
+                except ValueError as error:
+                    raise APIError(502, 'The SIM Bank returned an unreadable slot status report') from error
+                if await authorize(snapshot=(observed_at, observations)) != identity:
+                    raise APIError(403, 'The remote web lease ended')
+                present = sum(card.presence == 'present' for card in observations)
+                absent = sum(card.presence == 'absent' for card in observations)
+                unknown = len(observations) - present - absent
+                return PlainTextResponse(
+                    f'SIM Bank status saved. Present: {present}. Empty: {absent}. Unknown: {unknown}.\n'
+                    'Return to SIM Bank slots and select Refresh.',
+                    headers=POLICY,
+                )
             headers.update(POLICY)
             if 'Location' in headers:
                 headers['Location'] = prefix + headers['Location'].lstrip('/')

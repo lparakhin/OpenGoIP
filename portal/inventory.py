@@ -186,3 +186,24 @@ def job_attempts(db, user, job_id):
             'FROM job_attempts WHERE job_id=? ORDER BY fence', (job_id,),
         )
     ]}
+
+
+def bank_slot_observations(db, user, slot_ids):
+    """Return RADMIN observations for previously scoped slot IDs."""
+    if not slot_ids:
+        return {}
+    rows = db.execute(
+        'SELECT o.slot_id,o.presence,o.power,o.iccid,o.imsi,o.observed_at '
+        'FROM simbank_observations o JOIN slots s ON s.id=o.slot_id JOIN devices d ON d.id=s.device_id '
+        'WHERE o.slot_id=ANY(?) AND d.enabled=1', (slot_ids,),
+    )
+    values = {}
+    for item in rows:
+        slot_id = item.pop('slot_id')
+        item['observed_at'] = item['observed_at'].isoformat()
+        item['identified'] = bool(item['iccid'] or item['imsi'])
+        if user['role'] == 'viewer':
+            item.pop('iccid')
+            item.pop('imsi')
+        values[slot_id] = item
+    return values

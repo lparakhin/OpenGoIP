@@ -100,3 +100,12 @@ Schema 23 links native web leases to the device RADMIN credential version. The p
 | COMP-P0-07 | The installer configures Nginx and the host firewall for HTTPS port 8443 and checks the readiness endpoint. |
 
 COMP-P0-07. An upgrade from `833794c1` to `d5cf9610` reproduced the VPS failure. A new virtual environment reused the old application build when the package metadata stayed the same. The installer now uses `uv sync --locked --no-dev --no-editable --reinstall-package opengoip-control` and checks that the installed migration list matches the checkout. With the existing cache, the new build upgraded a disposable PostgreSQL database from schema 22 to 23. The installed portal reported schema 23 and the local broker returned `RADMIN ready`.
+
+## SMBT32 card observations
+
+The portal reads the firmware `sim_status.xml` response through a scoped RADMIN session. The firmware uses its power and detection fields to distinguish active, empty, and powered-down slots. Schema 24 stores a timestamped snapshot. The SIM inventory and card relay use separate records. [Firmware report](../../research/firmware_analysis/extracted/smb_app_lzma/share/httpd/default/en_US/sim_status.xml#L502) · [Firmware display rules](../../research/firmware_analysis/extracted/smb_app_lzma/share/httpd/default/en_US/include/smb_status_content.html#L589)
+
+| Requirement | Verification |
+|---|---|
+| SIM-09/10, IAM-02/03 | `test_native_remote_web` upgrades schema 23, uses a synthetic RADMIN bank, and checks Basic authentication, presence, power, ICCID, IMSI, malformed XML, credential rotation, and viewer redaction. |
+| COMP-P0-06/07 | `bash tools/test_postgres.sh --browser` checks the PostgreSQL workflows and the bank actions and columns in Chromium. The production firmware response on the physical bank still needs verification. |

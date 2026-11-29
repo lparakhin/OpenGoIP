@@ -2057,7 +2057,7 @@
     "/api/v1/slots": {
       "get": {
         "summary": "List slots",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card presence, power, and observation time. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2321,7 +2321,7 @@
     "/api/v1/slots/{id}": {
       "get": {
         "summary": "Get slots",
-        "description": " Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": " An SMBT32 observation adds card presence, power, and observation time. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -14394,8 +14394,8 @@
     },
     "/api/v1/slots/{id}/card": {
       "get": {
-        "summary": "Inspect synthetic card presence and power",
-        "description": "Returns scoped slot evidence from the current synthetic bank session.",
+        "summary": "Inspect card presence and power",
+        "description": "Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI or ICCID.",
         "responses": {
           "200": {
             "description": "Success",
@@ -29540,7 +29540,7 @@
             "minLength": 1
           },
           "synthetic": {
-            "const": true
+            "type": "boolean"
           },
           "identified": {
             "type": "boolean"
@@ -29570,6 +29570,18 @@
           "observed_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "iccid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "imsi": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
