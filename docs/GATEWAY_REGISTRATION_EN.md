@@ -1,6 +1,6 @@
 # Register a GoIP gateway
 
-Use the PostgreSQL portal. SMS and RADMIN registration require schema 16 or later. You can use the VPS public IPv4 address or an address on a private route. The native SMS protocol sends passwords in plaintext. RADMIN uses legacy RC4. Restrict access to the approved source addresses. [Direct Internet setup](DEVICE_AUTO_PROVISION_EN.md#start-the-listeners)
+Use the PostgreSQL portal. SMS and RADMIN registration require schema 16 or later. Schema 19 supports devices with a changing source IPv4 address. You can use the VPS public IPv4 address or an address on a private route. The native SMS protocol sends passwords in plaintext. RADMIN uses legacy RC4. [Direct Internet setup](DEVICE_AUTO_PROVISION_EN.md#start-the-listeners)
 
 **Remote SIM** has its own server address, base ID, password, transport, and listener. It requires schema 17. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md)
 
@@ -37,7 +37,7 @@ The base Compose file publishes the portal. The additional file publishes UDP 44
 1. Add the gateway to inventory with its actual number of lines. Open its details and select **Gateway registration**.
 2. In **SMS Server**, select the physical line. Enter the **SMS Client ID** and **Password** that the gateway will use on the SMS page of that line. Set **SMS Server IP** on the gateway to the listener address that the gateway can reach. Set **SMS Server Port** to 44444.
 3. In **Remote Control**, enter the **Remote Server ID** and **Remote Server Key** that the gateway will use in Preferences. Set **Remote Server** on the gateway to the listener address that the gateway can reach. Set **Remote Server Port** to 1920. Enable **Remote Control**.
-4. For each transport, enter the gateway source IPv4 address as seen by the listener. Save the portal credentials before changing the destination on the gateway.
+4. For each transport, leave the source IPv4 address empty for a gateway with a changing address. Use a unique SMS Client ID or RADMIN ID for each unrestricted registration. To restrict registration to one fixed address, enter the IPv4 address seen by the listener. Save the portal credentials before changing the destination on the gateway.
 5. Check **Last accepted registration** for each transport. The portal reports authentication evidence. SMS submission, cellular registration, and remote web access have separate acceptance checks.
 
 The **SMPP SMSC** settings belong to a separate service. Use separate credentials for each transport. The portal encrypts credentials at rest and displays metadata and the last acceptance time. Use **Revoke** to remove an admission. Retain the wrapping key with the approved server secrets during backup and recovery.

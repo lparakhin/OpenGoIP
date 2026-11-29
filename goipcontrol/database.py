@@ -37,6 +37,7 @@ MIGRATIONS = (
     Migration(16, '016_gateway_registration.sql'),
     Migration(17, '017_remote_sim_registration.sql'),
     Migration(18, '018_device_setup.sql'),
+    Migration(19, '019_optional_device_source.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

@@ -1,6 +1,17 @@
 """IPv4 sources admitted by a native device listener."""
 
-from ipaddress import IPv4Network, collapse_addresses
+from ipaddress import IPv4Address, IPv4Network, collapse_addresses
+
+
+def parse_ipv4(value, *, optional=False):
+    if optional and value in (None, ''):
+        return None
+    if not isinstance(value, str):
+        raise ValueError('Expected an IPv4 address')
+    address = IPv4Address(value)
+    if address.is_unspecified or address.is_multicast or int(address) == 0xffffffff:
+        raise ValueError('Expected a unicast IPv4 address')
+    return str(address)
 
 
 class DeviceNetworks:

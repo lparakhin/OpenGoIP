@@ -1,7 +1,6 @@
 """Configure native admissions together and render authorized firmware profiles."""
 
 import hmac
-from ipaddress import IPv4Address
 import json
 import re
 
@@ -10,6 +9,7 @@ from portal.db import uid
 from portal.resources import APIError, audit, integer
 
 from . import gateway_registration as registration, remote_sim_registration as remote_sim
+from .device_networks import parse_ipv4
 
 
 ROUTE = re.compile(r'/api/v1/devices/([^/]+)/setup')
@@ -18,17 +18,6 @@ CONFIG_VALUE = re.compile(r'[-A-Za-z0-9_.@+!%:,=/]*')
 PORT = 3977
 PROFILES = {'goip1-ghsfvt': ('gateway', 1, 1), 'goip-gst': ('gateway', 2, 32),
             'goip-gs': ('gateway', 1, 8), 'smbt32': ('simbank', 32, 32)}
-
-
-def ipv4(value):
-    try:
-        if isinstance(value, str):
-            address = IPv4Address(value)
-            if not (address.is_unspecified or address.is_multicast or int(address) == 0xffffffff):
-                return str(address)
-    except ValueError:
-        pass
-    raise APIError(422, 'Enter valid IPv4 addresses for the server and the device source')
 
 
 def fields(body, names):
@@ -75,7 +64,7 @@ def save_legacy(db, user, ident, protocol, line, key, body, source, current):
 
 
 def save_sim(db, device, key, body, source):
-    fields(body, remote_sim.FIELDS - {'source_ip'})
+    fields(body, remote_sim.FIELDS)
     entries = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal',
                          (device['id'],)).fetchall()
     previous = entries[0] if entries else None
@@ -92,9 +81,15 @@ def save_sim(db, device, key, body, source):
 
 
 def configure(db, user, device, key, body):
+    if isinstance(body, dict):
+        body = {'source_ip': None, **body}
     fields(body, {'server_ip', 'source_ip', 'radmin', 'sms', 'sim', 'provision'})
     ident, kind = device['id'], device['kind']
-    server, source = ipv4(body['server_ip']), ipv4(body['source_ip'])
+    try:
+        server = parse_ipv4(body['server_ip'])
+        source = parse_ipv4(body['source_ip'], optional=True)
+    except ValueError:
+        raise APIError(422, 'Enter valid IPv4 addresses for the server and any source restriction') from None
     radmin, sms, sim, provision = (body[name] for name in ('radmin', 'sms', 'sim', 'provision'))
     ordinals = list(range(1, device['capacity'] + 1))
     if not (radmin is not None or sms is not None or sim is not None):
@@ -182,7 +177,7 @@ def render(db, key, ident, server, source, profile, refresh, capacity, radmin, s
     values = {'AUTOCFG_REFRESH': str(refresh)}
     if radmin or sms:
         entries = {(entry['protocol'], entry['line']): entry for entry in db.execute(
-            'SELECT * FROM gateway_credentials WHERE device_id=? AND source_ip=?', (ident, source),
+            'SELECT * FROM gateway_credentials WHERE device_id=? AND source_ip IS NOT DISTINCT FROM ?', (ident, source),
         ).fetchall()}
 
         def credential(protocol, line):
@@ -203,7 +198,8 @@ def render(db, key, ident, server, source, profile, refresh, capacity, radmin, s
             values.update({prefix + 'SENDER': '1', prefix + 'SERVER': server, prefix + 'PORT': '44444',
                            prefix + 'CLI_ID': sms_id, prefix + 'CLI_PASSWD': password})
     if sim:
-        entries = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? AND source_ip=? ORDER BY ordinal',
+        entries = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? '
+                             'AND source_ip IS NOT DISTINCT FROM ? ORDER BY ordinal',
                              (ident, source)).fetchall()
         if len(entries) != capacity:
             raise APIError(422, 'Restore the missing Remote SIM credentials before publishing the profile')

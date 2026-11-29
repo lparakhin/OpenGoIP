@@ -8,7 +8,7 @@ services:
       - --host
       - 0.0.0.0
       - --allow-network
-      - ${GOIP_DEVICE_NETWORK:?Set the allowed source IPv4 addresses or CIDR networks}
+      - ${GOIP_DEVICE_NETWORK:-0.0.0.0/0}
     ports:
       - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address for the device listeners}:44444:44444/udp"
       - "${GOIP_DEVICE_BIND_IP:?Set the host IPv4 address for the device listeners}:1920:1920/tcp"

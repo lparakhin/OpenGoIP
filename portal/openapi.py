@@ -487,19 +487,23 @@ gateway_transport = {'protocol': {'type': 'string', 'enum': ['sms', 'radmin']},
 operation('get', gateway_registration_route, 'Read device registration metadata',
           description='Administrator access. The response omits credentials.')
 registration_time = {'type': ['string', 'null'], 'description': 'Last accepted registration, if available.'}
+source_restriction = {'type': ['string', 'null'], 'format': 'ipv4',
+                      'description': 'A fixed source IPv4 address. Null means no restriction for this device.'}
+source_field = {'anyOf': [string(format='ipv4'), {'type': 'string', 'const': ''}, {'type': 'null'}],
+                'description': 'Omit the field, use null, or leave it empty for a device with a changing IPv4 address.'}
 registration_metadata = {
     'type': 'object',
     'properties': {
         'kind': {'type': 'string', 'enum': ['gateway', 'simbank']},
         'credential_store_ready': {'type': 'boolean'},
         'items': {'type': 'array', 'items': {'type': 'object', 'properties': {
-            **gateway_transport, 'wire_id': string(limit=128), 'source_ip': string(format='ipv4'),
+            **gateway_transport, 'wire_id': string(limit=128), 'source_ip': source_restriction,
             'last_seen': registration_time,
         }}},
         'sim': {'type': 'array', 'items': {'type': 'object', 'properties': {
             'ordinal': {'type': 'integer', 'description': 'Physical line or slot number.'},
             'role': {'type': 'integer', 'enum': [1, 2], 'description': '1 for a bank slot. 2 for a gateway line.'},
-            'base_id': {'type': 'integer'}, 'wire_id': {'type': 'integer'}, 'source_ip': string(format='ipv4'),
+            'base_id': {'type': 'integer'}, 'wire_id': {'type': 'integer'}, 'source_ip': source_restriction,
             'transport': {'type': 'string', 'enum': sim_transports},
             'data_format': {'type': 'string', 'enum': sim_formats},
             'last_seen': registration_time, 'last_command': {'type': ['integer', 'null'], 'enum': [1, 3, 101, None]},
@@ -508,18 +512,18 @@ registration_metadata = {
 }
 paths[gateway_registration_route]['get']['responses']['200']['content']['application/json']['schema'] = registration_metadata
 gateway_credentials = request({
-    **gateway_transport, 'wire_id': string(limit=128), 'source_ip': string(format='ipv4'),
+    **gateway_transport, 'wire_id': string(limit=128), 'source_ip': source_field,
     'secret': string(limit=128, writeOnly=True),
-}, ('protocol', 'line', 'wire_id', 'source_ip', 'secret'))
+}, ('protocol', 'line', 'wire_id', 'secret'))
 remote_sim_credentials = request({
     'protocol': {'type': 'string', 'const': 'sim'}, 'line': {'type': 'integer', 'const': 0},
     'base_id': {'type': 'integer', 'minimum': 1, 'maximum': 42949672},
-    'source_ip': string(format='ipv4'),
+    'source_ip': source_field,
     'transport': {'type': 'string', 'enum': sim_transports},
     'secret': string(limit=63, writeOnly=True), 'encryption_key': string(limit=128, writeOnly=True, minLength=0),
     'data_format': {'type': 'string', 'enum': sim_formats, 'minLength': 0,
                     'description': 'Select Long or Short for a gateway. Use an empty string for a SIMbank.'},
-}, ('protocol', 'line', 'base_id', 'source_ip', 'transport', 'secret', 'encryption_key', 'data_format'))
+}, ('protocol', 'line', 'base_id', 'transport', 'secret', 'encryption_key', 'data_format'))
 operation('post', gateway_registration_route, 'Configure device registration',
           {'oneOf': [gateway_credentials, remote_sim_credentials]},
           description='Administrator access over HTTPS. Remote SIM provisions all lines or slots of the device.')
@@ -540,7 +544,7 @@ firmware_profile = {'type': 'string', 'enum': ['goip1-ghsfvt', 'goip-gst', 'goip
 refresh_interval = {'type': 'integer', 'minimum': 0, 'maximum': 86400}
 setup_fields = {
     'server_ip': string('Address of the OpenGoIP listeners that the devices can reach.', format='ipv4'),
-    'source_ip': string('IPv4 address that the OpenGoIP listeners see.', format='ipv4'),
+    'source_ip': source_field,
     'radmin': {'anyOf': [request(setup_legacy, tuple(setup_legacy)), {'type': 'null'}]},
     'sms': {'type': ['array', 'null'], 'items': request({
         'wire_id': string(limit=64), 'secret': {**setup_secret, 'maxLength': 64},
@@ -550,7 +554,7 @@ setup_fields = {
     'provision': {'anyOf': [request({'profile': firmware_profile, 'refresh_seconds': refresh_interval},
                                    ('profile', 'refresh_seconds')), {'type': 'null'}]},
 }
-schemas['DeviceSetup'] = request(setup_fields, tuple(setup_fields))
+schemas['DeviceSetup'] = request(setup_fields, tuple(name for name in setup_fields if name != 'source_ip'))
 schemas['DeviceCreate']['properties']['setup'] = {'$ref': '#/components/schemas/DeviceSetup'}
 operation('get', setup_route, 'Read device setup', description='Administrator access over HTTPS. Treat the Provision Server URL as a credential.')
 paths[setup_route]['get']['responses']['200']['content']['application/json']['schema'] = {
@@ -558,7 +562,7 @@ paths[setup_route]['get']['responses']['200']['content']['application/json']['sc
         'capacity': {'type': 'integer'}, 'serial': string(),
         'setup': {'type': ['object', 'null'], 'properties': {
             **{name: {'type': 'boolean'} for name in ('radmin', 'sms', 'sim')},
-            'server_ip': setup_fields['server_ip'], 'source_ip': setup_fields['source_ip'],
+            'server_ip': setup_fields['server_ip'], 'source_ip': source_restriction,
             'profile': {**firmware_profile, 'type': ['string', 'null'], 'enum': firmware_profile['enum'] + [None]},
             'refresh_seconds': refresh_interval, 'last_download': registration_time,
             'provision_url': {'type': ['string', 'null'], 'format': 'uri'},

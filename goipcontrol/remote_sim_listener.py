@@ -19,6 +19,7 @@ LOG = logging.getLogger(__name__)
 CONNECTION_LIMIT = 256
 FIRST_REGISTRATION_SECONDS = 5
 REGISTRATION_IDLE_SECONDS = 120
+MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND (c.source_ip=? OR c.source_ip IS NULL) AND c.transport=?'
 
 
 def normalize(packet, transport, cipher=b''):
@@ -39,39 +40,56 @@ def accepted(db, frame, entry, password, cipher, transport, generation):
         return None
     reply = (wire.encode_transport(frame.encode(), transport, cipher)
              if transport.endswith('_rc4') else frame.encode())
-    db.execute('UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=? WHERE generation=?',
-               (frame.command, entry['generation']))
-    return reply, entry['generation']
+    with db.write_transaction():
+        updated = db.execute(
+            'UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=? '
+            'WHERE generation IN (SELECT admitted.generation FROM (' + records.ENABLED_ENDPOINTS +
+            'AND c.generation=?) AS admitted)', (frame.command, entry['generation']),
+        )
+        if updated.rowcount == 1:
+            return reply, entry['generation']
+    return None
 
 
 def register(settings, key, packet, source, transport, generation=None):
     size = records.SIGNED_LENGTH + (4 if transport == 'tcp_rc4' else 0)
     if len(packet) != size:
         return None
-    with Connection(settings) as db, db.write_transaction():
+    with Connection(settings) as db:
         if not transport.endswith('_rc4'):
             frame = wire.SignedFrame.decode(packet)
             if frame.command not in wire.REGISTER:
                 return None
             entry = db.execute(
-                records.ENABLED_ENDPOINTS + 'AND c.role=? AND c.wire_id=? AND c.source_ip=? AND c.transport=?',
-                (frame.source_role, frame.wire_id, source, transport),
+                MATCHING_SOURCE + ' AND c.role=? AND c.wire_id=?',
+                (source, transport, frame.source_role, frame.wire_id),
             ).fetchone()
             if entry is None:
                 return None
             password, cipher = records.decrypt(key, entry)
             return accepted(db, frame, entry, password, cipher, transport, generation)
 
-        entries = db.execute(records.ENABLED_ENDPOINTS + 'AND c.source_ip=? AND c.transport=? LIMIT ?',
-                             (source, transport, records.MAX_SOURCE_ENDPOINTS + 1)).fetchall()
-        if len(entries) > records.MAX_SOURCE_ENDPOINTS:
-            return None
-        for entry in entries:
-            if generation and entry['generation'] != generation:
-                continue
+        if generation is not None:
+            entries = db.execute(MATCHING_SOURCE + ' AND c.generation=?', (source, transport, generation)).fetchall()
+        else:
+            # All lines or slots of a configured device share one transport key.
+            entries = db.execute('SELECT DISTINCT ON (device_id) * FROM (' + MATCHING_SOURCE +
+                                 ') AS candidates ORDER BY device_id,ordinal', (source, transport)).fetchall()
+        for candidate in entries:
             try:
-                password, cipher = records.decrypt(key, entry)
+                password, cipher = records.decrypt(key, candidate)
                 frame = wire.SignedFrame.decode(normalize(packet, transport, cipher))
+                entry = candidate
+                if generation is None and (frame.source_role, frame.wire_id) != (candidate['role'], candidate['wire_id']):
+                    entry = db.execute(
+                        MATCHING_SOURCE + ' AND c.device_id=? AND c.role=? AND c.wire_id=?',
+                        (source, transport, candidate['device_id'], frame.source_role, frame.wire_id),
+                    ).fetchone()
+                    if entry is None:
+                        continue
+                    password, entry_cipher = records.decrypt(key, entry)
+                    if entry_cipher != cipher:
+                        continue
                 result = accepted(db, frame, entry, password, cipher, transport, generation)
                 if result is not None:
                     return result

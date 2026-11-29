@@ -4,7 +4,7 @@ Remote SIM uses its own server address, ID, and password. Configure RADMIN and t
 
 ## Start the registration service
 
-Deploy the PostgreSQL portal with schema 17 or later. Configure the same `GOIP_GATEWAY_WRAPPING_KEY` for the portal and the listener. Use the [gateway registration procedure](GATEWAY_REGISTRATION_EN.md) to create or preserve the key. Replace the example addresses with the VPS interface address and the device source addresses. For Internet access, use the public address on the devices and list each site's egress address. [Direct Internet setup](DEVICE_AUTO_PROVISION_EN.md#start-the-listeners)
+Deploy the PostgreSQL portal with schema 17 or later. Schema 19 supports devices with a changing source IPv4 address. Configure the same `GOIP_GATEWAY_WRAPPING_KEY` for the portal and the listener. Use the [gateway registration procedure](GATEWAY_REGISTRATION_EN.md) to create or preserve the key. Replace the example addresses with the VPS interface address and the admitted source network. For Internet access from changing addresses, use the VPS public address on the devices and `GOIP_DEVICE_NETWORK=0.0.0.0/0` on the VPS. [Direct Internet setup](DEVICE_AUTO_PROVISION_EN.md#start-the-listeners)
 
 ```bash
 cd /srv/opengoip
@@ -30,7 +30,7 @@ Use the default firmware port selection. The firmware adds 200 to the base port 
 ## Configure the device
 
 1. Open the device in the portal. Select **Gateway registration** or **SIMbank registration**, then select **Remote SIM**.
-2. Enter the source IPv4 address that the listener sees, the numeric base ID, and the SIM password. Select the transport and enter the same Encryption Key as on the device if you select RC4. For a gateway, also record its **SIM Data Format**.
+2. Enter the numeric base ID and SIM password. Leave the source IPv4 address empty for a device with a changing source address. To restrict registration to one fixed address, enter the IPv4 address seen by the listener. Select the transport and enter the same Encryption Key as on the device if you select RC4. For a gateway, also record its **SIM Data Format**.
 3. On a gateway, enable the Remote SIM settings in **Preferences**. Set **Server** to the address of the Remote SIM listener. Set **ID**, **Password**, **Net protocol**, and **Encryption Key** to the values you saved in the portal.
 4. On an SMBT32, select **Use External SIM Server** and then **SIM Server**. Enter the Remote SIM server address, base ID, password, and transport. The bank also has direct-to-GoIP and embedded server modes. This procedure uses the external server mode.
 5. Check **Last accepted registration** for each line or slot. Use **Revoke** to remove the device's Remote SIM credentials. To renew credentials, save the complete set with the new password and update the device.

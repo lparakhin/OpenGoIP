@@ -88,6 +88,20 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertTrue(bank['last_seen'])
                 self.assertEqual(bank['last_command'], 1)
 
+    def test_dynamic_sources_on_all_transports(self):
+        with self.client() as admin:
+            headers = self.login(admin)
+            for mode in ('udp', 'tcp', 'udp_rc4', 'tcp_rc4'):
+                self.provision(admin, headers, self.gateway, mode, source=None)
+                self.provision(admin, headers, self.bank, mode, source=None)
+                for role, ident in ((wire.MODULE, ID + 3), (wire.BANK, ID + 31)):
+                    frame = self.packet(ident, 1, role, mode)
+                    wrong = self.packet(ident, 1, role, mode, 'wrong')
+                    for address in ('192.0.2.8', '198.51.100.31'):
+                        response = remote_sim_listener.register(self.settings, WRAPPING_KEY, frame, address, mode)
+                        self.assertEqual(response[0], frame)
+                        self.assertIsNone(remote_sim_listener.register(self.settings, WRAPPING_KEY, wrong, address, mode))
+
     @staticmethod
     def packet(wire_id, command, role, transport, password=PASSWORD, payload=b''):
         frame = wire.SignedFrame.build(wire_id, command, role, wire_id, password.encode(), payload).encode()

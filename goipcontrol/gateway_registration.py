@@ -2,7 +2,6 @@
 
 import hashlib
 import hmac
-from ipaddress import IPv4Address
 import json
 import os
 import re
@@ -14,6 +13,7 @@ from portal.resources import APIError, audit, integer, row
 from goipcore import remote, sms_wire
 
 from . import remote_sim_registration
+from .device_networks import parse_ipv4
 
 
 ROUTE = re.compile(r'/api/v1/devices/([^/]+)/registration')
@@ -68,11 +68,9 @@ def target(body):
 def material(body, protocol):
     wire_id, secret, source_ip = (body.get('wire_id'), body.get('secret'), body.get('source_ip'))
     try:
-        if not all(isinstance(value, str) for value in (wire_id, secret, source_ip)):
+        if not all(isinstance(value, str) for value in (wire_id, secret)):
             raise ValueError
-        source_ip = IPv4Address(source_ip)
-        if source_ip.is_unspecified or source_ip.is_multicast or int(source_ip) == 0xffffffff:
-            raise ValueError
+        source_ip = parse_ipv4(source_ip, optional=True)
         if protocol == 'sms':
             sms_wire.token(wire_id.encode('ascii'))
             sms_wire.token(secret.encode('ascii'))
@@ -80,7 +78,7 @@ def material(body, protocol):
             raise ValueError
     except ValueError:
         raise APIError(422, 'Enter a valid source IPv4 address, device ID, and credential') from None
-    return wire_id, secret.encode('ascii'), str(source_ip)
+    return wire_id, secret.encode('ascii'), source_ip
 
 
 def write(db, settings, user, device_id, method, body, idem, https):
@@ -90,10 +88,12 @@ def write(db, settings, user, device_id, method, body, idem, https):
     if not idem or len(idem) > 200:
         raise APIError(400, 'Required: Idempotency-Key')
     required = {'protocol', 'line'}
+    optional = set()
     if method == 'POST':
         required |= (remote_sim_registration.FIELDS if body.get('protocol') == 'sim' else
-                     {'wire_id', 'secret', 'source_ip'})
-    if body.keys() != required:
+                     {'wire_id', 'secret'})
+        optional.add('source_ip')
+    if not required <= body.keys() <= required | optional:
         raise APIError(422, 'Complete the fields for this gateway registration operation')
     protocol, line = target(body)
     try:
@@ -146,6 +146,13 @@ def configure(db, user, device_id, protocol, line, key, body):
     ).fetchone() is None:
         raise APIError(422, 'Select a physical line on this gateway')
     wire_id, secret, source_ip = material(body, protocol)
+    existing = db.execute(
+        'SELECT 1 FROM gateway_credentials WHERE protocol=? AND wire_id=? AND NOT (device_id=? AND line=?) '
+        'AND (source_ip IS NULL OR CAST(? AS text) IS NULL) LIMIT 1',
+        (protocol, wire_id, device_id, line, source_ip),
+    ).fetchone()
+    if existing is not None:
+        raise APIError(409, 'Use a unique native ID when the device can connect from any source address')
     generation, nonce = uid(), os.urandom(12)
     ciphertext = AESGCM(key).encrypt(nonce, secret, related_data(generation))
     db.execute(

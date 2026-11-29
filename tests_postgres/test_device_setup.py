@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from goipcontrol import gateway_registration, provision_listener
+from goipcontrol import device_setup, gateway_registration, provision_listener
 from goipcontrol.database import Connection, migrate
 from goipcontrol.postgres_backup import pause_restored_access
 from portal.api import dispatch
@@ -49,8 +49,8 @@ class DeviceSetupTests(PostgresCase):
     def path(ident):
         return f'/api/v1/devices/{ident}/setup'
 
-    def firmware(self, source=SOURCE):
-        return TestClient(provision_listener.create_app(self.settings, ALLOWED_SITES),
+    def firmware(self, source=SOURCE, *, network=ALLOWED_SITES):
+        return TestClient(provision_listener.create_app(self.settings, network),
                           client=(source, 4400), base_url=f'http://{ADDRESS}:3977')
 
     def test_gateway_setup_and_vendor_request(self):
@@ -156,8 +156,43 @@ class DeviceSetupTests(PostgresCase):
             self.assertEqual(goip1.get(url + 'GoIP1Fixture.cfg').status_code, 404)
             self.login(portal)
             self.assertIsNone(portal.get(path).json()['setup']['provision_url'])
-        with self.assertRaisesRegex(ValueError, 'requires specific device IPv4'):
-            provision_listener.create_app(self.settings, '0.0.0.0/1,128.0.0.0/1')
+
+    def test_upgrade_and_fetch_after_nat_change(self):
+        migrate(self.settings, target=18)
+        body = fixture()
+        user = {'id': self.admin, 'role': 'admin', 'username': 'admin'}
+        with Connection(self.settings) as db:
+            ident = device_setup.write(db, self.settings, user, None, body, 'schema18-gateway')['id']
+        migrate(self.settings)
+        with (self.client() as portal, self.firmware(network='0.0.0.0/0') as fixed,
+              self.firmware(OTHER_SITE, network='0.0.0.0/0') as changed):
+            headers = self.login(portal)
+            path = self.path(ident)
+            saved = portal.get(path).json()
+            url = saved['setup']['provision_url']
+            fetch = url + 'FIXTURE123.cfg&type=5vt'
+            self.assertEqual(saved['setup']['source_ip'], SOURCE)
+            self.assertEqual(fixed.get(fetch).status_code, 200)
+            self.assertEqual(changed.get(fetch).status_code, 404)
+            update = deepcopy(body['setup'])
+            del update['source_ip']
+            update['radmin']['secret'] = ''
+            for entry in update['sms']:
+                entry['secret'] = ''
+            update['sim']['secret'] = update['sim']['encryption_key'] = ''
+            result = self.submit(portal, headers, update, path)
+            self.assertEqual(result.status_code, 200, result.text)
+            saved = portal.get(path).json()
+            self.assertIsNone(saved['setup']['source_ip'])
+            self.assertTrue(all(item['source_ip'] is None for item in saved['items'] + saved['sim']))
+            self.assertEqual(saved['setup']['provision_url'], url)
+            self.assertEqual(fixed.get(fetch).status_code, 200)
+            migrated = changed.get(fetch)
+            self.assertEqual(migrated.status_code, 200)
+            self.assertIn('SMB_ID="703"', migrated.text)
+            self.assertEqual(changed.get(url + 'OTHER.cfg').status_code, 404)
+            with self.firmware(OTHER_SITE, network=f'{SOURCE}/32') as filtered:
+                self.assertEqual(filtered.get(fetch).status_code, 404)
 
     def test_bank_profile_and_existing_credentials(self):
         body = fixture(kind='simbank', capacity=32, serial='SmbFixture', profile='smbt32')

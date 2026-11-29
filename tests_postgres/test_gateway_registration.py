@@ -71,7 +71,24 @@ class GatewayRegistrationTests(PostgresCase):
             items = admin.get(self.path).json()['items']
             self.assertEqual({item['protocol'] for item in items if item['last_seen']}, {'sms', 'radmin'})
 
-    async def exercise_sockets(self):
+    def test_dynamic_source_accepts_reconnection(self):
+        with self.client() as admin:
+            headers = self.login(admin)
+            self.configure(admin, headers, 'sms', 'fixture-sms-key', source=None)
+            self.configure(admin, headers, 'radmin', 'fixture-radmin-key', source='')
+            asyncio.run(self.exercise_sockets())
+            asyncio.run(self.exercise_sockets(sms_source='127.0.0.3', radmin_source='127.0.0.1'))
+            items = admin.get(self.path).json()['items']
+            self.assertTrue(all(item['source_ip'] is None and item['last_seen'] for item in items))
+            second = admin.post('/api/v1/devices', headers={**headers, 'Idempotency-Key': 'second-fixture'},
+                                json={'name': 'Second gateway', 'kind': 'gateway', 'capacity': 1}).json()['id']
+            conflict = admin.post(f'/api/v1/devices/{second}/registration',
+                                  headers={**headers, 'Idempotency-Key': 'duplicate-sms'},
+                                  json={'protocol': 'sms', 'line': 1, 'wire_id': 'fixture-line',
+                                        'source_ip': '127.0.0.3', 'secret': 'another-secret'})
+            self.assertEqual(conflict.status_code, 409)
+
+    async def exercise_sockets(self, *, sms_source='127.0.0.1', radmin_source='127.0.0.3'):
         loop = asyncio.get_running_loop()
         key = bytes.fromhex('a1' * 32)
         allowed = DeviceNetworks('127.0.0.1/32,127.0.0.3/32')
@@ -80,6 +97,7 @@ class GatewayRegistrationTests(PostgresCase):
         worker = asyncio.create_task(udp.run())
         peer = transport.get_extra_info('sockname')
         sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sender.bind((sms_source, 0))
         sender.setblocking(False)
         try:
             await loop.sock_sendto(sender, b'req:7;id:fixture-line;pass:wrong;', peer)
@@ -97,7 +115,7 @@ class GatewayRegistrationTests(PostgresCase):
         tcp = gateway_listener.RadminConnections(self.settings, key, allowed)
         async with await asyncio.start_server(tcp.handle, '127.0.0.1', 0) as server:
             address = server.sockets[0].getsockname()
-            reader, writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
+            reader, writer = await asyncio.open_connection(*address, local_addr=(radmin_source, 0))
             writer.write(RC4(b'wrong').update(b'RADMIN: fixture-gateway\n'))
             await writer.drain()
             writer.write_eof()
@@ -106,7 +124,7 @@ class GatewayRegistrationTests(PostgresCase):
             await writer.wait_closed()
             self.assertEqual(tcp.active, {})
 
-            reader, writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
+            reader, writer = await asyncio.open_connection(*address, local_addr=(radmin_source, 0))
             encrypted = RC4(b'fixture-radmin-key').update(b'RADMIN: fixture-gateway\n')
             try:
                 writer.write(encrypted[:4])

@@ -1,6 +1,5 @@
 """Native SIM registration records for physical lines and external SIMbank slots."""
 
-from ipaddress import IPv4Address
 import os
 import re
 
@@ -11,9 +10,11 @@ from goipcore.sim import signature
 from portal.db import uid
 from portal.resources import APIError, integer
 
+from .device_networks import parse_ipv4
+
 
 TRANSPORTS = {'udp': 56011, 'tcp': 56012, 'udp_rc4': 56211, 'tcp_rc4': 56212}
-FIELDS = {'base_id', 'source_ip', 'transport', 'secret', 'encryption_key', 'data_format'}
+FIELDS = {'base_id', 'transport', 'secret', 'encryption_key', 'data_format'}
 SIGNED_LENGTH = 32
 MAX_SOURCE_ENDPOINTS = 128
 ENABLED_ENDPOINTS = (
@@ -37,23 +38,21 @@ def decrypt(key, entry):
 def credentials(body, kind):
     base_id = integer(body, 'base_id', None, 1, 0xffffffff // 100)
     transport = body['transport']
-    secret, encryption_key, source = (body['secret'], body['encryption_key'], body['source_ip'])
+    secret, encryption_key = (body['secret'], body['encryption_key'])
     data_format = body['data_format']
     try:
         if (not isinstance(transport, str) or transport not in TRANSPORTS
-                or not all(isinstance(value, str) for value in (secret, encryption_key, source))
+                or not all(isinstance(value, str) for value in (secret, encryption_key))
                 or re.fullmatch(r'[ -~]{1,63}', secret) is None
                 or re.fullmatch(r'[ -~]{0,128}', encryption_key) is None
                 or bool(encryption_key) != transport.endswith('_rc4')):
             raise ValueError
-        source = IPv4Address(source)
-        if source.is_unspecified or source.is_multicast or int(source) == 0xffffffff:
-            raise ValueError
+        source = parse_ipv4(body.get('source_ip'), optional=True)
         if data_format not in (('short', 'long') if kind == 'gateway' else ('',)):
             raise ValueError
     except ValueError:
         raise APIError(422, 'Check the SIM password, encryption key, transport, source address, and SIM data format') from None
-    return base_id, transport, str(source), secret.encode('ascii'), encryption_key.encode('ascii'), data_format
+    return base_id, transport, source, secret.encode('ascii'), encryption_key.encode('ascii'), data_format
 
 
 def configure(db, device, key, body):
@@ -63,12 +62,13 @@ def configure(db, device, key, body):
                            (device['id'],)).fetchall()
     if not endpoints or any(not 1 <= entry['ordinal'] <= 99 for entry in endpoints):
         raise APIError(422, 'Configure native SIM lines or slots within the base ID range of 1 to 99')
-    others = db.execute(
-        'SELECT count(*) AS count FROM remote_sim_credentials WHERE source_ip=? AND transport=? AND device_id<>?',
-        (source, transport, device['id']),
-    ).fetchone()['count']
-    if transport.endswith('_rc4') and others + len(endpoints) > MAX_SOURCE_ENDPOINTS:
-        raise APIError(422, 'Too many encrypted SIM endpoints share this source address and transport')
+    if source is not None and transport.endswith('_rc4'):
+        others = db.execute(
+            'SELECT count(*) AS count FROM remote_sim_credentials WHERE source_ip=? AND transport=? AND device_id<>?',
+            (source, transport, device['id']),
+        ).fetchone()['count']
+        if others + len(endpoints) > MAX_SOURCE_ENDPOINTS:
+            raise APIError(422, 'Too many encrypted SIM endpoints share this source address and transport')
 
     prepared = []
     for entry in endpoints:

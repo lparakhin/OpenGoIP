@@ -146,7 +146,7 @@ try {
   await form.getByLabel('Lines / slots').fill('4');
   await form.getByLabel('Set up device connections').check();
   await form.getByLabel('OpenGoIP server IPv4 address').fill('10.42.0.10');
-  await form.getByLabel('Device source IPv4 address').fill('10.42.0.11');
+  assert.equal(await form.getByLabel('Device source IPv4 address (optional)').inputValue(),'');
   await form.getByLabel('Remote Server ID').fill('BrowserGST0123');
   await form.getByLabel('Remote Server Key').fill('browser-remote-key');
   for(let i=1;i<=4;i++){

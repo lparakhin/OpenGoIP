@@ -26640,10 +26640,12 @@
                             "description": ""
                           },
                           "source_ip": {
-                            "type": "string",
-                            "maxLength": 256,
-                            "description": "",
-                            "format": "ipv4"
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "ipv4",
+                            "description": "A fixed source IPv4 address. Null means no restriction for this device."
                           },
                           "last_seen": {
                             "type": [
@@ -26679,10 +26681,12 @@
                             "type": "integer"
                           },
                           "source_ip": {
-                            "type": "string",
-                            "maxLength": 256,
-                            "description": "",
-                            "format": "ipv4"
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "ipv4",
+                            "description": "A fixed source IPv4 address. Null means no restriction for this device."
                           },
                           "transport": {
                             "type": "string",
@@ -27003,11 +27007,22 @@
                         "minLength": 1
                       },
                       "source_ip": {
-                        "type": "string",
-                        "maxLength": 256,
-                        "description": "",
-                        "format": "ipv4",
-                        "minLength": 1
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "ipv4"
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Omit the field, use null, or leave it empty for a device with a changing IPv4 address."
                       },
                       "secret": {
                         "type": "string",
@@ -27021,7 +27036,6 @@
                       "protocol",
                       "line",
                       "wire_id",
-                      "source_ip",
                       "secret"
                     ]
                   },
@@ -27043,11 +27057,22 @@
                         "maximum": 42949672
                       },
                       "source_ip": {
-                        "type": "string",
-                        "maxLength": 256,
-                        "description": "",
-                        "format": "ipv4",
-                        "minLength": 1
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "ipv4"
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Omit the field, use null, or leave it empty for a device with a changing IPv4 address."
                       },
                       "transport": {
                         "type": "string",
@@ -27088,7 +27113,6 @@
                       "protocol",
                       "line",
                       "base_id",
-                      "source_ip",
                       "transport",
                       "secret",
                       "encryption_key",
@@ -27319,10 +27343,12 @@
                             "description": ""
                           },
                           "source_ip": {
-                            "type": "string",
-                            "maxLength": 256,
-                            "description": "",
-                            "format": "ipv4"
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "ipv4",
+                            "description": "A fixed source IPv4 address. Null means no restriction for this device."
                           },
                           "last_seen": {
                             "type": [
@@ -27358,10 +27384,12 @@
                             "type": "integer"
                           },
                           "source_ip": {
-                            "type": "string",
-                            "maxLength": 256,
-                            "description": "",
-                            "format": "ipv4"
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "ipv4",
+                            "description": "A fixed source IPv4 address. Null means no restriction for this device."
                           },
                           "transport": {
                             "type": "string",
@@ -27433,11 +27461,12 @@
                           "minLength": 1
                         },
                         "source_ip": {
-                          "type": "string",
-                          "maxLength": 256,
-                          "description": "IPv4 address that the OpenGoIP listeners see.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "ipv4",
-                          "minLength": 1
+                          "description": "A fixed source IPv4 address. Null means no restriction for this device."
                         },
                         "profile": {
                           "type": [
@@ -29742,11 +29771,22 @@
             "minLength": 1
           },
           "source_ip": {
-            "type": "string",
-            "maxLength": 256,
-            "description": "IPv4 address that the OpenGoIP listeners see.",
-            "format": "ipv4",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "description": "",
+                "format": "ipv4"
+              },
+              {
+                "type": "string",
+                "const": ""
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit the field, use null, or leave it empty for a device with a changing IPv4 address."
           },
           "radmin": {
             "anyOf": [
@@ -29904,7 +29944,6 @@
         },
         "required": [
           "server_ip",
-          "source_ip",
           "radmin",
           "sms",
           "sim",

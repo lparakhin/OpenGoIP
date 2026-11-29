@@ -25,8 +25,6 @@ HEADERS = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
 
 def create_app(settings, network):
     allowed = DeviceNetworks(network)
-    if any(not entry.prefixlen for entry in allowed.networks):
-        raise ValueError('Auto-provision requires specific device IPv4 addresses or networks')
     key = gateway_registration.wrapping_key(settings)
     with Connection(settings) as db:
         require_current_schema(db)
@@ -48,7 +46,7 @@ def create_app(settings, network):
             with Connection(settings) as db, db.write_transaction():
                 setup = db.execute(
                     'SELECT c.*,d.capacity FROM device_setup c JOIN devices d ON d.id=c.device_id '
-                    'WHERE c.token_id=? AND c.source_ip=? AND d.serial=? AND d.enabled=1',
+                    'WHERE c.token_id=? AND (c.source_ip=? OR c.source_ip IS NULL) AND d.serial=? AND d.enabled=1',
                     (proof[1], str(source), name[1].decode('ascii')),
                 ).fetchone()
                 if not setup:

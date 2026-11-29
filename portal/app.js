@@ -616,10 +616,10 @@ function setupSections(data={}){
   const {items=[],sim:simItems=[],setup,capacity=0}=data;
   const remote=items.find(item=>item.protocol==='radmin'), sim=simItems[0];
   const smsEntries=Array.from({length:capacity},(_,i)=>items.find(item=>item.protocol==='sms'&&item.line===i+1));
-  const source=setup?.source_ip||remote?.source_ip||sim?.source_ip||items[0]?.source_ip||'';
+  const source=setup?setup.source_ip:(remote?.source_ip||sim?.source_ip||items[0]?.source_ip);
   return `<label>OpenGoIP server IPv4 address<input name="setup_server" required maxlength="15" value="${esc(setup?.server_ip||'')}"></label>
-    <label>Device source IPv4 address<input name="setup_source" required maxlength="15" value="${esc(source)}"></label>
-    <p class="field-hint">If the device connects over the Internet, use the site's public egress IPv4 address.</p>
+    <label>Device source IPv4 address (optional)<input name="setup_source" maxlength="15" value="${esc(source||'')}"></label>
+    <p class="field-hint">Leave empty for a device that connects from a changing IPv4 address.</p>
     ${setupService('radmin','RADMIN · TCP 1920',setup?.radmin??true,`
       <label>Remote Server ID<input name="setup_radmin_id" required maxlength="128" value="${esc(remote?.wire_id||'')}"></label>
       ${setupPassword('radmin_secret','Remote Server Key',128)}`)}
@@ -676,7 +676,7 @@ function deviceSetupRequest(form,data){
   const kind=data.kind||form.dataset.kind;
   const count=Number(data.capacity||form.dataset.capacity);
   return {
-    server_ip:data.setup_server,source_ip:data.setup_source,
+    server_ip:data.setup_server,source_ip:data.setup_source||null,
     radmin:selected('radmin')?{wire_id:data.setup_radmin_id,secret:data.setup_radmin_secret}:null,
     sms:selected('sms')?Array.from({length:count},(_,i)=>({line:i+1,wire_id:data[`setup_sms_id_${i+1}`],
       secret:data[`setup_sms_secret_${i+1}`]})):null,
@@ -726,7 +726,7 @@ async function showGatewayRegistration(id,protocol){
   const registrations=sim?simItems:items.filter(item=>item.protocol===protocol);
   const simSettings=sim?registrations[0]:undefined;
   const configured=registrations.map(item=>`<li>
-    <strong>${esc(item.wire_id)}</strong> · ${esc(item.source_ip)}
+    <strong>${esc(item.wire_id)}</strong> · ${esc(item.source_ip??'Any source IPv4')}
     ${sim?' · '+(bank?'Slot ':'Line ')+item.ordinal:sms?' · Line '+item.line:''}
     <small>Last accepted registration: ${item.last_seen?date(item.last_seen):'None'}</small>
     ${sim?'':`<button type="button" data-revoke-registration="${esc(id)}" data-protocol="${protocol}" data-line="${item.line}">Revoke</button>`}
@@ -750,8 +750,8 @@ async function showGatewayRegistration(id,protocol){
       <p class="field-hint">${sim?'The Remote SIM listener records authenticated registrations.':sms?'UDP port 44444. Use the settings from the SMS page.':'TCP port 1920. Use the settings from Preferences → Remote Control.'}</p>
       ${ready?`${idField}
         <label>${sim?'SIM password':sms?'SMS password':'Remote Server Key'}<input name="secret" type="password" required maxlength="${sim?63:128}" autocomplete="new-password"></label>
-        <label>Source IPv4 address<input name="source_ip" value="${esc(simSettings?.source_ip??'')}" required maxlength="15"></label>
-        <p class="field-hint">Enter the source IPv4 address that the listener sees. For Internet access, use the site's public egress address.</p>`:
+        <label>Source IPv4 address (optional)<input name="source_ip" value="${esc(sms?'':registrations[0]?.source_ip??'')}" maxlength="15"></label>
+        <p class="field-hint">Leave empty to accept valid registrations from any source address allowed by the listener.</p>`:
         '<p class="error">Configure the gateway credential store on the server first.</p>'}
     </div>
     <p id="form-error" class="error" role="alert"></p>

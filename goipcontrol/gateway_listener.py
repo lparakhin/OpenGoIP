@@ -17,49 +17,55 @@ from . import gateway_registration as registration
 LOG = logging.getLogger(__name__)
 SMS_PROFILE = sms_wire.Profile('gateway-registration')
 CONNECTION_LIMIT = 64
-RADMIN_KEYS_PER_SOURCE = 32
 
 
 def sms_registration(settings, key, packet, source):
     if not packet.startswith(b'req:'):
         return None
     event = sms_wire.parse_event(packet, SMS_PROFILE)
-    with Connection(settings) as db, db.write_transaction():
+    with Connection(settings) as db:
         credential = db.execute(
-            registration.CREDENTIALS + "AND c.protocol='sms' AND c.source_ip=? AND c.wire_id=? "
+            registration.CREDENTIALS +
+            "AND c.protocol='sms' AND c.wire_id=? AND (c.source_ip=? OR c.source_ip IS NULL) "
             'AND EXISTS(SELECT 1 FROM lines l WHERE l.device_id=c.device_id AND l.ordinal=c.line)',
-            (source, event.wire_id),
+            (event.wire_id, source),
         ).fetchone()
         if credential is not None and event.authenticated(registration.decrypt(key, credential)):
-            if registration.record(db, credential['generation']):
-                return sms_wire.acknowledge(event)
+            with db.write_transaction():
+                if registration.record(db, credential['generation']):
+                    return sms_wire.acknowledge(event)
     return None
 
 
 def radmin_candidates(settings, key, source):
     with Connection(settings) as db:
         items = db.execute(registration.CREDENTIALS +
-                           "AND c.protocol='radmin' AND c.source_ip=? LIMIT ?",
-                           (source, RADMIN_KEYS_PER_SOURCE + 1)).fetchall()
-    if len(items) > RADMIN_KEYS_PER_SOURCE:
-        return []
-    return [(item, remote.RC4(registration.decrypt(key, item)), remote.Registration({item['wire_id']}))
-            for item in items]
+                           "AND c.protocol='radmin' AND (c.source_ip=? OR c.source_ip IS NULL)",
+                           (source,)).fetchall()
+    by_key = {}
+    for item in items:
+        try:
+            secret = registration.decrypt(key, item)
+        except InvalidTag:
+            continue
+        by_key.setdefault(secret, {})[item['wire_id']] = item
+    return [(entries, remote.RC4(secret), remote.Registration(set(entries)))
+            for secret, entries in by_key.items()]
 
 
 async def receive_radmin(reader, candidates):
     async with asyncio.timeout(5):
         while candidates and (packet := await reader.read(256)):
             pending = []
-            for item, cipher, parser in candidates:
+            for entries, cipher, parser in candidates:
                 try:
                     result = parser.feed(cipher.update(packet))
                 except ValueError:
                     continue
                 if result is None:
-                    pending.append((item, cipher, parser))
+                    pending.append((entries, cipher, parser))
                 elif not result[1]:
-                    return item
+                    return entries[result[0]]
             candidates = pending
     return None
 
