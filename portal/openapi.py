@@ -489,7 +489,7 @@ operation('get', '/api/v1/ussd/{id}/transcript', 'Read the USSD request and sess
           description='Operator or administrator access. The transcript contains persisted session steps.')
 connection_route = '/api/v1/device-connections'
 operation('get', connection_route, 'Read recent device connection events',
-          description='Administrator access. Shows the IPv4 address and port from the listener socket.',
+          description='Administrator access. Shows the socket address and port and Remote SIM rejection details. Reported wire IDs are unverified.',
           params=tuple({'name': name, 'in': 'query', 'schema': schema} for name, schema in (
               ('device_id', string()), ('service', {'enum': ['radmin', 'sms', 'sim', 'provision']}),
               ('result', {'enum': ['accepted', 'rejected', 'closed']}),
@@ -502,6 +502,8 @@ paths[connection_route]['get']['responses']['200']['content']['application/json'
             'transport': {'type': 'string'}, 'result': {'type': 'string'}, 'endpoint': {'type': 'integer'},
             'peer_ip': string(format='ipv4'), 'peer_port': {'type': ['integer', 'null']},
             'last_at': string(), 'count': {'type': 'integer', 'minimum': 1},
+            'reason': string(), 'wire_id': {'type': ['integer', 'null']},
+            'native_role': {'type': ['integer', 'null']}, 'native_command': {'type': ['integer', 'null']},
         },
     }}},
 }

@@ -56,7 +56,7 @@ The native firmware protocols have their own security properties. The legacy SMS
 1. Open **GoIP gateways** or **SIM Bank** and select **Add gateway** or **Add SIM Bank**.
 2. Enter the RADMIN ID and key for a gateway, or the Remote SIM base ID and password for a SIMbank. Open **Inventory options** to change the physical count. Enable **SMS Server** or **Remote SIM** if the device uses those services. Enter the SMS Client ID and password for each enabled line.
 3. For manual setup, copy the server address from **Device setup** and use it in the firmware. Match the ID, credential, and protocol for each service. To let the device download its configuration, select **Auto-provision**, enter the serial number, and use **Copy Provision Server URL**.
-4. Open **Device connections**. Filter by device, service, or result. The log shows the complete source IPv4 address and source port seen by the listener. For devices behind NAT, these are the public endpoint values. The device list shows the last accepted registration address.
+4. Open **Device connections**. Filter by device, service, or result. The log shows the source IPv4 address and port seen by the listener. For devices behind NAT, these are the public endpoint values. A Remote SIM rejection can also show its cause, reported wire ID, and message number. Use **All devices** to see these attempts.
 
 The listener groups repeated events by minute. Registration rejects are sampled. The log contains connection metadata and omits packet contents, credentials, SMS text, and provisioning tokens. A daily timer removes events older than seven days.
 
@@ -71,13 +71,17 @@ The browser connects to the same OpenGoIP IP address on HTTPS port 8443. The dev
 
 The session lasts up to five minutes. Use **Close session** in **Remote access** to end it sooner. If the tab shows that it cannot reach the device, check the RADMIN registration log and try **Open** again.
 
-## Read cards from an SMBT32
+## Discover cards from an SMBT32
+
+Configure the bank for the external SIM Server and register it over Remote SIM. Open **SIM cards** after the bank reports an ICCID or IMSI. The portal creates the card record and shows its slot. It adds the second identifier when the bank reports it. If the bank reports a removal or power-down, the portal clears the automatically discovered card's slot and keeps its history. Check live registration in **Device connections**. [Remote SIM settings](REMOTE_SIM_REGISTRATION_EN.md)
+
+You can also request a read through RADMIN.
 
 1. In **SIM Bank**, find the bank and select **Read SIM cards**. The action also appears in **SIM Bank slots** when the list shows one bank.
 2. If the device prompts for credentials, sign in with its web credentials. Wait for the tab to show how many slots are present, empty, or unknown.
 3. Return to **SIM Bank slots** and select **Refresh**. The table shows card presence, power, and the reading time. Administrators and operators also see ICCID and IMSI when the firmware reports them.
 
-The action reads the firmware status report through RADMIN. A slot with power off has unknown presence. Each reading is a snapshot. Select **Read SIM cards** again after you insert or remove cards. The SIM inventory remains separate from the slot readings.
+The action reads the firmware status report through RADMIN. A slot with power off has unknown presence. The report adds a card to inventory if it supplies an ICCID or IMSI.
 
 ## Admit SMS and USSD
 

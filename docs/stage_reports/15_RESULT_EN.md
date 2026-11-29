@@ -112,8 +112,17 @@ The portal reads the firmware `sim_status.xml` response through a scoped RADMIN 
 
 ## SMBT32 startup registration
 
-The TCP listener keeps the connection open after a valid signed bank state report. The SMBT32 reconnect sequence can send A93 first, then A1 and A10. The listener records registration when it accepts A1. A10, A11, A76, A77, and A93 provide no registration result. The listener consumes these reports without saving their payloads. [Native SIM specification](../NATIVE_SIM_PROTOCOL_SPEC_EN.md#5-teams-and-directions)
+The TCP listener keeps the connection open after a valid signed bank state report. The SMBT32 reconnect sequence can send A93 first, then A1 and A10. The listener records registration when it accepts A1. A10, A11, A76, A77, and A93 are separate reports. [Native SIM specification](../NATIVE_SIM_PROTOCOL_SPEC_EN.md#5-teams-and-directions)
 
 | Requirement | Verification |
 |---|---|
 | COMP-P0-03, SEC-03 to SEC-06 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks signed A93 before A1 for base ID 1. The TCP cases split and combine frames, check the exact A1 reply, and send A76 and A77 after registration. The tests cover plain and RC4 modes, a wrong password, and a different slot on the same socket. Physical registration still needs verification. |
+
+## Automatic SMBT32 card inventory
+
+Schema 25 stores native slot evidence and records bounded rejection metadata. The listener checks the slot credential and current peer before it accepts an IMSI or ICCID report. A valid identifier creates or locates a card in the same group. A removal clears its automatic slot assignment. A replacement uses a separate inventory record. The RADMIN status read also updates the inventory when it supplies an identifier.
+
+| Requirement | Verification |
+|---|---|
+| SIM-09/10, IAM-02/03 | `test_remote_sim_registration` checks reports before registration, the current UDP peer, duplicate reports, card removal, reinsertion, and replacement. The TCP cases verify inventory discovery through plain and RC4 connections. `test_native_remote_web` verifies discovery from the SMBT32 status report and checks identifier visibility. |
+| COMP-P0-03, SEC-03 to SEC-06 | Socket tests verify the rejection reason and reported ID for a bad signature. Chromium checks address contrast and the rejection description in the log. The physical bank's rejection cause must be confirmed on the VPS. |

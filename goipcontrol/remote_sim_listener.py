@@ -9,11 +9,12 @@ import socket
 
 from cryptography.exceptions import InvalidTag
 from goipcore import sim_transport as wire
+from portal.db import uid
 
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
-from . import device_connections, remote_sim_registration as records
+from . import device_connections, native_simbank, remote_sim_registration as records
 
 
 LOG = logging.getLogger(__name__)
@@ -32,6 +33,22 @@ class Admitted:
     cipher: bytes = field(repr=False)
 
 
+@dataclass(frozen=True)
+class Rejected:
+    reason: str
+    wire_id: int | None = None
+    role: int | None = None
+    command: int | None = None
+
+
+def reject(reason, normalized=b''):
+    if len(normalized) >= wire.HEADER.size:
+        magic, wire_id, command, role, _ = wire.HEADER.unpack_from(normalized)
+        if magic == wire.DEVICE_MAGIC:
+            return Rejected(reason, wire_id, role, command)
+    return Rejected(reason)
+
+
 def normalize(packet, transport, cipher=b''):
     if transport == 'tcp_rc4':
         decoder = wire.EncryptedFrames(cipher, max_frame=MAX_PACKET + 4)
@@ -43,46 +60,69 @@ def normalize(packet, transport, cipher=b''):
     return wire.udp_frame(packet, transport, cipher) if transport == 'udp_rc4' else packet
 
 
-def accepted(db, frame, entry, password, cipher, transport, generation, peer):
-    if ((frame.source_role, frame.wire_id) != (entry['role'], entry['wire_id'])
-            or frame.command not in ADMITTED_COMMANDS
-            or (generation and entry['generation'] != generation)
-            or not frame.authentic(password)):
-        return None
-    if frame.command in wire.BANK_REPORTS:
-        return Admitted(None, entry['generation'], cipher)
-    reply = (wire.encode_transport(frame.encode(), transport, cipher)
-             if transport.endswith('_rc4') else frame.encode())
+def accepted(db, frame, entry, password, cipher, transport, generation, peer, connection_id, established):
+    def failure(reason):
+        return Rejected(reason, frame.wire_id, frame.source_role, frame.command)
+
+    if (frame.source_role, frame.wire_id) != (entry['role'], entry['wire_id']):
+        return failure('endpoint_mismatch')
+    if frame.command not in ADMITTED_COMMANDS:
+        return failure('unsupported_message')
+    if generation and entry['generation'] != generation:
+        return failure('endpoint_mismatch')
+    if not frame.authentic(password):
+        return failure('signature_mismatch')
+    registration = frame.command in wire.REGISTER
     with db.write_transaction():
-        updated = db.execute(
-            'UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=? '
-            'WHERE generation IN (SELECT admitted.generation FROM (' + records.ENABLED_ENDPOINTS +
-            'AND c.generation=?) AS admitted)', (frame.command, entry['generation']),
-        )
-        if updated.rowcount == 1:
+        if not db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone():
+            return failure('endpoint_mismatch')
+        if frame.source_role == wire.BANK and not native_simbank.record(
+            db, entry, frame, peer, connection_id, established,
+        ):
+            return failure('stale_connection')
+        if registration:
+            db.execute('UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=? WHERE generation=?',
+                       (frame.command, entry['generation']))
             device_connections.write(db, 'sim', transport, 'accepted', peer, entry['device_id'], entry['ordinal'])
-            return Admitted(reply, entry['generation'], cipher)
-    return None
+    reply = None
+    if registration:
+        reply = (wire.encode_transport(frame.encode(), transport, cipher)
+                 if transport.endswith('_rc4') else frame.encode())
+    return Admitted(reply, entry['generation'], cipher)
 
 
-def register(settings, key, packet, source, transport, generation=None, *, port=None):
+def register(settings, key, packet, source, transport, generation=None, *, port=None,
+             connection_id=None, established=False):
     peer = (source, port)
     offset = 4 if transport == 'tcp_rc4' else 0
     if not records.SIGNED_LENGTH + offset <= len(packet) <= MAX_PACKET + offset:
-        return None
+        return reject('invalid_frame', packet)
     with Connection(settings) as db:
         if not transport.endswith('_rc4'):
-            frame = wire.SignedFrame.decode(packet)
+            try:
+                frame = wire.SignedFrame.decode(packet)
+            except ValueError:
+                metadata = reject('invalid_frame', packet)
+                if metadata.command is not None and metadata.command not in ADMITTED_COMMANDS:
+                    return reject('unsupported_message', packet)
+                return metadata
             if frame.command not in ADMITTED_COMMANDS:
-                return None
+                return reject('unsupported_message', packet)
             entry = db.execute(
-                MATCHING_SOURCE + ' AND c.role=? AND c.wire_id=?',
-                (source, transport, frame.source_role, frame.wire_id),
+                records.ENABLED_ENDPOINTS + 'AND c.role=? AND c.wire_id=?', (frame.source_role, frame.wire_id),
             ).fetchone()
             if entry is None:
-                return None
-            password, cipher = records.decrypt(key, entry)
-            return accepted(db, frame, entry, password, cipher, transport, generation, peer)
+                return reject('unknown_endpoint', packet)
+            if entry['transport'] != transport:
+                return reject('transport_mismatch', packet)
+            if entry['source_ip'] is not None and entry['source_ip'] != source:
+                return reject('source_mismatch', packet)
+            try:
+                password, cipher = records.decrypt(key, entry)
+            except InvalidTag:
+                return reject('credential_unavailable', packet)
+            return accepted(db, frame, entry, password, cipher, transport, generation, peer,
+                            connection_id, established)
 
         if generation is not None:
             entries = db.execute(MATCHING_SOURCE + ' AND c.generation=?', (source, transport, generation)).fetchall()
@@ -90,6 +130,7 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
             # All lines or slots of a configured device share one transport key.
             entries = db.execute('SELECT DISTINCT ON (device_id) * FROM (' + MATCHING_SOURCE +
                                  ') AS candidates ORDER BY device_id,ordinal', (source, transport)).fetchall()
+        failure = reject('encrypted_frame')
         for candidate in entries:
             try:
                 password, cipher = records.decrypt(key, candidate)
@@ -101,16 +142,20 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
                         (source, transport, candidate['device_id'], frame.source_role, frame.wire_id),
                     ).fetchone()
                     if entry is None:
+                        if failure.reason == 'encrypted_frame':
+                            failure = Rejected('unknown_endpoint', frame.wire_id, frame.source_role, frame.command)
                         continue
                     password, entry_cipher = records.decrypt(key, entry)
                     if entry_cipher != cipher:
                         continue
-                result = accepted(db, frame, entry, password, cipher, transport, generation, peer)
-                if result is not None:
+                result = accepted(db, frame, entry, password, cipher, transport, generation, peer,
+                                  connection_id, established)
+                if isinstance(result, Admitted):
                     return result
+                failure = result
             except (ValueError, InvalidTag):
                 continue
-    return None
+    return failure
 
 
 async def read_tcp_packet(reader, mode, cipher):
@@ -152,9 +197,11 @@ class SimDatagrams(asyncio.DatagramProtocol):
                 try:
                     result = await asyncio.to_thread(register, self.settings, self.key, packet, peer[0], self.mode, port=peer[1])
                 except (ValueError, InvalidTag):
-                    result = None
-                if result is None:
-                    await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', self.mode, peer)
+                    result = reject('invalid_frame')
+                if isinstance(result, Rejected):
+                    await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', self.mode, peer,
+                                            reason=result.reason, wire_id=result.wire_id,
+                                            role=result.role, command=result.command)
                 elif result.reply is not None:
                     self.transport.sendto(result.reply, peer)
             except Exception:
@@ -175,20 +222,32 @@ class SimConnections:
             return
         self.clients += 1
         admitted = None
+        connection_id = uid()
+        established = False
         try:
             while True:
                 generation = admitted.generation if admitted else None
                 timeout = REGISTRATION_IDLE_SECONDS if admitted else FIRST_REGISTRATION_SECONDS
                 try:
                     packet = await asyncio.wait_for(read_tcp_packet(reader, mode, admitted.cipher if admitted else b''), timeout)
-                    result = await asyncio.to_thread(register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1])
+                    result = await asyncio.to_thread(
+                        register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1],
+                        connection_id=connection_id, established=established,
+                    )
+                except (TimeoutError, asyncio.IncompleteReadError) as error:
+                    if established and not getattr(error, 'partial', b''):
+                        return
+                    result = reject('incomplete_frame')
                 except (ValueError, InvalidTag):
-                    result = None
-                if result is None:
-                    await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer)
+                    result = reject('invalid_frame')
+                if isinstance(result, Rejected):
+                    await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer,
+                                            reason=result.reason, wire_id=result.wire_id,
+                                            role=result.role, command=result.command)
                     return
                 admitted = result
                 if admitted.reply is not None:
+                    established = True
                     writer.write(admitted.reply)
                     await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
         except (TimeoutError, asyncio.IncompleteReadError, ConnectionError, ValueError, InvalidTag):

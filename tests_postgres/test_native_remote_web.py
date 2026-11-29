@@ -189,7 +189,9 @@ class NativeRemoteWebTests(PostgresCase):
         card = self.portal.get(slot_path + '/card').json()
         self.assertFalse(card['synthetic'])
         self.assertEqual(card['imsi'], by_number[1]['imsi'])
-        self.assertEqual(self.portal.get('/api/v1/sims').json()['total'], 0)
+        sim = self.portal.get('/api/v1/sims').json()['items'][0]
+        self.assertEqual((sim['slot_id'], sim['iccid'], sim['auto_discovered']),
+                         (by_number[1]['id'], by_number[1]['iccid'], True))
         with TestClient(create_app(self.settings), base_url=self.config.portal_origin) as scoped:
             self.login(scoped, 'slot-viewer')
             self.assertNotIn('iccid', scoped.get(slot_path).json())

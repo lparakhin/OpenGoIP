@@ -43,6 +43,7 @@ MIGRATIONS = (
     Migration(22, '022_native_sms_jobs.sql'),
     Migration(23, '023_native_remote_web.sql'),
     Migration(24, '024_simbank_observations.sql'),
+    Migration(25, '025_simbank_discovery.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

@@ -12,7 +12,7 @@ from .database import Connection
 SERVICES = ('radmin', 'sms', 'sim', 'provision')
 RESULTS = ('accepted', 'rejected', 'closed')
 REJECTION_LIMIT = 60
-_rejections = deque()
+_rejections = {True: deque(), False: deque()}
 _rejection_lock = Lock()
 
 
@@ -26,16 +26,26 @@ def write(db, service, transport, result, peer, device_id=None, endpoint=0):
     )
 
 
-def rejected(settings, service, transport, peer):
+def rejected(settings, service, transport, peer, *, reason='', wire_id=None, role=None, command=None):
     now = monotonic()
+    bucket = _rejections[wire_id is not None and role in (1, 2)]
     with _rejection_lock:
-        while _rejections and now - _rejections[0] >= 60:
-            _rejections.popleft()
-        if len(_rejections) >= REJECTION_LIMIT:
+        while bucket and now - bucket[0] >= 60:
+            bucket.popleft()
+        if len(bucket) >= REJECTION_LIMIT:
             return
-        _rejections.append(now)
+        bucket.append(now)
     with Connection(settings) as db:
-        write(db, service, transport, 'rejected', peer)
+        db.execute(
+            'INSERT INTO device_connections (service,transport,result,peer_ip,peer_port,minute,'
+            'reason,wire_id,native_role,native_command) '
+            "VALUES (?,?,'rejected',?,?,date_trunc('minute',clock_timestamp()),?,?,?,?) "
+            'ON CONFLICT (device_id,service,transport,result,endpoint,peer_ip,minute) DO UPDATE '
+            'SET last_at=clock_timestamp(),peer_port=excluded.peer_port,count=device_connections.count+1,'
+            'reason=excluded.reason,wire_id=excluded.wire_id,native_role=excluded.native_role,'
+            'native_command=excluded.native_command',
+            (service, transport, *peer, reason, wire_id, role, command),
+        )
 
 
 def read(db, user, query):
@@ -55,7 +65,8 @@ def read(db, user, query):
     where = 'WHERE ' + ' AND '.join(conditions) if conditions else ''
     items = db.execute(
         'SELECT c.id,c.device_id,d.name AS device_name,c.service,c.transport,c.result,c.endpoint,'
-        'host(c.peer_ip) AS peer_ip,c.peer_port,c.last_at::text AS last_at,c.count '
+        'host(c.peer_ip) AS peer_ip,c.peer_port,c.last_at::text AS last_at,c.count,'
+        'c.reason,c.wire_id,c.native_role,c.native_command '
         f'FROM device_connections c LEFT JOIN devices d ON c.device_id=d.id {where} '
         'ORDER BY c.last_at DESC,c.id DESC LIMIT 100', parameters,
     ).fetchall()

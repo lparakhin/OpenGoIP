@@ -28,3 +28,5 @@ The native installer rebuilds the application on each upgrade. An upgrade test w
 Schema 24 stores SMBT32 slot observations. Read the bank in the portal to see confirmed presence, power, and reported card identifiers. The test uses a synthetic bank on a native RADMIN socket. [Stage 15 report](stage_reports/15_RESULT_EN.md)
 
 The Remote SIM listener accepts the SMBT32 startup sequence with A93 before A1. The socket tests check the subsequent signed bank reports and the next A1 keepalive. [Stage 15 report](stage_reports/15_RESULT_EN.md#smbt32-startup-registration)
+
+Schema 25 adds automatic SMBT32 card inventory from native reports and RADMIN status reads. The portal shows the rejection reason and the reported wire identity for accepted packet layouts. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-smbt32-card-inventory)

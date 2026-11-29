@@ -189,12 +189,12 @@ def job_attempts(db, user, job_id):
 
 
 def bank_slot_observations(db, user, slot_ids):
-    """Return RADMIN observations for previously scoped slot IDs."""
+    """Return the latest native or RADMIN observations for scoped slot IDs."""
     if not slot_ids:
         return {}
     rows = db.execute(
         'SELECT o.slot_id,o.presence,o.power,o.iccid,o.imsi,o.observed_at '
-        'FROM simbank_observations o JOIN slots s ON s.id=o.slot_id JOIN devices d ON d.id=s.device_id '
+        'FROM simbank_card_observations o JOIN slots s ON s.id=o.slot_id JOIN devices d ON d.id=s.device_id '
         'WHERE o.slot_id=ANY(?) AND d.enabled=1', (slot_ids,),
     )
     values = {}

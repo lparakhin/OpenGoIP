@@ -101,7 +101,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                     for address in ('192.0.2.8', '198.51.100.31'):
                         response = remote_sim_listener.register(self.settings, WRAPPING_KEY, frame, address, mode)
                         self.assertEqual(response.reply, frame)
-                        self.assertIsNone(remote_sim_listener.register(self.settings, WRAPPING_KEY, wrong, address, mode))
+                        rejected = remote_sim_listener.register(self.settings, WRAPPING_KEY, wrong, address, mode)
+                        self.assertEqual(rejected.reason, 'signature_mismatch')
 
     @staticmethod
     def packet(wire_id, command, role, transport, password=PASSWORD, payload=b''):
@@ -174,6 +175,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertEqual(slot['wire_id'], 101)
                     self.assertTrue(slot['last_seen'])
                     self.assertEqual(slot['last_command'], 1)
+                    inventory = admin.get('/api/v1/sims').json()
+                    self.assertEqual(inventory['total'], 1)
+                    self.assertEqual(inventory['items'][0]['iccid'], '8912345678901234567')
+                    self.assertTrue(inventory['items'][0]['auto_discovered'])
 
     async def exercise_bank_tcp(self, mode):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
@@ -192,6 +197,14 @@ class RemoteSimRegistrationTests(PostgresCase):
                 writer.write(packet(93, password='wrong-fixture-password'))
                 await writer.drain()
                 self.assertEqual(await asyncio.wait_for(reader.read(1), 5), b'')
+                with Connection(self.settings) as db:
+                    rejected = db.execute(
+                        "SELECT reason,wire_id,native_role,native_command FROM device_connections "
+                        "WHERE service='sim' AND transport=? AND result='rejected' ORDER BY id DESC LIMIT 1",
+                        (mode,),
+                    ).fetchone()
+                    self.assertEqual(rejected, {'reason': 'signature_mismatch', 'wire_id': 101,
+                                                'native_role': 1, 'native_command': 93})
             finally:
                 writer.close()
                 await writer.wait_closed()
@@ -228,15 +241,60 @@ class RemoteSimRegistrationTests(PostgresCase):
                 writer.close()
                 await writer.wait_closed()
 
+    def test_simbank_discovery_fences_sources_removal_and_duplicates(self):
+        with self.client() as admin:
+            headers = self.login(admin)
+            self.provision(admin, headers, self.bank, 'udp', source=None, base_id=1)
+
+            def send(command, sequence=101, body=b'', port=17000):
+                packet = reference.authenticated_packet(101, command, 1, sequence, PASSWORD.encode(), body)
+                return remote_sim_listener.register(self.settings, WRAPPING_KEY, packet, '127.0.0.1', 'udp', port=port)
+
+            def inventory():
+                return admin.get('/api/v1/sims').json()['items']
+
+            iccid = b'8912345678901234567F'
+            imsi = b'250020123456789'
+            send(76, 40, imsi)
+            self.assertEqual(inventory(), [])
+            send(1)
+            send(76, 40, imsi, port=17001)
+            self.assertEqual(inventory(), [])
+            send(76, 40, imsi)
+            send(77, 41, iccid)
+            send(77, 41, iccid)
+            old = inventory()[0]
+            self.assertTrue(old['slot_id'])
+            self.assertEqual(old['iccid'], iccid[:-1].decode())
+
+            send(11)
+            send(76, 42, imsi)
+            self.assertIsNone(inventory()[0]['slot_id'])
+            send(1)
+            send(76, 43, imsi)
+            self.assertEqual(inventory()[0]['id'], old['id'])
+            self.assertEqual(inventory()[0]['slot_id'], old['slot_id'])
+
+            send(93)
+            send(76, 45, b'250020999999999')
+            send(77, 46, b'8912345678999999999F')
+            result = {item['id']: item for item in inventory()}
+            self.assertEqual(len(result), 2)
+            self.assertIsNone(result.pop(old['id'])['slot_id'])
+            self.assertEqual(next(iter(result.values()))['slot_id'], old['slot_id'])
+
     def test_scope_card_data_and_revocation(self):
         with self.client() as admin:
             headers = self.login(admin)
             self.provision(admin, headers, self.gateway, 'tcp')
             frame = self.packet(ID, 1, wire.MODULE, 'tcp')
-            self.assertIsNone(remote_sim_listener.register(self.settings, WRAPPING_KEY, frame, '127.0.0.2', 'tcp'))
+            rejected = remote_sim_listener.register(self.settings, WRAPPING_KEY, frame, '127.0.0.2', 'tcp')
+            self.assertEqual(rejected.reason, 'source_mismatch')
             data = self.packet(ID, 0, wire.MODULE, 'tcp', payload=b'opaque fixture')
-            self.assertIsNone(remote_sim_listener.register(self.settings, WRAPPING_KEY, data, '127.0.0.1', 'tcp'))
+            rejected = remote_sim_listener.register(self.settings, WRAPPING_KEY, data, '127.0.0.1', 'tcp')
+            self.assertEqual(rejected.reason, 'unsupported_message')
             result = admin.request('DELETE', self.path(self.gateway), json={'protocol': 'sim', 'line': 0},
                                    headers={**headers, 'Idempotency-Key': 'revoke-sim'})
             self.assertEqual(result.status_code, 200, result.text)
-            self.assertIsNone(remote_sim_listener.register(self.settings, WRAPPING_KEY, frame, '127.0.0.1', 'tcp'))
+            rejected = remote_sim_listener.register(self.settings, WRAPPING_KEY, frame, '127.0.0.1', 'tcp')
+            self.assertEqual(rejected.reason, 'unknown_endpoint')

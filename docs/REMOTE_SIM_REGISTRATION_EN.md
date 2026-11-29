@@ -41,6 +41,10 @@ Registration covers signed A1, A3, and A101 frames. The listener echoes a valid 
 
 An SMBT32 can send a signed A93 report before its A1 registration. The listener checks the report and keeps the connection open for A1. It also accepts the bank's known state and identity reports on the connection. Only A1 records a bank registration. The firmware sends A1 for a slot when the card is inserted and the slot is powered on. Check **Install / Remove SIM Cards** on the bank to verify the slot state. [Firmware reconnect](../research/firmware_analysis/results/smb_sim/annotated/0000b440_FUN_0000b440.c#L34-L45) · [Firmware keepalive](../research/firmware_analysis/results/smb_sim/annotated/0000a278_FUN_0000a278.c#L29-L45)
 
+Open **Device connections** and select **Remote SIM** and **All devices** to inspect rejections. A password or signature mismatch means the wire ID matches an enabled endpoint and the signature check failed. A reported wire ID on a rejection is an unverified value from the packet. No passwords or signatures appear in the log.
+
+After a slot registers, the bank's IMSI and ICCID reports add or update the card in **SIM cards**. The bank can report the identifiers separately. The slot view shows the card's presence as soon as it registers.
+
 ## Auto-provision in the reviewed firmware
 
 The GoIP-1, GST, and SMBT32 firmware scripts download configuration when Auto-provision is enabled. At startup they use the configured Provision Server address. If this field is empty, they check the DHCP-provided address. DHCP option 166 is `cfgsvr`. In the GST and SMBT32 scripts, it takes precedence over the DHCP TFTP server value if both are present. Set Auto-provision and give the device a reachable first server address before it can download its profile. [GoIP-1 startup](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/autocfg.start) · [GST DHCP option](../research/firmware_analysis/extracted/gst_base/etc/dhcp.options) · [GST DHCP handling](../research/firmware_analysis/extracted/gst_base/etc/udhcpc/default.bound#L47-L57) · [SMBT32 startup](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/autocfg.start)

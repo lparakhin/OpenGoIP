@@ -26732,7 +26732,7 @@
     "/api/v1/device-connections": {
       "get": {
         "summary": "Read recent device connection events",
-        "description": "Administrator access. Shows the IPv4 address and port from the listener socket.",
+        "description": "Administrator access. Shows the socket address and port and Remote SIM rejection details. Reported wire IDs are unverified.",
         "responses": {
           "200": {
             "description": "Success",
@@ -26794,6 +26794,29 @@
                           "count": {
                             "type": "integer",
                             "minimum": 1
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": ""
+                          },
+                          "wire_id": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "native_role": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "native_command": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
                           }
                         }
                       }

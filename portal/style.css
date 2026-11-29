@@ -91,6 +91,7 @@
     outline: 2px solid #8fded7; outline-offset: 2px;
 }
 .ops-active .workspace:not(.noc-mode) th { background: #151e2c; color: #aab9cd; }
+.ops-active code { background: #293748; color: var(--ink); }
 .ops-active .workspace:not(.noc-mode) tr:hover td { background: #1a2737; }
 .ops-active .workspace:not(.noc-mode) .badge,.ops-active #modal .badge { background: #293748; color: #c9d6e7; }
 .ops-active .workspace:not(.noc-mode) .badge.good,.ops-active #modal .badge.good { background: #17413d; color: #adf0db; }

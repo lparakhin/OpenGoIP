@@ -32,7 +32,7 @@ Stage 14 added a FastAPI and PostgreSQL Compose deployment, private backup bundl
 
 Stage 15 adds native listeners and encrypted credentials for SMS, RADMIN, and Remote SIM. The portal records the actual source IPv4 and port for device connections. The SMS receiver saves authenticated incoming messages. An admitted hardware profile enables native SMS and USSD dispatch. The native RADMIN broker serves device pages and standard forms on a separate HTTPS port. The SMBT32 status action reads slot presence, power, and available ICCID and IMSI values through RADMIN. Local socket fixtures verify these paths. Hardware acceptance, controlled call transport, and SIM binding and card relay remain pending. [Stage report](stage_reports/15_RESULT_EN.md)
 
-The PostgreSQL portal saves device inventory and connection credentials in one operation. The native installer finds the VPS public IPv4 address and configures systemd, Nginx, PostgreSQL, and the host firewall. The device form uses that address for Auto-provision. Schema 22 adds connection history and native SMS job states. [VPS installation](NATIVE_DEPLOYMENT_EN.md) · [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
+The PostgreSQL portal saves device inventory and connection credentials in one operation. The native installer finds the VPS public IPv4 address and configures systemd, Nginx, PostgreSQL, and the host firewall. The device form uses that address for Auto-provision. Schema 25 adds automatic SIM inventory from bank reports and Remote SIM rejection details. [VPS installation](NATIVE_DEPLOYMENT_EN.md) · [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
 
 # English edition0.18
 

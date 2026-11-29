@@ -142,6 +142,19 @@ try {
   await page.getByRole('heading',{name:'Device connections',exact:true}).waitFor();
   const observed=page.getByRole('row').filter({hasText:'198.51.100.74'});
   await observed.getByText('51234',{exact:true}).waitFor();
+  const ratio=await observed.locator('code').evaluate(element=>{
+    const style=getComputedStyle(element);
+    const luminance=color=>color.match(/\d+/g).slice(0,3).map(Number).map(value=>{
+      const channel=value/255;
+      return channel<=0.04045?channel/12.92:((channel+0.055)/1.055)**2.4;
+    }).reduce((total,value,index)=>total+value*[0.2126,0.7152,0.0722][index],0);
+    const levels=[luminance(style.color),luminance(style.backgroundColor)].sort((a,b)=>b-a);
+    return (levels[0]+0.05)/(levels[1]+0.05);
+  });
+  assert.ok(ratio>=4.5, 'The address must contrast with its background');
+  const denied=page.getByRole('row').filter({hasText:'198.51.100.75'});
+  await denied.getByRole('cell',{name:/SIM password or signature mismatch/}).waitFor();
+  await denied.getByText('Reported SIM Bank slot 101 · Message 1',{exact:true}).waitFor();
   await capture('device-connections');
   await page.getByLabel('Service',{exact:true}).selectOption('sms');
   await page.getByRole('button',{name:'Apply filters',exact:true}).click();

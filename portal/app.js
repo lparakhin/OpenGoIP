@@ -14,7 +14,7 @@ const specs={
  connections:{title:'Device connections',desc:'Registration results and source IP addresses observed by the listeners.',icon:'lines'},
  lines:{title:'GoIP lines',desc:'Physical lines. GSM-registration is separate from the server connection.',table:'lines',icon:'lines',cols:['device_id','ordinal','wire_id','gsm_state','signal']},
  slots:{title:'SIM Bank slots',desc:'Card presence and identifiers from the last SIM Bank reading.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
- sims:{title:'SIM cards',desc:'SIM identifiers, operators, phone numbers, and history.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','phone','operator','enabled']},
+ sims:{title:'SIM cards',desc:'SIM identifiers, operators, phone numbers, and history.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','slot_id','phone','operator','enabled']},
  'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
  softsim:{title:'SoftSIM',desc:'Virtual SIM and USIM profiles.',icon:'sim'},
  bindings:{title:'SIM bindings',desc:'Requested assignment, observed binding, and binding version.',table:'bindings',create:'Assign SIM',icon:'link',cols:['sim_id','line_id','desired_state','observed_state','generation']},
@@ -116,6 +116,13 @@ async function connectionPage(spec,ticket){
   const option=(value,label,key)=>`<option value="${value}" ${query.get(key)===value?'selected':''}>${label}</option>`;
   const services={radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM',provision:'Auto-provision'};
   const results={accepted:'Accepted',rejected:'Rejected',closed:'Closed'};
+  const reasons={invalid_frame:'Invalid packet format',incomplete_frame:'Incomplete packet',
+    unsupported_message:'Unsupported message',unknown_endpoint:'Wire ID not configured',
+    transport_mismatch:'Transport mismatch',source_mismatch:'Source address mismatch',
+    credential_unavailable:'Credential unavailable',signature_mismatch:'SIM password or signature mismatch',
+    encrypted_frame:'Encrypted packet could not be read',endpoint_mismatch:'Endpoint changed on this connection',
+    stale_connection:'Newer connection is active'};
+  const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
     <form class="toolbar" id="connection-filters">
       <label>Device<select name="device_id" aria-label="Device"><option value="">All devices</option>${Object.values(cache.devices||{}).map(device=>
@@ -127,11 +134,13 @@ async function connectionPage(spec,ticket){
       <button class="primary" type="submit">Apply filters</button>
     </form>
     ${items.length?`<div class="table-wrap"><table class="connection-log">
-      <thead><tr>${['Last event','Device','Service','Result','Source IPv4','Source port','Events'].map(name=>`<th scope="col">${name}</th>`).join('')}</tr></thead>
+      <thead><tr>${['Last event','Device','Service','Result','Details','Source IPv4','Source port','Events'].map(name=>`<th scope="col">${name}</th>`).join('')}</tr></thead>
       <tbody>${items.map(item=>`<tr>
         <td>${date(item.last_at)}</td><td>${esc(item.device_name||'Unknown device')}${item.endpoint?' · '+item.endpoint:''}</td>
         <td>${services[item.service]}<small>${esc(item.transport.toUpperCase().replace('_',' + '))}</small></td>
         <td><span class="badge ${item.result==='accepted'?'good':item.result==='rejected'?'bad':''}">${results[item.result]}</span></td>
+        <td>${esc(reasons[item.reason]||'—')}${Number.isInteger(item.wire_id)?
+          `<small>Reported ${reportedRoles[item.native_role]||'endpoint'} ${item.wire_id} · Message ${item.native_command}</small>`:''}</td>
         <td><code>${esc(item.peer_ip)}</code></td><td>${esc(item.peer_port??'—')}</td><td>${item.count}</td>
       </tr>`).join('')}</tbody></table></div>`:'<div class="empty"><h3>No connection events</h3><p>Events appear after a listener receives a registration.</p></div>'}
   </section>`;
@@ -269,7 +278,7 @@ async function listPage(s,ticket=requestSerial){
     ${columns.map(({name},index)=>`<td title="${esc(typeof r[name]==='string'?r[name]:'')}">${index===0?`<a class="name" data-detail="${r.id}">${cell(name,r[name])}</a>`:cell(name,r[name])}</td>`).join('')}
     <td><div class="row-actions"><button data-detail="${r.id}">Open</button>${actions[i].map(action=>action.operation==='wire'?`<button data-wire="${r.id}">${action.label}</button>`:
     `<button data-op="${action.operation}" data-id="${r.id}">${action.label}</button>`).join('')}</div></td></tr>`).join('')}</tbody></table></div>`;
-  const empty=`<div class="empty"><h3>${search?'No results':'No records in this section'}</h3><p>${search?'Change the search query.':traffic?'Records appear after the server receives a message or saves a request.':'Add an inventory record to get started.'}</p>
+  const empty=`<div class="empty"><h3>${search?'No results':s.table==='sims'&&summaryEnabled?'No SIM cards discovered':'No records in this section'}</h3><p>${search?'Change the search query.':traffic?'Records appear after the server receives a message or saves a request.':s.table==='sims'&&summaryEnabled?'SIM cards appear when a SIM Bank reports their identifiers.':'Add an inventory record to get started.'}</p>
     ${canCreate?`<button class="primary" data-action="create">${s.create}</button>`:''}</div>`;
   $('#content').innerHTML=pageHead(s)+(['jobs','bindings','remotes'].includes(s.table)?notice():'')+
     (traffic?trafficToolbar(s,trafficQuery):'')+
