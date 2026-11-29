@@ -68,3 +68,19 @@ Migration 020 permits device setup without a server address. Auto-provision uses
 | COMP-P0-01 to COMP-P0-06 | Registration and provisioning on physical devices remain pending. |
 
 `bash tools/test_postgres_restore.sh` verifies backup and restore with schema 20.
+
+## Native deployment and protocol review
+
+The installer uses the public IPv4 address from the host route. It starts PostgreSQL, Nginx, and the native application services through systemd. It applies host firewall rules for the listener ports. Schema 21 stores listener events. Schema 22 adds the native SMS and USSD execution mode.
+
+| Requirement | Current result | Evidence still required |
+|---|---|---|
+| COMP-P0-01, COMP-P0-08 | The hardware profile identifies the exact model and firmware. The portal stores an evidence reference and selected operations. | Capture and review exchanges from each physical firmware and update its profile. |
+| COMP-P0-03, COMP-P0-05 | The UDP listener saves authenticated incoming SMS. It dispatches admitted single-segment SMS and one-shot USSD through the ledger. The socket fixture checks submission, deduplication, and a USSD response. | Check encoding, multipart behavior, DLR code mapping, and interactive USSD on the bench. |
+| COMP-P0-02, COMP-P0-04 | Remote SIM checks role, endpoint identity, transport, and signed registration. Binding and card exchange use a laboratory controller. | Match the production manager path and the plaintext TCP card framing. Verify binding, reset, ATR, APDU, and reconnect with physical equipment. |
+| COMP-P0-06 | RADMIN accepts the encrypted reverse connection. The isolated web origin and forwarding path use the laboratory broker. | Verify production handoff and isolated web access with the installed firmware. |
+| ACT-01 to ACT-22 | Calls shows controlled activity policies, runs, phases, and hangup requests. | Verify dial, progress, and hangup against an admitted modem or gateway. |
+| COMP-P0-07, DIST-05 | The native installer publishes the required sockets. The connection log uses socket peer metadata. | Verify a clean VPS installation, provider ingress, and real equipment from multiple sites. |
+| DASH-01 to DASH-31 | The NOC retains scoped metrics, topology, traffic, registration, and wallboards. The main layout prioritizes topology and traffic. | Measure the production workload and verify hardware observation coverage. |
+
+Use `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` to exercise the native UDP worker and connection log. Use `bash tools/test_postgres.sh --browser` to run the PostgreSQL and Chromium regression checks. The [native VPS procedure](../NATIVE_DEPLOYMENT_EN.md) covers install, upgrade, and migration.

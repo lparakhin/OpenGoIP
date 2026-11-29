@@ -34,7 +34,7 @@ def change_status(db, job_id, status, reason):
     audit(db, {'username': 'job-worker'}, 'job.' + status, job_id)
 
 
-def plan_snapshot(db, job):
+def plan_snapshot(db, job, *, mode='simulation'):
     actor = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1', (job['actor_id'],)).fetchone()
     if actor is None or actor['role'] not in ('admin', 'operator'):
         raise QueueError('The job actor no longer has permission')
@@ -50,10 +50,14 @@ def plan_snapshot(db, job):
         device = row(db, 'devices', device_id, actor)
         profile_id = device['profile_id']
         if not device['enabled'] or profile_id is None:
-            raise QueueError('The device needs an enabled synthetic profile')
+            raise QueueError('The device needs an enabled execution profile')
         profile = row(db, 'device_profiles', profile_id)
-        if profile['evidence_kind'] != 'synthetic' or job['kind'] not in profile['capabilities']:
-            raise QueueError('The job requires a synthetic profile with this capability')
+        evidence = 'hardware' if mode == 'sms_native' else 'synthetic'
+        if profile['evidence_kind'] != evidence or job['kind'] not in profile['capabilities']:
+            raise QueueError('The execution profile does not admit this operation')
+        if mode == 'sms_native' and (profile['code'] != 'native-sms-utf8' or
+                (device['model'], device['firmware']) != (profile['model'], profile['firmware'])):
+            raise QueueError('The hardware profile must match the installed model and firmware')
 
         binding = None
         if target == 'bindings':
@@ -99,7 +103,7 @@ def snapshot_matches(db, job_id):
     job = row(db, 'jobs', job_id)
     plan = db.execute('SELECT * FROM job_plans WHERE job_id=?', (job_id,)).fetchone()
     try:
-        return plan_snapshot(db, job) == tuple(plan[field] for field in PLAN_FIELDS)
+        return plan_snapshot(db, job, mode=plan['execution_mode']) == tuple(plan[field] for field in PLAN_FIELDS)
     except QueueError:
         return False
 
@@ -141,13 +145,15 @@ def start_attempt(db, lease):
     )
     if updated.rowcount != 1:
         raise QueueError('The worker lease expired before execution')
-    change_status(db, lease.job_id, 'dispatching', 'Synthetic execution started')
+    mode = db.execute('SELECT execution_mode FROM job_plans WHERE job_id=?', (lease.job_id,)).fetchone()['execution_mode']
+    reason = 'Native transmission started' if mode == 'sms_native' else 'Synthetic execution started'
+    change_status(db, lease.job_id, 'dispatching', reason)
     return True
 
 
 def execution_mode(mode):
-    if mode not in ('simulation', 'sms_lab', 'sim_lab', 'pcsc_lab', 'softsim_lab', 'activity_call_lab'):
-        raise QueueError('Select a synthetic execution mode')
+    if mode not in ('simulation', 'sms_lab', 'sim_lab', 'pcsc_lab', 'softsim_lab', 'activity_call_lab', 'sms_native'):
+        raise QueueError('Select a supported execution mode')
     return mode
 
 
@@ -163,12 +169,12 @@ def queue_in_transaction(db, job_id, mode):
     if job is None or job['status'] != 'waiting_adapter':
         raise QueueError('Only a job waiting for an adapter can enter simulation')
     allowed = {
-        'sms_lab': ('sms.send', 'ussd.start'), 'activity_call_lab': ('activity.call',),
+        'sms_lab': ('sms.send', 'ussd.start'), 'sms_native': ('sms.send', 'ussd.start'), 'activity_call_lab': ('activity.call',),
         **dict.fromkeys(('sim_lab', 'pcsc_lab', 'softsim_lab'), ('sim.bind', 'sim.unbind')),
     }
     if mode in allowed and job['kind'] not in allowed[mode]:
         raise QueueError('The job does not match the selected lab worker')
-    snapshot = plan_snapshot(db, job)
+    snapshot = plan_snapshot(db, job, mode=mode)
     if mode == 'sim_lab' and snapshot[PLAN_FIELDS.index('slot_id')] is None:
         raise QueueError('The SIM lab requires an inventory bank slot')
     source_kind = {'pcsc_lab': 'pcsc_reader', 'softsim_lab': 'software_sim'}.get(mode)
@@ -180,7 +186,8 @@ def queue_in_transaction(db, job_id, mode):
     fields = ','.join(('job_id', *PLAN_FIELDS, 'execution_mode'))
     placeholders = ','.join('?' for _ in range(len(snapshot) + 2))
     db.execute(f'INSERT INTO job_plans ({fields}) VALUES({placeholders})', (job_id, *snapshot, mode))
-    change_status(db, job_id, 'queued', 'Queued for synthetic execution')
+    change_status(db, job_id, 'queued', 'Waiting for a native gateway session' if mode == 'sms_native'
+                  else 'Queued for synthetic execution')
 
 
 class JobQueue:
@@ -188,6 +195,8 @@ class JobQueue:
         self.settings = settings
 
     def queue_simulation(self, job_id: str, *, mode='simulation'):
+        if mode == 'sms_native':
+            raise QueueError('Native admission must use the portal request')
         with Connection(self.settings) as db, db.write_transaction():
             require_current_schema(db)
             queue_in_transaction(db, job_id, mode)
@@ -199,6 +208,13 @@ class JobQueue:
             raise QueueError('Enter a worker identifier of at most 64 characters')
         with Connection(self.settings) as db, db.write_transaction():
             restriction = 'AND jobs.id=?' if job_id is not None else ''
+            if mode == 'sms_native':
+                restriction += (' AND EXISTS (SELECT 1 FROM sms_lab_sessions s JOIN lines l ON l.id=s.line_id '
+                                'JOIN gateway_credentials c ON c.device_id=l.device_id AND c.line=l.ordinal '
+                                "WHERE c.protocol='sms' AND c.last_seen > clock_timestamp()-interval '60 seconds' "
+                                'AND s.line_id=plan.line_id AND s.retired_at IS NULL '
+                                "AND s.profile_name='native-sms-utf8' "
+                                "AND starts_with(s.peer,'native/'||c.generation||'/'))")
             queued = db.execute(
                 "SELECT jobs.id, plan.device_id FROM jobs JOIN job_plans plan ON plan.job_id=jobs.id "
                 f"WHERE jobs.status='queued' AND plan.execution_mode=? {restriction} "
@@ -222,7 +238,8 @@ class JobQueue:
                 "clock_timestamp() + (? * INTERVAL '1 second') FROM job_attempts WHERE job_id=? RETURNING fence",
                 (attempt_id, job_id, queued['device_id'], worker_id, seconds, job_id),
             ).fetchone()
-            change_status(db, job_id, 'claimed', 'A synthetic worker holds the lease')
+            change_status(db, job_id, 'claimed', 'The native worker holds the lease' if mode == 'sms_native'
+                          else 'A synthetic worker holds the lease')
             return Lease(attempt_id, job_id, worker_id, attempt['fence'])
 
     def start(self, lease: Lease) -> bool:

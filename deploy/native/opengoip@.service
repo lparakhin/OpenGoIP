@@ -1,0 +1,24 @@
+[Unit]
+Description=OpenGoIP %i
+After=network-online.target postgresql.service opengoip-migrate.service opengoip-ports.service
+Wants=network-online.target
+Requires=postgresql.service opengoip-migrate.service opengoip-ports.service
+PartOf=opengoip.target
+
+[Service]
+Type=exec
+User=opengoip
+Group=opengoip
+EnvironmentFile=/etc/opengoip/platform.env
+ExecStart=/opt/opengoip/current/bin/python -m goipcontrol %i
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+UMask=0077

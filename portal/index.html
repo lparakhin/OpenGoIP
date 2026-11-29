@@ -2,8 +2,18 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GoIP Control — gateway control</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
 <body>
 <section id="login" class="login-layout" hidden>
- <div class="login-brand"><div class="brand"><span class="brand-symbol">▦</span> GoIP Control</div><div><span class="eyebrow">CENTRAL CONTROL</span><h1>All gateways.<br>One control<br>workspace.</h1><p>SIM-cards, messages, and remote access —<br>with a shared history and clear status.</p><div class="feature-pills"><span>SIM & Remote SIM</span><span>SMS / USSD</span><span>Remote Web</span></div></div><small>Full voice support is planned for the next phase</small></div>
- <div class="login-form-area"><form id="login-form"><span class="eyebrow teal">WORKSPACE</span><h2>Sign in to the portal</h2><p class="muted">Use an account from your server.</p><label>Username<input name="username" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="primary" type="submit">Sign in <span>→</span></button><p id="login-error" role="alert" class="error"></p><details><summary>First start</summary><p>Create an administrator on the server with <code>python3 server.py --init-admin admin</code> and then start the portal. There is no default password.</p></details><p class="version">English development edition 0.18 · Independent implementation</p></form></div>
+ <div class="login-brand">
+  <div class="brand"><span class="brand-symbol">▦</span> GoIP Control</div>
+  <div><h1>Network operations</h1><p>GoIP gateways, SIMbanks, SMS, and USSD</p></div>
+ </div>
+ <div class="login-form-area"><form id="login-form">
+  <h2>Sign in</h2>
+  <label>Username<input name="username" autocomplete="username" required></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <button class="primary" type="submit">Sign in <span>→</span></button>
+  <p id="login-error" role="alert" class="error"></p>
+  <details><summary>Create the first administrator</summary><p>On a native installation, run <code>sudo opengoip-admin init-admin admin</code> on the server.</p></details>
+ </form></div>
 </section>
 <div id="workspace" class="workspace" hidden>
  <aside class="sidebar"><a class="brand" href="#dashboard"><span class="brand-symbol">▦</span> GoIP Control</a><div class="workspace-label">PLATFORM CONTROL</div><nav id="nav" aria-label="Main navigation"></nav><div class="sidebar-footer"><span class="status-dot"></span><div>Portal server<span id="sidebar-state">Running · Development</span></div></div></aside>

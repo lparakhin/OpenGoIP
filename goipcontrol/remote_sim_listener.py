@@ -12,7 +12,7 @@ from goipcore import sim_transport as wire
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
-from . import remote_sim_registration as records
+from . import device_connections, remote_sim_registration as records
 
 
 LOG = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ def normalize(packet, transport, cipher=b''):
     return wire.udp_frame(packet, transport, cipher) if transport == 'udp_rc4' else packet
 
 
-def accepted(db, frame, entry, password, cipher, transport, generation):
+def accepted(db, frame, entry, password, cipher, transport, generation, peer):
     if ((frame.source_role, frame.wire_id) != (entry['role'], entry['wire_id'])
             or frame.command not in wire.REGISTER or (generation and entry['generation'] != generation)
             or not frame.authentic(password)):
@@ -47,11 +47,13 @@ def accepted(db, frame, entry, password, cipher, transport, generation):
             'AND c.generation=?) AS admitted)', (frame.command, entry['generation']),
         )
         if updated.rowcount == 1:
+            device_connections.write(db, 'sim', transport, 'accepted', peer, entry['device_id'], entry['ordinal'])
             return reply, entry['generation']
     return None
 
 
-def register(settings, key, packet, source, transport, generation=None):
+def register(settings, key, packet, source, transport, generation=None, *, port=None):
+    peer = (source, port)
     size = records.SIGNED_LENGTH + (4 if transport == 'tcp_rc4' else 0)
     if len(packet) != size:
         return None
@@ -67,7 +69,7 @@ def register(settings, key, packet, source, transport, generation=None):
             if entry is None:
                 return None
             password, cipher = records.decrypt(key, entry)
-            return accepted(db, frame, entry, password, cipher, transport, generation)
+            return accepted(db, frame, entry, password, cipher, transport, generation, peer)
 
         if generation is not None:
             entries = db.execute(MATCHING_SOURCE + ' AND c.generation=?', (source, transport, generation)).fetchall()
@@ -90,7 +92,7 @@ def register(settings, key, packet, source, transport, generation=None):
                     password, entry_cipher = records.decrypt(key, entry)
                     if entry_cipher != cipher:
                         continue
-                result = accepted(db, frame, entry, password, cipher, transport, generation)
+                result = accepted(db, frame, entry, password, cipher, transport, generation, peer)
                 if result is not None:
                     return result
             except (ValueError, InvalidTag):
@@ -117,11 +119,14 @@ class SimDatagrams(asyncio.DatagramProtocol):
         while True:
             packet, peer = await self.queue.get()
             try:
-                result = await asyncio.to_thread(register, self.settings, self.key, packet, peer[0], self.mode)
+                try:
+                    result = await asyncio.to_thread(register, self.settings, self.key, packet, peer[0], self.mode, port=peer[1])
+                except (ValueError, InvalidTag):
+                    result = None
                 if result is not None:
                     self.transport.sendto(result[0], peer)
-            except (ValueError, InvalidTag):
-                continue
+                else:
+                    await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', self.mode, peer)
             except Exception:
                 LOG.error('Remote SIM UDP registration processing failed')
 
@@ -145,8 +150,12 @@ class SimConnections:
             while True:
                 timeout = REGISTRATION_IDLE_SECONDS if generation else FIRST_REGISTRATION_SECONDS
                 packet = await asyncio.wait_for(reader.readexactly(size), timeout)
-                result = await asyncio.to_thread(register, self.settings, self.key, packet, peer[0], mode, generation)
+                try:
+                    result = await asyncio.to_thread(register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1])
+                except (ValueError, InvalidTag):
+                    result = None
                 if result is None:
+                    await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer)
                     return
                 reply, generation = result
                 writer.write(reply)

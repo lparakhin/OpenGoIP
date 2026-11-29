@@ -1,0 +1,10 @@
+[Unit]
+Description=Allow OpenGoIP ports on the host firewall
+After=network-online.target nftables.service ufw.service firewalld.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/opengoip/platform.env
+ExecStart=/usr/local/libexec/opengoip-ports
+RemainAfterExit=yes

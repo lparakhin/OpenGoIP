@@ -14,6 +14,7 @@ from .jobs import Lease, QueueError, active_attempt, change_status, close_attemp
 
 
 SMS_LAB = 'sms_lab'
+SMS_NATIVE = 'sms_native'
 USSD_REPLIES = ('USSD', 'USSDERROR', 'USSDEXIT')
 RECIPIENT_ID = 1
 
@@ -27,6 +28,7 @@ class Admission:
     profile: wire.Profile
     native_network_profile: str | None = None
     modem_profiles: tuple[str, ...] = ()
+    native_generation: str | None = None
 
     def __post_init__(self):
         wire.token(self.wire_id.encode('ascii'))
@@ -37,6 +39,10 @@ class Admission:
             profile not in (telemetry.EC25, telemetry.QUECCELL) for profile in self.modem_profiles
         ):
             raise ValueError('Unknown network observation profile')
+
+    @property
+    def mode(self):
+        return SMS_NATIVE if self.native_generation else SMS_LAB
 
 
 @dataclass(frozen=True)
@@ -54,15 +60,26 @@ def identity_stamp(db, admission):
         'FROM lines l JOIN devices d ON d.id=l.device_id JOIN device_profiles p ON p.id=d.profile_id '
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
         'LEFT JOIN sims s ON s.id=b.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id '
-        "WHERE l.id=? AND d.enabled=1 AND d.kind='gateway' AND p.evidence_kind='synthetic' "
+        "WHERE l.id=? AND d.enabled=1 AND d.kind='gateway' AND p.evidence_kind=? "
         "AND jsonb_exists_any(p.capabilities,ARRAY['sms.send','ussd.start']) "
         'AND (s.id IS NULL OR s.enabled=1) AND (src.id IS NULL OR src.enabled=1)',
-        (admission.line_id,),
+        (admission.line_id, 'hardware' if admission.native_generation else 'synthetic'),
     ).fetchone()
-    if current is None or current['wire_id'] != admission.wire_id or current['desired_state'] == 'release_requested':
+    if current is None or current['desired_state'] == 'release_requested':
+        return None
+    if admission.native_generation:
+        credential = db.execute(
+            'SELECT c.wire_id FROM gateway_credentials c JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line '
+            "WHERE l.id=? AND c.protocol='sms' AND c.generation=?", (admission.line_id, admission.native_generation),
+        ).fetchone()
+        if credential is None or credential['wire_id'] != admission.wire_id:
+            return None
+    elif current['wire_id'] != admission.wire_id:
         return None
     # Fingerprint the configured evidence and inventory, without credentials or caller content.
     identity = {'inventory': dict(current), 'wire_profile': asdict(admission.profile)}
+    if admission.native_generation:
+        identity['credential_generation'] = admission.native_generation
     if admission.native_network_profile or admission.modem_profiles:
         identity.update(native_network_profile=admission.native_network_profile, modem_profiles=admission.modem_profiles,
                         network_context=network_store.line_context(db, admission.line_id)['stamp'])
@@ -170,6 +187,25 @@ def touch(db, job_id, profile):
 
 def finish(db, lease, state):
     db.execute('UPDATE sms_lab_runs SET state=? WHERE job_id=?', (state, lease.job_id))
+    mode = db.execute('SELECT execution_mode FROM job_plans WHERE job_id=?', (lease.job_id,)).fetchone()['execution_mode']
+    if mode == SMS_NATIVE:
+        outcome = state if state in ('failed', 'unknown') else 'succeeded'
+        close_attempt(db, lease.attempt_id, outcome, require_lease=True)
+        change_status(db, lease.job_id, outcome, {
+            'succeeded': 'The native gateway returned a result',
+            'failed': 'The native gateway exchange failed',
+            'unknown': 'The native gateway outcome is unknown',
+        }[outcome])
+        job = db.execute('SELECT kind,target_id FROM jobs WHERE id=?', (lease.job_id,)).fetchone()
+        if job['kind'] == 'sms.send' and state == 'submitted':
+            db.execute("UPDATE messages SET status='submitted' WHERE id=?", (job['target_id'],))
+        if job['kind'] == 'ussd.start' and state in ('responded', 'closed'):
+            db.execute(
+                'UPDATE ussd SET status=?,response=(SELECT response FROM sms_lab_ussd_steps '
+                'WHERE job_id=? AND response IS NOT NULL ORDER BY native_id DESC LIMIT 1) WHERE id=?',
+                (state, lease.job_id, job['target_id']),
+            )
+        return
     outcome = state if state in ('failed', 'unknown') else 'simulated'
     close_attempt(db, lease.attempt_id, outcome, require_lease=True)
     reason = {'failed': 'The synthetic protocol exchange failed',
@@ -389,8 +425,8 @@ class SmsLedger:
                 'SELECT p.*, j.kind, j.target_id FROM job_plans p JOIN jobs j ON j.id=p.job_id WHERE p.job_id=?',
                 (lease.job_id,),
             ).fetchone()
-            if session is None or plan is None or plan['line_id'] != admission.line_id or plan['execution_mode'] != SMS_LAB:
-                raise QueueError('The native lab requires a current session and a matching job plan')
+            if session is None or plan is None or plan['line_id'] != admission.line_id or plan['execution_mode'] != admission.mode:
+                raise QueueError('The exchange requires a current session and a matching job plan')
             if not start_attempt(db, lease):
                 return ()
             request = balance.by_job(db, lease.job_id)

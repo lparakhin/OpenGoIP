@@ -115,10 +115,15 @@ def create_inventory(db, kind, body):
 
 def update_assignment(db, user, kind, ident, body):
     require_admin(user)
-    allowed = {'group_id', 'site_id', 'profile_id'} if kind == 'devices' else {'group_id', 'source_id'}
+    allowed = {'group_id', 'site_id', 'profile_id', 'model', 'firmware'} if kind == 'devices' else {'group_id', 'source_id'}
     if not body or body.keys() - allowed:
         raise APIError(422, 'Select an inventory assignment to update')
     if kind == 'devices':
+        device = row(db, 'devices', ident)
+        if 'model' in body or 'firmware' in body:
+            values = {**device, **body}
+            db.execute('UPDATE devices SET model=?,firmware=? WHERE id=?',
+                       (text(values, 'model'), text(values, 'firmware'), ident))
         device_assignment(db, ident, body)
     else:
         sim_assignment(db, ident, body)

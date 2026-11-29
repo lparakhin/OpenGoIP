@@ -4,6 +4,7 @@ from psycopg import ProgrammingError
 from psycopg.conninfo import conninfo_to_dict
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from .device_networks import parse_ipv4
 
 
 class Settings(BaseSettings):
@@ -14,6 +15,12 @@ class Settings(BaseSettings):
     softsim_wrapping_key: SecretStr | None = None
     integration_wrapping_key: SecretStr | None = None
     gateway_wrapping_key: SecretStr | None = None
+    server_ipv4: str | None = None
+
+    @field_validator('server_ipv4')
+    @classmethod
+    def validate_server_ipv4(cls, value):
+        return parse_ipv4(value, optional=True)
 
     @field_validator('gateway_wrapping_key')
     @classmethod

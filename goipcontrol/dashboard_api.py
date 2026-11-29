@@ -20,7 +20,7 @@ from .balance import serial
 ROOT = '/api/v1/dashboards/'
 PANELS = ('traffic', 'map', 'network', 'matrix', 'topology', 'incidents', 'sources', 'queue', 'services', 'events')
 PRESETS = {
-    'operations': ('Overall operations', PANELS),
+    'operations': ('Overall operations', ('topology','traffic','network','map','queue','matrix','incidents','sources','services','events')),
     'sim': ('SIM operations', ('topology','sources','matrix','incidents','network','events')),
     'sms': ('SMS operations', ('traffic','queue','incidents','services','events')),
     'network': ('Network', ('map','network','matrix','incidents','events')),

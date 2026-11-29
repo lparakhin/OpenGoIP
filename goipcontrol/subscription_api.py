@@ -243,15 +243,27 @@ def read(db, user, path, query):
         if run is None:
             raise APIError(404,'Activity run not found')
         row(db,'sims',run['sim_id'],user)
-        return run_public(run,user['role']=='admin')
+        result = run_public(run,user['role']=='admin')
+        if run['kind'] == 'call':
+            call = db.execute(
+                'SELECT phase,rang_at,connected_at,closed_at,deadline,cancel_requested FROM activity_calls WHERE run_id=?',
+                (run['id'],),
+            ).fetchone()
+            result['call'] = balance.serial(call) if call else None
+        return result
     scope,args = visibility(db,user,'sims')
     if path=='subscription/events':
         after = cursor(query,'after',0,2**63-1)
         return {'items':[balance.serial(value) for value in db.execute(
             'SELECT e.* FROM subscription_events e JOIN sims ON sims.id=e.sim_id '
             f'WHERE {scope} AND e.id>? ORDER BY e.id LIMIT 200',(*args,after))]}
+    kind = query.get('kind')
+    if kind is not None and kind not in ('sms', 'call'):
+        raise APIError(422, 'Select SMS or call activity')
+    restriction = ' AND r.kind=?' if kind else ''
     return page([run_public(value,user['role']=='admin') for value in db.execute('SELECT r.* FROM activity_runs r '
-                 f'JOIN sims ON sims.id=r.sim_id WHERE {scope} ORDER BY occurrence DESC,id DESC',args)],query)
+                 f'JOIN sims ON sims.id=r.sim_id WHERE {scope}{restriction} ORDER BY occurrence DESC,id DESC',
+                 (*args, kind) if kind else args)],query)
 
 
 def require_admin(user):

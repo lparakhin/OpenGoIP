@@ -12,7 +12,7 @@ from starlette.responses import Response
 
 from portal.resources import APIError
 
-from . import device_setup, gateway_registration
+from . import device_connections, device_setup, gateway_registration
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
 
@@ -51,10 +51,12 @@ def create_app(settings, network):
                 ).fetchone()
                 if not setup:
                     return Response(status_code=404, headers=HEADERS)
-                body = device_setup.render(db, key, setup['device_id'], setup['server_ip'], setup['source_ip'],
+                body = device_setup.render(db, key, setup['device_id'], settings.server_ipv4 or setup['server_ip'], setup['source_ip'],
                                            setup['profile'], setup['refresh_seconds'], setup['capacity'],
                                            setup['radmin'], setup['sms'], setup['sim'])
                 db.execute('UPDATE device_setup SET last_download=clock_timestamp() WHERE token_id=?', (proof[1],))
+                device_connections.write(db, 'provision', 'http', 'accepted',
+                                         (str(source), request.client.port), setup['device_id'])
             return Response(body, media_type='text/plain', headers=HEADERS)
         except (APIError, InvalidTag):
             return Response(status_code=404, headers=HEADERS)

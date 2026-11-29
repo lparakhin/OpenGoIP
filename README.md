@@ -15,9 +15,13 @@ This is a separate English edition of the 0.17 development repository. The worki
 
 The archive does not include a Git history or remote. To create a local repository, run `git init -b main`, `git add .`, and `git commit -m "Initial English development repository"` with your own Git identity.
 
+## Install on a VPS
+
+Use the [native installation procedure](docs/NATIVE_DEPLOYMENT_EN.md). The installer sets up PostgreSQL, systemd services, HTTPS, and the host firewall. It finds the VPS IPv4 address and uses it for device setup.
+
 ## What is implemented
 
-The current development server uses Python standard-library modules and SQLite. It has authentication, inventory, jobs, and a portal with 20 sections. Device adapters are not connected. Hardware operations remain `waiting_adapter`; they do not send commands to devices. The target production stack and new Summary, balance, activity, PC/SC, and SoftSIM services are not complete.
+The FastAPI and PostgreSQL platform has inventory, jobs, a NOC dashboard, and native registration listeners for GoIP gateways and SIMbanks. The native UDP worker receives SMS and executes admitted SMS and USSD requests. See the [implementation status](docs/IMPLEMENTATION_STATUS_EN.md) for hardware evidence and open items.
 
 Run the existing development server:
 
@@ -28,7 +32,7 @@ python3 server.py
 
 The first command prompts for a password. Open http://127.0.0.1:8080 . There is no default password.
 
-For the FastAPI backend, follow the [PostgreSQL development guide](docs/POSTGRESQL_DEVELOPMENT_EN.md). The guide covers startup, migrations, SQLite import, and integration tests. Both backends keep hardware requests in `waiting_adapter` until the required workers are implemented and admitted.
+For FastAPI development, use the [PostgreSQL development guide](docs/POSTGRESQL_DEVELOPMENT_EN.md). It covers migrations, SQLite import, and integration tests.
 
 ## Repository contents
 

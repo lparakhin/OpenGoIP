@@ -1,0 +1,16 @@
+[Unit]
+Description=Apply OpenGoIP PostgreSQL migrations
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=opengoip
+Group=opengoip
+EnvironmentFile=/etc/opengoip/platform.env
+ExecStart=/opt/opengoip/current/bin/python -m goipcontrol migrate
+RemainAfterExit=yes
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes

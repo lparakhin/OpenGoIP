@@ -48,8 +48,10 @@ def read(db, settings, user, ident):
         setup['provision_url'] = None
         if token_id and settings.gateway_wrapping_key is not None:
             proof = token(registration.wrapping_key(settings), token_id)
-            setup['provision_url'] = f"http://{setup['server_ip']}:{PORT}/cfg/{token_id}.{proof}?"
-    return {**result, 'capacity': device['capacity'], 'serial': device['serial'], 'setup': setup}
+            address = settings.server_ipv4 or setup['server_ip']
+            setup['provision_url'] = f"http://{address}:{PORT}/cfg/{token_id}.{proof}?"
+    return {**result, 'capacity': device['capacity'], 'serial': device['serial'], 'setup': setup,
+            'server_address': settings.server_ipv4}
 
 
 def save_legacy(db, user, ident, protocol, line, key, body, source, current):
@@ -88,10 +90,7 @@ def configure(db, user, device, key, body, portal_host):
         body = {'source_ip': None, 'server_ip': None, **body}
     fields(body, {'server_ip', 'source_ip', 'radmin', 'sms', 'sim', 'provision'})
     ident, kind = device['id'], device['kind']
-    try:
-        server = parse_ipv4(body['server_ip'], optional=True)
-    except ValueError:
-        raise APIError(422, 'Enter a valid Auto-provision server IPv4 address or leave it empty') from None
+    server = None
     try:
         source = parse_ipv4(body['source_ip'], optional=True)
     except ValueError:
@@ -109,9 +108,9 @@ def configure(db, user, device, key, body, portal_host):
     token_id = None
     if provision is not None:
         try:
-            server = server or (previous and previous['server_ip']) or parse_ipv4(portal_host)
+            server = parse_ipv4(portal_host)
         except ValueError:
-            raise APIError(422, 'Enter the public IPv4 address in the Auto-provision settings') from None
+            raise APIError(422, 'The platform has no public IPv4 address for Auto-provision') from None
         if not isinstance(provision, dict) or not {'profile', 'refresh_seconds'} <= provision.keys() <= {
             'profile', 'refresh_seconds', 'serial',
         }:
@@ -182,7 +181,7 @@ def write(db, settings, user, ident, body, idem, portal_host=None):
                 inventory = {name: value for name, value in body.items() if name != 'setup'}
                 ident = create(db, live, 'devices', inventory)['id']
                 setup = body['setup']
-            configure(db, live, registration.device(db, live, ident), key, setup, portal_host)
+            configure(db, live, registration.device(db, live, ident), key, setup, settings.server_ipv4 or portal_host)
             result = {'id': ident}
             db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)',
                        (live['id'], scope, idem, digest, json.dumps(result)))

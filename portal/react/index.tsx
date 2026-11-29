@@ -13,10 +13,11 @@ type Board = {id:string; token:string; expires_at:string};
 type Props = {user:User; api:Api; onWallboard:(active:boolean)=>void; onExpired:()=>void};
 
 const panelIds=Object.keys(panelTitles) as PanelId[];
+const overviewPanels:PanelId[]=['topology','traffic','network','map','queue','matrix','incidents','sources','services','events'];
 const periods=['15m','1h','6h','24h','7d','today','yesterday'];
 const filterFields=['site_id','group_id','device_id','line_id','model','firmware','profile_id','source_id','source','home_plmn','serving_plmn','roaming','rat','status'];
 const defaultSettings:Settings={
-  panels:panelIds.map(id=>({id,width:'normal'})),theme:'dark',start_page:'dashboard',refresh:5,rotation:30,timezone:'Europe/Moscow',
+  panels:overviewPanels.map(id=>({id,width:'normal'})),theme:'dark',start_page:'dashboard',refresh:5,rotation:30,timezone:'Europe/Moscow',
 };
 const svgMarks=[
   'M3 4h14v12H3zM5 7h9M5 11h5',
@@ -354,7 +355,7 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
     api<{items:Layout[]}>('dashboards/layouts').then(result=>{
       if(!active)return;
       setLayouts(result.items);
-      const preset=result.items.find(item=>item.id===initial.get('preset'));
+      const preset=result.items.find(item=>item.id===(initial.get('preset')||'operations'));
       if(preset)setSettings(preset.settings);
     }).catch(error=>{if(active)setNotice(error.message);});
     return ()=>{active=false;};
@@ -560,7 +561,7 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
       <span>{data.incidents.find(item=>item.severity==='critical'&&!item.suppressed)?.title||'No active critical evidence'}</span></div>}
     {data?<><div className="noc-metrics" aria-label="Operational indicators">{data.metrics.map((item,index)=><MetricTile
       key={item.metric_id} item={item} index={index} points={data.series} inspect={inspect} wallboard={Boolean(board)}/>)}</div>
-      <div className="noc-grid">{panels.map(panel=><Panel key={panel.id} id={panel.id} width={panel.width}
+      <div className={'noc-grid'+(!board&&selected==='operations'?' noc-overview-grid':'')}>{panels.map(panel=><Panel key={panel.id} id={panel.id} width={panel.width}
         subtitle={panel.id==='traffic'?range?'Historical window':period:panel.id==='network'?domain:panel.id==='map'?'Configured locations':undefined}>
         {component(panel.id,data)}
       </Panel>)}</div></>:!blocked&&<div className="loading" role="status">Loading dashboard…</div>}

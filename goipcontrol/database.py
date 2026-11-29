@@ -39,6 +39,8 @@ MIGRATIONS = (
     Migration(18, '018_device_setup.sql'),
     Migration(19, '019_optional_device_source.sql'),
     Migration(20, '020_optional_provision_address.sql'),
+    Migration(21, '021_device_connections.sql'),
+    Migration(22, '022_native_sms_jobs.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

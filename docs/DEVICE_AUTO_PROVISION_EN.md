@@ -4,23 +4,9 @@ Open **Add gateway** or **Add SIM Bank**. One save creates the inventory entry a
 
 ## Start the listeners
 
-Use PostgreSQL schema 20. Keep one `GOIP_GATEWAY_WRAPPING_KEY` in the protected portal environment file. See [Gateway registration](GATEWAY_REGISTRATION_EN.md) for the key procedure. Devices initiate connections to the VPS from different sites, including sites with outbound NAT and changing public addresses.
+Use the native installer to start the firmware listeners. The installer finds the public IPv4 address, binds the listeners to that address, and opens the host firewall ports. Keep the gateway wrapping key in the protected platform environment. Devices can connect from sites with outbound NAT and changing public addresses. [VPS installation](NATIVE_DEPLOYMENT_EN.md)
 
-Set `GOIP_DEVICE_BIND_IP` to the IPv4 address assigned to the VPS interface that receives device traffic. Replace the example address in the command below. If the provider maps the public address to an internal address, bind to that internal address and use the public address on the device or in the Auto-provision profile. Use `GOIP_DEVICE_NETWORK=0.0.0.0/0` to accept traffic from any IPv4 address. This is the default for these Compose files. If you previously set an allowlist, change that value and recreate the listeners. To restrict listener access to fixed addresses or networks, enter their IPv4 addresses or CIDR networks separated by commas.
-
-```bash
-cd /srv/opengoip
-export GOIP_DEVICE_BIND_IP=192.0.2.10
-export GOIP_DEVICE_NETWORK=0.0.0.0/0
-docker compose -p opengoip -f compose.postgres.yaml build portal
-docker compose -p opengoip -f compose.postgres.yaml \
-  -f deploy/gateway-registration.compose.yaml \
-  -f deploy/remote-sim-registration.compose.yaml \
-  -f deploy/auto-provision.compose.yaml \
-  up -d --no-build --wait --wait-timeout 120 portal gateway-registration remote-sim-registration auto-provision
-```
-
-Allow TCP ports 3977 and 1920, UDP port 44444, and the Remote SIM ports in use at the VPS or provider firewall. For devices with changing addresses, let those ports receive traffic from any required source. Use distinct device IDs and configuration URLs. The registration listeners check device credentials. Auto-provision checks the serial number and URL token. Native SMS sends the password in plaintext. Auto-provision sends the URL and configuration in plaintext over HTTP. Use an encrypted network path when transport confidentiality is required. [Remote SIM ports](REMOTE_SIM_REGISTRATION_EN.md#start-the-registration-service)
+Auto-provision checks the serial number and the URL token. The firmware uses HTTP for the download. Treat the Provision Server URL as a password.
 
 The upgrade keeps saved source restrictions. To remove a restriction, open **Source address restriction** in **Device setup**, clear the address, and save. If a device uses individual registration settings, clear the address for each service in its registration form.
 
@@ -29,7 +15,7 @@ The upgrade keeps saved source restrictions. To remove a restriction, open **Sou
 1. Enter the ID and password from the device. A new gateway has RADMIN selected. A new SIMbank has Remote SIM selected. Open **Inventory options** to change the line or slot count.
 2. Select any other services that this device uses. For SMS Server, enter the SMS Client ID and password for each line. For Remote SIM, enter the numeric base ID and SIM password. Open **Remote SIM options** if the device uses a transport other than plain TCP or uses Short Command format.
 3. To publish a profile, select **Auto-provision**. Enter the exact device serial number and select the firmware profile. Set the refresh interval in seconds. Use `0` to turn off scheduled refresh.
-4. The profile uses the IPv4 address from the portal URL by default. To use a different address or to publish from a portal with a domain name, open **Auto-provision address override** and enter the public IPv4 address. Manual registration requires the server address only on the device.
+4. The profile uses the installed platform IPv4 address. For manual registration, use that same address on the device.
 5. Save the setup. If you enabled Auto-provision, use **Copy Provision Server URL** and keep the final `?` in the URL.
 
 | Firmware profile | Inventory |

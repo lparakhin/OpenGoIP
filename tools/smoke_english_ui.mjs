@@ -75,7 +75,7 @@ try {
   assert.equal(document.querySelector('#login-error').textContent, 'Invalid username or password');
   form.elements.password.value = fixture.password;
   form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 22 : 20), 'navigation');
+  await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 24 : 20), 'navigation');
   const routes = [...document.querySelectorAll('#nav a')].map(a => [a.getAttribute('href'), a.textContent]);
   let dialogs = 0;
   let network = false;

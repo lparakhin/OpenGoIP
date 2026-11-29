@@ -36,6 +36,7 @@ def sqlite_fixture(state, password, credentials):
 
 def seed_network_fixture(settings, actor):
     from goipcontrol.database import Connection
+    from goipcontrol.device_connections import write
     from goipcontrol.network_api import configure
     from goipcontrol.sms_lab import Admission
     from goipcontrol.sms_worker import Datagram, OfflineSmsWorker
@@ -55,6 +56,7 @@ def seed_network_fixture(settings, actor):
                          evidence_ref='DOM fixture', capabilities=['sms.send'])
         device = create('devices', name='Fixture gateway', kind='gateway', model='Fixture', firmware='1',
                         capacity=2, profile_id=profile, group_id=group, site_id=site)
+        write(db, 'radmin', 'tcp', 'accepted', ('198.51.100.74', 51234), device)
         lines = db.execute('SELECT id,wire_id FROM lines WHERE device_id=? ORDER BY ordinal', (device,)).fetchall()
         configure(db, actor, f'groups/{group}/roaming-policy', {'mode':'allowed'}, 'dom-policy')
         for line in lines:

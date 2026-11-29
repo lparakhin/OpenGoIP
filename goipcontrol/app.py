@@ -14,11 +14,12 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 import portal
 from portal import auth
 from portal.api import APIError, dispatch
+from portal.resources import row
 from portal.openapi import contract
 
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
 from . import channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
-from . import device_setup, gateway_registration, network_api, softsim_api, subscription_api
+from . import device_connections, device_setup, gateway_registration, network_api, softsim_api, subscription_api
 from . import operations
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
@@ -31,6 +32,7 @@ MAX_BODY = 1_000_000
 REMOTE_CONTROL = re.compile(r'/api/v1/remotes/([^/]+)/(lease|revoke)')
 SIM_LAB_STATUS = re.compile(r'/api/v1/bindings/([^/]+)/sim-lab')
 SIMBANK_SLOT_STATUS = re.compile(r'/api/v1/slots/([^/]+)/card')
+USSD_TRANSCRIPT = re.compile(r'/api/v1/ussd/([^/]+)/transcript')
 STATIC = Path(portal.__file__).resolve().parent
 JSON_HEADERS = {'Content-Language': 'en', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
 STATIC_HEADERS = {
@@ -209,6 +211,21 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
                 return response(softsim_api.write(db, settings, user, path, body,
                                                   request.headers.get('idempotency-key'), request.scope['scheme'] == 'https'))
             return response(softsim_api.read(db, user, path, query))
+        if path == '/api/v1/device-connections':
+            return response(device_connections.read(db, user, query))
+        if match := USSD_TRANSCRIPT.fullmatch(path):
+            if user['role'] == 'viewer':
+                raise APIError(403, 'An operator or administrator is required')
+            request_row = row(db, 'ussd', match[1], user)
+            job = db.execute(
+                "SELECT id,status,reason FROM jobs WHERE kind='ussd.start' AND target_id=? ORDER BY _row_order DESC LIMIT 1",
+                (match[1],),
+            ).fetchone()
+            steps = db.execute(
+                'SELECT native_id,phase,response FROM sms_lab_ussd_steps WHERE job_id=? ORDER BY native_id',
+                (job['id'],),
+            ).fetchall() if job else []
+            return response({'request': request_row, 'job': job, 'steps': steps})
         if match := device_setup.ROUTE.fullmatch(path):
             tls(request)
             if method == 'GET':

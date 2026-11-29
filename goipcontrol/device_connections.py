@@ -1,0 +1,68 @@
+"""Store and read connection events without native payloads or credentials."""
+
+from collections import deque
+from threading import Lock
+from time import monotonic
+
+from portal.resources import APIError, row
+
+from .database import Connection
+
+
+SERVICES = ('radmin', 'sms', 'sim', 'provision')
+RESULTS = ('accepted', 'rejected', 'closed')
+REJECTION_LIMIT = 60
+_rejections = deque()
+_rejection_lock = Lock()
+
+
+def write(db, service, transport, result, peer, device_id=None, endpoint=0):
+    db.execute(
+        'INSERT INTO device_connections (device_id,service,transport,result,endpoint,peer_ip,peer_port,minute) '
+        "VALUES (?,?,?,?,?,?,?,date_trunc('minute',clock_timestamp())) "
+        'ON CONFLICT (device_id,service,transport,result,endpoint,peer_ip,minute) DO UPDATE '
+        'SET last_at=clock_timestamp(),peer_port=excluded.peer_port,count=device_connections.count+1',
+        (device_id, service, transport, result, endpoint, peer[0], peer[1]),
+    )
+
+
+def rejected(settings, service, transport, peer):
+    now = monotonic()
+    with _rejection_lock:
+        while _rejections and now - _rejections[0] >= 60:
+            _rejections.popleft()
+        if len(_rejections) >= REJECTION_LIMIT:
+            return
+        _rejections.append(now)
+    with Connection(settings) as db:
+        write(db, service, transport, 'rejected', peer)
+
+
+def read(db, user, query):
+    if user['role'] != 'admin':
+        raise APIError(403, 'Administrator permissions are required')
+    conditions, parameters = [], []
+    for name, choices in (('service', SERVICES), ('result', RESULTS), ('device_id', None)):
+        value = query.get(name)
+        if not value:
+            continue
+        if choices and value not in choices:
+            raise APIError(422, 'Select a connection service or result')
+        if name == 'device_id':
+            row(db, 'devices', value, user)
+        conditions.append(f'c.{name}=?')
+        parameters.append(value)
+    where = 'WHERE ' + ' AND '.join(conditions) if conditions else ''
+    items = db.execute(
+        'SELECT c.id,c.device_id,d.name AS device_name,c.service,c.transport,c.result,c.endpoint,'
+        'host(c.peer_ip) AS peer_ip,c.peer_port,c.last_at::text AS last_at,c.count '
+        f'FROM device_connections c LEFT JOIN devices d ON c.device_id=d.id {where} '
+        'ORDER BY c.last_at DESC,c.id DESC LIMIT 100', parameters,
+    ).fetchall()
+    return {'items': items}
+
+
+def prune(settings):
+    with Connection(settings) as db:
+        db.execute("DELETE FROM device_connections WHERE last_at < clock_timestamp() - interval '7 days'")
+        db.execute("DELETE FROM native_sms_receive WHERE received_at < clock_timestamp() - interval '7 days'")

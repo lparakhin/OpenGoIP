@@ -34,21 +34,22 @@ def main():
     commands.add_parser('run-simulation', help='Recover expired attempts and execute one synthetic job')
     commands.add_parser('subscription-tick', help='Plan due balance and activity jobs without transmitting')
     commands.add_parser('integration-tick', help='Send one due notification to a configured destination')
+    commands.add_parser('prune-device-connections', help='Remove device connection events older than seven days')
     server = commands.add_parser('serve', help='Run the ASGI portal with redacted access logs')
     server.add_argument('--host', default='127.0.0.1')
     server.add_argument('--port', type=int, default=8080)
     listener = commands.add_parser('gateway-listen', help='Accept native gateway registration')
-    listener.add_argument('--host', default='127.0.0.1')
+    listener.add_argument('--host')
     source_help = 'Comma-separated list of admitted source IPv4 addresses or CIDR networks'
-    listener.add_argument('--allow-network', default='127.0.0.0/8', help=source_help)
+    listener.add_argument('--allow-network', help=source_help)
     listener.add_argument('--sms-port', type=int, default=44444)
     listener.add_argument('--radmin-port', type=int, default=1920)
     sim_listener = commands.add_parser('remote-sim-listen', help='Accept native Remote SIM registration')
-    sim_listener.add_argument('--host', default='127.0.0.1')
-    sim_listener.add_argument('--allow-network', default='127.0.0.0/8', help=source_help)
+    sim_listener.add_argument('--host')
+    sim_listener.add_argument('--allow-network', help=source_help)
     provision = commands.add_parser('provision-listen', help='Serve Auto-provision profiles on the device network')
-    provision.add_argument('--host', default='127.0.0.1')
-    provision.add_argument('--allow-network', required=True, help=source_help)
+    provision.add_argument('--host')
+    provision.add_argument('--allow-network', help=source_help)
     backup = commands.add_parser('postgres-backup', help='Create, verify, or restore a PostgreSQL backup bundle')
     backup.add_argument('action', choices=('create','verify','restore'))
     backup.add_argument('directory', type=Path)
@@ -58,6 +59,9 @@ def main():
             print(json.dumps(postgres_backup.verify(args.directory)))
             return
         settings = Settings(_secrets_dir=os.environ.get('GOIP_SECRETS_DIR'))
+        if args.command in ('gateway-listen', 'remote-sim-listen', 'provision-listen'):
+            args.host = args.host or settings.server_ipv4 or '127.0.0.1'
+            args.allow_network = args.allow_network or ('0.0.0.0/0' if settings.server_ipv4 else '127.0.0.0/8')
         if args.command == 'migrate':
             migrate(settings)
             print('Database migrations are current.')
@@ -83,6 +87,10 @@ def main():
         elif args.command == 'postgres-backup':
             action = postgres_backup.create if args.action == 'create' else postgres_backup.restore
             print(json.dumps(action(settings, args.directory)))
+        elif args.command == 'prune-device-connections':
+            from .device_connections import prune
+
+            prune(settings)
         elif args.command == 'gateway-listen':
             import asyncio
             from .gateway_listener import listen

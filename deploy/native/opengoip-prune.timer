@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily OpenGoIP connection log cleanup
+PartOf=opengoip.target
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=opengoip@prune-device-connections.service

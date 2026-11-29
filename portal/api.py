@@ -56,8 +56,14 @@ def list_items(db,user,collection,query):
             ") AS evidence GROUP BY device_id,protocol",(ids,ids)
         ):
             registration.setdefault(entry['device_id'],{})[entry['protocol']]=entry['last_seen']
+        peers={entry['device_id']:entry['peer_ip'] for entry in db.execute(
+            "SELECT DISTINCT ON (device_id) device_id,host(peer_ip) AS peer_ip FROM device_connections "
+            "WHERE device_id=ANY(?) AND result='accepted' AND service<>'provision' "
+            'ORDER BY device_id,last_at DESC,id DESC',(ids,),
+        )}
         for item in page:
             item['registration']=registration.get(item['id'],{})
+            item['peer_ip']=peers.get(item['id'])
     return {'items':page,'total':len(values),'offset':offset,'limit':limit}
 
 def redact(db,user,collection,item):
@@ -123,6 +129,9 @@ def create(db,user,kind,body):
             row(db,'sims',binding['sim_id'],user)
         db.execute('INSERT INTO messages(id,direction,line_id,sim_id,recipient,text,status,created_at) VALUES(?,?,?,?,?,?,?,?)',(ident,'outgoing',line,binding['sim_id'] if binding else None,recipient,value,'waiting_adapter',created))
         extra['job_id']=job(db,user,'sms.send',ident,{'message_id':ident})
+        if scoped:
+            from goipcontrol.sms_live import admit_job
+            admit_job(db,extra['job_id'])
     elif kind=='ussd':
         line=foreign(db,body,'line_id','lines',user=user);command=text(body,'command',required=True,limit=512)
         if '\n' in command or '\r' in command:raise APIError(422,'Invalid USSD-command')
@@ -133,6 +142,9 @@ def create(db,user,kind,body):
         busy=db.execute("SELECT id FROM ussd WHERE line_id=? AND status IN ('waiting_adapter','waiting','interactive')",(line,)).fetchone()
         if busy:raise APIError(409,'The line already has a USSD-job')
         db.execute('INSERT INTO ussd(id,line_id,command,status,created_at) VALUES(?,?,?,?,?)',(ident,line,command,'waiting_adapter',created));extra['job_id']=job(db,user,'ussd.start',ident,{'session_id':ident})
+        if scoped:
+            from goipcontrol.sms_live import admit_job
+            admit_job(db,extra['job_id'])
     elif kind=='remotes':
         device=foreign(db,body,'device_id','devices',user=user);db.execute('INSERT INTO remotes(id,device_id,status,created_at) VALUES(?,?,?,?)',(ident,device,'waiting_adapter',created));extra['job_id']=job(db,user,'remote.open',ident,{'device_id':device})
     elif kind=='configs':

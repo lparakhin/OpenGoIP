@@ -198,10 +198,14 @@ def inventory(db, user, filters, domain, now):
 
 
 def transport(db, gateways, lines, now):
+    line_ids = [item['id'] for item in lines]
     evidence = db.execute(
-        'SELECT l.device_id,MAX(s.last_seen) AS observed, MAX(s.network_valid_until) '
-        'FILTER(WHERE s.retired_at IS NULL) AS expiry FROM sms_lab_sessions s JOIN lines l ON l.id=s.line_id '
-        'WHERE s.line_id=ANY(?) GROUP BY l.device_id', ([item['id'] for item in lines],)).fetchall()
+        'SELECT device_id,MAX(observed) AS observed,MAX(expiry) AS expiry FROM ('
+        'SELECT l.device_id,s.last_seen AS observed,CASE WHEN s.retired_at IS NULL THEN s.network_valid_until END AS expiry '
+        'FROM sms_lab_sessions s JOIN lines l ON l.id=s.line_id WHERE s.line_id=ANY(?) UNION ALL '
+        "SELECT l.device_id,c.last_seen,c.last_seen+interval '60 seconds' FROM gateway_credentials c "
+        "JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line WHERE c.protocol='sms' AND l.id=ANY(?)"
+        ') evidence GROUP BY device_id', (line_ids,line_ids)).fetchall()
     observed = {row['device_id']: row for row in evidence}
     cards = []
     for ident, gateway in gateways.items():
@@ -263,6 +267,16 @@ def bucketed(db, user, start, end, previous_start, cutoff, scoped_lines, filters
             'FROM sms_lab_events e JOIN sms_lab_sessions s USING(epoch) WHERE e.kind=\'RECEIVE\' AND s.line_id=ANY(?) '
             'AND e.received_at>=? AND e.received_at<?'+evidence+' GROUP BY 1', (start,seconds,scoped_lines,start,end,*args)).fetchall()
         predicate, params = visibility(db,user,'messages')
+        native_inbound = db.execute(
+            'SELECT FLOOR(EXTRACT(EPOCH FROM (created_at::timestamptz-?::timestamptz)) / ?)::int AS bucket,COUNT(*) AS amount '
+            "FROM messages WHERE direction='incoming' AND status='received' AND line_id=ANY(?) "
+            f'AND created_at::timestamptz>=? AND created_at::timestamptz<? AND {predicate} GROUP BY 1',
+            (start,seconds,scoped_lines,start,end,*params),
+        ).fetchall()
+        counts = Counter()
+        for row in (*inbound, *native_inbound):
+            counts[row['bucket']] += row['amount']
+        inbound = [{'bucket': bucket, 'amount': amount} for bucket, amount in counts.items()]
         errors = db.execute(
             'SELECT FLOOR(EXTRACT(EPOCH FROM (a.finished_at-?::timestamptz)) / ?)::int AS bucket,COUNT(*) AS amount '
             'FROM job_attempts a JOIN jobs ON jobs.id=a.job_id JOIN job_plans p ON p.job_id=jobs.id '

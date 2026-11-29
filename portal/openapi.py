@@ -90,7 +90,8 @@ schemas.update({
         'name': string(), 'kind': {'type': 'string', 'enum': ['pcsc_reader', 'software_sim']},
         'group_id': refid(), 'site_id': refid(),
     }, ('name', 'kind', 'group_id')),
-    'DeviceAssignment': request({'group_id': refid(), 'site_id': refid(), 'profile_id': refid()}),
+    'DeviceAssignment': request({'group_id': refid(), 'site_id': refid(), 'profile_id': refid(),
+                                 'model': string(), 'firmware': string()}),
     'SIMAssignment': request({'group_id': refid(), 'source_id': refid()}),
     'SitePatch': request({'name': string(), 'country': string(limit=2, pattern='^[A-Z]{2}$'), 'timezone': string()}),
     'SIMSourcePatch': request({'name': string(), 'enabled': {'type': 'boolean'}, 'site_id': refid()}),
@@ -104,7 +105,7 @@ for resource, schema in (('sites', 'SiteCreate'), ('device-profiles', 'DevicePro
     operation('get', path, 'List ' + resource, read='list', params=query, description='Group scope applies to sites and SIM sources.')
     operation('get', path + '/{id}', 'Get inventory record')
     operation('post', path, 'Create inventory record', schema, description='Admin only.')
-operation('patch', '/api/v1/devices/{id}', 'Assign a group, site, or profile', 'DeviceAssignment', description='Admin only.')
+operation('patch', '/api/v1/devices/{id}', 'Update the device identity or assignment', 'DeviceAssignment', description='Admin only.')
 operation('patch', '/api/v1/sims/{id}', 'Assign a group or SIM source', 'SIMAssignment', description='Admin only.')
 operation('patch', '/api/v1/sites/{id}', 'Update site metadata', 'SitePatch', description='Admin only.')
 operation('patch', '/api/v1/sim-sources/{id}', 'Update a standalone SIM source', 'SIMSourcePatch', description='Admin only.')
@@ -328,7 +329,8 @@ operation('get','/api/v1/sim-activity-policies/{id}/preview','Preview the scoped
 operation('post','/api/v1/sim-activity-policies/{id}/preview','Preview the expected policy revision','ActivityPolicyAction',description='Admin only.')
 for name in ('enable','pause','run'):
     operation('post',f'/api/v1/sim-activity-policies/{{id}}/{name}',f'{name.capitalize()} scheduled activity','ActivityPolicyAction',description='Admin only.')
-operation('get','/api/v1/sim-activity-runs','List scoped scheduled activity runs')
+operation('get','/api/v1/sim-activity-runs','List scoped scheduled activity runs',
+          params=({'name':'kind','in':'query','schema':{'type':'string','enum':['sms','call']}},))
 operation('get','/api/v1/sim-activity-runs/{id}','Read the activity run and outcome')
 operation('post','/api/v1/sim-activity-runs/{id}/cancel','Request cancellation of an owned call',request({}),description='Admin only.')
 operation('get','/api/v1/subscription/events','List scoped subscription outbox events',params=[{'name':'after','in':'query','schema':cursor_field}])
@@ -479,6 +481,26 @@ for name in ('devices','bindings'):
 
 
 gateway_registration_route = '/api/v1/devices/{id}/registration'
+operation('get', '/api/v1/ussd/{id}/transcript', 'Read the USSD request and session transcript',
+          description='Operator or administrator access. The transcript contains persisted session steps.')
+connection_route = '/api/v1/device-connections'
+operation('get', connection_route, 'Read recent device connection events',
+          description='Administrator access. Shows the IPv4 address and port from the listener socket.',
+          params=tuple({'name': name, 'in': 'query', 'schema': schema} for name, schema in (
+              ('device_id', string()), ('service', {'enum': ['radmin', 'sms', 'sim', 'provision']}),
+              ('result', {'enum': ['accepted', 'rejected', 'closed']}),
+          )))
+paths[connection_route]['get']['responses']['200']['content']['application/json']['schema'] = {
+    'type': 'object', 'properties': {'items': {'type': 'array', 'maxItems': 100, 'items': {
+        'type': 'object', 'properties': {
+            'id': {'type': 'integer'}, 'device_id': {'type': ['string', 'null']},
+            'device_name': {'type': ['string', 'null']}, 'service': {'type': 'string'},
+            'transport': {'type': 'string'}, 'result': {'type': 'string'}, 'endpoint': {'type': 'integer'},
+            'peer_ip': string(format='ipv4'), 'peer_port': {'type': ['integer', 'null']},
+            'last_at': string(), 'count': {'type': 'integer', 'minimum': 1},
+        },
+    }}},
+}
 sim_transports = ['udp', 'tcp', 'udp_rc4', 'tcp_rc4']
 sim_formats = ['long', 'short', '']
 gateway_transport = {'protocol': {'type': 'string', 'enum': ['sms', 'radmin']},
@@ -558,7 +580,7 @@ firmware_profile = {'type': 'string', 'enum': ['goip1-ghsfvt', 'goip-gst', 'goip
 refresh_interval = {'type': 'integer', 'minimum': 0, 'maximum': 86400}
 setup_fields = {
     'server_ip': {'type': ['string', 'null'], 'format': 'ipv4',
-                  'description': 'Optional IPv4 override for Auto-provision. The portal IPv4 is the default.'},
+                  'deprecated': True, 'description': 'Deprecated input. The platform selects its provision address.'},
     'source_ip': source_field,
     'radmin': {'anyOf': [request(setup_legacy, tuple(setup_legacy)), {'type': 'null'}]},
     'sms': {'type': ['array', 'null'], 'items': request({
@@ -575,7 +597,7 @@ schemas['DeviceCreate']['properties']['setup'] = {'$ref': '#/components/schemas/
 operation('get', setup_route, 'Read device setup', description='Administrator access over HTTPS. Treat the Provision Server URL as a credential.')
 paths[setup_route]['get']['responses']['200']['content']['application/json']['schema'] = {
     'type': 'object', 'properties': {**registration_metadata['properties'],
-        'capacity': {'type': 'integer'}, 'serial': string(),
+        'capacity': {'type': 'integer'}, 'serial': string(), 'server_address': {'type': ['string', 'null'], 'format': 'ipv4'},
         'setup': {'type': ['object', 'null'], 'properties': {
             **{name: {'type': 'boolean'} for name in ('radmin', 'sms', 'sim')},
             'server_ip': setup_fields['server_ip'], 'source_ip': source_restriction,

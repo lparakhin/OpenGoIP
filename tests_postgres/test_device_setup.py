@@ -38,6 +38,7 @@ class DeviceSetupTests(PostgresCase):
     def setUp(self):
         super().setUp()
         self.settings.gateway_wrapping_key = SecretStr('a4' * 32)
+        self.settings.server_ipv4 = ADDRESS
         migrate(self.settings, target=17)
         self.admin = self.seed_user()
         self.seed_user('viewer', 'viewer')
@@ -173,6 +174,7 @@ class DeviceSetupTests(PostgresCase):
                 self.assertEqual(viewer.post(reveal, headers=self.login(viewer, 'viewer'), json=target).status_code, 403)
 
             setup['provision'] = {'profile': 'goip1-ghsfvt', 'refresh_seconds': 900}
+            self.settings.server_ipv4 = None
             self.assertEqual(self.submit(portal, headers, setup, path).status_code, 422)
             automatic = {**headers, 'Host': ADDRESS, 'Origin': f'https://{ADDRESS}'}
             self.assertEqual(self.submit(portal, automatic, setup, path).status_code, 200)

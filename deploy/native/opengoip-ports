@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+address=${GOIP_SERVER_IPV4:?No server address was detected}
+tcp=(80 443 1920 3977 56012 56212)
+udp=(44444 56011 56211)
+
+allow_firewalld() {
+    local interface zone proto port
+    interface=$(ip -j -4 route get 1.1.1.1 | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["dev"])')
+    zone=$(firewall-cmd --get-zone-of-interface "$interface") || zone=$(firewall-cmd --get-default-zone)
+    for proto in tcp udp; do
+        local -n ports=$proto
+        for port in "${ports[@]}"; do
+            firewall-cmd --zone="$zone" --permanent --add-port="$port/$proto"
+            firewall-cmd --zone="$zone" --add-port="$port/$proto"
+        done
+    done
+}
+
+allow_ufw() {
+    local proto port
+    for proto in tcp udp; do
+        local -n ports=$proto
+        for port in "${ports[@]}"; do ufw allow to "$address" port "$port" proto "$proto"; done
+    done
+}
+
+allow_nft() {
+    local input_chains family table chain existing transaction proto port_set tag handle
+    input_chains=$(nft -j list chains | python3 -c '
+import json
+import sys
+for entry in json.load(sys.stdin)["nftables"]:
+    chain = entry.get("chain", {})
+    if chain.get("hook") == "input" and chain["family"] in ("ip", "inet"):
+        print(chain["family"], chain["table"], chain["name"], sep="\t")
+')
+    while IFS=$'\t' read -r family table chain; do
+        [[ -n $family ]] || continue
+        existing=$(nft -a list chain "$family" "$table" "$chain")
+        transaction=$(mktemp)
+        for proto in tcp udp; do
+            local -n ports=$proto
+            port_set=$(IFS=,; printf '%s' "${ports[*]}")
+            tag="opengoip-$proto"
+            while read -r handle; do
+                printf 'delete rule %s "%s" "%s" handle %s\n' "$family" "$table" "$chain" "$handle"
+            done < <(awk -v marker="comment \"$tag\"" 'index($0,marker) && $NF ~ /^[0-9]+$/ { print $NF }' <<< "$existing") >> "$transaction"
+            printf 'insert rule %s "%s" "%s" ip daddr %s %s dport { %s } accept comment "%s"\n' \
+                "$family" "$table" "$chain" "$address" "$proto" "$port_set" "$tag" >> "$transaction"
+        done
+        if ! nft -f "$transaction"; then
+            rm -f "$transaction"
+            return 1
+        fi
+        rm -f "$transaction"
+    done <<< "$input_chains"
+}
+
+if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
+    allow_firewalld
+elif command -v ufw >/dev/null && grep -qx 'Status: active' <<< "$(LC_ALL=C ufw status)"; then
+    allow_ufw
+else
+    allow_nft
+fi

@@ -224,9 +224,10 @@ def configure(db, user, device_id, protocol, line, key, body):
     audit(db, user, 'gateway.registration.configured', device_id)
 
 
-def record(db, generation):
+def record(db, generation, peer=None):
+    source, port = peer if peer else (None, None)
     result = db.execute(
-        'UPDATE gateway_credentials c SET last_seen=clock_timestamp() FROM devices d '
-        'WHERE c.device_id=d.id AND d.enabled=1 AND c.generation=?', (generation,),
+        'UPDATE gateway_credentials c SET last_seen=clock_timestamp(),peer_ip=?,peer_port=? FROM devices d '
+        'WHERE c.device_id=d.id AND d.enabled=1 AND c.generation=?', (source, port, generation),
     )
     return result.rowcount == 1

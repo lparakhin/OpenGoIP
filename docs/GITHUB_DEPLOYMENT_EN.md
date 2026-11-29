@@ -1,4 +1,6 @@
-# Deploy the PostgreSQL portal
+# Maintain a Compose installation of the PostgreSQL portal
+
+For a new VPS, use the [native installation procedure](NATIVE_DEPLOYMENT_EN.md). Use the remaining procedures to maintain an existing Compose installation or prepare its backup for migration.
 
 Use this procedure for a staging or laboratory portal. The procedure assumes a Linux VPS with an x86-64 processor, Docker Engine, Docker Compose v2, Nginx, Certbot, Git, OpenSSL, and an SSH account. Use the application and operations checks in the runbook to assess the deployment. Device dispatch requires separate hardware acceptance. [Runbook](RUNBOOK_EN.md) · [Acceptance criteria](../prompts/15_hardware_acceptance.md)
 

@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+# Install OpenGoIP directly on an Ubuntu or Debian server.
+set -Eeuo pipefail
+umask 077
+
+source_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+native="$source_dir/deploy/native"
+prefix=/opt/opengoip
+config=/etc/opengoip
+state=/var/lib/opengoip
+env_file="$config/platform.env"
+certbot=/opt/opengoip-certbot/bin/certbot
+cert_name=opengoip-ip
+webroot=/var/www/opengoip-acme
+tls_mode=acme
+backup=
+keys=
+
+fail() {
+    printf '%s\n' "$*" >&2
+    exit 1
+}
+
+install_nginx() {
+    local input=$1 destination=$2 saved="$scratch/nginx.previous"
+    local had_file=false
+    if [[ -f $destination ]]; then
+        cp -p "$destination" "$saved"
+        had_file=true
+    fi
+    install -m 0644 "$input" "$destination"
+    if ! nginx -t; then
+        if $had_file; then
+            mv -f "$saved" "$destination"
+        else
+            rm -f "$destination"
+        fi
+        fail 'Nginx rejected the OpenGoIP site configuration.'
+    fi
+}
+
+while (( $# )); do
+    case "$1" in
+        --local-cert) tls_mode=local; shift ;;
+        --restore) [[ $# -ge 2 ]] || fail 'Specify a backup directory.'; backup=$2; shift 2 ;;
+        --keys-from) [[ $# -ge 2 ]] || fail 'Specify the previous portal environment file.'; keys=$2; shift 2 ;;
+        --help) printf '%s\n' 'Usage: install-native.sh [--local-cert] [--restore BACKUP --keys-from PORTAL_ENV]'; exit ;;
+        *) fail "Unknown option: $1" ;;
+    esac
+done
+(( EUID == 0 )) || fail 'Run the installer as root.'
+[[ -d /run/systemd/system ]] || fail 'Run the installer on a server with systemd.'
+[[ ! $backup || $keys ]] || fail 'Specify --keys-from with --restore.'
+[[ ! $keys || -r $keys ]] || fail 'The previous portal environment file is unavailable.'
+[[ ! $backup || -d $backup ]] || fail 'The database backup directory is unavailable.'
+[[ -r $source_dir/uv.lock ]] || fail 'Run the installer from an OpenGoIP source checkout.'
+
+install -d -m 0700 "$config"
+exec 9>"$config/install.lock"
+flock -n 9 || fail 'An OpenGoIP installation is already running.'
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+
+printf '%s\n' 'Install PostgreSQL, Nginx, and system tools.'
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends ca-certificates curl iproute2 nftables nginx openssl postgresql python3-venv
+python3 -c 'import sys; assert sys.version_info >= (3, 12)' || fail 'Use a distribution with Python 3.12 or later.'
+server_ip=$(bash "$native/server-ipv4")
+printf 'Detected public IPv4 %s\n' "$server_ip"
+
+if ! id -u opengoip >/dev/null 2>&1; then
+    useradd --system --user-group --home-dir "$state" --shell /usr/sbin/nologin opengoip
+fi
+install -d -m 0755 "$prefix" "$prefix/releases" /usr/local/libexec
+install -d -m 0700 -o opengoip -g opengoip "$state" "$state/backups"
+
+systemctl enable --now postgresql.service
+pg=(runuser -u postgres -- psql -X -d postgres -v ON_ERROR_STOP=1)
+"${pg[@]}" <<'SQL'
+SELECT 'CREATE ROLE opengoip LOGIN' WHERE NOT EXISTS (
+    SELECT 1 FROM pg_roles WHERE rolname='opengoip'
+) \gexec
+SELECT 'CREATE DATABASE opengoip OWNER opengoip' WHERE NOT EXISTS (
+    SELECT 1 FROM pg_database WHERE datname='opengoip'
+) \gexec
+SQL
+[[ $("${pg[@]}" -Atc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='opengoip'") == opengoip ]] ||
+    fail 'The existing opengoip database has a different owner.'
+
+if [[ ! -e $env_file ]]; then
+    cat > "$scratch/platform.env" <<ENV
+GOIP_DATABASE_URL=postgresql:///opengoip?user=opengoip
+GOIP_SECURE_COOKIE=true
+GOIP_SERVER_IPV4=$server_ip
+ENV
+    if [[ $keys ]]; then
+        python3 - "$keys" >> "$scratch/platform.env" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+lines = Path(sys.argv[1]).read_text().splitlines()
+pattern = r'GOIP_(?:GATEWAY|SOFTSIM|INTEGRATION)_WRAPPING_KEY=[0-9a-fA-F]{64}'
+keys = sorted({line for line in lines if re.fullmatch(pattern, line)})
+if not any(line.startswith('GOIP_GATEWAY_WRAPPING_KEY=') for line in keys):
+    sys.exit('The previous environment must contain its gateway wrapping key.')
+if len({key.split('=', 1)[0] for key in keys}) != len(keys):
+    sys.exit('The previous environment contains duplicate wrapping keys.')
+print(*keys, sep='\n')
+PY
+    else
+        printf 'GOIP_GATEWAY_WRAPPING_KEY=%s\n' "$(openssl rand -hex 32)" >> "$scratch/platform.env"
+    fi
+    install -m 0600 "$scratch/platform.env" "$env_file"
+else
+    if [[ $keys ]] && ! cmp -s <(grep -E '^GOIP_(GATEWAY|SOFTSIM|INTEGRATION)_WRAPPING_KEY=' "$keys" | sort -u) \
+                                  <(grep -E '^GOIP_(GATEWAY|SOFTSIM|INTEGRATION)_WRAPPING_KEY=' "$env_file" | sort -u); then
+        fail 'The installed wrapping keys differ from the previous environment.'
+    fi
+    if grep -q '^GOIP_SERVER_IPV4=' "$env_file"; then
+        sed -i "s/^GOIP_SERVER_IPV4=.*/GOIP_SERVER_IPV4=$server_ip/" "$env_file"
+    else
+        printf '\nGOIP_SERVER_IPV4=%s\n' "$server_ip" >> "$env_file"
+    fi
+fi
+
+if [[ ! -x $prefix/tools/bin/uv ]]; then
+    python3 -m venv "$prefix/tools"
+    "$prefix/tools/bin/python" -m pip install --disable-pip-version-check 'uv==0.13.9'
+fi
+release=$(mktemp -d "$prefix/releases/release.XXXXXXXX")
+(
+    umask 022
+    cd "$source_dir"
+    export UV_PROJECT_ENVIRONMENT="$release"
+    "$prefix/tools/bin/uv" sync --locked --no-dev --no-editable --python /usr/bin/python3
+)
+chmod 0755 "$release"
+
+install -m 0755 "$native/opengoip-ports" /usr/local/libexec/opengoip-ports
+install -m 0755 "$native/opengoip-admin" /usr/local/sbin/opengoip-admin
+install -m 0644 "$native/"opengoip@.service "$native/"opengoip-{migrate,ports}.service \
+    "$native/opengoip.target" "$native/opengoip-prune.timer" /etc/systemd/system/
+systemctl daemon-reload
+
+if systemctl is-active --quiet opengoip.target; then
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    opengoip-admin postgres-backup create "$state/backups/$stamp"
+    opengoip-admin postgres-backup verify "$state/backups/$stamp"
+    systemctl stop opengoip.target
+fi
+ln -sfnT "$release" "$prefix/current.new"
+mv -Tf "$prefix/current.new" "$prefix/current"
+
+if [[ $backup ]]; then
+    # The service account can read the private copy even if the source is root-only.
+    install -d -m 0700 -o opengoip -g opengoip "$state/incoming"
+    install -m 0600 -o opengoip -g opengoip "$backup/manifest.json" "$backup/database.dump" "$state/incoming/"
+    opengoip-admin postgres-backup verify "$state/incoming"
+    opengoip-admin postgres-backup restore "$state/incoming"
+    rm "$state/incoming/manifest.json" "$state/incoming/database.dump"
+    rmdir "$state/incoming"
+fi
+systemctl restart opengoip-migrate.service
+systemctl restart opengoip-ports.service
+
+install -d -m 0755 "$webroot"
+cat > "$scratch/http.conf" <<NGINX
+server {
+    listen $server_ip:80;
+    server_name $server_ip;
+    location ^~ /.well-known/acme-challenge/ {
+        root $webroot;
+        try_files \$uri =404;
+    }
+    location / { return 308 https://$server_ip\$request_uri; }
+}
+NGINX
+install_nginx "$scratch/http.conf" /etc/nginx/conf.d/opengoip-ip-http.conf
+systemctl enable --now nginx.service
+systemctl reload nginx.service
+
+if [[ $tls_mode == acme ]]; then
+    cert_dir="/etc/letsencrypt/live/$cert_name"
+    if [[ ! -x $certbot ]]; then
+        python3 -m venv /opt/opengoip-certbot
+        /opt/opengoip-certbot/bin/python -m pip install --disable-pip-version-check 'certbot==5.10.0'
+    fi
+    "$certbot" certonly --non-interactive --agree-tos --register-unsafely-without-email \
+        --webroot -w "$webroot" --preferred-profile shortlived --cert-name "$cert_name" \
+        --ip-address "$server_ip" --keep-until-expiring
+    install -m 0644 "$native/"opengoip-ip-renew.{service,timer} /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable --now opengoip-ip-renew.timer
+else
+    cert_dir="$config/tls"
+    install -d -m 0700 "$cert_dir"
+    if [[ ! -s $cert_dir/fullchain.pem || ! -s $cert_dir/privkey.pem ]] ||
+        ! openssl x509 -in "$cert_dir/fullchain.pem" -noout -checkip "$server_ip" | grep -Fq 'does match'; then
+        openssl req -new -newkey rsa:3072 -x509 -nodes -days 365 -subj "/CN=$server_ip" \
+            -addext "subjectAltName=IP:$server_ip" -keyout "$cert_dir/privkey.pem" -out "$cert_dir/fullchain.pem"
+    fi
+fi
+
+cat > "$scratch/https.conf" <<NGINX
+server {
+    listen $server_ip:443 ssl;
+    server_name $server_ip;
+    ssl_certificate $cert_dir/fullchain.pem;
+    ssl_certificate_key $cert_dir/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 1000000;
+    access_log off;
+    proxy_read_timeout 65s;
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $server_ip;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_buffering off;
+    }
+}
+NGINX
+install_nginx "$scratch/https.conf" /etc/nginx/conf.d/opengoip-ip-https.conf
+systemctl reload nginx.service
+systemctl enable --now opengoip.target
+
+for service in serve gateway-listen remote-sim-listen provision-listen; do
+    systemctl is-active --quiet "opengoip@$service.service" || fail "Check journalctl -u opengoip@$service.service."
+done
+curl --noproxy '*' --retry 10 --retry-connrefused --max-time 5 -fsS http://127.0.0.1:8080/ready
+for port in 1920 3977 56012 56212; do
+    ss -H -ltn "src $server_ip sport = :$port" | grep . >/dev/null ||
+        fail "No OpenGoIP listener is bound to TCP port $port."
+done
+for port in 44444 56011 56211; do
+    ss -H -lun "src $server_ip sport = :$port" | grep . >/dev/null ||
+        fail "No OpenGoIP listener is bound to UDP port $port."
+done
+readiness_tls=()
+if [[ $tls_mode == local ]]; then readiness_tls=(--cacert "$cert_dir/fullchain.pem"); fi
+curl --noproxy '*' --max-time 12 -fsS "${readiness_tls[@]}" "https://$server_ip/ready" >/dev/null
+printf '\nPortal URL https://%s/\n' "$server_ip"
+printf '%s\n' 'For a new database, create an administrator with sudo opengoip-admin init-admin admin.'

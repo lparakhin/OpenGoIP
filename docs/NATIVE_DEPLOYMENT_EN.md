@@ -1,0 +1,91 @@
+# Install OpenGoIP on a VPS
+
+Use Ubuntu or Debian with systemd, Python 3.12 or later, and PostgreSQL 15 or later. The default Internet interface must have the public IPv4 address. The installer reads the source address of the default route. It uses that address for HTTPS, the native listeners, and the Auto-provision profile. You do not enter the address in the device form.
+
+## Install
+
+1. Check out the OpenGoIP release to install. On a new server, install Git and use a sparse checkout.
+
+   ```bash
+   sudo apt-get update
+   sudo apt-get install -y git
+   sudo git clone --filter=blob:none --sparse https://github.com/lparakhin/OpenGoIP.git /srv/opengoip
+   cd /srv/opengoip
+   sudo git sparse-checkout set deploy goipcontrol goipcore portal
+   ```
+
+2. From that checkout, run the installer as root.
+
+   ```bash
+   sudo bash deploy/install-native.sh
+   ```
+
+3. On a new database, create the administrator. The command prompts for a password.
+
+   ```bash
+   sudo opengoip-admin init-admin admin
+   ```
+
+4. Open the HTTPS URL that the installer shows.
+
+The installer uses systemd, a native PostgreSQL database, and Nginx. The portal listens on loopback. The devices connect directly to the listener sockets on the IPv4 interface. The installer starts the services at boot and checks the local sockets and the HTTPS readiness endpoint.
+
+The installer adds the required allow rules to the host firewall. It supports firewalld, UFW, and nftables input chains. Allow the same destination ports in the VPS provider firewall if that firewall is enabled. The provider operates that firewall outside the VPS.
+
+| Service | Protocol | Port |
+|---|---|---|
+| HTTP redirect and ACME | TCP | 80 |
+| HTTPS portal | TCP | 443 |
+| RADMIN registration | TCP | 1920 |
+| Auto-provision | TCP | 3977 |
+| SMS Server | UDP | 44444 |
+| Remote SIM | UDP | 56011 |
+| Remote SIM | TCP | 56012 |
+| Remote SIM with RC4 | UDP | 56211 |
+| Remote SIM with RC4 | TCP | 56212 |
+
+The default installation requests and renews a short-lived Let's Encrypt IPv4 certificate. The ACME service must reach TCP 80 from the Internet. For an isolated bench, run `sudo bash deploy/install-native.sh --local-cert` and trust the local certificate at `/etc/opengoip/tls/fullchain.pem`.
+
+The native firmware protocols have their own security properties. The legacy SMS password and the Auto-provision response travel in plaintext. The portal passwords, setup, and connection log use HTTPS.
+
+## Add equipment and check its connection
+
+1. Open **GoIP gateways** or **SIM Bank** and select **Add gateway** or **Add SIM Bank**.
+2. Enter the RADMIN ID and key for a gateway, or the Remote SIM base ID and password for a SIMbank. Open **Inventory options** to change the physical count. Enable **SMS Server** or **Remote SIM** if the device uses those services. Enter the SMS Client ID and password for each enabled line.
+3. For manual setup, copy the server address from **Device setup** and use it in the firmware. Match the ID, credential, and protocol for each service. To let the device download its configuration, select **Auto-provision**, enter the serial number, and use **Copy Provision Server URL**.
+4. Open **Device connections**. Filter by device, service, or result. The log shows the complete source IPv4 address and source port seen by the listener. For devices behind NAT, these are the public endpoint values. The device list shows the last accepted registration address.
+
+The listener groups repeated events by minute. Registration rejects are sampled. The log contains connection metadata and omits packet contents, credentials, SMS text, and provisioning tokens. A daily timer removes events older than seven days.
+
+## Admit SMS and USSD
+
+Authenticated incoming UTF-8 SMS appear in **SMS → Inbox** after the gateway registers on the SMS Server. The receiver saves a message before it acknowledges the packet. A repeated packet receives an ACK without a duplicate inbox item.
+
+For outgoing SMS or USSD, use **Hardware profile** in the device card. Assign a profile that matches the installed model and firmware. Add a profile only after that firmware passes the hardware tests for the selected operations. The `native-sms-utf8` profile supports the native single-segment SMS exchange and one-shot USSD. The SMS delivery state remains unknown until verified delivery evidence is available.
+
+Use **Outbox** for requests and submission results. Open a USSD record for its command, worker state, and persisted response. Use **Calls** for controlled activity schedules, observed phases, and outcomes. At this release, call execution uses the laboratory adapter.
+
+## Upgrade a native installation
+
+Check out the new release, then run the same install command. The installer creates and verifies a database backup before it stops an active native instance and applies the migrations. It keeps the keys in `/etc/opengoip/platform.env`.
+
+To check the services and their journal, run:
+
+```bash
+systemctl status opengoip.target 'opengoip@*.service' --no-pager
+journalctl -u opengoip@gateway-listen -u opengoip@remote-sim-listen -u opengoip@provision-listen -n 60 --no-pager
+```
+
+## Move an existing Compose installation to this installer
+
+1. Stop writes to the source database. Use the current portal image and the [backup procedure](RUNBOOK_EN.md#create-a-postgresql-backup) to create and verify a backup bundle. Keep its `manifest.json`, `database.dump`, and the previous `data/ops/portal.env` private.
+2. Stop the old portal and native listeners so that the host ports are available. Keep the old data volume available for recovery.
+3. Run the installer with the verified backup and its wrapping keys.
+
+   ```bash
+   sudo bash deploy/install-native.sh \
+     --restore /path/to/verified-backup \
+     --keys-from /srv/opengoip/data/ops/portal.env
+   ```
+
+The restore requires an empty native database. It revokes old web sessions and provisioning URLs. Sign in again and reissue provisioning URLs as applicable. If the source used integrations, restore the provider secret references through the native environment and review them before you enable the channels.

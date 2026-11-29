@@ -1,0 +1,137 @@
+"""Drive admitted SMS and USSD jobs through the native UDP listener."""
+
+import asyncio
+import logging
+from time import monotonic
+
+from goipcore import sms_wire as wire
+from portal.db import uid
+
+from . import gateway_registration as registration
+from .database import Connection
+from .jobs import JobQueue, QueueError, queue_in_transaction
+from .sms_lab import Admission, SmsLedger, SMS_NATIVE, identity_stamp, lease_for
+
+
+LOG = logging.getLogger(__name__)
+PROFILE = wire.Profile('native-sms-utf8')
+ADMISSIONS = (
+    'SELECT c.*, l.id AS line_id,host(c.peer_ip) AS host FROM gateway_credentials c '
+    'JOIN devices d ON d.id=c.device_id JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line '
+    'JOIN device_profiles p ON p.id=d.profile_id '
+    "WHERE d.enabled=1 AND c.protocol='sms' AND p.code='native-sms-utf8' AND p.evidence_kind='hardware' "
+    'AND p.model=d.model AND p.firmware=d.firmware AND c.peer_port IS NOT NULL '
+    "AND c.last_seen > clock_timestamp()-interval '60 seconds' "
+)
+
+
+def admit_job(db, job_id):
+    try:
+        queue_in_transaction(db, job_id, SMS_NATIVE)
+    except QueueError:
+        return False
+    return True
+
+
+class NativeSms:
+    def __init__(self, settings, key):
+        self.settings = settings
+        self.key = key
+        self.queue = JobQueue(settings)
+        self.worker = 'native-sms-' + uid()
+        self.recover_at = 0
+
+    def endpoint(self, db, entry, *, create=False):
+        if entry is None:
+            return None
+        peer = (entry['host'], entry['peer_port'])
+        prefix = f"native/{entry['generation']}/{peer[0]}:{peer[1]}/"
+        admission = Admission(entry['line_id'], entry['wire_id'], registration.decrypt(self.key, entry), 1, PROFILE,
+                              native_generation=entry['generation'])
+        session = db.execute('SELECT peer,identity_stamp FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL',
+                             (entry['line_id'],)).fetchone()
+        key = session['peer'] if session else ''
+        renewed = create and session and session['identity_stamp'] != identity_stamp(db, admission)
+        if renewed or not key.startswith(prefix):
+            if not create:
+                return None
+            key = prefix + uid()
+        return SmsLedger(self.settings, admission), key, peer
+
+    def receive(self, payload, peer):
+        try:
+            if payload.startswith((b'req:', b'DELIVER:', b'USSN:')):
+                event = wire.parse_event(payload, PROFILE)
+                with Connection(self.settings) as db:
+                    entry = db.execute(ADMISSIONS + ' AND c.peer_ip=?::inet AND c.peer_port=? AND c.wire_id=?',
+                                       (*peer, event.wire_id)).fetchone()
+                    endpoint = self.endpoint(db, entry, create=event.kind == 'req')
+                if not endpoint:
+                    return ()
+                ledger, key, _ = endpoint
+                return ledger.event(key, event)
+            reply = wire.parse_reply(payload, PROFILE)
+        except ValueError:
+            return ()
+        with Connection(self.settings) as db:
+            entry = db.execute(
+                ADMISSIONS + ' AND c.peer_ip=?::inet AND c.peer_port=? AND EXISTS('
+                'SELECT 1 FROM sms_lab_runs r JOIN job_plans plan USING(job_id) '
+                "WHERE plan.line_id=l.id AND plan.execution_mode='sms_native' AND r.state='active' AND "
+                '(EXISTS(SELECT 1 FROM sms_lab_parts x WHERE x.job_id=r.job_id AND x.native_id=?) OR '
+                'EXISTS(SELECT 1 FROM sms_lab_ussd_steps x WHERE x.job_id=r.job_id AND x.native_id=?)))',
+                (*peer, reply.request_id, reply.request_id),
+            ).fetchone()
+            endpoint = self.endpoint(db, entry)
+        if not endpoint:
+            return ()
+        ledger, key, _ = endpoint
+        return ledger.receive(key, payload)
+
+    def poll(self):
+        now = monotonic()
+        if now >= self.recover_at:
+            self.queue.recover()
+            self.recover_at = now + 10
+        outgoing = []
+        with Connection(self.settings) as db:
+            due = db.execute(
+                'SELECT r.job_id,r.attempt_id,a.worker_id,a.fence,p.line_id FROM sms_lab_runs r '
+                'JOIN job_plans p USING(job_id) JOIN job_attempts a ON a.id=r.attempt_id '
+                "WHERE p.execution_mode='sms_native' AND r.state='active' AND a.phase='dispatching' "
+                'AND a.lease_until>clock_timestamp() AND r.deadline<=clock_timestamp()',
+            ).fetchall()
+            for run in due:
+                entry = db.execute(ADMISSIONS + ' AND l.id=?', (run['line_id'],)).fetchone()
+                if endpoint := self.endpoint(db, entry):
+                    ledger, key, peer = endpoint
+                    try:
+                        outgoing.extend((packet, peer) for packet in ledger.tick(lease_for(run), key))
+                    except QueueError:
+                        continue
+        lease = self.queue.claim(self.worker, seconds=120, mode=SMS_NATIVE)
+        if lease is None:
+            return outgoing
+        with Connection(self.settings) as db:
+            entry = db.execute(
+                ADMISSIONS + ' AND l.id=(SELECT line_id FROM job_plans WHERE job_id=?)', (lease.job_id,),
+            ).fetchone()
+            endpoint = self.endpoint(db, entry)
+        if endpoint:
+            ledger, key, peer = endpoint
+            try:
+                outgoing.extend((packet, peer) for packet in ledger.begin(lease, key))
+            except QueueError:
+                LOG.info('A native SMS or USSD job lost its session before transmission')
+        return outgoing
+
+    async def run(self, send):
+        while True:
+            try:
+                for packet, peer in await asyncio.to_thread(self.poll):
+                    send(packet, peer)
+            except QueueError:
+                LOG.info('A native SMS or USSD job lost its session or lease')
+            except Exception:
+                LOG.error('The native SMS and USSD worker could not process its queue')
+            await asyncio.sleep(0.5)

@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew the OpenGoIP IPv4 certificate
+After=nginx.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/opengoip-certbot/bin/certbot renew --cert-name opengoip-ip --quiet --deploy-hook "/usr/bin/systemctl reload nginx.service"

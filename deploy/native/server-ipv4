@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# A route lookup selects the local source address without sending network traffic.
+ip -j -4 route get 1.1.1.1 | python3 -c '
+import ipaddress
+import json
+import sys
+
+routes = json.load(sys.stdin)
+try:
+    address = ipaddress.IPv4Address(routes[0]["prefsrc"])
+except (IndexError, KeyError, ValueError):
+    sys.exit("No IPv4 source address on the default route.")
+if not address.is_global or address.is_multicast:
+    sys.exit("The default interface must have a public IPv4 address.")
+print(address)
+'

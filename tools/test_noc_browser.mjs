@@ -138,6 +138,27 @@ try {
   assert.equal(await form.getByLabel('SIM password',{exact:true}).getAttribute('type'),'password');
   assert.equal(await form.getByLabel('Encryption Key',{exact:true}).getAttribute('type'),'password');
   await form.getByRole('button',{name:'Close',exact:true}).click();
+  await page.goto(new URL('#connections',fixture.url).href);
+  await page.getByRole('heading',{name:'Device connections',exact:true}).waitFor();
+  const observed=page.getByRole('row').filter({hasText:'198.51.100.74'});
+  await observed.getByText('51234',{exact:true}).waitFor();
+  await capture('device-connections');
+  await page.getByLabel('Service',{exact:true}).selectOption('sms');
+  await page.getByRole('button',{name:'Apply filters',exact:true}).click();
+  await page.getByText('No connection events',{exact:true}).waitFor();
+
+  await page.goto(new URL('#messages',fixture.url).href);
+  await page.getByRole('link',{name:'Inbox',exact:true}).click();
+  await page.waitForURL(/direction=incoming/);
+  await page.getByRole('button',{name:/Compose SMS$/}).first().click();
+  await form.getByLabel('Message',{exact:true}).fill('Fixture SMS');
+  await form.getByText('11 / 3000 bytes',{exact:true}).waitFor();
+  await form.getByRole('button',{name:'Cancel',exact:true}).click();
+  await page.goto(new URL('#calls',fixture.url).href);
+  await page.getByRole('heading',{name:'Calls',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Activity policies',exact:true}).waitFor();
+
+  await page.goto(new URL('#gateways',fixture.url).href);
 
   await page.route(/\/api\/v1\/devices(?:\/[^/]+\/(?:setup|registration\/reveal))?$/,route=>
     route.continue({headers:{...route.request().headers(),'x-forwarded-proto':'https'}}));
@@ -220,7 +241,7 @@ try {
   assert.equal(await form.getByLabel('SIM Data Format').count(),0);
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
-    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','registration forms','four-line gateway setup and Auto-provision URL']})+'\n');
+    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','registration forms','four-line gateway setup and Auto-provision URL','connection log and source port','SMS inbox and compose','call workspace']})+'\n');
 } finally {
   await browser?.close();
   if (server.exitCode===null) {

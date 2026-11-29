@@ -1363,7 +1363,7 @@
         ]
       },
       "patch": {
-        "summary": "Assign a group, site, or profile",
+        "summary": "Update the device identity or assignment",
         "description": "Admin only.",
         "responses": {
           "200": {
@@ -18410,7 +18410,19 @@
             "SessionCookie": []
           }
         ],
-        "parameters": []
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sms",
+                "call"
+              ]
+            }
+          }
+        ]
       }
     },
     "/api/v1/sim-activity-runs/{id}": {
@@ -26594,6 +26606,335 @@
         "parameters": []
       }
     },
+    "/api/v1/ussd/{id}/transcript": {
+      "get": {
+        "summary": "Read the USSD request and session transcript",
+        "description": "Operator or administrator access. The transcript contains persisted session steps.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/device-connections": {
+      "get": {
+        "summary": "Read recent device connection events",
+        "description": "Administrator access. Shows the IPv4 address and port from the listener socket.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "device_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "device_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "service": {
+                            "type": "string"
+                          },
+                          "transport": {
+                            "type": "string"
+                          },
+                          "result": {
+                            "type": "string"
+                          },
+                          "endpoint": {
+                            "type": "integer"
+                          },
+                          "peer_ip": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "ipv4"
+                          },
+                          "peer_port": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "last_at": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": ""
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "description": ""
+            }
+          },
+          {
+            "name": "service",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "radmin",
+                "sms",
+                "sim",
+                "provision"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "accepted",
+                "rejected",
+                "closed"
+              ]
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/devices/{id}/registration": {
       "get": {
         "summary": "Read device registration metadata",
@@ -27618,6 +27959,13 @@
                       "maxLength": 256,
                       "description": ""
                     },
+                    "server_address": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "ipv4"
+                    },
                     "setup": {
                       "type": [
                         "object",
@@ -27639,7 +27987,8 @@
                             "null"
                           ],
                           "format": "ipv4",
-                          "description": "Optional IPv4 override for Auto-provision. The portal IPv4 is the default."
+                          "deprecated": true,
+                          "description": "Deprecated input. The platform selects its provision address."
                         },
                         "source_ip": {
                           "type": [
@@ -28738,6 +29087,16 @@
               "null"
             ],
             "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 256,
+            "description": ""
+          },
+          "firmware": {
+            "type": "string",
+            "maxLength": 256,
+            "description": ""
           }
         },
         "required": [],
@@ -29950,7 +30309,8 @@
               "null"
             ],
             "format": "ipv4",
-            "description": "Optional IPv4 override for Auto-provision. The portal IPv4 is the default."
+            "deprecated": true,
+            "description": "Deprecated input. The platform selects its provision address."
           },
           "source_ip": {
             "anyOf": [
