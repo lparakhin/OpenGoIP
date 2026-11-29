@@ -40,18 +40,22 @@ def credentials(body, kind):
     transport = body['transport']
     secret, encryption_key = (body['secret'], body['encryption_key'])
     data_format = body['data_format']
+    if not isinstance(transport, str) or transport not in TRANSPORTS:
+        raise APIError(422, 'Select the Remote SIM network protocol')
+    if not isinstance(secret, str) or not re.fullmatch(r'[ -~]{1,63}', secret):
+        raise APIError(422, 'Enter a SIM password with 1 to 63 printable ASCII characters')
+    if not isinstance(encryption_key, str) or not re.fullmatch(r'[ -~]{0,128}', encryption_key):
+        raise APIError(422, 'Use up to 128 printable ASCII characters in the Remote SIM Encryption Key')
+    if transport.endswith('_rc4') and not encryption_key:
+        raise APIError(422, 'Enter the Encryption Key for the selected Remote SIM protocol')
+    if not transport.endswith('_rc4') and encryption_key:
+        raise APIError(422, 'Clear the Encryption Key for the selected Remote SIM protocol')
+    if data_format not in (('short', 'long') if kind == 'gateway' else ('',)):
+        raise APIError(422, 'Check the SIM Data Format for this device type')
     try:
-        if (not isinstance(transport, str) or transport not in TRANSPORTS
-                or not all(isinstance(value, str) for value in (secret, encryption_key))
-                or re.fullmatch(r'[ -~]{1,63}', secret) is None
-                or re.fullmatch(r'[ -~]{0,128}', encryption_key) is None
-                or bool(encryption_key) != transport.endswith('_rc4')):
-            raise ValueError
         source = parse_ipv4(body.get('source_ip'), optional=True)
-        if data_format not in (('short', 'long') if kind == 'gateway' else ('',)):
-            raise ValueError
     except ValueError:
-        raise APIError(422, 'Check the SIM password, encryption key, transport, source address, and SIM data format') from None
+        raise APIError(422, 'Enter a valid source IPv4 address or leave it empty') from None
     return base_id, transport, source, secret.encode('ascii'), encryption_key.encode('ascii'), data_format
 
 

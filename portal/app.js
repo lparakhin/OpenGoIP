@@ -594,8 +594,8 @@ function transportOptions(selected){
   return Object.entries(deviceTransports).map(([value,label])=>
     `<option value="${value}" ${selected===value?'selected':''}>${label}</option>`).join('');
 }
-function setupPassword(name,label,limit){
-  return `<label>${label}<input name="setup_${name}" type="password" maxlength="${limit}" autocomplete="new-password"></label>`;
+function setupPassword(name,label,limit,required=false){
+  return `<label>${label}<input name="setup_${name}" type="password" maxlength="${limit}" autocomplete="new-password" ${required?'required':''}></label>`;
 }
 function setupService(name,label,on,body){
   return `<section class="device-setup-service">
@@ -608,28 +608,33 @@ function setupSmsRows(count,previous=[]){
     const line=i+1,entry=previous[i]||{};
     return `<fieldset class="device-setup-line"><legend>Line ${line}</legend>
       <label>SMS Client ID<input name="setup_sms_id_${line}" required maxlength="64" value="${esc(entry.wire_id||'')}"></label>
-      <label>SMS password<input name="setup_sms_secret_${line}" type="password" maxlength="64" autocomplete="new-password"></label>
+      ${setupPassword(`sms_secret_${line}`,'SMS password',64,!entry.saved)}
     </fieldset>`;
   }).join('');
 }
 function setupSections(data={}){
   const {items=[],sim:simItems=[],setup,capacity=0}=data;
   const remote=items.find(item=>item.protocol==='radmin'), sim=simItems[0];
-  const smsEntries=Array.from({length:capacity},(_,i)=>items.find(item=>item.protocol==='sms'&&item.line===i+1));
+  const smsEntries=Array.from({length:capacity},(_,i)=>{
+    const entry=items.find(item=>item.protocol==='sms'&&item.line===i+1);
+    return entry?{wire_id:entry.wire_id,saved:true}:undefined;
+  });
   const source=setup?setup.source_ip:(remote?.source_ip||sim?.source_ip||items[0]?.source_ip);
   return `<label>OpenGoIP server IPv4 address<input name="setup_server" required maxlength="15" value="${esc(setup?.server_ip||'')}"></label>
     <label>Device source IPv4 address (optional)<input name="setup_source" maxlength="15" value="${esc(source||'')}"></label>
     <p class="field-hint">Leave empty for a device that connects from a changing IPv4 address.</p>
-    ${setupService('radmin','RADMIN · TCP 1920',setup?.radmin??true,`
+    <p class="field-hint">Select the services to configure.</p>
+    ${setupService('radmin','RADMIN · TCP 1920',setup?.radmin??Boolean(remote),`
       <label>Remote Server ID<input name="setup_radmin_id" required maxlength="128" value="${esc(remote?.wire_id||'')}"></label>
-      ${setupPassword('radmin_secret','Remote Server Key',128)}`)}
-    ${setupService('sms','SMS Server · UDP 44444',setup?.sms??true,`
+      ${setupPassword('radmin_secret','Remote Server Key',128,!remote)}`)}
+    ${setupService('sms','SMS Server · UDP 44444',setup?.sms??smsEntries.some(Boolean),`
       <div data-setup-sms-rows>${setupSmsRows(capacity,smsEntries)}</div>`)}
-    ${setupService('sim','Remote SIM',setup?.sim??true,`
+    ${setupService('sim','Remote SIM',setup?.sim??Boolean(sim),`
       <label>Remote SIM base ID<input name="setup_base_id" type="number" min="1" max="42949672" required value="${esc(sim?.base_id??'')}"></label>
-      <label>Net protocol<select name="setup_transport">${transportOptions(sim?.transport)}</select></label>
-      ${setupPassword('sim_secret','SIM password',63)}
+      <label>Net protocol<select name="setup_transport" data-saved-transport="${esc(sim?.transport||'')}">${transportOptions(sim?.transport)}</select></label>
+      ${setupPassword('sim_secret','SIM password',63,!sim)}
       ${setupPassword('cipher','Encryption Key',128)}
+      <p class="field-hint">Select a protocol with RC4 to enter an Encryption Key.</p>
       <label data-setup-format>SIM Data Format<select name="setup_format"><option value="long">Long Command</option>
         <option value="short" ${sim?.data_format==='short'?'selected':''}>Short Command</option></select></label>`)}
     ${setupService('provision','Auto-provision · HTTP 3977',Boolean(setup?.provision_url),`
@@ -656,11 +661,17 @@ function syncDeviceSetup(form){
     inputs.hidden=inputs.disabled=!toggle.checked||(bank&&toggle.dataset.setupService==='sms');
   }
   outer.querySelector('[data-setup-format]').hidden=bank;
+  const transport=form.elements.setup_transport;
+  const cipher=form.elements.setup_cipher;
+  cipher.disabled=!transport.value.endsWith('_rc4');
+  cipher.required=!cipher.disabled&&transport.value!==transport.dataset.savedTransport;
   const rows=outer.querySelector('[data-setup-sms-rows]');
   const rowCount=bank||!Number.isInteger(count)?0:Math.min(256,Math.max(0,count));
   if(rows.childElementCount!==rowCount){
-    const previous=[...rows.children].map(row=>({wire_id:row.querySelector('input').value,
-      secret:row.querySelector('input[type="password"]').value}));
+    const previous=[...rows.children].map(row=>{
+      const secret=row.querySelector('input[type="password"]');
+      return {wire_id:row.querySelector('input').value,secret:secret.value,saved:!secret.required};
+    });
     rows.innerHTML=setupSmsRows(rowCount,previous);
     previous.slice(0,rowCount).forEach((entry,i)=>{form.elements[`setup_sms_secret_${i+1}`].value=entry.secret;});
   }
@@ -676,12 +687,12 @@ function deviceSetupRequest(form,data){
   const kind=data.kind||form.dataset.kind;
   const count=Number(data.capacity||form.dataset.capacity);
   return {
-    server_ip:data.setup_server,source_ip:data.setup_source||null,
+    server_ip:data.setup_server.trim(),source_ip:data.setup_source.trim()||null,
     radmin:selected('radmin')?{wire_id:data.setup_radmin_id,secret:data.setup_radmin_secret}:null,
     sms:selected('sms')?Array.from({length:count},(_,i)=>({line:i+1,wire_id:data[`setup_sms_id_${i+1}`],
       secret:data[`setup_sms_secret_${i+1}`]})):null,
     sim:selected('sim')?{base_id:Number(data.setup_base_id),transport:data.setup_transport,
-      secret:data.setup_sim_secret,encryption_key:data.setup_cipher,data_format:kind==='simbank'?'':data.setup_format}:null,
+      secret:data.setup_sim_secret,encryption_key:data.setup_cipher||'',data_format:kind==='simbank'?'':data.setup_format}:null,
     provision:selected('provision')?{profile:data.setup_profile,refresh_seconds:Number(data.setup_refresh)}:null,
   };
 }
@@ -798,7 +809,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const form=e.tar
 document.addEventListener('input',e=>{if(e.target.id==='search'){search=e.target.value;offset=0;clearTimeout(window.searchTimer);window.searchTimer=setTimeout(async()=>{await listPage(specs[route()]);const input=$('#search');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}},300);}});
 document.addEventListener('change',e=>{
   if(e.target.id==='select-all')document.querySelectorAll('.row-select').forEach(x=>x.checked=e.target.checked);
-  if(e.target.matches('[data-enable-setup],[data-setup-service],[name="kind"],[name="capacity"]')){
+  if(e.target.matches('[data-enable-setup],[data-setup-service],[name="kind"],[name="capacity"],[name="setup_transport"]')){
     const form=e.target.closest('#entity-form');
     if(form)syncDeviceSetup(form);
   }

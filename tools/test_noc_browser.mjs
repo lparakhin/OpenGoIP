@@ -147,15 +147,33 @@ try {
   await form.getByLabel('Set up device connections').check();
   await form.getByLabel('OpenGoIP server IPv4 address').fill('10.42.0.10');
   assert.equal(await form.getByLabel('Device source IPv4 address (optional)').inputValue(),'');
+  const radmin=form.getByRole('checkbox',{name:'RADMIN · TCP 1920'});
+  const sms=form.getByRole('checkbox',{name:'SMS Server · UDP 44444'});
+  const sim=form.getByRole('checkbox',{name:'Remote SIM',exact:true});
+  assert.equal(await radmin.isChecked(),false);
+  assert.equal(await sms.isChecked(),false);
+  assert.equal(await sim.isChecked(),false);
+  await radmin.check();
   await form.getByLabel('Remote Server ID').fill('BrowserGST0123');
-  await form.getByLabel('Remote Server Key').fill('browser-remote-key');
+  const remoteKey=form.getByLabel('Remote Server Key');
+  await save.click();
+  assert.equal(await remoteKey.evaluate(input=>input.validity.valueMissing),true);
+  assert.equal(await remoteKey.evaluate(input=>document.activeElement===input),true);
+  await remoteKey.fill('browser-remote-key');
+  await sms.check();
   for(let i=1;i<=4;i++){
     const line=form.getByRole('group',{name:`Line ${i}`,exact:true});
     await line.getByLabel('SMS Client ID').fill(`BrowserGST0123-${i}`);
     await line.getByLabel('SMS password').fill(`browser-sms-${i}`);
   }
+  await sim.check();
   await form.getByLabel('Remote SIM base ID').fill('602');
   await form.getByLabel('SIM password').fill('browser-sim-secret');
+  const cipher=form.getByLabel('Encryption Key');
+  assert.equal(await cipher.isDisabled(),true);
+  await form.getByLabel('Net protocol').selectOption('tcp_rc4');
+  assert.equal(await cipher.evaluate(input=>input.validity.valueMissing),true);
+  await form.getByLabel('Net protocol').selectOption('tcp');
   await form.getByLabel('Auto-provision').check();
   assert.equal(await form.getByLabel('Firmware profile').inputValue(),'goip-gst');
   const setupSaved=page.waitForResponse(response=>response.url().endsWith('/api/v1/devices')&&response.request().method()==='POST');
@@ -164,7 +182,8 @@ try {
   const provisionUrl=form.getByLabel('Provision Server URL');
   await provisionUrl.waitFor();
   assert.match(await provisionUrl.inputValue(),/^http:\/\/10\.42\.0\.10:3977\/cfg\/[^?]+\?$/);
-  assert.equal(await form.getByLabel('Remote Server Key').inputValue(),'');
+  assert.equal(await remoteKey.inputValue(),'');
+  assert.equal(await remoteKey.evaluate(input=>input.required),false);
   assert.equal(await form.getByRole('group',{name:'Line 4',exact:true}).getByLabel('SMS Client ID').inputValue(),'BrowserGST0123-4');
   await form.getByRole('button',{name:'Close',exact:true}).click();
 

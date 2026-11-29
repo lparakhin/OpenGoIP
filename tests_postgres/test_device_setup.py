@@ -157,6 +157,34 @@ class DeviceSetupTests(PostgresCase):
             self.login(portal)
             self.assertIsNone(portal.get(path).json()['setup']['provision_url'])
 
+    def test_connection_errors_identify_credentials_and_allow_partial_setup(self):
+        migrate(self.settings)
+        with self.client() as portal, self.firmware(network='0.0.0.0/0') as gateway:
+            headers = self.login(portal)
+            body = fixture()
+            body['setup']['source_ip'] = None
+            bad_key = deepcopy(body)
+            bad_key['setup']['radmin']['secret'] = ''
+            invalid = self.submit(portal, headers, bad_key)
+            self.assertEqual(invalid.status_code, 422)
+            self.assertIn('Remote Server Key', invalid.json()['error'])
+            bad_line = deepcopy(body)
+            bad_line['setup']['sms'][2]['secret'] = 'invalid;fixture-sms-secret'
+            invalid = self.submit(portal, headers, bad_line)
+            self.assertEqual(invalid.status_code, 422)
+            self.assertIn('SMS password for line 3', invalid.json()['error'])
+            self.assertNotIn(bad_line['setup']['sms'][2]['secret'], invalid.text)
+            body['setup'].update(sms=None, sim=None)
+            created = self.submit(portal, headers, body)
+            self.assertEqual(created.status_code, 200, created.text)
+            metadata = portal.get(self.path(created.json()['id'])).json()
+            self.assertIsNone(metadata['setup']['source_ip'])
+            self.assertEqual([item['protocol'] for item in metadata['items']], ['radmin'])
+            response = gateway.get(metadata['setup']['provision_url'] + 'FIXTURE123.cfg')
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('RADMIN_ENABLE="1"', response.text)
+            self.assertNotIn('SMS_CLI', response.text)
+
     def test_upgrade_and_fetch_after_nat_change(self):
         migrate(self.settings, target=18)
         body = fixture()

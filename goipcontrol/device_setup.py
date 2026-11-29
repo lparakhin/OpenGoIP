@@ -56,9 +56,12 @@ def save_legacy(db, user, ident, protocol, line, key, body, source, current):
     fields(body, {'wire_id', 'secret'} if protocol == 'radmin' else {'wire_id', 'secret', 'line'})
     previous_secret = registration.decrypt(key, current) if current else None
     body = {**body, 'source_ip': source, 'secret': supplied_secret(body, 'secret', previous_secret)}
-    wire_id, secret, _ = registration.material(body, protocol)
-    if protocol == 'sms' and max(len(wire_id), len(secret)) > 64:
-        raise APIError(422, 'Use 64 characters or fewer in each SMS Client ID and password')
+    wire_id, secret, _ = registration.material(body, protocol, line)
+    if protocol == 'sms':
+        if len(wire_id) > 64:
+            raise APIError(422, f'Use 64 characters or fewer in the SMS Client ID for line {line}')
+        if len(secret) > 64:
+            raise APIError(422, f'Use 64 characters or fewer in the SMS password for line {line}')
     if not current or (wire_id, secret, source) != (current['wire_id'], previous_secret, current['source_ip']):
         registration.configure(db, user, ident, protocol, line, key, body)
 
@@ -87,9 +90,12 @@ def configure(db, user, device, key, body):
     ident, kind = device['id'], device['kind']
     try:
         server = parse_ipv4(body['server_ip'])
+    except ValueError:
+        raise APIError(422, 'Enter a valid OpenGoIP server IPv4 address') from None
+    try:
         source = parse_ipv4(body['source_ip'], optional=True)
     except ValueError:
-        raise APIError(422, 'Enter valid IPv4 addresses for the server and any source restriction') from None
+        raise APIError(422, 'Enter a valid device source IPv4 address or leave it empty') from None
     radmin, sms, sim, provision = (body[name] for name in ('radmin', 'sms', 'sim', 'provision'))
     ordinals = list(range(1, device['capacity'] + 1))
     if not (radmin is not None or sms is not None or sim is not None):

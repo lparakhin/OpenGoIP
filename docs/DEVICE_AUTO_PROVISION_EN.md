@@ -28,7 +28,7 @@ The upgrade preserves any saved source restrictions. To allow a device to reconn
 
 1. Set the actual line or slot count. For Auto-provision, also enter the exact device serial number.
 2. Select **Set up device connections**. Enter the OpenGoIP IPv4 address that the device can reach. For Internet access, enter the VPS public address. Leave **Device source IPv4 address (optional)** empty for a device with a changing source address. To restrict the device to one fixed address, enter the source IPv4 address seen by the VPS.
-3. Select each service to manage. Enter the RADMIN ID and key for the device. On a gateway, enter the SMS Client ID and password for each line. For Remote SIM, enter the numeric base ID and SIM password. Select the transport, any RC4 key, and the gateway SIM data format.
+3. Select the services to configure. New devices start with all services clear. Enter the Remote Server ID and Remote Server Key for RADMIN. For SMS Server, enter the SMS Client ID and password for each line. For Remote SIM, enter the numeric base ID and SIM password. Select the transport and the gateway SIM data format. Enter the Encryption Key when you select a transport with RC4.
 4. Select **Auto-provision** and the firmware family. Set the refresh interval in seconds. Use `0` to turn off scheduled refresh.
 5. Save the setup. Use **Copy Provision Server URL** to copy the new device URL. Keep the final `?` in the URL.
 

@@ -65,19 +65,30 @@ def target(body):
     raise APIError(422, 'Select the gateway transport and its applicable line')
 
 
-def material(body, protocol):
+def sms_credential(value, field, line):
+    if not isinstance(value, str) or not value:
+        raise APIError(422, f'Enter the {field} for line {line}')
+    try:
+        return sms_wire.token(value.encode('ascii'))
+    except ValueError:
+        raise APIError(
+            422, f'The {field} for line {line} must use 1 to 128 printable ASCII characters without spaces or semicolons'
+        ) from None
+
+
+def material(body, protocol, line):
     wire_id, secret, source_ip = (body.get('wire_id'), body.get('secret'), body.get('source_ip'))
     try:
-        if not all(isinstance(value, str) for value in (wire_id, secret)):
-            raise ValueError
         source_ip = parse_ipv4(source_ip, optional=True)
-        if protocol == 'sms':
-            sms_wire.token(wire_id.encode('ascii'))
-            sms_wire.token(secret.encode('ascii'))
-        elif not remote.WIRE_ID.fullmatch(wire_id) or not re.fullmatch(r'[ -~]{1,128}', secret):
-            raise ValueError
     except ValueError:
-        raise APIError(422, 'Enter a valid source IPv4 address, device ID, and credential') from None
+        raise APIError(422, 'Enter a valid source IPv4 address or leave it empty') from None
+    if protocol == 'sms':
+        sms_credential(wire_id, 'SMS Client ID', line)
+        return wire_id, sms_credential(secret, 'SMS password', line), source_ip
+    if not isinstance(wire_id, str) or not remote.WIRE_ID.fullmatch(wire_id):
+        raise APIError(422, 'Enter a Remote Server ID with 1 to 128 printable ASCII characters and no spaces')
+    if not isinstance(secret, str) or not re.fullmatch(r'[ -~]{1,128}', secret):
+        raise APIError(422, 'Enter a Remote Server Key with 1 to 128 printable ASCII characters for RADMIN')
     return wire_id, secret.encode('ascii'), source_ip
 
 
@@ -145,7 +156,7 @@ def configure(db, user, device_id, protocol, line, key, body):
         'SELECT 1 FROM lines WHERE device_id=? AND ordinal=?', (device_id, line),
     ).fetchone() is None:
         raise APIError(422, 'Select a physical line on this gateway')
-    wire_id, secret, source_ip = material(body, protocol)
+    wire_id, secret, source_ip = material(body, protocol, line)
     existing = db.execute(
         'SELECT 1 FROM gateway_credentials WHERE protocol=? AND wire_id=? AND NOT (device_id=? AND line=?) '
         'AND (source_ip IS NULL OR CAST(? AS text) IS NULL) LIMIT 1',

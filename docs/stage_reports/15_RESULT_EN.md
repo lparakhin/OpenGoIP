@@ -50,3 +50,9 @@ Schema 19 makes the device source IPv4 address optional and keeps existing fixed
 | DIST-05, COMP-P0-03 | `test_gateway_registration` authenticates the same SMS and RADMIN credentials from different addresses. `test_remote_sim_registration` checks address changes for plain and RC4 modes over UDP and TCP. |
 | DIST-05, SEC-03 to SEC-06 | `test_device_setup` upgrades schema 18, preserves a fixed source restriction, and clears it with a normal setup update. The same profile URL works from the changed address. A wrong serial number and an address outside a configured listener network are rejected. Chromium saves a four-line setup with an empty source field. |
 | DIST-05, deployment | A Compose test starts the listeners with the default network setting. A gateway and SIMbank fixture download profiles and register after their source addresses change. |
+
+## Device setup validation
+
+| Requirement | Verification |
+|---|---|
+| COMP-P0-03, SEC-03 to SEC-06 | Chromium checks that the new gateway form starts with services clear and focuses a missing RADMIN key. It submits a four-line gateway with an empty source IPv4 field. `test_device_setup` checks a missing RADMIN key, an invalid password on SMS line 3, and successful setup with RADMIN as the only registration service. Error responses omit credential values. |
