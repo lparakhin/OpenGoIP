@@ -83,15 +83,15 @@ def save_sim(db, device, key, body, source):
         remote_sim.configure(db, device, key, body)
 
 
-def configure(db, user, device, key, body):
+def configure(db, user, device, key, body, portal_host):
     if isinstance(body, dict):
-        body = {'source_ip': None, **body}
+        body = {'source_ip': None, 'server_ip': None, **body}
     fields(body, {'server_ip', 'source_ip', 'radmin', 'sms', 'sim', 'provision'})
     ident, kind = device['id'], device['kind']
     try:
-        server = parse_ipv4(body['server_ip'])
+        server = parse_ipv4(body['server_ip'], optional=True)
     except ValueError:
-        raise APIError(422, 'Enter a valid OpenGoIP server IPv4 address') from None
+        raise APIError(422, 'Enter a valid Auto-provision server IPv4 address or leave it empty') from None
     try:
         source = parse_ipv4(body['source_ip'], optional=True)
     except ValueError:
@@ -108,14 +108,26 @@ def configure(db, user, device, key, body):
     profile, refresh = (previous['profile'], previous['refresh_seconds']) if previous else (None, 0)
     token_id = None
     if provision is not None:
-        fields(provision, {'profile', 'refresh_seconds'})
+        try:
+            server = server or (previous and previous['server_ip']) or parse_ipv4(portal_host)
+        except ValueError:
+            raise APIError(422, 'Enter the public IPv4 address in the Auto-provision settings') from None
+        if not isinstance(provision, dict) or not {'profile', 'refresh_seconds'} <= provision.keys() <= {
+            'profile', 'refresh_seconds', 'serial',
+        }:
+            raise APIError(422, 'Complete the Auto-provision settings')
+        serial = provision.get('serial', device['serial'])
         profile = provision['profile']
         limits = PROFILES.get(profile) if isinstance(profile, str) else None
         if (limits is None or kind != limits[0] or not limits[1] <= device['capacity'] <= limits[2]
-                or not SERIAL.fullmatch(device['serial'])):
+                or not isinstance(serial, str) or not SERIAL.fullmatch(serial)):
             raise APIError(422, 'Select a firmware profile that matches the device, line count, and serial number')
         refresh = integer(provision, 'refresh_seconds', None, 0, 86400)
-        token_id = (previous['token_id'] if previous and previous['profile'] == profile else None) or uid()
+        if serial != device['serial']:
+            db.execute('UPDATE devices SET serial=? WHERE id=?', (serial, ident))
+        if previous and (previous['profile'], previous['server_ip'], device['serial']) == (profile, server, serial):
+            token_id = previous['token_id']
+        token_id = token_id or uid()
 
     entries = {(entry['protocol'], entry['line']): entry for entry in db.execute(
         'SELECT * FROM gateway_credentials WHERE device_id=?', (ident,),
@@ -142,7 +154,7 @@ def configure(db, user, device, key, body):
     audit(db, user, 'device.setup.saved', ident)
 
 
-def write(db, settings, user, ident, body, idem):
+def write(db, settings, user, ident, body, idem, portal_host=None):
     if user['role'] != 'admin':
         raise APIError(403, 'Administrator permissions are required')
     if not idem or len(idem) > 200:
@@ -170,7 +182,7 @@ def write(db, settings, user, ident, body, idem):
                 inventory = {name: value for name, value in body.items() if name != 'setup'}
                 ident = create(db, live, 'devices', inventory)['id']
                 setup = body['setup']
-            configure(db, live, registration.device(db, live, ident), key, setup)
+            configure(db, live, registration.device(db, live, ident), key, setup, portal_host)
             result = {'id': ident}
             db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)',
                        (live['id'], scope, idem, digest, json.dumps(result)))

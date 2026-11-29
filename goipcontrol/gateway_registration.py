@@ -1,4 +1,4 @@
-"""Write-only credentials and registration evidence for native gateway transports."""
+"""Encrypted credentials and registration evidence for native gateway transports."""
 
 import hashlib
 import hmac
@@ -17,6 +17,7 @@ from .device_networks import parse_ipv4
 
 
 ROUTE = re.compile(r'/api/v1/devices/([^/]+)/registration')
+REVEAL_ROUTE = re.compile(r'/api/v1/devices/([^/]+)/registration/reveal')
 CREDENTIALS = (
     'SELECT c.* FROM gateway_credentials c JOIN devices d ON d.id=c.device_id '
     'WHERE d.enabled=1 '
@@ -63,6 +64,39 @@ def target(body):
     if protocol in ('radmin', 'sim') and type(body.get('line')) is int and body['line'] == 0:
         return protocol, 0
     raise APIError(422, 'Select the gateway transport and its applicable line')
+
+
+def reveal(db, settings, user, device_id, body):
+    device(db, user, device_id)
+    if body.keys() != {'protocol', 'line', 'field'}:
+        raise APIError(422, 'Select one credential to show')
+    protocol, line = target(body)
+    field = body['field']
+    if field != 'password' and not (field == 'encryption_key' and protocol == 'sim'):
+        raise APIError(422, 'Select one credential to show')
+    with db.write_transaction():
+        live = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1',
+                          (user['id'],)).fetchone()
+        if live is None:
+            raise APIError(403, 'Administrator permissions are required')
+        device(db, live, device_id)
+        key = wrapping_key(settings)
+        if protocol == 'sim':
+            entry = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal LIMIT 1',
+                               (device_id,)).fetchone()
+            if entry:
+                password, encryption_key = remote_sim_registration.decrypt(key, entry)
+                value = encryption_key if field == 'encryption_key' else password
+            else:
+                value = None
+        else:
+            entry = db.execute('SELECT * FROM gateway_credentials WHERE device_id=? AND protocol=? AND line=?',
+                               (device_id, protocol, line)).fetchone()
+            value = decrypt(key, entry) if entry else None
+        if not value:
+            raise APIError(404, 'There is no saved credential for this field')
+        audit(db, live, 'device.registration.credential_revealed', device_id, f'{protocol}:{line}:{field}')
+        return {'value': value.decode('ascii')}
 
 
 def sms_credential(value, field, line):
@@ -140,9 +174,23 @@ def write(db, settings, user, device_id, method, body, idem, https):
                 if removed.rowcount:
                     audit(db, live, 'gateway.registration.revoked', device_id)
             elif protocol == 'sim':
+                entry = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal LIMIT 1',
+                                   (device_id,)).fetchone()
+                if entry and (body['secret'] == '' or body['encryption_key'] == ''):
+                    password, cipher = remote_sim_registration.decrypt(key, entry)
+                    body = body.copy()
+                    if body['secret'] == '':
+                        body['secret'] = password.decode('ascii')
+                    if body['encryption_key'] == '' and body['transport'] == entry['transport']:
+                        body['encryption_key'] = cipher.decode('ascii')
                 remote_sim_registration.configure(db, inventory, key, body)
                 audit(db, live, 'remote_sim.registration.configured', device_id)
             else:
+                if body['secret'] == '':
+                    entry = db.execute('SELECT * FROM gateway_credentials WHERE device_id=? AND protocol=? AND line=?',
+                                       (device_id, protocol, line)).fetchone()
+                    if entry:
+                        body = {**body, 'secret': decrypt(key, entry).decode('ascii')}
                 configure(db, live, device_id, protocol, line, key, body)
             db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)',
                        (live['id'], scope, idem, digest, '{"ok":true}'))

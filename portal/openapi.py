@@ -513,14 +513,15 @@ registration_metadata = {
 paths[gateway_registration_route]['get']['responses']['200']['content']['application/json']['schema'] = registration_metadata
 gateway_credentials = request({
     **gateway_transport, 'wire_id': string(limit=128), 'source_ip': source_field,
-    'secret': string(limit=128, writeOnly=True),
+    'secret': string('Leave empty to keep the saved password.', limit=128, writeOnly=True, minLength=0),
 }, ('protocol', 'line', 'wire_id', 'secret'))
 remote_sim_credentials = request({
     'protocol': {'type': 'string', 'const': 'sim'}, 'line': {'type': 'integer', 'const': 0},
     'base_id': {'type': 'integer', 'minimum': 1, 'maximum': 42949672},
     'source_ip': source_field,
     'transport': {'type': 'string', 'enum': sim_transports},
-    'secret': string(limit=63, writeOnly=True), 'encryption_key': string(limit=128, writeOnly=True, minLength=0),
+    'secret': string('Leave empty to keep the saved password.', limit=63, writeOnly=True, minLength=0),
+    'encryption_key': string(limit=128, writeOnly=True, minLength=0),
     'data_format': {'type': 'string', 'enum': sim_formats, 'minLength': 0,
                     'description': 'Select Long or Short for a gateway. Use an empty string for a SIMbank.'},
 }, ('protocol', 'line', 'base_id', 'transport', 'secret', 'encryption_key', 'data_format'))
@@ -531,6 +532,19 @@ revocation_transport = {
     'protocol': {'type': 'string', 'enum': ['sms', 'radmin', 'sim']},
     'line': {**gateway_transport['line'], 'description': 'Physical line for SMS. Use 0 for RADMIN or Remote SIM.'},
 }
+reveal_route = '/api/v1/devices/{id}/registration/reveal'
+operation('post', reveal_route, 'Show one saved device credential',
+          request({**revocation_transport, 'field': {'type': 'string', 'enum': ['password', 'encryption_key']}},
+                  ('protocol', 'line', 'field')),
+          description='Administrator access over HTTPS. The response must not be cached. Access is audited.')
+reveal_operation = paths[reveal_route]['post']
+reveal_operation['parameters'] = [p for p in reveal_operation['parameters'] if p['name'] != 'Idempotency-Key']
+reveal_operation['responses']['200']['content']['application/json']['schema'] = {
+    'type': 'object', 'properties': {'value': {'type': 'string'}}, 'required': ['value'],
+}
+device_action = paths['/api/v1/devices/{id}/actions']['post']
+device_action['requestBody']['content']['application/json']['schema']['properties']['action']['enum'].append('delete')
+device_action['description'] += ' Only an administrator can delete a device. Deletion removes its registrations and unused lines or slots.'
 operation('delete', gateway_registration_route, 'Revoke device registration credentials',
           request(revocation_transport, ('protocol', 'line')), description='Administrator access over HTTPS.')
 
@@ -543,7 +557,8 @@ setup_sim['secret'] = {**setup_secret, 'maxLength': 63}
 firmware_profile = {'type': 'string', 'enum': ['goip1-ghsfvt', 'goip-gst', 'goip-gs', 'smbt32']}
 refresh_interval = {'type': 'integer', 'minimum': 0, 'maximum': 86400}
 setup_fields = {
-    'server_ip': string('Address of the OpenGoIP listeners that the devices can reach.', format='ipv4'),
+    'server_ip': {'type': ['string', 'null'], 'format': 'ipv4',
+                  'description': 'Optional IPv4 override for Auto-provision. The portal IPv4 is the default.'},
     'source_ip': source_field,
     'radmin': {'anyOf': [request(setup_legacy, tuple(setup_legacy)), {'type': 'null'}]},
     'sms': {'type': ['array', 'null'], 'items': request({
@@ -551,10 +566,11 @@ setup_fields = {
         'line': {**gateway_transport['line'], 'minimum': 1, 'description': 'Physical SMS line number.'},
     }, ('wire_id', 'secret', 'line'))},
     'sim': {'anyOf': [request(setup_sim, tuple(setup_sim)), {'type': 'null'}]},
-    'provision': {'anyOf': [request({'profile': firmware_profile, 'refresh_seconds': refresh_interval},
+    'provision': {'anyOf': [request({'profile': firmware_profile, 'refresh_seconds': refresh_interval,
+                                   'serial': string(limit=64)},
                                    ('profile', 'refresh_seconds')), {'type': 'null'}]},
 }
-schemas['DeviceSetup'] = request(setup_fields, tuple(name for name in setup_fields if name != 'source_ip'))
+schemas['DeviceSetup'] = request(setup_fields, tuple(name for name in setup_fields if name not in ('source_ip', 'server_ip')))
 schemas['DeviceCreate']['properties']['setup'] = {'$ref': '#/components/schemas/DeviceSetup'}
 operation('get', setup_route, 'Read device setup', description='Administrator access over HTTPS. Treat the Provision Server URL as a credential.')
 paths[setup_route]['get']['responses']['200']['content']['application/json']['schema'] = {

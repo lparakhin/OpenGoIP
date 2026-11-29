@@ -45,7 +45,20 @@ def list_items(db,user,collection,query):
     if search:values=[x for x in values if search in json.dumps(x,ensure_ascii=False).casefold()]
     try:limit=min(500,max(1,int(query.get('limit',200))));offset=max(0,int(query.get('offset',0)))
     except (ValueError,TypeError):raise APIError(422,'Invalid page')
-    return {'items':values[offset:offset+limit],'total':len(values),'offset':offset,'limit':limit}
+    page=values[offset:offset+limit]
+    if collection=='devices' and page and getattr(db,'group_scopes',False):
+        ids=[item['id'] for item in page]
+        registration={}
+        for entry in db.execute(
+            "SELECT device_id,protocol,MAX(last_seen)::text AS last_seen FROM ("
+            "SELECT device_id,protocol,last_seen FROM gateway_credentials WHERE device_id=ANY(?) UNION ALL "
+            "SELECT device_id,'sim',last_seen FROM remote_sim_credentials WHERE device_id=ANY(?)"
+            ") AS evidence GROUP BY device_id,protocol",(ids,ids)
+        ):
+            registration.setdefault(entry['device_id'],{})[entry['protocol']]=entry['last_seen']
+        for item in page:
+            item['registration']=registration.get(item['id'],{})
+    return {'items':page,'total':len(values),'offset':offset,'limit':limit}
 
 def redact(db,user,collection,item):
     item.pop('password',None)
@@ -146,7 +159,10 @@ def create(db,user,kind,body):
 
 def action(db,user,kind,ident,body):
     if user['role']=='viewer':raise APIError(403,'Insufficient permissions')
-    target=row(db,kind,ident,user);operation=body.get('action')
+    operation=body.get('action')
+    if kind=='devices' and operation=='delete':
+        inventory.require_admin(user)
+    target=row(db,kind,ident,user)
     if kind=='bindings' and operation=='release':
         if getattr(db,'group_scopes',False) and db.execute(
             'SELECT run_id FROM activity_calls WHERE line_id=? AND closed_at IS NULL',(target['line_id'],)
@@ -180,6 +196,17 @@ def action(db,user,kind,ident,body):
         db.execute(f'UPDATE {kind} SET enabled=? WHERE id=?',(int(operation=='enable'),ident));result={'id':ident}
     elif kind=='devices' and operation in ('reboot','config_backup'):
         result={'job_id':job(db,user,'device.'+operation,ident,{})}
+    elif kind=='devices' and operation=='delete' and getattr(db,'group_scopes',False):
+        if db.execute(
+            "SELECT 1 FROM jobs WHERE target_id=? AND kind IN ('device.reboot','device.config_backup') "
+            "AND status IN ('waiting_adapter','queued','claimed','dispatching') LIMIT 1",(ident,)
+        ).fetchone():
+            raise APIError(409,'Cancel or finish the pending device jobs before deleting this device')
+        db.execute('DELETE FROM lines WHERE device_id=?',(ident,))
+        db.execute('DELETE FROM slots WHERE device_id=?',(ident,))
+        db.execute('DELETE FROM sim_sources WHERE device_id=?',(ident,))
+        db.execute('DELETE FROM devices WHERE id=?',(ident,))
+        result={'id':ident}
     else:raise APIError(422,'This operation is not supported yet')
     audit(db,user,kind+'.'+str(operation),ident);return result
 
@@ -196,8 +223,10 @@ def authorize_replay(db,user,method,tail,body,value):
     else:
         if user['role']=='viewer':
             raise APIError(403,'Insufficient permissions')
-        if body.get('action') in ('enable','disable'):
+        if body.get('action') in ('enable','disable','delete'):
             inventory.require_admin(user)
+        if tail[0]=='devices' and tail[-1]=='actions' and body.get('action')=='delete':
+            return
         row(db,tail[0],tail[1],user)
     if 'job_id' in value:
         row(db,'jobs',value['job_id'],user)
@@ -277,6 +306,9 @@ def dispatch(db,user,method,path,body=None,query=None,idem=None):
             db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)',(user['id'],method+path,idem,fingerprint,json.dumps(value,ensure_ascii=False)))
         db.execute('COMMIT');return value
     except db.integrity_error as e:
-        db.execute('ROLLBACK');raise APIError(409,'Conflict: the name, slot, or binding is already in use') from e
+        db.execute('ROLLBACK')
+        if scoped and tail[0]=='devices' and tail[-1]=='actions' and body.get('action')=='delete':
+            raise APIError(409,'Other records use this device or its lines or slots. Disable the device to keep these records.') from None
+        raise APIError(409,'Conflict: the name, slot, or binding is already in use') from e
     except Exception:
         db.execute('ROLLBACK');raise

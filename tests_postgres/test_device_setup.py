@@ -124,6 +124,82 @@ class DeviceSetupTests(PostgresCase):
             self.assertEqual(deleted.status_code, 200)
             self.assertEqual(gst.get(fetch).status_code, 404)
 
+    def test_setup_without_address_and_reveal_one_credential(self):
+        migrate(self.settings, target=19)
+        migrate(self.settings)
+        body = fixture(capacity=1, serial='MinimalGateway', profile='goip1-ghsfvt')
+        setup = body['setup']
+        del setup['server_ip'], setup['source_ip']
+        setup['provision'] = None
+        with self.client() as portal:
+            headers = self.login(portal)
+            response = self.submit(portal, headers, body)
+            self.assertEqual(response.status_code, 200, response.text)
+            ident = response.json()['id']
+            path = self.path(ident)
+            reveal = path.removesuffix('/setup') + '/registration/reveal'
+            self.assertIsNone(portal.get(path).json()['setup']['server_ip'])
+            self.assertEqual(portal.get('/api/v1/devices').json()['items'][0]['registration'],
+                             {'radmin': None, 'sms': None, 'sim': None})
+            with Connection(self.settings) as db:
+                generation = db.execute(
+                    "SELECT generation FROM gateway_credentials WHERE device_id=? AND protocol='radmin'", (ident,),
+                ).fetchone()['generation']
+                self.assertTrue(gateway_registration.record(db, generation))
+            registration = portal.get('/api/v1/devices').json()['items'][0]['registration']
+            self.assertTrue(registration['radmin'])
+            self.assertIsNone(registration['sim'])
+
+            for protocol, line, field, secret in (
+                ('radmin', 0, 'password', setup['radmin']['secret']),
+                ('sms', 1, 'password', setup['sms'][0]['secret']),
+                ('sim', 0, 'password', setup['sim']['secret']),
+                ('sim', 0, 'encryption_key', setup['sim']['encryption_key']),
+            ):
+                target = {'protocol': protocol, 'line': line, 'field': field}
+                shown = portal.post(reveal, headers=headers, json=target)
+                self.assertEqual(shown.status_code, 200, shown.text)
+                self.assertEqual(shown.headers['Cache-Control'], 'no-store')
+                self.assertEqual(shown.json(), {'value': secret})
+                self.assertNotIn(secret, portal.get(path).text)
+                self.assertNotIn(secret, portal.get('/api/v1/audit').text)
+                self.assertNotIn(secret, portal.get('/api/v1/export').text)
+            self.assertEqual(portal.post(reveal, json=target).status_code, 403)
+            self.assertEqual(portal.post(reveal, headers={**headers, 'Origin': 'https://other.test'}, json=target).status_code, 403)
+            cookie = portal.cookies.get('goip_session')
+            self.assertEqual(portal.post(f'http://portal.test{reveal}', json=target,
+                                         headers={**headers, 'Cookie': f'goip_session={cookie}'}).status_code, 403)
+            with self.client() as viewer:
+                self.assertEqual(viewer.post(reveal, headers=self.login(viewer, 'viewer'), json=target).status_code, 403)
+
+            setup['provision'] = {'profile': 'goip1-ghsfvt', 'refresh_seconds': 900}
+            self.assertEqual(self.submit(portal, headers, setup, path).status_code, 422)
+            automatic = {**headers, 'Host': ADDRESS, 'Origin': f'https://{ADDRESS}'}
+            self.assertEqual(self.submit(portal, automatic, setup, path).status_code, 200)
+            self.assertTrue(portal.get(path).json()['setup']['provision_url'].startswith(f'http://{ADDRESS}:3977/'))
+            action = path.removesuffix('/setup') + '/actions'
+            result = self.submit(portal, headers, {'action': 'delete'}, action, idem='delete-minimal')
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(self.submit(portal, headers, {'action': 'delete'}, action,
+                                         idem='delete-minimal').json(), {'id': ident})
+            self.assertEqual(portal.get(path).status_code, 404)
+            self.assertEqual(portal.post(reveal, headers=headers, json=target).status_code, 404)
+            self.assertEqual(portal.get('/api/v1/lines').json()['total'], 0)
+
+    def test_delete_preserves_an_assigned_simbank(self):
+        migrate(self.settings)
+        with self.client() as portal:
+            headers = self.login(portal)
+            body = fixture(kind='simbank', capacity=32, serial='BankWithSIM', profile='smbt32')
+            ident = self.submit(portal, headers, body).json()['id']
+            slot = portal.get(f'/api/v1/slots?device_id={ident}').json()['items'][0]['id']
+            self.assertEqual(self.submit(portal, headers, {'label': 'Card', 'slot_id': slot},
+                                         '/api/v1/sims').status_code, 200)
+            self.assertEqual(self.submit(portal, headers, {'action': 'delete'},
+                                         f'/api/v1/devices/{ident}/actions').status_code, 409)
+            self.assertEqual(portal.get(f'/api/v1/slots?device_id={ident}').json()['total'], 32)
+            self.assertEqual(len(portal.get(self.path(ident)).json()['sim']), 32)
+
     def test_atomic_rollback_and_restore_revocation(self):
         migrate(self.settings)
         with self.client() as portal, self.firmware() as goip1, self.firmware(OTHER_SITE) as gs_client:

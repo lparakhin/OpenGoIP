@@ -1,6 +1,6 @@
 # Stage 15 gateway registration result
 
-The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for writes. It omits secrets from API output and the audit log. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
+The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
 | Requirement | Evidence |
 |---|---|
@@ -55,4 +55,16 @@ Schema 19 makes the device source IPv4 address optional and keeps existing fixed
 
 | Requirement | Verification |
 |---|---|
-| COMP-P0-03, SEC-03 to SEC-06 | Chromium checks that the new gateway form starts with services clear and focuses a missing RADMIN key. It submits a four-line gateway with an empty source IPv4 field. `test_device_setup` checks a missing RADMIN key, an invalid password on SMS line 3, and successful setup with RADMIN as the only registration service. Error responses omit credential values. |
+| COMP-P0-03, SEC-03 to SEC-06 | `test_device_setup` checks a missing RADMIN key, an invalid password on SMS line 3, and successful setup with RADMIN as the only registration service. Error responses omit credential values. |
+
+## Device inventory and saved credentials
+
+Migration 020 permits device setup without a server address. Auto-provision uses the IPv4 address of the portal by default. The device list shows whether a listener has accepted registration. The timestamp records acceptance and can remain visible after a connection closes. Administrators can reveal one saved password over HTTPS. Deletion removes unused inventory and native credentials in one transaction. Foreign keys preserve dependent records.
+
+| Requirement | Verification |
+|---|---|
+| DIST-05, COMP-P0-03 | `GOIP_TEST_MODULE=test_device_setup bash tools/test_postgres.sh --browser` covers the schema 19 upgrade, setup without an address, and registration evidence. It exercises four-line setup, SIMbank setup, and Auto-provision in Chromium. |
+| SEC-03 to SEC-06 | PostgreSQL tests check individual credential reveal, HTTPS, CSRF, administrator access, and secret exclusion from metadata, exports, and audit. Chromium checks password masks and the eye control. |
+| COMP-P0-01 to COMP-P0-06 | Registration and provisioning on physical devices remain pending. |
+
+`bash tools/test_postgres_restore.sh` verifies backup and restore with schema 20.

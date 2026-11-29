@@ -9081,7 +9081,7 @@
     "/api/v1/devices/{id}/actions": {
       "post": {
         "summary": "Action on devices",
-        "description": "cancel is available before dispatch except for SIM binding jobs. A binding release only creates release_requested; the reservation remains until controller confirmation. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "cancel is available before dispatch except for SIM binding jobs. A binding release only creates release_requested; the reservation remains until controller confirmation. Bearer access requires HTTPS, the operation scope, and current group access. Only an administrator can delete a device. Deletion removes its registrations and unused lines or slots.",
         "responses": {
           "200": {
             "description": "Success",
@@ -9247,7 +9247,8 @@
                       "enable",
                       "disable",
                       "reboot",
-                      "config_backup"
+                      "config_backup",
+                      "delete"
                     ],
                     "minLength": 1
                   },
@@ -27027,9 +27028,9 @@
                       "secret": {
                         "type": "string",
                         "maxLength": 128,
-                        "description": "",
+                        "description": "Leave empty to keep the saved password.",
                         "writeOnly": true,
-                        "minLength": 1
+                        "minLength": 0
                       }
                     },
                     "required": [
@@ -27087,9 +27088,9 @@
                       "secret": {
                         "type": "string",
                         "maxLength": 63,
-                        "description": "",
+                        "description": "Leave empty to keep the saved password.",
                         "writeOnly": true,
-                        "minLength": 1
+                        "minLength": 0
                       },
                       "encryption_key": {
                         "type": "string",
@@ -27296,6 +27297,185 @@
         }
       }
     },
+    "/api/v1/devices/{id}/registration/reveal": {
+      "post": {
+        "summary": "Show one saved device credential",
+        "description": "Administrator access over HTTPS. The response must not be cached. Access is audited.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "protocol": {
+                    "type": "string",
+                    "enum": [
+                      "sms",
+                      "radmin",
+                      "sim"
+                    ],
+                    "minLength": 1
+                  },
+                  "line": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 256,
+                    "description": "Physical line for SMS. Use 0 for RADMIN or Remote SIM."
+                  },
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "password",
+                      "encryption_key"
+                    ],
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "protocol",
+                  "line",
+                  "field"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices/{id}/setup": {
       "get": {
         "summary": "Read device setup",
@@ -27454,11 +27634,12 @@
                           "type": "boolean"
                         },
                         "server_ip": {
-                          "type": "string",
-                          "maxLength": 256,
-                          "description": "Address of the OpenGoIP listeners that the devices can reach.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "ipv4",
-                          "minLength": 1
+                          "description": "Optional IPv4 override for Auto-provision. The portal IPv4 is the default."
                         },
                         "source_ip": {
                           "type": [
@@ -29764,11 +29945,12 @@
         "type": "object",
         "properties": {
           "server_ip": {
-            "type": "string",
-            "maxLength": 256,
-            "description": "Address of the OpenGoIP listeners that the devices can reach.",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "ipv4",
-            "minLength": 1
+            "description": "Optional IPv4 override for Auto-provision. The portal IPv4 is the default."
           },
           "source_ip": {
             "anyOf": [
@@ -29929,6 +30111,11 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 86400
+                  },
+                  "serial": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": ""
                   }
                 },
                 "required": [
@@ -29943,7 +30130,6 @@
           }
         },
         "required": [
-          "server_ip",
           "radmin",
           "sms",
           "sim",

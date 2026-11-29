@@ -214,11 +214,14 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             if method == 'GET':
                 return response(device_setup.read(db, settings, user, match[1]))
             return response(device_setup.write(db, settings, user, match[1], body,
-                                               request.headers.get('idempotency-key')))
+                                               request.headers.get('idempotency-key'), request.url.hostname))
         if method == 'POST' and path == '/api/v1/devices' and 'setup' in body:
             tls(request)
             return response(device_setup.write(db, settings, user, None, body,
-                                               request.headers.get('idempotency-key')))
+                                               request.headers.get('idempotency-key'), request.url.hostname))
+        if match := gateway_registration.REVEAL_ROUTE.fullmatch(path):
+            tls(request)
+            return response(gateway_registration.reveal(db, settings, user, match[1], body))
         if match := gateway_registration.ROUTE.fullmatch(path):
             if method == 'GET':
                 return response(gateway_registration.read(db, settings, user, match[1]))

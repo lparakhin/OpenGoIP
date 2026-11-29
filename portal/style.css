@@ -47,3 +47,8 @@
 .device-setup-service > label > input { width: auto; margin: 0; }
 [data-setup-fields-all], [data-setup-fields] { border: 0; padding: 0; margin: 0; min-width: 0; }
 .device-setup-line { border: 1px solid var(--line); border-radius: 6px; margin: 10px 0; min-width: 0; }
+.credential-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.credential-field .credential-eye { align-self: end; margin-bottom: 2px; display: grid; place-items: center; padding: 8px; }
+.credential-eye svg { width: 20px; height: 20px; }
+.credential-eye[aria-pressed="false"] .credential-eye-slash { display: none; }
+.device-registration-status { margin: 0 0 8px; padding-left: 20px; }
