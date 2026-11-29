@@ -30,7 +30,7 @@ Use Ubuntu or Debian with systemd, Python 3.12 or later, and PostgreSQL 15 or la
 
 The installer uses systemd, a native PostgreSQL database, and Nginx. The portal listens on loopback. The devices connect directly to the listener sockets on the IPv4 interface. The installer starts the services at boot and checks the local sockets and the HTTPS readiness endpoint.
 
-The installer restarts Nginx to bind its listeners to the detected address. If an earlier installation returns `502` over HTTPS while `http://127.0.0.1:8080/ready` shows schema 22, run `nginx -t && systemctl restart nginx.service`. Then check the HTTPS readiness endpoint again.
+The installer restarts Nginx to bind its listeners to the detected address. If the HTTPS portal returns `502` and `http://127.0.0.1:8080/ready` reports the installed schema, run `nginx -t && systemctl restart nginx.service`. Then check the HTTPS readiness endpoint again.
 
 The installer adds the required allow rules to the host firewall. It supports firewalld, UFW, and nftables input chains. Allow the same destination ports in the VPS provider firewall if that firewall is enabled. The provider operates that firewall outside the VPS.
 
@@ -81,7 +81,7 @@ Use **Outbox** for requests and submission results. Open a USSD record for its c
 
 ## Upgrade a native installation
 
-Check out the new release, then run the same install command. The installer creates and verifies a database backup before it stops an active native instance and applies the migrations. It keeps the keys in `/etc/opengoip/platform.env`.
+Check out the new release, then run the same install command. The installer builds the application from the checkout. It creates and verifies a database backup before it stops an active native instance and applies the migrations. It keeps the keys in `/etc/opengoip/platform.env`. It checks the running portal schema and the local RADMIN broker before it checks the public HTTPS endpoints.
 
 To check the services and their journal, run:
 

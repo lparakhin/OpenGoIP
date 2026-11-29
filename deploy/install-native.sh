@@ -134,9 +134,23 @@ release=$(mktemp -d "$prefix/releases/release.XXXXXXXX")
     umask 022
     cd "$source_dir"
     export UV_PROJECT_ENVIRONMENT="$release"
-    "$prefix/tools/bin/uv" sync --locked --no-dev --no-editable --python /usr/bin/python3
+    # Build the application again when source files change without a version change.
+    "$prefix/tools/bin/uv" sync --locked --no-dev --no-editable --python /usr/bin/python3 \
+        --reinstall-package opengoip-control
 )
 chmod 0755 "$release"
+expected_schema=$("$release/bin/python" -I - "$source_dir/goipcontrol/migrations" <<'PY'
+import sys
+from pathlib import Path
+
+from goipcontrol.database import CURRENT_VERSION, MIGRATIONS
+
+source = {path.name for path in Path(sys.argv[1]).glob('*.sql')}
+if source != {migration.filename for migration in MIGRATIONS}:
+    sys.exit('The installed application does not match the source database migrations.')
+print(CURRENT_VERSION)
+PY
+)
 
 install -m 0755 "$native/opengoip-ports" /usr/local/libexec/opengoip-ports
 install -m 0755 "$native/opengoip-admin" /usr/local/sbin/opengoip-admin
@@ -249,7 +263,14 @@ systemctl enable --now opengoip.target
 for service in serve gateway-listen remote-sim-listen provision-listen; do
     systemctl is-active --quiet "opengoip@$service.service" || fail "Check journalctl -u opengoip@$service.service."
 done
-curl --noproxy '*' --retry 10 --retry-connrefused --max-time 5 -fsS http://127.0.0.1:8080/ready
+readiness=$(curl --noproxy '*' --retry 10 --retry-connrefused --max-time 5 -fsS http://127.0.0.1:8080/ready) ||
+    fail 'The local portal is unavailable. Check journalctl -u opengoip@serve.service.'
+printf '%s\n' "$readiness"
+"$release/bin/python" -I -c 'import json, sys; sys.exit(json.load(sys.stdin).get("schema_version") != int(sys.argv[1]))' \
+    "$expected_schema" <<< "$readiness" || fail "The running portal does not report schema $expected_schema."
+curl --noproxy '*' --retry 5 --retry-delay 1 --retry-connrefused --max-time 5 -fsS \
+    -H "Host: $server_ip:8443" -H 'X-Forwarded-Proto: https' http://127.0.0.1:8081/_goip/ready >/dev/null ||
+    fail 'The local RADMIN web broker is unavailable. Check journalctl -u opengoip@gateway-listen.service.'
 for port in 1920 3977 56012 56212; do
     ss -H -ltn "src $server_ip sport = :$port" | grep . >/dev/null ||
         fail "No OpenGoIP listener is bound to TCP port $port."

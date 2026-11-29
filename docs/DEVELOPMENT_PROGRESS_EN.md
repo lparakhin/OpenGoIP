@@ -22,3 +22,5 @@ The development repository supports FastAPI with PostgreSQL and the legacy stdli
 | 15 | The native VPS installer detects the IPv4 address and restarts Nginx to apply its listeners. The administrator command loads the installed package from any working directory. The portal adds devices by ID and password and displays the source endpoint. The SMS and USSD job path passes a native UDP socket test. The RADMIN broker opens device pages and forwards standard web forms through native TCP. Hardware acceptance and original server parity remain pending. [Stage 15 report](stage_reports/15_RESULT_EN.md) · [VPS installation](NATIVE_DEPLOYMENT_EN.md) |
 
 The [hardware acceptance plan](../prompts/15_hardware_acceptance.md) defines the remaining bench evidence.
+
+The native installer rebuilds the application on each upgrade. An upgrade test with a populated package cache applies schema 23 to a schema 22 database and starts the portal and RADMIN broker. [Stage 15 report](stage_reports/15_RESULT_EN.md)
