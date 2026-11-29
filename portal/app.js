@@ -5,7 +5,7 @@ let softsimTemplates=[], softsimRows=[];
 let simSummaryFilters={};
 let summaryEnabled=false, summaryAssets, closeSummary, closeRecords;
 const oldSummaryTitle='Platform overview';
-const statusNames={unknown:'Unknown',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',queued:'Queued',claimed:'Claimed',dispatching:'Executing simulation',simulated:'Simulation complete',bound:'Bound',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
+const statusNames={unknown:'Unknown',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',issued:'Grant issued',ready:'Ready',active:'Active',expired:'Expired',revoked:'Closed',queued:'Queued',claimed:'Claimed',dispatching:'Executing simulation',simulated:'Simulation complete',bound:'Bound',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
 const labels={name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'Phone number',operator:'Operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
 const specs={
  dashboard:{title:'Platform overview',desc:'Infrastructure status and recent activity.',icon:'grid'},
@@ -22,7 +22,7 @@ const specs={
  messages:{title:'SMS',desc:'Incoming messages, outgoing requests, and delivery results.',table:'messages',create:'Compose SMS',icon:'message',cols:['created_at','direction','line_id','sender','recipient','text','status','delivery_state']},
  ussd:{title:'USSD',desc:'Network requests, balance, and session status.',table:'ussd',create:'New request',icon:'terminal',cols:['created_at','line_id','command','response','status']},
  calls:{title:'Calls',desc:'Scheduled call activity, progress, and outcomes.',icon:'clock'},
- remotes:{title:'Remote access',desc:'Restricted web-sessions for GoIP and SIM Bank.',table:'remotes',create:'Request access',icon:'link',cols:['device_id','status','created_at']},
+ remotes:{title:'Remote access',desc:'Open the device web interface through Remote Control.',table:'remotes',create:'Request access',icon:'link',cols:['device_id','status','created_at','expires_at']},
  configs:{title:'Configurations',desc:'Configuration versions and redacted previews.',table:'configs',create:'Import preview',icon:'file',cols:['name','device_id','source','created_at']},
  schedules:{title:'Schedules',desc:'Assignment schedules for SIM. New rules are saved as disabled.',table:'schedules',create:'Create rule',icon:'clock',cols:['name','group_id','timezone','interval_minutes','enabled']},
  contacts:{title:'Contacts',desc:'Address book for messages.',table:'contacts',create:'Add contact',icon:'user',cols:['name','phone','group_id']},
@@ -33,7 +33,7 @@ const specs={
  users:{title:'Users',desc:'User accounts and access roles.',table:'users',create:'Add user',icon:'user',cols:['username','role','enabled','created_at']},
  audit:{title:'Audit log',desc:'User operation history that cannot be changed through the API.',table:'audit',icon:'file',cols:['created_at','actor','action','entity_id']}
 };
-const captions={transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Presence SIM',enabled:'Enabled',created_at:'Created',desired_state:'Requested',observed_state:'Observed',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
+const captions={transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Presence SIM',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
 const fields={
  devices:[['name','text',true],['kind','kind',true],['model'],['firmware'],['host'],['serial'],['capacity','number',true,16],['group_id','groups'],['secret_ref']],
  sims:[['label','text',true],['iccid'],['imsi'],['phone'],['operator'],['group_id','groups'],['slot_id','slots']],
@@ -48,7 +48,7 @@ function requestKey(){return [...crypto.getRandomValues(new Uint8Array(16))].map
 async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...(['POST','PATCH','DELETE'].includes(options.method)?{'Idempotency-Key':requestKey()}:{}),...(options.headers||{})}});const body=await res.json();if(!res.ok){if(res.status===401&&path!=='login')showLogin();throw Object.assign(Error(body.error||'Server error'),{status:res.status});}return body;}
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6500);}
 function date(value){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(value));}catch{return value;}}
-function badge(value){let cls=['online','sent','delivered','running'].includes(value)?'good':['waiting_adapter','queued','claimed','dispatching','release_requested'].includes(value)?'warn':['failed','offline'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
+function badge(value){let cls=['online','sent','delivered','running','active'].includes(value)?'good':['waiting_adapter','queued','claimed','dispatching','release_requested'].includes(value)?'warn':['failed','offline'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
 function route(){const key=location.hash.slice(1).split('?')[0];return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
 function editable(collection){return me&&me.role!=='viewer'&&(!['devices','sims','groups','configs','schedules','contacts','templates','webhooks','users'].includes(collection)||me.role==='admin');}
 function stopSummary(){closeSummary?.();closeSummary=null;closeRecords?.();closeRecords=null;$('#workspace').classList.remove('noc-mode','noc-wallboard-mode');}
@@ -353,8 +353,38 @@ function recordActions(s,r){
   if(s.table==='lines'&&me.role==='admin')add('wire','Wire ID');
   if(['devices','sims','users'].includes(s.table)&&me.role==='admin')add(r.enabled?'disable':'enable',r.enabled?'Disable':'Enable');
   if(s.table==='devices')add('config_backup','Backup');
+  if(summaryEnabled&&s.table==='devices'&&r.enabled)add('remote-web','Web interface');
+  if(summaryEnabled&&s.table==='remotes'&&['issued','ready','active'].includes(r.status))add('remote-revoke','Close session');
   if(s.table==='devices'&&summaryEnabled&&me.role==='admin')add('delete','Delete');
   return list;
+}
+async function openRemoteWeb(deviceId, pendingId){
+  const target='goip-web-'+requestKey();
+  const tab=window.open('about:blank',target);
+  if(!tab)throw Error('Allow the portal to open a new tab for the device interface');
+  try{
+    const id=pendingId||(await api('remotes',{method:'POST',body:JSON.stringify({device_id:deviceId})})).id;
+    const lease=await api('remotes/'+encodeURIComponent(id)+'/lease',
+      {method:'POST',body:JSON.stringify({ttl_seconds:300})});
+    if(!lease.bootstrap_url||!lease.bootstrap_code)throw Error('The native web grant is unavailable');
+    const bootstrap=new URL(lease.bootstrap_url);
+    if(bootstrap.protocol!=='https:'||bootstrap.hostname!==location.hostname){
+      throw Error('The native web grant is unavailable');
+    }
+    const form=document.createElement('form');
+    Object.assign(form,{action:bootstrap.href,method:'POST',target,hidden:true});
+    for(const [name,value] of [['id',id],['code',lease.bootstrap_code]]){
+      const input=document.createElement('input');
+      Object.assign(input,{name,value,type:'hidden'});
+      form.append(input);
+    }
+    document.body.append(form);
+    form.submit();
+    form.remove();
+  }catch(error){
+    tab.close();
+    throw error;
+  }
 }
 function selectOptions(kind,current){if(kind==='kind')return [['gateway','GoIP gateway'],['simbank','SIM Bank']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');if(kind==='role')return [['viewer','Viewer'],['operator','Operator'],['admin','Administrator']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');return '<option value="">Select...</option>'+Object.values(cache[kind]||{}).map(x=>`<option value="${x.id}" ${current===x.id?'selected':''}>${esc(entityName(kind,x.id))}</option>`).join('');}
 function field([name,type='text',required=false,value='']){if(name==='kind')value=route()==='banks'?'simbank':'gateway';const isSelect=['kind','role','groups','sims','lines','slots','devices'].includes(type);return `<label>${esc(labels[name]||name)}${required?' *':''}${isSelect?`<select name="${name}" ${required?'required':''}>${selectOptions(type,value)}</select>`:type==='textarea'?`<textarea name="${name}" ${required?'required':''}>${esc(value)}</textarea>`:`<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='number'?'min="1" max="525600"':''} ${type==='password'?'autocomplete="new-password" minlength="12"':''}>`}</label>${name==='secret_ref'?'<div class="field-hint">Optional inventory reference. Keep the device password in your secret store.</div>':''}${name==='capacity'?'<div class="field-hint">Physical lines or slots will be created. This count does not change device capabilities.</div>':''}`;}
@@ -1026,6 +1056,11 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
   }if(button.hasAttribute('data-copy-provision')){
     await navigator.clipboard.writeText($('#entity-form [data-provision-url]').value);
     toast('Provision Server URL copied.');return;
+  }if(button.dataset.op==='remote-web'){
+    await openRemoteWeb(button.dataset.id);return;
+  }if(button.dataset.op==='remote-revoke'){
+    await api('remotes/'+encodeURIComponent(button.dataset.id)+'/revoke',{method:'POST',body:'{}'});
+    await load();toast('Remote session closed.');return;
   }if(button.dataset.op==='delete'){
     const record=currentRows.find(item=>item.id===button.dataset.id);
     if(!record)return;
@@ -1046,6 +1081,14 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     await showCall(button.dataset.callCancel);return;
   }
   if(button.dataset.detail){
+    if(route()==='remotes'&&summaryEnabled&&me.role!=='viewer'){
+      const record=currentRows.find(item=>item.id===button.dataset.detail);
+      if(record){
+        await openRemoteWeb(record.device_id,record.status==='waiting_adapter'?record.id:null);
+        await load();
+      }
+      return;
+    }
     if(route()==='ussd'&&summaryEnabled&&me.role!=='viewer'){await showUssd(button.dataset.detail);return;}
     detail(button.dataset.detail);await showNetworkDetail(button.dataset.detail);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
@@ -1078,6 +1121,11 @@ document.addEventListener('submit',async e=>{e.preventDefault();const form=e.tar
       }
       await api('devices/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify(values)});
       await load();await showHardwareProfile(id);toast('Hardware profile saved.');return;
+    }if(form.id==='entity-form'&&route()==='remotes'&&summaryEnabled){
+      await openRemoteWeb(data.device_id);
+      $('#modal').close();
+      await load();
+      return;
     }if(form.dataset.gatewayId){
       const {gatewayId:id,protocol}=form.dataset;
       const body={...data,protocol,line:protocol==='sms'?Number(data.line):0};

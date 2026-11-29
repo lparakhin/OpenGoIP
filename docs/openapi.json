@@ -12403,7 +12403,7 @@
     },
     "/api/v1/remotes/{id}/lease": {
       "get": {
-        "summary": "Inspect an offline remote web lease",
+        "summary": "Inspect a remote web lease",
         "description": "The request owner or an administrator with device access can inspect the lease.",
         "responses": {
           "200": {
@@ -12524,8 +12524,8 @@
         ]
       },
       "post": {
-        "summary": "Issue an offline remote web lease",
-        "description": "Requires an enabled synthetic profile and a pending remote.open job owned by the caller. An unused one-time grant is returned separately from the session origin.",
+        "summary": "Issue a remote web lease",
+        "description": "Requires the caller to own a pending remote.open job. Native access requires a configured RADMIN registration. The laboratory requires an enabled synthetic profile. The one-time grant is returned separately from the device URL.",
         "responses": {
           "200": {
             "description": "Success",
@@ -12675,7 +12675,7 @@
     },
     "/api/v1/remotes/{id}/revoke": {
       "post": {
-        "summary": "Revoke an offline remote web lease",
+        "summary": "Revoke a remote web lease",
         "description": "Closes the authorized lease and prevents another web connection.",
         "responses": {
           "200": {

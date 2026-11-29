@@ -33,4 +33,4 @@ The lab stores grant and cookie verifiers. It keeps device authentication and th
 
 The absolute TTL is 15 to 300 seconds. The idle limit starts when the lease is issued. Bootstrap, request start, and response completion update the last activity time. An exchange has its own bounded timeout.
 
-Live transport, production certificates, device credential provisioning, script-dependent device pages, and hardware admission remain pending. The fixture uses a fresh reverse connection for each HTTP request. The native duplex codec also has a test for multiple reads and writes on one connection.
+The fixture uses a fresh reverse connection for each HTTP request. The native duplex codec also has a test for multiple reads and writes on one connection. Use the native deployment for RADMIN connections from devices. Physical compatibility and script-dependent device pages remain pending. [Native deployment](NATIVE_DEPLOYMENT_EN.md#open-the-device-web-interface)

@@ -38,6 +38,7 @@ The installer adds the required allow rules to the host firewall. It supports fi
 |---|---|---|
 | HTTP redirect and ACME | TCP | 80 |
 | HTTPS portal | TCP | 443 |
+| HTTPS device web interface | TCP | 8443 |
 | RADMIN registration | TCP | 1920 |
 | Auto-provision | TCP | 3977 |
 | SMS Server | UDP | 44444 |
@@ -58,6 +59,17 @@ The native firmware protocols have their own security properties. The legacy SMS
 4. Open **Device connections**. Filter by device, service, or result. The log shows the complete source IPv4 address and source port seen by the listener. For devices behind NAT, these are the public endpoint values. The device list shows the last accepted registration address.
 
 The listener groups repeated events by minute. Registration rejects are sampled. The log contains connection metadata and omits packet contents, credentials, SMS text, and provisioning tokens. A daily timer removes events older than seven days.
+
+## Open the device web interface
+
+1. In the device firmware, enable **Remote Control**. Set the OpenGoIP IPv4 address and TCP port 1920. Use the RADMIN ID and key from **Device setup**.
+2. In **Device connections**, check that the listener accepted RADMIN registration.
+3. In **GoIP gateways** or **SIM Bank**, select **Web interface**. For an existing request, select **Open** in **Remote access**. Allow the portal to open a tab.
+4. If the firmware prompts for a user name and password, enter the credentials for its web interface.
+
+The browser connects to the same OpenGoIP IP address on HTTPS port 8443. The device sends its own pages over the RADMIN connection. HTML, links, images, styles, and standard forms are available. The browser blocks firmware JavaScript. Controls that require JavaScript are unavailable.
+
+The session lasts up to five minutes. Use **Close session** in **Remote access** to end it sooner. If the tab shows that it cannot reach the device, check the RADMIN registration log and try **Open** again.
 
 ## Admit SMS and USSD
 

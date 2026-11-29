@@ -24,7 +24,7 @@ from . import operations
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
-from .remote_lease import control as remote_control
+from .remote_lease import control as remote_control, native_config
 from .settings import Settings
 
 
@@ -184,7 +184,7 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             return integration_response(value, request_id)
         if match := REMOTE_CONTROL.fullmatch(path):
             if remote_lab is None or request.scope['scheme'] != 'https' or host != remote_lab.portal_host:
-                raise APIError(503, 'The offline remote web broker is unavailable')
+                raise APIError(503, 'The remote web broker is unavailable at this portal address')
             return response(remote_control(db, remote_lab, user, match[1], method, match[2], body,
                                            request.headers.get('idempotency-key')))
         if path.startswith(dashboard_api.ROOT):
@@ -266,16 +266,20 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
         return response(value, 202 if 'job_id' in value else 200)
 
 
-def portal_file(name, media_type):
+def portal_file(name, media_type, remote_origin=None):
     headers = STATIC_HEADERS
     if name == 'index.html':
         headers = {**headers, 'Link':'</summary.js>; rel=preload; as=script, </summary.css>; rel=preload; as=style'}
+        if remote_origin:
+            headers['Content-Security-Policy'] += ' ' + remote_origin
     return FileResponse(STATIC / name, media_type=media_type, headers=headers)
 
 
 def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
     if settings is None:
         settings = Settings()
+    native = native_config(settings)
+    remote_lab = remote_lab or native
     app = FastAPI(title='GoIP Control', openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
     measurements = operations.Measurements()
     app.add_middleware(operations.AccessMeasurements, measurements=measurements)
@@ -424,5 +428,6 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
         ('/summary.js', 'summary.js', 'text/javascript'),
         ('/summary.css', 'summary.css', 'text/css'),
     ):
-        app.add_api_route(path, partial(portal_file, name, media_type), methods=['GET'], include_in_schema=False)
+        origin = 'https://' + native.web_host if native else None
+        app.add_api_route(path, partial(portal_file, name, media_type, origin), methods=['GET'], include_in_schema=False)
     return app

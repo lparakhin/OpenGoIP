@@ -118,12 +118,13 @@ schemas['RemoteLabLease'] = request({
                      'description': 'Defaults to the smaller of 30 seconds and ttl_seconds.'},
 })
 schemas['RemoteLabLease']['additionalProperties'] = False
-operation('get', '/api/v1/remotes/{id}/lease', 'Inspect an offline remote web lease',
+operation('get', '/api/v1/remotes/{id}/lease', 'Inspect a remote web lease',
           description='The request owner or an administrator with device access can inspect the lease.')
-operation('post', '/api/v1/remotes/{id}/lease', 'Issue an offline remote web lease', 'RemoteLabLease',
-          description='Requires an enabled synthetic profile and a pending remote.open job owned by the caller. '
-                      'An unused one-time grant is returned separately from the session origin.')
-operation('post', '/api/v1/remotes/{id}/revoke', 'Revoke an offline remote web lease',
+operation('post', '/api/v1/remotes/{id}/lease', 'Issue a remote web lease', 'RemoteLabLease',
+          description='Requires the caller to own a pending remote.open job. Native access requires a configured '
+                      'RADMIN registration. The laboratory requires an enabled synthetic profile. The one-time '
+                      'grant is returned separately from the device URL.')
+operation('post', '/api/v1/remotes/{id}/revoke', 'Revoke a remote web lease',
           request({}), description='Closes the authorized lease and prevents another web connection.')
 
 plmn_field = {'type':'string','pattern':'^[0-9]{5,6}$'}

@@ -136,7 +136,7 @@ def request_bytes(connection, device, method, target, body, content_type, cookie
                      connection.send(h11.Data(data=body)), connection.send(h11.EndOfMessage())))
 
 
-async def exchange(stream, device, method, target, body, content_type, cookies):
+async def exchange(stream, device, method, target, body, content_type, cookies, *, basic_realm=None):
     connection = h11.Connection(h11.CLIENT, max_incomplete_event_size=HEADER_LIMIT)
     await stream.write(request_bytes(connection, device, method, target, body, content_type, cookies))
     response, payload = None, bytearray()
@@ -170,5 +170,13 @@ async def exchange(stream, device, method, target, body, content_type, cookies):
         if len(locations) != 1 or response.status_code not in (301,302,303,307,308):
             raise InvalidWebExchange('The device redirect is outside the session')
         headers['Location'] = redirect(device.host, target, locations[0].decode('latin-1'))
+    if basic_realm and response.status_code == 401 and any(
+        name == b'www-authenticate' and value.partition(b' ')[0].lower() == b'basic'
+        for name, value in response.headers
+    ):
+        headers['WWW-Authenticate'] = f'Basic realm="GoIP {basic_realm}"'
+        if 'Content-Disposition' in headers:
+            headers.pop('Content-Disposition')
+            headers['Content-Type'] = 'text/plain; charset=utf-8'
     cookies.store([v for k, v in response.headers if k == b'set-cookie'], device.host, target_path(target))
     return response.status_code, headers, bytes(payload)

@@ -10,7 +10,7 @@ Stage 03 added sites, device profiles, SIM sources, and group permissions to Pos
 
 Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage 15 connects the ledger to the native UDP listener for admitted single-segment SMS and one-shot USSD. Hardware acceptance remains pending. [Lab guide](SMS_USSD_LAB_EN.md) · [Stage report](stage_reports/15_RESULT_EN.md)
 
-Stage 05 added the RADMIN duplex codec, scoped PostgreSQL leases, and isolated reverse-web handling for synthetic devices. See the [lab guide](RADMIN_LAB_EN.md) and [stage report](stage_reports/05_RESULT_EN.md). Live RADMIN transport and hardware admission remain pending.
+Stage 05 added the RADMIN duplex codec, scoped PostgreSQL leases, and isolated reverse-web handling for synthetic devices. Stage 15 connects this path to the native TCP listener. [Lab guide](RADMIN_LAB_EN.md) · [Stage report](stage_reports/15_RESULT_EN.md)
 
 Stage 06 added profile-specific network observations, operator resolution, and domain-specific roaming. The portal shows the scoped projection and CSV. See the [network guide](NETWORK_ROAMING_EN.md) and [stage report](stage_reports/06_RESULT_EN.md). Live telemetry and notification delivery remain pending.
 
@@ -30,7 +30,7 @@ Stage 13 added group-scoped Bearer tokens, signed webhook delivery, and a durabl
 
 Stage 14 added a FastAPI and PostgreSQL Compose deployment, private backup bundles, a restore exercise, aggregate operational metrics, and a redacted HTTP access log. The NOC groups expired transport observations by site. The benchmark records results for 20 synthetic gateways, 50 lines, 30 days of history, and five users. The Remote SIM test uses a synthetic controller and provider. Production capacity and hardware admission remain pending. [Runbook](RUNBOOK_EN.md) · [Stage report](stage_reports/14_RESULT_EN.md)
 
-Stage 15 adds native listeners and encrypted credentials for SMS, RADMIN, and Remote SIM. The portal records the actual source IPv4 and port for device connections. The SMS receiver saves authenticated incoming messages. An admitted hardware profile enables native SMS and USSD dispatch. Local socket fixtures verify these paths. Hardware acceptance, controlled call transport, SIM binding and card relay, and RADMIN web forwarding remain pending. [Stage report](stage_reports/15_RESULT_EN.md)
+Stage 15 adds native listeners and encrypted credentials for SMS, RADMIN, and Remote SIM. The portal records the actual source IPv4 and port for device connections. The SMS receiver saves authenticated incoming messages. An admitted hardware profile enables native SMS and USSD dispatch. The native RADMIN broker serves device pages and standard forms on a separate HTTPS port. Local socket fixtures verify these paths. Hardware acceptance, controlled call transport, and SIM binding and card relay remain pending. [Stage report](stage_reports/15_RESULT_EN.md)
 
 The PostgreSQL portal saves device inventory and connection credentials in one operation. The native installer finds the VPS public IPv4 address and configures systemd, Nginx, PostgreSQL, and the host firewall. The device form uses that address for Auto-provision. Schema 22 adds connection history and native SMS job states. [VPS installation](NATIVE_DEPLOYMENT_EN.md) · [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
 

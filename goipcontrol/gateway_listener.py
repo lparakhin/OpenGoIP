@@ -12,6 +12,8 @@ from goipcore import remote, sms_wire
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
 from . import device_connections, gateway_registration as registration, native_sms
+from .native_remote_web import NativeBroker, TcpStream, create_app as create_remote_app, device_host
+from .remote_lease import NATIVE_LOOPBACK_PORT, native_config
 from .sms_live import NativeSms
 
 
@@ -55,7 +57,7 @@ def radmin_candidates(settings, key, source):
         except InvalidTag:
             continue
         by_key.setdefault(secret, {})[item['wire_id']] = item
-    return [(entries, remote.RC4(secret), remote.Registration(set(entries)))
+    return [(entries, remote.RC4(secret), remote.Registration(set(entries)), secret)
             for secret, entries in by_key.items()]
 
 
@@ -63,15 +65,16 @@ async def receive_radmin(reader, candidates):
     async with asyncio.timeout(5):
         while candidates and (packet := await reader.read(256)):
             pending = []
-            for entries, cipher, parser in candidates:
+            for entries, cipher, parser, secret in candidates:
                 try:
                     result = parser.feed(cipher.update(packet))
                 except ValueError:
                     continue
                 if result is None:
-                    pending.append((entries, cipher, parser))
-                elif not result[1]:
-                    return entries[result[0]]
+                    pending.append((entries, cipher, parser, secret))
+                else:
+                    wire_id, tail = result
+                    return entries[wire_id], cipher, secret, tail
             candidates = pending
     return None
 
@@ -129,12 +132,13 @@ class SmsDatagrams(asyncio.DatagramProtocol):
 
 
 class RadminConnections:
-    def __init__(self, settings, key, allowed):
+    def __init__(self, settings, key, allowed, broker=None):
         self.settings = settings
         self.key = key
         self.allowed = allowed
         self.pending = 0
         self.active = {}
+        self.broker = broker
 
     async def handle(self, reader, writer):
         peer = writer.get_extra_info('peername')
@@ -146,10 +150,15 @@ class RadminConnections:
         try:
             candidates = await asyncio.to_thread(radmin_candidates, self.settings, self.key, peer[0])
             result = await receive_radmin(reader, candidates)
-            if result is None or not await asyncio.to_thread(accept_radmin, self.settings, result, peer):
+            if result is None or not await asyncio.to_thread(accept_radmin, self.settings, result[0], peer):
                 await asyncio.to_thread(device_connections.rejected, self.settings, 'radmin', 'tcp', peer)
                 return
-            device_id = result['device_id']
+            entry, incoming, secret, tail = result
+            device_id = entry['device_id']
+            if self.broker is not None:
+                stream = remote.RadminStream(TcpStream(reader, writer), incoming, secret, tail)
+                await self.broker.park((device_id, entry['generation']), stream, device_host(entry['device_host']))
+                return
             if old := self.active.get(device_id):
                 old.close()
             self.active[device_id] = writer
@@ -178,7 +187,9 @@ async def listen(settings, host, sms_port, radmin_port, network):
     key = registration.wrapping_key(settings)
     with Connection(settings) as db:
         require_current_schema(db)
-    connections = RadminConnections(settings, key, allowed)
+    config = native_config(settings)
+    broker = NativeBroker() if config else None
+    connections = RadminConnections(settings, key, allowed, broker)
     async with await asyncio.start_server(connections.handle, host, radmin_port, family=socket.AF_INET):
         incoming = SmsDatagrams(settings, key, allowed)
         transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
@@ -186,8 +197,27 @@ async def listen(settings, host, sms_port, radmin_port, network):
         )
         LOG.info('Gateway registration listeners are active')
         try:
-            async with asyncio.TaskGroup() as tasks:
-                tasks.create_task(incoming.run())
-                tasks.create_task(incoming.live.run(transport.sendto))
+            if not config:
+                async with asyncio.TaskGroup() as tasks:
+                    tasks.create_task(incoming.run())
+                    tasks.create_task(incoming.live.run(transport.sendto))
+                return
+            from uvicorn import Config, Server
+
+            server = Server(Config(create_remote_app(settings, config, broker), host='127.0.0.1',
+                                   port=NATIVE_LOOPBACK_PORT, access_log=False, proxy_headers=True,
+                                   forwarded_allow_ips='127.0.0.1', limit_concurrency=64))
+            tasks = [asyncio.create_task(task) for task in (
+                incoming.run(), incoming.live.run(transport.sendto), server.serve(),
+            )]
+            try:
+                done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    task.result()
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+                await broker.close()
         finally:
             transport.close()

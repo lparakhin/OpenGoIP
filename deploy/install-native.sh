@@ -223,6 +223,25 @@ server {
         proxy_buffering off;
     }
 }
+server {
+    listen $server_ip:8443 ssl;
+    server_name $server_ip;
+    ssl_certificate $cert_dir/fullchain.pem;
+    ssl_certificate_key $cert_dir/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 64k;
+    access_log off;
+    error_log /var/log/nginx/error.log crit;
+    proxy_read_timeout 25s;
+    location / {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Host $server_ip:8443;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_buffering off;
+    }
+}
 NGINX
 install_nginx "$scratch/https.conf" /etc/nginx/conf.d/opengoip-ip-https.conf
 systemctl enable --now opengoip.target
@@ -243,5 +262,7 @@ systemctl restart nginx.service
 readiness_tls=()
 if [[ $tls_mode == local ]]; then readiness_tls=(--cacert "$cert_dir/fullchain.pem"); fi
 curl --noproxy '*' --max-time 12 -fsS "${readiness_tls[@]}" "https://$server_ip/ready" >/dev/null
+curl --noproxy '*' --retry 5 --retry-delay 1 --max-time 12 -fsS \
+    "${readiness_tls[@]}" "https://$server_ip:8443/_goip/ready" >/dev/null
 printf '\nPortal URL https://%s/\n' "$server_ip"
 printf '%s\n' 'For a new database, create an administrator with sudo opengoip-admin init-admin admin.'

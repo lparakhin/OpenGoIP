@@ -2,7 +2,7 @@
 set -euo pipefail
 
 address=${GOIP_SERVER_IPV4:?No server address was detected}
-tcp=(80 443 1920 3977 56012 56212)
+tcp=(80 443 1920 3977 8443 56012 56212)
 udp=(44444 56011 56211)
 
 allow_firewalld() {

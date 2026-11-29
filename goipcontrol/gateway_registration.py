@@ -19,7 +19,7 @@ from .device_networks import parse_ipv4
 ROUTE = re.compile(r'/api/v1/devices/([^/]+)/registration')
 REVEAL_ROUTE = re.compile(r'/api/v1/devices/([^/]+)/registration/reveal')
 CREDENTIALS = (
-    'SELECT c.* FROM gateway_credentials c JOIN devices d ON d.id=c.device_id '
+    'SELECT c.*,d.host AS device_host FROM gateway_credentials c JOIN devices d ON d.id=c.device_id '
     'WHERE d.enabled=1 '
 )
 

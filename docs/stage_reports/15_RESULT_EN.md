@@ -78,7 +78,7 @@ The installer uses the public IPv4 address from the host route. It starts Postgr
 | COMP-P0-01, COMP-P0-08 | The hardware profile identifies the exact model and firmware. The portal stores an evidence reference and selected operations. | Capture and review exchanges from each physical firmware and update its profile. |
 | COMP-P0-03, COMP-P0-05 | The UDP listener saves authenticated incoming SMS. It dispatches admitted single-segment SMS and one-shot USSD through the ledger. The socket fixture checks submission, deduplication, and a USSD response. | Check encoding, multipart behavior, DLR code mapping, and interactive USSD on the bench. |
 | COMP-P0-02, COMP-P0-04 | Remote SIM checks role, endpoint identity, transport, and signed registration. Binding and card exchange use a laboratory controller. | Match the production manager path and the plaintext TCP card framing. Verify binding, reset, ATR, APDU, and reconnect with physical equipment. |
-| COMP-P0-06 | RADMIN accepts the encrypted reverse connection. The isolated web origin and forwarding path use the laboratory broker. | Verify production handoff and isolated web access with the installed firmware. |
+| COMP-P0-06 | The native broker sends HTTP requests over the encrypted reverse connection and returns device pages, standard forms, and supported assets. | Check web access on physical GoIP and SIMbank firmware. Firmware JavaScript is disabled. |
 | ACT-01 to ACT-22 | Calls shows controlled activity policies, runs, phases, and hangup requests. | Verify dial, progress, and hangup against an admitted modem or gateway. |
 | COMP-P0-07, DIST-05 | The native installer publishes the required sockets. The connection log uses socket peer metadata. | Verify a clean VPS installation, provider ingress, and real equipment from multiple sites. |
 | DASH-01 to DASH-31 | The NOC retains scoped metrics, topology, traffic, registration, and wallboards. The main layout prioritizes topology and traffic. | Measure the production workload and verify hardware observation coverage. |
@@ -88,3 +88,13 @@ Use `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` to 
 COMP-P0-07. During a migration from the Compose installation, the Nginx master can keep its old wildcard listener during a reload. The installer restarts Nginx to apply the new socket address. A local Nginx check reproduced the bind error on reload and verified HTTP 200 after a restart. `bash -n deploy/install-native.sh` checks the installer syntax.
 
 COMP-P0-07. The `opengoip-admin` wrapper uses Python isolated mode. It loads the installed package when the operator runs the command from the Git checkout. A local check used a checkout file that stops execution when imported. The isolated command loaded the installed package and displayed the administrator command help.
+
+## Native device web interface
+
+Schema 23 links native web leases to the device RADMIN credential version. The portal opens a tab and submits a single-use grant to HTTPS port 8443. The device uses its outgoing connection on TCP port 1920. The broker routes each HTTP request to the authenticated device.
+
+| Requirement | Verification |
+|---|---|
+| COMP-P0-06 | `test_native_remote_web` uses a synthetic device on the native TCP listener. It checks the Basic login challenge, HTML, CSS, a settings form, a device redirect, and the original request bytes. Physical GoIP and SIMbank tests remain pending. |
+| SEC-03 to SEC-06 | The same test checks portal origin, single-use grants, session separation, and revocation. The broker keeps the device cookies within the lease and excludes portal cookies and credentials from device requests. |
+| COMP-P0-07 | The installer configures Nginx and the host firewall for HTTPS port 8443 and checks the readiness endpoint. |
