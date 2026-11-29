@@ -86,3 +86,5 @@ The installer uses the public IPv4 address from the host route. It starts Postgr
 Use `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` to exercise the native UDP worker and connection log. Use `bash tools/test_postgres.sh --browser` to run the PostgreSQL and Chromium regression checks. The [native VPS procedure](../NATIVE_DEPLOYMENT_EN.md) covers install, upgrade, and migration.
 
 COMP-P0-07. During a migration from the Compose installation, the Nginx master can keep its old wildcard listener during a reload. The installer restarts Nginx to apply the new socket address. A local Nginx check reproduced the bind error on reload and verified HTTP 200 after a restart. `bash -n deploy/install-native.sh` checks the installer syntax.
+
+COMP-P0-07. The `opengoip-admin` wrapper uses Python isolated mode. It loads the installed package when the operator runs the command from the Git checkout. A local check used a checkout file that stops execution when imported. The isolated command loaded the installed package and displayed the administrator command help.

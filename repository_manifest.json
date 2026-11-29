@@ -130,8 +130,8 @@
     },
     {
       "path": "deploy/native/opengoip-admin",
-      "bytes": 250,
-      "sha256": "5489115789484b9fbed53445fa81da28a3ddbf9b508930a3699d1f5b4262c0de"
+      "bytes": 253,
+      "sha256": "c572f5775ea4e752227708e7fc731cc376edd35914a59d9995a514f45a11caa2"
     },
     {
       "path": "deploy/native/opengoip-ip-renew.service",
@@ -255,8 +255,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 4033,
-      "sha256": "24fdb628f67c318a0fcc2bb1c3aa524857f9a2b1200f3dc03ae08e0f09aaa25d"
+      "bytes": 4115,
+      "sha256": "de218d61068a2ec92b6510f54c5a5a47124eee8803c2b8bf43e7e2be898c38a4"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -690,8 +690,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 11314,
-      "sha256": "1193d0892971c8a14ec8898236a4d34f45b3a1dae921bdf16e6b8f9140b4d36f"
+      "bytes": 11639,
+      "sha256": "5fb2ec6f59580ce7d388358ae90c42df3a1721d28115ced56fc44541c2d0f144"
     },
     {
       "path": "docs/summary_dashboard_references.json",

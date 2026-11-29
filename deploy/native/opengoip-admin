@@ -8,4 +8,4 @@ fi
 set -a
 source /etc/opengoip/platform.env
 set +a
-exec runuser -u opengoip -- /opt/opengoip/current/bin/python -m goipcontrol "$@"
+exec runuser -u opengoip -- /opt/opengoip/current/bin/python -I -m goipcontrol "$@"
