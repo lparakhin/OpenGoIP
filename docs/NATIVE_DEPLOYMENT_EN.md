@@ -98,7 +98,7 @@ Keep the settings of devices already registered over TCP. An existing pending as
 1. For a new device, enter its base ID and SIM password in **Device setup → Remote SIM**. The default is TCP 56012 and **Long Command** for the gateway. The firmware must already point to the VPS. Use **Remote SIM options** if the device already uses different settings.
 2. Wait for **Accepted** under **Remote SIM** for the required gateway line and bank slot. Verify the card's ICCID or IMSI in **SIM cards**.
 3. For a new binding, select **SIM bindings → Assign SIM**. Select the card and the gateway line. Check **Remote SIM path**. The status shows whether the SIM Bank or the selected slot is offline. When both sessions are live and the card is present, the status shows the reset, the first card data, and confirmation from a gateway report. **Cellular registration** is a separate field.
-4. If the path closes before confirmation, use **Release** before assigning the card again. After a confirmed assignment reconnects, the server waits for a new reset request.
+4. If the path closes during the initial dispatch, check the gateway and slot state before you use **Release** and assign the card again. After a confirmed assignment reconnects, the server waits for a new reset request.
 
 The server uses its Remote SIM profile for registered TCP endpoints. TCP 56212 with an existing key remains available. Ordinary TCP 56012 uses the legacy frame rules. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
 
@@ -112,9 +112,32 @@ Use **Outbox** for requests and submission results. Open a USSD record for its c
 
 ## Upgrade a native installation
 
-Run these steps as root in the existing checkout. Use the same certificate mode as the current installation.
+Run these steps as root on the VPS in a maintenance window. The installer restarts the native services. The gateway and the SIM Bank must reconnect after that restart.
 
-1. Get the current `main` branch from GitHub. If Git reports a conflict or a divergent branch, review its message before you run the installer.
+1. Record the installed commit and release directory. Check the current TLS certificate path. Wait for current SMS, USSD, calls, and SIM operations to finish before you start the upgrade.
+
+   ```bash
+   cd /srv/opengoip
+   git status --short
+   git rev-parse HEAD
+   readlink -f /opt/opengoip/current
+   systemctl is-active opengoip.target
+   curl --noproxy '*' -fsS http://127.0.0.1:8080/ready
+   awk '$1 == "ssl_certificate" {print $2}' /etc/nginx/conf.d/opengoip-ip-https.conf | sort -u
+   ```
+
+   Resolve local changes before you update the checkout. A certificate path under `/etc/opengoip/tls/` means the installation uses `--local-cert`. The default installer uses `/etc/letsencrypt/live/opengoip-ip/`.
+
+2. Keep a private copy of `/etc/opengoip/platform.env` for recovery. It contains the database connection and wrapping keys. If `opengoip.target` is active, the installer creates and verifies a database backup before it stops the target. If the target is inactive, start PostgreSQL if necessary and make a backup before you run the installer.
+
+   ```bash
+   systemctl start postgresql.service
+   backup_dir="/var/lib/opengoip/backups/manual-$(date -u +%Y%m%dT%H%M%S%NZ)"
+   opengoip-admin postgres-backup create "$backup_dir" &&
+   opengoip-admin postgres-backup verify "$backup_dir"
+   ```
+
+3. Get the current `main` branch from GitHub. If Git reports a conflict or a divergent branch, resolve it before you run the installer.
 
    ```bash
    cd /srv/opengoip &&
@@ -123,7 +146,7 @@ Run these steps as root in the existing checkout. Use the same certificate mode 
    git rev-parse --short HEAD
    ```
 
-2. Run the installer.
+4. Run the installer with the existing certificate mode.
 
    ```bash
    cd /srv/opengoip &&
@@ -132,9 +155,13 @@ Run these steps as root in the existing checkout. Use the same certificate mode 
 
    For an installation with a local certificate, use `bash deploy/install-native.sh --local-cert`. The default command uses Let's Encrypt.
 
-   If the native target is active, the installer creates and verifies a backup in `/var/lib/opengoip/backups/` before it stops the services. The installer keeps the existing database and wrapping keys and applies the new migrations. Use your existing portal account after the upgrade.
+   The installer keeps the existing database and wrapping keys and applies any pending migrations. Use the existing portal account. The installer supports `--restore` for an empty recovery database.
 
-3. Follow [Verify the installation](#verify-the-installation). Refresh the portal and open **SIM bindings**. For an assignment that did not reach adapter dispatch, use **Edit**, **Retry**, or **Remove**. **Show history** includes removed assignments. **Read device details** reads the model, serial number, and firmware through RADMIN.
+5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
+
+   A pending assignment can start when both devices reconnect and the slot reports the assigned card. If an initial dispatch ended with an unknown outcome, check the gateway and SIM Bank state before you release or assign the card again. **Show history** includes removed assignments.
+
+If an upgrade fails, record the installer error and check the services and `/ready` before you make another change. For recovery from a migration that already committed, use the verified backup and matching application release with a separate empty database. [Recovery procedure](RUNBOOK_EN.md#restore-and-recover-a-migration)
 
 ## Verify the installation
 
@@ -168,7 +195,7 @@ journalctl -u opengoip-migrate.service -u opengoip@serve.service \
   -u opengoip@provision-listen.service -n 80 --no-pager
 ```
 
-The service checks confirm that the portal and the listeners are ready. For a device, verify each registration in **Device connections**. The native TCP data path between the SIM Bank and the gateway is pending.
+The service checks confirm that the portal and the listeners are ready. Use **Device connections** to verify each device registration. Verify the card exchange and cellular registration separately. [Bench evidence](stage_reports/15_RESULT_EN.md#smbt32-startup-atr-and-first-captured-sim-relay)
 
 ## Move an existing Compose installation to this installer
 

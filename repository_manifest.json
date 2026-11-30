@@ -360,8 +360,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 17593,
-      "sha256": "fa59904dba90711396150232c80cf6d5afc0087c7d6d42bad73c21e8b4a4cdaa"
+      "bytes": 19562,
+      "sha256": "ef967a25277f4ebbfa8134b0feb871db32e82f82942429af9bd6eee2779767a7"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -435,8 +435,8 @@
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
-      "bytes": 10079,
-      "sha256": "d3a5575278265db47acdd7f64a6354b09f6bba1711b6cb61f1617f7148dc6a11"
+      "bytes": 11450,
+      "sha256": "ab689d06c164bc9e473b63d819a71a24ca64e6364ae598a7ddaba5cc6dc5e49a"
     },
     {
       "path": "docs/REPOSITORY_DELIVERY_EN.md",
@@ -690,8 +690,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 32882,
-      "sha256": "fc0ed41bd6dbb52a5a97cef78fc78aa78688197d8bba99aa3c4cd021de841432"
+      "bytes": 32856,
+      "sha256": "63327ecb1057ed052286041b077d00c8465beed3d7be68a12c30679a08fed702"
     },
     {
       "path": "docs/summary_dashboard_references.json",

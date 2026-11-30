@@ -4,7 +4,9 @@ Remote SIM uses its own server address, ID, and password. Configure RADMIN and t
 
 ## Start the registration service
 
-Deploy the PostgreSQL portal with schema 17 or later. Schema 19 supports devices with a changing source IPv4 address. Configure the same `GOIP_GATEWAY_WRAPPING_KEY` for the portal and the listener. Use the [gateway registration procedure](GATEWAY_REGISTRATION_EN.md) to create or preserve the key. Replace the example addresses with the VPS interface address and the admitted source network. For Internet access from changing addresses, use the VPS public address on the devices and `GOIP_DEVICE_NETWORK=0.0.0.0/0` on the VPS. [Direct Internet setup](DEVICE_AUTO_PROVISION_EN.md#start-the-listeners)
+For a native VPS installation, the installer starts `opengoip@remote-sim-listen.service`. Check the service and its ports before you configure the devices. [Native upgrade and verification](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation)
+
+For a development Compose deployment, use a PostgreSQL portal with schema 17 or later. Schema 19 supports devices with a changing source IPv4 address. Configure the same `GOIP_GATEWAY_WRAPPING_KEY` for the portal and the listener. Use the [gateway registration procedure](GATEWAY_REGISTRATION_EN.md) to create or preserve the key. Replace the example addresses with the server interface address and the admitted source network. [Listener settings](DEVICE_AUTO_PROVISION_EN.md#start-the-listeners)
 
 ```bash
 cd /srv/opengoip
@@ -58,6 +60,15 @@ The server forwards A200, A201, A50, and A0 to the other endpoint of the route. 
 The server closes the route when its authorization or endpoints change. A confirmed assignment can use new sessions for the same endpoints. The server waits for a new A50 before forwarding card data on the new sessions. It sends no stored card data. An interrupted initial assignment requires a new operator action.
 
 Ordinary TCP has no A0 length field. The compatibility profile uses a following authenticated header or a 20 ms receive gap for the last A0. A0 frames have a 1024-byte limit in this profile. A long pause inside an A0 can interrupt transfer. TCP with RC4 supplies an explicit length. [Wire evidence](NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp)
+
+| Last observed event | Check |
+|---|---|
+| **Accepted** for the gateway line only | Check for a TCP connection from the selected slot. Check A1 from that slot and the server reply. Other slots can be connected at the same time. |
+| **SIM reset requested. The card path is unavailable.** | Check **Remote SIM path**. Verify a live line, a live slot, the card identity, and the current assignment. |
+| **SIM reset forwarded to bank** | Check whether the bank acknowledges the TCP bytes and sends its A0 with the ATR. The server records the event when it writes the reset to the socket. |
+| **First SIM data forwarded to gateway** | Check the remaining A0 exchange. Check the gateway's SMS Server registration report for the assigned card and `gsm_status:LOGIN`. |
+
+The trace with both devices shows the ATR and three card responses for the selected slot. The last server-to-bank A0 in that trace has no TCP acknowledgment before the capture ends. A capture on the VPS and on the SIM Bank LAN can locate the missing packet or acknowledgment. [Bench evidence](stage_reports/15_RESULT_EN.md#smbt32-startup-atr-and-first-captured-sim-relay) · [Capture procedure](NATIVE_DEPLOYMENT_EN.md#read-equipment-details-and-inspect-traffic)
 
 [Installation and test procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32) · [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-sim-assignment-over-tcp)
 

@@ -20,7 +20,7 @@ At 16:56:03.738, the server sends the next A0 to slot 101. It retransmits the sa
 
 | Requirement | Evidence and verification |
 |---|---|
-| COMP-P0-03, SIM-04, SIM-07 | The listener discards an early authenticated bank A0 when the connection already identifies the peer. It keeps the TCP connection open for A1. `test_remote_sim_registration` checks A76, A77, and A0 before A1. It checks that these frames create no inventory data and that normal registration still works. The bench capture verifies the first card exchange. Full cellular registration still requires a hardware check. [Registration sequence](../REMOTE_SIM_REGISTRATION_EN.md#configure-the-device) |
+| COMP-P0-03, SIM-04, SIM-07 | The listener discards an early authenticated bank A0 when the connection already identifies the peer. It keeps the TCP connection open for A1. `test_remote_sim_registration` checks A76, A77, and A0 before A1. It checks that these frames create no slot or card record before A1. The bench capture verifies the first card exchange. Full cellular registration still requires a hardware check. [Registration sequence](../REMOTE_SIM_REGISTRATION_EN.md#configure-the-device) |
 
 ## SIM Bank TCP close and SMS Client ID
 
