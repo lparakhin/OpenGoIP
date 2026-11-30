@@ -50,8 +50,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 4605,
-      "sha256": "e95618ffa3cf6444f5eadf79b41a31d954207cf5724f2c51d64dfacf4e5973c3"
+      "bytes": 4767,
+      "sha256": "a515d5df0b5544cdad70045c0a5c81566e613dc1b20016207fe1728b11a08b09"
     },
     {
       "path": "START_HERE.md",
@@ -255,8 +255,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 5828,
-      "sha256": "7bdcdb2cc574ee45103c29e0053ae8ad6adcd3e059383b06ff3ab9079e1c1c9d"
+      "bytes": 6007,
+      "sha256": "1a4adcefe6990c7377ba1126c032149355865d16eb796dc0909d3889745adf07"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -360,8 +360,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 10534,
-      "sha256": "87c99a8c3b98ad2af19731edc3e81f3c718fa5d67f12858bf17ec553e29fc9e9"
+      "bytes": 12971,
+      "sha256": "8a49ed1962e775e81b910cea1ae25d290b5fee6e562e0aac2b8a5cd25e7285db"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -690,8 +690,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 20266,
-      "sha256": "35d67886ba87d7b29a98abb95179a349226baa5f44ed1d52d8b706ac08daf442"
+      "bytes": 20596,
+      "sha256": "a50ae59e087978dea04e692039cb3801479ef5fde7118fbffb593edb4625077d"
     },
     {
       "path": "docs/summary_dashboard_references.json",

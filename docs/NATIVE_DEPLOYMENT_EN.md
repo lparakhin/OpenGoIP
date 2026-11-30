@@ -1,36 +1,44 @@
 # Install OpenGoIP on a VPS
 
-Use Ubuntu or Debian with systemd, Python 3.12 or later, and PostgreSQL 15 or later. The default Internet interface must have the public IPv4 address. The installer reads the source address of the default route. It uses that address for HTTPS, the native listeners, and the Auto-provision profile. You do not enter the address in the device form.
+Use Ubuntu or Debian with systemd, Python 3.12 or later, and PostgreSQL 15 or later. The default Internet interface must have the public IPv4 address. The installer detects that address and uses it for HTTPS, the native listeners, and Auto-provision. Open the portal by its IPv4 address.
 
-## Install
+For an existing VPS with systemd services, follow [Upgrade a native installation](#upgrade-a-native-installation). If the VPS still runs the Compose installation, follow [Move an existing Compose installation](#move-an-existing-compose-installation-to-this-installer).
 
-1. Check out the OpenGoIP release to install. On a new server, install Git and use a sparse checkout.
+## Install on a new VPS
 
-   ```bash
-   sudo apt-get update
-   sudo apt-get install -y git
-   sudo git clone --filter=blob:none --sparse https://github.com/lparakhin/OpenGoIP.git /srv/opengoip
-   cd /srv/opengoip
-   sudo git sparse-checkout set deploy goipcontrol goipcore portal
-   ```
+Run these steps as root on the VPS. Use an unused directory at `/srv/opengoip`.
 
-2. From that checkout, run the installer as root.
+1. Install Git and get the application from GitHub.
 
    ```bash
-   sudo bash deploy/install-native.sh
+   apt-get update &&
+   apt-get install -y git &&
+   git clone --branch main --single-branch --filter=blob:none --sparse \
+     https://github.com/lparakhin/OpenGoIP.git /srv/opengoip &&
+   cd /srv/opengoip &&
+   git sparse-checkout set deploy goipcontrol goipcore portal
    ```
 
-3. On a new database, create the administrator. The command prompts for a password.
+2. Allow the required ports in the VPS provider firewall if it is enabled. Use the [port table](#ports-and-certificates).
+
+3. Run the installer from the checkout.
 
    ```bash
-   sudo opengoip-admin init-admin admin
+   cd /srv/opengoip &&
+   bash deploy/install-native.sh
    ```
 
-4. Open the HTTPS URL that the installer shows.
+4. Create the administrator in the new database. Enter the password at the prompt.
 
-The installer uses systemd, a native PostgreSQL database, and Nginx. The portal listens on loopback. The devices connect directly to the listener sockets on the IPv4 interface. The installer starts the services at boot and checks the local sockets and the HTTPS readiness endpoint.
+   ```bash
+   opengoip-admin init-admin admin
+   ```
 
-The installer restarts Nginx to bind its listeners to the detected address. If the HTTPS portal returns `502` and `http://127.0.0.1:8080/ready` reports the installed schema, run `nginx -t && systemctl restart nginx.service`. Then check the HTTPS readiness endpoint again.
+5. Follow [Verify the installation](#verify-the-installation). Open the HTTPS URL from the installer and sign in.
+
+The installer sets up PostgreSQL, systemd services, and Nginx directly on the VPS. The portal listens on loopback. Devices connect to the native sockets on the public IPv4 interface. The installer starts the services at boot.
+
+## Ports and certificates
 
 The installer adds the required allow rules to the host firewall. It supports firewalld, UFW, and nftables input chains. Allow the same destination ports in the VPS provider firewall if that firewall is enabled. The provider operates that firewall outside the VPS.
 
@@ -93,14 +101,63 @@ Use **Outbox** for requests and submission results. Open a USSD record for its c
 
 ## Upgrade a native installation
 
-Check out the new release, then run the same install command. The installer builds the application from the checkout. It creates and verifies a database backup before it stops an active native instance and applies the migrations. It keeps the keys in `/etc/opengoip/platform.env`. It checks the running portal schema and the local RADMIN broker before it checks the public HTTPS endpoints.
+Run these steps as root in the existing checkout. Use the same certificate mode as the current installation.
 
-To check the services and their journal, run:
+1. Get the current `main` branch from GitHub. If Git reports a conflict or a divergent branch, review its message before you run the installer.
+
+   ```bash
+   cd /srv/opengoip &&
+   git fetch origin main &&
+   git merge --ff-only FETCH_HEAD &&
+   git rev-parse --short HEAD
+   ```
+
+2. Run the installer.
+
+   ```bash
+   cd /srv/opengoip &&
+   bash deploy/install-native.sh
+   ```
+
+   For an installation with a local certificate, use `bash deploy/install-native.sh --local-cert`. The default command uses Let's Encrypt.
+
+   If the native target is active, the installer creates and verifies a backup in `/var/lib/opengoip/backups/` before it stops the services. The installer keeps the existing database and wrapping keys and applies the new migrations. Use your existing portal account after the upgrade.
+
+3. Follow [Verify the installation](#verify-the-installation). Refresh the portal and open **SIM bindings**. For an assignment that did not reach adapter dispatch, use **Edit**, **Retry**, or **Remove**. **Show history** includes removed assignments. **Read device details** reads the model, serial number, and firmware through RADMIN.
+
+## Verify the installation
+
+Run the checks on the VPS. The first command reads only the detected IPv4 address from the native configuration.
+
+```bash
+server_ipv4=$(sed -n 's/^GOIP_SERVER_IPV4=//p' /etc/opengoip/platform.env)
+curl --noproxy '*' -fsS "https://$server_ipv4/ready"
+curl --noproxy '*' -fsS "https://$server_ipv4:8443/_goip/ready"
+systemctl is-active opengoip.target opengoip@serve.service \
+  opengoip@gateway-listen.service opengoip@remote-sim-listen.service \
+  opengoip@provision-listen.service
+```
+
+If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
+
+The portal returns `{"database":"ok","schema_version":27}` for the release that adds equipment reports. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+
+If HTTPS returns `502`, check the local portal.
+
+```bash
+curl --noproxy '*' -fsS http://127.0.0.1:8080/ready
+```
+
+If the local portal reports the installed schema, run `nginx -t && systemctl restart nginx.service` and repeat the HTTPS checks. If a service fails, read its status and journal.
 
 ```bash
 systemctl status opengoip.target 'opengoip@*.service' --no-pager
-journalctl -u opengoip@gateway-listen -u opengoip@remote-sim-listen -u opengoip@provision-listen -n 60 --no-pager
+journalctl -u opengoip-migrate.service -u opengoip@serve.service \
+  -u opengoip@gateway-listen.service -u opengoip@remote-sim-listen.service \
+  -u opengoip@provision-listen.service -n 80 --no-pager
 ```
+
+The service checks confirm that the portal and the listeners are ready. For a device, verify each registration in **Device connections**. The native TCP data path between the SIM Bank and the gateway is pending.
 
 ## Move an existing Compose installation to this installer
 
@@ -116,7 +173,7 @@ journalctl -u opengoip@gateway-listen -u opengoip@remote-sim-listen -u opengoip@
 
 The restore requires an empty native database. It revokes old web sessions and provisioning URLs. Sign in again and reissue provisioning URLs as applicable. If the source used integrations, restore the provider secret references through the native environment and review them before you enable the channels.
 
-### Read equipment details and inspect traffic
+## Read equipment details and inspect traffic
 
 Use **Read device details** on the gateway or SIM Bank. The RADMIN web session reads the device status page. Sign in with the equipment's web credentials if the device asks for them. Then refresh the device list. The equipment report shows the serial number, firmware, and model that the device supplied.
 

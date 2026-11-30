@@ -17,7 +17,7 @@ The archive does not include a Git history or remote. To create a local reposito
 
 ## Install on a VPS
 
-Use the [native installation procedure](docs/NATIVE_DEPLOYMENT_EN.md). The installer sets up PostgreSQL, systemd services, HTTPS, and the host firewall. It finds the VPS IPv4 address and uses it for device setup.
+Use the [native installation procedure](docs/NATIVE_DEPLOYMENT_EN.md#install-on-a-new-vps) for a new VPS. For an existing VPS with systemd services, follow [Upgrade a native installation](docs/NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). The installer sets up PostgreSQL, HTTPS, and the host firewall. It detects the VPS IPv4 address and uses it for device setup.
 
 ## What is implemented
 
