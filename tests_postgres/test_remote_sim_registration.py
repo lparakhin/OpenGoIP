@@ -97,8 +97,12 @@ class RemoteSimRegistrationTests(PostgresCase):
                     'result': 'observed', 'device_id': self.gateway,
                 }).json()['items']
                 self.assertEqual({(item['native_command'], item['native_payload_bytes']) for item in report if item['transport']==tcp},
-                                 {(30, 0), (71, len(b'fixture xV!C diagnostic'))})
+                                 {(30, 0), (71, len(b'fixture xV!C diagnostic')), (72, 15)})
                 self.assertNotIn('fixture xV!C diagnostic', str(report))
+                self.assertNotIn('490154203237518', str(report))
+                line = next(row for row in admin.get('/api/v1/lines', params={'device_id':self.gateway}).json()['items']
+                            if row['ordinal'] == 1)
+                self.assertEqual((line['reported_imei'], line['imei_report_source']), ('490154203237518', 'sim'))
 
     def test_framed_binding_exchange_confirmation_and_release(self):
         with self.client() as client:
@@ -280,7 +284,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                     report = wire.encode_transport(report, mode, CIPHER.encode())
                 writer.write(start[8:] + self.packet(ID, 30, wire.MODULE, mode) + peer_type + reset + report[:26])
                 await writer.drain()
-                writer.write(report[26:] + followup)
+                imei = self.packet(ID, wire.MODULE_IMEI, wire.MODULE, mode, payload=b'490154203237518')
+                writer.write(report[26:] + imei + followup)
                 await writer.drain()
                 replies = await asyncio.wait_for(reader.readexactly(len(start) + len(followup)), 5)
                 self.assertEqual(replies, start + followup)

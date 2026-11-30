@@ -283,8 +283,20 @@ def inventory_status(db, user, collection, items):
         )
         allowed = {binding['id'] for binding in permitted}
         reports = binding_reports(db, [item['id'] for item in items])
+        modems = {}
+        if user['role'] != 'viewer':
+            modems = {item['line_id']: item for item in db.execute(
+                'SELECT m.line_id,m.imei AS reported_imei,m.source AS imei_report_source,'
+                'm.observed_at::text AS imei_reported_at FROM line_modem_reports m '
+                'LEFT JOIN gateway_credentials s ON m.source=\'sms\' AND s.generation=m.generation AND s.protocol=\'sms\' '
+                'LEFT JOIN remote_sim_credentials r ON m.source=\'sim\' AND r.generation=m.generation AND r.role=2 '
+                'WHERE m.line_id=ANY(?) AND (s.generation IS NOT NULL OR r.generation IS NOT NULL)',
+                ([item['id'] for item in items],),
+            )}
         for item in items:
             report = reports[item['id']]
+            if modem := modems.get(item['id']):
+                item.update({key: value for key, value in modem.items() if key != 'line_id'})
             item['ussd_ready'] = report['binding_id'] in allowed and report['ussd_ready']
             if report['binding_id'] in allowed:
                 item['sim_id'] = report['sim_id']

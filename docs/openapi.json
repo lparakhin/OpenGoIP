@@ -839,32 +839,42 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "allOf": [
                     {
                       "$ref": "#/components/schemas/ListResult"
                     },
                     {
-                      "type": "object",
                       "properties": {
                         "items": {
                           "type": "array",
                           "items": {
-                            "type": "object"
+                            "type": "object",
+                            "properties": {
+                              "reported_serial": {
+                                "type": "string",
+                                "maxLength": 64,
+                                "description": ""
+                              },
+                              "reported_model": {
+                                "type": "string",
+                                "maxLength": 96,
+                                "description": ""
+                              },
+                              "reported_firmware": {
+                                "type": "string",
+                                "maxLength": 96,
+                                "description": ""
+                              },
+                              "hardware_reported_at": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": "",
+                                "format": "date-time"
+                              }
+                            }
                           }
-                        },
-                        "cursor": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "has_more": {
-                          "type": "boolean"
                         }
-                      },
-                      "required": [
-                        "items",
-                        "cursor",
-                        "has_more"
-                      ]
+                      }
                     }
                   ]
                 }
@@ -1244,7 +1254,30 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "reported_serial": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "description": ""
+                    },
+                    "reported_model": {
+                      "type": "string",
+                      "maxLength": 96,
+                      "description": ""
+                    },
+                    "reported_firmware": {
+                      "type": "string",
+                      "maxLength": 96,
+                      "description": ""
+                    },
+                    "hardware_reported_at": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "format": "date-time"
+                    }
+                  }
                 }
               }
             }
@@ -1522,32 +1555,40 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
+                  "allOf": [
                     {
                       "$ref": "#/components/schemas/ListResult"
                     },
                     {
-                      "type": "object",
                       "properties": {
                         "items": {
                           "type": "array",
                           "items": {
-                            "type": "object"
+                            "type": "object",
+                            "properties": {
+                              "reported_imei": {
+                                "type": "string",
+                                "maxLength": 15,
+                                "description": "Reported modem IMEI. Administrator and operator only.",
+                                "pattern": "^[0-9]{15}$"
+                              },
+                              "imei_report_source": {
+                                "type": "string",
+                                "enum": [
+                                  "sms",
+                                  "sim"
+                                ]
+                              },
+                              "imei_reported_at": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": "",
+                                "format": "date-time"
+                              }
+                            }
                           }
-                        },
-                        "cursor": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "has_more": {
-                          "type": "boolean"
                         }
-                      },
-                      "required": [
-                        "items",
-                        "cursor",
-                        "has_more"
-                      ]
+                      }
                     }
                   ]
                 }
@@ -1786,7 +1827,28 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "reported_imei": {
+                      "type": "string",
+                      "maxLength": 15,
+                      "description": "Reported modem IMEI. Administrator and operator only.",
+                      "pattern": "^[0-9]{15}$"
+                    },
+                    "imei_report_source": {
+                      "type": "string",
+                      "enum": [
+                        "sms",
+                        "sim"
+                      ]
+                    },
+                    "imei_reported_at": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "format": "date-time"
+                    }
+                  }
                 }
               }
             }
@@ -30534,7 +30596,7 @@
                   "serial": {
                     "type": "string",
                     "maxLength": 64,
-                    "description": ""
+                    "description": "Omit or leave empty to keep the saved serial. If there is no saved serial, the first authorized download supplies it."
                   }
                 },
                 "required": [

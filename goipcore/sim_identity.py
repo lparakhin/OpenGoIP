@@ -7,6 +7,7 @@ import re
 
 ICCID = re.compile(r'([0-9]{18,22})[Ff]?')
 IMSI = re.compile(r'([0-9]{6,15})')
+IMEI = re.compile(r'([0-9]{15})')
 MSISDN = re.compile(r'(\+?[0-9]{3,20})')
 
 

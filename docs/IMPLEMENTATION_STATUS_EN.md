@@ -34,6 +34,8 @@ Stage 15 adds native listeners and encrypted credentials for SMS, RADMIN, and Re
 
 The PostgreSQL portal saves device inventory and connection credentials in one operation. The native installer finds the VPS public IPv4 address and configures systemd, Nginx, PostgreSQL, and the host firewall. The device form uses that address for Auto-provision. Schema 25 adds automatic SIM inventory from bank reports and Remote SIM rejection details. [VPS installation](NATIVE_DEPLOYMENT_EN.md) · [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
 
+Schema 30 adds modem IMEI from SMS or Remote SIM reports. The inventory also records equipment identity from the device web status page and learns a missing serial number from an authorized profile download. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-equipment-and-modem-identity)
+
 # English edition0.18
 
 Portal text, API/core messages, CLI messages, documentation, and development prompts now use English. The current code is still the stdlib/SQLite prototype. This language change does not complete production stages or hardware admission. See ENGLISH_EDITION_DELIVERY_EN.md and english_validation.json.

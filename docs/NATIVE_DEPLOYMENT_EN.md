@@ -151,7 +151,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":29}` for the release that adds automatic assignment on enrolled TCP endpoints. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":30}` for the release that records modem IMEI and learns equipment identity. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 
@@ -186,7 +186,11 @@ The restore requires an empty native database. It revokes old web sessions and p
 
 ## Read equipment details and inspect traffic
 
-Use **Read device details** on the gateway or SIM Bank. The RADMIN web session reads the device status page. Sign in with the equipment's web credentials if the device asks for them. Then refresh the device list. The equipment report shows the serial number, firmware, and model that the device supplied.
+Open **Web interface** on the gateway or SIM Bank and sign in to the device. The portal saves the serial number, firmware, and model from supported **Status** pages. Select **Refresh** in the device list to see the reported values. **Read device details** opens the specific identity page if you want to read it directly. These pages use the device's web credentials.
+
+If you use Auto-provision, leave a new device's serial number empty to learn it from the first authorized profile download. Keep the Provision Server URL specific to that device. [Auto-provision setup](DEVICE_AUTO_PROVISION_EN.md)
+
+In **GoIP lines**, administrators and operators can see the latest modem IMEI from an authenticated SMS Server keepalive or a Remote SIM A72 report. The device record shows the equipment serial number. The line record shows the modem IMEI.
 
 **Device connections** shows the source IP address, source port, Remote SIM command, and report length. Filter by **Remote SIM** and **Observed** to see the reset, peer type, SIM data, and gateway login or logout. The systemd journal shows listener messages. Run this command on the VPS.
 

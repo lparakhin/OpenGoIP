@@ -598,6 +598,21 @@ operation('delete', gateway_registration_route, 'Revoke device registration cred
 setup_route = '/api/v1/devices/{id}/setup'
 setup_secret = string('Leave empty to keep the saved credential.', 128, minLength=0, writeOnly=True)
 setup_legacy = {'wire_id': string(limit=128), 'secret': setup_secret}
+for resource, properties in (
+    ('devices', {'reported_serial': string(limit=64), 'reported_model': string(limit=96),
+                 'reported_firmware': string(limit=96), 'hardware_reported_at': string(format='date-time')}),
+    ('lines', {'reported_imei': string('Reported modem IMEI. Administrator and operator only.',
+                                      limit=15, pattern='^[0-9]{15}$'),
+               'imei_report_source': {'type': 'string', 'enum': ['sms', 'sim']},
+               'imei_reported_at': string(format='date-time')}),
+):
+    item_schema = {'type': 'object', 'properties': properties}
+    path = '/api/v1/' + resource
+    paths[path + '/{id}']['get']['responses']['200']['content']['application/json']['schema'] = item_schema
+    paths[path]['get']['responses']['200']['content']['application/json']['schema'] = {
+        'allOf': [{'$ref': '#/components/schemas/ListResult'},
+                  {'properties': {'items': {'type': 'array', 'items': item_schema}}}],
+    }
 setup_sim = {name: field for name, field in remote_sim_credentials['properties'].items()
              if name not in ('protocol', 'line', 'source_ip')}
 setup_sim['secret'] = {**setup_secret, 'maxLength': 63}
@@ -614,7 +629,7 @@ setup_fields = {
     }, ('wire_id', 'secret', 'line'))},
     'sim': {'anyOf': [request(setup_sim, ('base_id', 'secret')), {'type': 'null'}]},
     'provision': {'anyOf': [request({'profile': firmware_profile, 'refresh_seconds': refresh_interval,
-                                   'serial': string(limit=64)},
+                                   'serial': string('Omit or leave empty to keep the saved serial. If there is no saved serial, the first authorized download supplies it.', limit=64)},
                                    ('profile', 'refresh_seconds')), {'type': 'null'}]},
 }
 schemas['DeviceSetup'] = request(setup_fields, tuple(name for name in setup_fields if name not in ('source_ip', 'server_ip')))

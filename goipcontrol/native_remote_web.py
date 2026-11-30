@@ -344,13 +344,13 @@ def create_app(settings, config, broker):
                     headers=POLICY,
                 )
             if status == 200 and request.method == 'GET' and match[2] in (
-                device_identity.GATEWAY_STATUS, device_identity.BANK_STATUS,
+                device_identity.GATEWAY_STATUS, device_identity.STATUS_HTML,
             ):
                 kind = await authorize(device_kind=True)
-                expected = 'gateway' if match[2] == device_identity.GATEWAY_STATUS else 'simbank'
-                if kind == expected:
+                html_status = match[2] == device_identity.STATUS_HTML
+                if kind in device_identity.TARGETS and (html_status or kind == 'gateway'):
                     try:
-                        values = device_identity.parse(kind, payload)
+                        values = device_identity.parse(kind, payload, html=html_status)
                     except ValueError:
                         values = {}
                     if values:

@@ -108,10 +108,13 @@ class GatewayRegistrationTests(PostgresCase):
             unavailable('confirmed')
             sim = admin.post('/api/v1/sims', json={'label': 'Bench card', 'imsi': '250010123456789'},
                              headers={**headers, 'Idempotency-Key': uuid4().hex}).json()['id']
-            prior_report = b'req:1;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;'
+            prior_report = (b'req:1;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;'
+                            b'imei:490154203237518;')
             self.assertIsNotNone(gateway_listener.sms_registration(
                 self.settings, bytes.fromhex('a1' * 32), prior_report, '127.0.0.1', 17000,
             ))
+            reported = admin.get('/api/v1/lines/' + line).json()
+            self.assertEqual((reported['reported_imei'], reported['imei_report_source']), ('490154203237518', 'sms'))
             assignment = admin.post('/api/v1/bindings', json={'sim_id': sim, 'line_id': line},
                                     headers={**headers, 'Idempotency-Key': uuid4().hex}).json()['id']
             unavailable('confirmed')

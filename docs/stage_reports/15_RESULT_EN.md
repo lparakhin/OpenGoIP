@@ -2,6 +2,18 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Automatic equipment and modem identity
+
+The bench capture shows a gateway A72 modem IMEI and an SMS keepalive with IMEI, IMSI, and GSM status. The captured bank A1 carries a slot ID. The captured registration data gives no equipment firmware or serial field. The firmware status pages provide these values after web authentication. The Auto-provision request contains the serial in the file name.
+
+| Requirement | Evidence and verification |
+|---|---|
+| INV-01, COMP-P0-06 | The gateway status frame contains the equipment serial and firmware. Its status XML also contains the model. SMBT32 reports the three fields in its status table. Native RADMIN socket tests check the normal HTML pages and the direct XML read. [GoIP frame](../../research/firmware_analysis/extracted/goip1_root/usr/share/httpd/default/en_US/frame.html#L89-L99) · [GoIP XML](../../research/firmware_analysis/extracted/goip1_root/usr/share/httpd/default/en_US/status.xml#L1-L9) · [SMBT32 status table](../../research/firmware_analysis/extracted/smb_app_lzma/share/httpd/default/en_US/include/status.html#L26-L46) |
+| COMP-P0-03 | The Auto-provision test checks source admission, learning the first authorized serial, and rejecting a different serial after enrollment. [Auto-provision evidence](../DEVICE_AUTO_PROVISION_EN.md#firmware-evidence) |
+| SIM-01, SIM-10 | Schema 30 stores the modem IMEI per line. The tests use authenticated SMS and Remote SIM reports. Device registration events retain command metadata. [Remote SIM commands](../NATIVE_SIM_PROTOCOL_SPEC_EN.md#5-teams-and-directions) |
+
+Verification includes `python3 tools/check_dev.py`, `bash tools/test_postgres.sh --ui`, `GOIP_TEST_MODULE=test_native_remote_web bash tools/test_postgres.sh --browser`, and `bash tools/test_postgres_restore.sh`. The restore exercise verified schema 30. The remote web path uses the existing operator session and device login. The same status pages remain available for a direct read. [Native VPS guide](../NATIVE_DEPLOYMENT_EN.md#read-equipment-details-and-inspect-traffic)
+
 ## Automatic SIM assignment over TCP
 
 Schema 29 adds the enrolled Remote SIM profile. A credential enrollment supplies the gateway or bank role. An assignment supplies dispatch authorization. The worker uses the enrolled transport and checks both active sessions, the selected slot identity, and the binding generation. The portal keeps the TCP and key settings of existing registrations. The new registration defaults to ordinary TCP.

@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import re
 
-from .sim_identity import ICCID, IMSI, MSISDN, identity
+from .sim_identity import ICCID, IMEI, IMSI, MSISDN, identity
 
 
 MAX_DATAGRAM = 8192
@@ -132,7 +132,7 @@ def parse_event(raw: bytes, profile: Profile) -> Event:
         for name in (b'signal', b'gsm_status', b'pro', b'CELLINFO', b'CGATT', b'BCCH'):
             if name in fields:
                 metadata[name.decode('ascii')] = fields[name].decode(profile.wire_encoding)[:256]
-        for name, pattern in ((b'imsi', IMSI), (b'iccid', ICCID), (b'num', MSISDN)):
+        for name, pattern in ((b'imsi', IMSI), (b'iccid', ICCID), (b'num', MSISDN), (b'imei', IMEI)):
             value = identity(fields.get(name, b'').decode('ascii', errors='replace').strip(), pattern)
             if value:
                 metadata[name.decode('ascii')] = value

@@ -1,6 +1,7 @@
 """SIM identity and GSM registration from authenticated GoIP keepalives."""
 from .simbank_observations import matches_card
 from .native_sim_relay import observe_gateway
+from .device_identity import save_imei
 
 
 LIVE_REPORT = (
@@ -34,7 +35,10 @@ def record(db, credential, event, peer):
         (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state,
          credential['device_id'], credential['line']),
     ).fetchone()
-    if not saved or not (iccid or imsi):
+    if not saved:
+        return
+    save_imei(db, credential['device_id'], credential['line'], 'sms', credential['generation'], fields.get('imei'))
+    if not (iccid or imsi):
         return
     observe_gateway(db, saved['line_id'], iccid, imsi)
     matches = db.execute(

@@ -16,7 +16,7 @@ from portal.db import uid
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
-from . import device_connections, native_sim_relay, native_simbank, remote_sim_registration as records
+from . import device_connections, device_identity, native_sim_relay, native_simbank, remote_sim_registration as records
 
 
 LOG = logging.getLogger(__name__)
@@ -111,6 +111,9 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
                     wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
                     payload_bytes=len(frame.payload),
                 )
+            if frame.command == wire.MODULE_IMEI:
+                device_identity.save_imei(db, entry['device_id'], entry['ordinal'], 'sim',
+                                          entry['generation'], frame.payload.decode('ascii', errors='replace'))
         if frame.source_role == wire.BANK and not native_simbank.record(
             db, entry, frame, peer, connection_id, established,
         ):

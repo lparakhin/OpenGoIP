@@ -42,18 +42,21 @@ def create_app(settings, network):
             return Response(status_code=404, headers=HEADERS)
         if source not in allowed or not hmac.compare_digest(device_setup.token(key, proof[1]), proof[2]):
             return Response(status_code=404, headers=HEADERS)
+        serial = name[1].decode('ascii')
         try:
             with Connection(settings) as db, db.write_transaction():
                 setup = db.execute(
-                    'SELECT c.*,d.capacity FROM device_setup c JOIN devices d ON d.id=c.device_id '
-                    'WHERE c.token_id=? AND (c.source_ip=? OR c.source_ip IS NULL) AND d.serial=? AND d.enabled=1',
-                    (proof[1], str(source), name[1].decode('ascii')),
+                    'SELECT c.*,d.capacity,d.serial FROM device_setup c JOIN devices d ON d.id=c.device_id '
+                    "WHERE c.token_id=? AND (c.source_ip=? OR c.source_ip IS NULL) AND d.serial IN ('',?) AND d.enabled=1",
+                    (proof[1], str(source), serial),
                 ).fetchone()
                 if not setup:
                     return Response(status_code=404, headers=HEADERS)
                 body = device_setup.render(db, key, setup['device_id'], settings.server_ipv4 or setup['server_ip'], setup['source_ip'],
                                            setup['profile'], setup['refresh_seconds'], setup['capacity'],
                                            setup['radmin'], setup['sms'], setup['sim'])
+                if not setup['serial']:
+                    db.execute("UPDATE devices SET serial=? WHERE id=? AND serial=''", (serial, setup['device_id']))
                 db.execute('UPDATE device_setup SET last_download=clock_timestamp() WHERE token_id=?', (proof[1],))
                 device_connections.write(db, 'provision', 'http', 'accepted',
                                          (str(source), request.client.port), setup['device_id'])

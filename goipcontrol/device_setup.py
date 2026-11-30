@@ -117,11 +117,13 @@ def configure(db, user, device, key, body, portal_host):
             'profile', 'refresh_seconds', 'serial',
         }:
             raise APIError(422, 'Complete the Auto-provision settings')
-        serial = provision.get('serial', device['serial'])
+        serial = provision.get('serial', '')
+        if serial == '':
+            serial = device['serial']
         profile = provision['profile']
         limits = PROFILES.get(profile) if isinstance(profile, str) else None
         if (limits is None or kind != limits[0] or not limits[1] <= device['capacity'] <= limits[2]
-                or not isinstance(serial, str) or not SERIAL.fullmatch(serial)):
+                or not isinstance(serial, str) or (serial and not SERIAL.fullmatch(serial))):
             raise APIError(422, 'Select a firmware profile that matches the device, line count, and serial number')
         refresh = integer(provision, 'refresh_seconds', None, 0, 86400)
         if serial != device['serial']:

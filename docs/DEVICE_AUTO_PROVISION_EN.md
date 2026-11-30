@@ -6,7 +6,7 @@ Open **Add gateway** or **Add SIM Bank**. One save creates the inventory entry a
 
 Use the native installer to start the firmware listeners. The installer finds the public IPv4 address, binds the listeners to that address, and opens the host firewall ports. Keep the gateway wrapping key in the protected platform environment. Devices can connect from sites with outbound NAT and changing public addresses. [VPS installation](NATIVE_DEPLOYMENT_EN.md)
 
-Auto-provision checks the serial number and the URL token. The firmware uses HTTP for the download. Treat the Provision Server URL as a password.
+Auto-provision checks the URL token and any source address restriction. If the device has a saved serial number, the request must contain that number. If the serial number is empty, the server saves the serial from the first authorized download. The firmware uses HTTP for the download. Treat the Provision Server URL as a password.
 
 The upgrade keeps saved source restrictions. To remove a restriction, open **Source address restriction** in **Device setup**, clear the address, and save. If a device uses individual registration settings, clear the address for each service in its registration form.
 
@@ -14,7 +14,7 @@ The upgrade keeps saved source restrictions. To remove a restriction, open **Sou
 
 1. Enter the ID and password from the device. A new gateway has RADMIN selected. A new SIMbank has Remote SIM selected. Open **Inventory options** to change the line or slot count.
 2. Select any other services that this device uses. For SMS Server, enter the SMS Client ID and password for each line. For Remote SIM, enter the numeric base ID and SIM password. Open **Remote SIM options** if the device uses a transport other than plain TCP or uses Short Command format.
-3. To publish a profile, select **Auto-provision**. Enter the exact device serial number and select the firmware profile. Set the refresh interval in seconds. Use `0` to turn off scheduled refresh.
+3. To publish a profile, select **Auto-provision**. Enter the exact device serial number or leave the field empty to learn it from the first authorized download. Select the firmware profile. Set the refresh interval in seconds. Use `0` to turn off scheduled refresh.
 4. The profile uses the installed platform IPv4 address. For manual registration, use that same address on the device.
 5. Save the setup. If you enabled Auto-provision, use **Copy Provision Server URL** and keep the final `?` in the URL.
 
@@ -31,7 +31,7 @@ The profiles use one address for the OpenGoIP listeners and one Remote SIM base 
 
 1. In the device web interface, enable **Auto-provision** and paste the URL into **Provision Server**. Use the firmware default URL pattern. To use DHCP, keep the Provision Server field empty and give the device's DHCP reservation the same URL in option 166.
 2. Save the device settings and restart the device during a maintenance period. The firmware appends its serial number and `.cfg`. GST also adds `&type=5vt` on startup.
-3. In **Device setup**, check **Last profile response**. Read back the downloaded settings in the device. Then check **Last accepted registration** for each service. A response from the server gives download evidence. The device read-back gives evidence that the firmware applied the settings.
+3. In **Device setup**, check **Last profile response** and the device serial number. Read back the downloaded settings in the device. Then check **Last accepted registration** for each service. A response from the server gives download evidence. The device read-back gives evidence that the firmware applied the settings.
 
 The device can download its current profile on subsequent requests. A mask marks each saved password. An administrator can select the eye icon to show one password over HTTPS. Leave the field empty to keep its value. Use **Revoke** in the individual registration form to remove saved credentials. Use **Delete** in the device list to remove a device and its credentials. If other records use the device, **Disable** stops registration and preserves those records.
 

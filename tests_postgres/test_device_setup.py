@@ -125,6 +125,30 @@ class DeviceSetupTests(PostgresCase):
             self.assertEqual(deleted.status_code, 200)
             self.assertEqual(gst.get(fetch).status_code, 404)
 
+    def test_first_authorized_download_pins_a_missing_serial(self):
+        migrate(self.settings)
+        body = fixture()
+        del body['serial']
+        body['setup']['provision']['serial'] = ''
+        with self.client() as portal, self.firmware() as device, self.firmware(OTHER_SITE) as other:
+            headers = self.login(portal)
+            created = self.submit(portal, headers, body)
+            self.assertEqual(created.status_code, 200, created.text)
+            path = self.path(created.json()['id'])
+            saved = portal.get(path).json()
+            self.assertEqual(saved['serial'], '')
+            url = saved['setup']['provision_url']
+            self.assertEqual(other.get(url + 'WrongSite.cfg').status_code, 404)
+            self.assertEqual(portal.get(path).json()['serial'], '')
+            self.assertEqual(device.get(url + 'LearnedSerial01.cfg&type=5vt').status_code, 200)
+            self.assertEqual(portal.get(path).json()['serial'], 'LearnedSerial01')
+            self.assertEqual(device.get(url + 'OtherSerial02.cfg').status_code, 404)
+            self.assertEqual(device.get(url + 'LearnedSerial01.cfg').status_code, 200)
+            self.assertEqual(self.submit(portal, headers, body['setup'], path=path).status_code, 200)
+            saved = portal.get(path).json()
+            self.assertEqual(saved['serial'], 'LearnedSerial01')
+            self.assertEqual(saved['setup']['provision_url'], url)
+
     def test_setup_without_address_and_reveal_one_credential(self):
         migrate(self.settings, target=19)
         migrate(self.settings)
