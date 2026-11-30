@@ -28,6 +28,20 @@ PLAN_FIELDS = (
     'binding_id', 'binding_generation',
 )
 
+NATIVE_MODES = ('sms_native', 'sim_native')
+SIM_NATIVE_OPERATIONS = ('sim.bind', 'sim.unbind')
+
+
+def admits_native_sim(profile, device, operation):
+    return (
+        (profile['model'], profile['firmware']) == (device['model'], device['firmware'])
+        and operation in profile['capabilities']
+        and (
+            (profile['code'] == 'native-sim-framed' and profile['evidence_kind'] in ('static', 'hardware'))
+            or (profile['code'] == 'native-sms-utf8' and profile['evidence_kind'] == 'hardware')
+        )
+    )
+
 
 def change_status(db, job_id, status, reason):
     db.execute('UPDATE jobs SET status=?, reason=? WHERE id=?', (status, reason, job_id))
@@ -49,15 +63,28 @@ def plan_snapshot(db, job, *, mode='simulation'):
             device_id = row(db, 'lines', line_id, actor)['device_id']
         device = row(db, 'devices', device_id, actor)
         profile_id = device['profile_id']
-        if not device['enabled'] or profile_id is None:
-            raise QueueError('The device needs an enabled execution profile')
-        profile = row(db, 'device_profiles', profile_id)
-        evidence = 'hardware' if mode == 'sms_native' else 'synthetic'
-        if profile['evidence_kind'] != evidence or job['kind'] not in profile['capabilities']:
-            raise QueueError('The execution profile does not admit this operation')
-        if mode == 'sms_native' and (profile['code'] != 'native-sms-utf8' or
-                (device['model'], device['firmware']) != (profile['model'], profile['firmware'])):
-            raise QueueError('The hardware profile must match the installed model and firmware')
+        if mode == 'sim_native' and job['kind'] == 'sim.unbind':
+            # A route can be removed after its equipment profile is revoked or its device disabled.
+            previous = db.execute(
+                'SELECT p.profile_id FROM native_sim_routes r JOIN job_plans p ON p.job_id=r.job_id '
+                'WHERE r.binding_id=? AND r.generation=? AND p.device_id=?',
+                (subject['id'], subject['generation'] - 1, device_id),
+            ).fetchone()
+            if not previous:
+                raise QueueError('The assignment did not reach native dispatch')
+            profile_id = previous['profile_id']
+        else:
+            if not device['enabled'] or profile_id is None:
+                raise QueueError('The device needs an enabled execution profile')
+            profile = row(db, 'device_profiles', profile_id)
+            evidence = 'hardware' if mode == 'sms_native' else 'synthetic'
+            admitted = (admits_native_sim(profile, device, job['kind']) if mode == 'sim_native'
+                        else profile['evidence_kind'] == evidence and job['kind'] in profile['capabilities'])
+            if not admitted:
+                raise QueueError('The execution profile does not admit this operation')
+            if mode == 'sms_native' and (profile['code'] != 'native-sms-utf8' or
+                    (device['model'], device['firmware']) != (profile['model'], profile['firmware'])):
+                raise QueueError('The hardware profile must match the installed model and firmware')
 
         binding = None
         if target == 'bindings':
@@ -146,13 +173,13 @@ def start_attempt(db, lease):
     if updated.rowcount != 1:
         raise QueueError('The worker lease expired before execution')
     mode = db.execute('SELECT execution_mode FROM job_plans WHERE job_id=?', (lease.job_id,)).fetchone()['execution_mode']
-    reason = 'Native transmission started' if mode == 'sms_native' else 'Synthetic execution started'
+    reason = 'Native transmission started' if mode in NATIVE_MODES else 'Synthetic execution started'
     change_status(db, lease.job_id, 'dispatching', reason)
     return True
 
 
 def execution_mode(mode):
-    if mode not in ('simulation', 'sms_lab', 'sim_lab', 'pcsc_lab', 'softsim_lab', 'activity_call_lab', 'sms_native'):
+    if mode not in ('simulation', 'sms_lab', 'sim_lab', 'pcsc_lab', 'softsim_lab', 'activity_call_lab', *NATIVE_MODES):
         raise QueueError('Select a supported execution mode')
     return mode
 
@@ -170,7 +197,7 @@ def queue_in_transaction(db, job_id, mode):
         raise QueueError('Only a job waiting for an adapter can enter simulation')
     allowed = {
         'sms_lab': ('sms.send', 'ussd.start'), 'sms_native': ('sms.send', 'ussd.start'), 'activity_call_lab': ('activity.call',),
-        **dict.fromkeys(('sim_lab', 'pcsc_lab', 'softsim_lab'), ('sim.bind', 'sim.unbind')),
+        **dict.fromkeys(('sim_lab', 'pcsc_lab', 'softsim_lab', 'sim_native'), SIM_NATIVE_OPERATIONS),
     }
     if mode in allowed and job['kind'] not in allowed[mode]:
         raise QueueError('The job does not match the selected lab worker')
@@ -186,7 +213,7 @@ def queue_in_transaction(db, job_id, mode):
     fields = ','.join(('job_id', *PLAN_FIELDS, 'execution_mode'))
     placeholders = ','.join('?' for _ in range(len(snapshot) + 2))
     db.execute(f'INSERT INTO job_plans ({fields}) VALUES({placeholders})', (job_id, *snapshot, mode))
-    change_status(db, job_id, 'queued', 'Waiting for a native gateway session' if mode == 'sms_native'
+    change_status(db, job_id, 'queued', 'Waiting for a native device session' if mode in NATIVE_MODES
                   else 'Queued for synthetic execution')
 
 
@@ -195,7 +222,7 @@ class JobQueue:
         self.settings = settings
 
     def queue_simulation(self, job_id: str, *, mode='simulation'):
-        if mode == 'sms_native':
+        if mode in NATIVE_MODES:
             raise QueueError('Native admission must use the portal request')
         with Connection(self.settings) as db, db.write_transaction():
             require_current_schema(db)
@@ -238,7 +265,7 @@ class JobQueue:
                 "clock_timestamp() + (? * INTERVAL '1 second') FROM job_attempts WHERE job_id=? RETURNING fence",
                 (attempt_id, job_id, queued['device_id'], worker_id, seconds, job_id),
             ).fetchone()
-            change_status(db, job_id, 'claimed', 'The native worker holds the lease' if mode == 'sms_native'
+            change_status(db, job_id, 'claimed', 'The native worker holds the lease' if mode in NATIVE_MODES
                           else 'A synthetic worker holds the lease')
             return Lease(attempt_id, job_id, worker_id, attempt['fence'])
 

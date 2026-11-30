@@ -91,6 +91,19 @@ You can also request a read through RADMIN.
 
 The action reads the firmware status report through RADMIN. A slot with power off has unknown presence. The report adds a card to inventory if it supplies an ICCID or IMSI.
 
+## Assign a card from an SMBT32
+
+1. In **SIM bindings**, remove the previous assignment if it has **Remove**. Use **Release** if the previous assignment reached the SIM worker.
+2. Open **Device setup** for the GoIP and for the bank. In **Remote SIM**, select **TCP with RC4 · 56212**. Keep the base ID and SIM password for each device. Set an **Encryption Key** for each device.
+3. In the GoIP firmware, open **Preferences → Remote SIM**. Use the VPS address, the gateway's existing base ID and SIM password, **TCP**, the same **Encryption Key** as for this gateway in OpenGoIP, and **Long Command**.
+4. In the bank firmware, open **Configurations → SIM Bank Setting**. Set **Operation Mode** to **Use External SIM Server** and **SIM Data Communications with** to **SIM Server**. In the client section, use the VPS address, the bank's base ID and SIM password, and **TCP**. Fill in the **Encryption Key** shown below the client settings. Use the same value as for this bank in OpenGoIP. For both devices, enter the address without a port. The firmware selects 56212 when the key is set.
+5. Wait for **Accepted** under **Remote SIM** for the required gateway line and bank slot. Verify the card's ICCID or IMSI in **SIM cards**.
+6. For each device, open **Hardware profile → Admit Remote SIM**. Enter the actual model and firmware. Read them with **Read device details** or on the original device status page. This profile enables a bench test on the selected firmware.
+7. Select **SIM bindings → Assign SIM**. Select the card and the gateway line. The operation restarts the selected modem.
+8. Open the binding details and check **Remote SIM path**. The status shows the reset, the first card data, and confirmation from a gateway report. **Cellular registration** is a separate field. If the path closes before confirmation, use **Release** before assigning the card again. After a confirmed assignment reconnects, the server waits for a new reset request.
+
+TCP 56012 supports registration and known status reports. TCP 56212 supplies the length field for card data. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md)
+
 ## Admit SMS and USSD
 
 Authenticated incoming UTF-8 SMS appear in **SMS → Inbox** after the gateway registers on the SMS Server. The receiver saves a message before it acknowledges the packet. A repeated packet receives an ACK without a duplicate inbox item.
@@ -140,7 +153,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":27}` for the release that adds equipment reports. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":28}` for the release that adds the native SIM path. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 
@@ -177,22 +190,27 @@ The restore requires an empty native database. It revokes old web sessions and p
 
 Use **Read device details** on the gateway or SIM Bank. The RADMIN web session reads the device status page. Sign in with the equipment's web credentials if the device asks for them. Then refresh the device list. The equipment report shows the serial number, firmware, and model that the device supplied.
 
-**Device connections** shows the source IP address, source port, Remote SIM command, and diagnostic report length. The systemd journal shows listener messages. Run this command on the VPS.
+**Device connections** shows the source IP address, source port, Remote SIM command, and report length. Filter by **Remote SIM** and **Observed** to see the reset, peer type, SIM data, and gateway login or logout. The systemd journal shows listener messages. Run this command on the VPS.
 
 ```sh
 journalctl -u opengoip@gateway-listen.service -u opengoip@remote-sim-listen.service --since '10 minutes ago' --no-pager
 ```
 
-To inspect complete wire bytes, use a short packet capture on the VPS. Replace the two example values with the current source IP addresses from **Device connections**. Use the public network interface on the VPS.
+To inspect complete wire bytes, start a short packet capture on the VPS as root. Replace the two example addresses with the current source IP addresses from **Device connections**. Use the public network interface shown by `ip -br -4 addr`. Run one **Assign SIM** operation after tcpdump starts. Record the test time and selected line and slot.
 
 ```sh
+apt-get update && apt-get install -y tcpdump
 umask 077
 capture=$(mktemp /root/opengoip-devices.XXXXXX.pcap)
 gateway=192.0.2.10
 bank=192.0.2.20
-timeout 60s tcpdump -i eth0 -nn -s 0 -U -c 400 -w - \
-  "(host $gateway or host $bank) and (tcp port 1920 or tcp port 56012 or tcp port 56212 or udp port 44444 or udp port 56011 or udp port 56211)" > "$capture"
-tcpdump -nn -r "$capture"
+TZ=Europe/Moscow date --iso-8601=seconds
+printf 'Capture file %s\n' "$capture"
+timeout --signal=INT 90s tcpdump -i eth0 -nn -s 0 -U -c 1500 -w - \
+  "(host $gateway or host $bank) and (tcp port 1920 or tcp port 56012 or tcp port 56212 or udp port 44444 or udp port 56011 or udp port 56211)" > "$capture" || test "$?" -eq 124
+tcpdump -nn -tt -q -r "$capture" > "${capture%.pcap}.headers.txt"
 ```
 
-Use `tcpdump -nn -XX -r "$capture"` on the VPS to see the bytes in each packet. To examine the complete TCP stream, open the capture in Wireshark and use **Follow TCP Stream**. Keep the capture private. It can contain SMS registration passwords, SMS text, and SIM data. Share only the relevant packet headers and decoded fields with those values removed. Remove the capture after the inspection.
+Use `tcpdump -nn -XX -r "$capture"` on the VPS to see the bytes in each packet. To inspect a complete TCP stream, open the capture in Wireshark and use **Follow TCP Stream**. The TCP 56212 and RADMIN captures contain encrypted frames. Use **Device connections** for the Remote SIM command numbers. Keep the PCAP private. It can contain credentials, SMS text, and SIM data. Share the headers file and relevant portal events.
+
+Use the signed-in device web interface to get the firmware fields. Open its **Status** page, then use the browser's **Network** panel to view the response. The GoIP firmware uses `/default/en_US/status.xml?type=base` for `sn`, `version`, and `model`. Its `type=gsm` response gives the line's SIM state, cellular registration, serving operator, IMSI, and ICCID. The SMBT32 uses `/default/en_US/status.html` for equipment identity and `/default/en_US/sim_status.xml` for slot status. Export only the fields required for the investigation.

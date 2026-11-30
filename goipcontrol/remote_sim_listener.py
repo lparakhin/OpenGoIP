@@ -15,16 +15,16 @@ from portal.db import uid
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
-from . import device_connections, native_simbank, remote_sim_registration as records
+from . import device_connections, native_sim_relay, native_simbank, remote_sim_registration as records
 
 
 LOG = logging.getLogger(__name__)
 CONNECTION_LIMIT = 256
 FIRST_REGISTRATION_SECONDS = 5
 REGISTRATION_IDLE_SECONDS = 120
-MAX_PACKET = records.SIGNED_LENGTH + wire.MAX_MODULE_LOG
+MAX_PACKET = wire.MAX_FRAME - 4
 MODULE_PATH_REQUESTS = {50: 'card_reset_pending', 200: 'peer_type_pending'}
-ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *MODULE_PATH_REQUESTS, wire.MODULE_LOG)
+ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *wire.MODULE_STATE, *MODULE_PATH_REQUESTS, wire.MODULE_LOG)
 MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND (c.source_ip=? OR c.source_ip IS NULL) AND c.transport=?'
 
 
@@ -36,6 +36,9 @@ class Admitted:
     wire_id: int
     role: int
     password: bytes = field(repr=False)
+    frame: wire.SignedFrame = field(repr=False)
+    device_id: str
+    ordinal: int
 
 
 @dataclass(frozen=True)
@@ -71,7 +74,8 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
 
     if (frame.source_role, frame.wire_id) != (entry['role'], entry['wire_id']):
         return failure('endpoint_mismatch')
-    if frame.command not in ADMITTED_COMMANDS:
+    framed = transport == native_sim_relay.MODE
+    if frame.command not in ADMITTED_COMMANDS and not (framed and frame.command in wire.RELAY_COMMANDS):
         return failure('unsupported_message')
     if generation and entry['generation'] != generation:
         return failure('endpoint_mismatch')
@@ -79,10 +83,13 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
         return failure('signature_mismatch')
     registration = frame.command in wire.REGISTER
     path_request = MODULE_PATH_REQUESTS.get(frame.command)
+    observation = wire.MODULE_STATE.get(frame.command) or (
+        'gateway_diagnostic' if frame.command == wire.MODULE_LOG else None
+    )
     with db.write_transaction():
         if not db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone():
             return failure('endpoint_mismatch')
-        if path_request or frame.command == wire.MODULE_LOG:
+        if path_request or observation or frame.command in wire.RELAY_COMMANDS:
             if (transport.startswith('tcp') and not established) or (
                 transport.startswith('udp') and not db.execute(
                     "SELECT 1 FROM remote_sim_credentials WHERE generation=? AND last_seen>clock_timestamp()-interval '120 seconds'",
@@ -90,12 +97,13 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
                 ).fetchone()
             ):
                 return failure('registration_required')
-            device_connections.write(
-                db, 'sim', transport, 'pending' if path_request else 'observed', peer,
-                entry['device_id'], entry['ordinal'], reason=path_request or 'gateway_diagnostic',
-                wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
-                payload_bytes=len(frame.payload),
-            )
+            if observation or (path_request and not framed):
+                device_connections.write(
+                    db, 'sim', transport, 'pending' if path_request else 'observed', peer,
+                    entry['device_id'], entry['ordinal'], reason=path_request or observation,
+                    wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
+                    payload_bytes=len(frame.payload),
+                )
         if frame.source_role == wire.BANK and not native_simbank.record(
             db, entry, frame, peer, connection_id, established,
         ):
@@ -108,7 +116,8 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     if registration:
         reply = (wire.encode_transport(frame.encode(), transport, cipher)
                  if transport.endswith('_rc4') else frame.encode())
-    return Admitted(reply, entry['generation'], cipher, frame.wire_id, frame.source_role, password)
+    return Admitted(reply, entry['generation'], cipher, frame.wire_id, frame.source_role, password,
+                    frame, entry['device_id'], entry['ordinal'])
 
 
 def register(settings, key, packet, source, transport, generation=None, *, port=None,
@@ -256,6 +265,7 @@ class SimConnections:
         self.key = key
         self.allowed = allowed
         self.clients = 0
+        self.relay = native_sim_relay.NativeRelay(settings)
 
     async def handle(self, reader, writer, mode):
         peer = writer.get_extra_info('peername')
@@ -266,6 +276,7 @@ class SimConnections:
         admitted = None
         connection_id = uid()
         established = False
+        relay_session = None
         next_header = None
         try:
             while True:
@@ -300,6 +311,14 @@ class SimConnections:
                     established = True
                     writer.write(admitted.reply)
                     await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
+                    if mode == native_sim_relay.MODE and relay_session is None:
+                        relay_session = native_sim_relay.Session(
+                            connection_id, admitted.generation, admitted.wire_id, admitted.role,
+                            admitted.device_id, admitted.ordinal, admitted.cipher, writer,
+                        )
+                        await self.relay.register(relay_session)
+                if relay_session is not None:
+                    await self.relay.handle(relay_session, admitted.frame, peer)
         except (TimeoutError, asyncio.IncompleteReadError, ConnectionError, ValueError, InvalidTag):
             pass
         except Exception:
@@ -307,6 +326,8 @@ class SimConnections:
         finally:
             self.clients -= 1
             writer.close()
+            if relay_session is not None:
+                await self.relay.disconnect(relay_session)
 
 
 async def listen(settings, host, network):
@@ -315,15 +336,17 @@ async def listen(settings, host, network):
     with Connection(settings) as db:
         require_current_schema(db)
     connections = SimConnections(settings, key, allowed)
+    servers = []
     datagrams = []
     async with AsyncExitStack() as stack:
         for mode, port in records.TRANSPORTS.items():
             if mode.startswith('tcp'):
                 server = await asyncio.start_server(
                     lambda reader, writer, mode=mode: connections.handle(reader, writer, mode),
-                    host, port, family=socket.AF_INET,
+                    host, port, family=socket.AF_INET, start_serving=False,
                 )
                 await stack.enter_async_context(server)
+                servers.append(server)
             else:
                 listener = SimDatagrams(settings, key, allowed, mode)
                 transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
@@ -331,7 +354,11 @@ async def listen(settings, host, network):
                 )
                 stack.callback(transport.close)
                 datagrams.append(listener)
+        await asyncio.to_thread(connections.relay.close_previous_sessions)
+        for server in servers:
+            await server.start_serving()
         LOG.info('Remote SIM device registration listeners are active')
         async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(connections.relay.maintenance())
             for listener in datagrams:
                 tasks.create_task(listener.run())

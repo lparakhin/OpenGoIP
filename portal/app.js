@@ -5,7 +5,7 @@ let softsimTemplates=[], softsimRows=[];
 let simSummaryFilters={};
 let summaryEnabled=false, summaryAssets, closeSummary, closeRecords;
 const oldSummaryTitle='Platform overview';
-const statusNames={unknown:'Unknown',present:'Present',absent:'Empty',on:'On',off:'Off',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',issued:'Grant issued',ready:'Ready',active:'Active',expired:'Expired',revoked:'Closed',queued:'Queued',claimed:'Claimed',dispatching:'Executing simulation',simulated:'Simulation complete',bound:'Confirmed',registered:'Registered',not_registered:'Not registered',unbound:'Unbound',assignment_requested:'Assign SIM',awaiting_confirmation:'Awaiting gateway confirmation',different_sim:'Different SIM on line',observation_stale:'Gateway report expired',card_unavailable:'Card unavailable',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
+const statusNames={unknown:'Unknown',present:'Present',absent:'Empty',on:'On',off:'Off',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',issued:'Grant issued',ready:'Ready',active:'Active',expired:'Expired',revoked:'Closed',queued:'Queued',claimed:'Claimed',dispatching:'Executing',succeeded:'Completed',simulated:'Simulation complete',bound:'Confirmed',registered:'Registered',not_registered:'Not registered',unbound:'Unbound',assignment_requested:'Assign SIM',awaiting_confirmation:'Awaiting gateway confirmation',different_sim:'Different SIM on line',observation_stale:'Gateway report expired',card_unavailable:'Card unavailable',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
 const labels={name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',reported_serial:'Reported serial number',reported_model:'Reported model',reported_firmware:'Reported firmware',hardware_reported_at:'Last equipment report',gateway_iccid:'ICCID reported by gateway',gateway_imsi:'IMSI reported by gateway',remote_sim_path:'Remote SIM path',gateway_sim_wire_id:'Remote SIM line ID',bank_sim_wire_id:'Remote SIM slot ID',gateway_sim_seen_at:'Line Remote SIM registration',bank_sim_seen_at:'Slot Remote SIM registration',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'MSISDN',operator:'Operator override',home_country:'Home country',home_operator:'Home operator',serving_operator:'Serving operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
 const specs={
  dashboard:{title:'Platform overview',desc:'Infrastructure status and recent activity.',icon:'grid'},
@@ -89,7 +89,11 @@ function cell(key,value){
     remote_sim_setup_required:'Configure Remote SIM for the line and bank',
     gateway_sim_registration_missing:'No recent line registration',
     bank_sim_registration_missing:'No recent slot registration',
-    relay_unavailable:'Line and slot registered. Card relay is unavailable.'}[value]||'—');
+    relay_unavailable:'Check TCP with RC4, hardware profiles, and the card in the selected slot.',
+    relay_wait_reset:'SIM path open. Waiting for a gateway reset request.',
+    relay_reset:'Reset sent to the bank. Waiting for card data.',
+    relay_confirming:'SIM data passed. Waiting for the gateway to report the assigned card.',
+    relay_closed:'SIM path closed. Release the assignment before assigning again.'}[value]||'—');
 if(key.endsWith('_at')||key==='last_seen')return date(value);if(key==='enabled')return `<span class="badge ${value?'good':''}">${value?'Yes':'No'}</span>`;if(['status','transport_state','gsm_state','presence','desired_state','observed_state','binding_state','registration_state','delivery_state','direction'].includes(key))return badge(value);const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[key];if(ref)return esc(entityName(ref,value));return esc(value==null||value===''?'—':value);}
 const notice=()=>summaryEnabled?'':`<div class="notice"><span>◉</span><div><strong>Development mode.</strong> Inventory and jobs are stored on this server. Device adapters are not connected. No commands are sent to gateways. Device status is not simulated.</div></div>`;
 function pageHead(s){return `<div class="page-head"><div><span class="eyebrow teal">GOIP CONTROL</span><h1>${s.title}</h1><p>${s.desc}</p></div><div class="head-actions"><button data-action="refresh">Refresh</button>${s.create&&editable(s.table)?`<button class="primary" data-action="create">＋ ${s.create}</button>`:''}</div></div>`;}
@@ -138,7 +142,10 @@ async function connectionPage(spec,ticket){
     encrypted_frame:'Encrypted packet could not be read',endpoint_mismatch:'Endpoint changed on this connection',
     stale_connection:'Newer connection is active',registration_required:'Register before sending a SIM command',
     card_reset_pending:'SIM reset requested. The card path is unavailable.',peer_type_pending:'Peer type requested. The card path is unavailable.',
-    gateway_diagnostic:'Gateway diagnostic report',radmin_registration_invalid:'RADMIN credentials or registration format did not match'};
+    gateway_diagnostic:'Gateway diagnostic report',module_login:'Gateway reported GSM login',module_logout:'Gateway reported GSM logout',
+    peer_type_relay:'Peer type message forwarded',card_reset_relay:'SIM reset forwarded to bank',
+    card_data_relay:'First SIM data forwarded to gateway',
+    radmin_registration_invalid:'RADMIN credentials or registration format did not match'};
   const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
     <form class="toolbar" id="connection-filters">
@@ -979,11 +986,28 @@ async function showHardwareProfile(id){
       <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256"></label>
       <label>Profile<select name="profile_id"><option value="">No execution profile</option>${options}</select></label>
       ${device.kind==='gateway'?'<p class="field-hint">Native SMS and USSD require a tested profile for this model and firmware.</p>':''}
+      <p class="field-hint">Remote SIM requires a profile on the gateway and SIM Bank.</p>
     </div>
     <p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Close</button>
       ${device.kind==='gateway'?`<button type="button" data-native-profile="${esc(id)}">Add tested profile</button>`:''}
+      <button type="button" data-native-sim-profile="${esc(id)}">Admit Remote SIM</button>
       <button type="submit" class="primary">Save profile</button></div>
+  </form>`);
+}
+
+async function newNativeSimProfile(id){
+  const device=await api('devices/'+encodeURIComponent(id));
+  modal('Admit Remote SIM',`<form id="entity-form" data-new-native-sim-profile="${esc(id)}">
+    <div class="entity-form-fields">
+      <label>Model<input name="model" value="${esc(device.model)}" maxlength="256" required></label>
+      <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256" required></label>
+      <p class="field-hint">Use TCP with RC4. Admit only the model and firmware on this device.</p>
+      <label><input type="checkbox" required> Allow Remote SIM testing. Assigning a SIM restarts the selected gateway modem.</label>
+    </div>
+    <p id="form-error" class="error" role="alert"></p>
+    <div class="modal-actions"><button type="button" data-hardware-settings="${esc(id)}">Back</button>
+      <button class="primary" type="submit">Create and assign profile</button></div>
   </form>`);
 }
 
@@ -1019,7 +1043,7 @@ function createForm(){
       <label>Name<input name="name" maxlength="256"></label>
       <label>${bank?'Slots':'Physical lines'}<input name="capacity" type="number" min="1" max="256" required value="${bank?32:1}"></label>
     </details>`:communications?communicationFields(table):fields[table].map(field).join('');
-  const jobHint=table==='bindings'?'<p class="field-hint">This saves a pending assignment. Check the observed status after the gateway reports its SIM.</p>':
+  const jobHint=table==='bindings'?'<p class="field-hint">For an admitted Remote SIM path, this restarts the selected gateway modem. Check the observed status after the gateway reports its SIM.</p>':
     createsJob&&!communications?'<p class="field-hint">A job will be created with the status "Waiting for adapter". No command will be sent to a device.</p>':'';
   const configHint=table==='configs'?'<p class="field-hint">Only a redacted preview is saved. It cannot be used to restore the configuration.</p>':'';
   modal(create,`<form id="entity-form" ${managed?'data-create-setup':''} autocomplete="off">
@@ -1134,6 +1158,8 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     await showHardwareProfile(button.dataset.hardwareSettings);return;
   }if(button.dataset.nativeProfile){
     newNativeProfile(button.dataset.nativeProfile);return;
+  }if(button.dataset.nativeSimProfile){
+    await newNativeSimProfile(button.dataset.nativeSimProfile);return;
   }if(button.hasAttribute('data-eye')){
     await toggleCredential(button);return;
   }if(button.hasAttribute('data-copy-provision')){
@@ -1212,7 +1238,24 @@ if(form.id==='traffic-filters'){
   const hash='#connections'+(query.size?'?'+query:'');
   if(location.hash===hash)await load();else location.hash=hash;
   return;
-}if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.dataset.hardwareProfile||form.dataset.newNativeProfile){
+}if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.dataset.newNativeSimProfile){
+      const id=form.dataset.newNativeSimProfile;
+      const [device,{items}]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
+      const current=items.find(item=>item.id===device.profile_id);
+      const sms=current?.code==='native-sms-utf8'&&current.model===data.model&&current.firmware===data.firmware;
+      const code=sms?current.code:'native-sim-framed';
+      const revision=1+Math.max(0,...items.filter(item=>item.code===code).map(item=>item.revision));
+      const profile=await api('device-profiles',{method:'POST',body:JSON.stringify({
+        model:data.model,firmware:data.firmware,code,revision,device_kind:device.kind,
+        evidence_kind:sms?current.evidence_kind:'static',
+        evidence_ref:sms?current.evidence_ref:'Scheduler v1.21 and GoIP / SMBT32 static protocol evidence',
+        capabilities:[...new Set([...(sms?current.capabilities:[]),'sim.bind','sim.unbind'])],
+      })});
+      await api('devices/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({
+        model:data.model,firmware:data.firmware,profile_id:profile.id,
+      })});
+      await load();await showHardwareProfile(id);toast('Remote SIM profile saved.');return;
+    }if(form.dataset.hardwareProfile||form.dataset.newNativeProfile){
       const id=form.dataset.hardwareProfile||form.dataset.newNativeProfile;
       const values={model:data.model,firmware:data.firmware,profile_id:data.profile_id||null};
       if(form.dataset.newNativeProfile){

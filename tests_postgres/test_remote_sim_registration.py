@@ -1,10 +1,11 @@
 import asyncio
 import socket
+from types import SimpleNamespace
 from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import gateway_registration, remote_sim_listener
+from goipcontrol import gateway_registration, gateway_sim, remote_sim_listener
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcore import sim_transport as wire
@@ -46,10 +47,10 @@ class RemoteSimRegistrationTests(PostgresCase):
     def path(device):
         return '/api/v1/devices/' + device + '/registration'
 
-    def provision(self, client, headers, device, transport, *, source='127.0.0.1', base_id=BASE_ID):
+    def provision(self, client, headers, device, transport, *, source='127.0.0.1', base_id=BASE_ID, cipher=CIPHER):
         result = client.post(self.path(device), headers={**headers, 'Idempotency-Key': uuid4().hex}, json={
             'protocol': 'sim', 'line': 0, 'source_ip': source, 'base_id': base_id,
-            'transport': transport, 'secret': PASSWORD, 'encryption_key': CIPHER if transport.endswith('_rc4') else '',
+            'transport': transport, 'secret': PASSWORD, 'encryption_key': cipher if transport.endswith('_rc4') else '',
             'data_format': 'long' if device == self.gateway else '',
         })
         self.assertEqual(result.status_code, 200, result.text)
@@ -95,9 +96,121 @@ class RemoteSimRegistrationTests(PostgresCase):
                 report = admin.get('/api/v1/device-connections', params={
                     'result': 'observed', 'device_id': self.gateway,
                 }).json()['items']
-                self.assertEqual([(item['native_command'], item['native_payload_bytes']) for item in report if item['transport']==tcp],
-                                 [(71, len(b'fixture xV!C diagnostic'))])
+                self.assertEqual({(item['native_command'], item['native_payload_bytes']) for item in report if item['transport']==tcp},
+                                 {(30, 0), (71, len(b'fixture xV!C diagnostic'))})
                 self.assertNotIn('fixture xV!C diagnostic', str(report))
+
+    def test_framed_binding_exchange_confirmation_and_release(self):
+        with self.client() as client:
+            headers = self.login(client)
+            self.provision(client, headers, self.gateway, 'tcp_rc4', source=None)
+            bank_cipher = 'fixture-distinct-bank-key'
+            self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1, cipher=bank_cipher)
+            asyncio.run(self.exercise_relay(client, headers, bank_cipher.encode()))
+
+    async def exercise_relay(self, client, headers, bank_cipher):
+        connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.0/8'))
+        mode = 'tcp_rc4'
+        cipher = CIPHER.encode()
+        imsi, iccid = '250020123456789', '8912345678901234567'
+        bank_id = 101
+
+        async def receive(reader, key=cipher):
+            async with asyncio.timeout(5):
+                header = await reader.readexactly(8)
+                length = wire.encrypted_frame_size(header, key)
+                decoder = wire.EncryptedFrames(key)
+                return decoder.feed(header + await reader.readexactly(length - 8))[0]
+
+        async def exchange(writer, reader, ident, role, command, sequence, payload=b'', destination=None):
+            frame = reference.authenticated_packet(ident, command, role, sequence, PASSWORD.encode(), payload)
+            data = reference.encode_encrypted_tcp(frame, cipher if role == wire.MODULE else bank_cipher)
+            writer.write(data[:9])
+            await writer.drain()
+            writer.write(data[9:])
+            await writer.drain()
+            expected_id = ident if destination is None else destination
+            raw = await receive(reader, bank_cipher if expected_id == bank_id else cipher)
+            self.assertEqual(raw, frame[:4] + expected_id.to_bytes(4, 'little') + frame[8:])
+
+        def post(path, body):
+            response = client.post(path, json=body, headers={**headers, 'Idempotency-Key': uuid4().hex})
+            self.assertLess(response.status_code, 300, response.text)
+            return response.json()
+
+        async def handle(reader, writer):
+            await connections.handle(reader, writer, mode)
+
+        async with await asyncio.start_server(handle, '127.0.0.1', 0) as server:
+            address = server.sockets[0].getsockname()
+            module_reader, module_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.2', 0))
+            bank_reader, bank_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
+            maintenance = asyncio.create_task(connections.relay.maintenance())
+            try:
+                await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 7)
+                await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 8)
+                def bank_report(command, sequence, payload):
+                    return reference.encode_encrypted_tcp(reference.authenticated_packet(
+                        bank_id, command, wire.BANK, sequence, PASSWORD.encode(), payload,
+                    ), bank_cipher)
+                bank_writer.write(bank_report(76, 9, imsi.encode()) + bank_report(77, 10, (iccid + 'F').encode()))
+                await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 11)
+                sim = client.get('/api/v1/sims').json()['items'][0]
+                line = next(item for item in client.get('/api/v1/lines').json()['items'] if item['ordinal'] == 1)
+                assignment = post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
+                await exchange(module_writer, module_reader, ID, wire.MODULE, 101, 12)
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(module_reader.read(1), 0.15)
+                for index, (device_id, kind) in enumerate(((self.gateway, 'gateway'), (self.bank, 'simbank')), 1):
+                    profile = post('/api/v1/device-profiles', {
+                        'code': 'native-sim-framed', 'revision': index, 'device_kind': kind,
+                        'model': 'Fixture', 'firmware': '1.0', 'evidence_kind': 'static',
+                        'evidence_ref': 'Scheduler fixture', 'capabilities': ['sim.bind', 'sim.unbind'],
+                    })
+                    response = client.patch('/api/v1/devices/' + device_id, headers={
+                        **headers, 'Idempotency-Key': uuid4().hex,
+                    }, json={
+                        'model': 'Fixture', 'firmware': '1.0', 'profile_id': profile['id'],
+                    })
+                    self.assertEqual(response.status_code, 200, response.text)
+                await exchange(module_writer, module_reader, ID, wire.MODULE, 101, 13)
+                self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
+                await exchange(module_writer, bank_reader, ID, wire.MODULE, 200, ID, destination=bank_id)
+                await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                await exchange(bank_writer, module_reader, bank_id, wire.BANK, 201, 14, destination=ID)
+                atr = b'\x3b\x00\x78\x56\x21\x43'
+                await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 15, atr, destination=ID)
+                await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 16, b'\xa0\xa4\x00\x00\x02', destination=bank_id)
+                with Connection(self.settings) as db, db.write_transaction():
+                    credential = db.execute('SELECT * FROM gateway_credentials WHERE device_id=?', (self.gateway,)).fetchone()
+                    peer = ('127.0.0.2', 1234)
+                    gateway_registration.record(db, credential['generation'], peer)
+                    for sequence, report in enumerate(('250010123456789', imsi), 17):
+                        gateway_sim.record(db, credential, SimpleNamespace(
+                            metadata={'imsi': report, 'gsm_status': 'LOGIN'}, sequence=sequence,
+                        ), peer)
+                        current = db.execute('SELECT status FROM jobs WHERE id=?', (assignment['job_id'],)).fetchone()
+                        self.assertEqual(current['status'], 'succeeded' if report == imsi else 'dispatching')
+                module_writer.close()
+                await module_writer.wait_closed()
+                module_reader, module_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.4', 0))
+                await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 19)
+                self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(module_reader.read(1), 0.15)
+                await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                post('/api/v1/bindings/' + assignment['id'] + '/actions', {'action': 'release', 'expected_generation': 1})
+                self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 90))
+                with Connection(self.settings) as db:
+                    binding = db.execute('SELECT desired_state FROM bindings WHERE id=?', (assignment['id'],)).fetchone()
+                    self.assertEqual(binding['desired_state'], 'released')
+            finally:
+                maintenance.cancel()
+                await asyncio.gather(maintenance, return_exceptions=True)
+                for writer in (module_writer, bank_writer):
+                    writer.close()
+                    await writer.wait_closed()
 
     def test_dynamic_sources_on_all_transports(self):
         with self.client() as admin:
@@ -140,7 +253,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                                 b'fixture xV!C diagnostic').encode()
                 if mode == 'tcp_rc4':
                     report = wire.encode_transport(report, mode, CIPHER.encode())
-                writer.write(start[8:] + peer_type + reset + report[:26])
+                writer.write(start[8:] + self.packet(ID, 30, wire.MODULE, mode) + peer_type + reset + report[:26])
                 await writer.drain()
                 writer.write(report[26:] + followup)
                 await writer.drain()

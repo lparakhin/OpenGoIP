@@ -2,6 +2,20 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Native SIM assignment over TCP with RC4
+
+Schema 28 adds a native SIM job mode and a route record. The worker checks the binding generation, both authenticated TCP sessions, both device profiles, and the identity reported by the selected bank slot. The gateway receives C91 with value 1 and then C40. The server forwards A200/A201, A50, and A0. It changes only the wire ID before it encodes the frame for the receiving session. [Scheduler assignment and modem reset](../../research/implementation_spec/evidence/server/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/08052068__scheduler.c#L153-L205) · [Scheduler relay](../../research/implementation_spec/evidence/server/0805af3e_handle_msg.c) · [SMBT32 reset and peer type](../../research/firmware_analysis/results/smb_sim/annotated/0000ac74_FUN_0000ac74.c#L43-L86)
+
+| Requirement | Verification |
+|---|---|
+| SIM-01, SIM-02, SIM-03, SIM-06 | Two real TCP sockets carry independently encrypted synthetic gateway and bank frames. The test checks C91 and C40, peer type exchange, reset, and bidirectional A0. Fragmented and combined TCP writes preserve the original payloads. |
+| SIM-04, SIM-05, SIM-07, SIM-08 | The PostgreSQL test checks profile admission, a different IMSI, fresh confirmation, reconnect with a new source address, a new A50 after reconnect, and release. After an interrupted initial dispatch, the worker records an unknown outcome. |
+| SIM-10 | Connection events record command numbers and lengths. A30 and A31 record reported module state. A71 remains a diagnostic report. The journal and portal omit card data and credentials. |
+
+The test commands are `python3 tools/check_dev.py`, `bash tools/test_postgres.sh --ui`, `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh`, `npm run check:portal`, and `bash tools/test_postgres_restore.sh`. The PostgreSQL suite passed 105 tests. The restore exercise verified schema 28. [Capture procedure](../NATIVE_DEPLOYMENT_EN.md#read-equipment-details-and-inspect-traffic)
+
+Hardware acceptance still requires the specific GoIP firmware, modem, bank firmware, and SIM card. Plain TCP A0 framing, card startup for each modem, and cellular registration on the physical bench remain open.
+
 | Requirement | Evidence |
 |---|---|
 | SEC-01, SEC-03 to SEC-06, COMP-P0-03 | The optional service binds native ports to the configured device interface. It checks the source address, device ID, and credential. It bounds registration loads and exposes the last accepted registration separately from other network evidence. |

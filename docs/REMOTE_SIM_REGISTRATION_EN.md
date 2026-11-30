@@ -45,6 +45,16 @@ Open **Device connections** and select **Remote SIM** and **All devices** to ins
 
 After a slot registers, the bank's IMSI and ICCID reports add or update the card in **SIM cards**. The bank can report the identifiers separately. The slot view shows the card's presence as soon as it registers.
 
+## Bind a card through TCP with RC4
+
+Use an authenticated TCP with RC4 session for each endpoint. Authorize the gateway and SIM Bank profiles before making the assignment. The server checks the requested line, the assigned slot, and a SIM identifier from the current bank connection. It opens the route and sends C91 with value 1 and then C40 to the gateway. C40 restarts the gateway modem.
+
+The server forwards A200, A201, A50, and A0 to the other endpoint of the route. It changes the recipient ID and keeps the source role, digest, and payload. It encodes each outgoing frame with the receiving endpoint's key. The first bank A0 after the reset records SIM data transfer. A later gateway report supplies confirmation of the assigned SIM and its cellular registration.
+
+The server closes the route when its authorization or endpoints change. A confirmed assignment can use new sessions for the same endpoints. The server waits for a new A50 before forwarding card data on the new sessions. It sends no stored card data. An interrupted initial assignment requires a new operator action. The server does not infer A0 boundaries in TCP without RC4.
+
+[Installation and test procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32) · [Stage 15 report](stage_reports/15_RESULT_EN.md#native-sim-assignment-over-tcp-with-rc4)
+
 ## Auto-provision in the reviewed firmware
 
 The GoIP-1, GST, and SMBT32 firmware scripts download configuration when Auto-provision is enabled. At startup they use the configured Provision Server address. If this field is empty, they check the DHCP-provided address. DHCP option 166 is `cfgsvr`. In the GST and SMBT32 scripts, it takes precedence over the DHCP TFTP server value if both are present. Set Auto-provision and give the device a reachable first server address before it can download its profile. [GoIP-1 startup](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/autocfg.start) · [GST DHCP option](../research/firmware_analysis/extracted/gst_base/etc/dhcp.options) · [GST DHCP handling](../research/firmware_analysis/extracted/gst_base/etc/udhcpc/default.bound#L47-L57) · [SMBT32 startup](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/autocfg.start)

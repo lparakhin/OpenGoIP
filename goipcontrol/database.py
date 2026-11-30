@@ -46,6 +46,7 @@ MIGRATIONS = (
     Migration(25, '025_simbank_discovery.sql'),
     Migration(26, '026_sim_identity.sql'),
     Migration(27, '027_device_identity.sql'),
+    Migration(28, '028_native_sim_routes.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

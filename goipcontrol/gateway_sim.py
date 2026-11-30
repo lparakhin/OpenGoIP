@@ -1,5 +1,6 @@
 """SIM identity and GSM registration from authenticated GoIP keepalives."""
 from .simbank_observations import matches_card
+from .native_sim_relay import observe_gateway
 
 
 LIVE_REPORT = (
@@ -35,6 +36,7 @@ def record(db, credential, event, peer):
     ).fetchone()
     if not saved or not (iccid or imsi):
         return
+    observe_gateway(db, saved['line_id'], iccid, imsi)
     matches = db.execute(
         'SELECT s.id,s.iccid,s.imsi FROM sims s JOIN devices d ON d.id=? '
         "WHERE s.group_id IS NOT DISTINCT FROM d.group_id AND "
@@ -57,6 +59,7 @@ def binding_reports(db, line_ids):
     records = db.execute(
         'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
+        'route.closed_at AS relay_closed,route.reset_at,route.card_at,route.binding_id AS relay_binding,'
         'g.serving_operator,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
         's.enabled AS sim_enabled,src.enabled AS source_enabled,s.slot_id,'
         'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
@@ -69,9 +72,11 @@ def binding_reports(db, line_ids):
         "AND NOT EXISTS (SELECT 1 FROM sims other WHERE other.id<>s.id AND other.imsi=s.imsi "
         "AND other.group_id IS NOT DISTINCT FROM s.group_id)) AS matches, "
         "COALESCE(g.iccid<>NULLIF(s.iccid,''),FALSE) OR COALESCE(g.imsi<>NULLIF(s.imsi,''),FALSE) AS mismatch, "
-        "COALESCE(g.observed_at>=b.created_at::timestamptz,FALSE) AS after_assignment "
+        "COALESCE(g.observed_at>=b.created_at::timestamptz,FALSE) AS after_assignment, "
+        "COALESCE(route.closed_at IS NULL AND g.observed_at>=route.card_at,FALSE) AS after_relay "
         'FROM lines l JOIN devices d ON d.id=l.device_id '
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
+        'LEFT JOIN native_sim_routes route ON route.binding_id=b.id AND route.generation=b.generation '
         'LEFT JOIN sims s ON s.id=b.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id '
         'LEFT JOIN slots physical ON physical.id=s.slot_id '
         'LEFT JOIN remote_sim_credentials module_sim ON module_sim.device_id=d.id AND module_sim.ordinal=l.ordinal '
@@ -84,7 +89,9 @@ def binding_reports(db, line_ids):
     for report in records:
         fresh = report['fresh'] and report['after_assignment'] and report['gateway_enabled']
         active = report['sim_enabled'] and report['source_enabled'] != 0 and report['present']
-        matched = fresh and report['matches'] and not report['mismatch']
+        matched = fresh and report['matches'] and not report['mismatch'] and (
+            report['relay_binding'] is None or report['after_relay']
+        )
         observed = 'unknown'
         if fresh and report['mismatch']:
             observed = 'different_sim'
@@ -123,6 +130,14 @@ def remote_sim_path(report, matched):
         return 'gateway_sim_registration_missing'
     if not report['bank_sim_recent']:
         return 'bank_sim_registration_missing'
+    if report['relay_closed']:
+        return 'relay_closed'
+    if report['card_at']:
+        return 'relay_confirming'
+    if report['reset_at']:
+        return 'relay_reset'
+    if report['relay_binding']:
+        return 'relay_wait_reset'
     return 'relay_unavailable'
 
 

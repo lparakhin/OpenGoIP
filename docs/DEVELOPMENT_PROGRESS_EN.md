@@ -35,4 +35,4 @@ Schema 26 adds gateway SIM identity and registration reports, MCC/MNC lookup, an
 
 Schema 27 adds equipment identity from RADMIN status pages. The portal can change or remove assignments before adapter dispatch and shows authenticated gateway diagnostic reports. The native SIM Bank to GoIP card data path remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#assignment-management-and-equipment-reports)
 
-The [native VPS guide](NATIVE_DEPLOYMENT_EN.md) includes the GitHub upgrade commands, the schema 27 readiness result, and separate checks for the HTTPS portal and RADMIN broker.
+Schema 28 adds a native SIM route for authorized GoIP and SMBT32 profiles on TCP with RC4. A two-socket PostgreSQL test verifies binding, reset, both directions of card data transfer, confirmation, reconnect, and release. The native deployment guide gives the firmware settings and a packet capture procedure. Hardware acceptance remains pending. [Stage 15 report](stage_reports/15_RESULT_EN.md#native-sim-assignment-over-tcp-with-rc4) · [Native VPS guide](NATIVE_DEPLOYMENT_EN.md)
