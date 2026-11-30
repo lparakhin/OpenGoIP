@@ -65,13 +65,19 @@ def binding_reports(db, line_ids):
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
         'route.closed_at AS relay_closed,route.reset_at,route.card_at,route.binding_id AS relay_binding,'
         'g.serving_operator,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
-        's.enabled AS sim_enabled,src.enabled AS source_enabled,s.slot_id,'
+        's.enabled AS sim_enabled,src.enabled AS source_enabled,s.slot_id,s.iccid,s.imsi,'
         'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
         'module_sim.transport AS gateway_sim_transport,module_sim.data_format AS gateway_sim_format,'
         'bank_sim.transport AS bank_sim_transport,'
         'module_sim.last_seen AS gateway_sim_seen_at,bank_sim.last_seen AS bank_sim_seen_at,'
         "COALESCE(module_sim.last_seen>clock_timestamp()-interval '120 seconds',FALSE) AS gateway_sim_recent, "
         "COALESCE(bank_sim.last_seen>clock_timestamp()-interval '120 seconds',FALSE) AS bank_sim_recent, "
+        "(bank_native.connection_id IS NOT NULL) AS bank_slot_connected, bank_native.presence AS bank_slot_presence, "
+        'bank_native.iccid AS bank_slot_iccid,bank_native.imsi AS bank_slot_imsi,'
+        "EXISTS (SELECT 1 FROM remote_sim_credentials other "
+        "JOIN simbank_native_slots live ON live.generation=other.generation AND live.connection_id IS NOT NULL "
+        "WHERE other.device_id=bank_sim.device_id AND other.ordinal<>bank_sim.ordinal "
+        "AND other.last_seen>clock_timestamp()-interval '120 seconds') AS other_bank_slot_connected, "
         "(NOT s.auto_discovered OR s.slot_id IS NOT NULL) AS present, "
         f'COALESCE({LIVE_REPORT},FALSE) AS fresh, '
         "COALESCE(g.iccid=NULLIF(s.iccid,''),FALSE) OR (COALESCE(g.imsi=NULLIF(s.imsi,''),FALSE) "
@@ -87,6 +93,7 @@ def binding_reports(db, line_ids):
         'LEFT JOIN slots physical ON physical.id=s.slot_id '
         'LEFT JOIN remote_sim_credentials module_sim ON module_sim.device_id=d.id AND module_sim.ordinal=l.ordinal '
         'LEFT JOIN remote_sim_credentials bank_sim ON bank_sim.device_id=physical.device_id AND bank_sim.ordinal=physical.ordinal '
+        'LEFT JOIN simbank_native_slots bank_native ON bank_native.slot_id=physical.id AND bank_native.generation=bank_sim.generation '
         'LEFT JOIN gateway_sim_observations g ON g.line_id=l.id '
         'LEFT JOIN gateway_credentials c ON c.generation=g.generation WHERE l.id=ANY(?)',
         (line_ids,),
@@ -138,8 +145,17 @@ def remote_sim_path(report, matched):
         return 'relay_transport_unsupported'
     if not report['gateway_sim_recent']:
         return 'gateway_sim_registration_missing'
-    if not report['bank_sim_recent']:
+    if not report['bank_sim_recent'] or not report['bank_slot_connected']:
+        if report['other_bank_slot_connected']:
+            return 'bank_sim_selected_slot_offline'
         return 'bank_sim_registration_missing'
+    if report['bank_slot_presence'] != 'present':
+        return 'bank_sim_card_unavailable'
+    bank_iccid, bank_imsi = report['bank_slot_iccid'], report['bank_slot_imsi']
+    if not ((report['iccid'] and bank_iccid) or (report['imsi'] and bank_imsi)):
+        return 'bank_sim_card_identity_pending'
+    if not matches_card(report, bank_iccid, bank_imsi):
+        return 'bank_sim_card_identity_mismatch'
     if report['relay_closed']:
         return 'relay_closed'
     if report['card_at']:

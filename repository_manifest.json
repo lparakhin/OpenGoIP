@@ -255,8 +255,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 6967,
-      "sha256": "f8bc467fdfc7bfb92d85364ec66b0aa3e3542ffe0b8101ac48aae75bf45ba333"
+      "bytes": 7346,
+      "sha256": "46f35b77791a214ce3027b9b01cc3859f56a30790c4405286b7a506cf8564749"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -360,8 +360,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 15924,
-      "sha256": "dc7b71816e42fa5f46b86ed5ebc5de66f0ae93e03f1b3c41f1e957971937e773"
+      "bytes": 16431,
+      "sha256": "844cf51a3abba8a2d642ccc4da4c14d4f3fac68f0b55fc40dacbcbf0a5c784f4"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -565,8 +565,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 824795,
-      "sha256": "8aeee260522a2b2d2e32a3d3c4d22885b6bb70ddcfb4e499329665e9e85a4d34"
+      "bytes": 831632,
+      "sha256": "fa1da65a221d362e0511db133cc11d98eb0706e7c8d28c4056a298f1cae473da"
     },
     {
       "path": "docs/php_inventory.json",
@@ -690,8 +690,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 26836,
-      "sha256": "bb5f7426964d9dc367da830f0a1755629cea2e12bdf5b8de53171a0700a2674e"
+      "bytes": 28571,
+      "sha256": "e5f69d8fe2d3b55cdd7aca96cc64ffee2a86564add13147e353724d13120f4b8"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -730,8 +730,8 @@
     },
     {
       "path": "goipcontrol/app.py",
-      "bytes": 21822,
-      "sha256": "a9957e030d8a373819c59d7f3bd038668095e8a7860b2ed51c891eb0e02666f2"
+      "bytes": 21968,
+      "sha256": "b01528f8f353fe02b3bb18e2504f71fffc3659476204d107b5bc5d89545f3a0c"
     },
     {
       "path": "goipcontrol/balance.py",
@@ -760,8 +760,8 @@
     },
     {
       "path": "goipcontrol/database.py",
-      "bytes": 4416,
-      "sha256": "f2c4b7ff1deff322108a8688a27babc6411be75078e7c0855c895715caf03f44"
+      "bytes": 4464,
+      "sha256": "8f5bd414fa8ca346a867a6cd019ce83c328a3a8197ab46dc1c41abee201a43ba"
     },
     {
       "path": "goipcontrol/device_connections.py",
@@ -800,8 +800,8 @@
     },
     {
       "path": "goipcontrol/gateway_listener.py",
-      "bytes": 9908,
-      "sha256": "873c7e1891fb7759f7e26ea9a6517cd991b031ca01661c0b7b038690910312c9"
+      "bytes": 10638,
+      "sha256": "e7eae24272cfe1dc0b5edd8dbe2da0f7605bce56063eb4216f0f770a8a75a9a5"
     },
     {
       "path": "goipcontrol/gateway_registration.py",
@@ -810,8 +810,8 @@
     },
     {
       "path": "goipcontrol/gateway_sim.py",
-      "bytes": 10020,
-      "sha256": "117393f3a56cec7dac342925d8e56c63075ddf6aad037dbe72fa9925c47fbddb"
+      "bytes": 11283,
+      "sha256": "dbcfbae4c435296671b018d0625ad2a1b33eec1dfde14f0e03898ed8bd29beeb"
     },
     {
       "path": "goipcontrol/integration_api.py",
@@ -994,14 +994,19 @@
       "sha256": "7ef7af5c5e354b5cb8f8267b096e644bc4274c4163038bbc00bc9d2cf2f7a1fd"
     },
     {
+      "path": "goipcontrol/migrations/031_radmin_connection.sql",
+      "bytes": 70,
+      "sha256": "997c237b22539036bdba87c263df5caab9feea54fb1f9f8ddbd178b82bb8ff15"
+    },
+    {
       "path": "goipcontrol/native_remote_web.py",
-      "bytes": 17707,
-      "sha256": "78ecc7be23afce5749769772414d81f58c3748584cdb3045b33587b179d6f829"
+      "bytes": 18198,
+      "sha256": "ba121f75bf4fa271617b82d137a39dcc9153c67919b5e60e2a0bc8c9efb9ecda"
     },
     {
       "path": "goipcontrol/native_sim_relay.py",
-      "bytes": 18595,
-      "sha256": "d5fcccf524b8bf1469fcb5ed860a357dec513b2b7059c2dba33e439fe2ffdf17"
+      "bytes": 19585,
+      "sha256": "508e73e6585e7bf84bcfc986f6edef912f77c43776cedfc047a8c45d5f77498e"
     },
     {
       "path": "goipcontrol/native_simbank.py",
@@ -1055,8 +1060,8 @@
     },
     {
       "path": "goipcontrol/remote_lease.py",
-      "bytes": 13593,
-      "sha256": "572db661225b64550f5a062a3b8223f6f2fc56c1656c85634e65be3d878a51e6"
+      "bytes": 15577,
+      "sha256": "eb5491234397c71706daed14030924cfa9d9edc4ca14171119e2f9cc7f856427"
     },
     {
       "path": "goipcontrol/remote_sim_listener.py",
@@ -1275,8 +1280,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 113977,
-      "sha256": "7f2b6c03dfead7349fa69f4727342c3afcec9824174bdbe2f724b0ff921d48f0"
+      "bytes": 116112,
+      "sha256": "68a01ee6753f68ee4a3fa61017fc36deb666c2707be33d8cd01a6a080a964c3e"
     },
     {
       "path": "portal/auth.py",
@@ -1305,8 +1310,8 @@
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 56692,
-      "sha256": "4de901bab14abcc5379b2c7ae6604c4e3f26c59d6d113aa19774a02d6e0ac833"
+      "bytes": 58030,
+      "sha256": "3ab814052fc1927d81800446a5910bc38cd66e1a86202bbda50e1bc0d197be88"
     },
     {
       "path": "portal/permissions.py",
@@ -131030,8 +131035,8 @@
     },
     {
       "path": "tests_postgres/test_native_remote_web.py",
-      "bytes": 18321,
-      "sha256": "a391c1efa27aca307d79fdb8835a47072fcc1892a26c9721486006b95c9b6ce1"
+      "bytes": 20925,
+      "sha256": "6719844beb7933ea7a79e292804e89b567f3a4618d8889e3ad9e50b5aedf3c83"
     },
     {
       "path": "tests_postgres/test_network_observations.py",
@@ -131041,7 +131046,7 @@
     {
       "path": "tests_postgres/test_operations.py",
       "bytes": 4644,
-      "sha256": "7538f92779958b4c159b1070b6e4e30480b8bee7944d1211107caeb36eece9b5"
+      "sha256": "9a4aa1218a2c9cdeb4cdf3184efe27e37478c6905726ad119a2e75b57009f752"
     },
     {
       "path": "tests_postgres/test_pcsc_integration.py",
@@ -131055,8 +131060,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 26699,
-      "sha256": "3e3c7e364005d719673a5ab833040e9cf0efd9a415c564abbf7cf089015e35c7"
+      "bytes": 28221,
+      "sha256": "1361d6d45b952659e82bf144295b72e569ce2e81655f14ca5522259717f419f9"
     },
     {
       "path": "tests_postgres/test_sim_control.py",
@@ -131235,8 +131240,8 @@
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 20137,
-      "sha256": "dd9c4a160ccf8eb5d40275cabf871b9f1f089fa4089abe93d4f50480e1fa0dad"
+      "bytes": 20765,
+      "sha256": "826e19c35cc05257548e053507fb442c2b275e8a1c334486e31de6a3474b903f"
     },
     {
       "path": "tools/test_postgres.sh",
@@ -131246,7 +131251,7 @@
     {
       "path": "tools/test_postgres_restore.sh",
       "bytes": 6065,
-      "sha256": "b181c56b13f655d588a947f2d7589274f854fe92cfef4d3b9f10cd9252b4e860"
+      "sha256": "7956660db41d3bbd6be99e4be9ec3e0efb0e24f78440bd91518c943149244ed6"
     },
     {
       "path": "tsconfig.json",

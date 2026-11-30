@@ -49,6 +49,7 @@ MIGRATIONS = (
     Migration(28, '028_native_sim_routes.sql'),
     Migration(29, '029_enrolled_sim_profile.sql'),
     Migration(30, '030_line_modem_reports.sql'),
+    Migration(31, '031_radmin_connection.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

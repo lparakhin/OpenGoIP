@@ -40,3 +40,5 @@ Schema 28 adds a native SIM route for authorized GoIP and SMBT32 profiles on TCP
 Schema 29 adds automatic SIM assignment for enrolled TCP endpoints. A gateway and bank with existing TCP 56012 settings can use a saved assignment. A new registration requires the base ID and SIM password. The socket tests cover ordinary TCP and TCP with RC4. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-sim-assignment-over-tcp)
 
 Schema 30 records modem IMEI from authenticated GoIP reports. The portal captures equipment identity from the normal device status page. Auto-provision learns a missing equipment serial from the first authorized download. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-equipment-and-modem-identity)
+
+Schema 31 adds a list of devices with RADMIN enabled and their current connection state. The Remote SIM binding view shows the selected slot's TCP and card status. The latest bench capture has no SIM Bank traffic. Hardware verification needs a capture that includes the selected slot. [Stage 15 report](stage_reports/15_RESULT_EN.md#radmin-device-list-and-live-sim-bank-status)

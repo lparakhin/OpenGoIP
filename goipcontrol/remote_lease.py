@@ -6,6 +6,7 @@ import re
 import secrets
 
 from portal.resources import APIError, audit, row
+from portal.permissions import visibility
 
 from . import device_identity
 from .database import Connection
@@ -92,6 +93,38 @@ def state(db, remote_id):
         'FROM remote_lab_leases l JOIN remotes r ON r.id=l.remote_id JOIN jobs j ON j.id=l.job_id '
         'WHERE l.remote_id=?', (remote_id,),
     ).fetchone()
+
+
+def devices(db, user, query):
+    scope, parameters = visibility(db, user, 'devices')
+    search = query.get('q', '')[:200]
+    try:
+        limit = max(1, min(500, int(query.get('limit', 50))))
+        offset = max(0, int(query.get('offset', 0)))
+    except ValueError:
+        raise APIError(422, 'Invalid page') from None
+    if offset > 2_147_483_647:
+        raise APIError(422, 'Invalid page')
+    candidates = (
+        "FROM devices JOIN gateway_credentials c ON c.device_id=devices.id AND c.protocol='radmin' "
+        f"WHERE ({scope}) AND strpos(lower(concat_ws(' ',devices.name,c.wire_id,host(c.peer_ip))),lower(?))>0 "
+    )
+    total = db.execute('SELECT count(*) AS count ' + candidates, (*parameters, search)).fetchone()['count']
+    items = db.execute(
+        'SELECT devices.id,devices.name,devices.kind,c.wire_id,c.last_seen::text AS last_seen, '
+        'CASE WHEN c.last_seen IS NOT NULL THEN host(c.peer_ip) END AS peer_ip, '
+        "CASE WHEN devices.enabled=0 THEN 'disabled' WHEN c.last_seen IS NULL THEN 'waiting_registration' "
+        "WHEN c.radmin_connection_id IS NOT NULL AND c.last_seen>clock_timestamp()-interval '30 minutes' "
+        "THEN 'online' ELSE 'offline' END AS status, "
+        '(SELECT l.remote_id FROM remote_lab_leases l JOIN remotes r ON r.id=l.remote_id '
+        'WHERE r.device_id=devices.id AND l.radmin_generation=c.generation AND l.portal_session_hash=? '
+        "AND l.state IN ('issued','ready','active') AND l.expires_at>clock_timestamp() "
+        "AND l.last_activity + (l.idle_seconds * interval '1 second')>clock_timestamp() "
+        'ORDER BY l.last_activity DESC LIMIT 1) AS session_id ' + candidates +
+        'ORDER BY lower(devices.name),devices.id LIMIT ? OFFSET ?',
+        (user['token_hash'] if user['role'] != 'viewer' else None, *parameters, search, limit, offset),
+    ).fetchall()
+    return {'items': items, 'total': total, 'offset': offset, 'limit': limit}
 
 
 def current_owner(db, lease):

@@ -30,6 +30,7 @@ LIVE_PAIR = (
     f"JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 AND {jobs.SIM_LINE_TCP} "
     "JOIN remote_sim_credentials n ON n.device_id=bank.id AND n.ordinal=p.ordinal AND n.role=1 AND n.transport IN ('tcp','tcp_rc4') "
     "JOIN simbank_native_slots ns ON ns.slot_id=p.id AND ns.generation=n.generation AND ns.presence='present' "
+    "AND ns.connection_id IS NOT NULL "
     "WHERE b.desired_state='bound' AND (s.source_id IS NULL OR (src.enabled=1 AND src.kind='dbl_sim_bank')) "
     "AND gp.evidence_kind IS DISTINCT FROM 'synthetic' AND bp.evidence_kind IS DISTINCT FROM 'synthetic' "
     "AND d.group_id IS NOT DISTINCT FROM bank.group_id AND d.group_id IS NOT DISTINCT FROM s.group_id "
@@ -140,7 +141,21 @@ class NativeRelay:
             key = session.role, session.wire_id
             if self.sessions.get(key) is session:
                 del self.sessions[key]
+            if session.role == wire.BANK:
+                await asyncio.to_thread(self.close_bank_slot, session)
             await self.close_route(session)
+
+    def close_bank_slot(self, session):
+        with Connection(self.settings) as db, db.write_transaction():
+            slot = db.execute(
+                'UPDATE simbank_native_slots SET connection_id=NULL WHERE generation=? AND connection_id=? '
+                'RETURNING host(peer_ip) AS peer_ip,peer_port',
+                (session.generation, session.connection_id),
+            ).fetchone()
+            if slot:
+                device_connections.write(db, 'sim', session.mode, 'closed', (slot['peer_ip'], slot['peer_port']),
+                                         session.device_id, session.ordinal, reason='bank_slot_disconnected',
+                                         wire_id=session.wire_id, role=wire.BANK)
 
     async def close_route(self, session):
         route = self.routes.get(session.connection_id)
@@ -333,6 +348,7 @@ class NativeRelay:
 
     def close_previous_sessions(self):
         with Connection(self.settings) as db, db.write_transaction():
+            db.execute('UPDATE simbank_native_slots SET connection_id=NULL WHERE connection_id IS NOT NULL')
             for item in db.execute('SELECT binding_id FROM native_sim_routes WHERE closed_at IS NULL').fetchall():
                 end_route(db, item['binding_id'], reason='The SIM listener restarted before confirmation')
 

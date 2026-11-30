@@ -183,8 +183,31 @@ class RemoteSimRegistrationTests(PostgresCase):
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 101, 12)
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(module_reader.read(1), 0.15)
+                bank_writer.close()
+                await bank_writer.wait_closed()
+                async with asyncio.timeout(5):
+                    while not client.get('/api/v1/device-connections', params={
+                        'device_id': self.bank, 'result': 'closed',
+                    }).json()['items']:
+                        await asyncio.sleep(0.02)
                 assignment = post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
+                binding_path = '/api/v1/bindings/' + assignment['id']
+                self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'bank_sim_registration_missing')
+                module_writer.write(encode(reference.authenticated_packet(
+                    ID, 50, wire.MODULE, ID, PASSWORD.encode(), b'',
+                ), wire.MODULE))
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 101, 13)
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(module_reader.read(1), 0.1)
+
+                bank_reader, bank_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
+                bank_writer.write(bank_report(93, 101, b''))
+                await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 101)
+                self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'bank_sim_card_identity_pending')
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(module_reader.read(1), 0.1)
+                bank_writer.write(bank_report(76, 102, imsi.encode()) + bank_report(77, 103, (iccid + 'F').encode()))
+                await bank_writer.drain()
                 self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
                 self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 200, ID, destination=bank_id)

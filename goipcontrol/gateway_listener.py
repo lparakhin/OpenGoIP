@@ -8,6 +8,7 @@ import socket
 from cryptography.exceptions import InvalidTag
 
 from goipcore import remote, sms_wire
+from portal.db import uid
 
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
@@ -80,18 +81,24 @@ async def receive_radmin(reader, candidates):
     return None
 
 
-def accept_radmin(settings, entry, peer):
+def accept_radmin(settings, entry, peer, connection_id):
     with Connection(settings) as db, db.write_transaction():
         if not registration.record(db, entry['generation'], peer):
             return False
+        db.execute('UPDATE gateway_credentials SET radmin_connection_id=? WHERE generation=?',
+                   (connection_id, entry['generation']))
         device_connections.write(db, 'radmin', 'tcp', 'accepted', peer, entry['device_id'])
         return True
 
 
-def close_radmin(settings, device_id, peer):
+def close_radmin(settings, entry, peer, connection_id):
     with Connection(settings) as db, db.write_transaction():
-        if db.execute('SELECT 1 FROM devices WHERE id=?', (device_id,)).fetchone():
-            device_connections.write(db, 'radmin', 'tcp', 'closed', peer, device_id)
+        closed = db.execute(
+            'UPDATE gateway_credentials SET radmin_connection_id=NULL WHERE generation=? AND radmin_connection_id=?',
+            (entry['generation'], connection_id),
+        )
+        if closed.rowcount:
+            device_connections.write(db, 'radmin', 'tcp', 'closed', peer, entry['device_id'])
 
 
 class SmsDatagrams(asyncio.DatagramProtocol):
@@ -147,11 +154,13 @@ class RadminConnections:
             writer.close()
             return
         self.pending += 1
+        entry = None
         device_id = None
+        connection_id = uid()
         try:
             candidates = await asyncio.to_thread(radmin_candidates, self.settings, self.key, peer[0])
             result = await receive_radmin(reader, candidates)
-            if result is None or not await asyncio.to_thread(accept_radmin, self.settings, result[0], peer):
+            if result is None or not await asyncio.to_thread(accept_radmin, self.settings, result[0], peer, connection_id):
                 reason = 'radmin_registration_invalid' if result is None else 'credential_unavailable'
                 await asyncio.to_thread(device_connections.rejected, self.settings, 'radmin', 'tcp', peer, reason=reason)
                 return
@@ -178,7 +187,7 @@ class RadminConnections:
             writer.close()
             if device_id is not None:
                 try:
-                    await asyncio.to_thread(close_radmin, self.settings, device_id, peer)
+                    await asyncio.to_thread(close_radmin, self.settings, entry, peer, connection_id)
                 except Exception:
                     LOG.error('RADMIN connection close could not be recorded')
 
@@ -192,13 +201,17 @@ async def listen(settings, host, sms_port, radmin_port, network):
     config = native_config(settings)
     broker = NativeBroker() if config else None
     connections = RadminConnections(settings, key, allowed, broker)
-    async with await asyncio.start_server(connections.handle, host, radmin_port, family=socket.AF_INET):
+    async with await asyncio.start_server(connections.handle, host, radmin_port, family=socket.AF_INET,
+                                          start_serving=False) as radmin:
         incoming = SmsDatagrams(settings, key, allowed)
         transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
             lambda: incoming, local_addr=(host, sms_port), family=socket.AF_INET,
         )
-        LOG.info('Gateway registration listeners are active')
         try:
+            with Connection(settings) as db:
+                db.execute('UPDATE gateway_credentials SET radmin_connection_id=NULL WHERE radmin_connection_id IS NOT NULL')
+            await radmin.start_serving()
+            LOG.info('Gateway registration listeners are active')
             if not config:
                 async with asyncio.TaskGroup() as tasks:
                     tasks.create_task(incoming.run())

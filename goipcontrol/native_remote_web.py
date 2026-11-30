@@ -141,7 +141,17 @@ class NativeBroker:
                 self.waiting.notify_all()
             if previous:
                 await previous[1].close()
-            await asyncio.wait_for(stream.transport.closed.wait(), 1800)
+            async with asyncio.timeout(1800):
+                while (entry := self.idle.get(device_id)) and entry[1] is stream:
+                    if not stream.transport.online():
+                        return
+                    try:
+                        await asyncio.wait_for(stream.transport.closed.wait(), 0.5)
+                        return
+                    except TimeoutError:
+                        pass
+                # A user stream owns the socket after handoff. It closes the transport.
+                await stream.transport.closed.wait()
         finally:
             async with self.waiting:
                 if (entry := self.idle.get(device_id)) and entry[1] is stream:

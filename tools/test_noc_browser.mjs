@@ -234,6 +234,15 @@ try {
   assert.equal(await remoteKey.inputValue(),'');
   assert.equal(await form.getByRole('group',{name:'Line 4',exact:true}).getByLabel('SMS Client ID').inputValue(),'BrowserGST0123-4');
   await form.getByRole('button',{name:'Close',exact:true}).click();
+  await page.goto(new URL('#remotes',fixture.url).href);
+  const enrolled=page.getByRole('row').filter({hasText:'BrowserGST0123'});
+  await enrolled.getByText('Waiting for registration',{exact:true}).waitFor();
+  assert.equal(await enrolled.count(),1);
+  assert.equal(await enrolled.getByRole('button',{name:'Open web interface'}).isDisabled(),true);
+  assert.equal(await page.getByRole('button',{name:/Request access/}).count(),0);
+  assert.equal(await page.getByRole('columnheader',{name:'Expires'}).count(),0);
+  await capture('radmin-devices');
+  await page.goto(new URL('#gateways',fixture.url).href);
   const gatewayRow=page.getByRole('row').filter({hasText:'BrowserGST0123'});
   await gatewayRow.getByText('Waiting for registration',{exact:true}).waitFor();
   await gatewayRow.getByRole('button',{name:'Delete',exact:true}).click();
@@ -311,7 +320,7 @@ try {
   assert.equal(await tile.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(23, 33, 46)');
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
-    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','connection log and source port','SMS inbox and compose','call workspace','SIM identity and binding','USSD line availability','SIM summary contrast']})+'\n');
+    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','RADMIN device list','connection log and source port','SMS inbox and compose','call workspace','SIM identity and binding','USSD line availability','SIM summary contrast']})+'\n');
 } finally {
   await browser?.close();
   if (server.exitCode===null) {

@@ -525,6 +525,26 @@ paths[connection_route]['get']['responses']['200']['content']['application/json'
         },
     }}},
 }
+radmin_devices_route = '/api/v1/radmin-devices'
+operation('get', radmin_devices_route, 'List devices with enrolled RADMIN credentials', read='list',
+          description='Return one row for each device in the account scope. A current session ID belongs to the signed-in session.',
+          params=(
+              {'name':'q', 'in':'query', 'schema':string(limit=200)},
+              {'name':'limit', 'in':'query', 'schema':{'type':'integer','minimum':1,'maximum':500,'default':50}},
+              {'name':'offset', 'in':'query', 'schema':{'type':'integer','minimum':0,'default':0}},
+          ))
+radmin_device_properties = {
+    'id': string(), 'name': string(), 'kind': {'enum':['gateway','simbank']}, 'wire_id': string(limit=128),
+    'status': {'enum':['waiting_registration','online','offline','disabled']},
+    'peer_ip': {'type':['string','null'],'format':'ipv4'}, 'last_seen': {'type':['string','null']},
+    'session_id': {'type':['string','null']},
+}
+paths[radmin_devices_route]['get']['responses']['200']['content']['application/json']['schema'] = {
+    'allOf': [{'$ref':'#/components/schemas/ListResult'}, {'type':'object','properties': {'items': {
+        'type':'array','items':{'type':'object', 'properties':radmin_device_properties,
+                               'required':list(radmin_device_properties)},
+    }}}],
+}
 sim_transports = ['udp', 'tcp', 'udp_rc4', 'tcp_rc4']
 sim_formats = ['long', 'short', '']
 gateway_transport = {'protocol': {'type': 'string', 'enum': ['sms', 'radmin']},

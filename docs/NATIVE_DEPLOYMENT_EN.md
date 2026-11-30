@@ -70,14 +70,14 @@ The listener groups repeated events by minute. Registration rejects are sampled.
 
 ## Open the device web interface
 
-1. In the device firmware, enable **Remote Control**. Set the OpenGoIP IPv4 address and TCP port 1920. Use the RADMIN ID and key from **Device setup**.
-2. In **Device connections**, check that the listener accepted RADMIN registration.
-3. In **GoIP gateways** or **SIM Bank**, select **Web interface**. For an existing request, select **Open** in **Remote access**. Allow the portal to open a tab.
+1. In **Device setup**, enable **RADMIN** and save the ID and key. The device appears in **Remote access** automatically.
+2. In the device firmware, enable **Remote Control**. Set the OpenGoIP IPv4 address and TCP port 1920. Use the same RADMIN ID and key. The firmware encrypts the ID with this key. The firmware does not send the key to the server.
+3. In **Remote access**, check the connection state and select **Open web interface**. Allow the portal to open a tab. For a registration error, use **Device connections**.
 4. If the firmware prompts for a user name and password, enter the credentials for its web interface.
 
 The browser connects to the same OpenGoIP IP address on HTTPS port 8443. The device sends its own pages over the RADMIN connection. HTML, links, images, styles, and standard forms are available. The browser blocks firmware JavaScript. Controls that require JavaScript are unavailable.
 
-The session lasts up to five minutes. Use **Close session** in **Remote access** to end it sooner. If the tab shows that it cannot reach the device, check the RADMIN registration log and try **Open** again.
+The session lasts up to five minutes. Use **Close session** in **Remote access** to end the latest session that you opened for the device. **Device connections** shows registration diagnostics. **Audit log** shows access events.
 
 ## Discover cards from an SMBT32
 
@@ -97,7 +97,7 @@ Keep the settings of devices already registered over TCP. An existing pending as
 
 1. For a new device, enter its base ID and SIM password in **Device setup → Remote SIM**. The default is TCP 56012 and **Long Command** for the gateway. The firmware must already point to the VPS. Use **Remote SIM options** if the device already uses different settings.
 2. Wait for **Accepted** under **Remote SIM** for the required gateway line and bank slot. Verify the card's ICCID or IMSI in **SIM cards**.
-3. For a new binding, select **SIM bindings → Assign SIM**. Select the card and the gateway line. Open the binding details and check **Remote SIM path**. The status shows the reset, the first card data, and confirmation from a gateway report. **Cellular registration** is a separate field.
+3. For a new binding, select **SIM bindings → Assign SIM**. Select the card and the gateway line. Check **Remote SIM path**. The status shows whether the SIM Bank or the selected slot is offline. When both sessions are live and the card is present, the status shows the reset, the first card data, and confirmation from a gateway report. **Cellular registration** is a separate field.
 4. If the path closes before confirmation, use **Release** before assigning the card again. After a confirmed assignment reconnects, the server waits for a new reset request.
 
 The server uses its Remote SIM profile for registered TCP endpoints. TCP 56212 with an existing key remains available. Ordinary TCP 56012 uses the legacy frame rules. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
@@ -151,7 +151,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":30}` for the release that records modem IMEI and learns equipment identity. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":31}` for the release with the RADMIN device list. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 
@@ -198,20 +198,20 @@ In **GoIP lines**, administrators and operators can see the latest modem IMEI fr
 journalctl -u opengoip@gateway-listen.service -u opengoip@remote-sim-listen.service --since '10 minutes ago' --no-pager
 ```
 
-To inspect complete wire bytes, start a short packet capture on the VPS as root. Replace the two example addresses with the current source IP addresses from **Device connections**. Use the public network interface shown by `ip -br -4 addr`. Run one **Assign SIM** operation after tcpdump starts. Record the test time and selected line and slot.
+To inspect complete wire bytes, start a packet capture on the VPS as root. The filter below uses the service ports so that it includes both devices if their public source IP addresses change.
 
 ```sh
 apt-get update && apt-get install -y tcpdump
 umask 077
 capture=$(mktemp /root/opengoip-devices.XXXXXX.pcap)
-gateway=192.0.2.10
-bank=192.0.2.20
 TZ=Europe/Moscow date --iso-8601=seconds
 printf 'Capture file %s\n' "$capture"
-timeout --signal=INT 90s tcpdump -i eth0 -nn -s 0 -U -c 1500 -w - \
-  "(host $gateway or host $bank) and (tcp port 1920 or tcp port 56012 or tcp port 56212 or udp port 44444 or udp port 56011 or udp port 56211)" > "$capture" || test "$?" -eq 124
+timeout --signal=INT 180s tcpdump -i any -nn -s 0 -U -w "$capture" \
+  '(tcp port 1920 or tcp port 56012 or tcp port 56212 or udp port 44444 or udp port 56011 or udp port 56211)' || test "$?" -eq 124
 tcpdump -nn -tt -q -r "$capture" > "${capture%.pcap}.headers.txt"
 ```
+
+While the capture is running, use the SIM Bank web interface to check **Use External SIM Server** and **SIM Server** mode. Check the server address, TCP, and power for the selected slot. If the slot has no connection and is not in use, switch its power off and on from the device web interface. Record the time and slot number. Check for an **Accepted** event for that slot in **Device connections**. An assignment that is waiting for the slot starts automatically when the server sees the live slot and the assigned card.
 
 Use `tcpdump -nn -XX -r "$capture"` on the VPS to see the bytes in each packet. To inspect a complete TCP stream, open the capture in Wireshark and use **Follow TCP Stream**. The TCP 56212 and RADMIN captures contain encrypted frames. Use **Device connections** for the Remote SIM command numbers. Keep the PCAP private. It can contain credentials, SMS text, and SIM data. Share the headers file and relevant portal events.
 

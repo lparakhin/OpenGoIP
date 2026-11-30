@@ -161,6 +161,55 @@ class NativeRemoteWebTests(PostgresCase):
     def test_original_page_assets_and_forms_over_native_socket(self):
         asyncio.run(asyncio.wait_for(self.exercise(), 25))
 
+    def test_device_list_tracks_the_current_connection_and_hides_session_history(self):
+        def listing(client=self.portal):
+            result = client.get('/api/v1/radmin-devices', params={'q': 'synthetic-device'})
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertNotIn(self.key.decode(), result.text)
+            return result.json()['items']
+
+        self.write('devices', {'name': 'No RADMIN', 'kind': 'gateway', 'capacity': 1})
+        lease = self.issue()
+        self.assertEqual([item['status'] for item in listing()], ['waiting_registration'])
+        self.assertEqual(self.portal.get('/api/v1/radmin-devices').json()['total'], 1)
+        with TestClient(create_app(self.settings), base_url=self.config.portal_origin) as other:
+            self.login(other)
+            self.assertIsNone(listing(other)[0]['session_id'])
+        self.assertEqual(listing()[0]['session_id'], lease['id'])
+        self.write(f"remotes/{lease['id']}/revoke", {})
+        self.assertIsNone(listing()[0]['session_id'])
+
+        async def exercise():
+            broker = NativeBroker()
+            listener = RadminConnections(self.settings, bytes.fromhex('ab' * 32),
+                                         DeviceNetworks('127.0.0.0/8'), broker)
+
+            async def expect(status, peer):
+                async with asyncio.timeout(5):
+                    while (current := listing()[0])['status'] != status or current['peer_ip'] != peer:
+                        await asyncio.sleep(0.02)
+
+            async with await asyncio.start_server(listener.handle, '127.0.0.1', 0) as server:
+                address = server.sockets[0].getsockname()
+                reader, first = await asyncio.open_connection(*address)
+                _, second = await asyncio.open_connection(*address, local_addr=('127.0.0.2', 0))
+                try:
+                    first.write(RC4(self.key).update(b'RADMIN: synthetic-device\n'))
+                    await first.drain()
+                    await expect('online', '127.0.0.1')
+                    second.write(RC4(self.key).update(b'RADMIN: synthetic-device\n'))
+                    await second.drain()
+                    self.assertEqual(await asyncio.wait_for(reader.read(1), 5), b'')
+                    await expect('online', '127.0.0.2')
+                finally:
+                    for writer in (first, second):
+                        writer.close()
+                        await writer.wait_closed()
+                await expect('offline', '127.0.0.2')
+            await broker.close()
+
+        asyncio.run(exercise())
+
     def test_read_simbank_over_native_socket_updates_scoped_slots(self):
         group = self.write('groups', {'name': 'Fixture SIM Bank'})['id']
         viewer = self.seed_user('slot-viewer', 'viewer')

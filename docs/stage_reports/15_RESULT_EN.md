@@ -2,6 +2,15 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## RADMIN device list and live SIM Bank status
+
+The November 30 bench capture contains the GoIP line on TCP 56012. The server replies to A3 and A1. The line sends seven A50 reset requests, one A200 peer type request, A30 GSM logout, A71 diagnostics, and A72 modem IMEI. The file contains no traffic from the SIM Bank or on TCP 1920. The binding pane also shows an expired registration for slot 101. The capture cannot show the cause of the missing slot connection.
+
+| Requirement | Evidence and verification |
+|---|---|
+| COMP-P0-03, SIM-04, SIM-06, SIM-07 | The listener clears the live slot session when its TCP connection closes. A close from an old connection cannot clear the new connection. The binding pane shows the current status of the slot and card identity. `test_remote_sim_registration` checks a closed slot, an unserved gateway reset, and automatic assignment after A93, A1, and the card identity reports. The socket test covers both TCP modes. The hardware route still requires a capture with both endpoints. [SMBT32 reconnect](../../research/firmware_analysis/results/smb_sim/annotated/0000b440_FUN_0000b440.c#L34-L45) · [Capture procedure](../NATIVE_DEPLOYMENT_EN.md#read-equipment-details-and-inspect-traffic) |
+| COMP-P0-06, IAM-02, IAM-03 | Schema 31 adds one current RADMIN connection ID per enrolled device. The list shows one row per device and the current status. `test_native_remote_web` checks matching credentials, replacement and closure of an idle TCP connection, and access to the active lease from its owning session. The browser test checks that a saved device appears without a separate access request. [RADMIN registration](../RADMIN_WIRE_PROTOCOL_SPEC_EN.md#2-tcp-registration-and-cryptography) |
+
 ## Automatic equipment and modem identity
 
 The bench capture shows a gateway A72 modem IMEI and an SMS keepalive with IMEI, IMSI, and GSM status. The captured bank A1 carries a slot ID. The captured registration data gives no equipment firmware or serial field. The firmware status pages provide these values after web authentication. The Auto-provision request contains the serial in the file name.
