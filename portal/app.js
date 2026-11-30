@@ -159,6 +159,7 @@ async function connectionPage(spec,ticket){
     peer_type_relay:'Peer type message forwarded',card_reset_relay:'SIM reset forwarded to bank',
     card_data_relay:'First SIM data forwarded to gateway',bank_slot_disconnected:'SIM Bank slot TCP session closed',
     bank_slot_idle_timeout:'The server closed the idle SIM Bank TCP session',
+    bank_startup_data_ignored:'SIM Bank sent card data before slot registration',
     radmin_registration_invalid:'RADMIN credentials or registration format did not match'};
   const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">

@@ -2,6 +2,16 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## SMBT32 startup ATR and first captured SIM relay
+
+In `opengoip-both.UJuM1D.pcap`, slot 101 starts a plain TCP 56012 connection at 16:54:06 Moscow time. The bank sends A76, A77, and an A0 with a 22-byte ATR. The server closes this connection before A1. Slot 101 reconnects at 16:54:19. The server returns its A1 and receives A76. The server opens the SIM route at 16:55:39 and relays the peer type exchange and SIM reset. The bank returns the same ATR. The gateway receives the ATR and three card data responses.
+
+At 16:56:03.738, the server sends the next A0 to slot 101. It retransmits the same TCP sequence five times. The capture ends at 16:56:09, with no TCP acknowledgment for that sequence. Other slots respond during that period. The capture has no confirmation that the gateway registered on the cellular network. A simultaneous capture on the bank's LAN and the VPS can show where the packets stop.
+
+| Requirement | Evidence and verification |
+|---|---|
+| COMP-P0-03, SIM-04, SIM-07 | The listener discards an early authenticated bank A0 when the connection already identifies the peer. It keeps the TCP connection open for A1. `test_remote_sim_registration` checks A76, A77, and A0 before A1. It checks that these frames create no inventory data and that normal registration still works. The bench capture verifies the first card exchange. Full cellular registration still requires a hardware check. [Registration sequence](../REMOTE_SIM_REGISTRATION_EN.md#configure-the-device) |
+
 ## SIM Bank TCP close and SMS Client ID
 
 The `opengoip-both.JTJKPz.pcap` bench capture spans 16:38:47 to 16:41:43 Moscow time. All 215 packets use TCP 56012. The server returns the A1 frame for slot 129. The bank acknowledges this reply at the TCP layer. The server sends FIN approximately 120 seconds after the last data from slot 129. The capture shows no new SIM Bank connection or frame for slot 101. The gateway sends 21 A50 reset requests. The capture cannot show why slot 101 did not connect.

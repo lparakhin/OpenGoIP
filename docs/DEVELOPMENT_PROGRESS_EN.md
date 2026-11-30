@@ -44,3 +44,5 @@ Schema 30 records modem IMEI from authenticated GoIP reports. The portal capture
 Schema 31 adds a list of devices with RADMIN enabled and their current connection state. The Remote SIM binding view shows the selected slot's TCP and card status. The latest bench capture has no SIM Bank traffic. Hardware verification needs a capture that includes the selected slot. [Stage 15 report](stage_reports/15_RESULT_EN.md#radmin-device-list-and-live-sim-bank-status)
 
 The next capture shows one A1 exchange with SIM Bank slot 129 and a server idle timeout. Slot 101 has no connection in the capture. The connection log identifies the TCP idle timeout and the A73 SMS Client ID report. [Stage 15 report](stage_reports/15_RESULT_EN.md#sim-bank-tcp-close-and-sms-client-id)
+
+After a SIM Bank reboot, the bench capture shows the ATR and card data relay from slot 101 to the GoIP line. The listener now keeps the startup TCP connection open if the bank sends its ATR before A1. Cellular registration still requires hardware verification. [Stage 15 report](stage_reports/15_RESULT_EN.md#smbt32-startup-atr-and-first-captured-sim-relay)

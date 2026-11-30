@@ -369,6 +369,12 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertEqual(inventory['total'], 1)
                     self.assertEqual(inventory['items'][0]['iccid'], '8912345678901234567')
                     self.assertTrue(inventory['items'][0]['auto_discovered'])
+                    observations = admin.get('/api/v1/device-connections', params={
+                        'device_id': self.bank, 'result': 'observed',
+                    }).json()['items']
+                    self.assertTrue(any(item['reason'] == 'bank_startup_data_ignored'
+                                        and item['native_command'] == 0 and item['transport'] == mode
+                                        for item in observations))
 
     def test_idle_bank_close_identifies_slot_and_reason(self):
         with self.client() as client:
@@ -436,10 +442,16 @@ class RemoteSimRegistrationTests(PostgresCase):
 
             reader, writer = await asyncio.open_connection(*address)
             try:
-                startup = packet(93)
+                early_imsi = packet(76, sequence=102, body=b'250020987654321')
+                startup = early_imsi if mode == 'tcp' else packet(93) + early_imsi
                 writer.write(startup[:7])
                 await writer.drain()
                 writer.write(startup[7:])
+                await writer.drain()
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(reader.read(1), 0.15)
+                writer.write(packet(77, sequence=103, body=b'8987654321098765432F') +
+                             packet(0, sequence=104, body=b'\x3b\x00'))
                 await writer.drain()
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(reader.read(1), 0.15)
@@ -447,6 +459,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertIsNone(db.execute(
                         'SELECT last_seen FROM remote_sim_credentials WHERE device_id=? AND ordinal=1', (self.bank,),
                     ).fetchone()['last_seen'])
+                    self.assertIsNone(db.execute('SELECT 1 FROM sims WHERE imsi=? OR iccid=?',
+                                                ('250020987654321', '8987654321098765432')).fetchone())
 
                 keepalive = packet(1)
                 writer.write(keepalive + packet(10))

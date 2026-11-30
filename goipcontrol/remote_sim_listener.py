@@ -92,11 +92,16 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     registration = frame.command in wire.REGISTER
     path_request = MODULE_PATH_REQUESTS.get(frame.command)
     observation = wire.MODULE_STATE.get(frame.command) or MODULE_REPORTS.get(frame.command)
+    # A bank can send its startup ATR after identity reports and before A1.
+    early_card_data = (frame.command == 0 and frame.source_role == wire.BANK
+                       and transport.startswith('tcp') and generation is not None and not established)
+    if early_card_data:
+        observation = 'bank_startup_data_ignored'
     with db.write_transaction():
         if not db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone():
             return failure('endpoint_mismatch')
         if path_request or observation or frame.command in wire.RELAY_COMMANDS:
-            if (transport.startswith('tcp') and not established) or (
+            if (transport.startswith('tcp') and not established and not early_card_data) or (
                 transport.startswith('udp') and not db.execute(
                     "SELECT 1 FROM remote_sim_credentials WHERE generation=? AND last_seen>clock_timestamp()-interval '120 seconds'",
                     (entry['generation'],),
