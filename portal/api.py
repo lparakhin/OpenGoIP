@@ -36,8 +36,15 @@ def list_items(db,user,collection,query):
     columns={field[0] for field in db.execute(f'SELECT * FROM {collection} LIMIT 0').description}
     for key in ('device_id','line_id','sim_id','direction','kind','status','group_id','site_id','source_id','profile_id'):
         if key in query and key in columns:conditions.append(key+'=?');args.append(query[key])
+    if collection=='bindings' and query.get('active')=='1':
+        conditions.append("desired_state<>'released'")
     if conditions:sql+=' WHERE '+' AND '.join(conditions)
-    sql+=' ORDER BY '+db.list_order+' DESC'
+    order = {
+        'slots': 'device_id,ordinal',
+        'sims': '(SELECT device_id FROM slots s WHERE s.id=sims.slot_id) NULLS LAST, '
+                '(SELECT ordinal FROM slots s WHERE s.id=sims.slot_id) NULLS LAST, '+db.list_order+' DESC',
+    }
+    sql+=' ORDER BY '+order.get(collection, db.list_order+' DESC')
     values=[public_row(x) for x in db.execute(sql,args)]
     if collection in ('slots','sims','bindings','lines') and getattr(db,'group_scopes',False):
         inventory.inventory_status(db,user,collection,values)
@@ -63,9 +70,11 @@ def list_items(db,user,collection,query):
             "WHERE device_id=ANY(?) AND result='accepted' AND service<>'provision' "
             'ORDER BY device_id,last_at DESC,id DESC',(ids,),
         )}
+        reports=inventory.device_identity_reports(db,ids)
         for item in page:
             item['registration']=registration.get(item['id'],{})
             item['peer_ip']=peers.get(item['id'])
+            item.update(reports.get(item['id'],{}))
     return {'items':page,'total':len(values),'offset':offset,'limit':limit}
 
 def redact(db,user,collection,item):
@@ -120,6 +129,10 @@ def create(db,user,kind,body):
         sim=foreign(db,body,'sim_id','sims',user=user);line=foreign(db,body,'line_id','lines',user=user)
         if not row(db,'sims',sim)['enabled']:raise APIError(409,'SIM disabled')
         if scoped:
+            occupied=db.execute("SELECT sim_id,line_id FROM bindings WHERE desired_state<>'released' "
+                                'AND (sim_id=? OR line_id=?) LIMIT 1',(sim,line)).fetchone()
+            if occupied:
+                raise APIError(409,'The selected SIM or line already has an assignment. Open SIM bindings to manage it.')
             created=db.execute('SELECT clock_timestamp() AS created_at').fetchone()['created_at'].isoformat()
         db.execute('INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES(?,?,?,?)',(ident,sim,line,created))
         extra['job_id']=job(db,user,'sim.bind',ident,{'sim_id':sim,'line_id':line})
@@ -189,7 +202,19 @@ def action(db,user,kind,ident,body):
     if kind=='devices' and operation=='delete':
         inventory.require_admin(user)
     target=row(db,kind,ident,user)
-    if kind=='bindings' and operation=='release':
+    if kind=='bindings' and operation in ('discard','retry','replace') and getattr(db,'group_scopes',False):
+        from goipcontrol import binding_management
+        binding_management.prepare_change(db,target,body.get('expected_generation'))
+        if operation=='retry':
+            if not row(db,'sims',target['sim_id'],user)['enabled']:
+                raise APIError(409,'SIM disabled')
+            generation=binding_management.retry(db,target)
+            result={'id':ident,'job_id':job(db,user,'sim.bind',ident,{
+                'sim_id':target['sim_id'],'line_id':target['line_id'],'generation':generation})}
+        else:
+            binding_management.retire(db,target)
+            result=create(db,user,'bindings',body) if operation=='replace' else {'id':ident}
+    elif kind=='bindings' and operation=='release':
         if getattr(db,'group_scopes',False) and db.execute(
             'SELECT run_id FROM activity_calls WHERE line_id=? AND closed_at IS NULL',(target['line_id'],)
         ).fetchone():raise APIError(409,'Reconcile the owned activity call before releasing this line')
@@ -291,6 +316,8 @@ def dispatch(db,user,method,path,body=None,query=None,idem=None):
             item=row(db,collection,tail[1],user)
             if collection in ('slots','sims','bindings','lines') and scoped:
                 inventory.inventory_status(db,user,collection,[item])
+            if collection=='devices' and scoped:
+                item.update(inventory.device_identity_reports(db,[item['id']]).get(item['id'],{}))
             return redact(db,user,collection,item)
         raise APIError(404,'Unknown API')
     if method not in ('POST','PATCH'):raise APIError(405,'Method not supported')

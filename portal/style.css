@@ -116,3 +116,5 @@
 .connection-log code { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .session-transcript { padding-left: 20px; }
 .session-transcript li { margin-top: 8px; }
+
+tr.slot-present > td:first-child { border-inline-start: 3px solid #20a477; }

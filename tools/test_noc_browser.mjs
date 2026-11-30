@@ -269,7 +269,33 @@ try {
   for(const value of ['250010123456780','Russia','MTS','+12025550101','Fixture gateway · line 1','Confirmed']){
     await simRow.getByText(value,{exact:true}).waitFor();
   }
+  const pending=await page.evaluate(async()=>{
+    const {csrf}=await (await fetch('/api/v1/me')).json();
+    const post=async (path,value)=>{
+      const response=await fetch('/api/v1/'+path,{method:'POST',headers:{
+        'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':crypto.randomUUID(),
+      },body:JSON.stringify(value)});
+      if(!response.ok)throw Error(await response.text());
+      return response.json();
+    };
+    const {id:device}=await post('devices',{name:'Pending binding gateway',kind:'gateway',capacity:1});
+    const {items:[line]}=await (await fetch('/api/v1/lines?device_id='+device)).json();
+    const {id:sim}=await post('sims',{label:'Pending binding SIM'});
+    const {id}=await post('bindings',{sim_id:sim,line_id:line.id});
+    await post('bindings/'+id+'/actions',{action:'release',expected_generation:1});
+    return 'Pending binding SIM';
+  });
   await page.goto(new URL('#bindings',fixture.url).href);
+  const pendingRow=page.getByRole('row').filter({hasText:pending});
+  await pendingRow.getByRole('button',{name:'Edit',exact:true}).waitFor();
+  await pendingRow.getByRole('button',{name:'Retry',exact:true}).waitFor();
+  await pendingRow.getByRole('button',{name:'Open',exact:true}).click();
+  await page.locator('#modal').getByRole('button',{name:'Remove',exact:true}).click();
+  await page.locator('#modal').getByRole('button',{name:'Remove assignment',exact:true}).click();
+  await pendingRow.waitFor({state:'detached'});
+  await page.getByRole('link',{name:'Show history',exact:true}).click();
+  await pendingRow.getByText('Released',{exact:true}).first().waitFor();
+  await page.getByRole('link',{name:'Current assignments',exact:true}).click();
   await page.getByRole('button',{name:/Assign SIM/}).click();
   assert.match(await form.locator('select[name="sim_id"]').textContent(),
     /MTS · ICCID 8912345678901234560 · IMSI 250010123456780 · \+12025550101/);

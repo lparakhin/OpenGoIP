@@ -16,6 +16,7 @@ from starlette.responses import PlainTextResponse, RedirectResponse
 
 from portal.resources import APIError
 
+from . import device_identity
 from . import remote_http as http
 from .remote_lease import LeaseAuthority, lease_path
 from .remote_web import body_bytes, only_header
@@ -25,6 +26,8 @@ from .simbank_observations import STATUS_PATH, parse_status
 COOKIE = '__Secure-goip_remote'
 PATH = re.compile(r'/device/([0-9a-f]{32})(/.*)')
 CARD_STATUS = '/_goip/sim-slots'
+DEVICE_INFO = '/_goip/device-info'
+VIEWS = {'web':'', 'sim-slots':CARD_STATUS[1:], 'device-info':DEVICE_INFO[1:]}
 BASIC = re.compile(r'Basic [A-Za-z0-9+/=]{1,1024}', re.IGNORECASE)
 DEVICE_HOST = re.compile(r'[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?')
 POLICY = {**http.POLICY, 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'same-origin'}
@@ -243,7 +246,7 @@ def create_app(settings, config, broker):
             data = parse_qs((await body_bytes(request, 256)).decode('ascii'), strict_parsing=True)
             view = data.pop('view', ['web'])
             if (data.keys() != {'id', 'code'} or len(data['id']) != 1 or len(data['code']) != 1
-                    or view not in (['web'], ['sim-slots'])):
+                    or len(view) != 1 or view[0] not in VIEWS):
                 raise APIError(403, 'The remote web grant is invalid or expired')
             remote_id = data['id'][0]
             path = lease_path(remote_id)
@@ -251,7 +254,7 @@ def create_app(settings, config, broker):
             if not token:
                 raise APIError(403, 'The remote web grant is invalid or expired')
             result = RedirectResponse(
-                path + (CARD_STATUS[1:] if view == ['sim-slots'] else ''), status_code=303, headers=POLICY,
+                path + VIEWS[view[0]], status_code=303, headers=POLICY,
             )
             result.set_cookie(COOKIE, token, path=path, secure=True, httponly=True, samesite='strict', max_age=300)
             return result
@@ -278,8 +281,9 @@ def create_app(settings, config, broker):
             token = request.cookies.get(COOKIE, '')
             query = request.scope['query_string']
             bank_status = match[2] == CARD_STATUS
-            if bank_status and (request.method != 'GET' or query):
-                raise APIError(405, 'Use the SIM Bank status action in the portal')
+            info_status = match[2] == DEVICE_INFO
+            if (bank_status or info_status) and (request.method != 'GET' or query):
+                raise APIError(405, 'Use the status action in the portal')
 
             async def authorize(**options):
                 return await asyncio.to_thread(authority.authorize, remote_id, token, **options)
@@ -288,6 +292,11 @@ def create_app(settings, config, broker):
             if identity is None:
                 raise APIError(403, 'The remote web lease expired. Open the device again in the portal.')
             target = STATUS_PATH if bank_status else match[2] + ('?' + query.decode('ascii') if query else '')
+            info_kind = await authorize(device_kind=True) if info_status else None
+            if info_status:
+                if info_kind not in device_identity.TARGETS:
+                    raise APIError(403, 'The remote web lease ended')
+                target = device_identity.TARGETS[info_kind]
             http.target_path(target)
             body = await body_bytes(request, http.REQUEST_LIMIT)
             auth = only_header(request, 'authorization')
@@ -296,6 +305,24 @@ def create_app(settings, config, broker):
                 remote_id, identity, authorize, request.method, target, body, only_header(request, 'content-type'),
                 auth.encode('ascii') if BASIC.fullmatch(auth) else None,
             )
+            if info_status:
+                if status == 401 and 'WWW-Authenticate' in headers:
+                    return PlainTextResponse('Sign in to the device web interface.', status_code=401,
+                                             headers={**POLICY, 'WWW-Authenticate': headers['WWW-Authenticate']})
+                if status != 200:
+                    raise APIError(502, 'The device did not return its status page')
+                try:
+                    values = device_identity.parse(info_kind, payload)
+                except ValueError as error:
+                    raise APIError(502, 'The device returned an unreadable status page') from error
+                if not values:
+                    raise APIError(502, 'The device status page did not contain equipment details')
+                if await authorize(identity_report=(observed_at, values)) != identity:
+                    raise APIError(403, 'The remote web lease ended')
+                labels = {'serial': 'Serial number', 'firmware': 'Firmware', 'model': 'Model'}
+                fields = '\n'.join(f'{labels[key]}: {value}' for key, value in values.items())
+                return PlainTextResponse('Device details saved. Refresh the device list in the portal.\n\n' + fields,
+                                         headers=POLICY)
             if bank_status:
                 if status == 401 and 'WWW-Authenticate' in headers:
                     return PlainTextResponse('Sign in to the SIM Bank web interface.', status_code=401,
@@ -316,6 +343,18 @@ def create_app(settings, config, broker):
                     'Return to SIM Bank slots and select Refresh.',
                     headers=POLICY,
                 )
+            if status == 200 and request.method == 'GET' and match[2] in (
+                device_identity.GATEWAY_STATUS, device_identity.BANK_STATUS,
+            ):
+                kind = await authorize(device_kind=True)
+                expected = 'gateway' if match[2] == device_identity.GATEWAY_STATUS else 'simbank'
+                if kind == expected:
+                    try:
+                        values = device_identity.parse(kind, payload)
+                    except ValueError:
+                        values = {}
+                    if values:
+                        await authorize(identity_report=(observed_at, values))
             headers.update(POLICY)
             if 'Location' in headers:
                 headers['Location'] = prefix + headers['Location'].lstrip('/')

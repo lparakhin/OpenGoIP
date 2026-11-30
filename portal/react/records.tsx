@@ -10,7 +10,7 @@ type Props = {
 
 const states = new Set(['status','transport_state','gsm_state','presence','desired_state','observed_state','binding_state','registration_state','delivery_state','direction']);
 const tones:Record<string,string> = Object.fromEntries([
-  ...['online','sent','delivered','running','bound','registered'].map(key=>[key,'good']),
+  ...['online','sent','delivered','running','bound','registered','present'].map(key=>[key,'good']),
   ...['waiting_adapter','queued','claimed','dispatching','release_requested','awaiting_confirmation','observation_stale'].map(key=>[key,'warn']),
   ...['failed','offline','different_sim','card_unavailable','not_registered'].map(key=>[key,'bad']),
 ]);
@@ -19,7 +19,8 @@ function Records({columns,rows,selection,format,statuses}:Props) {
   return <table>
     <thead><tr>{selection&&<th><input type="checkbox" id="select-all" aria-label="Select all"/></th>}
       {columns.map(col=><th key={col.name} scope="col">{col.title}</th>)}<th scope="col">Actions</th></tr></thead>
-    <tbody>{rows.map(row=><tr key={row.id}>
+    <tbody>{rows.map(row=><tr key={row.id}
+      className={row.values[columns.findIndex(column=>column.name==='presence')]==='present'?'slot-present':undefined}>
       {selection&&<td><input type="checkbox" className="row-select" value={row.id} aria-label={'Select '+(row.name||row.id)}/></td>}
       {columns.map((column,index)=>{
         const value=row.values[index], key=column.name;

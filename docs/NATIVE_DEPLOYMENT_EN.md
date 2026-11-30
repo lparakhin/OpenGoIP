@@ -115,3 +115,27 @@ journalctl -u opengoip@gateway-listen -u opengoip@remote-sim-listen -u opengoip@
    ```
 
 The restore requires an empty native database. It revokes old web sessions and provisioning URLs. Sign in again and reissue provisioning URLs as applicable. If the source used integrations, restore the provider secret references through the native environment and review them before you enable the channels.
+
+### Read equipment details and inspect traffic
+
+Use **Read device details** on the gateway or SIM Bank. The RADMIN web session reads the device status page. Sign in with the equipment's web credentials if the device asks for them. Then refresh the device list. The equipment report shows the serial number, firmware, and model that the device supplied.
+
+**Device connections** shows the source IP address, source port, Remote SIM command, and diagnostic report length. The systemd journal shows listener messages. Run this command on the VPS.
+
+```sh
+journalctl -u opengoip@gateway-listen.service -u opengoip@remote-sim-listen.service --since '10 minutes ago' --no-pager
+```
+
+To inspect complete wire bytes, use a short packet capture on the VPS. Replace the two example values with the current source IP addresses from **Device connections**. Use the public network interface on the VPS.
+
+```sh
+umask 077
+capture=$(mktemp /root/opengoip-devices.XXXXXX.pcap)
+gateway=192.0.2.10
+bank=192.0.2.20
+timeout 60s tcpdump -i eth0 -nn -s 0 -U -c 400 -w - \
+  "(host $gateway or host $bank) and (tcp port 1920 or tcp port 56012 or tcp port 56212 or udp port 44444 or udp port 56011 or udp port 56211)" > "$capture"
+tcpdump -nn -r "$capture"
+```
+
+Use `tcpdump -nn -XX -r "$capture"` on the VPS to see the bytes in each packet. To examine the complete TCP stream, open the capture in Wireshark and use **Follow TCP Stream**. Keep the capture private. It can contain SMS registration passwords, SMS text, and SIM data. Share only the relevant packet headers and decoded fields with those values removed. Remove the capture after the inspection.

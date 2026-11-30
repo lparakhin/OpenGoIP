@@ -10,23 +10,23 @@ from .database import Connection
 
 
 SERVICES = ('radmin', 'sms', 'sim', 'provision')
-RESULTS = ('accepted', 'rejected', 'closed', 'pending')
+RESULTS = ('accepted', 'rejected', 'closed', 'pending', 'observed')
 REJECTION_LIMIT = 60
 _rejections = {True: deque(), False: deque()}
 _rejection_lock = Lock()
 
 
 def write(db, service, transport, result, peer, device_id=None, endpoint=0, *,
-          reason='', wire_id=None, role=None, command=None):
+          reason='', wire_id=None, role=None, command=None, payload_bytes=None):
     db.execute(
         'INSERT INTO device_connections (device_id,service,transport,result,endpoint,peer_ip,peer_port,minute,'
-        'reason,wire_id,native_role,native_command) '
-        "VALUES (?,?,?,?,?,?,?,date_trunc('minute',clock_timestamp()),?,?,?,?) "
+        'reason,wire_id,native_role,native_command,native_payload_bytes) '
+        "VALUES (?,?,?,?,?,?,?,date_trunc('minute',clock_timestamp()),?,?,?,?,?) "
         'ON CONFLICT ON CONSTRAINT device_connections_event_bucket DO UPDATE '
         'SET last_at=clock_timestamp(),peer_port=excluded.peer_port,count=device_connections.count+1,'
         'reason=excluded.reason,wire_id=excluded.wire_id,native_role=excluded.native_role,'
-        'native_command=excluded.native_command',
-        (device_id, service, transport, result, endpoint, *peer, reason, wire_id, role, command),
+        'native_command=excluded.native_command,native_payload_bytes=excluded.native_payload_bytes',
+        (device_id, service, transport, result, endpoint, *peer, reason, wire_id, role, command, payload_bytes),
     )
 
 
@@ -70,7 +70,7 @@ def read(db, user, query):
     items = db.execute(
         'SELECT c.id,c.device_id,d.name AS device_name,c.service,c.transport,c.result,c.endpoint,'
         'host(c.peer_ip) AS peer_ip,c.peer_port,c.last_at::text AS last_at,c.count,'
-        'c.reason,c.wire_id,c.native_role,c.native_command '
+        'c.reason,c.wire_id,c.native_role,c.native_command,c.native_payload_bytes '
         f'FROM device_connections c LEFT JOIN devices d ON c.device_id=d.id {where} '
         'ORDER BY c.last_at DESC,c.id DESC LIMIT 100', parameters,
     ).fetchall()

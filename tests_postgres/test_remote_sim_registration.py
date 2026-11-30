@@ -92,6 +92,12 @@ class RemoteSimRegistrationTests(PostgresCase):
                     'result': 'pending', 'device_id': self.gateway,
                 }).json()['items']
                 self.assertEqual({event['native_command'] for event in events}, {50, 200})
+                report = admin.get('/api/v1/device-connections', params={
+                    'result': 'observed', 'device_id': self.gateway,
+                }).json()['items']
+                self.assertEqual([(item['native_command'], item['native_payload_bytes']) for item in report if item['transport']==tcp],
+                                 [(71, len(b'fixture xV!C diagnostic'))])
+                self.assertNotIn('fixture xV!C diagnostic', str(report))
 
     def test_dynamic_sources_on_all_transports(self):
         with self.client() as admin:
@@ -130,7 +136,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                 await asyncio.sleep(0.02)
                 peer_type = self.packet(ID, 200, wire.MODULE, mode)
                 reset = self.packet(ID, 50, wire.MODULE, mode)
-                writer.write(start[8:] + peer_type + reset + followup)
+                report = wire.SignedFrame.build(ID, 71, wire.MODULE, 47, PASSWORD.encode(),
+                                                b'fixture xV!C diagnostic').encode()
+                if mode == 'tcp_rc4':
+                    report = wire.encode_transport(report, mode, CIPHER.encode())
+                writer.write(start[8:] + peer_type + reset + report[:26])
+                await writer.drain()
+                writer.write(report[26:] + followup)
                 await writer.drain()
                 replies = await asyncio.wait_for(reader.readexactly(len(start) + len(followup)), 5)
                 self.assertEqual(replies, start + followup)

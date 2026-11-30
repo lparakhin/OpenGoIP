@@ -4,6 +4,7 @@ import asyncio
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address
+import hmac
 import logging
 import socket
 
@@ -21,9 +22,9 @@ LOG = logging.getLogger(__name__)
 CONNECTION_LIMIT = 256
 FIRST_REGISTRATION_SECONDS = 5
 REGISTRATION_IDLE_SECONDS = 120
-MAX_PACKET = records.SIGNED_LENGTH + max(wire.BANK_TEXT_LENGTHS.values())
+MAX_PACKET = records.SIGNED_LENGTH + wire.MAX_MODULE_LOG
 MODULE_PATH_REQUESTS = {50: 'card_reset_pending', 200: 'peer_type_pending'}
-ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *MODULE_PATH_REQUESTS)
+ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *MODULE_PATH_REQUESTS, wire.MODULE_LOG)
 MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND (c.source_ip=? OR c.source_ip IS NULL) AND c.transport=?'
 
 
@@ -32,6 +33,9 @@ class Admitted:
     reply: bytes | None
     generation: str
     cipher: bytes = field(repr=False)
+    wire_id: int
+    role: int
+    password: bytes = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -78,7 +82,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     with db.write_transaction():
         if not db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone():
             return failure('endpoint_mismatch')
-        if path_request:
+        if path_request or frame.command == wire.MODULE_LOG:
             if (transport.startswith('tcp') and not established) or (
                 transport.startswith('udp') and not db.execute(
                     "SELECT 1 FROM remote_sim_credentials WHERE generation=? AND last_seen>clock_timestamp()-interval '120 seconds'",
@@ -87,8 +91,10 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
             ):
                 return failure('registration_required')
             device_connections.write(
-                db, 'sim', transport, 'pending', peer, entry['device_id'], entry['ordinal'],
-                reason=path_request, wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
+                db, 'sim', transport, 'pending' if path_request else 'observed', peer,
+                entry['device_id'], entry['ordinal'], reason=path_request or 'gateway_diagnostic',
+                wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
+                payload_bytes=len(frame.payload),
             )
         if frame.source_role == wire.BANK and not native_simbank.record(
             db, entry, frame, peer, connection_id, established,
@@ -102,7 +108,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     if registration:
         reply = (wire.encode_transport(frame.encode(), transport, cipher)
                  if transport.endswith('_rc4') else frame.encode())
-    return Admitted(reply, entry['generation'], cipher)
+    return Admitted(reply, entry['generation'], cipher, frame.wire_id, frame.source_role, password)
 
 
 def register(settings, key, packet, source, transport, generation=None, *, port=None,
@@ -172,7 +178,7 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
     return failure
 
 
-async def read_tcp_packet(reader, mode, cipher):
+async def read_tcp_packet(reader, mode, cipher, header=None):
     if mode == 'tcp_rc4':
         if not cipher:
             # The initial keepalive or bank state report has no body.
@@ -180,12 +186,34 @@ async def read_tcp_packet(reader, mode, cipher):
         prefix = await reader.readexactly(8)
         size = wire.encrypted_frame_size(prefix, cipher, MAX_PACKET + 4)
     else:
-        prefix = await reader.readexactly(wire.HEADER.size)
+        prefix = header[:wire.HEADER.size] if header else await reader.readexactly(wire.HEADER.size)
         _, _, command, role, _ = wire.HEADER.unpack(prefix)
         size = records.SIGNED_LENGTH
         if role == wire.BANK:
             size += wire.BANK_TEXT_LENGTHS.get(command, 0)
+    prefix = header or prefix
     return prefix + await reader.readexactly(size - len(prefix))
+
+
+def authenticated_header(header, session):
+    magic, endpoint, command, role, sequence = wire.HEADER.unpack_from(header)
+    return (magic == wire.DEVICE_MAGIC and endpoint == session.wire_id and role == session.role
+            and role in wire.SIGNED_ROLES.get(command, ())
+            and hmac.compare_digest(header[wire.HEADER.size:], wire.signature(session.password, sequence, endpoint)))
+
+
+async def read_plain_log(reader, session):
+    # Command 71 is C-string text without its trailing NUL. Limit this lookahead to command 71.
+    # A complete header signed for the same line is required before resuming frame parsing.
+    data = bytearray()
+    width = records.SIGNED_LENGTH
+    while len(data) < wire.MAX_MODULE_LOG + width:
+        data.extend(await reader.readexactly(1))
+        if len(data) >= width:
+            candidate = bytes(data[-width:])
+            if authenticated_header(candidate, session):
+                return bytes(data[:-width]), candidate
+    raise ValueError('Unframed gateway diagnostic exceeds the inspection limit')
 
 
 class SimDatagrams(asyncio.DatagramProtocol):
@@ -238,12 +266,20 @@ class SimConnections:
         admitted = None
         connection_id = uid()
         established = False
+        next_header = None
         try:
             while True:
                 generation = admitted.generation if admitted else None
                 timeout = REGISTRATION_IDLE_SECONDS if admitted else FIRST_REGISTRATION_SECONDS
                 try:
-                    packet = await asyncio.wait_for(read_tcp_packet(reader, mode, admitted.cipher if admitted else b''), timeout)
+                    async with asyncio.timeout(timeout):
+                        packet = await read_tcp_packet(reader, mode, admitted.cipher if admitted else b'', next_header)
+                        next_header = None
+                        if mode == 'tcp' and admitted and len(packet) == records.SIGNED_LENGTH:
+                            _, _, command, _, _ = wire.HEADER.unpack_from(packet)
+                            if command == wire.MODULE_LOG and authenticated_header(packet, admitted):
+                                payload, next_header = await read_plain_log(reader, admitted)
+                                packet += payload
                     result = await asyncio.to_thread(
                         register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1],
                         connection_id=connection_id, established=established,

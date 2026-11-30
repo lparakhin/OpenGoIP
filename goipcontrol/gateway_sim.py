@@ -57,7 +57,12 @@ def binding_reports(db, line_ids):
     records = db.execute(
         'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
-        'g.serving_operator,s.enabled AS sim_enabled,src.enabled AS source_enabled,'
+        'g.serving_operator,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
+        's.enabled AS sim_enabled,src.enabled AS source_enabled,s.slot_id,'
+        'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
+        'module_sim.last_seen AS gateway_sim_seen_at,bank_sim.last_seen AS bank_sim_seen_at,'
+        "COALESCE(module_sim.last_seen>clock_timestamp()-interval '120 seconds',FALSE) AS gateway_sim_recent, "
+        "COALESCE(bank_sim.last_seen>clock_timestamp()-interval '120 seconds',FALSE) AS bank_sim_recent, "
         "(NOT s.auto_discovered OR s.slot_id IS NOT NULL) AS present, "
         f'COALESCE({LIVE_REPORT},FALSE) AS fresh, '
         "COALESCE(g.iccid=NULLIF(s.iccid,''),FALSE) OR (COALESCE(g.imsi=NULLIF(s.imsi,''),FALSE) "
@@ -68,6 +73,9 @@ def binding_reports(db, line_ids):
         'FROM lines l JOIN devices d ON d.id=l.device_id '
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
         'LEFT JOIN sims s ON s.id=b.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id '
+        'LEFT JOIN slots physical ON physical.id=s.slot_id '
+        'LEFT JOIN remote_sim_credentials module_sim ON module_sim.device_id=d.id AND module_sim.ordinal=l.ordinal '
+        'LEFT JOIN remote_sim_credentials bank_sim ON bank_sim.device_id=physical.device_id AND bank_sim.ordinal=physical.ordinal '
         'LEFT JOIN gateway_sim_observations g ON g.line_id=l.id '
         'LEFT JOIN gateway_credentials c ON c.generation=g.generation WHERE l.id=ANY(?)',
         (line_ids,),
@@ -91,10 +99,31 @@ def binding_reports(db, line_ids):
             'binding_state': binding_state(report, observed, fresh),
             'registration_state': registration,
             'serving_operator': report['serving_operator'] if active and matched else None,
+            'gateway_iccid': report['gateway_iccid'] if fresh else None,
+            'gateway_imsi': report['gateway_imsi'] if fresh else None,
+            'remote_sim_path': remote_sim_path(report, matched),
+            'gateway_sim_wire_id': report['gateway_sim_wire_id'],
+            'bank_sim_wire_id': report['bank_sim_wire_id'],
+            'gateway_sim_seen_at': report['gateway_sim_seen_at'].isoformat() if report['gateway_sim_seen_at'] else None,
+            'bank_sim_seen_at': report['bank_sim_seen_at'].isoformat() if report['bank_sim_seen_at'] else None,
             'gateway_observed_at': report['observed_at'].isoformat() if report['observed_at'] else None,
             'ussd_ready': report['desired_state'] == 'bound' and registration == 'registered',
         }
     return values
+
+
+def remote_sim_path(report, matched):
+    if not report['slot_id']:
+        return None
+    if matched:
+        return 'assigned_card_reported'
+    if not report['gateway_sim_wire_id'] or not report['bank_sim_wire_id']:
+        return 'remote_sim_setup_required'
+    if not report['gateway_sim_recent']:
+        return 'gateway_sim_registration_missing'
+    if not report['bank_sim_recent']:
+        return 'bank_sim_registration_missing'
+    return 'relay_unavailable'
 
 
 def binding_state(report, observed, fresh):

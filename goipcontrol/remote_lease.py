@@ -7,6 +7,7 @@ import secrets
 
 from portal.resources import APIError, audit, row
 
+from . import device_identity
 from .database import Connection
 from .jobs import change_status
 from . import simbank_observations
@@ -261,7 +262,7 @@ class LeaseAuthority:
             audit(db, {'username': 'remote-broker'}, 'remote.ready', remote_id)
             return token
 
-    def authorize(self, remote_id, token, *, start=False, touch=False, bank_status=False, snapshot=None):
+    def authorize(self, remote_id, token, *, start=False, touch=False, bank_status=False, snapshot=None, device_kind=False, identity_report=None):
         if not TOKEN.fullmatch(token):
             return None
         with Connection(self.settings) as db, db.write_transaction():
@@ -269,6 +270,13 @@ class LeaseAuthority:
             if (not lease or lease['state'] not in ('ready','active') or bool(lease['radmin_generation']) != self.native
                     or not hmac.compare_digest(lease['web_session_hash'], digest(token))):
                 return None
+            if device_kind or identity_report is not None:
+                if not self.native:
+                    return None
+                if device_kind:
+                    device = row(db, 'devices', lease['device_id'])
+                    return device['kind']
+                device_identity.save(db, lease['device_id'], *identity_report)
             if bank_status or snapshot is not None:
                 bank = self.native and db.execute(
                     "SELECT id FROM devices WHERE id=? AND kind='simbank' AND capacity=?",

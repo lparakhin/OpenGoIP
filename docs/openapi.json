@@ -3924,6 +3924,17 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Return current assignments. Omit to include released assignments."
           }
         ]
       },
@@ -9599,17 +9610,10 @@
     "/api/v1/bindings/{id}/actions": {
       "post": {
         "summary": "Action on bindings",
-        "description": "cancel is available before dispatch except for SIM binding jobs. A binding release only creates release_requested; the reservation remains until controller confirmation. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "Release requests device reconciliation. Edit, retry, and remove apply before adapter dispatch.",
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
+            "description": "Local assignment removed. The previous record remains in history."
           },
           "400": {
             "description": "Invalid request or missing Idempotency-Key",
@@ -9762,7 +9766,10 @@
                   "action": {
                     "type": "string",
                     "enum": [
-                      "release"
+                      "release",
+                      "discard",
+                      "retry",
+                      "replace"
                     ],
                     "minLength": 1
                   },
@@ -9775,6 +9782,20 @@
                     "maxLength": 44,
                     "description": "Optional deadline for Bearer requests.",
                     "format": "date-time"
+                  },
+                  "line_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+                  },
+                  "sim_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
                   }
                 },
                 "required": [
@@ -26817,6 +26838,13 @@
                               "integer",
                               "null"
                             ]
+                          },
+                          "native_payload_bytes": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
                           }
                         }
                       }
@@ -26952,7 +26980,8 @@
                 "accepted",
                 "rejected",
                 "closed",
-                "pending"
+                "pending",
+                "observed"
               ]
             }
           }

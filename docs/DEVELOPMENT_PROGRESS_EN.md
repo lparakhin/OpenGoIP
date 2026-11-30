@@ -32,3 +32,5 @@ The Remote SIM listener accepts the SMBT32 startup sequence with A93 before A1. 
 Schema 25 adds automatic SMBT32 card inventory from native reports and RADMIN status reads. The portal shows the rejection reason and the reported wire identity for accepted packet layouts. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-smbt32-card-inventory)
 
 Schema 26 adds gateway SIM identity and registration reports, MCC/MNC lookup, and current binding status. Native USSD requires a current gateway report for the assigned SIM. The native SIM Bank to GoIP data path still requires implementation and hardware acceptance. [Stage 15 report](stage_reports/15_RESULT_EN.md#sim-identity-assignment-confirmation-and-ussd)
+
+Schema 27 adds equipment identity from RADMIN status pages. The portal can change or remove assignments before adapter dispatch and shows authenticated gateway diagnostic reports. The native SIM Bank to GoIP card data path remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#assignment-management-and-equipment-reports)

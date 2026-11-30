@@ -146,6 +146,47 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(binding['binding_state'], 'observation_stale')
             self.assertFalse(admin.get('/api/v1/lines/' + line).json()['ussd_ready'])
 
+    def test_manage_release_requested_without_adapter_dispatch(self):
+        with self.client() as admin:
+            headers = self.login(admin)
+            line = admin.get('/api/v1/lines').json()['items'][0]['id']
+
+            def write(path, body, expected=200, idem=None):
+                result = admin.post('/api/v1/' + path, json=body,
+                                    headers={**headers,'Idempotency-Key':idem or uuid4().hex})
+                self.assertEqual(result.status_code, expected, result.text)
+                return result.json()
+
+            first = write('sims', {'label':'First fixture'})['id']
+            second = write('sims', {'label':'Second fixture'})['id']
+            original = write('bindings', {'sim_id':first,'line_id':line}, 202)
+            path = 'bindings/' + original['id']
+            release = write(path + '/actions', {'action':'release','expected_generation':1}, 202)
+            invalid = write('bindings', {'sim_id':second,'line_id':line}, 409)
+            self.assertIn('already has an assignment', invalid['error'])
+            self.assertTrue(admin.get('/api/v1/' + path).json()['can_manage_assignment'])
+            write(path + '/actions', {'action':'discard','expected_generation':1}, 409)
+            retry = write(path + '/actions', {'action':'retry','expected_generation':2}, 202)
+            replacement = write(path + '/actions', {
+                'action':'replace','expected_generation':3,'sim_id':second,'line_id':line,
+            }, 202, 'replace-fixture')
+            self.assertEqual(write(path + '/actions', {
+                'action':'replace','expected_generation':3,'sim_id':second,'line_id':line,
+            }, 202, 'replace-fixture'), replacement)
+            for old in (original, release, retry):
+                self.assertEqual(admin.get('/api/v1/jobs/' + old['job_id']).json()['status'], 'cancelled')
+            with Connection(self.settings) as db:
+                db.execute("UPDATE bindings SET observed_state='bound' WHERE id=?", (replacement['id'],))
+            replace_path = 'bindings/' + replacement['id']
+            write(replace_path + '/actions', {'action':'discard','expected_generation':1}, 409)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE bindings SET observed_state='unknown' WHERE id=?", (replacement['id'],))
+            write(replace_path + '/actions', {'action':'discard','expected_generation':1})
+            self.assertEqual(admin.get('/api/v1/bindings?active=1').json()['total'], 0)
+            items = admin.get('/api/v1/bindings').json()['items']
+            self.assertEqual({item['desired_state'] for item in items}, {'released'})
+            write('bindings', {'sim_id':first,'line_id':line}, 202)
+
     async def exchange_native_messages(self, unavailable, registered):
         loop = asyncio.get_running_loop()
         key = bytes.fromhex('a1' * 32)

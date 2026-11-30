@@ -264,10 +264,18 @@ def inventory_status(db, user, collection, items):
         for item in items:
             report = reports.get(item['line_id'], {})
             if report.get('binding_id') == item['id']:
-                for key in ('binding_state', 'observed_state', 'registration_state', 'gateway_observed_at', 'serving_operator'):
+                for key in ('binding_state', 'observed_state', 'registration_state', 'gateway_observed_at',
+                            'serving_operator', 'remote_sim_path', 'gateway_sim_wire_id', 'bank_sim_wire_id',
+                            'gateway_sim_seen_at', 'bank_sim_seen_at'):
                     item[key] = report[key]
+                if user['role'] != 'viewer':
+                    item.update(gateway_iccid=report['gateway_iccid'], gateway_imsi=report['gateway_imsi'])
             elif item['desired_state'] == 'released':
                 item['binding_state'] = 'released'
+        from goipcontrol.binding_management import manageable
+        controls = manageable(db, items) if user['role'] != 'viewer' else set()
+        for item in items:
+            item['can_manage_assignment'] = item['id'] in controls
     elif collection == 'lines':
         permitted = db.execute(
             f"SELECT id FROM bindings WHERE ({scope}) AND desired_state='bound' AND line_id=ANY(?)",
@@ -282,3 +290,12 @@ def inventory_status(db, user, collection, items):
                 item['sim_id'] = report['sim_id']
                 item['binding_state'] = report['binding_state']
                 item['registration_state'] = report['registration_state']
+
+
+def device_identity_reports(db, devices):
+    reports = db.execute(
+        'SELECT device_id,serial AS reported_serial,firmware AS reported_firmware,model AS reported_model,'
+        'observed_at::text AS hardware_reported_at FROM device_identity_reports WHERE device_id=ANY(?)',
+        (devices,),
+    )
+    return {report.pop('device_id'): report for report in reports}

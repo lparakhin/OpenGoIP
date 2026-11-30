@@ -492,12 +492,24 @@ paths['/api/v1/ussd']['post']['description'] = (
 )
 paths['/api/v1/sims']['get']['description'] += ' The list includes the home network and visible gateway assignment.'
 paths['/api/v1/bindings']['get']['description'] += ' The list includes gateway confirmation and cellular registration.'
+paths['/api/v1/bindings']['get']['parameters'] = [
+    *paths['/api/v1/bindings']['get']['parameters'],
+    {'name':'active','in':'query','schema':{'type':'string','enum':['1']},
+     'description':'Return current assignments. Omit to include released assignments.'},
+]
+binding_action = paths['/api/v1/bindings/{id}/actions']['post']
+binding_action['description'] = 'Release requests device reconciliation. Edit, retry, and remove apply before adapter dispatch.'
+binding_properties = binding_action['requestBody']['content']['application/json']['schema']['properties']
+binding_properties['action']['enum'].extend(['discard','retry','replace'])
+binding_properties.update(line_id=refid(),sim_id=refid())
+binding_action['responses']['200'] = {'description':'Local assignment removed. The previous record remains in history.'}
+
 connection_route = '/api/v1/device-connections'
 operation('get', connection_route, 'Read recent device connection events',
           description='Administrator access. Shows the socket address and port and Remote SIM diagnostics. Rejected packets can contain unverified wire IDs.',
           params=tuple({'name': name, 'in': 'query', 'schema': schema} for name, schema in (
               ('device_id', string()), ('service', {'enum': ['radmin', 'sms', 'sim', 'provision']}),
-              ('result', {'enum': ['accepted', 'rejected', 'closed', 'pending']}),
+              ('result', {'enum': ['accepted', 'rejected', 'closed', 'pending', 'observed']}),
           )))
 paths[connection_route]['get']['responses']['200']['content']['application/json']['schema'] = {
     'type': 'object', 'properties': {'items': {'type': 'array', 'maxItems': 100, 'items': {
@@ -509,6 +521,7 @@ paths[connection_route]['get']['responses']['200']['content']['application/json'
             'last_at': string(), 'count': {'type': 'integer', 'minimum': 1},
             'reason': string(), 'wire_id': {'type': ['integer', 'null']},
             'native_role': {'type': ['integer', 'null']}, 'native_command': {'type': ['integer', 'null']},
+            'native_payload_bytes': {'type': ['integer','null'], 'minimum':0},
         },
     }}},
 }

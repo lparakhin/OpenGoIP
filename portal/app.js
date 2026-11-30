@@ -6,7 +6,7 @@ let simSummaryFilters={};
 let summaryEnabled=false, summaryAssets, closeSummary, closeRecords;
 const oldSummaryTitle='Platform overview';
 const statusNames={unknown:'Unknown',present:'Present',absent:'Empty',on:'On',off:'Off',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',issued:'Grant issued',ready:'Ready',active:'Active',expired:'Expired',revoked:'Closed',queued:'Queued',claimed:'Claimed',dispatching:'Executing simulation',simulated:'Simulation complete',bound:'Confirmed',registered:'Registered',not_registered:'Not registered',unbound:'Unbound',assignment_requested:'Assign SIM',awaiting_confirmation:'Awaiting gateway confirmation',different_sim:'Different SIM on line',observation_stale:'Gateway report expired',card_unavailable:'Card unavailable',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
-const labels={name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'MSISDN',operator:'Operator override',home_country:'Home country',home_operator:'Home operator',serving_operator:'Serving operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
+const labels={name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',reported_serial:'Reported serial number',reported_model:'Reported model',reported_firmware:'Reported firmware',hardware_reported_at:'Last equipment report',gateway_iccid:'ICCID reported by gateway',gateway_imsi:'IMSI reported by gateway',remote_sim_path:'Remote SIM path',gateway_sim_wire_id:'Remote SIM line ID',bank_sim_wire_id:'Remote SIM slot ID',gateway_sim_seen_at:'Line Remote SIM registration',bank_sim_seen_at:'Slot Remote SIM registration',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'MSISDN',operator:'Operator override',home_country:'Home country',home_operator:'Home operator',serving_operator:'Serving operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
 const specs={
  dashboard:{title:'Platform overview',desc:'Infrastructure status and recent activity.',icon:'grid'},
  gateways:{title:'GoIP gateways',desc:'Gateway inventory, physical lines, and connection status.',table:'devices',filter:'kind=gateway',create:'Add gateway',icon:'device',cols:['name','capacity','transport_state','peer_ip']},
@@ -48,7 +48,7 @@ function requestKey(){return [...crypto.getRandomValues(new Uint8Array(16))].map
 async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...(['POST','PATCH','DELETE'].includes(options.method)?{'Idempotency-Key':requestKey()}:{}),...(options.headers||{})}});const body=await res.json();if(!res.ok){if(res.status===401&&path!=='login')showLogin();throw Object.assign(Error(body.error||'Server error'),{status:res.status});}return body;}
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6500);}
 function date(value){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(value));}catch{return value;}}
-function badge(value){let cls=['online','sent','delivered','running','active'].includes(value)?'good':['waiting_adapter','queued','claimed','dispatching','release_requested'].includes(value)?'warn':['failed','offline'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
+function badge(value){let cls=['online','sent','delivered','running','active','present'].includes(value)?'good':['waiting_adapter','queued','claimed','dispatching','release_requested'].includes(value)?'warn':['failed','offline'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
 function route(){const key=location.hash.slice(1).split('?')[0];return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
 function editable(collection){return me&&me.role!=='viewer'&&(!['devices','sims','groups','configs','schedules','contacts','templates','webhooks','users'].includes(collection)||me.role==='admin');}
 function stopSummary(){closeSummary?.();closeSummary=null;closeRecords?.();closeRecords=null;$('#workspace').classList.remove('noc-mode','noc-wallboard-mode');}
@@ -85,6 +85,11 @@ function entityName(kind,id){
 function cell(key,value){
   if(key==='registration')return Object.entries(value||{}).map(([service,time])=>esc(({radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM'})[service]||service)+' · '+(time?date(time):'Awaiting registration')).join('<br>')||'—';
   if(key==='desired_state'&&value==='bound')return 'Assign SIM';
+  if(key==='remote_sim_path')return esc({assigned_card_reported:'Gateway reported the assigned SIM',
+    remote_sim_setup_required:'Configure Remote SIM for the line and bank',
+    gateway_sim_registration_missing:'No recent line registration',
+    bank_sim_registration_missing:'No recent slot registration',
+    relay_unavailable:'Line and slot registered. Card relay is unavailable.'}[value]||'—');
 if(key.endsWith('_at')||key==='last_seen')return date(value);if(key==='enabled')return `<span class="badge ${value?'good':''}">${value?'Yes':'No'}</span>`;if(['status','transport_state','gsm_state','presence','desired_state','observed_state','binding_state','registration_state','delivery_state','direction'].includes(key))return badge(value);const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[key];if(ref)return esc(entityName(ref,value));return esc(value==null||value===''?'—':value);}
 const notice=()=>summaryEnabled?'':`<div class="notice"><span>◉</span><div><strong>Development mode.</strong> Inventory and jobs are stored on this server. Device adapters are not connected. No commands are sent to gateways. Device status is not simulated.</div></div>`;
 function pageHead(s){return `<div class="page-head"><div><span class="eyebrow teal">GOIP CONTROL</span><h1>${s.title}</h1><p>${s.desc}</p></div><div class="head-actions"><button data-action="refresh">Refresh</button>${s.create&&editable(s.table)?`<button class="primary" data-action="create">＋ ${s.create}</button>`:''}</div></div>`;}
@@ -125,7 +130,7 @@ async function connectionPage(spec,ticket){
   if(ticket!==requestSerial)return;
   const option=(value,label,key)=>`<option value="${value}" ${query.get(key)===value?'selected':''}>${label}</option>`;
   const services={radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM',provision:'Auto-provision'};
-  const results={accepted:'Accepted',rejected:'Rejected',closed:'Closed',pending:'Awaiting SIM path'};
+  const results={accepted:'Accepted',rejected:'Rejected',closed:'Closed',pending:'Awaiting SIM path',observed:'Observed'};
   const reasons={invalid_frame:'Invalid packet format',incomplete_frame:'Incomplete packet',
     unsupported_message:'Unsupported message',unknown_endpoint:'Wire ID not configured',
     transport_mismatch:'Transport mismatch',source_mismatch:'Source address mismatch',
@@ -133,7 +138,7 @@ async function connectionPage(spec,ticket){
     encrypted_frame:'Encrypted packet could not be read',endpoint_mismatch:'Endpoint changed on this connection',
     stale_connection:'Newer connection is active',registration_required:'Register before sending a SIM command',
     card_reset_pending:'SIM reset requested. The card path is unavailable.',peer_type_pending:'Peer type requested. The card path is unavailable.',
-    radmin_registration_invalid:'RADMIN credentials or registration format did not match'};
+    gateway_diagnostic:'Gateway diagnostic report',radmin_registration_invalid:'RADMIN credentials or registration format did not match'};
   const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
     <form class="toolbar" id="connection-filters">
@@ -152,7 +157,7 @@ async function connectionPage(spec,ticket){
         <td>${services[item.service]}<small>${esc(item.transport.toUpperCase().replace('_',' + '))}</small></td>
         <td><span class="badge ${item.result==='accepted'?'good':item.result==='rejected'?'bad':item.result==='pending'?'warn':''}">${results[item.result]}</span></td>
         <td>${esc(reasons[item.reason]||'—')}${Number.isInteger(item.wire_id)?
-          `<small>Reported ${reportedRoles[item.native_role]||'endpoint'} ${item.wire_id} · Message ${item.native_command}</small>`:''}</td>
+          `<small>Reported ${reportedRoles[item.native_role]||'endpoint'} ${item.wire_id} · Message ${item.native_command}${item.native_payload_bytes>0?' · '+item.native_payload_bytes+' bytes':''}</small>`:''}</td>
         <td><code>${esc(item.peer_ip)}</code></td><td>${esc(item.peer_port??'—')}</td><td>${item.count}</td>
       </tr>`).join('')}</tbody></table></div>`:'<div class="empty"><h3>No connection events</h3><p>Events appear after a listener receives a registration.</p></div>'}
   </section>`;
@@ -264,6 +269,10 @@ async function listPage(s,ticket=requestSerial){
   const traffic=summaryEnabled&&['messages','ussd'].includes(s.table);
   const trafficQuery=new URLSearchParams(location.hash.split('?')[1]||'');
   if(s.table==='slots'&&trafficQuery.get('device_id'))params.set('device_id',trafficQuery.get('device_id'));
+  const bindingHistory=s.table==='bindings'&&trafficQuery.get('history')==='1';
+  if(s.table==='bindings'&&!bindingHistory)params.set('active','1');
+  const history=s.table==='bindings'?
+    `<a href="#bindings${bindingHistory?'':'?history=1'}">${bindingHistory?'Current assignments':'Show history'}</a>`:'';
   if(traffic){
     for(const name of ['direction','line_id','status']){
       if(trafficQuery.get(name))params.set(name,trafficQuery.get(name));
@@ -298,7 +307,7 @@ async function listPage(s,ticket=requestSerial){
   $('#content').innerHTML=pageHead(s)+(['jobs','bindings','remotes'].includes(s.table)?notice():'')+
     (traffic?trafficToolbar(s,trafficQuery):'')+
     `<section class="panel"><div class="toolbar"><input id="search" aria-label="Search this section" placeholder="Search by name, ID or value..." value="${esc(search)}">
-    ${selection&&me.role!=='viewer'?'<button data-action="bulk">Restart selected devices</button>':''}${readCards}<span class="count">Total: ${data.total}</span></div>
+    ${selection&&me.role!=='viewer'?'<button data-action="bulk">Restart selected devices</button>':''}${readCards}${history}<span class="count">Total: ${data.total}</span></div>
     ${data.items.length?table:empty}<div class="pager"><span>${data.total?offset+1:0}–${Math.min(offset+data.items.length,data.total)} of ${data.total}</span>
     <button data-page="prev" ${offset===0?'disabled':''}>Previous</button><button data-page="next" ${offset+50>=data.total?'disabled':''}>Next</button></div></section>`;
   if(summaryEnabled&&data.items.length){
@@ -310,6 +319,7 @@ async function listPage(s,ticket=requestSerial){
     };
     const rows=data.items.map((record,i)=>({id:record.id,name:record.name,values:columns.map(col=>
       selection&&col.name==='transport_state'?deviceConnection(record):
+      selection&&record['reported_'+col.name]?record['reported_'+col.name]:
       col.name==='desired_state'&&record.desired_state==='bound'?'assignment_requested':record[col.name]),actions:actions[i]}));
     closeRecords=window.GoIPSummary.mountRecords($('#records-table'),{columns,rows,selection,format,statuses:statusNames});
   }
@@ -382,7 +392,15 @@ function recordActions(s,r){
   if(me.role==='viewer')return [];
   const list=[];
   const add=(operation,label)=>list.push({operation,label});
-  if(s.table==='bindings'&&r.desired_state==='bound')add('release','Release');
+  if(s.table==='bindings'){
+    if(r.can_manage_assignment){
+      add('replace','Edit');
+      add('retry','Retry');
+      add('discard','Remove');
+    }else if(r.desired_state==='bound'){
+      add('release','Release');
+    }
+  }
   if(s.table==='jobs'&&['waiting_adapter','queued','claimed'].includes(r.status)&&!['sim.bind','sim.unbind'].includes(r.kind))add('cancel','Cancel');
   if(s.table==='lines'&&me.role==='admin')add('wire','Wire ID');
   if(['devices','sims','users'].includes(s.table)&&me.role==='admin')add(r.enabled?'disable':'enable',r.enabled?'Disable':'Enable');
@@ -390,7 +408,10 @@ function recordActions(s,r){
   if(summaryEnabled&&s.table==='devices'&&canReadBank(r)){
     add('read-sim-bank','Read SIM cards');
   }
-  if(summaryEnabled&&s.table==='devices'&&r.enabled)add('remote-web','Web interface');
+  if(summaryEnabled&&s.table==='devices'&&r.enabled){
+    add('remote-web','Web interface');
+    if(Object.hasOwn(r.registration||{},'radmin'))add('read-device-info','Read device details');
+  }
   if(summaryEnabled&&s.table==='remotes'&&['issued','ready','active'].includes(r.status))add('remote-revoke','Close session');
   if(s.table==='devices'&&summaryEnabled&&me.role==='admin')add('delete','Delete');
   return list;
@@ -998,7 +1019,8 @@ function createForm(){
       <label>Name<input name="name" maxlength="256"></label>
       <label>${bank?'Slots':'Physical lines'}<input name="capacity" type="number" min="1" max="256" required value="${bank?32:1}"></label>
     </details>`:communications?communicationFields(table):fields[table].map(field).join('');
-  const jobHint=createsJob&&!communications?'<p class="field-hint">A job will be created with the status "Waiting for adapter". No command will be sent to a device.</p>':'';
+  const jobHint=table==='bindings'?'<p class="field-hint">This saves a pending assignment. Check the observed status after the gateway reports its SIM.</p>':
+    createsJob&&!communications?'<p class="field-hint">A job will be created with the status "Waiting for adapter". No command will be sent to a device.</p>':'';
   const configHint=table==='configs'?'<p class="field-hint">Only a redacted preview is saved. It cannot be used to restore the configuration.</p>':'';
   modal(create,`<form id="entity-form" ${managed?'data-create-setup':''} autocomplete="off">
     <div class="entity-form-fields">${inventory}${jobHint}${configHint}</div>
@@ -1085,7 +1107,24 @@ $('#modal').addEventListener('close',()=>{
   for(const input of document.querySelectorAll('#entity-form [data-credential],#entity-form [data-revealed],#entity-form [data-provision-url]'))input.value='';
   for(const button of document.querySelectorAll('#entity-form [data-eye]'))maskCredential(button);
 });
-function detail(id){const s=specs[route()],r=currentRows.find(x=>x.id===id);if(!r)return;modal(r.name||r.label||s.title,`<div class="detail-grid">${Object.entries(r).filter(([k])=>!['text','redacted_text','password'].includes(k)).map(([k,v])=>`<div><small>${esc(labels[k]||captions[k]||k)}</small><p>${cell(k,v)}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
+function bindingDialog(record,operation){
+  const name=entityName('sims',record.sim_id);
+  const line=entityName('lines',record.line_id);
+  const labels={replace:'Edit assignment',retry:'Retry assignment',discard:'Remove assignment'};
+  const fields=operation==='replace'?
+    `<label>SIM<select name="sim_id" required>${selectOptions('sims',record.sim_id,item=>item.enabled)}</select></label>
+      <label>GoIP line<select name="line_id" required>${selectOptions('lines',record.line_id)}</select></label>`:
+    `<p><strong>${esc(name)}</strong> · ${esc(line)}</p>`;
+  const hint={replace:'The current assignment moves to history. The selected SIM and line receive a new assignment.',
+    retry:'A new assignment request replaces the previous pending request.',
+    discard:'This frees the SIM and line on the server and keeps the assignment in history.'}[operation];
+  modal(labels[operation],`<form id="binding-form" data-id="${esc(record.id)}" data-op="${operation}" data-generation="${record.generation}">
+    ${fields}<p class="field-hint">${hint}</p><p id="form-error" class="error" role="alert"></p>
+    <div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">${labels[operation]}</button></div>
+    </form>`);
+}
+
+function detail(id){const s=specs[route()],r=currentRows.find(x=>x.id===id);if(!r)return;modal(r.name||r.label||s.title,`<div class="detail-grid">${Object.entries(r).filter(([k])=>!['text','redacted_text','password','can_manage_assignment'].includes(k)).map(([k,v])=>`<div><small>${esc(labels[k]||captions[k]||k)}</small><p>${cell(k,v)}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.gatewayRegistration){
     await showGatewayRegistration(button.dataset.gatewayRegistration,button.dataset.protocol);return;
@@ -1102,11 +1141,17 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     toast('Provision Server URL copied.');return;
   }if(button.dataset.op==='remote-web'){
     await openRemoteWeb(button.dataset.id);return;
+  }if(button.dataset.op==='read-device-info'){
+    await openRemoteWeb(button.dataset.id,null,'device-info');return;
   }if(button.dataset.op==='read-sim-bank'){
     await openRemoteWeb(button.dataset.id,null,'sim-slots');return;
   }if(button.dataset.op==='remote-revoke'){
     await api('remotes/'+encodeURIComponent(button.dataset.id)+'/revoke',{method:'POST',body:'{}'});
     await load();toast('Remote session closed.');return;
+  }if(route()==='bindings'&&['replace','retry','discard'].includes(button.dataset.op)){
+    const record=currentRows.find(item=>item.id===button.dataset.id);
+    if(record)bindingDialog(record,button.dataset.op);
+    return;
   }if(button.dataset.op==='delete'){
     const record=currentRows.find(item=>item.id===button.dataset.id);
     if(!record)return;
@@ -1138,7 +1183,24 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     if(route()==='ussd'&&summaryEnabled&&me.role!=='viewer'){await showUssd(button.dataset.detail);return;}
     detail(button.dataset.detail);await showNetworkDetail(button.dataset.detail);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
-document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id.startsWith('subscription-'))return;if(form.id==='traffic-filters'){
+document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id.startsWith('subscription-'))return;if(form.id==='binding-form'){
+  const submit=form.querySelector('button.primary');
+  submit.disabled=true;
+  try{
+    const body={action:form.dataset.op,expected_generation:Number(form.dataset.generation),
+      ...Object.fromEntries(new FormData(form))};
+    await api('bindings/'+encodeURIComponent(form.dataset.id)+'/actions',{method:'POST',body:JSON.stringify(body)});
+    $('#modal').close();
+    await load();
+    toast(body.action==='discard'?'Assignment removed.':'Assignment saved.');
+  }catch(error){
+    form.querySelector('#form-error').textContent=error.message;
+  }finally{
+    submit.disabled=false;
+  }
+  return;
+}
+if(form.id==='traffic-filters'){
   const query=new URLSearchParams(location.hash.split('?')[1]||'');
   const line=form.elements.line_id.value;
   if(line)query.set('line_id',line);else query.delete('line_id');

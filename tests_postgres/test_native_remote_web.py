@@ -176,7 +176,7 @@ class NativeRemoteWebTests(PostgresCase):
 
         slots = self.portal.get('/api/v1/slots', params={'device_id': self.device}).json()['items']
         by_number = {slot['ordinal']: slot for slot in slots}
-        self.assertEqual(len(by_number), 32)
+        self.assertEqual(list(by_number), list(range(1, 33)))
         self.assertEqual((by_number[1]['presence'], by_number[1]['power']), ('present', 'on'))
         self.assertEqual(by_number[1]['iccid'], '8912345678901234567')
         self.assertEqual(by_number[1]['imsi'], '250020123456789')
@@ -204,6 +204,43 @@ class NativeRemoteWebTests(PostgresCase):
             'protocol': 'radmin', 'line': 0, 'wire_id': 'synthetic-bank', 'secret': 'rotated-fixture-key',
         })
         self.assertEqual(self.portal.get(slot_path).json()['presence'], 'unknown')
+
+    def test_read_device_details_from_gateway_and_bank_status_pages(self):
+        gateway_xml = b'<status><sn>FixtureGoIP01</sn><version>Fixture-1.2</version><model>GoIP-1</model></status>'
+        asyncio.run(self.read_identity(b'synthetic-device', b'/default/en_US/status.xml?type=base', gateway_xml))
+        gateway = self.portal.get('/api/v1/devices/' + self.device).json()
+        self.assertEqual((gateway['serial'],gateway['firmware'],gateway['model']), ('FixtureGoIP01','Fixture-1.2','GoIP-1'))
+        self.device = self.write('devices', {'name': 'Fixture SIM Bank', 'kind': 'simbank', 'capacity': 32,
+                                             'firmware': 'Operator value'})['id']
+        self.write(f'devices/{self.device}/registration', {
+            'protocol':'radmin','line':0,'wire_id':'synthetic-bank','secret':self.key.decode(),
+        })
+        bank_html = (b'<html><table><tr><td>Serial Number</td><td>FixtureSM32</td></tr>'
+                     b'<tr><td>Firmware Version</td><td><span>Fixture-2.0</span></td></tr>'
+                     b'<tr><td>Hardware Model</td><td>SMBT32</td></tr></table></html>')
+        asyncio.run(self.read_identity(b'synthetic-bank', b'/default/en_US/status.html', bank_html))
+        bank = self.portal.get('/api/v1/devices/' + self.device).json()
+        self.assertEqual((bank['serial'],bank['firmware'],bank['reported_firmware'],bank['model']),
+                         ('FixtureSM32','Operator value','Fixture-2.0','SMBT32'))
+
+    async def read_identity(self, wire_id, target, document):
+        lease = self.issue()
+        broker = NativeBroker()
+        listener = RadminConnections(self.settings, bytes.fromhex('ab' * 32),
+                                     DeviceNetworks('127.0.0.0/8'), broker)
+        app = create_remote(self.settings, self.config, broker)
+        async with await asyncio.start_server(listener.handle, '127.0.0.1', 0) as server:
+            address = server.sockets[0].getsockname()
+            async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url=lease['origin']) as browser:
+                grant = {'id':lease['id'],'code':lease['bootstrap_code'],'view':'device-info'}
+                issued = await browser.post('/_goip/bootstrap', headers={'Origin':self.config.portal_origin}, data=grant)
+                self.assertEqual(issued.status_code, 303)
+                peer = asyncio.create_task(self.device_exchange(address, response(document), wire_id=wire_id))
+                report = await browser.get(issued.headers['location'])
+                head, _ = await peer
+                self.assertEqual(report.status_code, 200, report.text)
+                self.assertIn(b'GET ' + target + b' HTTP/1.1', head)
+        await broker.close()
 
     async def read_bank(self):
         lease = self.issue()
