@@ -45,6 +45,7 @@ def record(db, credential, event, peer):
         'SELECT s.id,s.iccid,s.imsi FROM sims s JOIN devices d ON d.id=? '
         "WHERE s.group_id IS NOT DISTINCT FROM d.group_id AND "
         "(NOT s.auto_discovered OR s.slot_id IS NOT NULL) AND "
+        'NOT EXISTS (SELECT 1 FROM softsim_profiles p WHERE p.sim_id=s.id AND p.removed_at IS NOT NULL) AND '
         "((s.iccid<>'' AND s.iccid=?) OR (s.imsi<>'' AND s.imsi=?))",
         (credential['device_id'], iccid, imsi),
     ).fetchall()
@@ -65,7 +66,10 @@ def binding_reports(db, line_ids):
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
         'route.closed_at AS relay_closed,route.reset_at,route.card_at,route.binding_id AS relay_binding,'
         'g.serving_operator,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
-        's.enabled AS sim_enabled,src.enabled AS source_enabled,s.slot_id,s.iccid,s.imsi,'
+        's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,s.iccid,s.imsi,'
+        '(s.group_id IS NOT DISTINCT FROM d.group_id) AS same_group,'
+        "COALESCE(f.evidence_kind='hardware' AND f.model=d.model AND f.firmware=d.firmware "
+        "AND jsonb_exists(f.capabilities,'softsim.t0'),FALSE) AS softsim_admitted,"
         'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
         'module_sim.transport AS gateway_sim_transport,module_sim.data_format AS gateway_sim_format,'
         'bank_sim.transport AS bank_sim_transport,'
@@ -81,12 +85,14 @@ def binding_reports(db, line_ids):
         "(NOT s.auto_discovered OR s.slot_id IS NOT NULL) AS present, "
         f'COALESCE({LIVE_REPORT},FALSE) AS fresh, '
         "COALESCE(g.iccid=NULLIF(s.iccid,''),FALSE) OR (COALESCE(g.imsi=NULLIF(s.imsi,''),FALSE) "
-        "AND NOT EXISTS (SELECT 1 FROM sims other WHERE other.id<>s.id AND other.imsi=s.imsi "
-        "AND other.group_id IS NOT DISTINCT FROM s.group_id)) AS matches, "
+        "AND (route.softsim_fence IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sims other WHERE other.id<>s.id AND other.imsi=s.imsi "
+        "AND other.group_id IS NOT DISTINCT FROM s.group_id AND NOT EXISTS (SELECT 1 FROM softsim_profiles p "
+        "WHERE p.sim_id=other.id)))) AS matches, "
         "COALESCE(g.iccid<>NULLIF(s.iccid,''),FALSE) OR COALESCE(g.imsi<>NULLIF(s.imsi,''),FALSE) AS mismatch, "
         "COALESCE(g.observed_at>=b.created_at::timestamptz,FALSE) AS after_assignment, "
         "COALESCE(route.closed_at IS NULL AND g.observed_at>=route.card_at,FALSE) AS after_relay "
         'FROM lines l JOIN devices d ON d.id=l.device_id '
+        'LEFT JOIN device_profiles f ON f.id=d.profile_id '
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
         'LEFT JOIN native_sim_routes route ON route.binding_id=b.id AND route.generation=b.generation '
         'LEFT JOIN sims s ON s.id=b.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id '
@@ -102,8 +108,9 @@ def binding_reports(db, line_ids):
     for report in records:
         fresh = report['fresh'] and report['after_assignment'] and report['gateway_enabled']
         active = report['sim_enabled'] and report['source_enabled'] != 0 and report['present']
+        requires_exchange = report['source_kind'] == 'software_sim' or report['relay_binding'] is not None
         matched = fresh and report['matches'] and not report['mismatch'] and (
-            report['relay_binding'] is None or report['after_relay']
+            not requires_exchange or report['after_relay']
         )
         observed = 'unknown'
         if fresh and report['mismatch']:
@@ -133,6 +140,29 @@ def binding_reports(db, line_ids):
 
 
 def remote_sim_path(report, matched):
+    if report['source_kind'] == 'software_sim':
+        if not report['sim_enabled'] or not report['source_enabled']:
+            return 'softsim_disabled'
+        if not report['same_group']:
+            return 'softsim_group_mismatch'
+        if not report['softsim_admitted']:
+            return 'softsim_profile_required'
+        if not report['gateway_sim_wire_id']:
+            return 'remote_sim_setup_required'
+        if not (report['gateway_sim_transport'] == 'tcp_rc4' or
+                (report['gateway_sim_transport'] == 'tcp' and report['gateway_sim_format'] == 'long')):
+            return 'relay_transport_unsupported'
+        if not report['gateway_sim_recent']:
+            return 'gateway_sim_registration_missing'
+        if not report['relay_binding']:
+            return 'softsim_route_wait'
+        if report['relay_closed']:
+            return 'relay_closed'
+        if matched:
+            return 'assigned_card_reported'
+        if report['card_at']:
+            return 'relay_confirming'
+        return 'softsim_atr_sent' if report['reset_at'] else 'relay_wait_reset'
     if not report['slot_id']:
         return None
     if matched:

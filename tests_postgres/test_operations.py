@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import psycopg
 
-from goipcontrol.database import Connection, migrate, schema_versions
+from goipcontrol.database import CURRENT_VERSION, Connection, migrate, schema_versions
 
 from test_foundation import PostgresCase
 
@@ -82,4 +82,4 @@ class OperationsTests(PostgresCase):
             db.execute('DROP TABLE integration_events')
         migrate(self.settings)
         with self.client() as client:
-            self.assertEqual(client.get('/ready').json()['schema_version'],31)
+            self.assertEqual(client.get('/ready').json()['schema_version'], CURRENT_VERSION)

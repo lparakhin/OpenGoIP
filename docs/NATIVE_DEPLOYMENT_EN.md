@@ -161,6 +161,8 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
    If `GOIP_SOFTSIM_WRAPPING_KEY` is absent and the SoftSIM store is empty, the installer adds a key. Keep a new private copy of `/etc/opengoip/platform.env` after the upgrade. If the installer reports existing SoftSIM data with a missing key, restore the original SoftSIM key from the private configuration backup to use the existing profiles. [SoftSIM provisioning](SOFTSIM_LAB_EN.md#provision-a-laboratory-card)
 
+   Schema 32 copies saved SoftSIM identifiers to inventory during migration. The copy requires the original SoftSIM key. Use **SIM bindings** to check the Remote SIM path for software cards. [GoIP gateway setup](SOFTSIM_LAB_EN.md#use-a-tested-goip-gateway)
+
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
 
    A pending assignment can start when both devices reconnect and the slot reports the assigned card. If an initial dispatch ended with an unknown outcome, check the gateway and SIM Bank state before you release or assign the card again. **Show history** includes removed assignments.
@@ -182,7 +184,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":31}` for the release with the RADMIN device list. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":32}` for the release with SoftSIM inventory updates. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

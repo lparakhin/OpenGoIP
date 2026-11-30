@@ -99,8 +99,10 @@ def create_inventory(db, kind, body):
             raise APIError(422, 'Select a valid device kind and evidence kind')
         reference = text(body, 'evidence_ref', required=evidence != 'unknown')
         capabilities = body.get('capabilities', [])
-        if not isinstance(capabilities, list) or len(capabilities) > len(JOB_TARGETS) or any(
-            not isinstance(capability, str) or capability not in JOB_TARGETS for capability in capabilities
+        from goipcontrol.jobs import SOFTSIM_T0
+        supported = JOB_TARGETS.keys() | ({SOFTSIM_T0} if device_kind == 'gateway' and evidence == 'hardware' else set())
+        if not isinstance(capabilities, list) or len(capabilities) > len(supported) or any(
+            not isinstance(capability, str) or capability not in supported for capability in capabilities
         ):
             raise APIError(422, 'Select known profile capabilities')
         db.execute(
@@ -263,6 +265,9 @@ def inventory_status(db, user, collection, items):
 
     scope, params = visibility(db, user, 'bindings')
     if collection == 'sims':
+        profiles = {profile['sim_id'] for profile in db.execute(
+            'SELECT sim_id FROM softsim_profiles WHERE sim_id=ANY(?)', ([item['id'] for item in items],),
+        )}
         sim_identity(db, items)
         assignments = db.execute(
             f"SELECT id,sim_id,line_id FROM bindings WHERE ({scope}) AND desired_state<>'released' AND sim_id=ANY(?)",
@@ -273,7 +278,7 @@ def inventory_status(db, user, collection, items):
         for item in items:
             assignment = by_sim.get(item['id'])
             report = reports.get(assignment['line_id'], {}) if assignment else {}
-            item.update(line_id=assignment['line_id'] if assignment else None,
+            item.update(softsim=item['id'] in profiles, line_id=assignment['line_id'] if assignment else None,
                         binding_state=report.get('binding_state', 'unbound'),
                         registration_state=report.get('registration_state', 'unknown'),
                         serving_operator=report.get('serving_operator'))

@@ -142,7 +142,9 @@ try {
       assert.ok(provisioning);
       assert.equal(provisioning.elements.ki.type, 'password');
       assert.equal(provisioning.elements.opc.type, 'password');
-      assert.equal(provisioning.elements.imsi.type, 'password');
+      assert.equal(provisioning.elements.imsi.type, 'text');
+      assert.equal(provisioning.elements.iccid.type, 'text');
+      provisioning.elements.imsi.value = '250010000000001';
       assert.equal(provisioning.elements.group_id.required, false);
       assert.equal(provisioning.elements.mcc, undefined);
       assert.equal(provisioning.elements.mnc, undefined);
@@ -165,6 +167,7 @@ try {
       assert.equal(provisioning.elements.ki.value, '');
       assert.equal(provisioning.elements.ki.type, 'password');
       assert.equal(provisioning.elements.opc.value, '');
+      assert.equal(provisioning.elements.imsi.value, '250010000000001');
       assert.equal(softsimWrites, 0);
       document.querySelector('#modal [data-close]').click();
       softsim = true;

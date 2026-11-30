@@ -88,6 +88,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                 bank = admin.get(self.path(self.bank)).json()['sim'][31]
                 self.assertTrue(gateway['last_seen'])
                 self.assertEqual(gateway['last_command'], 101)
+
                 self.assertTrue(bank['last_seen'])
                 self.assertEqual(bank['last_command'], 1)
                 events = admin.get('/api/v1/device-connections', params={
@@ -108,6 +109,115 @@ class RemoteSimRegistrationTests(PostgresCase):
                 line = next(row for row in admin.get('/api/v1/lines', params={'device_id':self.gateway}).json()['items']
                             if row['ordinal'] == 1)
                 self.assertEqual((line['reported_imei'], line['imei_report_source']), ('490154203237518', 'sim'))
+
+    def test_native_softsim_uses_the_line_without_a_sim_bank(self):
+        for revision, mode in enumerate(('tcp', 'tcp_rc4'), 1):
+            with self.subTest(mode=mode):
+                self.exercise_native_softsim(mode, revision)
+
+    def exercise_native_softsim(self, mode, revision):
+        self.settings.softsim_wrapping_key = SecretStr('fa' * 32)
+        with self.client() as admin:
+            csrf = self.login(admin)
+
+            def write(method, path, body):
+                result = admin.request(method, '/api/v1/' + path, json=body,
+                                       headers={**csrf, 'Idempotency-Key': uuid4().hex})
+                self.assertLess(result.status_code, 300, result.text)
+                return result.json()
+
+            self.provision(admin, csrf, self.gateway, mode)
+            imsi = f'27002000000000{revision}'
+            card = write('POST', 'software-sims', {
+                'label': 'Native test card', 'template': 'gsm-milenage-v1', 'imsi': imsi,
+                'iccid': '89010000000000000001', 'ki': '01' * 16, 'opc': '02' * 16,
+            })['id']
+            write('POST', f'software-sims/{card}/actions', {'action': 'enable', 'expected_revision': 1})
+            line = next(r['id'] for r in admin.get('/api/v1/lines').json()['items'] if r['ordinal'] == 1)
+            binding = write('POST', 'bindings', {'sim_id': card, 'line_id': line})
+            path = '/api/v1/bindings/' + binding['id']
+            write('PATCH', 'devices/' + self.gateway, {'profile_id': None})
+            self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_profile_required')
+            profile = write('POST', 'device-profiles', {
+                'code': 'native-sim-framed', 'model': 'Fixture', 'firmware': 'Fixture v1', 'device_kind': 'gateway',
+                'evidence_kind': 'hardware', 'evidence_ref': 'Synthetic test of the hardware policy',
+                'capabilities': ['softsim.t0'], 'revision': revision,
+            })['id']
+            write('PATCH', 'devices/' + self.gateway,
+                  {'model': 'Fixture', 'firmware': 'Fixture v1', 'profile_id': profile})
+
+            async def exercise():
+                listener = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
+                async with await asyncio.start_server(
+                    lambda reader, writer: listener.handle(reader, writer, mode), '127.0.0.1', 0,
+                ) as server:
+                    reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+
+                    async def send(command, sequence, payload=b''):
+                        frame = wire.SignedFrame.build(ID, command, wire.MODULE, sequence, PASSWORD.encode(), payload)
+                        raw = frame.encode()
+                        writer.write(wire.encode_transport(raw, mode, CIPHER.encode()) if mode == 'tcp_rc4' else raw)
+                        await writer.drain()
+                        return raw
+
+                    async def receive(plain_size=12):
+                        async with asyncio.timeout(3):
+                            if mode == 'tcp':
+                                return await reader.readexactly(plain_size)
+                            header = await reader.readexactly(8)
+                            size = wire.encrypted_frame_size(header, CIPHER.encode())
+                            return wire.EncryptedFrames(CIPHER.encode()).feed(header + await reader.readexactly(size - 8))[0]
+
+                    async def data(expected):
+                        frame = wire.SignedFrame.decode(await receive(32 + len(expected)))
+                        self.assertEqual((frame.wire_id, frame.command, frame.source_role, frame.payload),
+                                         (ID, 0, wire.BANK, expected))
+
+                    try:
+                        self.assertEqual(await send(3, 10), await receive(32))
+                        self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
+                        self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
+                        await send(200, 11)
+                        self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
+                        await send(50, ID)
+                        await data(b'\x3b\x00')
+                        self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_atr_sent')
+                        await send(0, 12, bytes.fromhex('a0a4000002'))
+                        await data(b'\xa4')
+                        await send(0, 13, bytes.fromhex('2fe2'))
+                        await data(b'\x9f\x0f')
+                        await send(0, 14, bytes.fromhex('a0b000000a'))
+                        await data(bytes.fromhex('b0981000000000000000109000'))
+                        await send(0, 15, bytes.fromhex('a0a40000027f20'))
+                        await data(bytes.fromhex('a49f16'))
+                        await send(0, 16, bytes.fromhex('a0a40000026fad'))
+                        await data(bytes.fromhex('a49f0f'))
+                        await send(0, 17, bytes.fromhex('a0b0000003'))
+                        await data(bytes.fromhex('b00000009000'))
+                        with Connection(self.settings) as db, db.write_transaction():
+                            credential = db.execute('SELECT * FROM gateway_credentials WHERE device_id=?',
+                                                    (self.gateway,)).fetchone()
+                            peer = ('127.0.0.1', 1234)
+                            gateway_registration.record(db, credential['generation'], peer)
+                            gateway_sim.record(db, credential, SimpleNamespace(
+                                sequence=17 + revision, metadata={'imsi': imsi, 'gsm_status': 'LOGIN'}), peer)
+                        self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
+                        self.assertEqual(admin.get('/api/v1/jobs/' + binding['job_id']).json()['status'], 'succeeded')
+                        write('POST', path.removeprefix('/api/v1/') + '/actions',
+                              {'action': 'release', 'expected_generation': 1})
+                        maintenance = asyncio.create_task(listener.relay.maintenance())
+                        try:
+                            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
+                            self.assertEqual(admin.get(path).json()['desired_state'], 'released')
+                            write('DELETE', 'software-sims/' + card, {'expected_revision': 2})
+                        finally:
+                            maintenance.cancel()
+                            await asyncio.gather(maintenance, return_exceptions=True)
+                    finally:
+                        writer.close()
+                        await writer.wait_closed()
+
+            asyncio.run(exercise())
 
     def test_framed_binding_exchange_confirmation_and_release(self):
         with self.client() as client:

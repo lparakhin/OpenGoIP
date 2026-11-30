@@ -15267,6 +15267,304 @@
             }
           }
         ]
+      },
+      "patch": {
+        "summary": "Edit a SoftSIM profile",
+        "description": "Administrator only. Use HTTPS.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoftSIMWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoftSIMEdit"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove a SoftSIM profile from inventory",
+        "description": "Administrator only. Use HTTPS.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoftSIMWriteResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoftSIMRemove"
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/software-sims/{id}/credentials": {
@@ -15422,7 +15720,7 @@
     },
     "/api/v1/software-sims/{id}/actions": {
       "post": {
-        "summary": "Enable or disable the SoftSIM lab profile",
+        "summary": "Enable or disable the SoftSIM profile",
         "description": "Administrator only. Use HTTPS.",
         "responses": {
           "200": {
@@ -30090,22 +30388,29 @@
           "imsi": {
             "type": "string",
             "pattern": "^[0-9]{5,15}$",
-            "writeOnly": true,
             "minLength": 1
           },
           "iccid": {
             "type": "string",
             "pattern": "^[0-9]{18,20}$",
-            "writeOnly": true,
             "minLength": 1
           },
+          "msisdn": {
+            "type": "string",
+            "maxLength": 256,
+            "description": ""
+          },
           "mnc_length": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "enum": [
               2,
-              3
+              3,
+              null
             ],
-            "description": "Use if the IMSI has no unique match in the network catalog."
+            "description": "Optional. Null uses a unique catalog match, if available."
           },
           "mcc": {
             "type": "string",
@@ -30216,6 +30521,69 @@
           "revision"
         ]
       },
+      "SoftSIMEdit": {
+        "type": "object",
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 256,
+            "description": ""
+          },
+          "group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+          },
+          "imsi": {
+            "type": "string",
+            "pattern": "^[0-9]{5,15}$",
+            "minLength": 1
+          },
+          "iccid": {
+            "type": "string",
+            "pattern": "^[0-9]{18,20}$",
+            "minLength": 1
+          },
+          "msisdn": {
+            "type": "string",
+            "maxLength": 256,
+            "description": ""
+          },
+          "mnc_length": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              2,
+              3,
+              null
+            ],
+            "description": "Optional. Null uses a unique catalog match, if available."
+          }
+        },
+        "required": [
+          "expected_revision"
+        ]
+      },
+      "SoftSIMRemove": {
+        "type": "object",
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expected_revision"
+        ]
+      },
       "SoftSIMAction": {
         "type": "object",
         "properties": {
@@ -30243,20 +30611,17 @@
           "id": {
             "type": "string",
             "maxLength": 256,
-            "description": "",
-            "minLength": 1
+            "description": ""
           },
           "source_id": {
             "type": "string",
             "maxLength": 256,
-            "description": "",
-            "minLength": 1
+            "description": ""
           },
           "label": {
             "type": "string",
             "maxLength": 256,
-            "description": "",
-            "minLength": 1
+            "description": ""
           },
           "group_id": {
             "type": [
@@ -30273,11 +30638,59 @@
             ],
             "minLength": 1
           },
+          "imsi": {
+            "type": "string"
+          },
+          "iccid": {
+            "type": "string"
+          },
+          "msisdn": {
+            "type": "string"
+          },
+          "home_country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "home_operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+          },
+          "serving_operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "binding_state": {
+            "type": "string",
+            "maxLength": 256,
+            "description": ""
+          },
+          "registration_state": {
+            "type": "string",
+            "maxLength": 256,
+            "description": ""
+          },
           "mnc_length": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "enum": [
               2,
-              3
+              3,
+              null
             ]
           },
           "algorithm": {
@@ -30301,8 +30714,7 @@
           },
           "created_at": {
             "type": "string",
-            "format": "date-time",
-            "minLength": 1
+            "format": "date-time"
           },
           "enabled": {
             "type": "boolean"
@@ -30315,7 +30727,17 @@
           "id",
           "source_id",
           "label",
+          "group_id",
           "template",
+          "imsi",
+          "iccid",
+          "msisdn",
+          "home_country",
+          "home_operator",
+          "line_id",
+          "serving_operator",
+          "binding_state",
+          "registration_state",
           "mnc_length",
           "algorithm",
           "revision",
@@ -30323,8 +30745,7 @@
           "credentials_set",
           "created_at",
           "enabled",
-          "admission",
-          "group_id"
+          "admission"
         ]
       },
       "VirtualCardTemplate": {

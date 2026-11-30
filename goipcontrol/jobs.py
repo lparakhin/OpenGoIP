@@ -31,6 +31,7 @@ PLAN_FIELDS = (
 NATIVE_MODES = ('sms_native', 'sim_native')
 SIM_NATIVE_OPERATIONS = ('sim.bind', 'sim.unbind')
 ENROLLED_SIM_PROFILE = 'enrolled-remote-sim-tcp'
+SOFTSIM_T0 = 'softsim.t0'
 SIM_LINE_TCP = "(m.transport='tcp_rc4' OR (m.transport='tcp' AND m.data_format='long'))"
 SIM_ROUTE_PROFILE = (
     f"(p.profile_id='{ENROLLED_SIM_PROFILE}' OR "
@@ -134,6 +135,12 @@ def plan_snapshot(db, job, *, mode='simulation'):
                 source = row(db, 'sim_sources', source_id, actor)
                 if job['kind'] != 'sim.unbind' and not source['enabled']:
                     raise QueueError('The SIM source is disabled')
+                if mode == 'sim_native' and job['kind'] == 'sim.bind' and source['kind'] == 'software_sim':
+                    if (not profile or profile['evidence_kind'] != 'hardware' or
+                            (profile['model'], profile['firmware']) != (device['model'], device['firmware']) or
+                            SOFTSIM_T0 not in profile['capabilities']):
+                        raise QueueError('The gateway needs a tested SoftSIM T=0 profile for its model and firmware')
+                    profile_id = profile['id']
     except APIError as error:
         raise QueueError('The job target is unavailable to its actor') from error
     except (TypeError, ValueError) as error:

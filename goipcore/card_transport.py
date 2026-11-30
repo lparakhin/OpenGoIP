@@ -104,6 +104,10 @@ class T0Command:
             raise ValueError('The T=0 command is incomplete')
         return short_apdu(self._bytes[:4] if self.direction == 'status' else self._bytes)
 
+    @property
+    def complete(self):
+        return not self._failed and len(self._bytes) == self._size
+
     def response(self, raw):
         self.apdu()
         apdu = response_apdu(raw)

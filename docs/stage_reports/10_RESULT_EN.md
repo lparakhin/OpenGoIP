@@ -28,8 +28,16 @@ The portal makes the group and initial USIM SQN optional. The server uses the IM
 
 `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --ui` passed all six PostgreSQL SoftSIM tests and the 24-section DOM check. A local Chromium test submitted an ungrouped profile over HTTPS and found it after reload. A PostgreSQL installer check verified key creation, mode `0600`, key preservation on repeat runs, and the guard for an existing vault. [PostgreSQL test](../../tests_postgres/test_softsim_integration.py) · [DOM check](../../tools/smoke_english_ui.mjs)
 
+## Inventory and native T=0 update
+
+Schema 32 copies saved IMSI and ICCID to scoped SIM inventory. The HTTPS API supports revision-checked edits and removal. Removal retains the authentication history. Unknown MNC length permits creation with a three-byte EF_AD. [SSIM-04–06/09/19 evidence](../SOFTSIM_LAB_EN.md) · [Migration](../../goipcontrol/migrations/032_softsim_inventory.sql)
+
+The native TCP listener can attach a local SoftSIM to an enrolled gateway that has the direct T=0 capability for its model and firmware. It handles peer type, reset, and T=0 command exchange. Binding confirmation requires a gateway report after the card exchange. The connection log records only protocol events. [Native route](../../goipcontrol/native_sim_relay.py) · [T=0 adapter](../../goipcontrol/native_softsim.py)
+
+`bash tools/test_postgres.sh --ui` passed 112 PostgreSQL tests and the 24-section DOM check. Dedicated loopback tests verified ATR, ICCID, EF_AD, binding confirmation, and release over TCP and TCP with RC4. Chromium over HTTPS verified creation, identifier display, editing, and removal. This test used synthetic device and network observations. [Native tests](../../tests_postgres/test_remote_sim_registration.py) · [Profile tests](../../tests_postgres/test_softsim_integration.py)
+
 ## Remaining work
 
-The implementation uses the single-watermark USIM policy and direct-convention T=0 templates. Device-specific ATR/PPS, other AKA policies, PIN and logical channels, and any extra EFs required by a real baseband need separate verification or implementation. Live dispatch and network registration on GST, GHSFVT, and GS remain gated by hardware admission. Older database snapshots require administrative reconciliation before live admission. [Native SIM behavior](../NATIVE_SIM_PROTOCOL_SPEC_EN.md) · [Startup capture plan](../SIM_STARTUP_EVIDENCE_EN.md)
+The implementation uses the single-watermark USIM policy and direct-convention T=0 templates. Device-specific ATR/PPS, other AKA policies, PIN and logical channels, and any extra EFs required by a real baseband need separate verification or implementation. Hardware acceptance on GST, GHSFVT, and GS remains pending. Older database snapshots require administrative reconciliation before live admission. [Native SIM behavior](../NATIVE_SIM_PROTOCOL_SPEC_EN.md) · [Startup capture plan](../SIM_STARTUP_EVIDENCE_EN.md)
 
 Stage 11 adds balance and scheduled activity. [Stage 11 prompt](../../prompts/11_balance_activity.md)

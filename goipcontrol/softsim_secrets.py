@@ -14,6 +14,21 @@ class VaultError(RuntimeError):
     pass
 
 
+def backfill_identities(db, settings):
+    legacy = db.execute(
+        "SELECT p.sim_id,p.credential_version FROM softsim_profiles p JOIN sims s ON s.id=p.sim_id "
+        "WHERE s.imsi='' OR s.iccid=''",
+    ).fetchall()
+    if not legacy:
+        return
+    vault = SoftSimVault(settings)
+    vault.verify_key(db)
+    for profile in legacy:
+        ident = profile['sim_id']
+        value = vault.credentials(db, ident, profile['credential_version'])
+        db.execute('UPDATE sims SET imsi=?,iccid=? WHERE id=?', (value.imsi, value.iccid, ident))
+
+
 @dataclass(frozen=True, repr=False)
 class Credentials:
     imsi: str

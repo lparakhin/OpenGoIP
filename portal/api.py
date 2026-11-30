@@ -38,6 +38,8 @@ def list_items(db,user,collection,query):
         if key in query and key in columns:conditions.append(key+'=?');args.append(query[key])
     if collection=='bindings' and query.get('active')=='1':
         conditions.append("desired_state<>'released'")
+    if collection=='sims' and getattr(db,'group_scopes',False):
+        conditions.append('NOT EXISTS (SELECT 1 FROM softsim_profiles p WHERE p.sim_id=sims.id AND p.removed_at IS NOT NULL)')
     if conditions:sql+=' WHERE '+' AND '.join(conditions)
     order = {
         'slots': 'device_id,ordinal',
@@ -88,6 +90,8 @@ def redact(db,user,collection,item):
             item.pop('secret_ref',None)
         if user['role']=='viewer' and collection in ('sims','ussd'):
             fields = ('iccid','imsi','phone') if collection=='sims' else ('command','response')
+            if collection=='sims' and item.get('softsim'):
+                fields = ()
             for field in fields:
                 item.pop(field,None)
     return item

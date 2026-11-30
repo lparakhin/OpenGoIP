@@ -31,7 +31,7 @@ def handles(path):
 
 def visible_sims(db, user, params=None):
     condition, args = visibility(db, user, 'sims')
-    filters = []
+    filters = ['NOT EXISTS (SELECT 1 FROM softsim_profiles p WHERE p.sim_id=sims.id AND p.removed_at IS NOT NULL)']
     values = list(args)
     for name in ('group_id', 'source_id'):
         if params and name in params:

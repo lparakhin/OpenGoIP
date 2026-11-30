@@ -227,11 +227,14 @@ softsim_template = {'type': 'string', 'enum': ['gsm-milenage-v1', 'usim-aka-v1']
 softsim_version = {'type': 'integer', 'minimum': 1}
 softsim_credential = {'type': 'string', 'pattern': '^[0-9a-fA-F]{32}$', 'writeOnly': True}
 softsim_access = 'Administrator only. Use HTTPS.'
+softsim_imsi = {'type': 'string', 'pattern': '^[0-9]{5,15}$'}
+softsim_iccid = {'type': 'string', 'pattern': '^[0-9]{18,20}$'}
+softsim_mnc_length = {'type': ['integer', 'null'], 'enum': [2, 3, None],
+                      'description': 'Optional. Null uses a unique catalog match, if available.'}
 schemas['SoftSIMCreate'] = request({
     'label': string(), 'group_id': refid(), 'template': softsim_template,
-    'imsi': {'type': 'string', 'pattern': '^[0-9]{5,15}$', 'writeOnly': True},
-    'iccid': {'type': 'string', 'pattern': '^[0-9]{18,20}$', 'writeOnly': True},
-    'mnc_length': {'type': 'integer', 'enum': [2, 3], 'description': 'Use if the IMSI has no unique match in the network catalog.'},
+    'imsi': softsim_imsi, 'iccid': softsim_iccid, 'msisdn': string(),
+    'mnc_length': softsim_mnc_length,
     'mcc': {'type': 'string', 'pattern': '^[0-9]{3}$', 'deprecated': True},
     'mnc': {'type': 'string', 'pattern': '^[0-9]{2,3}$', 'deprecated': True},
     'ki': softsim_credential, 'opc': softsim_credential,
@@ -246,17 +249,26 @@ schemas['SoftSIMCreate']['allOf'] = [{
 schemas['SoftSIMCredentials'] = request({'expected_revision': softsim_version, 'ki': softsim_credential,
                                          'opc': softsim_credential}, ('expected_revision', 'ki', 'opc'))
 schemas['SoftSIMWriteResult'] = request({'id': string(), 'revision': softsim_version}, ('id', 'revision'))
+schemas['SoftSIMEdit'] = request({'expected_revision': softsim_version, 'label': string(), 'group_id': refid(),
+                                 'imsi': softsim_imsi, 'iccid': softsim_iccid, 'msisdn': string(),
+                                 'mnc_length': softsim_mnc_length}, ('expected_revision',))
+schemas['SoftSIMRemove'] = request({'expected_revision': softsim_version}, ('expected_revision',))
 schemas['SoftSIMAction'] = request({'expected_revision': softsim_version,
                                     'action': {'type': 'string', 'enum': ['enable', 'disable']}},
                                    ('expected_revision', 'action'))
 softsim_card_fields = {
     'id': string(), 'source_id': string(), 'label': string(), 'group_id': refid(), 'template': softsim_template,
-    'mnc_length': {'type': 'integer', 'enum': [2, 3]}, 'algorithm': {'type': 'string', 'enum': ['gsm-milenage', 'milenage-aka']},
+    'imsi': {'type': 'string'}, 'iccid': {'type': 'string'}, 'msisdn': {'type': 'string'},
+    'home_country': {'type': ['string', 'null']}, 'home_operator': {'type': ['string', 'null']},
+    'line_id': refid(), 'serving_operator': {'type': ['string', 'null']},
+    'binding_state': string(), 'registration_state': string(),
+    'mnc_length': {'type': ['integer', 'null'], 'enum': [2, 3, None]},
+    'algorithm': {'type': 'string', 'enum': ['gsm-milenage', 'milenage-aka']},
     'revision': softsim_version, 'credential_version': softsim_version, 'credentials_set': {'const': True},
     'created_at': {'type': 'string', 'format': 'date-time'}, 'enabled': {'type': 'boolean'}, 'admission': {'const': 'not_admitted'},
 }
-schemas['SoftSIMProfile'] = request(softsim_card_fields, tuple(name for name in softsim_card_fields if name != 'group_id'))
-schemas['SoftSIMProfile']['required'].append('group_id')
+schemas['SoftSIMProfile'] = request(softsim_card_fields)
+schemas['SoftSIMProfile']['required'] = list(softsim_card_fields)
 schemas['VirtualCardTemplate'] = request({
     'id': softsim_template, 'revision': softsim_version, 'algorithm': softsim_card_fields['algorithm'],
     'atr': string(), 'transport': {'const': 'T=0'}, 'admission': {'const': 'not_admitted'},
@@ -266,13 +278,17 @@ operation('get', '/api/v1/software-sims', 'List SoftSIM profiles', params=[
 ])
 operation('post', '/api/v1/software-sims', 'Create a disabled SoftSIM profile', 'SoftSIMCreate', description=softsim_access)
 operation('get', '/api/v1/software-sims/{id}', 'Read SoftSIM profile metadata')
+operation('patch', '/api/v1/software-sims/{id}', 'Edit a SoftSIM profile', 'SoftSIMEdit', description=softsim_access)
+operation('delete', '/api/v1/software-sims/{id}', 'Remove a SoftSIM profile from inventory', 'SoftSIMRemove', description=softsim_access)
 operation('post', '/api/v1/software-sims/{id}/credentials', 'Replace write-only SoftSIM credentials', 'SoftSIMCredentials',
           description=softsim_access + ' Disable the profile before replacing credentials.')
-operation('post', '/api/v1/software-sims/{id}/actions', 'Enable or disable the SoftSIM lab profile', 'SoftSIMAction',
+operation('post', '/api/v1/software-sims/{id}/actions', 'Enable or disable the SoftSIM profile', 'SoftSIMAction',
           description=softsim_access)
 operation('get', '/api/v1/virtual-card-templates', 'List virtual card templates and admission status')
-for route in ('/api/v1/software-sims', '/api/v1/software-sims/{id}/credentials', '/api/v1/software-sims/{id}/actions'):
-    paths[route]['post']['responses']['200']['content']['application/json']['schema'] = {
+for method, route in (('post', '/api/v1/software-sims'), ('post', '/api/v1/software-sims/{id}/credentials'),
+                      ('post', '/api/v1/software-sims/{id}/actions'), ('patch', '/api/v1/software-sims/{id}'),
+                      ('delete', '/api/v1/software-sims/{id}')):
+    paths[route][method]['responses']['200']['content']['application/json']['schema'] = {
         '$ref': '#/components/schemas/SoftSIMWriteResult',
     }
 for route, compact in (

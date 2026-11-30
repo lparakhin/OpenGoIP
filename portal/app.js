@@ -92,6 +92,11 @@ const simPaths={assigned_card_reported:'Gateway reported the assigned SIM',
     bank_sim_card_identity_pending:'Slot connected. Waiting for ICCID or IMSI.',
     bank_sim_card_identity_mismatch:'Slot reports a different card.',
     relay_unavailable:'Waiting for the TCP sessions and the assigned card in the selected slot.',
+    softsim_disabled:'The SoftSIM is disabled.',
+    softsim_group_mismatch:'The SoftSIM and the gateway must be in the same group.',
+    softsim_profile_required:'The gateway needs a tested SoftSIM T=0 profile for this model and firmware.',
+    softsim_route_wait:'Waiting for the SoftSIM worker and the authenticated GoIP line.',
+    softsim_atr_sent:'The SoftSIM answered reset. Waiting for the first card command.',
     relay_transport_unsupported:'The current Remote SIM settings do not support TCP card transfer.',
     relay_wait_reset:'SIM path open. Waiting for a gateway reset request.',
     relay_reset:'Reset sent to the bank. Waiting for card data.',
@@ -167,6 +172,8 @@ async function connectionPage(spec,ticket){
     module_login:'Gateway reported GSM login',module_logout:'Gateway reported GSM logout',
     peer_type_relay:'Peer type message forwarded',card_reset_relay:'SIM reset forwarded to bank',
     card_data_relay:'First SIM data forwarded to gateway',bank_slot_disconnected:'SIM Bank slot TCP session closed',
+    softsim_atr:'SoftSIM answered the reset request',softsim_data:'First SoftSIM card response sent',
+    softsim_exchange_closed:'The SoftSIM exchange closed. Check the gateway transport profile.',
     bank_slot_idle_timeout:'The server closed the idle SIM Bank TCP session',
     bank_startup_data_ignored:'SIM Bank sent card data before slot registration',
     radmin_registration_invalid:'RADMIN credentials or registration format did not match'};
@@ -774,43 +781,56 @@ async function softsimPage(spec,ticket){
   const admin=me.role==='admin';
   const rows=softsimRows.map(card=>{
     const action=card.enabled?'Disable':'Enable';
-    const controls=admin?`<button data-softsim="${action.toLowerCase()}" data-id="${esc(card.id)}">${action}</button>${card.enabled?'':`<button data-softsim="rotate" data-id="${esc(card.id)}">Replace credentials</button>`}`:'';
-    return `<tr><td>${esc(card.label)}</td><td>${esc(card.template)}</td><td>${cell('enabled',card.enabled)}</td><td>Hardware acceptance pending</td><td>${card.credential_version}</td><td>${controls}</td></tr>`;
+    const controls=admin?`<button data-softsim="edit" data-id="${esc(card.id)}">Edit</button>
+      <button data-softsim="${action.toLowerCase()}" data-id="${esc(card.id)}">${action}</button>
+      ${card.enabled?'':`<button data-softsim="rotate" data-id="${esc(card.id)}">Replace credentials</button>`}
+      <button data-softsim="remove" data-id="${esc(card.id)}">Remove</button>`:'';
+    return `<tr><td>${esc(card.label)}</td><td>${esc(card.iccid||'—')}</td><td>${esc(card.imsi||'—')}</td>
+      <td>${esc(card.msisdn||'—')}</td><td>${esc(card.home_country||'—')}</td><td>${esc(card.home_operator||'—')}</td>
+      <td>${card.line_id?esc(entityName('lines',card.line_id)):'—'}</td>
+      <td>${cell('binding_state',card.binding_state)}</td><td>${cell('registration_state',card.registration_state)}</td>
+      <td>${esc(card.template)}</td><td>${cell('enabled',card.enabled)}</td>
+      <td>${card.credential_version}</td><td><div class="softsim-actions">${controls}</div></td></tr>`;
   }).join('');
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
     ${admin?'<div class="panel-title"><button class="primary" data-softsim="create">Add SoftSIM</button></div>':''}
-    ${rows?`<div class="table-wrap"><table><thead><tr><th>Label</th><th>Template</th><th>Enabled</th><th>Admission</th><th>Credential version</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><h3>No virtual cards</h3></div>'}
+    ${rows?`<div class="table-wrap"><table><thead><tr><th>Label</th><th>ICCID</th><th>IMSI</th><th>MSISDN</th>
+      <th>Home country</th><th>Home operator</th><th>GoIP line</th><th>Binding status</th><th>Cellular registration</th>
+      <th>Template</th><th>Enabled</th><th>Credential version</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><h3>No virtual cards</h3></div>'}
     <div class="pager"><span>${page.total?offset+1:0}–${Math.min(offset+page.items.length,page.total)} of ${page.total}</span><button data-page="prev" ${offset===0?'disabled':''}>Previous</button><button data-page="next" ${offset+50>=page.total?'disabled':''}>Next</button></div></section>`;
 }
 function softsimForm(action,card){
   const hex='[0-9a-fA-F]';
+  const profileFields=`<label>Label<input name="label" required maxlength="256" value="${esc(card?.label||'')}"></label>
+    <label>IMSI<input name="imsi" inputmode="numeric" pattern="[0-9]{5,15}" maxlength="15" required value="${esc(card?.imsi||'')}"></label>
+    <label>ICCID<input name="iccid" inputmode="numeric" pattern="[0-9]{18,20}" maxlength="20" required value="${esc(card?.iccid||'')}"></label>
+    <label>MSISDN<input type="tel" name="msisdn" maxlength="21" value="${esc(card?.msisdn||'')}"></label>`;
   const fields={
-    create:`<label>Label<input name="label" required maxlength="256"></label>
-    <label>Template<select name="template">${softsimTemplates.map(t=>`<option value="${esc(t.id)}">${esc(t.id)}</option>`).join('')}</select></label>
-    ${credentialInput('imsi','IMSI',15,{required:true,pattern:'[0-9]{5,15}',inputmode:'numeric'})}
-    ${credentialInput('iccid','ICCID',20,{required:true,pattern:'[0-9]{18,20}',inputmode:'numeric'})}`,
-    rotate:'', enable:`<p>Enable ${esc(card?.label)} for the SoftSIM lab.</p>`,
-    disable:`<p>Disable ${esc(card?.label)} and end its current SoftSIM session.</p>`
+    create:`<label>Template<select name="template">${softsimTemplates.map(t=>`<option value="${esc(t.id)}">${esc(t.id)}</option>`).join('')}</select></label>${profileFields}`,
+    edit:profileFields,
+    rotate:'', enable:`<p>Enable ${esc(card?.label)} for assignment.</p>`,
+    disable:`<p>Disable ${esc(card?.label)} and end its current SoftSIM session.</p>`,
+    remove:`<p>Remove ${esc(card?.label)} from the SoftSIM and SIM lists?</p>`
   };
   const hasCredentials=action==='create'||action==='rotate';
   const credentials=hasCredentials?`${credentialInput('ki','Ki / K',32,{required:true,pattern:hex+'{32}'})}
     ${credentialInput('opc','OPc',32,{required:true,pattern:hex+'{32}'})}`:'';
-  const advanced=action==='create'?`<details>
+  const advanced=['create','edit'].includes(action)?`<details>
     <summary>Advanced options</summary>
     <label>Group<select name="group_id"><option value="">No group (administrators only)</option>
-      ${Object.values(cache.groups||{}).map(group=>`<option value="${esc(group.id)}">${esc(group.name)}</option>`).join('')}
+      ${Object.values(cache.groups||{}).map(group=>`<option value="${esc(group.id)}" ${group.id===card?.group_id?'selected':''}>${esc(group.name)}</option>`).join('')}
     </select></label>
     <label>MNC length<select name="mnc_length">
-      <option value="">Automatic from IMSI</option><option value="2">2 digits</option><option value="3">3 digits</option>
+      <option value="">Automatic from IMSI</option><option value="2" ${card?.mnc_length===2?'selected':''}>2 digits</option><option value="3" ${card?.mnc_length===3?'selected':''}>3 digits</option>
     </select></label>
-    <div class="field-hint">Select the MNC length if the IMSI has no unique match in the network catalog.</div>
-    <div data-softsim-sqn>${credentialInput('initial_sqn','Initial SQN',12,{pattern:hex+'{12}'})}
+    <div class="field-hint">Optional. The modem can use this value from EF_AD to read the home network code.</div>
+    ${action==='create'?`<div data-softsim-sqn>${credentialInput('initial_sqn','Initial SQN',12,{pattern:hex+'{12}'})}
       <div class="field-hint">The default for a new USIM is 0. Enter 12 hexadecimal digits to set a different value.</div>
-    </div></details>`:'';
-  const titles={create:'Add SoftSIM',rotate:'Replace credentials',enable:'Enable SoftSIM',disable:'Disable SoftSIM'};
+    </div>`:''}</details>`:'';
+  const titles={create:'Add SoftSIM',edit:'Edit SoftSIM',remove:'Remove SoftSIM',rotate:'Replace credentials',enable:'Enable SoftSIM',disable:'Disable SoftSIM'};
   modal(titles[action],`<form id="softsim-form" autocomplete="off" data-mode="${action}" data-id="${esc(card?.id||'')}" data-revision="${card?.revision||0}">
     ${fields[action]}${credentials}${advanced}<p id="form-error" class="error" role="alert"></p>
-    <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save</button></div></form>`);
+    <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">${action==='remove'?'Remove':'Save'}</button></div></form>`);
   if(action==='create'){
     const form=$('#softsim-form'), template=form.elements.template;
     const setSqnAvailability=()=>{
@@ -836,19 +856,20 @@ async function submitSoftsim(form){
   const submit=form.querySelector('[type="submit"]');
   submit.disabled=true;
   const action=form.dataset.mode;
-  const path='software-sims'+(action==='create'?'':`/${encodeURIComponent(form.dataset.id)}/${action==='rotate'?'credentials':'actions'}`);
+  const method={edit:'PATCH',remove:'DELETE'}[action]||'POST';
+  const suffix={rotate:'/credentials',enable:'/actions',disable:'/actions'}[action]||'';
+  const path='software-sims'+(action==='create'?'':`/${encodeURIComponent(form.dataset.id)}${suffix}`);
   try{
     if(location.protocol!=='https:')throw Error('Use HTTPS to change SoftSIM profiles.');
     const data=Object.fromEntries(new FormData(form));
     clearSoftsimInputs(form);
-    if(action==='create'){
-      if(data.mnc_length)data.mnc_length=Number(data.mnc_length);
-      else delete data.mnc_length;
-      if(!data.group_id)delete data.group_id;
+    if(action==='create'||action==='edit'){
+      data.mnc_length=data.mnc_length?Number(data.mnc_length):null;
       if(!data.initial_sqn)delete data.initial_sqn;
-    }else data.expected_revision=Number(form.dataset.revision);
+    }
+    if(action!=='create')data.expected_revision=Number(form.dataset.revision);
     if(action==='enable'||action==='disable')data.action=action;
-    await api(path,{method:'POST',body:JSON.stringify(data)});
+    await api(path,{method,body:JSON.stringify(data)});
     $('#modal').close();
     await load();
   }catch(error){
@@ -877,11 +898,11 @@ function transportOptions(selected){
   return Object.entries(deviceTransports).map(([value,label])=>
     `<option value="${value}" ${selected===value?'selected':''}>${label}</option>`).join('');
 }
-function credentialInput(name,label,limit,{required=false,saved,pattern,inputmode}={}){
+function credentialInput(name,label,limit,{required=false,saved,pattern}={}){
   return `<div class="credential-field">
     <label>${label}<input data-credential name="${name}" type="password" maxlength="${limit}"
       autocomplete="new-password" placeholder="${saved?'••••••••':''}" ${required?'required':''}
-      ${pattern?`pattern="${esc(pattern)}"`:''} ${inputmode?`inputmode="${esc(inputmode)}"`:''}>
+      ${pattern?`pattern="${esc(pattern)}"`:''}>
       <input data-revealed type="text" aria-label="Saved credential" autocomplete="off" readonly hidden>
     </label>
     <button type="button" class="credential-eye" data-eye ${saved?`data-saved="${saved.protocol}" data-line="${saved.line}" data-field="${saved.field||'password'}"`:''}
@@ -1065,7 +1086,7 @@ async function showHardwareProfile(id){
       <label>Model<input name="model" value="${esc(device.model)}" maxlength="256"></label>
       <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256"></label>
       <label>Profile<select name="profile_id"><option value="">No execution profile</option>${options}</select></label>
-      ${device.kind==='gateway'?'<p class="field-hint">Native SMS and USSD require a tested profile for this model and firmware.</p>':''}
+      ${device.kind==='gateway'?'<p class="field-hint">SMS, USSD, and SoftSIM require a tested profile for this model and firmware.</p>':''}
     </div>
     <p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Close</button>
@@ -1076,7 +1097,7 @@ async function showHardwareProfile(id){
 
 function newNativeProfile(id){
   const device=cache.devices[id];
-  modal('Add tested SMS and USSD profile',`<form id="entity-form" data-new-native-profile="${esc(id)}">
+  modal('Add tested gateway profile',`<form id="entity-form" data-new-native-profile="${esc(id)}">
     <div class="entity-form-fields">
       <label>Model<input name="model" value="${esc(device?.model||'')}" maxlength="256" required></label>
       <label>Firmware<input name="firmware" value="${esc(device?.firmware||'')}" maxlength="256" required></label>
@@ -1084,6 +1105,7 @@ function newNativeProfile(id){
       <fieldset class="device-setup-line"><legend>Operations tested on this firmware</legend>
         <label><input type="checkbox" name="capability" value="sms.send"> Send SMS</label>
         <label><input type="checkbox" name="capability" value="ussd.start"> Send USSD</label>
+        <label><input type="checkbox" name="capability" value="softsim.t0"> Use SoftSIM with direct T=0</label>
       </fieldset>
       <p class="field-hint">Use a test report for the installed firmware. The profile uses native UTF-8 datagrams and supports one SMS segment per request.</p>
     </div>

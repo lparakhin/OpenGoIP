@@ -39,7 +39,11 @@ def current_card(db, grant):
         'AND p.credential_version=l.credential_version AND p.revision=l.profile_revision '
         'JOIN bindings b ON b.id=l.binding_id AND b.generation=l.binding_generation AND b.sim_id=l.sim_id '
         "WHERE l.fence=? AND l.ended_at IS NULL AND l.expires_at>clock_timestamp() AND p.enabled "
-        "AND b.observed_state='unknown' AND b.desired_state='bound'", (grant.fence,),
+        "AND b.desired_state='bound' AND (EXISTS (SELECT 1 FROM native_sim_routes r JOIN job_attempts a "
+        "ON a.id=r.attempt_id WHERE r.softsim_fence=l.fence AND r.closed_at IS NULL AND "
+        "(a.phase='succeeded' OR (a.phase='dispatching' AND a.lease_until>clock_timestamp()))) "
+        "OR (b.observed_state='unknown' AND EXISTS (SELECT 1 FROM job_plans j WHERE j.job_id=l.job_id "
+        "AND j.execution_mode='softsim_lab')))", (grant.fence,),
     ).fetchone()
     if record is None or card_grant(record) != grant or not snapshot_matches(db, grant.job_id):
         raise SoftSimError('The SoftSIM session is stale or expired')
@@ -63,7 +67,7 @@ class CardState:
         if entry.identity == 'iccid':
             return bcd(self.credentials().iccid).ljust(10, b'\xff')
         if entry.identity == 'mnc':
-            return bytes([0, 0, 0, self.mnc_length])
+            return bytes(3) if self.mnc_length is None else bytes([0, 0, 0, self.mnc_length])
         if entry.writable:
             value = self.db.execute('SELECT nonce,ciphertext FROM softsim_files WHERE sim_id=? AND path=?',
                                     (self.grant.sim_id, entry.key)).fetchone()
@@ -99,8 +103,12 @@ class CardState:
 
 
 class SoftSimCard:
-    def __init__(self, settings, vault, grant, template):
+    def __init__(self, settings, vault, grant, template, mnc_length):
         self.settings, self.vault, self.grant = settings, vault, grant
+        if mnc_length is None:
+            template = replace(template, files=tuple(
+                replace(entry, data=bytes(3)) if entry.identity == 'mnc' else entry for entry in template.files
+            ))
         self.engine = CardEngine(template)
         self._selection = None
         self._last = 0
@@ -211,7 +219,8 @@ class SoftSimLab:
             if attempt is not None:
                 close_attempt(db, attempt.attempt_id, 'simulated', require_lease=True)
                 change_status(db, job_id, 'simulated', 'The SoftSIM lab reserved a card session')
-            return SoftSimCard(self.settings, self.vault, card_grant(session), TEMPLATES[card['template']])
+            return SoftSimCard(self.settings, self.vault, card_grant(session),
+                               TEMPLATES[card['template']], card['mnc_length'])
 
     def release(self, attempt):
         with Connection(self.settings) as db, db.write_transaction():

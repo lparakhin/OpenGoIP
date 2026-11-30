@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from unittest.mock import patch
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 import psycopg
@@ -69,14 +70,16 @@ class SoftSimTests(SimFixture):
         self.assertEqual(self.auth_row(auto)['last_sqn'], 0)
 
         unknown = {**payload, 'label': 'Unknown network', 'imsi': '270020000000001'}
-        self.post(path, unknown, status=422)
+        unknown_id = self.post(path, unknown)['id']
+        self.assertIsNone(self.http.get(f'/api/v1/{path}/{unknown_id}').json()['mnc_length'])
         self.post('network/operator-registry', {'source': 'fixture', 'networks': [
             {'plmn': '270020', 'name': 'Fixture network', 'source': 'fixture'},
         ]})
-        configured = self.post(path, unknown)['id']
+        configured = self.post(path, {**unknown, 'label': 'Configured network', 'imsi': '270020000000002'})['id']
         self.assertEqual(self.http.get(f'/api/v1/{path}/{configured}').json()['mnc_length'], 3)
         ambiguous = {**payload, 'label': 'Ambiguous network', 'imsi': '310260000000001'}
-        self.post(path, ambiguous, status=422)
+        ambiguous_id = self.post(path, {**ambiguous, 'imsi': '310260000000002'})['id']
+        self.assertIsNone(self.http.get(f'/api/v1/{path}/{ambiguous_id}').json()['mnc_length'])
         self.post(path, {**ambiguous, 'mnc_length': '3'}, status=422)
         explicit = self.post(path, {**ambiguous, 'mnc_length': 3})['id']
         self.assertEqual(self.http.get(f'/api/v1/{path}/{explicit}').json()['mnc_length'], 3)
@@ -106,8 +109,10 @@ class SoftSimTests(SimFixture):
         self.post('software-sims', {**payload, 'template': 'gsm-milenage-v1'}, status=422)
         self.assertEqual(self.http.get(path + '/' + sim).json()['admission'], 'not_admitted')
         self.assertFalse(self.http.get(path + '/' + sim).json()['enabled'])
-        self.assertEqual(self.http.get('/api/v1/sims/' + sim).json()['imsi'], '')
-        self.assertEqual(self.http.get('/api/v1/sims/' + sim).json()['iccid'], '')
+        for endpoint in (path, '/api/v1/sims'):
+            metadata = self.http.get(endpoint + '/' + sim).json()
+            self.assertEqual(metadata['imsi'], payload['imsi'])
+            self.assertEqual(metadata['iccid'], payload['iccid'])
         self.post(f'sims/{sim}/actions', {'action': 'enable'}, status=409)
         source = self.http.get(path + '/' + sim).json()['source_id']
         changed = self.http.patch('/api/v1/sim-sources/' + source, json={'enabled': False}, headers=headers)
@@ -129,7 +134,7 @@ class SoftSimTests(SimFixture):
         for suffix in ('software-sims', f'software-sims/{sim}', 'export', 'audit'):
             response = self.http.get('/api/v1/' + suffix)
             self.assertEqual(response.status_code, 200)
-            for field in ('ki', 'opc', 'imsi', 'iccid', 'initial_sqn'):
+            for field in ('ki', 'opc', 'initial_sqn'):
                 self.assertNotIn(payload[field], response.text)
         operator = self.seed_user('other', 'operator')
         with self.client() as other:
@@ -138,6 +143,7 @@ class SoftSimTests(SimFixture):
             self.assertEqual(other.get(path + '/' + sim).status_code, 404)
             self.post(f'groups/{self.group}/memberships', {'user_id': operator, 'action': 'grant'})
             self.assertEqual(other.get(path).json()['total'], 1)
+            self.assertEqual(other.get(path + '/' + sim).json()['imsi'], payload['imsi'])
             self.assertEqual(other.post(path, json=payload, headers={**csrf, 'Idempotency-Key': 'denied'}).status_code, 403)
         insecure_settings = self.settings.model_copy(update={'secure_cookie': False})
         with TestClient(create_app(insecure_settings), base_url='http://portal.test') as insecure:
@@ -145,6 +151,38 @@ class SoftSimTests(SimFixture):
             self.assertEqual(login.status_code, 200, login.text)
             headers = {'X-CSRF-Token': login.json()['csrf'], 'Idempotency-Key': 'http'}
             self.assertEqual(insecure.post(path, json=payload, headers=headers).status_code, 403)
+
+    def test_edit_remove_and_backfill_preserve_authentication_state(self):
+        payload = self.payload()
+        sim = self.post('software-sims', payload)['id']
+        path = f'/api/v1/software-sims/{sim}'
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sims SET imsi='',iccid='' WHERE id=?", (sim,))
+        migrate(self.settings)
+        self.assertEqual(self.http.get(path).json()['iccid'], payload['iccid'])
+
+        def change(method, **body):
+            return self.http.request(method, path, json=body,
+                                     headers={**self.csrf, 'Idempotency-Key': uuid4().hex})
+
+        edited = change('PATCH', expected_revision=1, label='Renamed', msisdn='+12025550101',
+                        imsi='270020000000001')
+        self.assertEqual(edited.status_code, 200, edited.text)
+        metadata = self.http.get(path).json()
+        self.assertEqual((metadata['label'], metadata['imsi'], metadata['msisdn'], metadata['mnc_length']),
+                         ('Renamed', '270020000000001', '+12025550101', None))
+        self.assertEqual(metadata['credential_version'], 2)
+        self.assertEqual(self.auth_row(sim)['last_sqn'], WATERMARK - 1)
+        self.assertEqual(change('DELETE', expected_revision=1).status_code, 409)
+        self.activate(sim, revision=2)
+        binding = self.post('bindings', {'sim_id': sim, 'line_id': self.line}, status=202)
+        self.assertEqual(change('PATCH', expected_revision=3, label='Bound').status_code, 409)
+        removed = change('DELETE', expected_revision=3)
+        self.assertEqual(removed.status_code, 200, removed.text)
+        self.assertEqual(self.http.get(path).status_code, 404)
+        self.assertNotIn(sim, self.http.get('/api/v1/sims').text)
+        self.assertEqual(self.http.get('/api/v1/bindings/' + binding['id']).json()['desired_state'], 'released')
+        self.assertEqual(self.auth_row(sim)['last_sqn'], WATERMARK - 1)
 
     def test_bridge_durable_ef_and_sqn_after_response_loss_and_rebind(self):
         sim = self.post('software-sims', self.payload())['id']

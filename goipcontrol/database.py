@@ -50,6 +50,7 @@ MIGRATIONS = (
     Migration(29, '029_enrolled_sim_profile.sql'),
     Migration(30, '030_line_modem_reports.sql'),
     Migration(31, '031_radmin_connection.sql'),
+    Migration(32, '032_softsim_inventory.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571
@@ -122,3 +123,6 @@ def migrate(settings: Settings, target: int = CURRENT_VERSION):
             sql = files('goipcontrol').joinpath('migrations', migration.filename).read_text(encoding='utf-8')
             db.execute(sql)
             db.execute('INSERT INTO schema_version(version) VALUES(?)', (migration.version,))
+        if target >= 32 and settings.softsim_wrapping_key is not None:
+            from .softsim_secrets import backfill_identities
+            backfill_identities(db, settings)

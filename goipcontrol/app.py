@@ -207,9 +207,10 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
                 })
             return response(value)
         if softsim_api.known_route(path):
-            if method == 'POST':
+            if method in ('POST', 'PATCH', 'DELETE'):
                 return response(softsim_api.write(db, settings, user, path, body,
-                                                  request.headers.get('idempotency-key'), request.scope['scheme'] == 'https'))
+                                                  request.headers.get('idempotency-key'), request.scope['scheme'] == 'https',
+                                                  method=method))
             return response(softsim_api.read(db, user, path, query))
         if path == '/api/v1/device-connections':
             return response(device_connections.read(db, user, query))

@@ -118,3 +118,4 @@
 .session-transcript li { margin-top: 8px; }
 
 tr.slot-present > td:first-child { border-inline-start: 3px solid #20a477; }
+.softsim-actions { display: flex; flex-wrap: wrap; gap: 4px; min-width: 12rem; }

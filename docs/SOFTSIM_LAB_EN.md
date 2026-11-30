@@ -27,15 +27,26 @@ The initial image uses unused PLMN entries and an invalid location state. `UPDAT
 ## Provision a laboratory card
 
 1. Apply the PostgreSQL migrations. On a native installation, the installer adds `GOIP_SOFTSIM_WRAPPING_KEY` when the SoftSIM store is empty and the key is absent. On other installations, give the portal and offline worker the same separate 256-bit hexadecimal key through the deployment secret store. Keep a private copy of the key separately from the database backup.
-2. In the HTTPS portal, open **SoftSIM**. Select **Add SoftSIM**. Enter a label. Select a template. Enter the synthetic IMSI and ICCID, Ki, and OPc. Use the eye button to show or hide an entry before you submit the form.
-   - The first three IMSI digits give the MCC. The server selects the MNC length if exactly one PLMN prefix matches in the network catalog. If the catalog gives no match or two matches, select **Advanced options** → **MNC length**. Use the length from the profile, either two or three digits.
+2. In the HTTPS portal, open **SoftSIM**. Select **Add SoftSIM**. Enter a label. Select a template. Enter the IMSI and ICCID, Ki, and OPc. Enter the MSISDN if it is available. Use the eye button to show or hide a key before you submit the form.
+   - The first three IMSI digits give the MCC. The server selects the MNC length if exactly one PLMN prefix matches in the network catalog. If there is no unique match, the server omits the optional fourth byte of EF_AD. Use **Advanced options** → **MNC length** if the modem needs this byte. The modem uses it to read the home PLMN. The card authentication algorithm uses the keys and challenge instead of this byte.
    - Use **Advanced options** → **Group** to give group members access to the profile metadata. Without a group, only administrators can see the profile.
    - A new USIM uses an initial SQN of 0 by default. To set a different value, enter the last accepted SQN as 12 hexadecimal digits in **Advanced options** → **Initial SQN**.
 3. Enable the card for the offline lab. Open **SIM bindings** to select the virtual card and a scoped synthetic gateway line. The assignment creates a normal binding job.
 4. In the offline harness, select the job with `SoftSimLab.queue_job`. Claim it, then open the provider with the claimed attempt. Use the stage 09 bridge in `synthetic-t0` mode. `reset` returns the ATR. Each complete APDU runs under the current lease and binding generation. [Integration example](../tests_postgres/test_softsim_integration.py)
 5. To replace Ki or OPc, disable the profile first. Submit both new values with the current profile revision. This creates a new encrypted credential revision. Re-enable the profile and explicitly acquire a new card session before using it again. The replacement preserves the same IMSI, EF data, and SQN watermark.
 
-The portal uses scoped metadata on `GET /api/v1/software-sims` and `GET /api/v1/software-sims/{id}`. It uses separate HTTPS writes for creation, actions, and credential replacement. The browser clears IMSI, ICCID, Ki, OPc, and initial SQN when you submit the form. Enter these values again if the server returns an error. AES-GCM protects IMSI, ICCID, Ki, OPc, and mutable file bytes in PostgreSQL. HKDF separates the encryption, IMSI uniqueness, and idempotency keys. A keyed request fingerprint and a metadata response are the only SoftSIM values in the idempotency record. [OpenAPI contract](openapi.json)
+The **SoftSIM** and **SIM cards** lists show IMSI, ICCID, and the MSISDN for profiles in the user's scope. Schema 32 copies identifiers from existing encrypted profiles when the server has their wrapping key. The browser clears Ki, OPc, and initial SQN at submission. AES-GCM protects credentials and mutable file bytes in PostgreSQL. HKDF separates the encryption, IMSI uniqueness, and idempotency keys. [OpenAPI contract](openapi.json)
+
+Use **Edit** to change the label, group, identifiers, MSISDN, or MNC length after you release the binding. An identity change creates a credential revision and clears the mutable card files. The SQN retains its last accepted value. Use **Remove** to take the profile out of inventory. If the gateway has already started the binding, release it first. Removal retains the authentication history and prevents reuse of the IMSI in a new SoftSIM profile.
+
+## Use a tested GoIP gateway
+
+1. Enroll the gateway line for Remote SIM over TCP with RC4 or TCP with the long data format. Use the existing enrollment if it meets these conditions.
+2. In the gateway's **Hardware profile**, select a profile for its exact model and firmware with **Use SoftSIM with direct T=0**. Record hardware test evidence for this capability when you add a tested profile.
+3. Enable the SoftSIM. In **SIM bindings**, assign it to the enrolled gateway line in the same group.
+4. Open the binding. **Remote SIM path** shows the gateway profile or connection requirement, the reset result, and the gateway's card report. **Device connections** records the reset and first card response. **Cellular registration** uses the gateway's current GSM report for the assigned card.
+
+A local SoftSIM uses the authenticated GoIP connection without a SIM Bank slot. The adapter implements direct-convention T=0 with full-block INS procedure bytes. Hardware acceptance must cover the gateway's ATR handling, APDU transport, and firmware for this profile. [Native SIM command contracts](SIM_COMMAND_CONTRACTS_EN.md)
 
 ## Recovery and anti-replay
 

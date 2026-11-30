@@ -22,7 +22,7 @@ Form of creation:
 |---|---|
 | Title, group, description | The usual metadata with object scopes |
 | IMSI | Decimal digit string, up to 15 digits and additional profile restrictions; lead zeros are retained |
-| MCC/MNC and length MNC | Checked together with IMSI; do not guess the length MNC by numerical transformation |
+| MCC/MNC and MNC length | Derive the MCC from the IMSI. Use the MNC length from the profile or a unique PLMN match. If the length is unknown, omit the optional fourth byte of EF_AD. Profile creation and card authentication can continue. |
 | Ki/K | For the first MILENAGE- implementation, 128 bits, 32 hex- characters; write-only secret input |
 | OPc | For MILENAGE/GSM-MILENAGE 128 bits, 32 hex- characters; write-only, clearly OPc, not OP |
 | Authentication profile | Mandatory; explicit algorithm/version and GSM/USIM application capabilities |
@@ -32,6 +32,8 @@ Form of creation:
 | Gateway / line | You can choose immediately or appoint later; separate binding job |
 
 **SSIM-05.** Secret fields are designated "In/Not" and write-only "In/Replace" After saving, do not return Ki/OPc to GET, HTML, masked with JSON with a base value, export, browser storage, analytics, audit, webhooks, messenger/email or error text. Clear the form after dispatch and eliminate request-body capture on these routes. Viewing metadata and replacing secrets are different rights. Validation of the form does not prove the correctness of the keys in the network.
+
+IMSI, ICCID, and MSISDN are inventory metadata. Show them to users who have access to the profile.
 
 **SSIM-06.** Card actions: create, modify metadata, replace credentials with the new version, select card profile, disable/drain, assign/release line, open hardware verification job and archive. A change of IMSI, credentials or card template during an active session requires drain/rebind/reset; you cannot replace them in the middle of authentication.. The screen displays desired/observed binding, card ready and network registered independently.
 
@@ -79,6 +81,7 @@ Project routes under /api/v1; current openapi.json is not extended until:
 |---|---|
 | GET/POST /software-sims | List metadata / creating a virtual card; create response without secrets |
 | GET/PATCH /software-sims/{id} | Metadata and versioned config; optimistic revision check |
+| DELETE /software-sims/{id} | Remove the profile from inventory. Retain the authentication history. Check the expected revision. |
 | POST /software-sims/{id}/credentials | Write-only new version Ki/OPc or permitted secret reference; operation does not return baseline values |
 | POST /software-sims/{id}/actions | Enable/disable/drain/verify/archive as typed jobs; separate permissions |
 | GET /virtual-card-templates | Version templates and hardware admission matrix |
