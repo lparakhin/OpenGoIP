@@ -783,28 +783,54 @@ async function softsimPage(spec,ticket){
     <div class="pager"><span>${page.total?offset+1:0}–${Math.min(offset+page.items.length,page.total)} of ${page.total}</span><button data-page="prev" ${offset===0?'disabled':''}>Previous</button><button data-page="next" ${offset+50>=page.total?'disabled':''}>Next</button></div></section>`;
 }
 function softsimForm(action,card){
+  const hex='[0-9a-fA-F]';
   const fields={
     create:`<label>Label<input name="label" required maxlength="256"></label>
-    <label>Group<select name="group_id" required>${selectOptions('groups','')}</select></label>
     <label>Template<select name="template">${softsimTemplates.map(t=>`<option value="${esc(t.id)}">${esc(t.id)}</option>`).join('')}</select></label>
-    <label>IMSI<input type="password" name="imsi" autocomplete="new-password" inputmode="numeric" pattern="[0-9]{5,15}" required></label>
-    <label>ICCID<input type="password" name="iccid" autocomplete="new-password" inputmode="numeric" pattern="[0-9]{18,20}" required></label>
-    <label>MCC<input name="mcc" inputmode="numeric" pattern="[0-9]{3}" required></label>
-    <label>MNC<input name="mnc" inputmode="numeric" pattern="[0-9]{2,3}" required></label>
-    <label>Initial SQN (USIM only)<input type="password" name="initial_sqn" autocomplete="new-password" pattern="[0-9a-fA-F]{12}"></label>`,
+    ${credentialInput('imsi','IMSI',15,{required:true,pattern:'[0-9]{5,15}',inputmode:'numeric'})}
+    ${credentialInput('iccid','ICCID',20,{required:true,pattern:'[0-9]{18,20}',inputmode:'numeric'})}`,
     rotate:'', enable:`<p>Enable ${esc(card?.label)} for the SoftSIM lab.</p>`,
     disable:`<p>Disable ${esc(card?.label)} and end its current SoftSIM session.</p>`
   };
   const hasCredentials=action==='create'||action==='rotate';
-  const credentials=hasCredentials?`<label>Ki / K<input type="password" name="ki" autocomplete="new-password" pattern="[0-9a-fA-F]{32}" required></label>
-  <label>OPc<input type="password" name="opc" autocomplete="new-password" pattern="[0-9a-fA-F]{32}" required></label>`:'';
+  const credentials=hasCredentials?`${credentialInput('ki','Ki / K',32,{required:true,pattern:hex+'{32}'})}
+    ${credentialInput('opc','OPc',32,{required:true,pattern:hex+'{32}'})}`:'';
+  const advanced=action==='create'?`<details>
+    <summary>Advanced options</summary>
+    <label>Group<select name="group_id"><option value="">No group (administrators only)</option>
+      ${Object.values(cache.groups||{}).map(group=>`<option value="${esc(group.id)}">${esc(group.name)}</option>`).join('')}
+    </select></label>
+    <label>MNC length<select name="mnc_length">
+      <option value="">Automatic from IMSI</option><option value="2">2 digits</option><option value="3">3 digits</option>
+    </select></label>
+    <div class="field-hint">Select the MNC length if the IMSI has no unique match in the network catalog.</div>
+    <div data-softsim-sqn>${credentialInput('initial_sqn','Initial SQN',12,{pattern:hex+'{12}'})}
+      <div class="field-hint">The default for a new USIM is 0. Enter 12 hexadecimal digits to set a different value.</div>
+    </div></details>`:'';
   const titles={create:'Add SoftSIM',rotate:'Replace credentials',enable:'Enable SoftSIM',disable:'Disable SoftSIM'};
   modal(titles[action],`<form id="softsim-form" autocomplete="off" data-mode="${action}" data-id="${esc(card?.id||'')}" data-revision="${card?.revision||0}">
-    ${fields[action]}${credentials}<p id="form-error" class="error" role="alert"></p>
+    ${fields[action]}${credentials}${advanced}<p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save</button></div></form>`);
+  if(action==='create'){
+    const form=$('#softsim-form'), template=form.elements.template;
+    const setSqnAvailability=()=>{
+      const sqn=form.querySelector('[data-softsim-sqn]');
+      sqn.hidden=template.value!=='usim-aka-v1';
+      form.elements.initial_sqn.disabled=sqn.hidden;
+      if(sqn.hidden){
+        form.elements.initial_sqn.value='';
+        maskCredential(sqn.querySelector('[data-eye]'));
+      }
+    };
+    template.addEventListener('change',setSqnAvailability);
+    setSqnAvailability();
+  }
 }
 function clearSoftsimInputs(form){
-  form?.querySelectorAll('input[type="password"]').forEach(input=>{input.value='';});
+  form?.querySelectorAll('[data-eye]').forEach(button=>{
+    button.closest('.credential-field').querySelector('[data-credential]').value='';
+    maskCredential(button);
+  });
 }
 async function submitSoftsim(form){
   const submit=form.querySelector('[type="submit"]');
@@ -815,8 +841,12 @@ async function submitSoftsim(form){
     if(location.protocol!=='https:')throw Error('Use HTTPS to change SoftSIM profiles.');
     const data=Object.fromEntries(new FormData(form));
     clearSoftsimInputs(form);
-    if(action==='create'&&data.template==='gsm-milenage-v1')delete data.initial_sqn;
-    if(action!=='create')data.expected_revision=Number(form.dataset.revision);
+    if(action==='create'){
+      if(data.mnc_length)data.mnc_length=Number(data.mnc_length);
+      else delete data.mnc_length;
+      if(!data.group_id)delete data.group_id;
+      if(!data.initial_sqn)delete data.initial_sqn;
+    }else data.expected_revision=Number(form.dataset.revision);
     if(action==='enable'||action==='disable')data.action=action;
     await api(path,{method:'POST',body:JSON.stringify(data)});
     $('#modal').close();
@@ -847,10 +877,11 @@ function transportOptions(selected){
   return Object.entries(deviceTransports).map(([value,label])=>
     `<option value="${value}" ${selected===value?'selected':''}>${label}</option>`).join('');
 }
-function credentialInput(name,label,limit,{required=false,saved}={}){
+function credentialInput(name,label,limit,{required=false,saved,pattern,inputmode}={}){
   return `<div class="credential-field">
     <label>${label}<input data-credential name="${name}" type="password" maxlength="${limit}"
-      autocomplete="new-password" placeholder="${saved?'••••••••':''}" ${required?'required':''}>
+      autocomplete="new-password" placeholder="${saved?'••••••••':''}" ${required?'required':''}
+      ${pattern?`pattern="${esc(pattern)}"`:''} ${inputmode?`inputmode="${esc(inputmode)}"`:''}>
       <input data-revealed type="text" aria-label="Saved credential" autocomplete="off" readonly hidden>
     </label>
     <button type="button" class="credential-eye" data-eye ${saved?`data-saved="${saved.protocol}" data-line="${saved.line}" data-field="${saved.field||'password'}"`:''}

@@ -125,8 +125,8 @@
     },
     {
       "path": "deploy/install-native.sh",
-      "bytes": 11992,
-      "sha256": "2a0f1238b3cb74dd9e55f97997339cf02f5c11739889510e3bc689e1c5cb11dc"
+      "bytes": 13146,
+      "sha256": "5f2b5d6bd01a2910b82072673c36b83e6ec97240f22b6ba1b9093f1c4bcf952f"
     },
     {
       "path": "deploy/native/opengoip-admin",
@@ -255,8 +255,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 8660,
-      "sha256": "3a6e56d29b8311836d3f2efa6d6500cdb598bd167728bdf0bb3a8df03bc054a5"
+      "bytes": 8754,
+      "sha256": "4321dc2a7bfc679e1f1de5d265a3f7fa744053d4beaeb93e4da7a4c9e57ba8e1"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -335,8 +335,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 16736,
-      "sha256": "1a30c79af599156cdaf725ac2391ab9e9edf2acbd9d7a95dbcd900920a0d1b55"
+      "bytes": 16826,
+      "sha256": "a42f959fb3f43e6715e2a57055e9868726868e17009fd3c7b9f5870dd4532f4e"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -360,8 +360,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 20293,
-      "sha256": "f9c3df957a81dd90afbe887cc906e93bb87c32927c04754f239c5c2fd9130510"
+      "bytes": 20709,
+      "sha256": "feef51b615ec6555481c8ec8649aa0f91244f688cc306c3bfdc1f78f70f6a41b"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -500,8 +500,8 @@
     },
     {
       "path": "docs/SOFTSIM_LAB_EN.md",
-      "bytes": 7320,
-      "sha256": "bcb47d95a46f82e2ecf0fe67780f4950f1a3578939ae3bd3eb32a28b28f29f8d"
+      "bytes": 8074,
+      "sha256": "93cbc8990fa508d8f69fae3b372b887f65d1bbded96859dad0cbd9918d764c20"
     },
     {
       "path": "docs/SOFTSIM_REQUIREMENTS_EN.md",
@@ -565,8 +565,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 832757,
-      "sha256": "0b8a9b51441290f779b4de946e14d791fb18cea031178dfd4dd6db3b58e0ff35"
+      "bytes": 833169,
+      "sha256": "977e0a05e7273df5dfbb01f06b2824649b77d82d15fe9b3a44f1d99d4c844164"
     },
     {
       "path": "docs/php_inventory.json",
@@ -660,8 +660,8 @@
     },
     {
       "path": "docs/stage_reports/10_RESULT_EN.md",
-      "bytes": 3923,
-      "sha256": "0169c266f95e1a18637727432a0b9b74e09bde3ed27ac66be97668d82234e8a6"
+      "bytes": 4941,
+      "sha256": "a421df4f3771d1ed63f159254ae9f9d6129c24eb3e91c5c7cb3d81564145f617"
     },
     {
       "path": "docs/stage_reports/11_RESULT_EN.md",
@@ -1115,8 +1115,8 @@
     },
     {
       "path": "goipcontrol/softsim_api.py",
-      "bytes": 8572,
-      "sha256": "720a732d70420083f79237e3c357fa35f8c81216eaaed81c72a526a7dada12c1"
+      "bytes": 9924,
+      "sha256": "7db5c1bbe61b23d6fc9af6101daa2ce64e8175e898f659ea515aa8620d2327e7"
     },
     {
       "path": "goipcontrol/softsim_lab.py",
@@ -1280,8 +1280,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 117271,
-      "sha256": "2344d52d605a894dda63194f25f229ed0c5d5d593e0f4d9e513e664ca805a653"
+      "bytes": 118453,
+      "sha256": "803259c5c6a3110a2871d85dee1246105fd5ba76881ab319d755fa12f2433741"
     },
     {
       "path": "portal/auth.py",
@@ -1310,8 +1310,8 @@
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 58525,
-      "sha256": "242bc7305d7915fdb163e5b995a024eeb49e15f411d80873a295963d02c6d26c"
+      "bytes": 58921,
+      "sha256": "f2a90fa5928d50ec8191f436987c0cd3677856daab72bf918129120e4db3c508"
     },
     {
       "path": "portal/permissions.py",
@@ -131080,8 +131080,8 @@
     },
     {
       "path": "tests_postgres/test_softsim_integration.py",
-      "bytes": 15637,
-      "sha256": "942fc1b56e88846bc8fbb1b3e2537568a746b025166bb2fdfce7a8732507267f"
+      "bytes": 17404,
+      "sha256": "62d9b7eca260e3924058581f3bc0a07c03385cb1adbafd3907d739cb59bd9e5c"
     },
     {
       "path": "tests_postgres/test_subscription_activity.py",
@@ -131235,8 +131235,8 @@
     },
     {
       "path": "tools/smoke_english_ui.mjs",
-      "bytes": 10544,
-      "sha256": "812db2909a69a4d00213656e0ec2e85b4c97b5a8e23a948b155231c452ef2616"
+      "bytes": 11497,
+      "sha256": "25a7b446e9ecf857dc186a21b2ec1376f779c0213d6e5e0a9b8f78bcdc499d13"
     },
     {
       "path": "tools/test_noc_browser.mjs",

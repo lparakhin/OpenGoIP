@@ -18,7 +18,7 @@ These files are the initial laboratory image. A complete minimum image for a bas
 | Path | Files and evidence |
 |---|---|
 | MF | EF_ICCID `2FE2`. The SMBT32 discovery table and reader establish a bank-side identity read. [Bank file table](../research/implementation_spec/evidence/smb_card_file_table.json) |
-| DF_GSM | EF_IMSI `6F07`, EF_AD `6FAD`, EF_ACC `6F78`, EF_FPLMN `6F7B`, EF_LOCI `6F7E`, EF_Kc `6F20`, EF_PLMNsel `6F30`, and EF_SST `6F38`. The bank discovery table establishes only the IMSI read here. EF_AD stores the explicit MNC length. EF_SST advertises local SMS storage. [Card minimum and evidence](SOFTSIM_CARD_MINIMUM_EN.md) |
+| DF_GSM | EF_IMSI `6F07`, EF_AD `6FAD`, EF_ACC `6F78`, EF_FPLMN `6F7B`, EF_LOCI `6F7E`, EF_Kc `6F20`, EF_PLMNsel `6F30`, and EF_SST `6F38`. The bank discovery table establishes only the IMSI read here. EF_AD stores the MNC length. EF_SST advertises local SMS storage. [Card minimum and evidence](SOFTSIM_CARD_MINIMUM_EN.md) |
 | DF_TELECOM | EF_SMS `6F3C` holds two writable records. GHSFVT and GST firmware can intercept some related modem operations locally. A Scheduler capture can therefore show an incomplete startup sequence. [GHSFVT patterns](../research/implementation_spec/evidence/v0_13/g1_local_select_patterns.json) |
 | MF and ADF_USIM | EF_DIR `2F00` advertises AID `A0000000871002`. ADF_USIM contains the identity and location files in the template, EF_Keys `6F08`, EF_UST `6F38`, EF_PLMNwAcT `6F60`, and EF_PSLOCI `6F73`. These are standardized candidate files. EF_UST enables no optional services. [USIM candidate files](SOFTSIM_CARD_MINIMUM_EN.md#6-proposed-initial-set-of-files) |
 
@@ -26,13 +26,16 @@ The initial image uses unused PLMN entries and an invalid location state. `UPDAT
 
 ## Provision a laboratory card
 
-1. Apply the PostgreSQL migrations. Give the portal and offline worker the same separate 256-bit hexadecimal `GOIP_SOFTSIM_WRAPPING_KEY`. Supply the key through the deployment secret store and retain it separately from the database backup.
-2. In the HTTPS portal, open **SoftSIM**, then select **Add SoftSIM**. Enter a group, template, synthetic IMSI and ICCID, MCC, MNC, Ki, and OPc. For USIM, enter the 48-bit initial SQN as the last accepted value. GSM does not use that field. IMSI, ICCID, Ki, OPc, and the initial SQN are write-only inputs.
+1. Apply the PostgreSQL migrations. On a native installation, the installer adds `GOIP_SOFTSIM_WRAPPING_KEY` when the SoftSIM store is empty and the key is absent. On other installations, give the portal and offline worker the same separate 256-bit hexadecimal key through the deployment secret store. Keep a private copy of the key separately from the database backup.
+2. In the HTTPS portal, open **SoftSIM**. Select **Add SoftSIM**. Enter a label. Select a template. Enter the synthetic IMSI and ICCID, Ki, and OPc. Use the eye button to show or hide an entry before you submit the form.
+   - The first three IMSI digits give the MCC. The server selects the MNC length if exactly one PLMN prefix matches in the network catalog. If the catalog gives no match or two matches, select **Advanced options** → **MNC length**. Use the length from the profile, either two or three digits.
+   - Use **Advanced options** → **Group** to give group members access to the profile metadata. Without a group, only administrators can see the profile.
+   - A new USIM uses an initial SQN of 0 by default. To set a different value, enter the last accepted SQN as 12 hexadecimal digits in **Advanced options** → **Initial SQN**.
 3. Enable the card for the offline lab. Open **SIM bindings** to select the virtual card and a scoped synthetic gateway line. The assignment creates a normal binding job.
 4. In the offline harness, select the job with `SoftSimLab.queue_job`. Claim it, then open the provider with the claimed attempt. Use the stage 09 bridge in `synthetic-t0` mode. `reset` returns the ATR. Each complete APDU runs under the current lease and binding generation. [Integration example](../tests_postgres/test_softsim_integration.py)
 5. To replace Ki or OPc, disable the profile first. Submit both new values with the current profile revision. This creates a new encrypted credential revision. Re-enable the profile and explicitly acquire a new card session before using it again. The replacement preserves the same IMSI, EF data, and SQN watermark.
 
-The portal uses scoped metadata on `GET /api/v1/software-sims` and `GET /api/v1/software-sims/{id}`. It uses separate HTTPS writes for creation, actions, and credential replacement. The browser clears password inputs at submission. AES-GCM protects IMSI, ICCID, Ki, OPc, and mutable file bytes in PostgreSQL. HKDF separates the encryption, IMSI uniqueness, and idempotency keys. A keyed request fingerprint and a metadata response are the only SoftSIM values in the idempotency record. [OpenAPI contract](openapi.json)
+The portal uses scoped metadata on `GET /api/v1/software-sims` and `GET /api/v1/software-sims/{id}`. It uses separate HTTPS writes for creation, actions, and credential replacement. The browser clears IMSI, ICCID, Ki, OPc, and initial SQN when you submit the form. Enter these values again if the server returns an error. AES-GCM protects IMSI, ICCID, Ki, OPc, and mutable file bytes in PostgreSQL. HKDF separates the encryption, IMSI uniqueness, and idempotency keys. A keyed request fingerprint and a metadata response are the only SoftSIM values in the idempotency record. [OpenAPI contract](openapi.json)
 
 ## Recovery and anti-replay
 

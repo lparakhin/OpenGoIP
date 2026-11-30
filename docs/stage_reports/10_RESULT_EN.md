@@ -22,6 +22,12 @@ SoftSIM is complete for the offline stage. The lab uses synthetic identities and
 | `uv build --out-dir /tmp/opengoip-stage10-dist` | The source archive and wheel built. |
 | `python3 tools/repository_manifest.py`, then `python3 tools/repository_checks.py --verify-manifest` | The repository composition and hashes passed. |
 
+## Provisioning update
+
+The portal makes the group and initial USIM SQN optional. The server uses the IMSI and the network catalog to select the MNC length when one PLMN prefix matches. The form accepts a manual length in **Advanced options**. The eye button shows an entry in the form until submission. The native installer creates a separate key if the SoftSIM store is empty and the key is absent. [SSIM-04/05/09/18 evidence](../SOFTSIM_LAB_EN.md#provision-a-laboratory-card) · [Installer](../../deploy/install-native.sh)
+
+`GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --ui` passed all six PostgreSQL SoftSIM tests and the 24-section DOM check. A local Chromium test submitted an ungrouped profile over HTTPS and found it after reload. A PostgreSQL installer check verified key creation, mode `0600`, key preservation on repeat runs, and the guard for an existing vault. [PostgreSQL test](../../tests_postgres/test_softsim_integration.py) · [DOM check](../../tools/smoke_english_ui.mjs)
+
 ## Remaining work
 
 The implementation uses the single-watermark USIM policy and direct-convention T=0 templates. Device-specific ATR/PPS, other AKA policies, PIN and logical channels, and any extra EFs required by a real baseband need separate verification or implementation. Live dispatch and network registration on GST, GHSFVT, and GS remain gated by hardware admission. Older database snapshots require administrative reconciliation before live admission. [Native SIM behavior](../NATIVE_SIM_PROTOCOL_SPEC_EN.md) · [Startup capture plan](../SIM_STARTUP_EVIDENCE_EN.md)

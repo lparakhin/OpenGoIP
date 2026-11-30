@@ -177,6 +177,38 @@ if [[ $backup ]]; then
     rmdir "$state/incoming"
 fi
 systemctl restart opengoip-migrate.service
+
+if ! grep -q '^GOIP_SOFTSIM_WRAPPING_KEY=' "$env_file"; then
+    softsim_in_use=$(
+        set -a
+        source "$env_file"
+        set +a
+        runuser -u opengoip -- "$release/bin/python" -I - <<'PY'
+from goipcontrol.database import Connection
+from goipcontrol.settings import Settings
+
+with Connection(Settings()) as db:
+    record = db.execute('SELECT EXISTS (SELECT 1 FROM softsim_vault) '
+                        'OR EXISTS (SELECT 1 FROM softsim_profiles) AS in_use').fetchone()
+    print('yes' if record['in_use'] else 'no')
+PY
+    )
+    case "$softsim_in_use" in
+        no)
+            softsim_key=$(openssl rand -hex 32)
+            cp "$env_file" "$scratch/platform.env"
+            printf '\nGOIP_SOFTSIM_WRAPPING_KEY=%s\n' "$softsim_key" >> "$scratch/platform.env"
+            unset softsim_key
+            install -m 0600 "$scratch/platform.env" "$env_file.new"
+            mv -Tf "$env_file.new" "$env_file"
+            ;;
+        yes)
+            printf '%s\n' 'Existing SoftSIM data requires its original GOIP_SOFTSIM_WRAPPING_KEY.' >&2
+            ;;
+        *) fail 'Could not check the SoftSIM credential store.' ;;
+    esac
+fi
+
 systemctl restart opengoip-ports.service
 
 install -d -m 0755 "$webroot"

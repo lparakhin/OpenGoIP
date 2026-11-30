@@ -57,6 +57,37 @@ class SoftSimTests(SimFixture):
         with Connection(self.settings) as db:
             return db.execute('SELECT last_sqn,state_version FROM softsim_auth_state WHERE sim_id=?', (sim,)).fetchone()
 
+    def test_create_with_defaults_and_explicit_mnc_length(self):
+        payload = self.payload()
+        for field in ('group_id', 'mcc', 'mnc', 'initial_sqn'):
+            del payload[field]
+        path = 'software-sims'
+        auto = self.post(path, {**payload, 'imsi': '250010000000001'})['id']
+        metadata = self.http.get(f'/api/v1/{path}/{auto}').json()
+        self.assertEqual(metadata['mnc_length'], 2)
+        self.assertIsNone(metadata['group_id'])
+        self.assertEqual(self.auth_row(auto)['last_sqn'], 0)
+
+        unknown = {**payload, 'label': 'Unknown network', 'imsi': '270020000000001'}
+        self.post(path, unknown, status=422)
+        self.post('network/operator-registry', {'source': 'fixture', 'networks': [
+            {'plmn': '270020', 'name': 'Fixture network', 'source': 'fixture'},
+        ]})
+        configured = self.post(path, unknown)['id']
+        self.assertEqual(self.http.get(f'/api/v1/{path}/{configured}').json()['mnc_length'], 3)
+        ambiguous = {**payload, 'label': 'Ambiguous network', 'imsi': '310260000000001'}
+        self.post(path, ambiguous, status=422)
+        self.post(path, {**ambiguous, 'mnc_length': '3'}, status=422)
+        explicit = self.post(path, {**ambiguous, 'mnc_length': 3})['id']
+        self.assertEqual(self.http.get(f'/api/v1/{path}/{explicit}').json()['mnc_length'], 3)
+
+        operator = self.seed_user('grouped-operator', 'operator')
+        self.post(f'groups/{self.group}/memberships', {'user_id': operator, 'action': 'grant'})
+        with self.client() as other:
+            self.login(other, 'grouped-operator')
+            self.assertEqual(other.get(f'/api/v1/{path}').json()['total'], 0)
+            self.assertEqual(other.get(f'/api/v1/{path}/{auto}').status_code, 404)
+
     def test_write_only_metadata_scope_vault_and_idempotency(self):
         payload = self.payload()
         headers = {**self.csrf, 'Idempotency-Key': 'create-virtual-sim'}

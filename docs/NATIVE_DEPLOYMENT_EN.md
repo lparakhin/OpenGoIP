@@ -159,6 +159,8 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
    The installer keeps the existing database and wrapping keys and applies any pending migrations. Use the existing portal account. The installer supports `--restore` for an empty recovery database.
 
+   If `GOIP_SOFTSIM_WRAPPING_KEY` is absent and the SoftSIM store is empty, the installer adds a key. Keep a new private copy of `/etc/opengoip/platform.env` after the upgrade. If the installer reports existing SoftSIM data with a missing key, restore the original SoftSIM key from the private configuration backup to use the existing profiles. [SoftSIM provisioning](SOFTSIM_LAB_EN.md#provision-a-laboratory-card)
+
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
 
    A pending assignment can start when both devices reconnect and the slot reports the assigned card. If an initial dispatch ended with an unknown outcome, check the gateway and SIM Bank state before you release or assign the card again. **Show history** includes removed assignments.

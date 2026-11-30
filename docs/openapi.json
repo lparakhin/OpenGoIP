@@ -30073,9 +30073,11 @@
             "minLength": 1
           },
           "group_id": {
-            "type": "string",
-            "description": "Internal inventory ID. An empty value is allowed only for an optional relationship.",
-            "minLength": 1
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
           },
           "template": {
             "type": "string",
@@ -30097,15 +30099,23 @@
             "writeOnly": true,
             "minLength": 1
           },
+          "mnc_length": {
+            "type": "integer",
+            "enum": [
+              2,
+              3
+            ],
+            "description": "Use if the IMSI has no unique match in the network catalog."
+          },
           "mcc": {
             "type": "string",
             "pattern": "^[0-9]{3}$",
-            "minLength": 1
+            "deprecated": true
           },
           "mnc": {
             "type": "string",
             "pattern": "^[0-9]{2,3}$",
-            "minLength": 1
+            "deprecated": true
           },
           "ki": {
             "type": "string",
@@ -30122,35 +30132,36 @@
           "initial_sqn": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{12}$",
-            "writeOnly": true
+            "writeOnly": true,
+            "description": "Optional for USIM. The initial value is 0 if you omit this field."
           }
         },
         "required": [
           "label",
-          "group_id",
           "template",
           "imsi",
           "iccid",
-          "mcc",
-          "mnc",
           "ki",
           "opc"
         ],
+        "dependentRequired": {
+          "mcc": [
+            "mnc"
+          ],
+          "mnc": [
+            "mcc"
+          ]
+        },
         "allOf": [
           {
             "if": {
               "properties": {
                 "template": {
-                  "const": "usim-aka-v1"
+                  "const": "gsm-milenage-v1"
                 }
               }
             },
             "then": {
-              "required": [
-                "initial_sqn"
-              ]
-            },
-            "else": {
               "not": {
                 "required": [
                   "initial_sqn"
@@ -30248,10 +30259,11 @@
             "minLength": 1
           },
           "group_id": {
-            "type": "string",
-            "maxLength": 256,
-            "description": "",
-            "minLength": 1
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
           },
           "template": {
             "type": "string",
@@ -30303,7 +30315,6 @@
           "id",
           "source_id",
           "label",
-          "group_id",
           "template",
           "mnc_length",
           "algorithm",
@@ -30312,7 +30323,8 @@
           "credentials_set",
           "created_at",
           "enabled",
-          "admission"
+          "admission",
+          "group_id"
         ]
       },
       "VirtualCardTemplate": {

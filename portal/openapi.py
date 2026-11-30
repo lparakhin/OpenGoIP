@@ -231,13 +231,17 @@ schemas['SoftSIMCreate'] = request({
     'label': string(), 'group_id': refid(), 'template': softsim_template,
     'imsi': {'type': 'string', 'pattern': '^[0-9]{5,15}$', 'writeOnly': True},
     'iccid': {'type': 'string', 'pattern': '^[0-9]{18,20}$', 'writeOnly': True},
-    'mcc': {'type': 'string', 'pattern': '^[0-9]{3}$'}, 'mnc': {'type': 'string', 'pattern': '^[0-9]{2,3}$'},
+    'mnc_length': {'type': 'integer', 'enum': [2, 3], 'description': 'Use if the IMSI has no unique match in the network catalog.'},
+    'mcc': {'type': 'string', 'pattern': '^[0-9]{3}$', 'deprecated': True},
+    'mnc': {'type': 'string', 'pattern': '^[0-9]{2,3}$', 'deprecated': True},
     'ki': softsim_credential, 'opc': softsim_credential,
-    'initial_sqn': {'type': 'string', 'pattern': '^[0-9a-fA-F]{12}$', 'writeOnly': True},
-}, ('label', 'group_id', 'template', 'imsi', 'iccid', 'mcc', 'mnc', 'ki', 'opc'))
+    'initial_sqn': {'type': 'string', 'pattern': '^[0-9a-fA-F]{12}$', 'writeOnly': True,
+                    'description': 'Optional for USIM. The initial value is 0 if you omit this field.'},
+}, ('label', 'template', 'imsi', 'iccid', 'ki', 'opc'))
+schemas['SoftSIMCreate']['dependentRequired'] = {'mcc': ['mnc'], 'mnc': ['mcc']}
 schemas['SoftSIMCreate']['allOf'] = [{
-    'if': {'properties': {'template': {'const': 'usim-aka-v1'}}},
-    'then': {'required': ['initial_sqn']}, 'else': {'not': {'required': ['initial_sqn']}},
+    'if': {'properties': {'template': {'const': 'gsm-milenage-v1'}}},
+    'then': {'not': {'required': ['initial_sqn']}},
 }]
 schemas['SoftSIMCredentials'] = request({'expected_revision': softsim_version, 'ki': softsim_credential,
                                          'opc': softsim_credential}, ('expected_revision', 'ki', 'opc'))
@@ -246,12 +250,13 @@ schemas['SoftSIMAction'] = request({'expected_revision': softsim_version,
                                     'action': {'type': 'string', 'enum': ['enable', 'disable']}},
                                    ('expected_revision', 'action'))
 softsim_card_fields = {
-    'id': string(), 'source_id': string(), 'label': string(), 'group_id': string(), 'template': softsim_template,
+    'id': string(), 'source_id': string(), 'label': string(), 'group_id': refid(), 'template': softsim_template,
     'mnc_length': {'type': 'integer', 'enum': [2, 3]}, 'algorithm': {'type': 'string', 'enum': ['gsm-milenage', 'milenage-aka']},
     'revision': softsim_version, 'credential_version': softsim_version, 'credentials_set': {'const': True},
     'created_at': {'type': 'string', 'format': 'date-time'}, 'enabled': {'type': 'boolean'}, 'admission': {'const': 'not_admitted'},
 }
-schemas['SoftSIMProfile'] = request(softsim_card_fields, tuple(softsim_card_fields))
+schemas['SoftSIMProfile'] = request(softsim_card_fields, tuple(name for name in softsim_card_fields if name != 'group_id'))
+schemas['SoftSIMProfile']['required'].append('group_id')
 schemas['VirtualCardTemplate'] = request({
     'id': softsim_template, 'revision': softsim_version, 'algorithm': softsim_card_fields['algorithm'],
     'atr': string(), 'transport': {'const': 'T=0'}, 'admission': {'const': 'not_admitted'},

@@ -3,11 +3,13 @@ import hmac
 import json
 import re
 
+from goipcore.sim_identity import reference, single
 from goipcore.softsim import TEMPLATES
 from portal.db import now, uid
 from portal.permissions import visibility
 from portal.resources import APIError, audit, foreign, integer, row, text
 
+from .network_store import registry
 from .softsim_secrets import Credentials, SoftSimVault, VaultError
 
 
@@ -66,22 +68,43 @@ def secret(body, field):
     return bytes.fromhex(digits(body, field, '[0-9a-fA-F]{32}'))
 
 
+def resolve_mnc_length(db, body, imsi):
+    length = integer(body, 'mnc_length', None, 2, 3) if 'mnc_length' in body else None
+    if 'mcc' in body or 'mnc' in body:
+        mcc = digits(body, 'mcc', '[0-9]{3}')
+        mnc = digits(body, 'mnc', '[0-9]{2,3}')
+        if not imsi.startswith(mcc + mnc):
+            raise APIError(422, 'The IMSI must start with the supplied MCC and MNC')
+        if length is not None and length != len(mnc):
+            raise APIError(422, 'The MNC length must match the supplied MNC')
+        length = len(mnc)
+    if length is None:
+        configured = {item['plmn'] for item in registry(db)['data']['networks']}
+        _, networks = reference()
+        matches = {size for size in (2, 3) if len(imsi) >= 3 + size
+                   and (imsi[:3 + size] in configured or imsi[:3 + size] in networks)}
+        length = single(matches)
+        if length is None:
+            raise APIError(422, 'Select the MNC length in Advanced options. The IMSI has no unique match in the network catalog.')
+    if len(imsi) < 3 + length:
+        raise APIError(422, 'The IMSI is too short for the selected MNC length')
+    return length
+
+
 def create(db, user, vault, body):
-    exact_fields(body, ('label', 'group_id', 'template', 'imsi', 'iccid', 'mcc', 'mnc', 'ki', 'opc'), ('initial_sqn',))
+    exact_fields(body, ('label', 'template', 'imsi', 'iccid', 'ki', 'opc'),
+                 ('group_id', 'mcc', 'mnc', 'mnc_length', 'initial_sqn'))
     template = TEMPLATES.get(text(body, 'template', limit=32))
     if template is None:
         raise APIError(422, 'Select a SoftSIM template')
     label = text(body, 'label', required=True)
-    group = foreign(db, body, 'group_id', 'groups', user=user)
+    group = foreign(db, body, 'group_id', 'groups', optional=True, user=user)
     imsi = digits(body, 'imsi', '[0-9]{5,15}')
     iccid = digits(body, 'iccid', '[0-9]{18,20}')
-    mcc = digits(body, 'mcc', '[0-9]{3}')
-    mnc = digits(body, 'mnc', '[0-9]{2,3}')
-    if not imsi.startswith(mcc + mnc):
-        raise APIError(422, 'The IMSI must start with the supplied MCC and MNC')
+    mnc_length = resolve_mnc_length(db, body, imsi)
     credentials = Credentials(imsi, iccid, secret(body, 'ki'), secret(body, 'opc'))
     if template.algorithm == 'milenage-aka':
-        initial = int(digits(body, 'initial_sqn', '[0-9a-fA-F]{12}'), 16)
+        initial = int(digits(body, 'initial_sqn', '[0-9a-fA-F]{12}'), 16) if 'initial_sqn' in body else 0
     elif 'initial_sqn' in body:
         raise APIError(422, 'The selected GSM template has no SQN state')
     else:
@@ -93,7 +116,7 @@ def create(db, user, vault, body):
     db.execute('INSERT INTO sims (id,label,group_id,source_id,enabled,created_at) VALUES(?,?,?,?,0,?)',
                (sim, label, group, source, created))
     db.execute('INSERT INTO softsim_profiles (sim_id,source_id,template,mnc_length,imsi_tag) VALUES(?,?,?,?,?)',
-               (sim, source, template.id, len(mnc), vault.tag(imsi)))
+               (sim, source, template.id, mnc_length, vault.tag(imsi)))
     vault.save_credentials(db, sim, 1, credentials)
     if initial is not None:
         db.execute('INSERT INTO softsim_auth_state (sim_id,last_sqn) VALUES(?,?)', (sim, initial))
@@ -145,6 +168,8 @@ def write(db, settings, user, path, body, key, secure):
         raise APIError(403, 'SoftSIM provisioning requires HTTPS')
     if not key or len(key) > 200:
         raise APIError(400, 'Required: Idempotency-Key')
+    if settings.softsim_wrapping_key is None:
+        raise APIError(503, 'SoftSIM storage is unavailable. Ask the server administrator to configure the SoftSIM wrapping key.')
     match = DETAIL.fullmatch(path)
     try:
         vault = SoftSimVault(settings)
