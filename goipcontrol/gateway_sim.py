@@ -63,6 +63,8 @@ def binding_reports(db, line_ids):
         'g.serving_operator,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
         's.enabled AS sim_enabled,src.enabled AS source_enabled,s.slot_id,'
         'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
+        'module_sim.transport AS gateway_sim_transport,module_sim.data_format AS gateway_sim_format,'
+        'bank_sim.transport AS bank_sim_transport,'
         'module_sim.last_seen AS gateway_sim_seen_at,bank_sim.last_seen AS bank_sim_seen_at,'
         "COALESCE(module_sim.last_seen>clock_timestamp()-interval '120 seconds',FALSE) AS gateway_sim_recent, "
         "COALESCE(bank_sim.last_seen>clock_timestamp()-interval '120 seconds',FALSE) AS bank_sim_recent, "
@@ -126,6 +128,10 @@ def remote_sim_path(report, matched):
         return 'assigned_card_reported'
     if not report['gateway_sim_wire_id'] or not report['bank_sim_wire_id']:
         return 'remote_sim_setup_required'
+    if (report['bank_sim_transport'] not in ('tcp', 'tcp_rc4') or
+            not (report['gateway_sim_transport'] == 'tcp_rc4' or
+                 (report['gateway_sim_transport'] == 'tcp' and report['gateway_sim_format'] == 'long'))):
+        return 'relay_transport_unsupported'
     if not report['gateway_sim_recent']:
         return 'gateway_sim_registration_missing'
     if not report['bank_sim_recent']:

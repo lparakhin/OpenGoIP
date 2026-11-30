@@ -106,17 +106,34 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.provision(client, headers, self.gateway, 'tcp_rc4', source=None)
             bank_cipher = 'fixture-distinct-bank-key'
             self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1, cipher=bank_cipher)
-            asyncio.run(self.exercise_relay(client, headers, bank_cipher.encode()))
+            asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', bank_cipher.encode()))
 
-    async def exercise_relay(self, client, headers, bank_cipher):
+    def test_legacy_binding_uses_only_enrolled_base_id_and_password(self):
+        with self.client() as client:
+            headers = self.login(client)
+            for device, base_id in ((self.gateway, BASE_ID), (self.bank, 1)):
+                response = client.post(self.path(device), headers={**headers, 'Idempotency-Key': uuid4().hex}, json={
+                    'protocol': 'sim', 'line': 0, 'base_id': base_id, 'secret': PASSWORD,
+                })
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(client.get(self.path(device)).json()['sim'][0]['transport'], 'tcp')
+            asyncio.run(self.exercise_relay(client, headers, 'tcp', b''))
+
+    async def exercise_relay(self, client, headers, mode, bank_cipher):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.0/8'))
-        mode = 'tcp_rc4'
         cipher = CIPHER.encode()
         imsi, iccid = '250020123456789', '8912345678901234567'
         bank_id = 101
 
-        async def receive(reader, key=cipher):
+        def encode(raw, role):
+            if mode == 'tcp':
+                return raw
+            return reference.encode_encrypted_tcp(raw, cipher if role == wire.MODULE else bank_cipher)
+
+        async def receive(reader, size=12, key=cipher):
             async with asyncio.timeout(5):
+                if mode == 'tcp':
+                    return await reader.readexactly(size)
                 header = await reader.readexactly(8)
                 length = wire.encrypted_frame_size(header, key)
                 decoder = wire.EncryptedFrames(key)
@@ -124,13 +141,13 @@ class RemoteSimRegistrationTests(PostgresCase):
 
         async def exchange(writer, reader, ident, role, command, sequence, payload=b'', destination=None):
             frame = reference.authenticated_packet(ident, command, role, sequence, PASSWORD.encode(), payload)
-            data = reference.encode_encrypted_tcp(frame, cipher if role == wire.MODULE else bank_cipher)
+            data = encode(frame, role)
             writer.write(data[:9])
             await writer.drain()
             writer.write(data[9:])
             await writer.drain()
             expected_id = ident if destination is None else destination
-            raw = await receive(reader, bank_cipher if expected_id == bank_id else cipher)
+            raw = await receive(reader, len(frame), bank_cipher if expected_id == bank_id else cipher)
             self.assertEqual(raw, frame[:4] + expected_id.to_bytes(4, 'little') + frame[8:])
 
         def post(path, body):
@@ -149,30 +166,20 @@ class RemoteSimRegistrationTests(PostgresCase):
             try:
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 7)
                 await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 8)
+
                 def bank_report(command, sequence, payload):
-                    return reference.encode_encrypted_tcp(reference.authenticated_packet(
+                    return encode(reference.authenticated_packet(
                         bank_id, command, wire.BANK, sequence, PASSWORD.encode(), payload,
-                    ), bank_cipher)
+                    ), wire.BANK)
+
                 bank_writer.write(bank_report(76, 9, imsi.encode()) + bank_report(77, 10, (iccid + 'F').encode()))
                 await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 11)
                 sim = client.get('/api/v1/sims').json()['items'][0]
                 line = next(item for item in client.get('/api/v1/lines').json()['items'] if item['ordinal'] == 1)
-                assignment = post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 101, 12)
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(module_reader.read(1), 0.15)
-                for index, (device_id, kind) in enumerate(((self.gateway, 'gateway'), (self.bank, 'simbank')), 1):
-                    profile = post('/api/v1/device-profiles', {
-                        'code': 'native-sim-framed', 'revision': index, 'device_kind': kind,
-                        'model': 'Fixture', 'firmware': '1.0', 'evidence_kind': 'static',
-                        'evidence_ref': 'Scheduler fixture', 'capabilities': ['sim.bind', 'sim.unbind'],
-                    })
-                    response = client.patch('/api/v1/devices/' + device_id, headers={
-                        **headers, 'Idempotency-Key': uuid4().hex,
-                    }, json={
-                        'model': 'Fixture', 'firmware': '1.0', 'profile_id': profile['id'],
-                    })
-                    self.assertEqual(response.status_code, 200, response.text)
+                assignment = post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 101, 13)
                 self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
                 self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
@@ -180,7 +187,25 @@ class RemoteSimRegistrationTests(PostgresCase):
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
                 await exchange(bank_writer, module_reader, bank_id, wire.BANK, 201, 14, destination=ID)
                 atr = b'\x3b\x00\x78\x56\x21\x43'
-                await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 15, atr, destination=ID)
+                if mode == 'tcp':
+                    # Preserve a header-like value inside the card bytes. Only the real
+                    # signed keepalive that follows the card frame supplies a boundary.
+                    atr += wire.HEADER.pack(wire.DEVICE_MAGIC, bank_id, 1, wire.BANK, 91) + bytes(16)
+                    card = bank_report(0, 15, atr)
+                    keepalive = bank_report(1, 92, b'')
+                    bank_writer.write(card[:34])
+                    await bank_writer.drain()
+                    await asyncio.sleep(0)
+                    bank_writer.write(card[34:] + keepalive[:12])
+                    await bank_writer.drain()
+                    await asyncio.sleep(0)
+                    bank_writer.write(keepalive[12:])
+                    await bank_writer.drain()
+                    self.assertEqual(await receive(module_reader, len(card)),
+                                     card[:4] + ID.to_bytes(4, 'little') + card[8:])
+                    self.assertEqual(await receive(bank_reader, len(keepalive)), keepalive)
+                else:
+                    await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 15, atr, destination=ID)
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 16, b'\xa0\xa4\x00\x00\x02', destination=bank_id)
                 with Connection(self.settings) as db, db.write_transaction():
                     credential = db.execute('SELECT * FROM gateway_credentials WHERE device_id=?', (self.gateway,)).fetchone()
@@ -423,7 +448,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(rejected.reason, 'source_mismatch')
             data = self.packet(ID, 0, wire.MODULE, 'tcp', payload=b'opaque fixture')
             rejected = remote_sim_listener.register(self.settings, WRAPPING_KEY, data, '127.0.0.1', 'tcp')
-            self.assertEqual(rejected.reason, 'unsupported_message')
+            self.assertEqual(rejected.reason, 'registration_required')
             result = admin.request('DELETE', self.path(self.gateway), json={'protocol': 'sim', 'line': 0},
                                    headers={**headers, 'Idempotency-Key': 'revoke-sim'})
             self.assertEqual(result.status_code, 200, result.text)

@@ -1,4 +1,4 @@
-"""Carry an admitted SIM assignment over two authenticated, framed TCP sessions."""
+"""Carry an admitted SIM assignment over two authenticated TCP sessions."""
 
 import asyncio
 from dataclasses import dataclass, field
@@ -6,7 +6,6 @@ import logging
 
 from goipcore import sim_transport as wire
 from portal.db import uid
-from portal.resources import row
 
 from . import device_connections, jobs
 from .database import Connection
@@ -14,23 +13,25 @@ from .simbank_observations import matches_card
 
 
 LOG = logging.getLogger(__name__)
-MODE = 'tcp_rc4'
+TCP_MODES = ('tcp', 'tcp_rc4')
 ATTEMPT_SECONDS = 90
 BUFFER_LIMIT = 32 * wire.MAX_FRAME
 ROUTE_DISCOVERY = (*wire.REGISTER, *wire.BANK_TEXT_LENGTHS)
 LIVE_PAIR = (
     "SELECT b.id,b.generation,b.desired_state,s.slot_id,s.iccid,s.imsi,"
-    "m.wire_id AS line_wire,m.generation AS line_generation,m.device_id AS gateway_id,"
+    "m.wire_id AS line_wire,m.generation AS line_generation,"
     "n.wire_id AS bank_wire,n.generation AS bank_generation,"
-    "n.device_id AS bank_id,ns.connection_id AS bank_session,ns.iccid AS bank_iccid,ns.imsi AS bank_imsi "
+    "ns.connection_id AS bank_session,ns.iccid AS bank_iccid,ns.imsi AS bank_imsi "
     "FROM bindings b JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1 "
     "JOIN sims s ON s.id=b.sim_id AND s.enabled=1 "
     "LEFT JOIN sim_sources src ON src.id=s.source_id "
     "JOIN slots p ON p.id=s.slot_id JOIN devices bank ON bank.id=p.device_id AND bank.enabled=1 "
-    "JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 AND m.transport='tcp_rc4' "
-    "JOIN remote_sim_credentials n ON n.device_id=bank.id AND n.ordinal=p.ordinal AND n.role=1 AND n.transport='tcp_rc4' "
+    "LEFT JOIN device_profiles gp ON gp.id=d.profile_id LEFT JOIN device_profiles bp ON bp.id=bank.profile_id "
+    f"JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 AND {jobs.SIM_LINE_TCP} "
+    "JOIN remote_sim_credentials n ON n.device_id=bank.id AND n.ordinal=p.ordinal AND n.role=1 AND n.transport IN ('tcp','tcp_rc4') "
     "JOIN simbank_native_slots ns ON ns.slot_id=p.id AND ns.generation=n.generation AND ns.presence='present' "
     "WHERE b.desired_state='bound' AND (s.source_id IS NULL OR (src.enabled=1 AND src.kind='dbl_sim_bank')) "
+    "AND gp.evidence_kind IS DISTINCT FROM 'synthetic' AND bp.evidence_kind IS DISTINCT FROM 'synthetic' "
     "AND d.group_id IS NOT DISTINCT FROM bank.group_id AND d.group_id IS NOT DISTINCT FROM s.group_id "
     "AND LEAST(m.last_seen,n.last_seen)>clock_timestamp()-interval '120 seconds' "
     "AND m.last_seen IS NOT NULL AND n.last_seen IS NOT NULL "
@@ -45,6 +46,7 @@ class Session:
     role: int
     device_id: str
     ordinal: int
+    mode: str
     cipher: bytes = field(repr=False)
     writer: asyncio.StreamWriter = field(repr=False)
 
@@ -52,7 +54,12 @@ class Session:
         if self.writer.is_closing() or self.writer.transport.get_write_buffer_size() >= BUFFER_LIMIT:
             self.writer.close()
             return False
-        self.writer.write(b''.join(wire.encode_transport(frame, MODE, self.cipher) for frame in frames))
+        if self.mode == 'tcp_rc4':
+            frames = tuple(wire.encode_transport(frame, self.mode, self.cipher) for frame in frames)
+        elif any(len(frame) > wire.LEGACY_TCP_MAX_FRAME for frame in frames):
+            self.writer.close()
+            return False
+        self.writer.write(b''.join(frames))
         return True
 
 
@@ -72,13 +79,6 @@ class Route:
 
 def slot_matches(pair):
     return matches_card(pair, pair['bank_iccid'], pair['bank_imsi'])
-
-
-def bank_admitted(db, pair):
-    device = row(db, 'devices', pair['bank_id'])
-    return device['profile_id'] and jobs.admits_native_sim(
-        row(db, 'device_profiles', device['profile_id']), device, 'sim.bind',
-    )
 
 
 def pending_job(db, binding_id):
@@ -163,8 +163,6 @@ class NativeRelay:
 
     def plan(self, pair):
         with Connection(self.settings) as db, db.write_transaction():
-            if not bank_admitted(db, pair):
-                return None
             job = pending_job(db, pair['id'])
             if not job:
                 return None
@@ -178,7 +176,7 @@ class NativeRelay:
     def resume(self, route):
         with Connection(self.settings) as db, db.write_transaction():
             pair = db.execute(LIVE_PAIR + 'AND b.id=?', (route.binding_id,)).fetchone()
-            if not self.valid_pair(pair, route) or not bank_admitted(db, pair):
+            if not self.valid_pair(pair, route):
                 return False
             resumed = db.execute(
                 'UPDATE native_sim_routes r SET line_session=?,bank_session=?,reset_at=NULL,card_at=NULL,'
@@ -186,8 +184,7 @@ class NativeRelay:
                 'FROM job_attempts a,job_plans p,devices d,device_profiles f '
                 'WHERE r.binding_id=? AND r.generation=? AND r.slot_id=? AND r.closed_at IS NOT NULL '
                 "AND a.id=r.attempt_id AND a.phase='succeeded' AND p.job_id=r.job_id "
-                'AND d.id=p.device_id AND d.profile_id=p.profile_id AND f.id=d.profile_id '
-                'AND f.model=d.model AND f.firmware=d.firmware RETURNING r.binding_id',
+                f'AND d.id=p.device_id AND f.id=p.profile_id AND {jobs.SIM_ROUTE_PROFILE} RETURNING r.binding_id',
                 (route.line.connection_id, route.bank.connection_id, route.binding_id, route.generation, pair['slot_id']),
             ).fetchone()
             return bool(resumed)
@@ -195,7 +192,7 @@ class NativeRelay:
     def start(self, lease, route):
         with Connection(self.settings) as db, db.write_transaction():
             pair = db.execute(LIVE_PAIR + 'AND b.id=?', (route.binding_id,)).fetchone()
-            if not self.valid_pair(pair, route) or not bank_admitted(db, pair):
+            if not self.valid_pair(pair, route):
                 jobs.close_attempt(db, lease.attempt_id, 'abandoned', require_lease=True)
                 jobs.change_status(db, lease.job_id, 'queued', 'Waiting for the assigned card and two authenticated TCP sessions')
                 return False
@@ -288,11 +285,10 @@ class NativeRelay:
     def validate(self, route):
         with Connection(self.settings) as db:
             pair = db.execute(LIVE_PAIR + 'AND b.id=?', (route.binding_id,)).fetchone()
-            # Recheck both current profiles and the claimed binding snapshot.
-            return self.valid_pair(pair, route) and bank_admitted(db, pair) and bool(db.execute(
+            return self.valid_pair(pair, route) and bool(db.execute(
                 'SELECT 1 FROM native_sim_routes r JOIN job_attempts a ON a.id=r.attempt_id '
-                'JOIN job_plans p ON p.job_id=r.job_id JOIN devices d ON d.id=p.device_id AND d.profile_id=p.profile_id '
-                'JOIN device_profiles f ON f.id=d.profile_id AND f.model=d.model AND f.firmware=d.firmware '
+                'JOIN job_plans p ON p.job_id=r.job_id JOIN devices d ON d.id=p.device_id '
+                f'JOIN device_profiles f ON f.id=p.profile_id AND {jobs.SIM_ROUTE_PROFILE} '
                 'WHERE r.binding_id=? AND r.line_session=? AND r.bank_session=? AND r.closed_at IS NULL '
                 "AND (a.phase='succeeded' OR (a.phase='dispatching' AND a.lease_until>clock_timestamp()))",
                 (route.binding_id, route.line.connection_id, route.bank.connection_id),
@@ -302,8 +298,7 @@ class NativeRelay:
         with Connection(self.settings) as db, db.write_transaction():
             records = db.execute(
                 "SELECT j.id,b.id AS binding_id,r.line_session,j.status,"
-                "(r.closed_at IS NULL AND d.enabled=1 AND d.profile_id=p.profile_id "
-                "AND f.model=d.model AND f.firmware=d.firmware) AS can_notify FROM jobs j "
+                f"(r.closed_at IS NULL AND d.enabled=1 AND {jobs.SIM_ROUTE_PROFILE}) AS can_notify FROM jobs j "
                 "JOIN bindings b ON b.id=j.target_id AND b.desired_state='release_requested' "
                 "JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation-1 "
                 "JOIN job_plans p ON p.job_id=r.job_id JOIN devices d ON d.id=p.device_id "
@@ -372,6 +367,6 @@ class NativeRelay:
 
     @staticmethod
     def write_event(db, session, peer, frame, result, reason):
-        device_connections.write(db, 'sim', MODE, result, peer, session.device_id, session.ordinal,
+        device_connections.write(db, 'sim', session.mode, result, peer, session.device_id, session.ordinal,
                                  reason=reason, wire_id=session.wire_id, role=session.role, command=frame.command,
                                  payload_bytes=len(frame.payload))

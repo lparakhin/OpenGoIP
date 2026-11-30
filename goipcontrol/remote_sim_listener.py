@@ -7,6 +7,7 @@ from ipaddress import IPv4Address
 import hmac
 import logging
 import socket
+import struct
 
 from cryptography.exceptions import InvalidTag
 from goipcore import sim_transport as wire
@@ -23,8 +24,9 @@ CONNECTION_LIMIT = 256
 FIRST_REGISTRATION_SECONDS = 5
 REGISTRATION_IDLE_SECONDS = 120
 MAX_PACKET = wire.MAX_FRAME - 4
+PLAIN_TCP_CARD_GAP = 0.020
 MODULE_PATH_REQUESTS = {50: 'card_reset_pending', 200: 'peer_type_pending'}
-ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *wire.MODULE_STATE, *MODULE_PATH_REQUESTS, wire.MODULE_LOG)
+ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *wire.MODULE_STATE, *MODULE_PATH_REQUESTS, *wire.MODULE_TEXT_REPORTS)
 MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND (c.source_ip=? OR c.source_ip IS NULL) AND c.transport=?'
 
 
@@ -57,6 +59,12 @@ def reject(reason, normalized=b''):
     return Rejected(reason)
 
 
+def supports_command(transport, command):
+    return command in ADMITTED_COMMANDS or (
+        transport in native_sim_relay.TCP_MODES and command in wire.RELAY_COMMANDS
+    )
+
+
 def normalize(packet, transport, cipher=b''):
     if transport == 'tcp_rc4':
         decoder = wire.EncryptedFrames(cipher, max_frame=MAX_PACKET + 4)
@@ -74,8 +82,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
 
     if (frame.source_role, frame.wire_id) != (entry['role'], entry['wire_id']):
         return failure('endpoint_mismatch')
-    framed = transport == native_sim_relay.MODE
-    if frame.command not in ADMITTED_COMMANDS and not (framed and frame.command in wire.RELAY_COMMANDS):
+    if not supports_command(transport, frame.command):
         return failure('unsupported_message')
     if generation and entry['generation'] != generation:
         return failure('endpoint_mismatch')
@@ -84,7 +91,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     registration = frame.command in wire.REGISTER
     path_request = MODULE_PATH_REQUESTS.get(frame.command)
     observation = wire.MODULE_STATE.get(frame.command) or (
-        'gateway_diagnostic' if frame.command == wire.MODULE_LOG else None
+        'gateway_diagnostic' if frame.command in wire.MODULE_TEXT_REPORTS else None
     )
     with db.write_transaction():
         if not db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone():
@@ -97,7 +104,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
                 ).fetchone()
             ):
                 return failure('registration_required')
-            if observation or (path_request and not framed):
+            if observation or (path_request and transport not in native_sim_relay.TCP_MODES):
                 device_connections.write(
                     db, 'sim', transport, 'pending' if path_request else 'observed', peer,
                     entry['device_id'], entry['ordinal'], reason=path_request or observation,
@@ -132,10 +139,10 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
                 frame = wire.SignedFrame.decode(packet)
             except ValueError:
                 metadata = reject('invalid_frame', packet)
-                if metadata.command is not None and metadata.command not in ADMITTED_COMMANDS:
+                if metadata.command is not None and not supports_command(transport, metadata.command):
                     return reject('unsupported_message', packet)
                 return metadata
-            if frame.command not in ADMITTED_COMMANDS:
+            if not supports_command(transport, frame.command):
                 return reject('unsupported_message', packet)
             entry = db.execute(
                 records.ENABLED_ENDPOINTS + 'AND c.role=? AND c.wire_id=?', (frame.source_role, frame.wire_id),
@@ -187,42 +194,84 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
     return failure
 
 
-async def read_tcp_packet(reader, mode, cipher, header=None):
-    if mode == 'tcp_rc4':
-        if not cipher:
-            # The initial keepalive or bank state report has no body.
-            return await reader.readexactly(records.SIGNED_LENGTH + 4)
-        prefix = await reader.readexactly(8)
-        size = wire.encrypted_frame_size(prefix, cipher, MAX_PACKET + 4)
-    else:
-        prefix = header[:wire.HEADER.size] if header else await reader.readexactly(wire.HEADER.size)
-        _, _, command, role, _ = wire.HEADER.unpack(prefix)
-        size = records.SIGNED_LENGTH
-        if role == wire.BANK:
-            size += wire.BANK_TEXT_LENGTHS.get(command, 0)
-    prefix = header or prefix
+async def read_encrypted_packet(reader, cipher):
+    if not cipher:
+        # The initial keepalive or bank state report has no body.
+        return await reader.readexactly(records.SIGNED_LENGTH + 4)
+    prefix = await reader.readexactly(8)
+    size = wire.encrypted_frame_size(prefix, cipher, MAX_PACKET + 4)
     return prefix + await reader.readexactly(size - len(prefix))
 
 
 def authenticated_header(header, session):
     magic, endpoint, command, role, sequence = wire.HEADER.unpack_from(header)
     return (magic == wire.DEVICE_MAGIC and endpoint == session.wire_id and role == session.role
-            and role in wire.SIGNED_ROLES.get(command, ())
+            and role in wire.SIGNED_ROLES.get(command, ()) and supports_command('tcp', command)
             and hmac.compare_digest(header[wire.HEADER.size:], wire.signature(session.password, sequence, endpoint)))
 
 
-async def read_plain_log(reader, session):
-    # Command 71 is C-string text without its trailing NUL. Limit this lookahead to command 71.
-    # A complete header signed for the same line is required before resuming frame parsing.
-    data = bytearray()
-    width = records.SIGNED_LENGTH
-    while len(data) < wire.MAX_MODULE_LOG + width:
-        data.extend(await reader.readexactly(1))
-        if len(data) >= width:
-            candidate = bytes(data[-width:])
-            if authenticated_header(candidate, session):
-                return bytes(data[:-width]), candidate
-    raise ValueError('Unframed gateway diagnostic exceeds the inspection limit')
+class PlainTcpPackets:
+    """Read fixed layouts and the bounded legacy SIM data and text reports."""
+
+    def __init__(self, reader):
+        self.reader = reader
+        self.pending = bytearray()
+
+    def take(self, size):
+        value = bytes(self.pending[:size])
+        del self.pending[:size]
+        return value
+
+    async def exact(self, size):
+        prefix = self.take(size)
+        try:
+            return prefix + await self.reader.readexactly(size - len(prefix))
+        except asyncio.IncompleteReadError as error:
+            raise asyncio.IncompleteReadError(prefix + error.partial, size) from error
+
+    async def read(self, session):
+        header = await self.exact(records.SIGNED_LENGTH)
+        _, _, command, role, _ = wire.HEADER.unpack_from(header)
+        if session and command in (0, *wire.MODULE_TEXT_REPORTS) and authenticated_header(header, session):
+            return header + await self.variable_body(session, command)
+        return header + await self.exact(wire.BANK_TEXT_LENGTHS.get(command, 0) if role == wire.BANK else 0)
+
+    async def variable_body(self, session, command):
+        marker = struct.pack('<II', wire.DEVICE_MAGIC, session.wire_id)
+        width = records.SIGNED_LENGTH
+        card = command == 0
+        limit = wire.LEGACY_TCP_MAX_FRAME - width if card else wire.MAX_MODULE_LOG
+        while True:
+            index = self.pending.find(marker)
+            incomplete_header = False
+            while 0 <= index <= limit:
+                candidate = bytes(self.pending[index:index + width])
+                if len(candidate) < width:
+                    incomplete_header = True
+                    break
+                if authenticated_header(candidate, session):
+                    if card and index == 0:
+                        raise ValueError('Missing plain TCP card payload')
+                    return self.take(index)
+                index = self.pending.find(marker, index + 1)
+            room = limit + width - len(self.pending)
+            if room <= 0:
+                raise ValueError('Plain TCP variable frame exceeds the compatibility limit')
+            # Firmware sends no A0 length. A complete authenticated header is a stronger
+            # boundary than a read. A lone legacy frame uses a brief receive gap.
+            timeout = None
+            if card:
+                timeout = PLAIN_TCP_CARD_GAP if self.pending and not incomplete_header else FIRST_REGISTRATION_SECONDS
+            try:
+                async with asyncio.timeout(timeout):
+                    chunk = await self.reader.read(room)
+            except TimeoutError:
+                if self.pending and not incomplete_header and len(self.pending) <= limit:
+                    return self.take(len(self.pending))
+                raise ValueError('Incomplete plain TCP card frame') from None
+            if not chunk:
+                raise asyncio.IncompleteReadError(bytes(self.pending), None)
+            self.pending.extend(chunk)
 
 
 class SimDatagrams(asyncio.DatagramProtocol):
@@ -277,20 +326,15 @@ class SimConnections:
         connection_id = uid()
         established = False
         relay_session = None
-        next_header = None
+        plaintext = PlainTcpPackets(reader) if mode == 'tcp' else None
         try:
             while True:
                 generation = admitted.generation if admitted else None
                 timeout = REGISTRATION_IDLE_SECONDS if admitted else FIRST_REGISTRATION_SECONDS
                 try:
                     async with asyncio.timeout(timeout):
-                        packet = await read_tcp_packet(reader, mode, admitted.cipher if admitted else b'', next_header)
-                        next_header = None
-                        if mode == 'tcp' and admitted and len(packet) == records.SIGNED_LENGTH:
-                            _, _, command, _, _ = wire.HEADER.unpack_from(packet)
-                            if command == wire.MODULE_LOG and authenticated_header(packet, admitted):
-                                payload, next_header = await read_plain_log(reader, admitted)
-                                packet += payload
+                        packet = (await plaintext.read(admitted) if plaintext else
+                                  await read_encrypted_packet(reader, admitted.cipher if admitted else b''))
                     result = await asyncio.to_thread(
                         register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1],
                         connection_id=connection_id, established=established,
@@ -311,10 +355,10 @@ class SimConnections:
                     established = True
                     writer.write(admitted.reply)
                     await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
-                    if mode == native_sim_relay.MODE and relay_session is None:
+                    if relay_session is None:
                         relay_session = native_sim_relay.Session(
                             connection_id, admitted.generation, admitted.wire_id, admitted.role,
-                            admitted.device_id, admitted.ordinal, admitted.cipher, writer,
+                            admitted.device_id, admitted.ordinal, mode, admitted.cipher, writer,
                         )
                         await self.relay.register(relay_session)
                 if relay_session is not None:

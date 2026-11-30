@@ -13,15 +13,18 @@ REGISTER = (1, 3, 101)
 BANK_TEXT_LENGTHS = {76: 15, 77: 20}
 BANK_REPORTS = (10, 11, 93, *BANK_TEXT_LENGTHS)
 MODULE_LOG = 71
+MODULE_TEXT_REPORTS = (MODULE_LOG, 72, 73, 74)
 MODULE_STATE = {30: 'module_logout', 31: 'module_login'}
 RELAY_COMMANDS = (0, 50, 200, 201)
 MAX_MODULE_LOG = 1024
 HEX_DIGITS = b'0123456789ABCDEFabcdef'
 TRANSPORTS = ('udp', 'udp_rc4', 'tcp_rc4')
 MAX_FRAME = 4096
+LEGACY_TCP_MAX_FRAME = 1024
 HEADER = struct.Struct('<IIHHi')
 SIGNED_ROLES = {0:(BANK,MODULE), 1:(BANK,MODULE), 3:(MODULE,), 10:(BANK,), 11:(BANK,),
-                30:(MODULE,), 31:(MODULE,), 50:(MODULE,), MODULE_LOG:(MODULE,), 76:(BANK,), 77:(BANK,), 93:(BANK,), 100:(MODULE,),
+                30:(MODULE,), 31:(MODULE,), 50:(MODULE,), **dict.fromkeys(MODULE_TEXT_REPORTS, (MODULE,)),
+                76:(BANK,), 77:(BANK,), 93:(BANK,), 100:(MODULE,),
                 101:(MODULE,), 200:(MODULE,), 201:(BANK,)}
 CONTROLS = (10, 11, 40, 90, 91, 201)
 
@@ -55,7 +58,7 @@ class SignedFrame:
         if expected := BANK_TEXT_LENGTHS.get(command):
             if len(body) != expected or any(byte not in HEX_DIGITS for byte in body):
                 raise ValueError('Invalid SMBT32 inventory report')
-        elif command == MODULE_LOG:
+        elif command in MODULE_TEXT_REPORTS:
             if len(body) > MAX_MODULE_LOG or b'\0' in body:
                 raise ValueError('Invalid gateway diagnostic text')
         elif command not in (0,100) and body:

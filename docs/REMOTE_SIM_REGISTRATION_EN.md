@@ -45,15 +45,17 @@ Open **Device connections** and select **Remote SIM** and **All devices** to ins
 
 After a slot registers, the bank's IMSI and ICCID reports add or update the card in **SIM cards**. The bank can report the identifiers separately. The slot view shows the card's presence as soon as it registers.
 
-## Bind a card through TCP with RC4
+## Bind a card through TCP
 
-Use an authenticated TCP with RC4 session for each endpoint. Authorize the gateway and SIM Bank profiles before making the assignment. The server checks the requested line, the assigned slot, and a SIM identifier from the current bank connection. It opens the route and sends C91 with value 1 and then C40 to the gateway. C40 restarts the gateway modem.
+Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. An operator authorizes dispatch when they select **Assign SIM**. The server checks the requested line, the assigned slot, and a SIM identifier from the current bank connection. It opens the route and sends C91 with value 1 and then C40 to the gateway. C40 restarts the gateway modem.
 
-The server forwards A200, A201, A50, and A0 to the other endpoint of the route. It changes the recipient ID and keeps the source role, digest, and payload. It encodes each outgoing frame with the receiving endpoint's key. The first bank A0 after the reset records SIM data transfer. A later gateway report supplies confirmation of the assigned SIM and its cellular registration.
+The server forwards A200, A201, A50, and A0 to the other endpoint of the route. It changes the recipient ID and keeps the source role, digest, and payload. It uses the receiving endpoint's transport and key if configured. The first bank A0 after the reset records SIM data transfer. A later gateway report supplies confirmation of the assigned SIM and its cellular registration.
 
-The server closes the route when its authorization or endpoints change. A confirmed assignment can use new sessions for the same endpoints. The server waits for a new A50 before forwarding card data on the new sessions. It sends no stored card data. An interrupted initial assignment requires a new operator action. The server does not infer A0 boundaries in TCP without RC4.
+The server closes the route when its authorization or endpoints change. A confirmed assignment can use new sessions for the same endpoints. The server waits for a new A50 before forwarding card data on the new sessions. It sends no stored card data. An interrupted initial assignment requires a new operator action.
 
-[Installation and test procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32) · [Stage 15 report](stage_reports/15_RESULT_EN.md#native-sim-assignment-over-tcp-with-rc4)
+Ordinary TCP has no A0 length field. The compatibility profile uses a following authenticated header or a 20 ms receive gap for the last A0. A0 frames have a 1024-byte limit in this profile. A long pause inside an A0 can interrupt transfer. TCP with RC4 supplies an explicit length. [Wire evidence](NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp)
+
+[Installation and test procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32) · [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-sim-assignment-over-tcp)
 
 ## Auto-provision in the reviewed firmware
 

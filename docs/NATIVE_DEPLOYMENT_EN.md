@@ -93,16 +93,14 @@ The action reads the firmware status report through RADMIN. A slot with power of
 
 ## Assign a card from an SMBT32
 
-1. In **SIM bindings**, remove the previous assignment if it has **Remove**. Use **Release** if the previous assignment reached the SIM worker.
-2. Open **Device setup** for the GoIP and for the bank. In **Remote SIM**, select **TCP with RC4 · 56212**. Keep the base ID and SIM password for each device. Set an **Encryption Key** for each device.
-3. In the GoIP firmware, open **Preferences → Remote SIM**. Use the VPS address, the gateway's existing base ID and SIM password, **TCP**, the same **Encryption Key** as for this gateway in OpenGoIP, and **Long Command**.
-4. In the bank firmware, open **Configurations → SIM Bank Setting**. Set **Operation Mode** to **Use External SIM Server** and **SIM Data Communications with** to **SIM Server**. In the client section, use the VPS address, the bank's base ID and SIM password, and **TCP**. Fill in the **Encryption Key** shown below the client settings. Use the same value as for this bank in OpenGoIP. For both devices, enter the address without a port. The firmware selects 56212 when the key is set.
-5. Wait for **Accepted** under **Remote SIM** for the required gateway line and bank slot. Verify the card's ICCID or IMSI in **SIM cards**.
-6. For each device, open **Hardware profile → Admit Remote SIM**. Enter the actual model and firmware. Read them with **Read device details** or on the original device status page. This profile enables a bench test on the selected firmware.
-7. Select **SIM bindings → Assign SIM**. Select the card and the gateway line. The operation restarts the selected modem.
-8. Open the binding details and check **Remote SIM path**. The status shows the reset, the first card data, and confirmation from a gateway report. **Cellular registration** is a separate field. If the path closes before confirmation, use **Release** before assigning the card again. After a confirmed assignment reconnects, the server waits for a new reset request.
+Keep the settings of devices already registered over TCP. An existing pending assignment starts when the server has both authenticated sessions and the selected slot reports the card. The first assignment restarts the selected modem.
 
-TCP 56012 supports registration and known status reports. TCP 56212 supplies the length field for card data. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md)
+1. For a new device, enter its base ID and SIM password in **Device setup → Remote SIM**. The default is TCP 56012 and **Long Command** for the gateway. The firmware must already point to the VPS. Use **Remote SIM options** if the device already uses different settings.
+2. Wait for **Accepted** under **Remote SIM** for the required gateway line and bank slot. Verify the card's ICCID or IMSI in **SIM cards**.
+3. For a new binding, select **SIM bindings → Assign SIM**. Select the card and the gateway line. Open the binding details and check **Remote SIM path**. The status shows the reset, the first card data, and confirmation from a gateway report. **Cellular registration** is a separate field.
+4. If the path closes before confirmation, use **Release** before assigning the card again. After a confirmed assignment reconnects, the server waits for a new reset request.
+
+The server uses its Remote SIM profile for registered TCP endpoints. TCP 56212 with an existing key remains available. Ordinary TCP 56012 uses the legacy frame rules. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
 
 ## Admit SMS and USSD
 
@@ -153,7 +151,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":28}` for the release that adds the native SIM path. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":29}` for the release that adds automatic assignment on enrolled TCP endpoints. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

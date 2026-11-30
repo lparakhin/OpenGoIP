@@ -135,8 +135,11 @@ def write(db, settings, user, device_id, method, body, idem, https):
     required = {'protocol', 'line'}
     optional = set()
     if method == 'POST':
-        required |= (remote_sim_registration.FIELDS if body.get('protocol') == 'sim' else
-                     {'wire_id', 'secret'})
+        if body.get('protocol') == 'sim':
+            required |= remote_sim_registration.REQUIRED_FIELDS
+            optional |= remote_sim_registration.FIELDS - remote_sim_registration.REQUIRED_FIELDS
+        else:
+            required |= {'wire_id', 'secret'}
         optional.add('source_ip')
     if not required <= body.keys() <= required | optional:
         raise APIError(422, 'Complete the fields for this gateway registration operation')
@@ -176,6 +179,7 @@ def write(db, settings, user, device_id, method, body, idem, https):
             elif protocol == 'sim':
                 entry = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal LIMIT 1',
                                    (device_id,)).fetchone()
+                body = remote_sim_registration.with_saved_options(body, entry)
                 if entry and (body['secret'] == '' or body['encryption_key'] == ''):
                     password, cipher = remote_sim_registration.decrypt(key, entry)
                     body = body.copy()

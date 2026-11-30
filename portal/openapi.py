@@ -565,12 +565,13 @@ remote_sim_credentials = request({
     'protocol': {'type': 'string', 'const': 'sim'}, 'line': {'type': 'integer', 'const': 0},
     'base_id': {'type': 'integer', 'minimum': 1, 'maximum': 42949672},
     'source_ip': source_field,
-    'transport': {'type': 'string', 'enum': sim_transports},
+    'transport': {'type': 'string', 'enum': sim_transports,
+                  'description': 'Omit to keep the saved transport. New endpoints use TCP, or TCP with RC4 if you supply a key.'},
     'secret': string('Leave empty to keep the saved password.', limit=63, writeOnly=True, minLength=0),
     'encryption_key': string(limit=128, writeOnly=True, minLength=0),
     'data_format': {'type': 'string', 'enum': sim_formats, 'minLength': 0,
-                    'description': 'Select Long or Short for a gateway. Use an empty string for a SIMbank.'},
-}, ('protocol', 'line', 'base_id', 'transport', 'secret', 'encryption_key', 'data_format'))
+                    'description': 'The default is Long for a gateway and empty for a SIMbank. Omit to keep the saved format.'},
+}, ('protocol', 'line', 'base_id', 'secret'))
 operation('post', gateway_registration_route, 'Configure device registration',
           {'oneOf': [gateway_credentials, remote_sim_credentials]},
           description='Administrator access over HTTPS. Remote SIM provisions all lines or slots of the device.')
@@ -611,7 +612,7 @@ setup_fields = {
         'wire_id': string(limit=64), 'secret': {**setup_secret, 'maxLength': 64},
         'line': {**gateway_transport['line'], 'minimum': 1, 'description': 'Physical SMS line number.'},
     }, ('wire_id', 'secret', 'line'))},
-    'sim': {'anyOf': [request(setup_sim, tuple(setup_sim)), {'type': 'null'}]},
+    'sim': {'anyOf': [request(setup_sim, ('base_id', 'secret')), {'type': 'null'}]},
     'provision': {'anyOf': [request({'profile': firmware_profile, 'refresh_seconds': refresh_interval,
                                    'serial': string(limit=64)},
                                    ('profile', 'refresh_seconds')), {'type': 'null'}]},

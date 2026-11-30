@@ -27477,7 +27477,7 @@
                           "udp_rc4",
                           "tcp_rc4"
                         ],
-                        "minLength": 1
+                        "description": "Omit to keep the saved transport. New endpoints use TCP, or TCP with RC4 if you supply a key."
                       },
                       "secret": {
                         "type": "string",
@@ -27501,17 +27501,14 @@
                           ""
                         ],
                         "minLength": 0,
-                        "description": "Select Long or Short for a gateway. Use an empty string for a SIMbank."
+                        "description": "The default is Long for a gateway and empty for a SIMbank. Omit to keep the saved format."
                       }
                     },
                     "required": [
                       "protocol",
                       "line",
                       "base_id",
-                      "transport",
-                      "secret",
-                      "encryption_key",
-                      "data_format"
+                      "secret"
                     ]
                   }
                 ]
@@ -30477,7 +30474,7 @@
                       "udp_rc4",
                       "tcp_rc4"
                     ],
-                    "minLength": 1
+                    "description": "Omit to keep the saved transport. New endpoints use TCP, or TCP with RC4 if you supply a key."
                   },
                   "secret": {
                     "type": "string",
@@ -30501,15 +30498,12 @@
                       ""
                     ],
                     "minLength": 0,
-                    "description": "Select Long or Short for a gateway. Use an empty string for a SIMbank."
+                    "description": "The default is Long for a gateway and empty for a SIMbank. Omit to keep the saved format."
                   }
                 },
                 "required": [
                   "base_id",
-                  "transport",
-                  "secret",
-                  "encryption_key",
-                  "data_format"
+                  "secret"
                 ]
               },
               {

@@ -117,6 +117,8 @@ S: server UDP expiry61000ms, TCP35000ms; sending_fail2000ms. GS incoming seq ded
 
 Encrypted TCP can be framed correctly on our side at prefix even at split/concat.. This does not repair a legacy peer that uses recv boundaries incorrectly. Plain TCP has no proven universal framing for opaque cmd0: its parser cannot be built by scanning magic inside card bytes. Prior to recovery of a particular grammar, use UDP or encrypted TCP at the support device. This is a limitation of the way you connect, not an exclusion of the device from the target park.
 
+The OpenGoIP legacy TCP profile has a bounded A0 receiver for enrolled endpoints. See the [plain TCP protocol notes](NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp) for the receive-gap rule and its limit.
+
 ## 7. Verified result and exact boundary
 
 Additional server-control schemas, divisions aux/role, burst retry semantics and controller invariants. closed Refinements host gates, callbacks, fields and fixtures0.13 - in STATIC_RESEARCH_COMPLETION_EN.md. Not closed by one host reverse: full baseband-generated EF sequence, all ATR suppression/PPS and Short/Long modem revisions, T=1/~INS/extended cases. In host ELF, there is no complete baseband implementation.. These options require baseband binary/ documents or traces; they cannot be replaced by fictional answers. The priority of further research is to find a specific modem/firmware revision and compare its behavior, not to repeat the already closed analysis of the general headers..

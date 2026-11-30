@@ -111,6 +111,8 @@ S: native code scans magic starting after minimum header and filters opcode. In 
 
 Receive buffers of the series considered callbacks = 1024 bytes; Bank SIM UART batching is limited to120bytes per iteration. These are different limitations. You can not use the universal "4096 bytes supported by the device" according to default of our reference parser. Negotiated limits and reject behavior are peer profile.
 
+OpenGoIP uses a limited compatibility profile for enrolled GoIP and SMBT32 TCP endpoints. Fixed messages use their known lengths. An A0 frame can end before a complete authenticated header for the same endpoint. A receive gap of 20 ms can end an isolated A0, up to a total frame length of 1024 bytes. The gap is an OpenGoIP rule for legacy compatibility. The wire format provides no way to distinguish an isolated A0 from an A0 whose remaining bytes arrive after the gap. [Scheduler receive callback](../research/implementation_spec/evidence/server/08057938_svr_tcp_callback.c#L23-L79) · [GoIP receive callback](../research/firmware_analysis/results/g1_smb_module/annotated/0000c0c8_FUN_0000c0c8.c#L24-L100)
+
 ## 5. Teams and directions
 
 The codes below are device protocol, not manager.. `→C` - from device to central server; `→G/B` - by gateway/bank. A single number can have different bodies and meanings in direction.

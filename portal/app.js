@@ -89,7 +89,8 @@ function cell(key,value){
     remote_sim_setup_required:'Configure Remote SIM for the line and bank',
     gateway_sim_registration_missing:'No recent line registration',
     bank_sim_registration_missing:'No recent slot registration',
-    relay_unavailable:'Check TCP with RC4, hardware profiles, and the card in the selected slot.',
+    relay_unavailable:'Waiting for the TCP sessions and the assigned card in the selected slot.',
+    relay_transport_unsupported:'The current Remote SIM settings do not support TCP card transfer.',
     relay_wait_reset:'SIM path open. Waiting for a gateway reset request.',
     relay_reset:'Reset sent to the bank. Waiting for card data.',
     relay_confirming:'SIM data passed. Waiting for the gateway to report the assigned card.',
@@ -877,7 +878,7 @@ function setupSections(data={}){
   const simSection=setupService('sim','Remote SIM',setup?.sim??(Boolean(sim)||primary==='sim'),`
       <label>Remote SIM base ID<input name="setup_base_id" type="number" min="1" max="42949672" required value="${esc(sim?.base_id??'')}"></label>
       ${credentialInput('setup_sim_secret','SIM password',63,{required:!sim,saved:sim?{protocol:'sim',line:0}:null})}
-      <details ${sim&&(sim.transport!=='tcp'||sim.data_format==='short')?'open':''}><summary>Remote SIM options</summary>
+      <details><summary>Remote SIM options</summary>
         <label>Net protocol<select name="setup_transport" data-saved-transport="${esc(sim?.transport||'')}">${transportOptions(sim?.transport)}</select></label>
         ${credentialInput('setup_cipher','Encryption Key',128,{saved:sim?.transport.endsWith('_rc4')?
           {protocol:'sim',line:0,field:'encryption_key'}:null})}
@@ -977,7 +978,7 @@ async function showDeviceSetup(id){
 
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
-  const options=profiles.items.filter(item=>item.device_kind===device.kind).map(item=>
+  const options=profiles.items.filter(item=>item.device_kind===device.kind&&item.code!=='enrolled-remote-sim-tcp').map(item=>
     `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.evidence_kind)}</option>`
   ).join('');
   modal('Hardware profile',`<form id="entity-form" data-hardware-profile="${esc(id)}">
@@ -986,28 +987,11 @@ async function showHardwareProfile(id){
       <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256"></label>
       <label>Profile<select name="profile_id"><option value="">No execution profile</option>${options}</select></label>
       ${device.kind==='gateway'?'<p class="field-hint">Native SMS and USSD require a tested profile for this model and firmware.</p>':''}
-      <p class="field-hint">Remote SIM requires a profile on the gateway and SIM Bank.</p>
     </div>
     <p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Close</button>
       ${device.kind==='gateway'?`<button type="button" data-native-profile="${esc(id)}">Add tested profile</button>`:''}
-      <button type="button" data-native-sim-profile="${esc(id)}">Admit Remote SIM</button>
       <button type="submit" class="primary">Save profile</button></div>
-  </form>`);
-}
-
-async function newNativeSimProfile(id){
-  const device=await api('devices/'+encodeURIComponent(id));
-  modal('Admit Remote SIM',`<form id="entity-form" data-new-native-sim-profile="${esc(id)}">
-    <div class="entity-form-fields">
-      <label>Model<input name="model" value="${esc(device.model)}" maxlength="256" required></label>
-      <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256" required></label>
-      <p class="field-hint">Use TCP with RC4. Admit only the model and firmware on this device.</p>
-      <label><input type="checkbox" required> Allow Remote SIM testing. Assigning a SIM restarts the selected gateway modem.</label>
-    </div>
-    <p id="form-error" class="error" role="alert"></p>
-    <div class="modal-actions"><button type="button" data-hardware-settings="${esc(id)}">Back</button>
-      <button class="primary" type="submit">Create and assign profile</button></div>
   </form>`);
 }
 
@@ -1043,7 +1027,7 @@ function createForm(){
       <label>Name<input name="name" maxlength="256"></label>
       <label>${bank?'Slots':'Physical lines'}<input name="capacity" type="number" min="1" max="256" required value="${bank?32:1}"></label>
     </details>`:communications?communicationFields(table):fields[table].map(field).join('');
-  const jobHint=table==='bindings'?'<p class="field-hint">For an admitted Remote SIM path, this restarts the selected gateway modem. Check the observed status after the gateway reports its SIM.</p>':
+  const jobHint=table==='bindings'?'<p class="field-hint">When the assigned card and both devices are connected, OpenGoIP starts the assignment and restarts the selected gateway modem.</p>':
     createsJob&&!communications?'<p class="field-hint">A job will be created with the status "Waiting for adapter". No command will be sent to a device.</p>':'';
   const configHint=table==='configs'?'<p class="field-hint">Only a redacted preview is saved. It cannot be used to restore the configuration.</p>':'';
   modal(create,`<form id="entity-form" ${managed?'data-create-setup':''} autocomplete="off">
@@ -1091,9 +1075,11 @@ async function showGatewayRegistration(id,protocol){
     `<label>SIM Data Format<select name="data_format"><option value="long">Long Command</option>
       <option value="short" ${simSettings?.data_format==='short'?'selected':''}>Short Command</option></select></label>`;
   const simFields=`<label>Remote SIM base ID<input name="base_id" type="number" min="1" max="42949672" value="${esc(simSettings?.base_id??'')}" required></label>
-    <label>Net protocol<select name="transport">${transportOptions(simSettings?.transport)}</select></label>
-    ${credentialInput('encryption_key','Encryption Key',128,{saved:cipherSaved?{protocol,line:0,field:'encryption_key'}:null})}
-    ${format}<p class="field-hint">Use the device base ID. The server derives each line or slot ID. Enter an Encryption Key for an RC4 transport.</p>`;
+    <details><summary>Remote SIM options</summary>
+      <label>Net protocol<select name="transport">${transportOptions(simSettings?.transport)}</select></label>
+      ${credentialInput('encryption_key','Encryption Key',128,{saved:cipherSaved?{protocol,line:0,field:'encryption_key'}:null})}
+      ${format}
+    </details>`;
   const registrationFields=sms?'<label>Physical line<input name="line" type="number" min="1" max="256" value="1" required></label>':'';
   const idField=sim?simFields:registrationFields+
     `<label>${sms?'SMS Client ID':'Remote Server ID'}<input name="wire_id" required maxlength="128" value="${esc(selected?.wire_id||'')}"></label>`;
@@ -1158,8 +1144,6 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     await showHardwareProfile(button.dataset.hardwareSettings);return;
   }if(button.dataset.nativeProfile){
     newNativeProfile(button.dataset.nativeProfile);return;
-  }if(button.dataset.nativeSimProfile){
-    await newNativeSimProfile(button.dataset.nativeSimProfile);return;
   }if(button.hasAttribute('data-eye')){
     await toggleCredential(button);return;
   }if(button.hasAttribute('data-copy-provision')){
@@ -1238,24 +1222,7 @@ if(form.id==='traffic-filters'){
   const hash='#connections'+(query.size?'?'+query:'');
   if(location.hash===hash)await load();else location.hash=hash;
   return;
-}if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.dataset.newNativeSimProfile){
-      const id=form.dataset.newNativeSimProfile;
-      const [device,{items}]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
-      const current=items.find(item=>item.id===device.profile_id);
-      const sms=current?.code==='native-sms-utf8'&&current.model===data.model&&current.firmware===data.firmware;
-      const code=sms?current.code:'native-sim-framed';
-      const revision=1+Math.max(0,...items.filter(item=>item.code===code).map(item=>item.revision));
-      const profile=await api('device-profiles',{method:'POST',body:JSON.stringify({
-        model:data.model,firmware:data.firmware,code,revision,device_kind:device.kind,
-        evidence_kind:sms?current.evidence_kind:'static',
-        evidence_ref:sms?current.evidence_ref:'Scheduler v1.21 and GoIP / SMBT32 static protocol evidence',
-        capabilities:[...new Set([...(sms?current.capabilities:[]),'sim.bind','sim.unbind'])],
-      })});
-      await api('devices/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({
-        model:data.model,firmware:data.firmware,profile_id:profile.id,
-      })});
-      await load();await showHardwareProfile(id);toast('Remote SIM profile saved.');return;
-    }if(form.dataset.hardwareProfile||form.dataset.newNativeProfile){
+}if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.dataset.hardwareProfile||form.dataset.newNativeProfile){
       const id=form.dataset.hardwareProfile||form.dataset.newNativeProfile;
       const values={model:data.model,firmware:data.firmware,profile_id:data.profile_id||null};
       if(form.dataset.newNativeProfile){

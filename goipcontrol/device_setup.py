@@ -69,12 +69,14 @@ def save_legacy(db, user, ident, protocol, line, key, body, source, current):
 
 
 def save_sim(db, device, key, body, source):
-    fields(body, remote_sim.FIELDS)
+    if not isinstance(body, dict) or not remote_sim.REQUIRED_FIELDS <= body.keys() <= remote_sim.FIELDS:
+        raise APIError(422, 'Enter the Remote SIM base ID and password')
     entries = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal',
                          (device['id'],)).fetchall()
     previous = entries[0] if entries else None
     old_password, old_cipher = remote_sim.decrypt(key, previous) if previous else (None, None)
-    cipher_to_keep = old_cipher if previous and body['transport'] == previous['transport'] else None
+    body = remote_sim.with_saved_options(body, previous)
+    cipher_to_keep = old_cipher if previous and body.get('transport') == previous['transport'] else None
     body = {**body, 'source_ip': source, 'secret': supplied_secret(body, 'secret', old_password),
             'encryption_key': supplied_secret(body, 'encryption_key', cipher_to_keep)}
     base, transport, ip, password, cipher, data_format = remote_sim.credentials(body, device['kind'])

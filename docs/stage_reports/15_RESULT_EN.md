@@ -2,6 +2,18 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Automatic SIM assignment over TCP
+
+Schema 29 adds the enrolled Remote SIM profile. A credential enrollment supplies the gateway or bank role. An assignment supplies dispatch authorization. The worker uses the enrolled transport and checks both active sessions, the selected slot identity, and the binding generation. The portal keeps the TCP and key settings of existing registrations. The new registration defaults to ordinary TCP.
+
+| Requirement | Verification |
+|---|---|
+| SIM-01, SIM-02, SIM-03 | The Scheduler receive callback and GoIP firmware use ordinary TCP without an A0 length field. OpenGoIP uses a signed header and a bounded receive gap. The socket test includes fragmented input, combined frames, and a header-like sequence inside card data. [Scheduler](../../research/implementation_spec/evidence/server/08057938_svr_tcp_callback.c) · [GoIP](../../research/firmware_analysis/results/g1_smb_module/annotated/0000c0c8_FUN_0000c0c8.c) · [SMBT32 A0 builder](../../research/firmware_analysis/results/smb_sim/annotated/00009e00_FUN_00009e00.c) |
+| SIM-04, SIM-05, SIM-06, SIM-07, SIM-08 | PostgreSQL socket tests check the reset, card data in both directions, gateway confirmation, reconnect, and release on ordinary TCP and TCP with RC4. The tests enroll the devices without selecting hardware profiles. |
+| SIM-10 | Module text reports A71 to A74 use their signed headers. Connection events store report metadata. |
+
+Verification commands include `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh`, `bash tools/test_postgres.sh --ui`, `python3 tools/check_dev.py`, and `python3 tools/build_openapi.py --check`. The PostgreSQL suite passed 106 tests. The database restore test verified schema 29. Ordinary TCP can still fail if a pause splits the bytes within one A0. Physical tests with the GoIP and SMBT32 are pending. [Operation](../NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32)
+
 ## Native SIM assignment over TCP with RC4
 
 Schema 28 adds a native SIM job mode and a route record. The worker checks the binding generation, both authenticated TCP sessions, both device profiles, and the identity reported by the selected bank slot. The gateway receives C91 with value 1 and then C40. The server forwards A200/A201, A50, and A0. It changes only the wire ID before it encodes the frame for the receiving session. [Scheduler assignment and modem reset](../../research/implementation_spec/evidence/server/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/08052068__scheduler.c#L153-L205) · [Scheduler relay](../../research/implementation_spec/evidence/server/0805af3e_handle_msg.c) · [SMBT32 reset and peer type](../../research/firmware_analysis/results/smb_sim/annotated/0000ac74_FUN_0000ac74.c#L43-L86)

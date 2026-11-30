@@ -30,6 +30,12 @@ PLAN_FIELDS = (
 
 NATIVE_MODES = ('sms_native', 'sim_native')
 SIM_NATIVE_OPERATIONS = ('sim.bind', 'sim.unbind')
+ENROLLED_SIM_PROFILE = 'enrolled-remote-sim-tcp'
+SIM_LINE_TCP = "(m.transport='tcp_rc4' OR (m.transport='tcp' AND m.data_format='long'))"
+SIM_ROUTE_PROFILE = (
+    f"(p.profile_id='{ENROLLED_SIM_PROFILE}' OR "
+    '(d.profile_id=p.profile_id AND f.model=d.model AND f.firmware=d.firmware))'
+)
 
 
 def admits_native_sim(profile, device, operation):
@@ -73,14 +79,24 @@ def plan_snapshot(db, job, *, mode='simulation'):
             if not previous:
                 raise QueueError('The assignment did not reach native dispatch')
             profile_id = previous['profile_id']
+        elif mode == 'sim_native':
+            endpoint = db.execute(
+                'SELECT 1 FROM remote_sim_credentials m JOIN lines l ON l.device_id=m.device_id AND l.ordinal=m.ordinal '
+                f'WHERE l.id=? AND m.role=2 AND {SIM_LINE_TCP}', (line_id,),
+            ).fetchone()
+            if not device['enabled'] or not endpoint:
+                raise QueueError('The line needs an enrolled Remote SIM TCP endpoint')
+            profile = row(db, 'device_profiles', profile_id) if profile_id else None
+            if profile and profile['evidence_kind'] == 'synthetic':
+                raise QueueError('The line uses a synthetic profile')
+            if not profile or not admits_native_sim(profile, device, job['kind']):
+                profile_id = ENROLLED_SIM_PROFILE
         else:
             if not device['enabled'] or profile_id is None:
                 raise QueueError('The device needs an enabled execution profile')
             profile = row(db, 'device_profiles', profile_id)
             evidence = 'hardware' if mode == 'sms_native' else 'synthetic'
-            admitted = (admits_native_sim(profile, device, job['kind']) if mode == 'sim_native'
-                        else profile['evidence_kind'] == evidence and job['kind'] in profile['capabilities'])
-            if not admitted:
+            if profile['evidence_kind'] != evidence or job['kind'] not in profile['capabilities']:
                 raise QueueError('The execution profile does not admit this operation')
             if mode == 'sms_native' and (profile['code'] != 'native-sms-utf8' or
                     (device['model'], device['firmware']) != (profile['model'], profile['firmware'])):

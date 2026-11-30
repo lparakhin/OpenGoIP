@@ -15,6 +15,7 @@ from .device_networks import parse_ipv4
 
 TRANSPORTS = {'udp': 56011, 'tcp': 56012, 'udp_rc4': 56211, 'tcp_rc4': 56212}
 FIELDS = {'base_id', 'transport', 'secret', 'encryption_key', 'data_format'}
+REQUIRED_FIELDS = {'base_id', 'secret'}
 SIGNED_LENGTH = 32
 MAX_SOURCE_ENDPOINTS = 128
 ENABLED_ENDPOINTS = (
@@ -35,11 +36,17 @@ def decrypt(key, entry):
     return raw.split(b'\0', 1)
 
 
+def with_saved_options(body, previous):
+    if previous:
+        body = {'transport': previous['transport'], 'data_format': previous['data_format'], **body}
+    return {'encryption_key': '', **body}
+
+
 def credentials(body, kind):
     base_id = integer(body, 'base_id', None, 1, 0xffffffff // 100)
-    transport = body['transport']
-    secret, encryption_key = (body['secret'], body['encryption_key'])
-    data_format = body['data_format']
+    secret, encryption_key = body.get('secret'), body.get('encryption_key', '')
+    transport = body.get('transport', 'tcp_rc4' if encryption_key else 'tcp')
+    data_format = body.get('data_format', 'long' if kind == 'gateway' else '')
     if not isinstance(transport, str) or transport not in TRANSPORTS:
         raise APIError(422, 'Select the Remote SIM network protocol')
     if not isinstance(secret, str) or not re.fullmatch(r'[ -~]{1,63}', secret):
