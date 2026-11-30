@@ -86,10 +86,12 @@ Configure the bank for the external SIM Server and register it over Remote SIM. 
 You can also request a read through RADMIN.
 
 1. In **SIM Bank**, find the bank and select **Read SIM cards**. The action also appears in **SIM Bank slots** when the list shows one bank.
-2. If the device prompts for credentials, sign in with its web credentials. Wait for the tab to show how many slots are present, empty, or unknown.
-3. Return to **SIM Bank slots** and select **Refresh**. The table shows card presence, power, and the reading time. Administrators and operators also see ICCID and IMSI when the firmware reports them.
+2. If the device prompts for credentials, sign in with its web credentials. The result shows the number of present, empty, and unknown slots. It also shows how many ICCIDs, IMSIs, and MSISDNs the bank returned.
+3. Return to **SIM Bank slots** and select **Refresh**. **Last slot report** shows when the server saved the latest slot observation. Open the slot details to see its report source. The **Remote SIM** and **Last Remote SIM registration** columns show the current connection state and last accepted registration separately.
 
-The action reads the firmware status report through RADMIN. A slot with power off has unknown presence. The report adds a card to inventory if it supplies an ICCID or IMSI.
+The action requests `/default/en_US/sim_status.xml` through RADMIN. **Refresh** reads data that the server has already saved. A slot with power off has unknown presence. A status report can add a card to inventory when the bank supplies an ICCID or IMSI. The table marks an identifier as **(saved)** if it comes from the matching inventory record. The slot report time applies to the observation. Each identifier can have a different reporting time.
+
+On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send these reports before A1 or after the server replies to A1. An A1 keepalive does not contain card identifiers. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
 
 ## Assign a card from an SMBT32
 

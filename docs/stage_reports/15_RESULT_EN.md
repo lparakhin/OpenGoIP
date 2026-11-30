@@ -2,6 +2,14 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## SIM Bank slot report and registration times
+
+In `opengoip-both.UJuM1D.pcap`, slot 103 sends A76 and A77 at 16:54:07 Moscow time before A1. The server closes that connection before registration. On the replacement connection, the bank sends A1 and A76. The capture has no A77 for slot 103 on that connection. In `opengoip-slot101.PkYKrm.pcap`, the bank sends A76 for slots 102, 104, and 124. The capture has no A77 for any slot. These captures show that registration does not supply a complete card inventory.
+
+| Requirement | Evidence and verification |
+|---|---|
+| SIM-07, SIM-09, INV-01, UI-02 | The slot inventory shows the last observation time and source and the last accepted Remote SIM registration. It marks identifiers supplied by a matching inventory record. **Read SIM cards** shows the number of identifiers that the RADMIN response contains. `test_remote_sim_registration` and `test_native_remote_web` check live, offline, and waiting slot states, saved identifiers, report counts, and viewer permissions. The Chromium check exercises the slot table. [Slot reading procedure](../NATIVE_DEPLOYMENT_EN.md#discover-cards-from-an-smbt32) |
+
 ## SMBT32 identity reports before A1
 
 The `opengoip-after-upgrade.bEMAw6.pcap` capture spans 17:07:23 to 17:10:34 Moscow time on November 30. It shows the gateway and VPS exchanging TCP 56012 traffic. The VPS echoes the gateway A1. The capture has no SIM Bank packets. It gives no evidence of the current connection or cellular registration for slot 101.

@@ -189,27 +189,45 @@ def job_attempts(db, user, job_id):
 
 
 def bank_slot_observations(db, user, slot_ids):
-    """Return the latest native or RADMIN observations for scoped slot IDs."""
+    """Return card observations and Remote SIM registration for scoped slot IDs."""
     if not slot_ids:
         return {}
     rows = db.execute(
-        "SELECT o.slot_id,o.presence,o.power,COALESCE(o.iccid,NULLIF(c.iccid,'')) AS iccid,"
-        "COALESCE(o.imsi,NULLIF(c.imsi,'')) AS imsi,COALESCE(NULLIF(c.phone,''),o.msisdn) AS phone,o.observed_at "
-        'FROM simbank_card_observations o JOIN slots s ON s.id=o.slot_id JOIN devices d ON d.id=s.device_id '
+        "SELECT s.id AS slot_id,COALESCE(o.presence,'unknown') AS presence,COALESCE(o.power,'unknown') AS power,"
+        "COALESCE(o.iccid,NULLIF(c.iccid,'')) AS iccid,COALESCE(o.imsi,NULLIF(c.imsi,'')) AS imsi,"
+        "COALESCE(NULLIF(c.phone,''),o.msisdn) AS phone,o.observed_at,"
+        "CASE WHEN o.observed_at=ns.observed_at THEN 'remote_sim' "
+        "WHEN o.observed_at IS NOT NULL THEN 'radmin' END AS observation_source,"
+        "ARRAY_REMOVE(ARRAY[CASE WHEN o.iccid IS NULL AND c.iccid<>'' THEN 'iccid' END,"
+        "CASE WHEN o.imsi IS NULL AND c.imsi<>'' THEN 'imsi' END,"
+        "CASE WHEN c.phone<>'' AND c.phone IS DISTINCT FROM o.msisdn THEN 'phone' END],NULL) AS saved_identifiers,"
+        "r.last_seen AS remote_sim_seen_at,"
+        "CASE WHEN r.generation IS NULL THEN 'not_configured' WHEN r.last_seen IS NULL THEN 'waiting_registration' "
+        "WHEN r.last_seen<=clock_timestamp()-interval '120 seconds' THEN 'offline' "
+        "WHEN r.transport IN ('udp','udp_rc4') THEN 'recent_udp' "
+        "WHEN ns.generation=r.generation AND ns.connection_id IS NOT NULL THEN 'online' "
+        "ELSE 'offline' END AS remote_sim_status "
+        'FROM slots s JOIN devices d ON d.id=s.device_id '
+        'LEFT JOIN simbank_card_observations o ON o.slot_id=s.id '
+        'LEFT JOIN simbank_native_slots ns ON ns.slot_id=s.id '
+        'LEFT JOIN remote_sim_credentials r ON r.device_id=s.device_id AND r.ordinal=s.ordinal AND r.role=1 '
         'LEFT JOIN sims c ON c.slot_id=s.id AND c.group_id IS NOT DISTINCT FROM d.group_id '
         "AND o.presence='present' AND (o.iccid=c.iccid OR o.imsi=c.imsi) "
         "AND NOT COALESCE(o.iccid<>NULLIF(c.iccid,''),FALSE) AND NOT COALESCE(o.imsi<>NULLIF(c.imsi,''),FALSE) "
-        'WHERE o.slot_id=ANY(?) AND d.enabled=1', (slot_ids,),
+        'WHERE s.id=ANY(?) AND d.enabled=1 AND (o.slot_id IS NOT NULL OR r.generation IS NOT NULL)', (slot_ids,),
     )
     values = {}
     for item in rows:
         slot_id = item.pop('slot_id')
-        item['observed_at'] = item['observed_at'].isoformat()
+        for key in ('observed_at', 'remote_sim_seen_at'):
+            if item[key] is not None:
+                item[key] = item[key].isoformat()
         item['identified'] = bool(item['iccid'] or item['imsi'])
         if user['role'] == 'viewer':
             item.pop('iccid')
             item.pop('imsi')
             item.pop('phone')
+            item.pop('saved_identifiers')
         values[slot_id] = item
     return values
 

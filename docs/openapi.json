@@ -2119,7 +2119,7 @@
     "/api/v1/slots": {
       "get": {
         "summary": "List slots",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card presence, power, and observation time. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. Saved identifiers are marked for authorized users. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2383,7 +2383,7 @@
     "/api/v1/slots/{id}": {
       "get": {
         "summary": "Get slots",
-        "description": " An SMBT32 observation adds card presence, power, and observation time. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": " An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. Saved identifiers are marked for authorized users. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -29898,7 +29898,10 @@
             "minimum": 1
           },
           "observed_at": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "iccid": {
@@ -29911,6 +29914,45 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observation_source": {
+            "enum": [
+              "remote_sim",
+              "radmin",
+              null
+            ]
+          },
+          "saved_identifiers": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "iccid",
+                "imsi",
+                "phone"
+              ]
+            }
+          },
+          "remote_sim_seen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "remote_sim_status": {
+            "enum": [
+              "not_configured",
+              "waiting_registration",
+              "online",
+              "recent_udp",
+              "offline"
             ]
           }
         },

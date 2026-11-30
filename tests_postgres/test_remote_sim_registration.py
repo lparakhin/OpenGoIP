@@ -360,7 +360,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             for mode in ('tcp', 'tcp_rc4'):
                 with self.subTest(mode=mode):
                     self.provision(admin, headers, self.bank, mode, base_id=1)
-                    asyncio.run(self.exercise_bank_tcp(mode))
+                    asyncio.run(self.exercise_bank_tcp(mode, admin))
                     slot = admin.get(self.path(self.bank)).json()['sim'][0]
                     self.assertEqual(slot['wire_id'], 101)
                     self.assertTrue(slot['last_seen'])
@@ -387,6 +387,9 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(len(events), 1)
             self.assertEqual((events[0]['reason'], events[0]['wire_id'], events[0]['native_command']),
                              ('bank_slot_idle_timeout', 101, None))
+            slot = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items'][0]
+            self.assertEqual(slot['remote_sim_status'], 'offline')
+            self.assertTrue(slot['remote_sim_seen_at'])
 
     async def exercise_idle_bank(self):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
@@ -412,7 +415,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                     writer.close()
                     await writer.wait_closed()
 
-    async def exercise_bank_tcp(self, mode):
+    async def exercise_bank_tcp(self, mode, client):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
 
         def packet(opcode, *, wire_id=101, sequence=101, body=b'', password=PASSWORD):
@@ -471,6 +474,12 @@ class RemoteSimRegistrationTests(PostgresCase):
                 writer.write(keepalive + packet(10))
                 await writer.drain()
                 self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
+                slots = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items']
+                self.assertEqual(slots[0]['remote_sim_status'], 'online')
+                self.assertEqual(slots[0]['observation_source'], 'remote_sim')
+                self.assertTrue(slots[0]['remote_sim_seen_at'])
+                self.assertEqual(slots[1]['remote_sim_status'], 'waiting_registration')
+                self.assertIsNone(slots[1]['observed_at'])
                 writer.write(packet(1, wire_id=102, sequence=102))
                 await writer.drain()
                 self.assertEqual(await asyncio.wait_for(reader.read(1), 5), b'')
@@ -511,6 +520,10 @@ class RemoteSimRegistrationTests(PostgresCase):
             send(76, 43, imsi)
             self.assertEqual(inventory()[0]['id'], old['id'])
             self.assertEqual(inventory()[0]['slot_id'], old['slot_id'])
+            slot = admin.get('/api/v1/slots/' + old['slot_id']).json()
+            self.assertEqual(slot['remote_sim_status'], 'recent_udp')
+            self.assertEqual(slot['iccid'], old['iccid'])
+            self.assertEqual(slot['saved_identifiers'], ['iccid'])
 
             send(93)
             send(76, 45, b'250020999999999')

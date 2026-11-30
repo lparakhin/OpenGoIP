@@ -48,3 +48,5 @@ The next capture shows one A1 exchange with SIM Bank slot 129 and a server idle 
 After a SIM Bank reboot, the bench capture shows the ATR and card data relay from slot 101 to the GoIP line. The listener now keeps the startup TCP connection open if the bank sends its ATR before A1. Cellular registration still requires hardware verification. [Stage 15 report](stage_reports/15_RESULT_EN.md#smbt32-startup-atr-and-first-captured-sim-relay)
 
 The listener uses the bank's authenticated A76 and A77 reports when the same TCP connection registers with A1. The latest capture has no traffic from the SIM Bank. The VPS guide gives a procedure to capture the same test on the VPS and on the bank's LAN. [Stage 15 report](stage_reports/15_RESULT_EN.md#smbt32-identity-reports-before-a1)
+
+The slot inventory shows the latest card observation separately from Remote SIM registration. It marks saved identifiers. The RADMIN read result gives the number of ICCIDs, IMSIs, and MSISDNs from the device response. [Stage 15 report](stage_reports/15_RESULT_EN.md#sim-bank-slot-report-and-registration-times)

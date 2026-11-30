@@ -189,13 +189,17 @@ schemas['SIMBankSlotState'] = request({
     'slot_id': string(), 'synthetic': {'type': 'boolean'}, 'identified': {'type': 'boolean'},
     'presence': {'type': 'string', 'enum': ['present', 'absent', 'unknown']},
     'power': {'type': 'string', 'enum': ['on', 'off', 'unknown']},
-    'source_epoch': {'type': 'integer', 'minimum': 1}, 'observed_at': {'type': 'string', 'format': 'date-time'},
-    'iccid': {'type': ['string', 'null']}, 'imsi': {'type': ['string', 'null']},
+    'source_epoch': {'type': 'integer', 'minimum': 1}, 'observed_at': {'type': ['string', 'null'], 'format': 'date-time'},
+    'iccid': {'type': ['string', 'null']}, 'imsi': {'type': ['string', 'null']}, 'phone': {'type': ['string', 'null']},
+    'observation_source': {'enum': ['remote_sim', 'radmin', None]},
+    'saved_identifiers': {'type': 'array', 'items': {'enum': ['iccid', 'imsi', 'phone']}},
+    'remote_sim_seen_at': {'type': ['string', 'null'], 'format': 'date-time'},
+    'remote_sim_status': {'enum': ['not_configured', 'waiting_registration', 'online', 'recent_udp', 'offline']},
 }, ('slot_id', 'synthetic', 'identified', 'presence', 'power'))
 operation('get','/api/v1/slots/{id}/card','Inspect card presence and power',
           description='Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI or ICCID.')
 for path in ('/api/v1/slots', '/api/v1/slots/{id}'):
-    paths[path]['get']['description'] += ' An SMBT32 observation adds card presence, power, and observation time.'
+    paths[path]['get']['description'] += ' An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. Saved identifiers are marked for authorized users.'
 paths['/api/v1/slots/{id}/card']['get']['responses']['200']['content']['application/json']['schema'] = {
     '$ref': '#/components/schemas/SIMBankSlotState',
 }

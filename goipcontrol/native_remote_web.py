@@ -348,8 +348,12 @@ def create_app(settings, config, broker):
                 present = sum(card.presence == 'present' for card in observations)
                 absent = sum(card.presence == 'absent' for card in observations)
                 unknown = len(observations) - present - absent
+                iccids = sum(card.iccid is not None for card in observations)
+                imsis = sum(card.imsi is not None for card in observations)
+                numbers = sum(card.msisdn is not None for card in observations)
                 return PlainTextResponse(
                     f'SIM Bank status saved. Present: {present}. Empty: {absent}. Unknown: {unknown}.\n'
+                    f'Reported by the bank. ICCID: {iccids}. IMSI: {imsis}. MSISDN: {numbers}.\n'
                     'Return to SIM Bank slots and select Refresh.',
                     headers=POLICY,
                 )

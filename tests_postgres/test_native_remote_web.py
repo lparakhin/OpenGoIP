@@ -235,6 +235,10 @@ class NativeRemoteWebTests(PostgresCase):
         self.assertEqual((by_number[32]['presence'], by_number[32]['power']), ('unknown', 'off'))
         self.assertIsNone(by_number[32]['imsi'])
         self.assertTrue(by_number[1]['observed_at'])
+        self.assertEqual(by_number[1]['observation_source'], 'radmin')
+        self.assertEqual(by_number[1]['remote_sim_status'], 'not_configured')
+        self.assertIsNone(by_number[1]['remote_sim_seen_at'])
+        self.assertEqual(by_number[1]['saved_identifiers'], [])
         slot_path = '/api/v1/slots/' + by_number[1]['id']
         card = self.portal.get(slot_path + '/card').json()
         self.assertFalse(card['synthetic'])
@@ -246,6 +250,7 @@ class NativeRemoteWebTests(PostgresCase):
         with TestClient(create_app(self.settings), base_url=self.config.portal_origin) as scoped:
             self.login(scoped, 'slot-viewer')
             self.assertNotIn('iccid', scoped.get(slot_path).json())
+            self.assertNotIn('saved_identifiers', scoped.get(slot_path).json())
             self.assertNotIn('imsi', scoped.get(slot_path + '/card').json())
             self.assertEqual(scoped.get(slot_path).json()['presence'], 'present')
             self.assertEqual(scoped.get('/api/v1/slots', params={'q': by_number[1]['iccid']}).json()['total'], 0)
@@ -337,6 +342,7 @@ class NativeRemoteWebTests(PostgresCase):
                                      Authorization='Basic ZGV2aWNlOnRlc3Q=')
                 self.assertEqual(result.status_code, 200, result.text)
                 self.assertIn('Present: 1. Empty: 1. Unknown: 30.', result.text)
+                self.assertIn('ICCID: 1. IMSI: 1. MSISDN: 1.', result.text)
                 self.assertNotIn('250020123456789', result.text)
                 invalid = b'<!DOCTYPE status [<!ENTITY fixture "1">]><status><s1_p>&fixture;</s1_p></status>'
                 self.assertEqual((await fetch(response(invalid))).status_code, 502)
