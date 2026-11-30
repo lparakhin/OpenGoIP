@@ -1,6 +1,7 @@
 import asyncio
 import socket
 from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import uuid4
 
 from pydantic import SecretStr
@@ -97,9 +98,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                     'result': 'observed', 'device_id': self.gateway,
                 }).json()['items']
                 self.assertEqual({(item['native_command'], item['native_payload_bytes']) for item in report if item['transport']==tcp},
-                                 {(30, 0), (71, len(b'fixture xV!C diagnostic')), (72, 15)})
+                                 {(30, 0), (71, len(b'fixture xV!C diagnostic')), (72, 15), (73, 14)})
+                self.assertTrue(any(item['native_command'] == 73 and item['reason'] == 'gateway_sms_id'
+                                    for item in report))
                 self.assertNotIn('fixture xV!C diagnostic', str(report))
                 self.assertNotIn('490154203237518', str(report))
+                self.assertNotIn('fixture-sms-id', str(report))
+                self.assertEqual(admin.get('/api/v1/devices/' + self.gateway).json()['serial'], '')
                 line = next(row for row in admin.get('/api/v1/lines', params={'device_id':self.gateway}).json()['items']
                             if row['ordinal'] == 1)
                 self.assertEqual((line['reported_imei'], line['imei_report_source']), ('490154203237518', 'sim'))
@@ -308,7 +313,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                 writer.write(start[8:] + self.packet(ID, 30, wire.MODULE, mode) + peer_type + reset + report[:26])
                 await writer.drain()
                 imei = self.packet(ID, wire.MODULE_IMEI, wire.MODULE, mode, payload=b'490154203237518')
-                writer.write(report[26:] + imei + followup)
+                sms_id = self.packet(ID, wire.MODULE_SMS_ID, wire.MODULE, mode, payload=b'fixture-sms-id')
+                writer.write(report[26:] + imei + sms_id + followup)
                 await writer.drain()
                 replies = await asyncio.wait_for(reader.readexactly(len(start) + len(followup)), 5)
                 self.assertEqual(replies, start + followup)
@@ -363,6 +369,41 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertEqual(inventory['total'], 1)
                     self.assertEqual(inventory['items'][0]['iccid'], '8912345678901234567')
                     self.assertTrue(inventory['items'][0]['auto_discovered'])
+
+    def test_idle_bank_close_identifies_slot_and_reason(self):
+        with self.client() as client:
+            self.provision(client, self.login(client), self.bank, 'tcp', base_id=1)
+            asyncio.run(self.exercise_idle_bank())
+            events = client.get('/api/v1/device-connections', params={
+                'service': 'sim', 'device_id': self.bank, 'result': 'closed',
+            }).json()['items']
+            self.assertEqual(len(events), 1)
+            self.assertEqual((events[0]['reason'], events[0]['wire_id'], events[0]['native_command']),
+                             ('bank_slot_idle_timeout', 101, None))
+
+    async def exercise_idle_bank(self):
+        connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
+        finished = asyncio.Event()
+
+        async def handle(reader, writer):
+            try:
+                await connections.handle(reader, writer, 'tcp')
+            finally:
+                finished.set()
+
+        with patch.object(remote_sim_listener, 'REGISTRATION_IDLE_SECONDS', 0.2):
+            async with await asyncio.start_server(handle, '127.0.0.1', 0) as server:
+                reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                try:
+                    keepalive = self.packet(101, 1, wire.BANK, 'tcp')
+                    writer.write(keepalive)
+                    await writer.drain()
+                    self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
+                    self.assertEqual(await asyncio.wait_for(reader.read(1), 5), b'')
+                    await asyncio.wait_for(finished.wait(), 5)
+                finally:
+                    writer.close()
+                    await writer.wait_closed()
 
     async def exercise_bank_tcp(self, mode):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))

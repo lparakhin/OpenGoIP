@@ -26,6 +26,7 @@ REGISTRATION_IDLE_SECONDS = 120
 MAX_PACKET = wire.MAX_FRAME - 4
 PLAIN_TCP_CARD_GAP = 0.020
 MODULE_PATH_REQUESTS = {50: 'card_reset_pending', 200: 'peer_type_pending'}
+MODULE_REPORTS = {**dict.fromkeys(wire.MODULE_TEXT_REPORTS, 'gateway_diagnostic'), wire.MODULE_SMS_ID: 'gateway_sms_id'}
 ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *wire.MODULE_STATE, *MODULE_PATH_REQUESTS, *wire.MODULE_TEXT_REPORTS)
 MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND (c.source_ip=? OR c.source_ip IS NULL) AND c.transport=?'
 
@@ -90,9 +91,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
         return failure('signature_mismatch')
     registration = frame.command in wire.REGISTER
     path_request = MODULE_PATH_REQUESTS.get(frame.command)
-    observation = wire.MODULE_STATE.get(frame.command) or (
-        'gateway_diagnostic' if frame.command in wire.MODULE_TEXT_REPORTS else None
-    )
+    observation = wire.MODULE_STATE.get(frame.command) or MODULE_REPORTS.get(frame.command)
     with db.write_transaction():
         if not db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone():
             return failure('endpoint_mismatch')
@@ -329,6 +328,7 @@ class SimConnections:
         connection_id = uid()
         established = False
         relay_session = None
+        close_reason = 'bank_slot_disconnected'
         plaintext = PlainTcpPackets(reader) if mode == 'tcp' else None
         try:
             while True:
@@ -344,6 +344,8 @@ class SimConnections:
                     )
                 except (TimeoutError, asyncio.IncompleteReadError) as error:
                     if established and not getattr(error, 'partial', b''):
+                        if isinstance(error, TimeoutError):
+                            close_reason = 'bank_slot_idle_timeout'
                         return
                     result = reject('incomplete_frame')
                 except (ValueError, InvalidTag):
@@ -374,7 +376,7 @@ class SimConnections:
             self.clients -= 1
             writer.close()
             if relay_session is not None:
-                await self.relay.disconnect(relay_session)
+                await self.relay.disconnect(relay_session, close_reason)
 
 
 async def listen(settings, host, network):

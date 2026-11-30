@@ -154,9 +154,11 @@ async function connectionPage(spec,ticket){
     encrypted_frame:'Encrypted packet could not be read',endpoint_mismatch:'Endpoint changed on this connection',
     stale_connection:'Newer connection is active',registration_required:'Register before sending a SIM command',
     card_reset_pending:'SIM reset requested. The card path is unavailable.',peer_type_pending:'Peer type requested. The card path is unavailable.',
-    gateway_diagnostic:'Gateway diagnostic report',module_login:'Gateway reported GSM login',module_logout:'Gateway reported GSM logout',
+    gateway_diagnostic:'Gateway diagnostic report',gateway_sms_id:'Gateway reported its SMS Client ID',
+    module_login:'Gateway reported GSM login',module_logout:'Gateway reported GSM logout',
     peer_type_relay:'Peer type message forwarded',card_reset_relay:'SIM reset forwarded to bank',
     card_data_relay:'First SIM data forwarded to gateway',bank_slot_disconnected:'SIM Bank slot TCP session closed',
+    bank_slot_idle_timeout:'The server closed the idle SIM Bank TCP session',
     radmin_registration_invalid:'RADMIN credentials or registration format did not match'};
   const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
@@ -176,7 +178,7 @@ async function connectionPage(spec,ticket){
         <td>${services[item.service]}<small>${esc(item.transport.toUpperCase().replace('_',' + '))}</small></td>
         <td><span class="badge ${item.result==='accepted'?'good':item.result==='rejected'?'bad':item.result==='pending'?'warn':''}">${results[item.result]}</span></td>
         <td>${esc(reasons[item.reason]||'—')}${Number.isInteger(item.wire_id)?
-          `<small>Reported ${reportedRoles[item.native_role]||'endpoint'} ${item.wire_id} · Message ${item.native_command}${item.native_payload_bytes>0?' · '+item.native_payload_bytes+' bytes':''}</small>`:''}</td>
+          `<small>Reported ${reportedRoles[item.native_role]||'endpoint'} ${item.wire_id}${Number.isInteger(item.native_command)?' · Message '+item.native_command:''}${item.native_payload_bytes>0?' · '+item.native_payload_bytes+' bytes':''}</small>`:''}</td>
         <td><code>${esc(item.peer_ip)}</code></td><td>${esc(item.peer_port??'—')}</td><td>${item.count}</td>
       </tr>`).join('')}</tbody></table></div>`:'<div class="empty"><h3>No connection events</h3><p>Events appear after a listener receives a registration.</p></div>'}
   </section>`;

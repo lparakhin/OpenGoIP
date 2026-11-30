@@ -194,6 +194,8 @@ In **GoIP lines**, administrators and operators can see the latest modem IMEI fr
 
 **Device connections** shows the source IP address, source port, Remote SIM command, and report length. Filter by **Remote SIM** and **Observed** to see the reset, peer type, SIM data, and gateway login or logout. The systemd journal shows listener messages. Run this command on the VPS.
 
+The A73 report contains the SMS Client ID. Read the equipment serial number from **Status**. The **Closed** result can show that the server closed a SIM Bank TCP connection after 120 seconds without data.
+
 ```sh
 journalctl -u opengoip@gateway-listen.service -u opengoip@remote-sim-listen.service --since '10 minutes ago' --no-pager
 ```
@@ -212,6 +214,8 @@ tcpdump -nn -tt -q -r "$capture" > "${capture%.pcap}.headers.txt"
 ```
 
 While the capture is running, use the SIM Bank web interface to check **Use External SIM Server** and **SIM Server** mode. Check the server address, TCP, and power for the selected slot. If the slot has no connection and is not in use, switch its power off and on from the device web interface. Record the time and slot number. Check for an **Accepted** event for that slot in **Device connections**. An assignment that is waiting for the slot starts automatically when the server sees the live slot and the assigned card.
+
+If the selected slot still has no registration, use **Tools → Reboot** on the SIM Bank during a new capture. Check for a TCP connection from the bank, its A1 registration frame, and the server reply. Keep the selected card inserted and the slot powered on.
 
 Use `tcpdump -nn -XX -r "$capture"` on the VPS to see the bytes in each packet. To inspect a complete TCP stream, open the capture in Wireshark and use **Follow TCP Stream**. The TCP 56212 and RADMIN captures contain encrypted frames. Use **Device connections** for the Remote SIM command numbers. Keep the PCAP private. It can contain credentials, SMS text, and SIM data. Share the headers file and relevant portal events.
 

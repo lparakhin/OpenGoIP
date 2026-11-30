@@ -136,16 +136,16 @@ class NativeRelay:
                 await self.close_route(previous)
             self.sessions[key] = session
 
-    async def disconnect(self, session):
+    async def disconnect(self, session, reason):
         async with self.lock:
             key = session.role, session.wire_id
             if self.sessions.get(key) is session:
                 del self.sessions[key]
             if session.role == wire.BANK:
-                await asyncio.to_thread(self.close_bank_slot, session)
+                await asyncio.to_thread(self.close_bank_slot, session, reason)
             await self.close_route(session)
 
-    def close_bank_slot(self, session):
+    def close_bank_slot(self, session, reason):
         with Connection(self.settings) as db, db.write_transaction():
             slot = db.execute(
                 'UPDATE simbank_native_slots SET connection_id=NULL WHERE generation=? AND connection_id=? '
@@ -154,7 +154,7 @@ class NativeRelay:
             ).fetchone()
             if slot:
                 device_connections.write(db, 'sim', session.mode, 'closed', (slot['peer_ip'], slot['peer_port']),
-                                         session.device_id, session.ordinal, reason='bank_slot_disconnected',
+                                         session.device_id, session.ordinal, reason=reason,
                                          wire_id=session.wire_id, role=wire.BANK)
 
     async def close_route(self, session):

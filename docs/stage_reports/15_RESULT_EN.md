@@ -2,6 +2,15 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## SIM Bank TCP close and SMS Client ID
+
+The `opengoip-both.JTJKPz.pcap` bench capture spans 16:38:47 to 16:41:43 Moscow time. All 215 packets use TCP 56012. The server returns the A1 frame for slot 129. The bank acknowledges this reply at the TCP layer. The server sends FIN approximately 120 seconds after the last data from slot 129. The capture shows no new SIM Bank connection or frame for slot 101. The gateway sends 21 A50 reset requests. The capture cannot show why slot 101 did not connect.
+
+| Requirement | Evidence and verification |
+|---|---|
+| COMP-P0-03, SIM-07 | **Device connections** identifies the server idle timeout and shows the slot ID. A close event has no Remote SIM message number. `test_remote_sim_registration` uses a short timeout to check the observed close after an A1 reply. [VPS guide](../NATIVE_DEPLOYMENT_EN.md#read-equipment-details-and-inspect-traffic) |
+| INV-01, UI-02 | GoIP-1 emits A73 from the `SMSID` branch. The two captured A73 payloads have the same value as the serial number on this gateway's status page. The status page supplies the equipment serial number. The connection log shows the report type and length. The socket tests check that the report payload remains private and that the inventory serial stays unchanged. [GoIP-1 report builder](../../research/firmware_analysis/results/g1_smb_module/annotated/00009d94_FUN_00009d94.c#L304-L319) |
+
 ## RADMIN device list and live SIM Bank status
 
 The November 30 bench capture contains the GoIP line on TCP 56012. The server replies to A3 and A1. The line sends seven A50 reset requests, one A200 peer type request, A30 GSM logout, A71 diagnostics, and A72 modem IMEI. The file contains no traffic from the SIM Bank or on TCP 1920. The binding pane also shows an expired registration for slot 101. The capture cannot show the cause of the missing slot connection.
