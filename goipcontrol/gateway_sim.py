@@ -1,0 +1,126 @@
+"""SIM identity and GSM registration from authenticated GoIP keepalives."""
+from .simbank_observations import matches_card
+
+
+LIVE_REPORT = (
+    "g.observed_at > clock_timestamp()-interval '60 seconds' AND "
+    "c.last_seen > clock_timestamp()-interval '60 seconds' AND c.peer_ip=g.peer_ip AND c.peer_port=g.peer_port"
+)
+
+
+def record(db, credential, event, peer):
+    fields = event.metadata
+    iccid, imsi, number = (fields.get(key) for key in ('iccid', 'imsi', 'num'))
+    operator = fields.get('pro', '').strip()
+    if not operator.isprintable() or operator in ('-', '0', 'null', '(null)'):
+        operator = None
+    # GoIP firmware sets LINE*_GSM_STATUS to LOGIN after GSM registration.
+    state = {'LOGIN': 'registered', 'LOGOUT': 'not_registered'}.get(fields.get('gsm_status'), 'unknown')
+    saved = db.execute(
+        'INSERT INTO gateway_sim_observations (line_id,generation,peer_ip,peer_port,sequence,'
+        'iccid,imsi,msisdn,serving_operator,registration) '
+        'SELECT l.id,?,?,?,?,?,?,?,?,? FROM lines l WHERE l.device_id=? AND l.ordinal=? '
+        'ON CONFLICT (line_id) DO UPDATE SET generation=EXCLUDED.generation,peer_ip=EXCLUDED.peer_ip,'
+        'peer_port=EXCLUDED.peer_port,sequence=EXCLUDED.sequence,iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,'
+        'msisdn=EXCLUDED.msisdn,serving_operator=EXCLUDED.serving_operator,registration=EXCLUDED.registration,'
+        'observed_at=EXCLUDED.observed_at '
+        'WHERE gateway_sim_observations.generation<>EXCLUDED.generation '
+        'OR gateway_sim_observations.peer_ip IS DISTINCT FROM EXCLUDED.peer_ip '
+        'OR gateway_sim_observations.peer_port IS DISTINCT FROM EXCLUDED.peer_port '
+        "OR gateway_sim_observations.observed_at<=clock_timestamp()-interval '60 seconds' "
+        'OR mod(EXCLUDED.sequence-gateway_sim_observations.sequence+4294967296,4294967296) BETWEEN 1 AND 2147483647 '
+        'RETURNING line_id',
+        (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state,
+         credential['device_id'], credential['line']),
+    ).fetchone()
+    if not saved or not (iccid or imsi):
+        return
+    matches = db.execute(
+        'SELECT s.id,s.iccid,s.imsi FROM sims s JOIN devices d ON d.id=? '
+        "WHERE s.group_id IS NOT DISTINCT FROM d.group_id AND "
+        "(NOT s.auto_discovered OR s.slot_id IS NOT NULL) AND "
+        "((s.iccid<>'' AND s.iccid=?) OR (s.imsi<>'' AND s.imsi=?))",
+        (credential['device_id'], iccid, imsi),
+    ).fetchall()
+    matching = [card for card in matches if matches_card(card, iccid, imsi)]
+    if len(matching) == 1:
+        db.execute(
+            "UPDATE sims SET iccid=COALESCE(NULLIF(iccid,''),?),imsi=COALESCE(NULLIF(imsi,''),?),"
+            "phone=COALESCE(NULLIF(phone,''),?) WHERE id=?",
+            (iccid or '', imsi or '', number or '', matching[0]['id']),
+        )
+
+
+def binding_reports(db, line_ids):
+    if not line_ids:
+        return {}
+    records = db.execute(
+        'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
+        'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
+        'g.serving_operator,s.enabled AS sim_enabled,src.enabled AS source_enabled,'
+        "(NOT s.auto_discovered OR s.slot_id IS NOT NULL) AS present, "
+        f'COALESCE({LIVE_REPORT},FALSE) AS fresh, '
+        "COALESCE(g.iccid=NULLIF(s.iccid,''),FALSE) OR (COALESCE(g.imsi=NULLIF(s.imsi,''),FALSE) "
+        "AND NOT EXISTS (SELECT 1 FROM sims other WHERE other.id<>s.id AND other.imsi=s.imsi "
+        "AND other.group_id IS NOT DISTINCT FROM s.group_id)) AS matches, "
+        "COALESCE(g.iccid<>NULLIF(s.iccid,''),FALSE) OR COALESCE(g.imsi<>NULLIF(s.imsi,''),FALSE) AS mismatch, "
+        "COALESCE(g.observed_at>=b.created_at::timestamptz,FALSE) AS after_assignment "
+        'FROM lines l JOIN devices d ON d.id=l.device_id '
+        "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
+        'LEFT JOIN sims s ON s.id=b.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id '
+        'LEFT JOIN gateway_sim_observations g ON g.line_id=l.id '
+        'LEFT JOIN gateway_credentials c ON c.generation=g.generation WHERE l.id=ANY(?)',
+        (line_ids,),
+    )
+    values = {}
+    for report in records:
+        fresh = report['fresh'] and report['after_assignment'] and report['gateway_enabled']
+        active = report['sim_enabled'] and report['source_enabled'] != 0 and report['present']
+        matched = fresh and report['matches'] and not report['mismatch']
+        observed = 'unknown'
+        if fresh and report['mismatch']:
+            observed = 'different_sim'
+        elif active and matched:
+            observed = 'bound'
+        elif active and report['adapter_state'] == 'bound' and report['gateway_enabled'] and not fresh:
+            observed = 'bound'
+        registration = report['registration'] if active and matched else 'unknown'
+        values[report['line_id']] = {
+            'device_id': report['device_id'], 'binding_id': report['binding_id'], 'sim_id': report['sim_id'],
+            'generation': report['generation'], 'desired_state': report['desired_state'], 'observed_state': observed,
+            'binding_state': binding_state(report, observed, fresh),
+            'registration_state': registration,
+            'serving_operator': report['serving_operator'] if active and matched else None,
+            'gateway_observed_at': report['observed_at'].isoformat() if report['observed_at'] else None,
+            'ussd_ready': report['desired_state'] == 'bound' and registration == 'registered',
+        }
+    return values
+
+
+def binding_state(report, observed, fresh):
+    if report['desired_state'] is None:
+        return 'unbound'
+    if report['desired_state'] == 'release_requested':
+        return 'release_requested'
+    if observed == 'bound':
+        return 'bound'
+    if observed == 'different_sim':
+        return 'different_sim'
+    if not report['present']:
+        return 'card_unavailable'
+    if not fresh and report['observed_at'] is not None and report['after_assignment']:
+        return 'observation_stale'
+    return 'awaiting_confirmation'
+
+
+def ussd_issue(db, line_id, *, plan=None):
+    report = binding_reports(db, [line_id]).get(line_id)
+    if report is None or report['desired_state'] != 'bound' or report['observed_state'] != 'bound':
+        return 'USSD requires a SIM confirmed on this gateway line.'
+    if plan and (report['binding_id'], report['generation'], report['sim_id']) != (
+        plan['binding_id'], plan['binding_generation'], plan['sim_id'],
+    ):
+        return 'The SIM assignment changed before USSD transmission.'
+    if not report['ussd_ready']:
+        return 'USSD requires current cellular registration for the assigned SIM.'
+    return None

@@ -44,6 +44,7 @@ MIGRATIONS = (
     Migration(23, '023_native_remote_web.sql'),
     Migration(24, '024_simbank_observations.sql'),
     Migration(25, '025_simbank_discovery.sql'),
+    Migration(26, '026_sim_identity.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

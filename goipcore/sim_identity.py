@@ -1,0 +1,42 @@
+"""Offline home network reference for SIM inventory."""
+import csv
+from functools import cache
+from importlib.resources import files
+import re
+
+
+ICCID = re.compile(r'([0-9]{18,22})[Ff]?')
+IMSI = re.compile(r'([0-9]{6,15})')
+MSISDN = re.compile(r'(\+?[0-9]{3,20})')
+
+
+def identity(text, pattern):
+    match = pattern.fullmatch(text)
+    return match[1] if match and match[1].lstrip('+').strip('0') else None
+
+
+@cache
+def reference():
+    countries, networks = {}, {}
+    with files('goipcore').joinpath('mcc_mnc.csv').open(encoding='utf-8', newline='') as source:
+        for item in csv.DictReader(source):
+            mcc = item['mcc']
+            if item['country']:
+                countries.setdefault(mcc, set()).add(item['country'])
+            if item['network']:
+                networks.setdefault(mcc + item['mnc'], set()).add(item['network'])
+    return countries, networks
+
+
+def single(values):
+    return next(iter(values)) if values and len(values) == 1 else None
+
+
+def home_reference(imsi):
+    if not re.fullmatch(r'[0-9]{6,15}', imsi or ''):
+        return {}
+    countries, networks = reference()
+    matches = {code: networks[code] for code in (imsi[:5], imsi[:6]) if code in networks}
+    plmn = single(matches)
+    return {'country': single(countries.get(imsi[:3])),
+            'operator': single(matches[plmn]) if plmn else None}

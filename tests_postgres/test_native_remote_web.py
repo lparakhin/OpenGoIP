@@ -180,6 +180,7 @@ class NativeRemoteWebTests(PostgresCase):
         self.assertEqual((by_number[1]['presence'], by_number[1]['power']), ('present', 'on'))
         self.assertEqual(by_number[1]['iccid'], '8912345678901234567')
         self.assertEqual(by_number[1]['imsi'], '250020123456789')
+        self.assertEqual(by_number[1]['phone'], '+12025550101')
         self.assertEqual((by_number[2]['presence'], by_number[2]['power']), ('absent', 'on'))
         self.assertIsNone(by_number[2]['iccid'])
         self.assertEqual((by_number[32]['presence'], by_number[32]['power']), ('unknown', 'off'))
@@ -192,6 +193,7 @@ class NativeRemoteWebTests(PostgresCase):
         sim = self.portal.get('/api/v1/sims').json()['items'][0]
         self.assertEqual((sim['slot_id'], sim['iccid'], sim['auto_discovered']),
                          (by_number[1]['id'], by_number[1]['iccid'], True))
+        self.assertEqual(sim['phone'], '+12025550101')
         with TestClient(create_app(self.settings), base_url=self.config.portal_origin) as scoped:
             self.login(scoped, 'slot-viewer')
             self.assertNotIn('iccid', scoped.get(slot_path).json())
@@ -230,7 +232,7 @@ class NativeRemoteWebTests(PostgresCase):
                 self.assertEqual((await fetch(challenge)).status_code, 401)
                 document = (
                     '<?xml version="1.0" encoding="gb2312"?><status><l1_ol>SIM 1</l1_ol>'
-                    '<s1_p>1</s1_p><l1_ol>1</l1_ol><s1_iccid>8912345678901234567F</s1_iccid>'
+                    '<s1_p>1</s1_p><l1_ol>1</l1_ol><s1_iccid>8912345678901234567F</s1_iccid><s1_num>+12025550101</s1_num>'
                     '<s1_imsi>250020123456789</s1_imsi><s2_p>1</s2_p><l2_ol>0</l2_ol>'
                     '<s2_iccid>8912345678901234568</s2_iccid><s32_p>0</s32_p>'
                     '<l32_ol>1</l32_ol><s32_imsi>250020123456780</s32_imsi><other>中文</other></status>'

@@ -22,7 +22,8 @@ CONNECTION_LIMIT = 256
 FIRST_REGISTRATION_SECONDS = 5
 REGISTRATION_IDLE_SECONDS = 120
 MAX_PACKET = records.SIGNED_LENGTH + max(wire.BANK_TEXT_LENGTHS.values())
-ADMITTED_COMMANDS = wire.REGISTER + wire.BANK_REPORTS
+MODULE_PATH_REQUESTS = {50: 'card_reset_pending', 200: 'peer_type_pending'}
+ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *MODULE_PATH_REQUESTS)
 MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND (c.source_ip=? OR c.source_ip IS NULL) AND c.transport=?'
 
 
@@ -73,9 +74,22 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     if not frame.authentic(password):
         return failure('signature_mismatch')
     registration = frame.command in wire.REGISTER
+    path_request = MODULE_PATH_REQUESTS.get(frame.command)
     with db.write_transaction():
         if not db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone():
             return failure('endpoint_mismatch')
+        if path_request:
+            if (transport.startswith('tcp') and not established) or (
+                transport.startswith('udp') and not db.execute(
+                    "SELECT 1 FROM remote_sim_credentials WHERE generation=? AND last_seen>clock_timestamp()-interval '120 seconds'",
+                    (entry['generation'],),
+                ).fetchone()
+            ):
+                return failure('registration_required')
+            device_connections.write(
+                db, 'sim', transport, 'pending', peer, entry['device_id'], entry['ordinal'],
+                reason=path_request, wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
+            )
         if frame.source_role == wire.BANK and not native_simbank.record(
             db, entry, frame, peer, connection_id, established,
         ):

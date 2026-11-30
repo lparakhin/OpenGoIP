@@ -6,7 +6,7 @@ import json
 from goipcore import sms_wire as wire
 from goipcore import telemetry
 
-from . import activity, balance, free_calls, network_store
+from . import activity, balance, free_calls, gateway_sim, network_store
 from .database import Connection
 from .external_auth import dispatch_allowed
 from .integration_events import add_inbound_event
@@ -370,7 +370,9 @@ class SmsLedger:
         if event.wire_id != admission.wire_id or not event.authenticated(admission.key):
             return ()
         with Connection(self.settings) as db, db.write_transaction():
-            if event.kind == 'req' and not register(db, admission, peer, event.metadata):
+            if event.kind == 'req' and not register(
+                db, admission, peer, {key: event.metadata[key] for key in telemetry.NATIVE_FIELDS if key in event.metadata},
+            ):
                 return ()
             session = admitted_session(db, admission, peer)
             if session is None:
@@ -427,7 +429,16 @@ class SmsLedger:
             ).fetchone()
             if session is None or plan is None or plan['line_id'] != admission.line_id or plan['execution_mode'] != admission.mode:
                 raise QueueError('The exchange requires a current session and a matching job plan')
+            if plan['kind'] == 'ussd.start' and admission.mode == SMS_NATIVE:
+                if reason := gateway_sim.ussd_issue(db, admission.line_id, plan=plan):
+                    active_attempt(db, lease, ('claimed',))
+                    close_attempt(db, lease.attempt_id, 'failed', require_lease=True)
+                    change_status(db, lease.job_id, 'failed', reason)
+                    db.execute("UPDATE ussd SET status='failed' WHERE id=?", (plan['target_id'],))
+                    return ()
             if not start_attempt(db, lease):
+                if plan['kind'] == 'ussd.start' and admission.mode == SMS_NATIVE:
+                    db.execute("UPDATE ussd SET status='failed' WHERE id=?", (plan['target_id'],))
                 return ()
             request = balance.by_job(db, lease.job_id)
             scheduled = activity.job_run(db, lease.job_id)
@@ -481,6 +492,10 @@ class SmsLedger:
             if step['phase'] != 'interactive':
                 raise QueueError('The USSD exchange is not interactive')
             if command is not None:
+                if admission.mode == SMS_NATIVE:
+                    plan = db.execute('SELECT * FROM job_plans WHERE job_id=?', (lease.job_id,)).fetchone()
+                    if reason := gateway_sim.ussd_issue(db, admission.line_id, plan=plan):
+                        raise QueueError(reason)
                 db.execute("UPDATE sms_lab_ussd_steps SET phase='answered' WHERE native_id=?", (step['native_id'],))
                 return (send_ussd_step(db, lease.job_id, admission, command),)
             db.execute("UPDATE sms_lab_ussd_steps SET phase='closing' WHERE native_id=?", (step['native_id'],))

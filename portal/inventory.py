@@ -193,8 +193,12 @@ def bank_slot_observations(db, user, slot_ids):
     if not slot_ids:
         return {}
     rows = db.execute(
-        'SELECT o.slot_id,o.presence,o.power,o.iccid,o.imsi,o.observed_at '
+        "SELECT o.slot_id,o.presence,o.power,COALESCE(o.iccid,NULLIF(c.iccid,'')) AS iccid,"
+        "COALESCE(o.imsi,NULLIF(c.imsi,'')) AS imsi,COALESCE(NULLIF(c.phone,''),o.msisdn) AS phone,o.observed_at "
         'FROM simbank_card_observations o JOIN slots s ON s.id=o.slot_id JOIN devices d ON d.id=s.device_id '
+        'LEFT JOIN sims c ON c.slot_id=s.id AND c.group_id IS NOT DISTINCT FROM d.group_id '
+        "AND o.presence='present' AND (o.iccid=c.iccid OR o.imsi=c.imsi) "
+        "AND NOT COALESCE(o.iccid<>NULLIF(c.iccid,''),FALSE) AND NOT COALESCE(o.imsi<>NULLIF(c.imsi,''),FALSE) "
         'WHERE o.slot_id=ANY(?) AND d.enabled=1', (slot_ids,),
     )
     values = {}
@@ -205,5 +209,76 @@ def bank_slot_observations(db, user, slot_ids):
         if user['role'] == 'viewer':
             item.pop('iccid')
             item.pop('imsi')
+            item.pop('phone')
         values[slot_id] = item
     return values
+
+
+def sim_identity(db, items):
+    from goipcontrol import network_store
+    from goipcore.sim_identity import home_reference
+
+    catalog = network_store.registry(db)
+    for item in items:
+        reference = home_reference(item['imsi'])
+        resolved = network_store.subscription(db, {**item, 'sim_id': item['id']}, catalog)
+        network = next((entry for entry in catalog['data']['networks']
+                        if entry['plmn'] == resolved['home_plmn']), {})
+        brand = resolved['brand'] or {}
+        item['home_country'] = network.get('country') or reference.get('country')
+        item['home_operator'] = item['operator'] or brand.get('brand') or resolved['home_operator']
+        if not item['home_operator'] and resolved['home_basis'] not in ('ambiguous', 'explicit_length'):
+            item['home_operator'] = reference.get('operator')
+
+
+def inventory_status(db, user, collection, items):
+    if not items:
+        return
+    from goipcontrol.gateway_sim import binding_reports
+    from .permissions import visibility
+
+    if collection == 'slots':
+        observations = bank_slot_observations(db, user, [item['id'] for item in items])
+        for item in items:
+            item.update(observations.get(item['id'], {}))
+        return
+
+    scope, params = visibility(db, user, 'bindings')
+    if collection == 'sims':
+        sim_identity(db, items)
+        assignments = db.execute(
+            f"SELECT id,sim_id,line_id FROM bindings WHERE ({scope}) AND desired_state<>'released' AND sim_id=ANY(?)",
+            (*params, [item['id'] for item in items]),
+        )
+        by_sim = {item['sim_id']: item for item in assignments}
+        reports = binding_reports(db, [item['line_id'] for item in by_sim.values()])
+        for item in items:
+            assignment = by_sim.get(item['id'])
+            report = reports.get(assignment['line_id'], {}) if assignment else {}
+            item.update(line_id=assignment['line_id'] if assignment else None,
+                        binding_state=report.get('binding_state', 'unbound'),
+                        registration_state=report.get('registration_state', 'unknown'),
+                        serving_operator=report.get('serving_operator'))
+    elif collection == 'bindings':
+        reports = binding_reports(db, [item['line_id'] for item in items])
+        for item in items:
+            report = reports.get(item['line_id'], {})
+            if report.get('binding_id') == item['id']:
+                for key in ('binding_state', 'observed_state', 'registration_state', 'gateway_observed_at', 'serving_operator'):
+                    item[key] = report[key]
+            elif item['desired_state'] == 'released':
+                item['binding_state'] = 'released'
+    elif collection == 'lines':
+        permitted = db.execute(
+            f"SELECT id FROM bindings WHERE ({scope}) AND desired_state='bound' AND line_id=ANY(?)",
+            (*params, [item['id'] for item in items]),
+        )
+        allowed = {binding['id'] for binding in permitted}
+        reports = binding_reports(db, [item['id'] for item in items])
+        for item in items:
+            report = reports[item['id']]
+            item['ussd_ready'] = report['binding_id'] in allowed and report['ussd_ready']
+            if report['binding_id'] in allowed:
+                item['sim_id'] = report['sim_id']
+                item['binding_state'] = report['binding_state']
+                item['registration_state'] = report['registration_state']

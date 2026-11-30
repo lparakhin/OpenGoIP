@@ -61,8 +61,9 @@ def seed_network_fixture(settings, actor):
                  reason='signature_mismatch', wire_id=101, role=1, command=1)
         lines = db.execute('SELECT id,wire_id FROM lines WHERE device_id=? ORDER BY ordinal', (device,)).fetchall()
         configure(db, actor, f'groups/{group}/roaming-policy', {'mode':'allowed'}, 'dom-policy')
-        for line in lines:
-            sim = create('sims', label='Fixture subscription', group_id=group)
+        for index, line in enumerate(lines):
+            sim = create('sims', label='Fixture subscription', group_id=group,
+                         imsi=f'25001012345678{index}', iccid=f'891234567890123456{index}', phone='+12025550101')
             binding = create('bindings', sim_id=sim, line_id=line['id'])
             db.execute("UPDATE bindings SET observed_state='bound' WHERE id=?", (binding,))
 

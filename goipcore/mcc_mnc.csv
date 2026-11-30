@@ -1,0 +1,2559 @@
+mcc,mnc,country,network
+202,01,Greece,Cosmote
+202,02,Greece,Cosmote
+202,03,Greece,OTE
+202,04,Greece,OSE
+202,05,Greece,Vodafone
+202,07,Greece,AMD Telecom
+202,09,Greece,Wind
+202,10,Greece,Wind
+202,12,Greece,Yuboto
+202,14,Greece,CyTa Mobile
+202,15,Greece,BWS
+202,16,Greece,Inter Telecom
+202,299,Greece,AMD Telecom
+202,299,Greece,Apifon
+202,299,Greece,Interconnect
+202,299,Greece,M-STAT
+202,299,Greece,Nova
+202,299,Greece,OTEGLOBE
+202,299,Greece,Premium Net
+202,999,Greece,Fix Line
+204,00,Netherlands,Intovoice
+204,02,Netherlands,T-Mobile
+204,02,Netherlands,Tele2
+204,03,Netherlands,Voiceworks Mobile
+204,04,Netherlands,Vodafone
+204,05,Netherlands,ElephantTalk
+204,06,Netherlands,Vectone Mobile
+204,07,Netherlands,Move / Teleena
+204,08,Netherlands,KPN
+204,09,Netherlands,Lycamobile
+204,10,Netherlands,KPN
+204,12,Netherlands,KPN
+204,12,Netherlands,KPN/Telfort
+204,14,Netherlands,6GMOBILE BV
+204,15,Netherlands,Ziggo
+204,16,Netherlands,T-Mobile
+204,17,Netherlands,Intercity Mobile Communications BV
+204,18,Netherlands,Ziggo Services
+204,20,Netherlands,T-Mobile
+204,20,Netherlands,T-mobile/former Orange
+204,21,Netherlands,ProRail
+204,23,Netherlands,KORE
+204,24,Netherlands,Private Mobility
+204,26,Netherlands,SpeakUp
+204,27,Netherlands,L-mobi
+204,28,Netherlands,Lancelot
+204,29,Netherlands,Tismi
+204,299,Netherlands,88 mobile
+204,299,Netherlands,AGMS
+204,299,Netherlands,Belcentrale
+204,299,Netherlands,BodyTrace
+204,299,Netherlands,Combird Mobile
+204,299,Netherlands,Dean Mobile
+204,299,Netherlands,Eazit
+204,299,Netherlands,EziMobile
+204,299,Netherlands,KeenMobile
+204,299,Netherlands,Motto
+204,299,Netherlands,Okta8
+204,299,Netherlands,Premium Routing
+204,299,Netherlands,Redworks
+204,299,Netherlands,Vectone Mobile
+204,299,Netherlands,interactive digital media / IDM
+204,299,Netherlands,mGage
+204,30,Netherlands,ASPIDER Solutions
+204,33,Netherlands,Truphone
+204,63,Netherlands,MessageBird
+204,68,Netherlands,Unify Mobile
+204,69,Netherlands,KPN
+204,98,Netherlands,Lancelot
+204,98,Netherlands,T-Mobile
+204,999,Netherlands,Fix Line
+206,00,Belgium,Proximus
+206,01,Belgium,Proximus
+206,02,Belgium,Infrabel
+206,04,Belgium,Proximus
+206,05,Belgium,Base
+206,05,Belgium,Telenet Mobile
+206,06,Belgium,Lycamobile
+206,07,Belgium,Vectone Mobile
+206,08,Belgium,VOOmobile
+206,10,Belgium,Mobistar / Orange
+206,20,Belgium,Base
+206,23,Belgium,Dust Mobile
+206,25,Belgium,Dense Air
+206,28,Belgium,BICS
+206,299,Belgium,FEBO
+206,299,Belgium,GianCom
+206,299,Belgium,L-mobi
+206,299,Belgium,Legos
+206,299,Belgium,Nord Connect
+206,299,Belgium,PM Factory
+206,299,Belgium,Voxbone / Bandwidth
+206,299,Belgium,interactive digital media / IDM
+206,30,Belgium,Mobile Vikings
+206,33,Belgium,Ericsson
+206,34,Belgium,onoff
+206,99,Belgium,Lancelot
+206,999,Belgium,Fix Line
+208,00,France,Tel/Tel
+208,01,France,Orange
+208,02,France,Orange
+208,03,France,MobiquiThings
+208,04,France,Axialys
+208,05,France,GlobalStar
+208,06,France,GlobalStar
+208,07,France,GlobalStar
+208,08,France,SFR
+208,09,France,SFR
+208,10,France,SFR
+208,11,France,SFR
+208,12,France,Truphone
+208,13,France,SFR
+208,14,France,Free Mobile
+208,15,France,Free Mobile
+208,16,France,Free Mobile
+208,17,France,Legos
+208,20,France,Bouygues Telecom
+208,21,France,Bouygues Telecom
+208,22,France,Transatel
+208,23,France,Hub One
+208,24,France,MobiquiThings
+208,25,France,Lycamobile
+208,26,France,NRJ
+208,27,France,Coriolis
+208,28,France,Airmob
+208,29,France,Orange
+208,299,France,Add-On Multimedia
+208,299,France,Afone Mobile
+208,299,France,Alphalink
+208,299,France,Annatel
+208,299,France,Atlas
+208,299,France,Auchan
+208,299,France,Axialys
+208,299,France,BJT
+208,299,France,Bazile
+208,299,France,Bretagne Telecom
+208,299,France,CAT
+208,299,France,CELESTE
+208,299,France,CPRO
+208,299,France,CRH
+208,299,France,CRT
+208,299,France,CTExcel
+208,299,France,Codepi
+208,299,France,Coolwave
+208,299,France,Doctolib
+208,299,France,Failed Calls
+208,299,France,Foliateam
+208,299,France,Happy Telecom
+208,299,France,Hexatel
+208,299,France,IP Telecom
+208,299,France,Iptis
+208,299,France,JOi
+208,299,France,Kertel
+208,299,France,Keyyo Mobile
+208,299,France,LASOTEL
+208,299,France,LITEYEAR
+208,299,France,La Poste Mobile
+208,299,France,Linkt
+208,299,France,Netcom
+208,299,France,Nordnet
+208,299,France,OpenIP
+208,299,France,Paritel
+208,299,France,Prixtel
+208,299,France,SCT TELECOM
+208,299,France,SIMbioz
+208,299,France,Sewan Communications
+208,299,France,TDF
+208,299,France,Tismi
+208,299,France,Trunkline
+208,299,France,VA SOLUTIONS
+208,299,France,VOIP Telecom
+208,299,France,i-via
+208,299,France,onoff
+208,299,France,unyc
+208,30,France,Syma Mobile
+208,31,France,Vectone Mobile
+208,32,France,Orange
+208,34,France,Cellhire
+208,35,France,Free Mobile
+208,36,France,Free Mobile
+208,37,France,IP Directions
+208,38,France,Lebara
+208,39,France,Networth Telecom
+208,88,France,Bouygues Telecom
+208,89,France,Hub One
+208,91,France,Orange
+208,92,France,IP Directions
+208,94,France,Halys
+208,999,France,Fix Line
+212,01,Monaco,Monaco Telecom
+212,10,Monaco,Monaco Telecom
+213,03,Andorra,Andorra Telecom / Mobiland
+214,01,Spain,Vodafone
+214,02,Spain,Alta Tecnologia en Comunicacions
+214,03,Spain,Orange
+214,04,Spain,Yoigo
+214,05,Spain,Movistar
+214,06,Spain,Vodafone
+214,07,Spain,Movistar
+214,08,Spain,Euskaltel Movil
+214,09,Spain,Orange
+214,10,Spain,Zinnia
+214,11,Spain,Orange
+214,12,Spain,Venus Movil
+214,14,Spain,Avatel Movil
+214,15,Spain,BT Espana  SAU
+214,16,Spain,mobil R
+214,17,Spain,R Cable y Telec. Galicia SA
+214,17,Spain,mobil R
+214,18,Spain,Cableuropa SAU (ONO)
+214,19,Spain,Simyo
+214,20,Spain,fonYou Wireless SL
+214,21,Spain,Jazz Telecom SAU
+214,21,Spain,Orange
+214,22,Spain,Digi.Mobil
+214,23,Spain,Yoigo
+214,25,Spain,Lycamobile
+214,26,Spain,Lleida
+214,27,Spain,Truphone
+214,29,Spain,Yoigo
+214,299,Spain,ACN
+214,299,Spain,Adamo Telecom
+214,299,Spain,Aurea
+214,299,Spain,Billing Financial
+214,299,Spain,Bluephone
+214,299,Spain,CloudComms
+214,299,Spain,Dialoga
+214,299,Spain,Dragonet
+214,299,Spain,Evolutio
+214,299,Spain,GNET
+214,299,Spain,Global
+214,299,Spain,Jetnet
+214,299,Spain,Lemonvil
+214,299,Spain,Olephone
+214,299,Spain,On Movil
+214,299,Spain,Oniti Telecom
+214,299,Spain,OperadorsCat
+214,299,Spain,PTV Telecom movil
+214,299,Spain,Pepephone
+214,299,Spain,Quattre
+214,299,Spain,SEWAN
+214,299,Spain,Sarenet
+214,299,Spain,Suop
+214,299,Spain,Syma
+214,299,Spain,Telsome
+214,299,Spain,The Telecom Boutique
+214,299,Spain,You Mobile
+214,32,Spain,ION Mobile
+214,33,Spain,Yoigo
+214,34,Spain,ION MOBILE
+214,35,Spain,SUMA movil
+214,36,Spain,Alai
+214,37,Spain,Vodafone
+214,38,Spain,Movistar
+214,999,Spain,Fix Line
+216,01,Hungary,Telenor
+216,02,Hungary,MVM NET
+216,03,Hungary,Digi
+216,299,Hungary,Antenna
+216,299,Hungary,Invitech
+216,299,Hungary,Mobil4
+216,299,Hungary,Netfone
+216,299,Hungary,TARR
+216,299,Hungary,Vidanet
+216,30,Hungary,Telekom
+216,70,Hungary,Vodafone
+216,71,Hungary,UPC Magyarorszag Kft.
+216,71,Hungary,Vodafone
+216,999,Hungary,Fix line
+218,03,Bosnia and Herzegovina,Eronet
+218,05,Bosnia and Herzegovina,m:tel
+218,90,Bosnia and Herzegovina,BH Mobile
+219,01,Croatia,T-Mobile
+219,02,Croatia,Telemach / Tele2
+219,10,Croatia,A1 / VIP
+219,12,Croatia,TELE FOCUS
+219,999,Croatia,Fix Line
+220,01,Serbia,Telenor
+220,02,Serbia,Telenor
+220,03,Serbia,MTS
+220,05,Serbia,VIP
+220,11,Serbia,Globaltel
+220,20,Serbia,VIP
+220,299,Serbia,Failed Calls
+221,01,Kosovo,Vala
+221,02,Kosovo,IPKO
+221,03,Kosovo,MTS
+221,06,Kosovo,Dardafon.Net LLC
+221,07,Kosovo,D3 mobile
+221,299,Kosovo,MTS
+222,00,Italy,Premium Numbers
+222,00,Italy,VOIP Line
+222,01,Italy,TIM
+222,02,Italy,Elsacom
+222,06,Italy,Vodafone
+222,07,Italy,Noverca Italia
+222,08,Italy,Fastweb
+222,10,Italy,Vodafone
+222,299,Italy,A-Tono
+222,299,Italy,Compatel
+222,299,Italy,DireQ
+222,299,Italy,Esendex
+222,299,Italy,Kaleyra
+222,299,Italy,Sparkle
+222,299,Italy,Vola
+222,299,Italy,Webcom
+222,30,Italy,RFI
+222,33,Italy,Poste Mobile
+222,34,Italy,BT mobile
+222,35,Italy,Lycamobile
+222,36,Italy,Digi
+222,37,Italy,WindTre / Hi3G
+222,39,Italy,SMS.it / LINK Mobility
+222,40,Italy,Agile Telecom
+222,42,Italy,Enel
+222,43,Italy,Telecom Italia Mobile
+222,44,Italy,Mundio
+222,48,Italy,Telecom Italia Mobile
+222,49,Italy,Vianova Mobile
+222,50,Italy,Iliad
+222,51,Italy,ho.
+222,53,Italy,CoopVoce
+222,54,Italy,Plintron
+222,56,Italy,spusu
+222,58,Italy,rdcom
+222,77,Italy,IPSE 2000
+222,88,Italy,WindTre / WIND
+222,99,Italy,WindTre / Hi3G
+222,999,Italy,Fix Line
+225,299,Vatican,Failed Calls
+226,01,Romania,Vodafone
+226,02,Romania,Romtelecom SA
+226,02,Romania,Telekom
+226,03,Romania,Telekom
+226,04,Romania,Telekom Romania
+226,05,Romania,Digi Mobil
+226,06,Romania,Telekom Romania
+226,10,Romania,Orange
+226,11,Romania,Enigma Systems
+226,16,Romania,Lycamobile
+226,299,Romania,Iristel
+228,01,Switzerland,Swisscom
+228,02,Switzerland,Sunrise
+228,03,Switzerland,Salt Mobile
+228,05,Switzerland,Comfone
+228,06,Switzerland,SBB
+228,07,Switzerland,Sunrise
+228,08,Switzerland,Sunrise
+228,09,Switzerland,Comfone
+228,12,Switzerland,Sunrise
+228,51,Switzerland,relario
+228,52,Switzerland,Mundio Mobile AG
+228,53,Switzerland,Sunrise
+228,53,Switzerland,upc cablecom GmbH
+228,54,Switzerland,Lycamobile
+228,58,Switzerland,Beeone
+228,59,Switzerland,Vectone Mobile
+228,60,Switzerland,Sunrise
+228,62,Switzerland,Telecom26
+228,65,Switzerland,Nexphone
+228,66,Switzerland,Inovia
+228,69,Switzerland,MTEL
+228,70,Switzerland,Tismi
+228,999,Switzerland,Fix Line
+230,01,Czech Republic,T-Mobile
+230,02,Czech Republic,O2
+230,03,Czech Republic,Vodafone
+230,04,Czech Republic,Nordic Telecom
+230,05,Czech Republic,PODA
+230,07,Czech Republic,T-Mobile
+230,08,Czech Republic,Compatel
+230,09,Czech Republic,Uniphone
+230,299,Czech Republic,+4U Mobile
+230,299,Czech Republic,3ton
+230,299,Czech Republic,CEZ
+230,299,Czech Republic,Dragon
+230,299,Czech Republic,EriMobile
+230,299,Czech Republic,Fayn
+230,299,Czech Republic,GoMobil
+230,299,Czech Republic,Laudatio
+230,299,Czech Republic,METRONET
+230,299,Czech Republic,MOBIL21
+230,299,Czech Republic,NETBOX Mobil
+230,299,Czech Republic,Nej Mobil
+230,299,Czech Republic,Odorik
+230,299,Czech Republic,SAZKA
+230,299,Czech Republic,SZDC
+230,299,Czech Republic,TOPefekt
+230,299,Czech Republic,TT Quality
+230,299,Czech Republic,Tesco Mobile
+230,299,Czech Republic,Uniphone
+230,299,Czech Republic,ha-loo mobil
+230,98,Czech Republic,SZDC
+230,99,Czech Republic,Vodafone
+230,999,Czech Republic,Fix Line
+231,01,Slovakia,Orange
+231,02,Slovakia,Telekom
+231,03,Slovakia,Swan / 4ka
+231,04,Slovakia,Telekom
+231,05,Slovakia,Orange
+231,06,Slovakia,O2
+231,07,Slovakia,Orange
+231,08,Slovakia,Uniphone
+231,15,Slovakia,Orange
+231,299,Slovakia,Vonage
+231,50,Slovakia,Telekom
+231,99,Slovakia,ZSR
+232,01,Austria,A1 Telekom
+232,02,Austria,A1 Telekom
+232,03,Austria,T-Mobile / Magenta
+232,04,Austria,T-Mobile / Magenta
+232,05,Austria,Hutchinson Drei
+232,06,Austria,Hutchison Drei / 3
+232,07,Austria,T-Mobile / Magenta
+232,08,Austria,A1 Telekom
+232,09,Austria,A1 Telekom
+232,10,Austria,Hutchinson Drei
+232,11,Austria,A1 Telekom
+232,12,Austria,A1 Telekom
+232,13,Austria,T-Mobile / Magenta
+232,14,Austria,Hutchinson Drei
+232,15,Austria,T-Mobile / Magenta
+232,16,Austria,Hutchinson Drei
+232,17,Austria,Mass Response Service
+232,18,Austria,smartspace
+232,19,Austria,Hutchinson Drei
+232,20,Austria,Mtel
+232,22,Austria,Plintron
+232,23,Austria,T-Mobile / Magenta
+232,24,Austria,Smartel Services
+232,25,Austria,Holding Graz
+232,26,Austria,LIWEST Mobil
+232,27,Austria,Tismi
+232,299,Austria,ArgoNET
+232,299,Austria,DIALOG telekom
+232,299,Austria,DIMOCO
+232,299,Austria,Digital Privacy
+232,299,Austria,Holding Graz
+232,299,Austria,Innsbrucker Kommunalbetriebe
+232,299,Austria,LINK Mobility
+232,299,Austria,LIWEST Mobil
+232,299,Austria,Lenovo Connect
+232,299,Austria,OBB Infrastruktur
+232,299,Austria,Plintron
+232,299,Austria,Simple SMS
+232,299,Austria,Skymond Mobile
+232,299,Austria,Smartel Services
+232,299,Austria,Telfoni
+232,299,Austria,Tismi
+232,299,Austria,Ventocom
+232,299,Austria,educom
+232,299,Austria,kabelplus
+232,299,Austria,smartspace
+232,91,Austria,OBB Infrastruktur
+232,999,Austria,Fix Line
+234,00,United Kingdom,BT Group
+234,01,United Kingdom,Vectone Mobile
+234,02,United Kingdom,O2
+234,03,United Kingdom,Jersey Airtel
+234,04,United Kingdom,FMS Solutions
+234,07,United Kingdom,Vodafone
+234,08,United Kingdom,BT OnePhone
+234,09,United Kingdom,Tismi
+234,10,United Kingdom,O2
+234,11,United Kingdom,O2
+234,12,United Kingdom,Network Rail
+234,13,United Kingdom,Network Rail
+234,14,United Kingdom,LINK Mobility
+234,15,United Kingdom,Vodafone
+234,16,United Kingdom,Talk Talk
+234,17,United Kingdom,FlexTel
+234,18,United Kingdom,Cloud9
+234,19,United Kingdom,TeleWare
+234,20,United Kingdom,3
+234,22,United Kingdom,Telesign Mobile
+234,23,United Kingdom,Icron Network
+234,24,United Kingdom,Greenfone
+234,25,United Kingdom,Truphone
+234,26,United Kingdom,Lycamobile
+234,27,United Kingdom,Tata Communications Ltd
+234,27,United Kingdom,Vodafone
+234,28,United Kingdom,Marathon Telecom
+234,29,United Kingdom,aql
+234,30,United Kingdom,T-Mobile
+234,31,United Kingdom,T-Mobile
+234,32,United Kingdom,T-Mobile
+234,33,United Kingdom,Orange
+234,34,United Kingdom,Orange
+234,35,United Kingdom,JSC Ingenicum
+234,36,United Kingdom,Sure Isle of Man
+234,37,United Kingdom,Synectiv
+234,38,United Kingdom,Virgin Mobile
+234,39,United Kingdom,Gamma Mobile
+234,40,United Kingdom,spusu
+234,50,United Kingdom,JT Mobile
+234,51,United Kingdom,now broadband
+234,55,United Kingdom,Sure Guernsey
+234,56,United Kingdom,NCSC
+234,57,United Kingdom,Sky
+234,58,United Kingdom,Manx Telecom Mobile
+234,71,United Kingdom,Home Office
+234,72,United Kingdom,Hanhaa Mobile
+234,74,United Kingdom,Pareteum
+234,75,United Kingdom,Mass Response Service GmbH
+234,76,United Kingdom,BT Group
+234,77,United Kingdom,Vodafone
+234,78,United Kingdom,Airwave
+234,89,United Kingdom,Vodafone
+234,91,United Kingdom,Vodafone
+234,92,United Kingdom,Vodafone
+234,94,United Kingdom,3
+234,95,United Kingdom,Network Rail
+234,99,United Kingdom,08Direct
+234,99,United Kingdom,24Seven
+234,99,United Kingdom,ACE Call
+234,99,United Kingdom,Andrews & Arnold
+234,99,United Kingdom,Anywhere Sim
+234,99,United Kingdom,Bellingham Telecommunications
+234,99,United Kingdom,CFL Communications
+234,99,United Kingdom,Citrus
+234,99,United Kingdom,Compatel
+234,99,United Kingdom,Confabulate
+234,99,United Kingdom,Core
+234,99,United Kingdom,Core Telecom
+234,99,United Kingdom,Core Telecom Ltd
+234,99,United Kingdom,DMB
+234,99,United Kingdom,Fogg
+234,99,United Kingdom,Global Reach Networks
+234,99,United Kingdom,IPV6
+234,99,United Kingdom,IV Response
+234,99,United Kingdom,Kontakt Mobile
+234,99,United Kingdom,Lanonyx Telecom
+234,99,United Kingdom,Lleida.net
+234,99,United Kingdom,Magrathea Telecommunications
+234,99,United Kingdom,Mars Communications
+234,99,United Kingdom,Mobiweb
+234,99,United Kingdom,NTA
+234,99,United Kingdom,Nodemax
+234,99,United Kingdom,Premium Routing
+234,99,United Kingdom,QX
+234,99,United Kingdom,Resilient
+234,99,United Kingdom,Sark Telecom
+234,99,United Kingdom,Simwood eSMS
+234,99,United Kingdom,Sound Advertising
+234,99,United Kingdom,Spacetel
+234,99,United Kingdom,Sure Jersey
+234,99,United Kingdom,Swiftnet
+234,99,United Kingdom,TGL Services
+234,99,United Kingdom,Tango Networks
+234,99,United Kingdom,Telecom 10
+234,99,United Kingdom,Telecom2
+234,99,United Kingdom,Voicetec Systems
+234,99,United Kingdom,Voxbone / Bandwidth
+234,99,United Kingdom,Ziron
+234,99,United Kingdom,aql Wholesale
+234,99,United Kingdom,telna Mobile
+234,998,United Kingdom,Virgin Mobile
+234,999,United Kingdom,Fix Line
+235,02,United Kingdom,Everyth. Ev.wh.
+238,01,Denmark,TDC
+238,02,Denmark,Telenor
+238,03,Denmark,Syniverse Technologies
+238,04,Denmark,Nexcon.io
+238,05,Denmark,
+238,06,Denmark,3
+238,07,Denmark,Mundio Mobile
+238,08,Denmark,Voxbone / Bandwidth
+238,10,Denmark,TDC
+238,12,Denmark,Lycamobile
+238,13,Denmark,Compatel
+238,14,Denmark,Monty Mobile
+238,15,Denmark,Net 1
+238,16,Denmark,Tismi
+238,17,Denmark,Gotanet
+238,20,Denmark,Telia
+238,23,Denmark,Banedanmark
+238,25,Denmark,Viahub
+238,28,Denmark,LINK Mobility
+238,30,Denmark,Pareteum
+238,30,Denmark,Telia
+238,42,Denmark,Greenwave
+238,73,Denmark,Onomondo
+238,77,Denmark,Telenor
+238,88,Denmark,Cobira
+238,96,Denmark,Telia
+238,999,Denmark,Fix Line
+240,01,Sweden,Telia
+240,02,Sweden,3
+240,03,Sweden,Net 1
+240,04,Sweden,Telenor
+240,05,Sweden,Tele2
+240,06,Sweden,Telenor
+240,07,Sweden,Tele2
+240,08,Sweden,Telenor
+240,09,Sweden,Com4
+240,10,Sweden,Spring Mobil AB
+240,11,Sweden,Com Hem
+240,12,Sweden,Lycamobile
+240,13,Sweden,A3
+240,14,Sweden,Tele2
+240,15,Sweden,Sierra Wireless Sweden AB
+240,16,Sweden,42 Telecom AB
+240,17,Sweden,Gotanet
+240,18,Sweden,Messit / Minicall
+240,19,Sweden,Vectone Mobile
+240,20,Sweden,Sierra Wireless
+240,21,Sweden,Trafikverket
+240,22,Sweden,EUtel
+240,23,Sweden,Infobip
+240,24,Sweden,Telenor
+240,25,Sweden,Monty Mobile
+240,26,Sweden,Twilio
+240,27,Sweden,Globetouch
+240,28,Sweden,LINK Mobility
+240,29,Sweden,MI Carrier Services
+240,30,Sweden,NextGen Mobile Ltd (CardBoardFish)
+240,31,Sweden,Rebtel
+240,32,Sweden,Compatel
+240,33,Sweden,Mobile Arts
+240,35,Sweden,42 Telecom
+240,36,Sweden,interactive digital media / IDM
+240,37,Sweden,Sinch
+240,38,Sweden,Voxbone / Bandwidth
+240,39,Sweden,Primlight
+240,40,Sweden,Netmore
+240,42,Sweden,Telenor Connexion
+240,43,Sweden,MobiWeb
+240,44,Sweden,Telenabler
+240,45,Sweden,Spirius
+240,46,Sweden,Viahub
+240,47,Sweden,Viatel
+240,48,Sweden,Tismi
+240,63,Sweden,Fink Telecom
+240,999,Sweden,Fix Line
+242,01,Norway,Telenor
+242,017,Norway,Ventelo AS
+242,02,Norway,Telia / NetCom
+242,03,Norway,Teletopia
+242,04,Norway,Tele2
+242,05,Norway,Altibox Mobil
+242,05,Norway,Network Norway
+242,06,Norway,ICE
+242,07,Norway,Ventelo AS
+242,08,Norway,TDC Mobil A/S
+242,08,Norway,Telia / NetCom
+242,09,Norway,Com4
+242,10,Norway,Nkom
+242,12,Norway,Telenor
+242,14,Norway,ICE
+242,15,Norway,eRate
+242,16,Norway,Iristel
+242,20,Norway,BANE NOR
+242,21,Norway,BANE NOR
+242,22,Norway,Altibox Mobil
+242,23,Norway,Lycamobile
+242,299,Norway,Chilimobil
+242,299,Norway,GlobalConnect
+242,299,Norway,Ibidium
+242,299,Norway,JetNett
+242,299,Norway,NextGenTel
+242,299,Norway,Nodnett
+242,299,Norway,Puzzel
+242,299,Norway,Sierra Wireless
+242,299,Norway,Svea
+242,299,Norway,Telavox
+242,299,Norway,bigblu
+242,299,Norway,intility
+242,299,Norway,unifon
+242,999,Norway,Fix Line
+244,03,Finland,DNA
+244,04,Finland,DNA
+244,05,Finland,Elisa
+244,06,Finland,Elisa
+244,07,Finland,NSN
+244,08,Finland,NSN
+244,09,Finland,NSN
+244,10,Finland,TDC Oy Finland
+244,11,Finland,Viahub
+244,12,Finland,DNA
+244,13,Finland,DNA
+244,14,Finland,Alcom
+244,15,Finland,Telit
+244,21,Finland,Elisa
+244,24,Finland,Nord Connect
+244,26,Finland,Compatel
+244,299,Finland,Benemen
+244,299,Finland,Cuuma
+244,299,Finland,IPIFY
+244,299,Finland,Lancelot
+244,299,Finland,MI Carrier Services
+244,299,Finland,MobiWeb
+244,299,Finland,RAILI
+244,299,Finland,TravelSim
+244,299,Finland,Twilio
+244,299,Finland,interactive digital media / IDM
+244,32,Finland,Voxbone / Bandwidth
+244,33,Finland,VIRVE
+244,35,Finland,Ukko Mobile
+244,36,Finland,Telia
+244,37,Finland,Tismi
+244,38,Finland,NSN
+244,39,Finland,NSN
+244,40,Finland,NSN
+244,41,Finland,NSN
+244,42,Finland,Viahub
+244,43,Finland,Telavox
+244,45,Finland,VIRVE
+244,46,Finland,VIRVE
+244,47,Finland,VIRVE
+244,82,Finland,interactive digital media / IDM
+244,91,Finland,Telia
+246,01,Lithuania,Telia
+246,02,Lithuania,Bite
+246,03,Lithuania,Tele2
+246,05,Lithuania,LTG
+246,06,Lithuania,Mediafon
+246,299,Lithuania,SkyCall
+246,299,Lithuania,Teletel
+247,01,Latvia,LMT
+247,02,Latvia,Tele2
+247,03,Latvia,TRIATEL
+247,04,Latvia,Tet
+247,05,Latvia,Bite
+247,06,Latvia,SIA Rigatta
+247,07,Latvia,SIA Master Telecom
+247,08,Latvia,VENTA Mobile
+247,09,Latvia,XOmobile
+247,10,Latvia,LMT
+247,299,Latvia,Premium Numbers
+248,01,Estonia,Telia
+248,02,Estonia,Elisa
+248,03,Estonia,Tele2
+248,04,Estonia,TravelSim
+248,13,Estonia,Telia
+250,01,Russia,MTS
+250,02,Russia,Megafon
+250,03,Russia,NCC
+250,04,Russia,Sibchallenge
+250,05,Russia,Tele2/ECC/Volgogr.
+250,07,Russia,ZAO SMARTS
+250,09,Russia,Skylink
+250,10,Russia,DTC/Don Telecom
+250,11,Russia,Yota
+250,12,Russia,Tele2
+250,13,Russia,Kuban GSM
+250,15,Russia,ZAO SMARTS
+250,16,Russia,NTC
+250,17,Russia,UralTel
+250,19,Russia,OJSC Altaysvyaz
+250,20,Russia,Tele2
+250,20,Russia,Tele2/ECC/Volgogr.
+250,28,Russia,BeeLine/VimpelCom
+250,299,Russia,A-Mobile
+250,299,Russia,ASVT
+250,299,Russia,Antares
+250,299,Russia,Aquafon
+250,299,Russia,Arktur
+250,299,Russia,Astran
+250,299,Russia,Aurora Telecom
+250,299,Russia,BIT-CENTR
+250,299,Russia,Beliton
+250,299,Russia,Center 2M
+250,299,Russia,Cifra 1
+250,299,Russia,CountryCom
+250,299,Russia,ECO Networks
+250,299,Russia,ER-Telecom
+250,299,Russia,Elemte
+250,299,Russia,Failed Calls
+250,299,Russia,GLONASS MOBILE
+250,299,Russia,Gazprom Telecom
+250,299,Russia,Integral
+250,299,Russia,Internod
+250,299,Russia,Intersvyaz-2
+250,299,Russia,KvatroPlus
+250,299,Russia,Lardex
+250,299,Russia,Lycamobile
+250,299,Russia,MGTS
+250,299,Russia,MOSTELECOM
+250,299,Russia,MSN Telekom
+250,299,Russia,Media-Market
+250,299,Russia,Metro-Pei
+250,299,Russia,Miatel
+250,299,Russia,NCI
+250,299,Russia,NETBYNET
+250,299,Russia,New Mobile Communications
+250,299,Russia,OBIT
+250,299,Russia,Orange Business Services
+250,299,Russia,PIN
+250,299,Russia,Plintron
+250,299,Russia,Quantech
+250,299,Russia,RECONN
+250,299,Russia,Reteyl Innovatsii
+250,299,Russia,Sberbank-Telecom
+250,299,Russia,Sim Sim
+250,299,Russia,Sintonik
+250,299,Russia,Sky Networks
+250,299,Russia,SkyNet
+250,299,Russia,Sonet
+250,299,Russia,Sprint
+250,299,Russia,Start
+250,299,Russia,SunSIM
+250,299,Russia,Surgutneftegaz
+250,299,Russia,Svyazresurs-Mobile
+250,299,Russia,TMT
+250,299,Russia,TRASTEL
+250,299,Russia,TRN-telecom
+250,299,Russia,TTK
+250,299,Russia,TTK-Svyaz
+250,299,Russia,TVE
+250,299,Russia,Tander
+250,299,Russia,Tinkoff Mobile
+250,299,Russia,TransMobilCom
+250,299,Russia,UnitTelecom
+250,299,Russia,Unycel
+250,299,Russia,VTB Mobile
+250,299,Russia,Vainah Telecom
+250,299,Russia,ViKom
+250,299,Russia,Virgin Connect
+250,299,Russia,Voentelecom
+250,32,Russia,Win Mobile
+250,33,Russia,SEVTELECOM
+250,34,Russia,Krymtelecom
+250,35,Russia,Motiv
+250,39,Russia,UralTel
+250,42,Russia,MTT
+250,44,Russia,StavTelesot
+250,48,Russia,Global Telecom
+250,54,Russia,Letai Mobile
+250,55,Russia,Glonass
+250,57,Russia,Matrix Mobile
+250,60,Russia,Volna Mobile
+250,77,Russia,Glonass
+250,92,Russia,Printelefone
+250,93,Russia,Telecom XXL
+250,99,Russia,BeeLine/VimpelCom
+250,99,Russia,Beeline
+250,999,Russia,Fix Line
+255,01,Ukraine,Vodafone
+255,02,Ukraine,Kyivstar
+255,03,Ukraine,KyivStar
+255,03,Ukraine,Kyivstar
+255,04,Ukraine,IT
+255,05,Ukraine,Golden Telecom
+255,06,Ukraine,lifecell
+255,07,Ukraine,3Mob
+255,21,Ukraine,PEOPLEnet
+255,39,Ukraine,Golden Telecom
+255,50,Ukraine,Vodafone
+255,67,Ukraine,KyivStar
+255,68,Ukraine,Kyivstar
+255,99,Ukraine,Phoenix
+257,01,Belarus,MDC/Velcom
+257,01,Belarus,velcom A1
+257,02,Belarus,MTS
+257,03,Belarus,BelCel JV
+257,04,Belarus,life:)
+259,01,Moldova,Orange
+259,02,Moldova,Moldcell
+259,03,Moldova,Unite
+259,04,Moldova,Eventis Mobile
+259,05,Moldova,Unite
+259,99,Moldova,Unite
+260,01,Poland,Plus
+260,02,Poland,T-Mobile
+260,03,Poland,Orange
+260,04,Poland,Aero2
+260,05,Poland,Orange
+260,06,Poland,Play
+260,07,Poland,Netia
+260,08,Poland,e-Telko
+260,09,Poland,Lycamobile
+260,10,Poland,T-Mobile
+260,11,Poland,NORDISK Polska
+260,11,Poland,Plus
+260,12,Poland,Cyfrowy Polsat
+260,13,Poland,Move
+260,14,Poland,Move
+260,14,Poland,Telco Leaders
+260,15,Poland,Aero2
+260,16,Poland,Aero2
+260,16,Poland,Mobyland
+260,17,Poland,Aero2
+260,17,Poland,Aero2 SP.
+260,18,Poland,AMD Telecom
+260,19,Poland,NetBalt
+260,20,Poland,Tismi
+260,22,Poland,Twilio
+260,27,Poland,Ntel Solutions
+260,299,Poland,3S
+260,299,Poland,BSG
+260,299,Poland,Benemen
+260,299,Poland,Caritas Laczy
+260,299,Poland,Cludo
+260,299,Poland,I.M. Consulting
+260,299,Poland,IZZI
+260,299,Poland,Inea
+260,299,Poland,JMDI J. Maleszko
+260,299,Poland,Klucz Mobile
+260,299,Poland,LoVo
+260,299,Poland,Metro Mobile
+260,299,Poland,Mobile Vikings
+260,299,Poland,Mobiledata
+260,299,Poland,Moja GSM
+260,299,Poland,NAU Mobile
+260,299,Poland,NIMBOW
+260,299,Poland,Nasza Wizja
+260,299,Poland,Next Mobile
+260,299,Poland,Polvoice
+260,299,Poland,Pomagacz
+260,299,Poland,Premium Mobile
+260,299,Poland,SAT FILM
+260,299,Poland,SGT
+260,299,Poland,Softelnet
+260,299,Poland,TELGAM
+260,299,Poland,TOYAmobilna
+260,299,Poland,Tele GO
+260,299,Poland,TeleCube
+260,299,Poland,Telenabler
+260,299,Poland,UPC
+260,299,Poland,Vectra
+260,299,Poland,Vonage
+260,299,Poland,lajt mobile
+260,299,Poland,multiMOBILE
+260,299,Poland,nc+ Mobile
+260,32,Poland,Compatel
+260,34,Poland,T-Mobile
+260,35,Poland,PKP
+260,36,Poland,Mundio Mobile Sp. z o.o.
+260,38,Poland,CallFreedom Sp. z o.o.
+260,39,Poland,Voxbone / Bandwidth
+260,41,Poland,EZ Mobile
+260,42,Poland,MobiWeb
+260,45,Poland,Virgin Mobile
+260,47,Poland,SMSHIGHWAY
+260,48,Poland,Agile Telecom
+260,49,Poland,Messagebird
+260,90,Poland,Polska Spolka Gazownictwa
+260,97,Poland,Politechnika Lodzka Uczelniane
+260,98,Poland,Play
+260,999,Poland,Fix Line
+262,01,Germany,Telekom / T-mobile
+262,02,Germany,Vodafone
+262,03,Germany,Telefonica / E-Plus
+262,04,Germany,Vodafone
+262,05,Germany,Telefonica / E-Plus
+262,06,Germany,Telekom / T-mobile
+262,07,Germany,Telefonica / O2
+262,08,Germany,Telefonica / O2
+262,09,Germany,Vodafone
+262,10,Germany,DB Netz
+262,11,Germany,Telefonica / O2
+262,12,Germany,Telefonica / E-Plus
+262,13,Germany,Bundesamt für Ausrüstung Informationstechnik und Nutzung der Bundeswehr
+262,14,Germany,Lebara
+262,16,Germany,Telefonica / O2
+262,17,Germany,Telefonica / E-Plus
+262,20,Germany,Telefonica / E-Plus
+262,21,Germany,Multiconnect
+262,22,Germany,sipgate
+262,23,Germany,1&1
+262,24,Germany,TelcoVillage
+262,299,Germany,1&1
+262,299,Germany,Argon Networks
+262,299,Germany,Multiconnect
+262,299,Germany,TelcoVillage
+262,299,Germany,Tismi
+262,299,Germany,Truphone
+262,33,Germany,sipgate
+262,42,Germany,Vodafone
+262,43,Germany,Lycamobile
+262,77,Germany,Telefonica / E-Plus
+262,78,Germany,Telekom / T-mobile
+262,999,Germany,Fix Line
+266,01,Gibraltar,Gibtel
+266,06,Gibraltar,CTS Mobile
+266,09,Gibraltar,eazi telecom
+266,299,Gibraltar,GibFibreSpeed
+266,999,Gibraltar,Fix Line
+268,01,Portugal,Vodafone
+268,03,Portugal,NOS
+268,04,Portugal,Lycamobile
+268,06,Portugal,MEO
+268,07,Portugal,NOS
+268,08,Portugal,MEO
+268,299,Portugal,NOWO
+268,299,Portugal,Oni
+268,80,Portugal,MEO
+268,91,Portugal,Vodafone
+268,93,Portugal,NOS
+268,999,Portugal,Fix Line
+270,01,Luxembourg,Post
+270,05,Luxembourg,Luxembourg Online
+270,10,Luxembourg,Blue Communications
+270,299,Luxembourg,Bouygues Telecom
+270,299,Luxembourg,Eltrona
+270,299,Luxembourg,MTX Connect
+270,77,Luxembourg,Tango
+270,81,Luxembourg,e-LUX Mobile
+270,99,Luxembourg,Orange
+270,999,Luxembourg,Fix Line
+272,01,Ireland,Vodafone
+272,02,Ireland,3
+272,03,Ireland,Meteor / eir mobile
+272,04,Ireland,Access Telecom Ltd.
+272,05,Ireland,3
+272,07,Ireland,Meteor / eir mobile
+272,08,Ireland,Meteor / eir mobile
+272,11,Ireland,Tesco Mobile
+272,13,Ireland,Lycamobile
+272,15,Ireland,Virgin Media
+272,17,Ireland,3
+274,01,Iceland,Siminn
+274,02,Iceland,Vodafone
+274,03,Iceland,Vodafone
+274,04,Iceland,Viking Wireless
+274,05,Iceland,Vodafone
+274,07,Iceland,IceCell
+274,08,Iceland,Siminn
+274,09,Iceland,Amitelo
+274,11,Iceland,NOVA
+274,12,Iceland,Vodafone
+274,16,Iceland,Tismi
+274,31,Iceland,Siminn
+276,01,Albania,One / AMC
+276,02,Albania,Vodafone
+276,03,Albania,ALBtelecom Mobile / Eagle
+276,04,Albania,PLUS Communication Sh.a
+278,01,Malta,Vodafone
+278,21,Malta,GO Mobile
+278,30,Malta,GO Mobile
+278,77,Malta,Melita
+278,999,Malta,Fix Line
+280,01,Cyprus,Cytamobile-Vodafone
+280,02,Cyprus,Cytamobile-Vodafone
+280,10,Cyprus,Epic / MTN
+280,20,Cyprus,PrimeTel
+280,22,Cyprus,Cablenet / Lemontel
+280,999,Cyprus,Fix Line
+282,01,Georgia,Geocell
+282,02,Georgia,MagtiCom
+282,03,Georgia,Iberiatel Ltd.
+282,04,Georgia,Beeline
+282,05,Georgia,Silknet
+282,07,Georgia,GlobalCell
+282,08,Georgia,Silknet
+282,10,Georgia,Premium Net
+282,11,Georgia,Mobilive
+282,12,Georgia,Telecom 1
+282,22,Georgia,MyPhone
+283,01,Armenia,Beeline
+283,04,Armenia,KT
+283,05,Armenia,Viva-MTS
+283,10,Armenia,Orange
+284,01,Bulgaria,A1
+284,03,Bulgaria,Vivacom
+284,05,Bulgaria,Telenor
+284,06,Bulgaria,Vivacom
+284,11,Bulgaria,Bulsatcom
+284,13,Bulgaria,T.com
+286,01,Turkiye,Turkcell
+286,02,Turkiye,Vodafone
+286,03,Turkiye,Avea
+286,04,Turkiye,Avea
+286,299,Turkiye,Asistan Telekom
+286,299,Turkiye,BasakCell
+286,299,Turkiye,Compatel
+286,299,Turkiye,Fenix Telekom
+286,299,Turkiye,Foniva
+286,299,Turkiye,IsNet
+286,299,Turkiye,Maxiphone
+286,299,Turkiye,Medium Telekom
+286,299,Turkiye,Mobilisim
+286,299,Turkiye,Netgsm
+286,299,Turkiye,Nida
+286,299,Turkiye,Oris
+286,299,Turkiye,Pelicell
+286,299,Turkiye,Plus Telekom
+286,299,Turkiye,Roitel
+286,299,Turkiye,SesNet
+286,299,Turkiye,TCDD
+286,299,Turkiye,TTM
+286,999,Turkiye,Fix Line
+288,01,Faroe Islands,Faroese Telecom
+288,02,Faroe Islands,Hey / Kall
+288,03,Faroe Islands,Tosa
+289,67,Abkhazia,Aquafon
+289,68,Abkhazia,A-Mobile
+289,88,Abkhazia,A-Mobile
+290,01,Greenland,Tele Greenland
+292,01,San Marino,Prima
+292,299,San Marino,TeleneT
+293,10,Slovenia,Slovenske zeleznice
+293,20,Slovenia,Compatel
+293,299,Slovenia,HOT mobil
+293,299,Slovenia,Me2
+293,299,Slovenia,Novatel
+293,299,Slovenia,SoftNET
+293,40,Slovenia,A1 / Si.mobil
+293,41,Slovenia,Mobitel
+293,64,Slovenia,T-2
+293,70,Slovenia,Telemach / Tusmobil
+293,86,Slovenia,Elektro Gorenjska
+293,999,Slovenia,Fix Line
+294,01,North Macedonia,Telekom
+294,02,North Macedonia,A1
+294,03,North Macedonia,A1
+294,03,North Macedonia,VIP Mobile
+294,04,North Macedonia,Lycamobile
+294,11,North Macedonia,Mobik
+294,299,North Macedonia,Failed Calls
+294,299,North Macedonia,LATRON
+294,299,North Macedonia,Telekabel
+294,75,North Macedonia,A1
+295,01,Liechtenstein,FL GSM
+295,02,Liechtenstein,7acht
+295,05,Liechtenstein,FL1
+295,06,Liechtenstein,CUBIC
+295,07,Liechtenstein,First Mobile AG
+295,09,Liechtenstein,EMnify
+295,299,Liechtenstein,Datamobile
+295,299,Liechtenstein,Dimoco
+295,299,Liechtenstein,SORACOM
+295,299,Liechtenstein,Telna
+295,77,Liechtenstein,Alpmobile/Tele2
+297,01,Montenegro,Telenor
+297,02,Montenegro,Telekom / T-mobile
+297,03,Montenegro,Mtel
+302,220,Canada,Telus Mobility
+302,320,Canada,mobilicity
+302,360,Canada,Clearnet
+302,361,Canada,Clearnet
+302,370,Canada,FIDO (Rogers AT&T/ Microcell)
+302,380,Canada,DMTS Mobility
+302,490,Canada,WIND
+302,500,Canada,Videotron
+302,610,Canada,Bell Mobility
+302,630,Canada,Bell Aliant
+302,640,Canada,Latitude Wireless
+302,651,Canada,Bell Mobility
+302,652,Canada,BC Tel Mobility
+302,653,Canada,Telus Mobility
+302,654,Canada,Sask Tel Mobility
+302,655,Canada,MTS Mobility
+302,656,Canada,Tbay Mobility
+302,657,Canada,Quebectel Mobility
+302,660,Canada,MTS Mobility
+302,670,Canada,CityWest Mobility
+302,680,Canada,Sask Tel Mobility
+302,701,Canada,NB Tel Mobility
+302,702,Canada,MT&T Mobility
+302,703,Canada,New Tel Mobility
+302,710,Canada,Globalstar Canada
+302,720,Canada,Rogers AT&T Wireless
+302,760,Canada,Public Mobile
+302,780,Canada,Sask Tel Mobility
+308,01,Saint Pierre and Miquelon,Ameris
+310,003,United States of America,Unknown
+310,004,United States of America,Verizon Wireless
+310,010,United States of America,Verizon Wireless
+310,011,United States of America,Northstar
+310,012,United States of America,Verizon Wireless
+310,013,United States of America,Verizon Wireless
+310,016,United States of America,Leap Wireless International Inc.
+310,020,United States of America,Union Telephone Co.
+310,030,United States of America,
+310,032,Guam,IT&E OverSeas
+310,033,Guam,Guam Teleph. Auth.
+310,040,United States of America,Matanuska Tel. Assn. Inc.
+310,050,United States of America,
+310,06,United States of America,Consolidated Telcom
+310,070,United States of America,AT&T Wireless Inc.
+310,080,United States of America,
+310,090,United States of America,Edge Wireless LLC
+310,100,United States of America,Plateau Telecommunications Inc.
+310,120,United States of America,Sprint Spectrum
+310,130,United States of America,North Carolina RSA 3 Cellular Tel. Co.
+310,14,United States of America,Testing
+310,140,Guam,GTA Wireless
+310,15,United States of America,Unknown
+310,150,United States of America,AT&T Wireless Inc.
+310,160,United States of America,T-Mobile
+310,170,United States of America,AT&T Wireless Inc.
+310,180,United States of America,Cingular Wireless
+310,190,United States of America,Unknown
+310,200,United States of America,T-Mobile
+310,210,United States of America,T-Mobile
+310,220,United States of America,T-Mobile
+310,23,United States of America,Unknown
+310,230,United States of America,T-Mobile
+310,24,United States of America,Unknown
+310,240,United States of America,T-Mobile
+310,25,United States of America,Unknown
+310,250,United States of America,T-Mobile
+310,26,United States of America,
+310,26,United States of America,Unknown
+310,260,United States of America,T-Mobile
+310,270,United States of America,T-Mobile
+310,280,United States of America,T-Mobile
+310,290,United States of America,NEP Cellcorp Inc.
+310,300,United States of America,T-Mobile
+310,31,United States of America,T-Mobile
+310,310,United States of America,T-Mobile
+310,320,United States of America,Smith Bagley Inc.
+310,330,United States of America,T-Mobile
+310,34,United States of America,Nevada Wireless LLC
+310,340,United States of America,Westlink Communications LLC
+310,350,United States of America,Mohave Cellular LP
+310,360,United States of America,Cellular Network Partnership LLC
+310,370,Guam,Docomo
+310,38,United States of America,USA 3650 AT&T
+310,380,United States of America,AT&T Wireless Inc.
+310,390,United States of America,Yorkville Telephone Cooperative
+310,400,United States of America,Minnesota South. Wirel. Co. / Hickory
+310,410,United States of America,AT&T Wireless Inc.
+310,420,United States of America,Cincinnati Bell Wireless LLC
+310,430,United States of America,GCI Communication Corp.
+310,440,United States of America,Dobson Cellular Systems
+310,450,United States of America,Northeast Colorado Cellular Inc.
+310,46,United States of America,SIMMETRY
+310,460,United States of America,TMP Corporation
+310,470,Guam,Docomo
+310,480,United States of America,Choice Phone LLC
+310,490,United States of America,Triton PCS
+310,500,United States of America,Public Service Cellular Inc.
+310,510,United States of America,Airtel Wireless LLC
+310,520,United States of America,VeriSign
+310,530,United States of America,West Virginia Wireless
+310,540,United States of America,
+310,560,United States of America,AT&T Wireless Inc.
+310,570,United States of America,MTPCS LLC
+310,580,United States of America,PCS ONE
+310,590,United States of America,Verizon Wireless
+310,60,United States of America,Consolidated Telcom
+310,600,United States of America,New-Cell Inc.
+310,610,United States of America,Elkhart TelCo. / Epic Touch Co.
+310,620,United States of America,Coleman County Telco /Trans TX
+310,630,United States of America,
+310,640,United States of America,
+310,650,United States of America,Jasper
+310,660,United States of America,T-Mobile
+310,670,United States of America,Northstar
+310,680,United States of America,AT&T Wireless Inc.
+310,690,United States of America,Keystone Wireless LLC
+310,700,United States of America,Cross Valliant Cellular Partnership
+310,710,United States of America,Arctic Slope Telephone Association Cooperative Inc.
+310,730,United States of America,United States Cellular Corp.
+310,740,United States of America,Telemetrix Inc.
+310,750,United States of America,East Kentucky Network LLC
+310,760,United States of America,Panhandle Telephone Cooperative Inc.
+310,770,United States of America,Iowa Wireless Services LLC
+310,780,United States of America,Message Express Co. / Airlink PCS
+310,790,United States of America,
+310,800,United States of America,T-Mobile
+310,830,United States of America,Caprock Cellular Ltd.
+310,850,United States of America,Aeris Comm. Inc.
+310,860,United States of America,Texas RSA 15B2 Limited Partnership
+310,870,United States of America,Kaplan Telephone Company Inc.
+310,880,United States of America,
+310,890,United States of America,Verizon Wireless
+310,900,United States of America,Cable & Communications Corp.
+310,910,United States of America,Verizon Wireless
+310,920,United States of America,Get Mobile Inc.
+310,930,United States of America,
+310,940,United States of America,Poka Lambro Telco Ltd.
+310,950,United States of America,Unknown
+310,960,United States of America,Uintah Basin Electronics Telecommunications Inc.
+310,970,United States of America,
+310,980,United States of America,AT&T Wireless Inc.
+310,990,United States of America,E.N.M.R. Telephone Coop.
+310,999,United States of America,Various Networks
+311,000,United States of America,
+311,010,United States of America,Missouri RSA No 5 Partnership
+311,020,United States of America,Missouri RSA No 5 Partnership
+311,030,United States of America,
+311,040,United States of America,
+311,050,United States of America,Thumb Cellular Limited Partnership
+311,070,United States of America,Wisconsin RSA #7 Limited Partnership
+311,080,United States of America,
+311,090,United States of America,
+311,100,United States of America,
+311,110,United States of America,Verizon Wireless
+311,120,United States of America,Choice Phone LLC
+311,130,United States of America,
+311,140,United States of America,Cross Wireless Telephone Co.
+311,150,United States of America,
+311,170,United States of America,PetroCom
+311,190,United States of America,
+311,210,United States of America,
+311,220,United States of America,United States Cellular Corp.
+311,240,United States of America,
+311,250,Guam,Wave Runner LLC
+311,260,United States of America,SLO Cellular Inc / Cellular One of San Luis
+311,270,United States of America,Verizon Wireless
+311,271,United States of America,Verizon Wireless
+311,272,United States of America,Verizon Wireless
+311,273,United States of America,Verizon Wireless
+311,274,United States of America,Verizon Wireless
+311,275,United States of America,Verizon Wireless
+311,276,United States of America,Verizon Wireless
+311,277,United States of America,Verizon Wireless
+311,278,United States of America,Verizon Wireless
+311,279,United States of America,Verizon Wireless
+311,280,United States of America,Verizon Wireless
+311,281,United States of America,Verizon Wireless
+311,282,United States of America,Verizon Wireless
+311,283,United States of America,Verizon Wireless
+311,284,United States of America,Verizon Wireless
+311,285,United States of America,Verizon Wireless
+311,286,United States of America,Verizon Wireless
+311,287,United States of America,Verizon Wireless
+311,288,United States of America,Verizon Wireless
+311,289,United States of America,Verizon Wireless
+311,300,United States of America,Nexus Communications Inc.
+311,310,United States of America,Lamar County Cellular
+311,311,United States of America,Farmers
+311,330,United States of America,Michigan Wireless LLC
+311,340,United States of America,Illinois Valley Cellular RSA 2 Partnership
+311,350,United States of America,Sagebrush Cellular Inc.
+311,370,United States of America,GCI Communication Corp.
+311,380,United States of America,
+311,390,United States of America,Verizon Wireless
+311,410,United States of America,Iowa RSA No. 2 Limited Partnership
+311,420,United States of America,Northwest Missouri Cellular Limited Partnership
+311,430,United States of America,RSA 1 Limited Partnership
+311,440,United States of America,Bluegrass Wireless LLC
+311,460,United States of America,Fisher Wireless Services Inc.
+311,480,United States of America,Verizon Wireless
+311,481,United States of America,Verizon Wireless
+311,482,United States of America,Verizon Wireless
+311,483,United States of America,Verizon Wireless
+311,484,United States of America,Verizon Wireless
+311,485,United States of America,Verizon Wireless
+311,486,United States of America,Verizon Wireless
+311,487,United States of America,Verizon Wireless
+311,488,United States of America,Verizon Wireless
+311,489,United States of America,Verizon Wireless
+311,490,United States of America,Sprint Spectrum
+311,500,United States of America,Cambridge Telephone Company Inc.
+311,520,United States of America,
+311,540,United States of America,
+311,590,United States of America,California RSA No. 3 Limited Partnership
+311,610,United States of America,North Dakota Network Company
+311,650,United States of America,United Wireless Communications Inc.
+311,660,United States of America,
+311,670,United States of America,Pine Belt Cellular Inc.
+311,710,United States of America,Northeast Wireless Networks LLC
+311,730,United States of America,
+311,740,United States of America,
+311,800,United States of America,Bluegrass Wireless LLC
+311,810,United States of America,Bluegrass Wireless LLC
+311,830,United States of America,Thumb Cellular Limited Partnership
+311,860,United States of America,Uintah Basin Electronics Telecommunications Inc.
+311,870,United States of America,Sprint Spectrum
+311,880,United States of America,Sprint Spectrum
+311,910,United States of America,
+311,920,United States of America,Missouri RSA No 5 Partnership
+312,010,United States of America,Missouri RSA No 5 Partnership
+312,030,United States of America,Cross Wireless Telephone Co.
+312,040,United States of America,Custer Telephone Cooperative Inc.
+312,090,United States of America,Allied Wireless Communications Corporation
+312,120,United States of America,East Kentucky Network LLC
+312,130,United States of America,East Kentucky Network LLC
+312,160,United States of America,RSA 1 Limited Partnership
+312,170,United States of America,Iowa RSA No. 2 Limited Partnership
+312,180,United States of America,Keystone Wireless LLC
+312,190,United States of America,Sprint Spectrum
+312,220,United States of America,Missouri RSA No 5 Partnership
+312,230,United States of America,North Dakota Network Company
+312,270,United States of America,Cellular Network Partnership LLC
+312,280,United States of America,Cellular Network Partnership LLC
+312,290,United States of America,Uintah Basin Electronics Telecommunications Inc.
+312,380,United States of America,
+312,530,United States of America,Sprint Spectrum
+316,010,United States of America,Sprint Spectrum
+316,011,United States of America,Southern Communications Services Inc.
+330,11,Puerto Rico,Puerto Rico Telephone Company Inc. (PRTC)
+330,110,Puerto Rico,Puerto Rico Telephone Company Inc. (PRTC)
+334,01,Mexico,NEXTEL
+334,010,Mexico,NEXTEL
+334,02,Mexico,TelCel/America Movil
+334,020,Mexico,TelCel/America Movil
+334,03,Mexico,Movistar/Pegaso
+334,030,Mexico,Movistar/Pegaso
+334,04,Mexico,AT&T/IUSACell
+334,040,Mexico,AT&T/IUSACell
+334,05,Mexico,AT&T/IUSACell
+334,050,Mexico,AT&T/IUSACell
+334,060,Mexico,SAI PCS
+334,070,Mexico,Operadora Unefon SA de CV
+334,080,Mexico,Operadora Unefon SA de CV
+334,09,Mexico,NEXTEL
+334,090,Mexico,NEXTEL
+334,50,Mexico,AT&T/IUSACell
+338,020,Jamaica,Cable & Wireless
+338,050,Jamaica,DIGICEL/Mossel
+338,110,Jamaica,Cable & Wireless
+338,180,Jamaica,Cable & Wireless
+340,01,French Guiana,Orange Caribe
+340,02,French Guiana,Outremer Telecom
+340,03,French Guiana,TelCell GSM
+340,08,Guadeloupe,Dauphin Telecom SU (Guadeloupe Telecom)
+340,10,Guadeloupe,
+340,11,French Guiana,TelCell GSM
+340,12,Martinique,UTS Caraibe
+340,20,French Guiana,Bouygues/DigiCel
+342,050,Barbados,Digicel
+342,299,Barbados,Failed Calls
+342,299,Barbados,Ozone
+342,600,Barbados,Flow / Lime
+342,750,Barbados,Digicel
+342,810,Barbados,Cingular Wireless
+342,820,Barbados,Sunbeach
+344,03,Antigua and Barbuda,imobile / APUA
+344,030,Antigua and Barbuda,imobile / APUA
+344,92,Antigua and Barbuda,Flow
+344,920,Antigua and Barbuda,Flow
+344,93,Antigua and Barbuda,Digicel
+344,930,Antigua and Barbuda,Digicel
+346,001,Cayman Islands,Logic
+346,006,Cayman Islands,Digicel Ltd.
+346,050,Cayman Islands,Digicel
+346,140,Cayman Islands,Flow / Lime
+348,170,British Virgin Islands,LIME
+348,570,British Virgin Islands,Caribbean Cellular
+348,770,British Virgin Islands,Digicel
+350,000,Bermuda,Bermuda Digital Communications Ltd (BDC)
+350,000,Bermuda,One
+350,01,Bermuda,Digicel
+350,01,Bermuda,Telecommunications (Bermuda & West Indies) Ltd (Digicel Bermuda)
+350,02,Bermuda,M3 Wireless Ltd
+350,299,Bermuda,Failed Calls
+350,99,Bermuda,CellOne Ltd
+352,030,Grenada,Digicel
+352,050,Grenada,Digicel
+352,110,Grenada,Cable & Wireless
+354,860,Montserrat,Cable & Wireless
+356,110,Saint Kitts and Nevis,Cable & Wireless
+356,50,Saint Kitts and Nevis,Digicel
+356,70,Saint Kitts and Nevis,UTS Cariglobe
+358,110,Saint Lucia,Cable & Wireless
+358,30,Saint Lucia,Cingular Wireless
+358,50,Saint Lucia,Digicel (St Lucia) Limited
+360,050,Saint Vincent and the Grenadines,Digicel
+360,10,Saint Vincent and the Grenadines,Cingular
+360,100,Saint Vincent and the Grenadines,Cingular
+360,110,Saint Vincent and the Grenadines,C & W
+360,70,Saint Vincent and the Grenadines,Digicel
+362,51,Netherlands Antilles,TELCELL GSM
+362,630,Netherlands Antilles,Cingular Wireless
+362,69,Curacao,Polycom N.V./ Digicel
+362,91,Netherlands Antilles,SETEL GSM
+362,95,Curacao,EOCG Wireless NV
+362,951,Netherlands Antilles,UTS Wireless
+362,999,Bonaire Sint Eustatius and Saba,Fix Line
+362,999,Curacao,Fix Line
+363,01,Aruba,SETAR
+363,02,Aruba,Digicel
+363,20,Aruba,Digicel
+363,299,Aruba,MIO
+364,03,Bahamas,Smart Communications
+364,30,Bahamas,Cybercell / BaTelCo
+364,39,Bahamas,Cybercell / BaTelCo
+364,390,Bahamas,Cybercell / BaTelCo
+364,490,Bahamas,Aliv
+365,840,Anguilla,Flow
+365,850,Anguilla,Digicel
+366,020,Dominica,Cingular Wireless/Digicel
+366,050,Dominica,Wireless Ventures (Dominica) Ltd (Digicel Dominica)
+366,110,Dominica,C & W
+368,01,Cuba,CubaCel/C-COM
+368,999,Cuba,Fix Line
+370,01,Dominican Republic,Orange
+370,02,Dominican Republic,Claro
+370,03,Dominican Republic,TRIcom
+370,04,Dominican Republic,Viva
+372,01,Haiti,Comcel
+372,02,Haiti,Digicel
+372,03,Haiti,Natcom
+374,12,Trinidad and Tobago,Bmobile/TSTT
+374,120,Trinidad and Tobago,Bmobile/TSTT
+374,130,Trinidad and Tobago,Digicel
+374,140,Trinidad and Tobago,LaqTel Ltd.
+376,050,Turks and Caicos Islands,Digicel TCI Ltd
+376,350,Turks and Caicos Islands,Cable & Wireless (TCI) Ltd
+376,352,Turks and Caicos Islands,IslandCom Communications Ltd.
+376,50,Virgin Islands,Digicel
+400,01,Azerbaijan,Azercell
+400,02,Azerbaijan,Bakcell
+400,03,Azerbaijan,FONEX
+400,04,Azerbaijan,Nar Mobile
+400,06,Azerbaijan,Naxtel
+401,01,Kazakhstan,Beeline/KaR-Tel LLP
+401,02,Kazakhstan,K-Cell
+401,07,Kazakhstan,Dalacom/Altel
+401,77,Kazakhstan,Tele2/NEO/MTS
+402,11,Bhutan,B-Mobile
+402,17,Bhutan,Bhutan Telecom Ltd (BTL)
+402,77,Bhutan,TashiCell
+404,01,India,Aircel Digilink India
+404,04,India,Idea Cellular Ltd.
+404,045,India,Bharti Airtel Limited (Karnataka) (India)
+404,05,India,Fascel
+404,07,India,Idea Cellular Ltd.
+404,09,India,Reliance Telecom Private
+404,10,India,Bharti Airtel Limited (Delhi)
+404,11,India,Sterling Cellular Ltd.
+404,12,India,Escotel Mobile Communications
+404,13,India,Barakhamba Sales & Serv.
+404,14,India,Spice
+404,15,India,Aircel Digilink India
+404,16,India,Hexcom India
+404,17,India,Aircel
+404,18,India,Reliance Telecom Private
+404,19,India,Escotel Mobile Communications
+404,20,India,Unknown
+404,22,India,Idea Cellular Ltd.
+404,24,India,Idea Cellular Ltd.
+404,25,India,Aircel
+404,27,India,Unknown
+404,28,India,Aircel
+404,29,India,Aircel
+404,30,India,Usha Martin Telecom
+404,33,India,Aircel
+404,34,India,BSNL
+404,36,India,Reliance Telecom Private
+404,38,India,BSNL
+404,41,India,RPG Cellular
+404,42,India,Aircel
+404,43,India,Vodafone/Essar/Hutch
+404,44,India,Spice
+404,50,India,Reliance Telecom Private
+404,51,India,BSNL
+404,52,India,Reliance Telecom Private
+404,53,India,BSNL
+404,54,India,BSNL
+404,55,India,BSNL
+404,56,India,Escotel Mobile Communications
+404,57,India,BSNL
+404,58,India,BSNL
+404,59,India,BSNL
+404,60,India,Aircel Digilink India
+404,62,India,BSNL
+404,64,India,BSNL
+404,66,India,BSNL
+404,67,India,Reliance Telecom Private
+404,68,India,Mahanagar Telephone Nigam
+404,69,India,Mahanagar Telephone Nigam
+404,70,India,Hexacom India
+404,71,India,BSNL
+404,72,India,BSNL
+404,73,India,BSNL
+404,74,India,BSNL
+404,75,India,BSNL
+404,76,India,BSNL
+404,77,India,BSNL
+404,78,India,Idea Cellular Ltd.
+404,79,India,CellOne A&N
+404,80,India,BSNL
+404,81,India,BSNL
+404,82,India,Escorts Telecom Ltd.
+404,83,India,Reliable Internet Services
+404,85,India,Reliance Telecom Private
+404,86,India,Barakhamba Sales & Serv.
+404,87,India,Escorts Telecom Ltd.
+404,88,India,Escorts Telecom Ltd.
+404,89,India,Escorts Telecom Ltd.
+404,998,India,Fix Line
+404,999,India,Various Networks
+405,034,India,TATA / Karnataka
+405,05,India,Fascel Limited
+405,53,India,AirTel
+405,87,India,Reliance Telecom Private
+410,01,Pakistan,Jazz
+410,03,Pakistan,Ufone
+410,04,Pakistan,Zong
+410,05,Pakistan,SCOM
+410,06,Pakistan,Telenor
+410,07,Pakistan,Jazz
+410,08,Pakistan,Instaphone
+410,299,Pakistan,Failed Calls
+410,299,Pakistan,Warid
+412,01,Afghanistan,AWCC
+412,03,Afghanistan,WaselTelecom (WT)
+412,20,Afghanistan,Roshan
+412,30,Afghanistan,Etisalat
+412,40,Afghanistan,MTN
+412,50,Afghanistan,Etisalat
+412,80,Afghanistan,Mobifone
+412,88,Afghanistan,Mobifone
+413,01,Sri Lanka,Mobitel Ltd.
+413,02,Sri Lanka,MTN/Dialog
+413,03,Sri Lanka,Etisalat/Tigo
+413,05,Sri Lanka,Airtel
+413,08,Sri Lanka,H3G Hutchison
+414,01,Myanmar,Myanmar Post & Teleco.
+414,05,Myanmar,Oreedoo
+414,06,Myanmar,Telenor
+414,09,Myanmar,Mytel (Myanmar
+414,999,Myanmar,Fix Line (Myanmar
+415,01,Lebanon,MIC1 (Alfa)
+415,03,Lebanon,MIC2/LibanCell/MTC
+415,32,Lebanon,Cellis
+415,33,Lebanon,Cellis
+415,34,Lebanon,FTML Cellis
+415,35,Lebanon,Cellis
+415,36,Lebanon,MIC2/LibanCell/MTC
+415,37,Lebanon,MIC2/LibanCell/MTC
+415,38,Lebanon,MIC2/LibanCell/MTC
+415,39,Lebanon,MIC2/LibanCell/MTC
+416,01,Jordan,Zain
+416,02,Jordan,Xpress
+416,03,Jordan,Umniah
+416,77,Jordan,Orange
+416,999,Jordan,Fix Line
+417,01,Syria,Syriatel Holdings
+417,02,Syria,MTN/Spacetel
+417,09,Syria,Syriatel Holdings
+418,05,Iraq,Asia Cell
+418,08,Iraq,Sanatel
+418,20,Iraq,Zain
+418,30,Iraq,Orascom Telecom
+418,30,Iraq,Zain
+418,40,Iraq,Korek
+418,45,Iraq,Mobitel
+418,66,Iraq,Fastlink
+418,82,Iraq,Korek
+418,92,Iraq,Itisaluna and Kalemat
+419,02,Kuwait,Zain
+419,03,Kuwait,Ooredoo
+419,04,Kuwait,Viva
+419,999,Kuwait,Fix Line
+420,01,Saudi Arabia,STC/Al Jawal
+420,03,Saudi Arabia,Etihad/Etisalat/Mobily
+420,04,Saudi Arabia,Zain
+420,05,Saudi Arabia,Virgin Mobile
+420,06,Saudi Arabia,Lebara Mobile
+420,07,Saudi Arabia,Zain
+421,01,Yemen,Sabaphone
+421,02,Yemen,MTN/Spacetel
+421,03,Yemen,Yemen Mob. CDMA
+421,04,Yemen,HITS/Y Unitel
+421,999,Yemen,Fix Line
+422,02,Oman,Oman Mobile/GTO
+422,03,Oman,Nawras
+424,02,United Arab Emirates,Etisalat
+424,03,United Arab Emirates,DU
+425,01,Israel,Orange
+425,02,Israel,Cellcom
+425,03,Israel,Pelephone
+425,05,Palestinian Territory,Jawwal
+425,06,Palestinian Territory,Ooredoo
+425,07,Israel,Hot Mobile
+425,08,Israel,Golan Telecom
+425,09,Israel,We4G
+425,12,Israel,Pelephone
+425,13,Israel,Ituran
+425,14,Israel,YouPhone
+425,15,Israel,Home Cellular
+425,16,Israel,Rami Levy Communications
+425,17,Israel,Von waves
+425,19,Israel,019 Mobile
+425,19,Israel,Telzar/AZI
+425,22,Israel,Maskyoo
+425,23,Israel,Beezz
+425,299,Israel,Annatel Mobile
+425,299,Israel,Bynet
+425,299,Israel,Cellact
+425,299,Israel,Failed Calls
+425,299,Israel,T2T
+425,77,Israel,Hot Mobile
+426,01,Bahrain,Batelco
+426,02,Bahrain,Zain
+426,04,Bahrain,VIVA
+426,05,Bahrain,Royal Court
+426,299,Bahrain,Failed Calls
+426,999,Bahrain,Fix Line
+427,01,Qatar,Ooredoo/Qtel
+427,02,Qatar,Vodafone
+428,00,Mongolia,Skytel Co. Ltd
+428,88,Mongolia,Unitel
+428,91,Mongolia,Skytel Co. Ltd
+428,98,Mongolia,G-Mobile Corporation Ltd
+428,99,Mongolia,Mobicom
+429,01,Nepal,NT Mobile / Namaste
+429,02,Nepal,Ncell
+429,04,Nepal,Smart Cell
+429,999,Nepal,Fix Line
+430,02,United Arab Emirates,Etisalat
+431,02,United Arab Emirates,Etisalat
+432,11,Iran,MCI/TCI
+432,14,Iran,TKC/KFZO
+432,19,Iran,Mobile Telecommunications Company of Esfahan JV-PJS (MTCE)
+432,20,Iran,Rightel
+432,32,Iran,Taliya
+432,35,Iran,MTN/IranCell
+432,70,Iran,MTCE
+432,999,Iran,Fix Line
+434,01,Uzbekistan,Buztel
+434,02,Uzbekistan,Uzmacom
+434,04,Uzbekistan,Bee Line/Unitel
+434,05,Uzbekistan,Ucell/Coscom
+434,07,Uzbekistan,MTS/Uzdunrobita
+436,01,Tajikistan,Tcell/JC Somoncom
+436,02,Tajikistan,CJSC Indigo Tajikistan
+436,03,Tajikistan,Megafon
+436,04,Tajikistan,Babilon-M
+436,05,Tajikistan,Bee Line
+436,12,Tajikistan,Tcell/JC Somoncom
+437,01,Kyrgyzstan,Beeline
+437,02,Kyrgyzstan,KT Mobile
+437,03,Kyrgyzstan,Sem Mobile
+437,05,Kyrgyzstan,MegaCom
+437,09,Kyrgyzstan,O!
+437,10,Kyrgyzstan,Saima
+437,299,Kyrgyzstan,Failed Calls
+438,01,Turkmenistan,MTS/Barash Communication
+438,02,Turkmenistan,Altyn Asyr/TM-Cell
+440,00,Japan,SoftBank
+440,00,Japan,Y-Mobile
+440,01,Japan,NTT DoCoMo
+440,01,Japan,SoftBank
+440,02,Japan,NTT DoCoMo
+440,03,Japan,NTT DoCoMo
+440,04,Japan,SoftBank
+440,05,Japan,SoftBank
+440,06,Japan,SoftBank
+440,07,Japan,KDDI
+440,08,Japan,KDDI
+440,09,Japan,NTT DoCoMo
+440,10,Japan,NTT DoCoMo
+440,11,Japan,NTT DoCoMo
+440,11,Japan,Rakuten Mobile
+440,12,Japan,NTT DoCoMo
+440,13,Japan,NTT DoCoMo
+440,14,Japan,NTT DoCoMo
+440,15,Japan,NTT DoCoMo
+440,16,Japan,NTT DoCoMo
+440,17,Japan,NTT DoCoMo
+440,18,Japan,NTT DoCoMo
+440,19,Japan,NTT DoCoMo
+440,20,Japan,SoftBank
+440,21,Japan,NTT DoCoMo
+440,21,Japan,SoftBank
+440,22,Japan,NTT DoCoMo
+440,23,Japan,NTT DoCoMo
+440,24,Japan,NTT DoCoMo
+440,25,Japan,NTT DoCoMo
+440,26,Japan,NTT DoCoMo
+440,27,Japan,NTT DoCoMo
+440,28,Japan,NTT DoCoMo
+440,29,Japan,NTT DoCoMo
+440,30,Japan,NTT DoCoMo
+440,31,Japan,NTT DoCoMo
+440,32,Japan,NTT DoCoMo
+440,33,Japan,NTT DoCoMo
+440,34,Japan,NTT DoCoMo
+440,35,Japan,NTT DoCoMo
+440,36,Japan,NTT DoCoMo
+440,37,Japan,NTT DoCoMo
+440,38,Japan,NTT DoCoMo
+440,39,Japan,NTT DoCoMo
+440,40,Japan,SoftBank
+440,41,Japan,SoftBank
+440,42,Japan,SoftBank
+440,43,Japan,SoftBank
+440,44,Japan,SoftBank
+440,45,Japan,SoftBank
+440,46,Japan,SoftBank
+440,47,Japan,SoftBank
+440,48,Japan,SoftBank
+440,49,Japan,NTT DoCoMo
+440,50,Japan,KDDI
+440,51,Japan,KDDI
+440,52,Japan,KDDI
+440,53,Japan,KDDI
+440,54,Japan,KDDI
+440,55,Japan,KDDI
+440,56,Japan,KDDI
+440,58,Japan,NTT DoCoMo
+440,60,Japan,NTT DoCoMo
+440,61,Japan,NTT DoCoMo
+440,62,Japan,NTT DoCoMo
+440,63,Japan,NTT DoCoMo
+440,64,Japan,NTT DoCoMo
+440,65,Japan,NTT DoCoMo
+440,66,Japan,NTT DoCoMo
+440,67,Japan,NTT DoCoMo
+440,68,Japan,NTT DoCoMo
+440,69,Japan,NTT DoCoMo
+440,70,Japan,KDDI
+440,71,Japan,KDDI
+440,72,Japan,KDDI
+440,73,Japan,KDDI
+440,74,Japan,KDDI
+440,75,Japan,KDDI
+440,76,Japan,KDDI
+440,77,Japan,KDDI
+440,78,Japan,Okinawa Cellular
+440,79,Japan,KDDI
+440,80,Japan,KDDI
+440,81,Japan,KDDI
+440,82,Japan,KDDI
+440,83,Japan,KDDI
+440,84,Japan,KDDI
+440,85,Japan,KDDI
+440,86,Japan,KDDI
+440,87,Japan,NTT DoCoMo
+440,88,Japan,KDDI
+440,89,Japan,KDDI
+440,90,Japan,SoftBank
+440,92,Japan,SoftBank
+440,93,Japan,SoftBank
+440,94,Japan,SoftBank
+440,95,Japan,SoftBank
+440,96,Japan,SoftBank
+440,97,Japan,SoftBank
+440,98,Japan,SoftBank
+440,99,Japan,NTT DoCoMo
+441,40,Japan,NTT DoCoMo
+441,41,Japan,NTT DoCoMo
+441,42,Japan,NTT DoCoMo
+441,43,Japan,NTT DoCoMo
+441,44,Japan,NTT DoCoMo
+441,45,Japan,NTT DoCoMo
+441,61,Japan,SoftBank
+441,62,Japan,SoftBank
+441,63,Japan,SoftBank
+441,64,Japan,SoftBank
+441,65,Japan,SoftBank
+441,70,Japan,KDDI
+441,90,Japan,NTT DoCoMo
+441,91,Japan,NTT DoCoMo
+441,92,Japan,NTT DoCoMo
+441,93,Japan,NTT DoCoMo
+441,94,Japan,NTT DoCoMo
+441,98,Japan,NTT DoCoMo
+441,99,Japan,NTT DoCoMo
+450,02,South Korea,olleh / KT
+450,03,South Korea,SK Telecom
+450,04,South Korea,olleh / KT
+450,05,South Korea,SK Telecom
+450,06,South Korea,LG U+
+450,07,South Korea,KT Powertel
+450,08,South Korea,olleh / KT
+450,11,South Korea,SK Telecom
+450,12,South Korea,SK Telecom
+450,299,South Korea,Failed Calls
+452,01,Vietnam,MobiFone
+452,02,Vietnam,VinaPhone
+452,03,Vietnam,S-Fone/Telecom
+452,04,Vietnam,Viettel
+452,05,Vietnam,Vietnamobile
+452,06,Vietnam,Viettel
+452,07,Vietnam,Gmobile
+452,08,Vietnam,I-Telecom
+452,09,Vietnam,Reddi
+454,00,Hongkong,CSL Ltd.
+454,01,Hongkong,Citic Telecom Ltd.
+454,02,Hongkong,CSL Ltd.
+454,03,Hongkong,H3G/Hutchinson
+454,04,Hongkong,H3G/Hutchinson
+454,05,Hongkong,H3G/Hutchinson
+454,06,Hongkong,Vodafone/SmarTone
+454,07,Hongkong,China Unicom Ltd
+454,08,Hongkong,Truephone
+454,09,Hongkong,China Motion
+454,10,Hongkong,CSL/New World PCS Ltd.
+454,11,Hongkong,China-HongKong Telecom Ltd (CHKTL)
+454,12,Hongkong,China Mobile/Peoples
+454,13,Hongkong,China Mobile/Peoples
+454,14,Hongkong,H3G/Hutchinson
+454,15,Hongkong,Vodafone/SmarTone
+454,16,Hongkong,HKT/PCCW
+454,17,Hongkong,Vodafone/SmarTone
+454,18,Hongkong,CSL Ltd.
+454,19,Hongkong,HKT/PCCW
+454,20,Hongkong,HKT/PCCW
+454,24,Hongkong,Multibyte Info Technology Ltd
+454,28,Hongkong,China Mobile/Peoples
+454,29,Hongkong,HKT/PCCW
+454,31,Hongkong,CTExcel
+454,40,Hongkong,shared by private TETRA systems
+454,47,Hongkong,shared by private TETRA systems
+455,00,Macao,Smartone Mobile
+455,01,Macao,C.T.M. TELEMOVEL+
+455,02,Macao,China Telecom
+455,03,Macao,Hutchison Telephone Co. Ltd
+455,04,Macao,C.T.M. TELEMOVEL+
+455,05,Macao,Hutchison Telephone Co. Ltd
+455,06,Macao,Smartone Mobile
+456,01,Cambodia,Cellcard
+456,02,Cambodia,Smart
+456,03,Cambodia,QB/Cambodia Adv. Comms.
+456,04,Cambodia,QB
+456,05,Cambodia,Smart
+456,06,Cambodia,Smart
+456,08,Cambodia,Metfone
+456,09,Cambodia,Sotelco/Beeline
+456,11,Cambodia,Seatel
+456,18,Cambodia,Cellcard
+456,299,Cambodia,CooTel
+456,299,Cambodia,MPTC
+457,01,Laos,Lao Tel
+457,02,Laos,ETL Mobile
+457,03,Laos,UNITEL/LAT
+457,08,Laos,Beeline/Tigo/Millicom
+460,00,China,China Mobile GSM
+460,01,China,China Unicom
+460,02,China,China Mobile GSM
+460,03,China,China Telecom
+460,04,China,China Space Mobile Satellite Telecommunications Co. Ltd (China Spacecom)
+460,05,China,China Telecom
+460,06,China,China Unicom
+460,07,China,China Mobile GSM
+460,999,China,Fix Line
+466,01,Taiwan,Far EasTone
+466,02,Taiwan,Far EasTone
+466,03,Taiwan,Far EasTone
+466,05,Taiwan,Asia Pacific Telecom Co. Ltd (APT)
+466,06,Taiwan,Far EasTone
+466,07,Taiwan,Far EasTone
+466,09,Taiwan,VMAX Telecom Co. Ltd
+466,10,Taiwan,Global Mobile Corp.
+466,11,Taiwan,Chunghwa Telecom LDM
+466,56,Taiwan,International Telecom Co. Ltd (FITEL)
+466,68,Taiwan,ACeS Taiwan - ACeS Taiwan Telecommunications Co Ltd
+466,88,Taiwan,KG Telecom
+466,89,Taiwan,T-Star/VIBO
+466,90,Taiwan,T-Star/VIBO
+466,92,Taiwan,Chunghwa Telecom LDM
+466,93,Taiwan,Mobitai
+466,97,Taiwan,Taiwan Cellular
+466,99,Taiwan,TransAsia
+467,192,North Korea,Koryolink
+467,193,North Korea,Sun Net
+467,299,North Korea,Failed Calls
+467,299,North Korea,Kangsung Net
+470,01,Bangladesh,GrameenPhone
+470,02,Bangladesh,Airtel
+470,03,Bangladesh,Banglalink
+470,04,Bangladesh,TeleTalk
+470,05,Bangladesh,Citycell
+470,06,Bangladesh,Citycell
+470,07,Bangladesh,Airtel
+470,07,Bangladesh,Airtel/Warid
+472,01,Maldives,Dhiraagu/C&W
+472,02,Maldives,Ooredo/Wataniya
+502,01,Malaysia,Art900
+502,10,Malaysia,DiGi
+502,11,Malaysia,Telekom Malaysia
+502,12,Malaysia,Maxis
+502,13,Malaysia,Celcom
+502,14,Malaysia,Telekom Malaysia
+502,150,Malaysia,Tune Talk
+502,151,Malaysia,Baraka Telecom Sdn Bhd
+502,152,Malaysia,Yes
+502,153,Malaysia,Webe Digital
+502,154,Malaysia,TT dotCom
+502,155,Malaysia,Samata Communications Sdn Bhd
+502,156,Malaysia,Altel Communications
+502,16,Malaysia,DiGi
+502,17,Malaysia,Maxis
+502,18,Malaysia,U Mobile
+502,19,Malaysia,Celcom
+502,195,Malaysia,XOX Com
+502,198,Malaysia,Celcom
+502,20,Malaysia,Electcoms Wireless Sdn Bhd
+502,299,Malaysia,MKN
+502,299,Malaysia,Maxis Broadband
+502,299,Malaysia,OCESB
+502,299,Malaysia,REDtone
+502,299,Malaysia,REDtone Mobile
+502,299,Malaysia,TT dotCom
+502,299,Malaysia,Y-Max
+502,999,Malaysia,Fix Line
+505,01,Australia,Telstra
+505,02,Australia,Optus
+505,03,Australia,Vodafone
+505,04,Australia,Department of Defense
+505,05,Australia,The Ozitel Network Pty.
+505,06,Australia,H3G Ltd.
+505,06,Australia,Vodafone
+505,07,Australia,Vodafone
+505,08,Australia,Railcorp/Vodafone
+505,09,Australia,Airnet Commercial Australia Ltd..
+505,10,Australia,Norfolk Telecom
+505,11,Australia,Telstra
+505,12,Australia,H3G Ltd.
+505,12,Australia,Vodafone
+505,13,Australia,RailCorp
+505,13,Australia,Railcorp/Vodafone
+505,14,Australia,AAPT Ltd.
+505,16,Australia,VicTrack
+505,19,Australia,Lycamobile
+505,24,Australia,Advanced Comm Tech Pty.
+505,26,Australia,Sinch
+505,299,Australia,ACMA
+505,299,Australia,Get SIM
+505,299,Australia,Symbio
+505,30,Australia,Compatel
+505,35,Australia,MessageBird
+505,39,Australia,Telstra
+505,50,Australia,Pivotel
+505,71,Australia,Telstra
+505,72,Australia,Telstra
+505,88,Australia,Pivotel
+505,88,Australia,Pivotel Group Ltd
+505,90,Australia,Optus
+505,99,Australia,Railcorp/Vodafone
+505,999,Australia,Fix Line
+510,00,Indonesia,PT Pasifik Satelit Nusantara (PSN)
+510,01,Indonesia,Indosat/Satelindo/M3
+510,07,Indonesia,Flexi (PT Telkom) (CDMA)
+510,07,Indonesia,Telkomsel
+510,08,Indonesia,Axis/Natrindo
+510,09,Indonesia,PT Smartfren Telecom Tbk
+510,10,Indonesia,Telkomsel
+510,11,Indonesia,PT. Excelcom
+510,21,Indonesia,Indosat/Satelindo/M3
+510,27,Indonesia,PT Sampoerna Telekomunikasi Indonesia (STI)
+510,28,Indonesia,PT Smartfren Telecom Tbk
+510,89,Indonesia,H3G CP
+510,99,Indonesia,Esia (PT Bakrie Telecom) (CDMA)
+510,999,Indonesia,Fix Line
+514,01,East Timor,Telkomcel
+514,02,East Timor,Timor Telecom
+514,03,East Timor,Telemor
+514,299,East Timor,Failed Calls
+514,999,East Timor,Fix Line
+515,01,Philippines,Globe Telecom
+515,02,Philippines,Globe Telecom
+515,03,Philippines,Smart
+515,05,Philippines,SUN/Digitel
+515,18,Philippines,RED Mobile/Cure
+515,88,Philippines,Next Mobile
+515,999,Philippines,Fix Line
+520,00,Thailand,Hutch/CAT CDMA
+520,01,Thailand,AIS/Advanced Info Service
+520,03,Thailand,AIS/Advanced Info Service
+520,04,Thailand,True Move/Orange
+520,05,Thailand,Total Access (DTAC)
+520,15,Thailand,ACT Mobile
+520,18,Thailand,Total Access (DTAC)
+520,20,Thailand,ACeS Thailand - ACeS Regional Services Co Ltd
+520,23,Thailand,Digital Phone Co.
+520,99,Thailand,True Move/Orange
+520,999,Thailand,Fix Line
+525,01,Singapore,Singtel
+525,02,Singapore,Singtel
+525,03,Singapore,MobileOne Ltd
+525,05,Singapore,Starhub
+525,06,Singapore,Starhub
+525,07,Singapore,Singtel
+525,12,Singapore,GRID Communications Pte Ltd
+525,999,Singapore,Fix Line
+528,01,Brunei,Telekom Brunei Bhd (TelBru)
+528,02,Brunei,b-mobile
+528,11,Brunei,Datastream (DTSCom)
+530,01,New Zealand,Vodafone
+530,02,New Zealand,Spark Mobile
+530,03,New Zealand,Walker Wireless Ltd.
+530,04,New Zealand,Telstra
+530,05,New Zealand,Spark Mobile
+530,24,New Zealand,2degrees
+530,28,New Zealand,2degrees
+530,999,New Zealand,Fix Line
+537,01,Papua New Guinea,Pacific Mobile
+537,02,Papua New Guinea,GreenCom PNG Ltd
+537,03,Papua New Guinea,Digicel
+537,999,Papua New Guinea,Fix Line
+539,01,Tonga,Tonga Communications
+539,43,Tonga,Shoreline Communication
+539,88,Tonga,Digicel
+539,999,Tonga,Fix Line
+540,01,Solomon Islands,BREEZE
+540,02,Solomon Islands,bemobile
+540,10,Solomon Islands,BREEZE
+541,01,Vanuatu,SMILE
+541,05,Vanuatu,DigiCel
+542,01,Fiji,Vodafone
+542,02,Fiji,DigiCell
+543,01,Wallis and Futuna,Manuia
+543,299,Wallis and Futuna,Failed Calls
+544,11,American Samoa,BlueSky
+544,780,American Samoa,ASTCA Mobile
+545,09,Kiribati,Kiribati Frigate
+546,01,New Caledonia,OPT Mobilis
+547,15,French Polynesia,Pacific Mobile Telecom (PMT)
+547,20,French Polynesia,Vini/Tikiphone
+548,01,Cook Islands,Vodafone / Bluesky
+549,01,Samoa,Telecom Samoa Cellular Ltd.
+549,27,Samoa,Samoatel Mobile
+549,999,Samoa,Fix Line
+550,01,Micronesia,FSM Telecommunications Corp.
+551,299,Marshall Islands,Failed Calls
+551,299,Marshall Islands,MINTA
+552,01,Palau,Palau National Communications Corp. (PNCC) (Palau
+552,02,Palau,PECI/PalauTel (Palau
+552,80,Palau,Palau Mobile Corp. (PMC) (Palau
+553,01,Tuvalu,Tuvalu Telecommunication Corporation (TTC)
+555,01,Niue,Niue Telecom
+602,01,Egypt,Orange
+602,02,Egypt,Vodafone
+602,03,Egypt,Etisalat
+602,04,Egypt,WE
+602,299,Egypt,Failed Calls
+603,01,Algeria,Mobilis
+603,02,Algeria,Djezzy
+603,03,Algeria,Ooredoo
+604,00,Morocco,Orange
+604,01,Morocco,IAM
+604,02,Morocco,inwi
+604,04,Morocco,Al Houria Telecom
+604,05,Morocco,inwi
+604,06,Morocco,IAM
+604,99,Morocco,Al Houria Telecom
+605,01,Tunisia,Orange
+605,02,Tunisia,TT Mobile
+605,03,Tunisia,Ooredoo
+605,06,Tunisia,Lycamobile
+605,999,Tunisia,Fix Line
+606,00,Libya,Libyana
+606,01,Libya,Al-Madar
+606,02,Libya,Al-Madar
+606,03,Libya,LibyaPhone Mobile
+606,06,Libya,Hatef
+607,01,Gambia,Gamcel
+607,02,Gambia,Africel
+607,03,Gambia,Comium
+607,04,Gambia,QCell
+608,01,Senegal,Orange
+608,02,Senegal,Free
+608,03,Senegal,Expresso
+608,04,Senegal,HAYO
+608,299,Senegal,2s Mobile
+608,299,Senegal,Promobile
+609,01,Mauritania,Mattel
+609,02,Mauritania,Chinguitel
+609,10,Mauritania,Mauritel
+610,01,Mali,Malitel
+610,02,Mali,Orange
+610,03,Mali,Telecel
+611,01,Guinea,Orange
+611,02,Guinea,SotelGui
+611,03,Guinea,Intercel
+611,04,Guinea,MTN
+611,05,Guinea,Cellcom
+612,01,Ivory Coast,Comstar
+612,02,Ivory Coast,Moov
+612,03,Ivory Coast,Orange
+612,04,Ivory Coast,Comium
+612,05,Ivory Coast,MTN
+612,06,Ivory Coast,OriCell
+612,07,Ivory Coast,Aircomm SA
+613,01,Burkina Faso,Telmob
+613,02,Burkina Faso,Orange
+613,03,Burkina Faso,Telecel
+614,01,Niger,Niger Telecoms
+614,02,Niger,Airtel
+614,03,Niger,Moov
+614,04,Niger,Orange
+615,01,Togo,Togo Cellulaire / TogoCel
+615,02,Togo,Telecel/MOOV
+615,03,Togo,Atlantique Telecom / Moov
+615,03,Togo,Telecel/MOOV
+616,01,Benin,Libercom
+616,02,Benin,Moov
+616,03,Benin,MTN
+616,04,Benin,Bell Benin/BBCOM
+616,05,Benin,GloMobile
+617,01,Mauritius,my.t mobile
+617,02,Mauritius,Chili
+617,03,Mauritius,Chili
+617,10,Mauritius,Emtel
+618,01,Liberia,MTN / Lonestar
+618,02,Liberia,Libercell
+618,04,Liberia,Novafone
+618,07,Liberia,Orange
+618,20,Liberia,LibTelco
+619,01,Sierra Leone,Orange
+619,02,Sierra Leone,Tigo/Millicom
+619,03,Sierra Leone,Africell
+619,04,Sierra Leone,Comium
+619,05,Sierra Leone,Africell
+619,07,Sierra Leone,Qcell
+619,25,Sierra Leone,Mobitel
+619,299,Sierra Leone,IPTel
+619,299,Sierra Leone,Onlime
+619,299,Sierra Leone,SierraTel
+620,01,Ghana,MTN
+620,02,Ghana,Vodafone
+620,03,Ghana,Airtel
+620,04,Ghana,Expresso Ghana Ltd
+620,05,Ghana,National Security
+620,06,Ghana,Airtel
+620,07,Ghana,Glo
+620,08,Ghana,Surfline
+620,299,Ghana,Comsys
+621,01,Nigeria,Visafone
+621,20,Nigeria,Airtel
+621,25,Nigeria,Visafone
+621,27,Nigeria,Smile
+621,299,Nigeria,Alpha Technologies
+621,299,Nigeria,Zodafones
+621,30,Nigeria,MTN
+621,40,Nigeria,ntel
+621,50,Nigeria,Glo Mobile
+621,60,Nigeria,9mobile
+621,99,Nigeria,Starcomms
+622,01,Chad,Airtel
+622,02,Chad,Tchad Mobile
+622,03,Chad,Moov
+622,04,Chad,Salam
+623,01,Central African Republic,Moov
+623,02,Central African Republic,Telecel
+623,03,Central African Republic,Orange
+623,04,Central African Republic,Azur
+623,299,Central African Republic,Failed Calls
+623,299,Central African Republic,Socatel
+624,01,Cameroon,MTN
+624,02,Cameroon,Orange
+624,04,Cameroon,Nexttel
+625,01,Cape Verde,CVMovel
+625,02,Cape Verde,Unitel T+
+626,01,Sao Tome and Principe,CSTmovel
+626,02,Sao Tome and Principe,Unitel
+627,01,Equatorial Guinea,Orange
+627,03,Equatorial Guinea,Muni
+627,299,Equatorial Guinea,Failed Calls
+628,01,Gabon,Libertis
+628,02,Gabon,MOOV/Telecel
+628,03,Gabon,Airtel
+628,04,Gabon,Azur/Usan S.A.
+628,299,Gabon,Failed Calls
+629,01,Congo,Airtel
+629,02,Congo,Azur SA (ETC)
+629,07,Congo,Warid
+629,10,Congo,MTN
+630,01,Democratic Republic of Congo,Vodacom
+630,02,Democratic Republic of Congo,Airtel
+630,05,Democratic Republic of Congo,Supercell
+630,299,Democratic Republic of Congo,Failed Calls
+630,299,Democratic Republic of Congo,Tatem
+630,86,Democratic Republic of Congo,Orange
+630,88,Democratic Republic of Congo,Yozma Timeturns
+630,89,Democratic Republic of Congo,TIGO/Oasis
+630,90,Democratic Republic of Congo,Africell
+631,02,Angola,Unitel
+631,04,Angola,MoviCel
+632,01,Guinea-Bissau,Guinetel
+632,02,Guinea-Bissau,MTN
+632,03,Guinea-Bissau,Orange
+632,999,Guinea-Bissau,Fix	Line
+633,01,Seychelles,Cable & Wireless
+633,02,Seychelles,Smartcom
+633,05,Seychelles,Intelvision
+633,10,Seychelles,Airtel
+634,00,Sudan,Canar Telecom
+634,01,Sudan,Zain
+634,02,Sudan,MTN
+634,03,Sudan,MTN
+634,05,Sudan,Canar Telecom
+634,06,Sudan,Zain
+634,07,Sudan,Sudani One
+634,08,Sudan,Canar Telecom
+634,15,Sudan,Sudani One
+634,22,Sudan,MTN
+634,999,Sudan,Fix Line
+635,10,Rwanda,MTN
+635,13,Rwanda,Airtel
+635,14,Rwanda,Airtel
+636,01,Ethiopia,Ethio Mobile
+637,01,Somalia,Telesom
+637,04,Somalia,Somafone
+637,10,Somalia,Nationlink
+637,19,Somalia,Hormuud
+637,299,Somalia,AirSom
+637,299,Somalia,NETCO
+637,299,Somalia,STG
+637,299,Somalia,SomNetworks
+637,30,Somalia,Golis
+637,50,Somalia,Hormuud
+637,60,Somalia,Nationlink
+637,70,Somalia,Onkod
+637,71,Somalia,Somtel
+637,82,Somalia,Telcom Mobile
+638,01,Djibouti,Evatis
+639,01,Kenya,Safaricom
+639,02,Kenya,Safaricom
+639,03,Kenya,Airtel
+639,04,Kenya,Mobile Pay
+639,05,Kenya,Airtel
+639,06,Kenya,Finserve Africa
+639,07,Kenya,Telkom
+639,09,Kenya,Homeland Media
+639,10,Kenya,Jamii Telecommunications
+639,11,Kenya,Jambo Telcoms
+639,12,Kenya,Infura
+639,299,Kenya,eferio
+640,01,Tanzania,Tri Telecomm. Ltd.
+640,02,Tanzania,Tigo / MIC
+640,03,Tanzania,Zanzibar Telecom / Zantel
+640,04,Tanzania,Vodacom
+640,05,Tanzania,Airtel
+640,06,Tanzania,Dovetel (T) Ltd
+640,07,Tanzania,Tanzania Telecommunication Corporation
+640,08,Tanzania,Benson Informatics Ltd
+640,09,Tanzania,Halotel / Viettel
+640,11,Tanzania,Smile Communications
+640,13,Tanzania,WiAfrica
+640,14,Tanzania,MO Mobile
+640,99,Tanzania,Mkulima African Telecommunication
+641,01,Uganda,Airtel
+641,04,Uganda,Lycamobile
+641,10,Uganda,MTN
+641,11,Uganda,Mango
+641,14,Uganda,Orange
+641,18,Uganda,Suretelecom Uganda Ltd
+641,22,Uganda,Airtel
+641,30,Uganda,K2 Telecom Ltd
+641,33,Uganda,Smile
+641,66,Uganda,i-Tel Ltd
+641,999,Uganda,Fix Line
+642,01,Burundi,Leo
+642,02,Burundi,Africel / Safaris
+642,03,Burundi,ONAMOB
+642,07,Burundi,Smart
+642,08,Burundi,Lumitel
+642,82,Burundi,Leo
+642,999,Burundi,Fix	Line
+643,01,Mozambique,TMCEL
+643,03,Mozambique,Movitel
+643,04,Mozambique,Vodacom
+645,01,Zambia,Airtel
+645,02,Zambia,MTN
+645,03,Zambia,Zamtel
+645,299,Zambia,Failed Calls
+646,01,Madagascar,Airtel
+646,02,Madagascar,Orange
+646,03,Madagascar,Sacel
+646,04,Madagascar,Telma
+646,299,Madagascar,Bip
+647,00,Reunion,Orange
+647,01,Mayotte,Maore Mobile
+647,02,Reunion,Only
+647,03,Reunion,Only
+647,04,Reunion,ZEOP Mobile
+647,10,Mayotte,SFR
+647,10,Reunion,SFR
+648,01,Zimbabwe,NetOne
+648,03,Zimbabwe,Telecel
+648,04,Zimbabwe,Econet
+649,01,Namibia,MTC
+649,02,Namibia,Switch/Nam. Telec.
+649,03,Namibia,TN Mobile
+649,299,Namibia,Demshi
+650,01,Malawi,TNM
+650,10,Malawi,Airtel
+651,01,Lesotho,Vodacom
+651,02,Lesotho,Econet
+652,01,Botswana,Mascom
+652,02,Botswana,Orange
+652,04,Botswana,beMobile
+653,01,Swaziland,EswatiniTelecom
+653,02,Swaziland,Eswatini Mobile
+653,10,Swaziland,Swazi MTN
+654,01,Comoros,HURI
+654,02,Comoros,Telma
+654,299,Comoros,Failed Calls
+655,01,South Africa,Vodacom
+655,02,South Africa,Telkom
+655,05,South Africa,Telkom
+655,06,South Africa,Sentech
+655,07,South Africa,Cell C
+655,10,South Africa,MTN
+655,12,South Africa,MTN
+655,19,South Africa,Rain
+655,21,South Africa,Cape Town Metropolitan
+655,299,South Africa,Lycamobile
+655,38,South Africa,Rain
+655,73,South Africa,Rain
+655,74,South Africa,Rain
+657,01,Eritrea,Eritel
+658,299,Saint Helena and Ascension and Tristan da Cunha,Failed Calls
+659,02,South Sudan,MTN
+659,03,South Sudan,Gemtel Ltd (South Sudan
+659,04,South Sudan,Network of The World Ltd (NOW) (South Sudan
+659,06,South Sudan,Zain
+659,299,South Sudan,Digitel
+659,299,South Sudan,Failed Calls
+702,099,Belize,Smart
+702,299,Belize,Failed Calls
+702,67,Belize,DigiCell
+702,68,Belize,International Telco (INTELCO)
+702,69,Belize,Smart
+704,01,Guatemala,Claro
+704,02,Guatemala,TIGO/COMCEL
+704,03,Guatemala,Telefonica
+706,01,El Salvador,CLARO/CTE
+706,02,El Salvador,Digicel
+706,03,El Salvador,Telemovil
+706,04,El Salvador,Telefonica
+706,05,El Salvador,INTELFON SA de CV
+708,001,Honduras,SERCOM/CLARO
+708,002,Honduras,Telefonica/CELTEL
+708,030,Honduras,HonduTel
+708,040,Honduras,Digicel
+710,21,Nicaragua,Empresa Nicaraguense de Telecomunicaciones SA (ENITEL)
+710,30,Nicaragua,Movistar
+710,73,Nicaragua,Claro
+710,999,Nicaragua,Fix Line
+712,01,Costa Rica,ICE
+712,02,Costa Rica,ICE
+712,03,Costa Rica,Claro
+712,04,Costa Rica,Movistar
+712,20,Costa Rica,Virtualis
+712,999,Costa Rica,Fix Line
+714,01,Panama,Cable & W./Mas Movil
+714,02,Panama,Movistar
+714,020,Panama,Movistar
+714,03,Panama,Claro
+714,04,Panama,Digicel
+714,999,Panama,Fix Line
+716,01,Peru,GlobalStar
+716,02,Peru,GlobalStar
+716,06,Peru,Movistar
+716,07,Peru,Nextel
+716,10,Peru,Claro /Amer.Mov./TIM
+716,15,Peru,Viettel Mobile
+716,17,Peru,Nextel
+716,20,Peru,Claro /Amer.Mov./TIM
+722,007,Argentina,Movistar
+722,007,Argentina,Movistar/Telefonica
+722,010,Argentina,Movistar
+722,020,Argentina,Nextel
+722,031,Argentina,Claro
+722,034,Argentina,Personal
+722,070,Argentina,Movistar
+722,070,Argentina,Movistar/Telefonica
+722,299,Argentina,Express
+722,299,Argentina,IPLAN
+722,299,Argentina,Imowi
+722,299,Argentina,Kallofer
+722,299,Argentina,Nuestro
+722,299,Argentina,Telecentro
+722,310,Argentina,Claro
+722,320,Argentina,Claro
+722,330,Argentina,Claro
+722,340,Argentina,Personal
+722,341,Argentina,Personal
+722,999,Argentina,Fix Line
+724,00,Brazil,Nextel (Telet)
+724,01,Brazil,Vivo S.A./Telemig
+724,02,Brazil,TIM
+724,03,Brazil,TIM
+724,04,Brazil,TIM
+724,05,Brazil,Claro/Albra/America Movil
+724,06,Brazil,Vivo S.A./Telemig
+724,07,Brazil,CTBC/Triangulo
+724,08,Brazil,TIM
+724,10,Brazil,Vivo S.A./Telemig
+724,11,Brazil,Vivo S.A./Telemig
+724,12,Brazil,Claro/Albra/America Movil
+724,15,Brazil,Sercontel Cel
+724,16,Brazil,Brazil Telcom
+724,19,Brazil,Vivo S.A./Telemig
+724,23,Brazil,Vivo S.A./Telemig
+724,24,Brazil,Amazonia Celular S/A
+724,26,Brazil,AmericaNet
+724,30,Brazil,Oi (TNL PCS / Oi)
+724,31,Brazil,Oi (TNL PCS / Oi)
+724,32,Brazil,CTBC Celular SA (CTBC)
+724,33,Brazil,CTBC Celular SA (CTBC)
+724,34,Brazil,CTBC Celular SA (CTBC)
+724,37,Brazil,Unicel do Brasil Telecomunicacoes Ltda
+724,38,Brazil,Claro/Albra/America Movil
+724,39,Brazil,Nextel (Telet)
+724,54,Brazil,PORTO SEGURO TELECOMUNICACOES
+730,00,Chile,TESAM SA
+730,01,Chile,Entel Telefonia Mov
+730,02,Chile,TELEFONICA
+730,03,Chile,Claro
+730,04,Chile,Nextel SA
+730,05,Chile,Nextel SA
+730,06,Chile,Blue Two Chile SA
+730,07,Chile,TELEFONICA
+730,08,Chile,VTR Banda Ancha SA
+730,09,Chile,Nextel SA
+730,10,Chile,Entel Telefonia
+730,11,Chile,Celupago SA
+730,12,Chile,Telestar Movil SA
+730,13,Chile,Tribe Mobile SPA
+730,14,Chile,Netline Telefonica Movil Ltda
+730,15,Chile,Cibeles Telecom SA
+730,19,Chile,Sociedad Falabella Movil SPA
+732,001,Colombia,Movistar
+732,002,Colombia,Edatel
+732,020,Colombia,UNE
+732,101,Colombia,Claro
+732,102,Colombia,Movistar
+732,103,Colombia,Tigo
+732,111,Colombia,Tigo
+732,123,Colombia,Movistar
+732,130,Colombia,Avantel
+732,142,Colombia,UNE
+732,154,Colombia,Virgin Mobile
+732,165,Colombia,Tigo
+732,187,Colombia,eTb
+732,199,Colombia,SUMA movil
+732,220,Colombia,Libre Tecnologias
+732,230,Colombia,Setroc Mobile
+732,240,Colombia,Flash Mobile
+732,299,Colombia,ATnet
+732,299,Colombia,Eztalk Mobile
+732,299,Colombia,Gomobile
+732,299,Colombia,Movil Exito
+732,299,Colombia,Plintron
+732,299,Colombia,TuCEL
+732,299,Colombia,Vilacom Mobile
+732,360,Colombia,WOM
+732,666,Colombia,Claro
+732,999,Colombia,Fix Line
+734,01,Venezuela,DigiTel C.A.
+734,02,Venezuela,DigiTel C.A.
+734,03,Venezuela,DigiTel C.A.
+734,04,Venezuela,Movistar/TelCel
+734,06,Venezuela,Movilnet C.A.
+736,01,Bolivia,Viva/Nuevatel
+736,02,Bolivia,Entel Pcs
+736,03,Bolivia,Tigo
+738,01,Guyana,DigiCel
+738,02,Guyana,Cellink Plus
+740,00,Ecuador,MOVISTAR/OteCel
+740,000,Ecuador,Failed Call(s)
+740,01,Ecuador,Claro/Porta
+740,02,Ecuador,CNT Mobile
+740,03,Ecuador,Tuenti
+744,01,Paraguay,Hola/VOX
+744,02,Paraguay,Claro/Hutchison
+744,03,Paraguay,Compa
+744,04,Paraguay,Tigo/Telecel
+744,05,Paraguay,TIM/Nucleo/Personal
+746,01,Suriname,Telesur
+746,02,Suriname,Telecommunicatiebedrijf Suriname (TELESUR)
+746,03,Suriname,Digicel
+746,04,Suriname,UNIQA
+746,999,Suriname,Fix Line
+748,00,Uruguay,Ancel/Antel
+748,01,Uruguay,Ancel/Antel
+748,03,Uruguay,Ancel/Antel
+748,07,Uruguay,MOVISTAR
+748,10,Uruguay,Claro/AM Wireless
+750,001,Falkland Islands,Sure
+901,05,Satellite Networks,Thuraya Satellite
+901,11,Satellite Networks,InMarSAT
+901,12,Satellite Networks,Maritime Communications Partner AS
+901,13,International Networks,Antarctica
+901,14,Satellite Networks,AeroMobile

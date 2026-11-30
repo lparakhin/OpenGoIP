@@ -1,16 +1,14 @@
 """Read-only observations from the SMBT32 firmware status response."""
 
 from dataclasses import dataclass
-import re
 from xml.etree import ElementTree
 
+from goipcore.sim_identity import ICCID, IMSI, MSISDN, identity
 from portal.db import now, uid
 
 
 SLOT_COUNT = 32
 STATUS_PATH = '/default/en_US/sim_status.xml'
-ICCID = re.compile(r'([0-9]{18,22})[Ff]?')
-IMSI = re.compile(r'([0-9]{6,15})')
 
 
 @dataclass(frozen=True)
@@ -20,11 +18,7 @@ class SlotObservation:
     power: str
     iccid: str | None = None
     imsi: str | None = None
-
-
-def identity(text, pattern):
-    match = pattern.fullmatch(text)
-    return match[1] if match and match[1].strip('0') else None
+    msisdn: str | None = None
 
 
 def parse_status(payload):
@@ -59,11 +53,12 @@ def parse_status(payload):
         # The same tag also occurs earlier with a human-readable label.
         present_flag = values(f'l{ordinal}_ol', {'0', '1'}) if power == 'on' else ''
         presence = {'0': 'absent', '1': 'present'}.get(present_flag, 'unknown')
-        iccid = imsi = None
+        iccid = imsi = number = None
         if presence == 'present':
             iccid = read_identity(f's{ordinal}_iccid', ICCID)
             imsi = read_identity(f's{ordinal}_imsi', IMSI)
-        observations.append(SlotObservation(ordinal, presence, power, iccid, imsi))
+            number = read_identity(f's{ordinal}_num', MSISDN)
+        observations.append(SlotObservation(ordinal, presence, power, iccid, imsi, number))
     if all(item.power == 'unknown' for item in observations):
         raise ValueError('No supported SIMbank slots in status response')
     return observations
@@ -72,13 +67,13 @@ def parse_status(payload):
 def store(db, device_id, generation, observed_at, observations):
     for card in observations:
         saved = db.execute(
-            'INSERT INTO simbank_observations (slot_id,radmin_generation,presence,power,iccid,imsi,observed_at) '
-            'SELECT id,?,?,?,?,?,? FROM slots WHERE device_id=? AND ordinal=? '
+            'INSERT INTO simbank_observations (slot_id,radmin_generation,presence,power,iccid,imsi,msisdn,observed_at) '
+            'SELECT id,?,?,?,?,?,?,? FROM slots WHERE device_id=? AND ordinal=? '
             'ON CONFLICT (slot_id) DO UPDATE SET radmin_generation=EXCLUDED.radmin_generation, '
-            'presence=EXCLUDED.presence,power=EXCLUDED.power,iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,'
+            'presence=EXCLUDED.presence,power=EXCLUDED.power,iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,msisdn=EXCLUDED.msisdn,'
             'observed_at=EXCLUDED.observed_at WHERE simbank_observations.observed_at<=EXCLUDED.observed_at '
             'RETURNING slot_id',
-            (generation, card.presence, card.power, card.iccid, card.imsi, observed_at, device_id, card.ordinal),
+            (generation, card.presence, card.power, card.iccid, card.imsi, card.msisdn, observed_at, device_id, card.ordinal),
         ).fetchone()
         if saved:
             reconcile_card(db, saved['slot_id'])
@@ -89,9 +84,9 @@ def detach_card(db, slot_id):
 
 
 def matches_card(record, iccid, imsi):
-    if record['iccid'] and iccid:
-        return record['iccid'] == iccid
-    return bool(record['imsi'] and imsi and record['imsi'] == imsi)
+    pairs = [(old, reported) for old, reported in ((record['iccid'], iccid), (record['imsi'], imsi))
+             if old and reported]
+    return bool(pairs) and all(old == reported for old, reported in pairs)
 
 
 def reconcile_card(db, slot_id):
@@ -130,15 +125,16 @@ def reconcile_card(db, slot_id):
             return
         if not matching:
             db.execute(
-                'INSERT INTO sims (id,label,iccid,imsi,group_id,slot_id,source_id,auto_discovered,created_at) '
-                'VALUES (?,?,?,?,?,?,?,TRUE,?)',
-                (uid(), 'SIM ' + (iccid or imsi)[-6:], iccid or '', imsi or '', group_id, slot_id,
+                'INSERT INTO sims (id,label,iccid,imsi,phone,group_id,slot_id,source_id,auto_discovered,created_at) '
+                'VALUES (?,?,?,?,?,?,?,?,TRUE,?)',
+                (uid(), 'SIM ' + (iccid or imsi)[-6:], iccid or '', imsi or '', observation['msisdn'] or '',
+                 group_id, slot_id,
                  observation['device_id'], now()),
             )
             return
         resident = matching[0]
     db.execute(
         "UPDATE sims SET slot_id=?,source_id=?,iccid=COALESCE(NULLIF(iccid,''),?),"
-        "imsi=COALESCE(NULLIF(imsi,''),?) WHERE id=?",
-        (slot_id, observation['device_id'], iccid or '', imsi or '', resident['id']),
+        "imsi=COALESCE(NULLIF(imsi,''),?),phone=COALESCE(NULLIF(phone,''),?) WHERE id=?",
+        (slot_id, observation['device_id'], iccid or '', imsi or '', observation['msisdn'] or '', resident['id']),
     )

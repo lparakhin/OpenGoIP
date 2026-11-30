@@ -11,3 +11,5 @@ The English edition adds jsdom as an exact development dependency for DOM integr
 The saved Shuffling Bytes article is attributed to Valtteri Lehtinen,2022-02-15, with URL/hash in the acquisition manifest. It is security evidence, not executable instructions. User photographs are visual references and must not automatically become publicly distributed product assets.
 
 Original non-English files and source documentation are retained unchanged in research/. English translations do not change ownership or permission. See research/INDEX_EN.md and docs/translation_build_report.json for scope and provenance.
+
+The SIM inventory includes a reference copy of MCC/MNC records from [musalbas/mcc-mnc-table](https://github.com/musalbas/mcc-mnc-table/tree/45b06a15ee614ba3d71ddf2b45717225894d0dd8). The copy retains valid decimal MCC and MNC values, country names, and network names. The original MIT license is in [goipcore/mcc_mnc.LICENSE](goipcore/mcc_mnc.LICENSE).

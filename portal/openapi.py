@@ -487,12 +487,17 @@ for name in ('devices','bindings'):
 gateway_registration_route = '/api/v1/devices/{id}/registration'
 operation('get', '/api/v1/ussd/{id}/transcript', 'Read the USSD request and session transcript',
           description='Operator or administrator access. The transcript contains persisted session steps.')
+paths['/api/v1/ussd']['post']['description'] = (
+    'For a native request, the assigned SIM must be present on the selected gateway line and have current cellular registration.'
+)
+paths['/api/v1/sims']['get']['description'] += ' The list includes the home network and visible gateway assignment.'
+paths['/api/v1/bindings']['get']['description'] += ' The list includes gateway confirmation and cellular registration.'
 connection_route = '/api/v1/device-connections'
 operation('get', connection_route, 'Read recent device connection events',
-          description='Administrator access. Shows the socket address and port and Remote SIM rejection details. Reported wire IDs are unverified.',
+          description='Administrator access. Shows the socket address and port and Remote SIM diagnostics. Rejected packets can contain unverified wire IDs.',
           params=tuple({'name': name, 'in': 'query', 'schema': schema} for name, schema in (
               ('device_id', string()), ('service', {'enum': ['radmin', 'sms', 'sim', 'provision']}),
-              ('result', {'enum': ['accepted', 'rejected', 'closed']}),
+              ('result', {'enum': ['accepted', 'rejected', 'closed', 'pending']}),
           )))
 paths[connection_route]['get']['responses']['200']['content']['application/json']['schema'] = {
     'type': 'object', 'properties': {'items': {'type': 'array', 'maxItems': 100, 'items': {

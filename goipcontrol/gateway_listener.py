@@ -11,7 +11,7 @@ from goipcore import remote, sms_wire
 
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
-from . import device_connections, gateway_registration as registration, native_sms
+from . import device_connections, gateway_registration as registration, gateway_sim, native_sms
 from .native_remote_web import NativeBroker, TcpStream, create_app as create_remote_app, device_host
 from .remote_lease import NATIVE_LOOPBACK_PORT, native_config
 from .sms_live import NativeSms
@@ -39,6 +39,7 @@ def sms_registration(settings, key, packet, source, port=None):
                     if native_sms.receive(db, key, credential, event, (source, port), SMS_PROFILE.keepalive_seconds):
                         return sms_wire.acknowledge(event)
                 elif registration.record(db, credential['generation'], (source, port)):
+                    gateway_sim.record(db, credential, event, (source, port))
                     device_connections.write(db, 'sms', 'udp', 'accepted', (source, port),
                                              credential['device_id'], credential['line'])
                     return sms_wire.acknowledge(event)
@@ -151,7 +152,8 @@ class RadminConnections:
             candidates = await asyncio.to_thread(radmin_candidates, self.settings, self.key, peer[0])
             result = await receive_radmin(reader, candidates)
             if result is None or not await asyncio.to_thread(accept_radmin, self.settings, result[0], peer):
-                await asyncio.to_thread(device_connections.rejected, self.settings, 'radmin', 'tcp', peer)
+                reason = 'radmin_registration_invalid' if result is None else 'credential_unavailable'
+                await asyncio.to_thread(device_connections.rejected, self.settings, 'radmin', 'tcp', peer, reason=reason)
                 return
             entry, incoming, secret, tail = result
             device_id = entry['device_id']

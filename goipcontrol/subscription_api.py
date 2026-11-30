@@ -9,6 +9,7 @@ from portal.db import uid
 from portal.permissions import visibility
 from portal.resources import APIError, audit, row
 
+from .gateway_sim import binding_reports
 from . import activity, balance, free_calls, network_store
 from .jobs import QueueError
 from .subscription_store import binding_for, live_context
@@ -132,17 +133,27 @@ def summary_value(db, user, sim, now):
                    'home':report['subscription']['home_plmn'],'serving':report['serving']['plmn'],
                    'observed_at':(domain['report']['observed_at'] or domain['report']['received_at']) if domain['report'] else None,
                    'gateway':report['gateway'],'gateway_id':line['device_id'],'site_id':report['site_id'],'cell':cell,'signal':signal}
+    native = binding_reports(db, [line['id']]).get(line['id']) if line else None
+    if native and native['binding_id'] == bound['id']:
+        bound = {**bound, 'observed_state': native['observed_state'], 'state': native['binding_state']}
+        if native['registration_state'] in ('registered', 'not_registered'):
+            if not network or network['freshness'] != 'fresh' or network['registration_state'] == 'unknown':
+                network = {**(network or {}), 'registration_state': native['registration_state'],
+                           'freshness': 'fresh', 'roaming_state': 'unknown',
+                           'observed_at': native['gateway_observed_at'], 'gateway_id': line['device_id']}
+        elif native['binding_state'] == 'different_sim':
+            network = None
     balance_value = balance.projection(db, sim, now)
     operations = activity_for(db, sim, now)
     critical = balance_value['health'] == 'critical' or (network and network['registration_state'] == 'denied') or operations['state'] in ('overdue','failed','unknown')
-    overall = 'critical' if critical else ('healthy' if network and network['registration_state'].startswith('registered_')
+    overall = 'critical' if critical else ('healthy' if network and network['registration_state'].startswith('registered')
                                            and balance_value['health']=='healthy' and operations['state']=='healthy' else 'mixed')
     return {'id':sim['id'],'label':sim['label'],'group_id':sim['group_id'],'enabled':bool(sim['enabled']),
             'imsi_suffix':sim['imsi'][-4:] if len(sim['imsi']) > 4 else None,
             'iccid_suffix':sim['iccid'][-4:] if len(sim['iccid']) > 4 else None,
             'source_id':sim['source_id'],'source':source['kind'] if source else None,
             'source_ready':bool(source and source['enabled']), 'provider_site_id':source['site_id'] if source else None,
-            'binding':{key:bound[key] for key in ('id','line_id','generation','desired_state','observed_state')} if bound else None,
+            'binding':{key:bound.get(key) for key in ('id','line_id','generation','desired_state','observed_state','state')} if bound else None,
             'network':network or {'registration_state':'not_observed' if bound else 'unbound','freshness':'unknown','roaming_state':'unknown'},
             'balance':{key:balance_value[key] for key in ('state','health','current','last_known')},
             'activity':{key:operations[key] for key in ('state','policy','actions')},'overall':overall}
@@ -208,11 +219,11 @@ def read(db, user, path, query):
         items = summarize(db,user,query,now)
         if path.endswith('/export'):
             return export(items)
-        counters = {'total':len(items),'registered':sum(i['network']['registration_state'].startswith('registered_') for i in items),
+        counters = {'total':len(items),'registered':sum(i['network']['registration_state'].startswith('registered') for i in items),
                     'searching':sum(i['network']['registration_state']=='searching' for i in items),
                     'denied':sum(i['network']['registration_state']=='denied' for i in items),
                     'unknown_or_stale':sum(i['network']['freshness'] in ('unknown','stale') for i in items),
-                    'unbound':sum(i['binding'] is None for i in items),
+                    'unbound':sum(i['binding'] is None or i['binding']['observed_state'] != 'bound' for i in items),
                     'low_balance':sum(i['balance']['health']=='low' for i in items),
                     'critical_balance':sum(i['balance']['health']=='critical' for i in items),
                     'missing_balance':sum(i['balance']['current'] is None for i in items),

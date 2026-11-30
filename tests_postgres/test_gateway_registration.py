@@ -99,9 +99,37 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertEqual(response.status_code, 202, response.text)
                 return response.json()['id']
 
+            def unavailable(reason):
+                result = admin.post('/api/v1/ussd', json={'line_id': line, 'command': '*123#'},
+                                    headers={**headers, 'Idempotency-Key': uuid4().hex})
+                self.assertEqual(result.status_code, 409, result.text)
+                self.assertIn(reason, result.text)
+
+            unavailable('confirmed')
+            sim = admin.post('/api/v1/sims', json={'label': 'Bench card', 'imsi': '250010123456789'},
+                             headers={**headers, 'Idempotency-Key': uuid4().hex}).json()['id']
+            prior_report = b'req:1;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;'
+            self.assertIsNotNone(gateway_listener.sms_registration(
+                self.settings, bytes.fromhex('a1' * 32), prior_report, '127.0.0.1', 17000,
+            ))
+            assignment = admin.post('/api/v1/bindings', json={'sim_id': sim, 'line_id': line},
+                                    headers={**headers, 'Idempotency-Key': uuid4().hex}).json()['id']
+            unavailable('confirmed')
+
+            def registered():
+                card = admin.get('/api/v1/sims/' + sim).json()
+                self.assertEqual((card['imsi'], card['iccid'], card['phone']),
+                                 ('250010123456789', '8912345678901234567', '+12025550101'))
+                self.assertEqual((card['home_country'], card['home_operator'], card['serving_operator']),
+                                 ('Russia', 'MTS', 'Fixture serving network'))
+                self.assertEqual((card['line_id'], card['binding_state']), (line, 'bound'))
+                binding = admin.get('/api/v1/bindings/' + assignment).json()
+                self.assertEqual((binding['observed_state'], binding['registration_state']), ('bound', 'registered'))
+                self.assertTrue(admin.get('/api/v1/lines/' + line).json()['ussd_ready'])
+                return submit('ussd', {'command': '*123#'})
+
             sms_id = submit('messages', {'recipient': '+12025550100', 'text': 'Synthetic message'})
-            ussd_id = submit('ussd', {'command': '*123#'})
-            asyncio.run(self.exchange_native_messages())
+            ussd_id = asyncio.run(self.exchange_native_messages(unavailable, registered))
             inbox = admin.get('/api/v1/messages?direction=incoming').json()['items']
             self.assertEqual([(item['sender'], item['text']) for item in inbox], [('SUPPORT', 'Synthetic inbound')])
             submitted = admin.get('/api/v1/messages/' + sms_id).json()
@@ -109,8 +137,16 @@ class GatewayRegistrationTests(PostgresCase):
             transcript = admin.get(f'/api/v1/ussd/{ussd_id}/transcript').json()
             self.assertEqual(transcript['job']['status'], 'succeeded')
             self.assertEqual(transcript['request']['response'], 'Synthetic USSD reply')
+            with Connection(self.settings) as db:
+                db.execute("UPDATE bindings SET created_at=(clock_timestamp()-interval '2 minutes')::text WHERE id=?",
+                           (assignment,))
+                db.execute("UPDATE gateway_sim_observations SET observed_at=observed_at-interval '61 seconds'")
+            unavailable('confirmed')
+            binding = admin.get('/api/v1/bindings/' + assignment).json()
+            self.assertEqual(binding['binding_state'], 'observation_stale')
+            self.assertFalse(admin.get('/api/v1/lines/' + line).json()['ussd_ready'])
 
-    async def exchange_native_messages(self):
+    async def exchange_native_messages(self, unavailable, registered):
         loop = asyncio.get_running_loop()
         key = bytes.fromhex('a1' * 32)
         udp = gateway_listener.SmsDatagrams(self.settings, key, DeviceNetworks('127.0.0.0/8'))
@@ -130,8 +166,14 @@ class GatewayRegistrationTests(PostgresCase):
             return packet
 
         try:
-            await send(b'req:1;id:fixture-line;pass:fixture-sms-key;')
+            heartbeat = (b'id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                         b'iccid:8912345678901234567;num:+12025550101;pro:Fixture serving network;')
+            await send(b'req:1;' + heartbeat + b'gsm_status:LOGOUT;')
             self.assertEqual(await read(), b'reg:1;status:200;v:0.18;')
+            unavailable('cellular registration')
+            await send(b'req:2;' + heartbeat + b'gsm_status:LOGIN;')
+            self.assertEqual(await read(), b'reg:2;status:200;v:0.18;')
+            ussd_id = registered()
             msg = await read()
             self.assertTrue(msg.startswith(b'MSG '), msg)
             sms_id = msg.split()[1]
@@ -147,6 +189,7 @@ class GatewayRegistrationTests(PostgresCase):
             for _ in range(2):
                 await send(incoming)
                 self.assertEqual(await read(), b'RECEIVE 44 OK')
+            return ussd_id
         finally:
             sender.close()
             worker.cancel()

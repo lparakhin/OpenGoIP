@@ -10,19 +10,23 @@ from .database import Connection
 
 
 SERVICES = ('radmin', 'sms', 'sim', 'provision')
-RESULTS = ('accepted', 'rejected', 'closed')
+RESULTS = ('accepted', 'rejected', 'closed', 'pending')
 REJECTION_LIMIT = 60
 _rejections = {True: deque(), False: deque()}
 _rejection_lock = Lock()
 
 
-def write(db, service, transport, result, peer, device_id=None, endpoint=0):
+def write(db, service, transport, result, peer, device_id=None, endpoint=0, *,
+          reason='', wire_id=None, role=None, command=None):
     db.execute(
-        'INSERT INTO device_connections (device_id,service,transport,result,endpoint,peer_ip,peer_port,minute) '
-        "VALUES (?,?,?,?,?,?,?,date_trunc('minute',clock_timestamp())) "
-        'ON CONFLICT (device_id,service,transport,result,endpoint,peer_ip,minute) DO UPDATE '
-        'SET last_at=clock_timestamp(),peer_port=excluded.peer_port,count=device_connections.count+1',
-        (device_id, service, transport, result, endpoint, peer[0], peer[1]),
+        'INSERT INTO device_connections (device_id,service,transport,result,endpoint,peer_ip,peer_port,minute,'
+        'reason,wire_id,native_role,native_command) '
+        "VALUES (?,?,?,?,?,?,?,date_trunc('minute',clock_timestamp()),?,?,?,?) "
+        'ON CONFLICT ON CONSTRAINT device_connections_event_bucket DO UPDATE '
+        'SET last_at=clock_timestamp(),peer_port=excluded.peer_port,count=device_connections.count+1,'
+        'reason=excluded.reason,wire_id=excluded.wire_id,native_role=excluded.native_role,'
+        'native_command=excluded.native_command',
+        (device_id, service, transport, result, endpoint, *peer, reason, wire_id, role, command),
     )
 
 
@@ -40,7 +44,7 @@ def rejected(settings, service, transport, peer, *, reason='', wire_id=None, rol
             'INSERT INTO device_connections (service,transport,result,peer_ip,peer_port,minute,'
             'reason,wire_id,native_role,native_command) '
             "VALUES (?,?,'rejected',?,?,date_trunc('minute',clock_timestamp()),?,?,?,?) "
-            'ON CONFLICT (device_id,service,transport,result,endpoint,peer_ip,minute) DO UPDATE '
+            'ON CONFLICT ON CONSTRAINT device_connections_event_bucket DO UPDATE '
             'SET last_at=clock_timestamp(),peer_port=excluded.peer_port,count=device_connections.count+1,'
             'reason=excluded.reason,wire_id=excluded.wire_id,native_role=excluded.native_role,'
             'native_command=excluded.native_command',

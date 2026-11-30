@@ -39,10 +39,8 @@ def list_items(db,user,collection,query):
     if conditions:sql+=' WHERE '+' AND '.join(conditions)
     sql+=' ORDER BY '+db.list_order+' DESC'
     values=[public_row(x) for x in db.execute(sql,args)]
-    if collection=='slots' and getattr(db,'group_scopes',False):
-        observations=inventory.bank_slot_observations(db,user,[item['id'] for item in values])
-        for item in values:
-            item.update(observations.get(item['id'],{}))
+    if collection in ('slots','sims','bindings','lines') and getattr(db,'group_scopes',False):
+        inventory.inventory_status(db,user,collection,values)
     for item in values:
         redact(db,user,collection,item)
     search=query.get('q','').casefold()
@@ -121,6 +119,8 @@ def create(db,user,kind,body):
     elif kind=='bindings':
         sim=foreign(db,body,'sim_id','sims',user=user);line=foreign(db,body,'line_id','lines',user=user)
         if not row(db,'sims',sim)['enabled']:raise APIError(409,'SIM disabled')
+        if scoped:
+            created=db.execute('SELECT clock_timestamp() AS created_at').fetchone()['created_at'].isoformat()
         db.execute('INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES(?,?,?,?)',(ident,sim,line,created))
         extra['job_id']=job(db,user,'sim.bind',ident,{'sim_id':sim,'line_id':line})
     elif kind=='messages':
@@ -139,16 +139,26 @@ def create(db,user,kind,body):
     elif kind=='ussd':
         line=foreign(db,body,'line_id','lines',user=user);command=text(body,'command',required=True,limit=512)
         if '\n' in command or '\r' in command:raise APIError(422,'Invalid USSD-command')
+        synthetic = False
         if scoped:
+            from goipcontrol.gateway_sim import ussd_issue
+            profile=db.execute(
+                'SELECT p.evidence_kind FROM device_profiles p JOIN devices d ON d.profile_id=p.id '
+                'JOIN lines l ON l.device_id=d.id WHERE l.id=?',(line,),
+            ).fetchone()
+            synthetic=bool(profile and profile['evidence_kind']=='synthetic')
             binding=db.execute("SELECT sim_id FROM bindings WHERE line_id=? AND desired_state<>'released'",(line,)).fetchone()
             if binding:
                 row(db,'sims',binding['sim_id'],user)
+            if not synthetic and (issue:=ussd_issue(db,line)):
+                raise APIError(409,issue)
         busy=db.execute("SELECT id FROM ussd WHERE line_id=? AND status IN ('waiting_adapter','waiting','interactive')",(line,)).fetchone()
         if busy:raise APIError(409,'The line already has a USSD-job')
         db.execute('INSERT INTO ussd(id,line_id,command,status,created_at) VALUES(?,?,?,?,?)',(ident,line,command,'waiting_adapter',created));extra['job_id']=job(db,user,'ussd.start',ident,{'session_id':ident})
-        if scoped:
+        if scoped and not synthetic:
             from goipcontrol.sms_live import admit_job
-            admit_job(db,extra['job_id'])
+            if not admit_job(db,extra['job_id']):
+                raise APIError(409,'The gateway needs an admitted hardware profile for USSD.')
     elif kind=='remotes':
         device=foreign(db,body,'device_id','devices',user=user);db.execute('INSERT INTO remotes(id,device_id,status,created_at) VALUES(?,?,?,?)',(ident,device,'waiting_adapter',created));extra['job_id']=job(db,user,'remote.open',ident,{'device_id':device})
     elif kind=='configs':
@@ -279,8 +289,8 @@ def dispatch(db,user,method,path,body=None,query=None,idem=None):
             collection=tail[0]
             if collection=='users' and user['role']!='admin':raise APIError(403,'Access denied')
             item=row(db,collection,tail[1],user)
-            if collection=='slots' and scoped:
-                item.update(inventory.bank_slot_observations(db,user,[item['id']]).get(item['id'],{}))
+            if collection in ('slots','sims','bindings','lines') and scoped:
+                inventory.inventory_status(db,user,collection,[item])
             return redact(db,user,collection,item)
         raise APIError(404,'Unknown API')
     if method not in ('POST','PATCH'):raise APIError(405,'Method not supported')

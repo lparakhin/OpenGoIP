@@ -261,9 +261,31 @@ try {
   await page.getByRole('columnheader',{name:'IMSI',exact:true}).waitFor();
   await page.getByRole('columnheader',{name:'Last read',exact:true}).waitFor();
   await page.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
+  await page.goto(new URL('#sims',fixture.url).href);
+  for(const name of ['ICCID','IMSI','Home country','Home operator','MSISDN','GoIP line','Binding status']){
+    await page.getByRole('columnheader',{name,exact:true}).waitFor();
+  }
+  const simRow=page.getByRole('row').filter({hasText:'8912345678901234560'});
+  for(const value of ['250010123456780','Russia','MTS','+12025550101','Fixture gateway · line 1','Confirmed']){
+    await simRow.getByText(value,{exact:true}).waitFor();
+  }
+  await page.goto(new URL('#bindings',fixture.url).href);
+  await page.getByRole('button',{name:/Assign SIM/}).click();
+  assert.match(await form.locator('select[name="sim_id"]').textContent(),
+    /MTS · ICCID 8912345678901234560 · IMSI 250010123456780 · \+12025550101/);
+  await form.getByRole('button',{name:'Cancel',exact:true}).click();
+  await page.goto(new URL('#ussd',fixture.url).href);
+  await page.getByRole('button',{name:/New request/}).first().click();
+  assert.equal(await form.locator('select[name="line_id"] option').count(),1);
+  await form.getByText('No gateway line has a confirmed SIM with current cellular registration.').waitFor();
+  await form.getByRole('button',{name:'Cancel',exact:true}).click();
+  await page.goto(new URL('#sim-summary',fixture.url).href);
+  const tile=page.locator('.kpi').first();
+  await tile.waitFor();
+  assert.equal(await tile.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(23, 33, 46)');
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
-    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','connection log and source port','SMS inbox and compose','call workspace']})+'\n');
+    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','connection log and source port','SMS inbox and compose','call workspace','SIM identity and binding','USSD line availability','SIM summary contrast']})+'\n');
 } finally {
   await browser?.close();
   if (server.exitCode===null) {
