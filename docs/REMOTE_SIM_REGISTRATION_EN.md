@@ -41,7 +41,9 @@ Registration covers signed A1, A3, and A101 frames. The listener echoes a valid 
 
 An SMBT32 can send a signed A93 report before its A1 registration. The listener checks the report and keeps the connection open for A1. It also accepts the bank's known state and identity reports on the connection. Only A1 records a bank registration. The firmware sends A1 for a slot when the card is inserted and the slot is powered on. Check **Install / Remove SIM Cards** on the bank to verify the slot state. [Firmware reconnect](../research/firmware_analysis/results/smb_sim/annotated/0000b440_FUN_0000b440.c#L34-L45) · [Firmware keepalive](../research/firmware_analysis/results/smb_sim/annotated/0000a278_FUN_0000a278.c#L29-L45)
 
-During startup, an SMBT32 can send A76, A77, and an A0 frame with the ATR before A1. After a signed bank report identifies the TCP peer, the listener can discard a valid early A0 and wait for A1 on the same connection. A route still requires A1 and current card evidence. The listener discards card data from the startup sequence without sending it to the gateway.
+During startup, an SMBT32 can send A76, A77, and an A0 frame with the ATR before A1. The listener holds authenticated A76 and A77 reports in memory for that connection. When the same slot registers with A1 on that connection, the listener saves the card identifiers with the slot registration. A11, A93, or a connection close clears the pending identifiers. The listener discards the startup ATR. A route still requires A1 and a matching card.
+
+On TCP with RC4, the listener uses the eligible transport keys to read the length of the first frame. The first frame can contain an identity report. The listener authenticates the complete frame before it uses the report.
 
 Open **Device connections** and select **Remote SIM** and **All devices** to inspect rejections. A password or signature mismatch means the wire ID matches an enabled endpoint and the signature check failed. A reported wire ID on a rejection is an unverified value from the packet. No passwords or signatures appear in the log.
 

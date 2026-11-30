@@ -206,13 +206,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                     await asyncio.wait_for(module_reader.read(1), 0.1)
 
                 bank_reader, bank_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
-                bank_writer.write(bank_report(93, 101, b''))
-                await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 101)
-                self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'bank_sim_card_identity_pending')
+                bank_writer.write(bank_report(93, 101, b'') + bank_report(76, 102, imsi.encode()) +
+                                  bank_report(77, 103, (iccid + 'F').encode()) + bank_report(0, 104, b'\x3b\x00'))
+                await bank_writer.drain()
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(module_reader.read(1), 0.1)
-                bank_writer.write(bank_report(76, 102, imsi.encode()) + bank_report(77, 103, (iccid + 'F').encode()))
-                await bank_writer.drain()
+                self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'bank_sim_registration_missing')
+                await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 101)
                 self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
                 self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 200, ID, destination=bank_id)
@@ -368,6 +368,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                     inventory = admin.get('/api/v1/sims').json()
                     self.assertEqual(inventory['total'], 1)
                     self.assertEqual(inventory['items'][0]['iccid'], '8912345678901234567')
+                    self.assertEqual(inventory['items'][0]['imsi'], '250020123456789')
                     self.assertTrue(inventory['items'][0]['auto_discovered'])
                     observations = admin.get('/api/v1/device-connections', params={
                         'device_id': self.bank, 'result': 'observed',
@@ -442,15 +443,19 @@ class RemoteSimRegistrationTests(PostgresCase):
 
             reader, writer = await asyncio.open_connection(*address)
             try:
-                early_imsi = packet(76, sequence=102, body=b'250020987654321')
-                startup = early_imsi if mode == 'tcp' else packet(93) + early_imsi
-                writer.write(startup[:7])
+                early_imsi = packet(76, sequence=502, body=b'250020987654321')
+                writer.write(early_imsi[:7])
                 await writer.drain()
-                writer.write(startup[7:])
+                writer.write(early_imsi[7:])
                 await writer.drain()
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(reader.read(1), 0.15)
-                writer.write(packet(77, sequence=103, body=b'8987654321098765432F') +
+                invalidated = packet(11 if mode == 'tcp' else 93)
+                imsi = packet(76, sequence=102, body=b'250020123456789')
+                iccid = packet(77, sequence=103, body=b'8912345678901234567F')
+                writer.write(invalidated + imsi + iccid[:13])
+                await writer.drain()
+                writer.write(iccid[13:] + packet(76, sequence=101, body=b'250020987654321') +
                              packet(0, sequence=104, body=b'\x3b\x00'))
                 await writer.drain()
                 with self.assertRaises(TimeoutError):
@@ -459,18 +464,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertIsNone(db.execute(
                         'SELECT last_seen FROM remote_sim_credentials WHERE device_id=? AND ordinal=1', (self.bank,),
                     ).fetchone()['last_seen'])
-                    self.assertIsNone(db.execute('SELECT 1 FROM sims WHERE imsi=? OR iccid=?',
-                                                ('250020987654321', '8987654321098765432')).fetchone())
+                    self.assertIsNone(db.execute('SELECT 1 FROM simbank_native_slots WHERE peer_port=?',
+                                                (writer.get_extra_info('sockname')[1],)).fetchone())
 
                 keepalive = packet(1)
                 writer.write(keepalive + packet(10))
-                await writer.drain()
-                self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
-                imsi = packet(76, sequence=102, body=b'250020123456789')
-                iccid = packet(77, sequence=103, body=b'8912345678901234567F')
-                writer.write(imsi + iccid[:13])
-                await writer.drain()
-                writer.write(iccid[13:] + keepalive)
                 await writer.drain()
                 self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
                 writer.write(packet(1, wire_id=102, sequence=102))

@@ -215,7 +215,17 @@ tcpdump -nn -tt -q -r "$capture" > "${capture%.pcap}.headers.txt"
 
 While the capture is running, use the SIM Bank web interface to check **Use External SIM Server** and **SIM Server** mode. Check the server address, TCP, and power for the selected slot. If the slot has no connection and is not in use, switch its power off and on from the device web interface. Record the time and slot number. Check for an **Accepted** event for that slot in **Device connections**. An assignment that is waiting for the slot starts automatically when the server sees the live slot and the assigned card.
 
-If the selected slot still has no registration, use **Tools → Reboot** on the SIM Bank during a new capture. Check for a TCP connection from the bank, its A1 registration frame, and the server reply. Keep the selected card inserted and the slot powered on.
+If the VPS capture has no SIM Bank packets, capture the same test at two points. Start the VPS capture first. Start the second capture on the SIM Bank's LAN, on the router's LAN interface or a switch mirror port. Use the interface that sees the bank's packets. Replace the example interface and address with the real values.
+
+```sh
+umask 077
+bank_capture=$(mktemp /root/opengoip-bank-lan.XXXXXX.pcap)
+date -u --iso-8601=seconds
+timeout --signal=INT 180s tcpdump -i lan0 -nn -s 0 -U -w "$bank_capture" \
+  'host 192.168.1.30 and (tcp port 56012 or tcp port 56212)' || test "$?" -eq 124
+```
+
+With both captures running, reconnect the selected slot if it is idle. Keep the card inserted and power the slot on. Compare the TCP connection and the A1 request and reply at both capture points. If the relay starts, also check the first A50 and the response from the bank. For a retransmission, compare the TCP sequence and acknowledgment numbers at both points.
 
 Use `tcpdump -nn -XX -r "$capture"` on the VPS to see the bytes in each packet. To inspect a complete TCP stream, open the capture in Wireshark and use **Follow TCP Stream**. The TCP 56212 and RADMIN captures contain encrypted frames. Use **Device connections** for the Remote SIM command numbers. Keep the PCAP private. It can contain credentials, SMS text, and SIM data. Share the headers file and relevant portal events.
 

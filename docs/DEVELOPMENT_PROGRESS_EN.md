@@ -46,3 +46,5 @@ Schema 31 adds a list of devices with RADMIN enabled and their current connectio
 The next capture shows one A1 exchange with SIM Bank slot 129 and a server idle timeout. Slot 101 has no connection in the capture. The connection log identifies the TCP idle timeout and the A73 SMS Client ID report. [Stage 15 report](stage_reports/15_RESULT_EN.md#sim-bank-tcp-close-and-sms-client-id)
 
 After a SIM Bank reboot, the bench capture shows the ATR and card data relay from slot 101 to the GoIP line. The listener now keeps the startup TCP connection open if the bank sends its ATR before A1. Cellular registration still requires hardware verification. [Stage 15 report](stage_reports/15_RESULT_EN.md#smbt32-startup-atr-and-first-captured-sim-relay)
+
+The listener uses the bank's authenticated A76 and A77 reports when the same TCP connection registers with A1. The latest capture has no traffic from the SIM Bank. The VPS guide gives a procedure to capture the same test on the VPS and on the bank's LAN. [Stage 15 report](stage_reports/15_RESULT_EN.md#smbt32-identity-reports-before-a1)

@@ -6,7 +6,22 @@ from . import simbank_observations as cards
 IDENTITIES = {76: ('imsi', cards.IMSI), 77: ('iccid', cards.ICCID)}
 
 
-def record(db, entry, frame, peer, connection_id, established):
+def newer_sequence(sequence, previous):
+    return previous is None or 0 < (sequence - previous) % 2**32 < 2**31
+
+
+def remember_startup_identity(identities, frame):
+    if frame.command in (11, 93):
+        identities.clear()
+    elif frame.command in IDENTITIES:
+        name, pattern = IDENTITIES[frame.command]
+        previous = identities.get(name, (None, None))[1]
+        value = cards.identity(frame.payload.decode('ascii'), pattern)
+        if value and newer_sequence(frame.sequence, previous):
+            identities[name] = value, frame.sequence
+
+
+def record(db, entry, frame, peer, connection_id, established, startup_identities=None):
     slot = db.execute('SELECT id FROM slots WHERE device_id=? AND ordinal=?',
                       (entry['device_id'], entry['ordinal'])).fetchone()['id']
     state = db.execute(
@@ -22,14 +37,20 @@ def record(db, entry, frame, peer, connection_id, established):
         return False
     if frame.command == 1:
         if not same_peer or not state['live'] or state['presence'] != 'present':
+            identities = startup_identities or {}
+            iccid, iccid_sequence = identities.get('iccid', (None, None))
+            imsi, imsi_sequence = identities.get('imsi', (None, None))
             db.execute(
-                "INSERT INTO simbank_native_slots (slot_id,generation,peer_ip,peer_port,connection_id,presence,power) "
-                "VALUES (?,?,?,?,?,'present','on') ON CONFLICT(slot_id) DO UPDATE SET "
+                'INSERT INTO simbank_native_slots (slot_id,generation,peer_ip,peer_port,connection_id,presence,power,'
+                'iccid,imsi,iccid_sequence,imsi_sequence) '
+                "VALUES (?,?,?,?,?,'present','on',?,?,?,?) ON CONFLICT(slot_id) DO UPDATE SET "
                 "generation=EXCLUDED.generation,peer_ip=EXCLUDED.peer_ip,peer_port=EXCLUDED.peer_port,"
-                "connection_id=EXCLUDED.connection_id,presence='present',power='on',iccid=NULL,imsi=NULL,"
-                "iccid_sequence=NULL,imsi_sequence=NULL,observed_at=clock_timestamp()",
-                (slot, entry['generation'], *peer, connection_id),
+                "connection_id=EXCLUDED.connection_id,presence='present',power='on',iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,"
+                'iccid_sequence=EXCLUDED.iccid_sequence,imsi_sequence=EXCLUDED.imsi_sequence,observed_at=clock_timestamp()',
+                (slot, entry['generation'], *peer, connection_id, iccid, imsi, iccid_sequence, imsi_sequence),
             )
+            if iccid or imsi:
+                cards.reconcile_card(db, slot)
         return True
     if not same_peer or not state['live'] or state['presence'] != 'present':
         return True
@@ -48,7 +69,7 @@ def record(db, entry, frame, peer, connection_id, established):
     elif frame.command in IDENTITIES:
         name, pattern = IDENTITIES[frame.command]
         previous = state[name + '_sequence']
-        if previous is not None and not 0 < (frame.sequence - previous) % 2**32 < 2**31:
+        if not newer_sequence(frame.sequence, previous):
             return True
         value = cards.identity(frame.payload.decode('ascii'), pattern)
         if value:

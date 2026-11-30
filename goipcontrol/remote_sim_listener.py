@@ -77,7 +77,14 @@ def normalize(packet, transport, cipher=b''):
     return wire.udp_frame(packet, transport, cipher) if transport == 'udp_rc4' else packet
 
 
-def accepted(db, frame, entry, password, cipher, transport, generation, peer, connection_id, established):
+def startup_credentials(db, source, transport):
+    # Each configured device uses one transport key for all of its lines or slots.
+    return db.execute('SELECT DISTINCT ON (device_id) * FROM (' + MATCHING_SOURCE +
+                      ') AS candidates ORDER BY device_id,ordinal', (source, transport)).fetchall()
+
+
+def accepted(db, frame, entry, password, cipher, transport, generation, peer, connection_id, established,
+             startup_identities):
     def failure(reason):
         return Rejected(reason, frame.wire_id, frame.source_role, frame.command)
 
@@ -119,7 +126,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
                 device_identity.save_imei(db, entry['device_id'], entry['ordinal'], 'sim',
                                           entry['generation'], frame.payload.decode('ascii', errors='replace'))
         if frame.source_role == wire.BANK and not native_simbank.record(
-            db, entry, frame, peer, connection_id, established,
+            db, entry, frame, peer, connection_id, established, startup_identities,
         ):
             return failure('stale_connection')
         if registration:
@@ -135,7 +142,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
 
 
 def register(settings, key, packet, source, transport, generation=None, *, port=None,
-             connection_id=None, established=False):
+             connection_id=None, established=False, startup_identities=None):
     peer = (source, port)
     offset = 4 if transport == 'tcp_rc4' else 0
     if not records.SIGNED_LENGTH + offset <= len(packet) <= MAX_PACKET + offset:
@@ -165,14 +172,12 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
             except InvalidTag:
                 return reject('credential_unavailable', packet)
             return accepted(db, frame, entry, password, cipher, transport, generation, peer,
-                            connection_id, established)
+                            connection_id, established, startup_identities)
 
         if generation is not None:
             entries = db.execute(MATCHING_SOURCE + ' AND c.generation=?', (source, transport, generation)).fetchall()
         else:
-            # All lines or slots of a configured device share one transport key.
-            entries = db.execute('SELECT DISTINCT ON (device_id) * FROM (' + MATCHING_SOURCE +
-                                 ') AS candidates ORDER BY device_id,ordinal', (source, transport)).fetchall()
+            entries = startup_credentials(db, source, transport)
         failure = reject('encrypted_frame')
         for candidate in entries:
             try:
@@ -192,7 +197,7 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
                     if entry_cipher != cipher:
                         continue
                 result = accepted(db, frame, entry, password, cipher, transport, generation, peer,
-                                  connection_id, established)
+                                  connection_id, established, startup_identities)
                 if isinstance(result, Admitted):
                     return result
                 failure = result
@@ -202,11 +207,30 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
 
 
 async def read_encrypted_packet(reader, cipher):
-    if not cipher:
-        # The initial keepalive or bank state report has no body.
-        return await reader.readexactly(records.SIGNED_LENGTH + 4)
     prefix = await reader.readexactly(8)
     size = wire.encrypted_frame_size(prefix, cipher, MAX_PACKET + 4)
+    return prefix + await reader.readexactly(size - len(prefix))
+
+
+def startup_packet_size(settings, key, source, prefix):
+    sizes = set()
+    with Connection(settings) as db:
+        for entry in startup_credentials(db, source, 'tcp_rc4'):
+            try:
+                _, cipher = records.decrypt(key, entry)
+                size = wire.encrypted_frame_size(prefix, cipher, MAX_PACKET + 4)
+            except (ValueError, InvalidTag):
+                continue
+            if size >= records.SIGNED_LENGTH + 4:
+                sizes.add(size)
+    return sizes.pop() if len(sizes) == 1 else None
+
+
+async def read_encrypted_startup(reader, settings, key, source):
+    prefix = await reader.readexactly(8)
+    size = await asyncio.to_thread(startup_packet_size, settings, key, source, prefix)
+    if size is None:
+        return None
     return prefix + await reader.readexactly(size - len(prefix))
 
 
@@ -332,6 +356,7 @@ class SimConnections:
         admitted = None
         connection_id = uid()
         established = False
+        startup_identities = {}
         relay_session = None
         close_reason = 'bank_slot_disconnected'
         plaintext = PlainTcpPackets(reader) if mode == 'tcp' else None
@@ -341,12 +366,19 @@ class SimConnections:
                 timeout = REGISTRATION_IDLE_SECONDS if admitted else FIRST_REGISTRATION_SECONDS
                 try:
                     async with asyncio.timeout(timeout):
-                        packet = (await plaintext.read(admitted) if plaintext else
-                                  await read_encrypted_packet(reader, admitted.cipher if admitted else b''))
-                    result = await asyncio.to_thread(
-                        register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1],
-                        connection_id=connection_id, established=established,
-                    )
+                        if plaintext:
+                            packet = await plaintext.read(admitted)
+                        elif admitted:
+                            packet = await read_encrypted_packet(reader, admitted.cipher)
+                        else:
+                            packet = await read_encrypted_startup(reader, self.settings, self.key, peer[0])
+                    if packet is None:
+                        result = reject('encrypted_frame')
+                    else:
+                        result = await asyncio.to_thread(
+                            register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1],
+                            connection_id=connection_id, established=established, startup_identities=startup_identities,
+                        )
                 except (TimeoutError, asyncio.IncompleteReadError) as error:
                     if established and not getattr(error, 'partial', b''):
                         if isinstance(error, TimeoutError):
@@ -363,6 +395,7 @@ class SimConnections:
                 admitted = result
                 if admitted.reply is not None:
                     established = True
+                    startup_identities.clear()
                     writer.write(admitted.reply)
                     await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
                     if relay_session is None:
@@ -371,6 +404,8 @@ class SimConnections:
                             admitted.device_id, admitted.ordinal, mode, admitted.cipher, writer,
                         )
                         await self.relay.register(relay_session)
+                elif not established and admitted.role == wire.BANK:
+                    native_simbank.remember_startup_identity(startup_identities, admitted.frame)
                 if relay_session is not None:
                     await self.relay.handle(relay_session, admitted.frame, peer)
         except (TimeoutError, asyncio.IncompleteReadError, ConnectionError, ValueError, InvalidTag):

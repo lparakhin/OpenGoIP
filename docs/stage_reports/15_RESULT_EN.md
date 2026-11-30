@@ -2,6 +2,16 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## SMBT32 identity reports before A1
+
+The `opengoip-after-upgrade.bEMAw6.pcap` capture spans 17:07:23 to 17:10:34 Moscow time on November 30. It shows the gateway and VPS exchanging TCP 56012 traffic. The VPS echoes the gateway A1. The capture has no SIM Bank packets. It gives no evidence of the current connection or cellular registration for slot 101.
+
+The earlier `opengoip-both.UJuM1D.pcap` capture shows that slot 101 can send A76 and A77 before A1. The listener now keeps these authenticated reports for the current TCP connection. It uses the identifiers when the slot sends a valid A1. A11 and A93 clear the pending identifiers. The listener discards the startup ATR and waits for a reset on an authorized route before it forwards card data.
+
+| Requirement | Evidence and verification |
+|---|---|
+| COMP-P0-03, SIM-04, SIM-07, SIM-09 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks fragmented and combined startup frames, state reports that clear the pending identifiers, a stale sequence, and binding after A1 without a second identity report. The test starts the connection with a variable-length A76 frame on ordinary TCP and TCP with RC4. Physical cellular registration remains open. [Registration sequence](../REMOTE_SIM_REGISTRATION_EN.md#configure-the-device) · [Two-point capture procedure](../NATIVE_DEPLOYMENT_EN.md#read-equipment-details-and-inspect-traffic) |
+
 ## SMBT32 startup ATR and first captured SIM relay
 
 In `opengoip-both.UJuM1D.pcap`, slot 101 starts a plain TCP 56012 connection at 16:54:06 Moscow time. The bank sends A76, A77, and an A0 with a 22-byte ATR. The server closes this connection before A1. Slot 101 reconnects at 16:54:19. The server returns its A1 and receives A76. The server opens the SIM route at 16:55:39 and relays the peer type exchange and SIM reset. The bank returns the same ATR. The gateway receives the ATR and three card data responses.
