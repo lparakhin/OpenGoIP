@@ -394,7 +394,7 @@ class NativeRelay:
 
     def expects_bank_atr(self, session):
         route = self.routes.get(session.connection_id) if session else None
-        return route is not None and route.bank is session and route.reset_sent and not route.bank_data
+        return route is None or (route.bank is session and not route.bank_data)
 
     async def handle(self, session, frame, peer):
         async with self.lock:

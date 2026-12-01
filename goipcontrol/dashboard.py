@@ -12,6 +12,7 @@ from portal.resources import APIError
 
 from . import balance, network_store
 from .gateway_sim import binding_reports
+from .simbank_observations import matches_card
 
 
 PERIODS = {'15m': 900, '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800}
@@ -31,6 +32,17 @@ DEFINITIONS = {
     'server_health': ('API and database', 'Services', 'Successful authenticated summary query against PostgreSQL', 'none', 'services'),
 }
 SEVERITY = {'critical': 0, 'warning': 1}
+BANK_PATH_ISSUES = {
+    'bank_sim_registration_missing': 'SIM Bank slot has no TCP connection',
+    'bank_sim_selected_slot_offline': 'Assigned SIM Bank slot is offline',
+    'bank_sim_card_unavailable': 'Assigned SIM Bank slot has no available card',
+    'bank_sim_card_identity_mismatch': 'SIM Bank slot reports a different card',
+    'relay_closed': 'SIM Bank card exchange stopped',
+}
+NATIVE_LINE_EVENTS = ('module_login', 'module_logout', 'card_reset_relay', 'softsim_data',
+                      'gateway_sim_disconnected', 'gateway_sim_frame_rejected')
+BANK_SLOT_EVENTS = ('bank_slot_disconnected', 'bank_slot_frame_rejected', 'bank_reset_response_relay',
+                    'card_response_relay')
 
 
 def scope_records(db, user, table):
@@ -172,6 +184,8 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
             'source_label': provider['name'] if provider else None,
             'binding_id': context['binding_id'], 'binding_generation': context['binding_generation'],
             'binding': binding, 'desired': context['desired_state'], 'observed': observed_state,
+            'remote_sim_path': gateway['remote_sim_path'] if gateway and provider else None,
+            'slot_last_seen': gateway['bank_sim_seen_at'] if gateway and provider else None,
             'observed_at': state['registration_observed_at'] if native_report else report.get('observed_at') or report.get('received_at'),
             'observed_source': 'Gateway report' if native_report else report.get('source'),
             'roaming_observed_at': report.get('observed_at') or report.get('received_at')}
@@ -396,12 +410,16 @@ def incidents(db, lines, now, devices, sites):
             causes.append(('binding_mismatch','warning','Binding state differs'))
         if line['freshness']=='stale' and line['id'] not in grouped:
             causes.append(('registration_stale','warning','Registration observation expired'))
+        path = line['remote_sim_path']
+        if line['source'] == 'dbl_sim_bank' and line['desired'] == 'bound' and path in BANK_PATH_ISSUES:
+            causes.append((path, 'warning', BANK_PATH_ISSUES[path]))
         for code, level, title in causes:
             key = sha256(network_store.encoded([line['id'],line['binding_generation'],code,line['policy_revision']]).encode()).hexdigest()[:28]
             action=actions.get(key,{})
             suppressed = bool(action.get('suppressed_until') and action['suppressed_until']>now)
             active.append({'id':key,'line_id':line['id'],'gateway':line['gateway'],'ordinal':line['ordinal'],
-                           'title':title,'severity':level,'reported_at':line['observed_at'],'suppressed':suppressed,
+                           'title':title,'severity':level,'reported_at':line['slot_last_seen'] if code == path else line['observed_at'],
+                           'suppressed':suppressed,
                            'acknowledged':bool(action.get('acknowledged_at')),
                            'suppressed_until':action['suppressed_until'].isoformat() if suppressed else None,
                            'suppression_reason':action.get('suppression_reason') if suppressed else None})
@@ -409,7 +427,19 @@ def incidents(db, lines, now, devices, sites):
     return active
 
 
-def source_inventory(db, sources, sims, filters, lines, now):
+def native_bank_slots(db, user, sims):
+    predicate, args = visibility(db, user, 'devices')
+    return {row['slot_id']: row for row in db.execute(
+        'SELECT n.slot_id,n.presence,n.iccid,n.imsi FROM simbank_native_slots n '
+        'JOIN remote_sim_credentials c ON c.generation=n.generation AND c.role=1 '
+        'JOIN slots t ON t.id=n.slot_id AND t.device_id=c.device_id AND t.ordinal=c.ordinal '
+        'JOIN devices ON devices.id=t.device_id '
+        f'WHERE n.slot_id=ANY(?) AND n.connection_id IS NOT NULL AND devices.enabled=1 AND {predicate}',
+        (list({sim['slot_id'] for sim in sims.values() if sim['slot_id']}), *args),
+    )}
+
+
+def source_inventory(db, user, sources, sims, filters, lines, now):
     line_filters = set(filters).intersection(LINE_FILTERS)
     selected_sims = {line['sim_id'] for line in lines} if line_filters or filters.get('device_id') else None
     ready = Counter()
@@ -417,6 +447,8 @@ def source_inventory(db, sources, sims, filters, lines, now):
     configured = Counter()
     money = Counter()
     activity = Counter()
+    live_slots = native_bank_slots(db, user, sims)
+    connected = set()
     for sim in sims.values():
         source = sources.get(sim['source_id'])
         if not source or (selected_sims is not None and sim['id'] not in selected_sims):
@@ -432,6 +464,9 @@ def source_inventory(db, sources, sims, filters, lines, now):
         if not sim['enabled'] or not source['enabled']:
             continue
         configured[kind]+=1
+        slot = live_slots.get(sim['slot_id']) if kind == 'dbl_sim_bank' else None
+        if slot:
+            connected.add(slot['slot_id'])
         check = {
             'dbl_sim_bank': ('SELECT 1 FROM simbank_slot_state s JOIN sim_lab_sessions b ON b.epoch=s.bank_epoch '
                              "WHERE s.sim_id=? AND s.presence='present' AND b.retired_at IS NULL AND b.valid_until>?"),
@@ -439,7 +474,8 @@ def source_inventory(db, sources, sims, filters, lines, now):
                             "AND r.state='present' AND a.connected AND NOT a.revoked AND a.last_seen>?::timestamptz-INTERVAL '12 seconds'"),
             'software_sim': 'SELECT 1 FROM softsim_profiles WHERE sim_id=? AND enabled AND ? IS NOT NULL',
         }.get(kind)
-        if check and db.execute(check,(sim['id'],now)).fetchone():
+        native_ready = slot and slot['presence'] == 'present' and matches_card(sim, slot['iccid'], slot['imsi'])
+        if native_ready or (check and db.execute(check,(sim['id'],now)).fetchone()):
             ready[kind]+=1
         value=balance.projection(db,sim,now)
         if value['current']:
@@ -452,10 +488,36 @@ def source_inventory(db, sources, sims, filters, lines, now):
                           (sim['id'],)).fetchall()
         for run in latest:
             activity[(run['kind'],run['state'])]+=1
-    return ([{'type':kind,'total':total[kind],'enabled':configured[kind],'ready':ready[kind]}
+    return ([{'type':kind,'total':total[kind],'enabled':configured[kind],'ready':ready[kind],
+              **({'connected_slots':len(connected)} if kind == 'dbl_sim_bank' else {})}
              for kind in ('gateway_local','dbl_sim_bank','pcsc_reader','software_sim')],
             [{'currency':key[0],'health':key[1],'count':amount} for key,amount in sorted(money.items())],
             [{'kind':key[0],'state':key[1],'count':amount} for key,amount in sorted(activity.items())])
+
+
+def network_events(db, user, lines, sims, start, end):
+    line_ids = [line['id'] for line in lines]
+    binding_ids = [line['binding_id'] for line in lines if line['source'] == 'dbl_sim_bank' and line['desired'] == 'bound']
+    predicate, args = visibility(db, user, 'devices')
+    trends = db.execute(
+        'SELECT line_id,kind,stamp FROM ('
+        'SELECT n.line_id,n.kind,n.created_at AS stamp FROM network_events n '
+        'WHERE n.line_id=ANY(?) AND (n.sim_id IS NULL OR n.sim_id=ANY(?)) AND n.created_at>=? AND n.created_at<? '
+        'UNION ALL SELECT l.id,c.reason,c.last_at FROM device_connections c '
+        'JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.endpoint '
+        "WHERE l.id=ANY(?) AND c.service='sim' AND c.reason=ANY(?) AND c.last_at>=? AND c.last_at<? "
+        'UNION ALL SELECT b.line_id,c.reason,c.last_at FROM bindings b JOIN sims s ON s.id=b.sim_id '
+        'JOIN slots t ON t.id=s.slot_id JOIN devices ON devices.id=t.device_id '
+        'JOIN device_connections c ON c.device_id=t.device_id AND c.endpoint=t.ordinal '
+        "WHERE b.id=ANY(?) AND c.service='sim' AND c.reason=ANY(?) "
+        f'AND c.last_at>=? AND c.last_at<? AND c.last_at>=b.created_at::timestamptz AND {predicate}'
+        ') AS evidence ORDER BY stamp DESC,line_id,kind LIMIT 100',
+        (line_ids,list(sims),start,end,line_ids,list(NATIVE_LINE_EVENTS),start,end,
+         binding_ids,list(BANK_SLOT_EVENTS),start,end,*args),
+    )
+    line_map = {line['id']:line for line in lines}
+    return [{'time':event['stamp'].isoformat(),'line_id':event['line_id'],'kind':event['kind'],
+             'gateway':line_map[event['line_id']]['gateway'],'ordinal':line_map[event['line_id']]['ordinal']} for event in trends]
 
 
 def summary(db, user, query):
@@ -474,14 +536,8 @@ def summary(db, user, query):
     queue=queue_rows(db,user,line_ids,now)
     site_devices = devices if set(filters) <= {'site_id', 'group_id'} else []
     incidents_now=incidents(db,lines,now,site_devices,sites)
-    trends=db.execute(
-        'SELECT n.line_id,n.kind,n.created_at FROM network_events n LEFT JOIN sims ON sims.id=n.sim_id '
-        'WHERE n.line_id=ANY(?) AND n.created_at>=? AND n.created_at<? AND (n.sim_id IS NULL OR n.sim_id=ANY(?)) '
-        'ORDER BY n.created_at DESC,n.id DESC LIMIT 100', (line_ids,start,end,list(sims))).fetchall()
-    line_map={line['id']:line for line in lines}
-    events=[{'time':event['created_at'].isoformat(),'line_id':event['line_id'],'kind':event['kind'],
-             'gateway':line_map[event['line_id']]['gateway'],'ordinal':line_map[event['line_id']]['ordinal']} for event in trends]
-    ready,balances,activity=source_inventory(db,sources,sims,filters,lines,now)
+    events=network_events(db,user,lines,sims,start,end)
+    ready,balances,activity=source_inventory(db,user,sources,sims,filters,lines,now)
     registration=Counter(line['status'] for line in lines if line['enabled'] and line['freshness']=='fresh')
     total_lines=sum(line['enabled'] for line in lines)
     total_devices=sum(device['state']!='disabled' for device in devices)

@@ -141,6 +141,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             card = write('POST', 'software-sims', {
                 'label': 'Native test card', 'template': 'usim-aka-v1' if bench else 'gsm-milenage-v1', 'imsi': imsi,
                 'iccid': '89010000000000000001', 'ki': '01' * 16, 'opc': '02' * 16, 'enabled': True,
+                'mnc_length': 2,
             })['id']
             line = next(r['id'] for r in admin.get('/api/v1/lines', params={'device_id': self.gateway}).json()['items']
                         if r['ordinal'] == 1)
@@ -268,6 +269,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                             summaries = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()['lines']
                             self.assertEqual([(item['status'], item['binding'], item['source']) for item in summaries],
                                              [('registered', 'matching', 'software_sim')])
+                            self.assertEqual((summaries[0]['home_plmn'], summaries[0]['serving_operator']),
+                                             ('27002', 'Fixture network'))
                             network = admin.get(f'/api/v1/sims/{card}/operator-resolution').json()['network']
                             self.assertEqual(network['domains']['CS']['roaming_state'], 'unknown')
                             writer.close()
@@ -382,6 +385,12 @@ class RemoteSimRegistrationTests(PostgresCase):
             async with asyncio.timeout(3):
                 while admin.get(path).json()['remote_sim_path'] != 'bank_sim_registration_missing':
                     await asyncio.sleep(0.02)
+            offline = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()
+            bank = next(source for source in offline['source_summary'] if source['type'] == 'dbl_sim_bank')
+            self.assertEqual((bank['ready'], bank['connected_slots']), (0, 0))
+            self.assertEqual(offline['lines'][0]['remote_sim_path'], 'bank_sim_registration_missing')
+            self.assertTrue(any(event['kind'] == 'bank_slot_disconnected' for event in offline['events']))
+            self.assertTrue(any(incident['title'] == 'SIM Bank slot has no TCP connection' for incident in offline['incidents']))
             bank_reader, bank_writer = await asyncio.open_connection(*server.sockets[0].getsockname())
             await send_bank(76, 11, imsi.encode())
             await send_bank(77, 12, b'8912345678901234567F')
@@ -403,8 +412,15 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(await receive(32 + len(atr.payload)), atr.relay(ID))
             pps = wire.SignedFrame.decode(await send(0, 5, bytes.fromhex('ff00ff')))
             self.assertEqual(await bank_packet(35), pps.relay(bank_id))
-            answer = await send_bank(0, 6, bytes.fromhex('00ff'))
+            answer = wire.SignedFrame.build(bank_id, 0, wire.BANK, 6, PASSWORD.encode(), bytes.fromhex('00ff'))
+            keepalive = wire.SignedFrame.build(bank_id, 1, wire.BANK, 13, PASSWORD.encode()).encode()
+            bank_writer.write(answer.encode() + keepalive[:2])
+            await bank_writer.drain()
+            await asyncio.sleep(0.10)
+            bank_writer.write(keepalive[2:])
+            await bank_writer.drain()
             self.assertEqual(await receive(34), answer.relay(ID))
+            self.assertEqual(await bank_packet(), keepalive)
             gateway_report(19, '270020000000001', 'LOGIN')
             status = admin.get(path).json()
             self.assertEqual((status['remote_sim_path'], status['observed_state']), ('relay_reset', 'unknown'))
@@ -441,6 +457,10 @@ class RemoteSimRegistrationTests(PostgresCase):
             summary = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()
             self.assertEqual({stat['metric_id']: stat['value'] for stat in summary['metrics']}['line_registered_now'], 1)
             self.assertEqual({stat['metric_id']: stat['value'] for stat in summary['metrics']}['binding_matching_now'], 1)
+            bank = next(source for source in summary['source_summary'] if source['type'] == 'dbl_sim_bank')
+            self.assertEqual((bank['ready'], bank['connected_slots']), (1, 1))
+            self.assertFalse(any(incident['title'] == 'SIM Bank slot has no TCP connection' for incident in summary['incidents']))
+            self.assertTrue(any(event['kind'] == 'card_response_relay' for event in summary['events']))
             status, = summary['lines']
             self.assertEqual((status['status'], status['roaming'], status['roaming_badge'], status['sim_id']),
                              ('registered', 'unknown', None, card['id']))
@@ -804,6 +824,52 @@ class RemoteSimRegistrationTests(PostgresCase):
             slot = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items'][0]
             self.assertEqual(slot['remote_sim_status'], 'offline')
             self.assertTrue(slot['remote_sim_seen_at'])
+
+    def test_fragmented_bank_atr_and_truncated_identity_after_registration(self):
+        with self.client() as client:
+            self.provision(client, self.login(client), self.bank, 'tcp', base_id=1)
+            asyncio.run(self.exercise_fragmented_bank_tcp())
+            events = client.get('/api/v1/device-connections', params={'service': 'sim', 'device_id': self.bank}).json()['items']
+            self.assertTrue(any((item['reason'], item['wire_id'], item['native_command']) ==
+                                ('incomplete_frame', 101, 76) for item in events))
+            self.assertTrue(any(item['reason'] == 'bank_slot_frame_rejected' for item in events))
+
+    async def exercise_fragmented_bank_tcp(self):
+        connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
+        finished = asyncio.Event()
+
+        async def handle(reader, writer):
+            try:
+                await connections.handle(reader, writer, 'tcp')
+            finally:
+                finished.set()
+
+        async with await asyncio.start_server(handle, '127.0.0.1', 0) as server:
+            reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+            try:
+                keepalive = self.packet(101, 1, wire.BANK, 'tcp')
+                writer.write(keepalive)
+                await writer.drain()
+                self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 3), keepalive)
+                atr = self.packet(101, 0, wire.BANK, 'tcp', payload=b'\x3b\x0f' + bytes(range(15)))
+                writer.write(atr[:35])
+                await writer.drain()
+                await asyncio.sleep(0.10)
+                writer.write(atr[35:] + keepalive[:1])
+                await writer.drain()
+                await asyncio.sleep(0.10)
+                writer.write(keepalive[1:])
+                await writer.drain()
+                self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 3), keepalive)
+                identity = self.packet(101, 76, wire.BANK, 'tcp', payload=b'250020123456789')
+                writer.write(identity[:32])
+                await writer.drain()
+                writer.write_eof()
+                self.assertEqual(await asyncio.wait_for(reader.read(1), 3), b'')
+                await asyncio.wait_for(finished.wait(), 3)
+            finally:
+                writer.close()
+                await writer.wait_closed()
 
     async def exercise_idle_bank(self, client):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))

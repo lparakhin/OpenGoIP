@@ -126,6 +126,16 @@ DASH-38, ROAM-03, ROAM-05. Summary counts fresh CS registration from the authent
 
 The Remote SIM socket tests cover loss of the bank session after A50, recovery before card dispatch, and loss of the response after card dispatch. Dashboard and network tests cover native registration and confirmed roaming. `npm run check:portal`, the DOM and Chromium tests, and `bash tools/test_postgres_restore.sh` passed. Restored schema version is 37. The physical slot still requires a bench check with the deployed release.
 
+## Split TCP headers and SIM Bank status in Summary
+
+SIM-06, SIM-07, COMP-P0-04. The December 1 connection log shows a successful registration for slot 101 at 19:42 Moscow time. At 19:43 it shows an incomplete packet and a slot disconnect on the same TCP connection. The gateway then sends A50 and A200 while the card path is unavailable. The screenshot does not contain the bytes of the rejected frame.
+
+The plain TCP parser could include the first bytes of a following signed header in the preceding card response. That left a partial frame for the next read. The parser now preserves a split header, uses the ATR length in bank startup and reset contexts, and attributes a truncated authenticated report to its slot. The PostgreSQL socket tests delay the rest of a split header, verify the next keepalive reply, and verify a truncated A76 report. The physical switch from SoftSIM to SIM Bank still requires equipment verification. [TCP framing](../NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp) · [Socket tests](../../tests_postgres/test_remote_sim_registration.py)
+
+DASH-38, ROAM-03. Summary uses the live native slot session and matching card identity for SIM Bank readiness. A slot disconnect on the current assignment appears in the event list. The topology shows the SIM path, and an unavailable slot appears in Incidents. Summary uses the configured MNC length of a SoftSIM to resolve its home network code. The voice registration report still requires separate modem evidence for roaming. [Summary projection](../../goipcontrol/dashboard.py) · [SoftSIM home network resolution](../../goipcontrol/network_store.py)
+
+`GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` passed 14 tests. The GHSFVT switch case and portal DOM tests passed again with the SoftSIM home network check. `GOIP_TEST_MODULE=test_dashboard bash tools/test_postgres.sh --browser` passed six tests and the Chromium flows. `npm run check:portal` and `python3 tools/check_dev.py` passed.
+
 ## RADMIN device list and live SIM Bank status
 
 The November 30 bench capture contains the GoIP line on TCP 56012. The server replies to A3 and A1. The line sends seven A50 reset requests, one A200 peer type request, A30 GSM logout, A71 diagnostics, and A72 modem IMEI. The file contains no traffic from the SIM Bank or on TCP 1920. The binding pane also shows an expired registration for slot 101. The capture cannot show the cause of the missing slot connection.

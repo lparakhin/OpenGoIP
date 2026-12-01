@@ -290,6 +290,7 @@ class PlainTcpPackets:
     def __init__(self, reader):
         self.reader = reader
         self.pending = bytearray()
+        self.command = None
 
     def take(self, size):
         value = bytes(self.pending[:size])
@@ -304,6 +305,7 @@ class PlainTcpPackets:
             raise asyncio.IncompleteReadError(prefix + error.partial, size) from error
 
     async def read(self, session, startup_identity, *, established=False, expecting_bank_atr):
+        self.command = None
         first = await self.exact(1) if established else b''
         async with asyncio.timeout(FIRST_REGISTRATION_SECONDS if established else None):
             try:
@@ -319,10 +321,20 @@ class PlainTcpPackets:
                 if session is None:
                     # The normal registration path records the authentication rejection from this header.
                     return header
-            if session and command in (0, *wire.MODULE_TEXT_REPORTS) and authenticated_header(header, session):
-                bank_atr = command == 0 and role == wire.BANK and (not established or expecting_bank_atr())
-                return header + await self.variable_body(session, command, bank_atr=bank_atr)
-            return header + await self.exact(wire.BANK_TEXT_LENGTHS.get(command, 0) if role == wire.BANK else 0)
+            if session:
+                if not authenticated_header(header, session):
+                    return header
+                self.command = command
+            try:
+                if self.command in (0, *wire.MODULE_TEXT_REPORTS):
+                    bank_atr = command == 0 and role == wire.BANK and (not established or expecting_bank_atr())
+                    return header + await self.variable_body(session, command, bank_atr=bank_atr)
+                size = wire.BANK_TEXT_LENGTHS.get(command, 0) if role == wire.BANK else 0
+                return header + await self.exact(size)
+            except asyncio.IncompleteReadError as error:
+                # EOF after the header still leaves an incomplete frame.
+                expected = len(header) + error.expected if error.expected is not None else None
+                raise asyncio.IncompleteReadError(header + error.partial, expected) from error
 
     async def variable_body(self, session, command, *, bank_atr):
         marker = struct.pack('<II', wire.DEVICE_MAGIC, session.wire_id)
@@ -353,7 +365,9 @@ class PlainTcpPackets:
                     if not atr_pending:
                         length = layout[0]
                         ATR.parse(self.pending[:length])
-                        if len(self.pending) == length:
+                        tail = self.pending[length:]
+                        if len(tail) < width and tail.startswith(marker[:len(tail)]):
+                            # The ATR length gives the boundary even when the next signed header is split.
                             return self.take(length)
                 except ValueError:
                     pass
@@ -361,18 +375,21 @@ class PlainTcpPackets:
             # A lone variable-length frame uses a receive gap.
             gap = PLAIN_TCP_CARD_GAP if card else PLAIN_TCP_REPORT_GAP
             timeout = FIRST_REGISTRATION_SECONDS if atr_pending or incomplete_header or (card and not self.pending) else gap
-            if not incomplete_header and any(self.pending.endswith(marker[:size]) for size in range(4, len(marker))):
-                # The next header can split inside the endpoint ID. Keep its prefix
-                # until there is enough data to verify the complete signed header.
-                timeout = PLAIN_TCP_PARTIAL_HEADER_GAP
+            if not (incomplete_header or atr_pending) and any(
+                self.pending.endswith(marker[:size]) for size in range(1, len(marker))
+            ):
+                # A following header can split inside the magic or endpoint ID.
+                timeout = max(timeout, PLAIN_TCP_PARTIAL_HEADER_GAP)
             try:
                 async with asyncio.timeout(timeout):
                     chunk = await self.reader.read(room)
             except TimeoutError:
                 if not (incomplete_header or atr_pending) and len(self.pending) <= limit and (self.pending or not card):
                     return self.take(len(self.pending))
-                raise ValueError('Incomplete plain TCP variable frame') from None
+                raise
             if not chunk:
+                if not card and not incomplete_header and len(self.pending) <= limit:
+                    return self.take(len(self.pending))
                 raise asyncio.IncompleteReadError(bytes(self.pending), None)
             self.pending.extend(chunk)
 
@@ -463,14 +480,18 @@ class SimConnections:
                         return
                     result = reject('incomplete_frame')
                 except TimeoutError:
-                    result = reject('incomplete_frame')
+                    result = reject('tcp_frame_timeout' if established else 'incomplete_frame')
                 except (ValueError, InvalidTag):
                     result = reject('invalid_frame')
                 if isinstance(result, Rejected):
                     close_reason = 'gateway_sim_frame_rejected'
-                    await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer,
-                                            reason=result.reason, wire_id=result.wire_id,
-                                            role=result.role, command=result.command)
+                    if established:
+                        await asyncio.to_thread(self.record_tcp_rejection, relay_session, peer, result,
+                                                plaintext.command if plaintext else None)
+                    else:
+                        await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer,
+                                                reason=result.reason, wire_id=result.wire_id,
+                                                role=result.role, command=result.command)
                     return
                 admitted = result
                 if admitted.reply is not None:
@@ -498,6 +519,11 @@ class SimConnections:
             writer.close()
             if relay_session is not None:
                 await self.relay.disconnect(relay_session, peer, close_reason)
+
+    def record_tcp_rejection(self, session, peer, result, command):
+        with Connection(self.settings) as db:
+            device_connections.write(db, 'sim', session.mode, 'rejected', peer, session.device_id, session.ordinal,
+                                     reason=result.reason, wire_id=session.wire_id, role=session.role, command=command)
 
 
 async def listen(settings, host, network):

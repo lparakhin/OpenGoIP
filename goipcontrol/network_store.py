@@ -59,10 +59,24 @@ def registry(db):
     return entry if entry else {'revision': None, 'source': None, 'data': EMPTY_CATALOG}
 
 
+def softsim_mnc_lengths(db, sim_ids):
+    return {entry['sim_id']: entry['mnc_length'] for entry in db.execute(
+        'SELECT sim_id,mnc_length FROM softsim_profiles WHERE sim_id=ANY(?) AND enabled '
+        'AND removed_at IS NULL AND mnc_length IS NOT NULL', (sim_ids,))}
+
+
+def subscription_operators(context, evidence, catalog, softsim_lengths):
+    width = softsim_lengths.get(context['sim_id'])
+    if width and evidence.get('mnc_length') is None:
+        evidence = {**evidence, 'mnc_length': width, 'source': 'SoftSIM profile'}
+    return resolve_operators(context, evidence, catalog['data'])
+
+
 def subscription(db, context, catalog):
     evidence = db.execute('SELECT evidence FROM network_sim_evidence WHERE sim_id=? AND identity_stamp=?',
                           (context['sim_id'], identity_stamp(context))).fetchone() if context['sim_id'] else None
-    return resolve_operators(context, evidence['evidence'] if evidence else {}, catalog['data'])
+    lengths = softsim_mnc_lengths(db, [context['sim_id']]) if context['sim_id'] else {}
+    return subscription_operators(context, evidence['evidence'] if evidence else {}, catalog, lengths)
 
 
 def effective_policy(db, context):
@@ -143,6 +157,7 @@ def snapshots(db, contexts, now, catalog):
         history[report['line_id']].append(report)
     evidence = {(row['sim_id'],row['identity_stamp']):row['evidence'] for row in db.execute(
         'SELECT sim_id,identity_stamp,evidence FROM network_sim_evidence WHERE sim_id=ANY(?)',(sim_ids,))}
+    lengths = softsim_mnc_lengths(db, sim_ids)
     policies = {(row['sim_id'],row['group_id']):row for row in db.execute(
         'SELECT DISTINCT ON (sim_id,group_id) sim_id,group_id,revision,policy FROM network_policy_revisions '
         'WHERE sim_id=ANY(?) OR group_id=ANY(?) ORDER BY sim_id,group_id,revision DESC',(sim_ids,group_ids))}
@@ -150,7 +165,7 @@ def snapshots(db, contexts, now, catalog):
     projected = {}
     for line_id, context in contexts.items():
         observed = evidence.get((context['sim_id'],identity_stamp(context)),{})
-        operators = resolve_operators(context,observed,catalog['data'])
+        operators = subscription_operators(context, observed, catalog, lengths)
         policy = policies.get((context['sim_id'],None)) or policies.get((None,context['sim_group']),default_policy)
         projected[line_id] = projection(context,now,catalog,current.get(line_id),history[line_id],operators,policy)
     return projected

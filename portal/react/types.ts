@@ -12,6 +12,7 @@ export type Line = {
   id: string; ordinal: number; gateway: string; device_id: string; enabled: boolean;
   status: string; freshness: string; roaming_badge: 'current'|'stale'|null; policy_blocked: boolean;
   source: string|null; source_label: string|null; binding: string; desired: string|null; observed: string|null;
+  remote_sim_path: string|null; slot_last_seen: string|null;
   sim_label: string|null; home_plmn: string|null; serving_plmn: string|null; home_operator: string|null;
   serving_operator: string|null; home_confidence: string; rat: string|null; observed_at: string|null;
   observed_source: string|null; roaming_observed_at: string|null; signal: {value: number|null; unit: string}|null;
@@ -30,7 +31,7 @@ export type Snapshot = {
   domain:string; applied_filters:Filters; options?:Record<string,[string,string][]>; metrics:Metric[]; series:Point[];
   sms:{submitted:number;segments:number;reported:number;delivered:number;last:string|null;pending:number};
   sites:Site[]; gateways:Gateway[]; lines:Line[]; incidents:Incident[];
-  source_summary:{type:string;total:number;enabled:number;ready:number}[];
+  source_summary:{type:string;total:number;enabled:number;ready:number;connected_slots?:number}[];
   balances:{currency:string;health:string;count:number}[]; activity:{kind:string;state:string;count:number}[];
   queue_counts:Record<string,number>;
   services:{label:string;status:string}[];

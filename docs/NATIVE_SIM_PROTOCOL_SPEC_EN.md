@@ -113,7 +113,7 @@ Receive buffers of the series considered callbacks = 1024 bytes; Bank SIM UART b
 
 OpenGoIP uses a limited compatibility profile for enrolled GoIP and SMBT32 TCP endpoints. Fixed messages use their known lengths. An A0 frame can end before a complete authenticated header for the same endpoint. A receive gap of 20 ms can end an isolated A0, up to a total frame length of 1024 bytes. The gap is an OpenGoIP rule for legacy compatibility. The wire format provides no way to distinguish an isolated A0 from an A0 whose remaining bytes arrive after the gap. [Scheduler receive callback](../research/implementation_spec/evidence/server/08057938_svr_tcp_callback.c#L23-L79) · [GoIP receive callback](../research/firmware_analysis/results/g1_smb_module/annotated/0000c0c8_FUN_0000c0c8.c#L24-L100)
 
-During bank startup and while the gateway waits for the bank reset response, a direct-convention ATR can give the A0 body length. The listener waits for the ATR bytes within the TCP frame deadline. An A0 without a recognized ATR uses the legacy receive-gap rule.
+During bank startup, while the bank is idle, and while the gateway waits for the bank reset response, a valid direct-convention ATR can give the A0 body length. The listener waits for the ATR bytes within the TCP frame deadline. It keeps a partial following header for the next frame and checks its signature separately. An A0 without a recognized ATR uses the legacy receive-gap rule. A possible signed header prefix at the end of the buffer extends the receive gap to 250 ms.
 
 ## 5. Teams and directions
 

@@ -61,6 +61,8 @@ The plain TCP listener can receive a bank ATR in separate TCP segments. A confir
 
 Schema 37 lets a physical assignment recover after a TCP disconnect during reset startup. Recovery requires a new authenticated session and no prior card command on the interrupted attempt. **Summary** counts the authenticated CS report and the confirmed native assignment. It shows when the report has no roaming data. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-startup-recovery-and-summary-registration)
 
+The plain TCP parser keeps a split signed header after SIM data. A read failure on an authenticated connection identifies the enrolled slot. **Summary** shows live SIM Bank readiness, SIM path failures, and recorded Remote SIM events. It uses the configured SoftSIM MNC length to show the home network code. The physical test on slot 101 remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#split-tcp-headers-and-sim-bank-status-in-summary)
+
 **Add SoftSIM** saves an enabled profile. Administrators can show and replace Ki and OPc in **Edit**. **Assign SIM** selects the built-in profile for the supported GHSFVT Long Command line. [SoftSIM procedure](SOFTSIM_LAB_EN.md#assign-softsim-on-a-ghsfvt-goip-1)
 
 Schema 36 tracks live GoIP TCP connections. The listener completes a peer type exchange that has already started, then waits for card data and a current gateway report. The connection log shows the first card command and response separately from the reset response. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-connection-recovery)
