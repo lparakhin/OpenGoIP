@@ -25,7 +25,8 @@ const simPaths:Record<string,string>={
   bank_sim_card_identity_mismatch:'SIM Bank slot reports a different card',
   gateway_sim_registration_missing:'GoIP line has no Remote SIM connection',
   relay_wait_reset:'Waiting for the gateway to request a card reset',
-  relay_reset:'Reset forwarded to SIM Bank',
+  relay_reset:'Waiting for the SIM Bank reset response',
+  relay_atr_received:'Reset response forwarded to GoIP',
   relay_confirming:'Waiting for the gateway to report the assigned SIM',
   relay_reconnecting:'Reopening the SIM path',
   relay_closed:'Card exchange stopped',
@@ -33,6 +34,7 @@ const simPaths:Record<string,string>={
 const nativeEvents:Record<string,string>={
   module_login:'Gateway reported GSM registration', module_logout:'Gateway reported GSM logout',
   card_reset_relay:'Card reset forwarded to SIM Bank', bank_reset_response_relay:'SIM Bank reset response forwarded',
+  bank_identity_refresh:'SIM Bank is reporting its card identifiers again',
   card_response_relay:'First card response forwarded', softsim_data:'SoftSIM sent a SIM identifier',
   gateway_sim_disconnected:'GoIP Remote SIM connection closed', gateway_sim_frame_rejected:'GoIP Remote SIM frame rejected',
   bank_slot_disconnected:'SIM Bank slot disconnected', bank_slot_frame_rejected:'SIM Bank slot frame rejected',

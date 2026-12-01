@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 import logging
 
 from goipcore import sim_transport as wire
+from goipcore.card_transport import ATR
 from portal.db import uid
 
 from . import device_connections, jobs, native_softsim, remote_sim_registration
@@ -105,6 +106,9 @@ class Route:
     card_response: bool = False
     peer_pending: bool = False
     restart_after_peer: bool = False
+    bank_identity_fields: tuple[str, ...] = ()
+    bank_refreshing: bool = False
+    pending_atr: tuple[wire.SignedFrame, tuple[str, int]] | None = field(default=None, repr=False)
     local: native_softsim.LocalCard | None = field(default=None, repr=False)
 
     def other(self, session):
@@ -299,12 +303,13 @@ class NativeRelay:
                 except (SoftSimError, VaultError):
                     return False
             db.execute(
-                'UPDATE native_sim_routes SET line_session=?,bank_session=?,softsim_fence=?,reset_at=NULL,card_at=NULL,'
+                'UPDATE native_sim_routes SET line_session=?,bank_session=?,softsim_fence=?,reset_at=NULL,atr_at=NULL,card_at=NULL,'
                 'card_started_at=NULL,closed_at=NULL,observed_at=clock_timestamp() WHERE binding_id=?',
                 (route.line.connection_id, route.bank.connection_id if route.bank else None,
                  route.local.card.grant.fence if route.local else None, route.binding_id),
             )
             if route.bank:
+                route.bank_identity_fields = self.bank_identity_fields(pair)
                 route.restart_after_peer = needs_modem_restart(db, pair)
             return True
 
@@ -329,22 +334,28 @@ class NativeRelay:
                 'VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (binding_id) DO UPDATE SET generation=EXCLUDED.generation,'
                 'job_id=EXCLUDED.job_id,attempt_id=EXCLUDED.attempt_id,line_session=EXCLUDED.line_session,'
                 'bank_session=EXCLUDED.bank_session,slot_id=EXCLUDED.slot_id,softsim_fence=EXCLUDED.softsim_fence,'
-                'reset_at=NULL,card_at=NULL,card_started_at=NULL,'
+                'reset_at=NULL,atr_at=NULL,card_at=NULL,card_started_at=NULL,'
                 'observed_at=clock_timestamp(),closed_at=NULL',
                 (route.binding_id, route.generation, lease.job_id, lease.attempt_id, route.line.connection_id,
                  route.bank.connection_id if route.bank else None, pair.get('slot_id'),
                  route.local.card.grant.fence if route.local else None),
             )
+            if route.bank:
+                route.bank_identity_fields = self.bank_identity_fields(pair)
             return True
 
     @staticmethod
-    def valid_pair(pair, route):
+    def bank_identity_fields(pair):
+        return tuple('bank_' + name for name in ('iccid', 'imsi') if pair[name] and pair['bank_' + name])
+
+    @staticmethod
+    def valid_pair(pair, route, *, identity_refresh=False):
         if not pair or (pair['generation'], pair['line_generation'], pair['line_session']) != (
                 route.generation, route.line.generation, route.line.connection_id):
             return False
         return route.bank is None or ((pair['bank_generation'], pair['bank_session']) == (
             route.bank.generation, route.bank.connection_id,
-        ) and slot_matches(pair))
+        ) and (slot_matches(pair) or (identity_refresh and not (pair['bank_iccid'] or pair['bank_imsi']))))
 
     async def attach(self, session, command):
         for pair in await asyncio.to_thread(self.candidates, session):
@@ -401,9 +412,27 @@ class NativeRelay:
             if self.sessions.get((session.role, session.wire_id)) is not session:
                 return
             route = self.routes.get(session.connection_id)
-            if route and not await asyncio.to_thread(self.validate, route):
-                await self.close_route(session)
-                route = None
+            if route:
+                if session is route.bank and frame.command == 93 and not route.card_started:
+                    route.bank_refreshing = True
+                    route.pending_atr = None
+                    await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'bank_identity_refresh')
+                state = await asyncio.to_thread(self.validate, route)
+                if state == 'identity_pending':
+                    if session is route.bank and frame.command == 10:
+                        route.bank_refreshing = False
+                    if (session is route.bank and frame.command == 0 and route.reset_sent
+                            and not route.bank_data and route.pending_atr is None):
+                        try:
+                            ATR.parse(frame.payload)
+                        except ValueError:
+                            pass
+                        else:
+                            route.pending_atr = (frame, peer)
+                    return
+                if state is None:
+                    await self.close_route(session)
+                    route = None
             if not route:
                 handshake_started = frame.command in (50, 200)
                 if handshake_started or frame.command in ROUTE_DISCOVERY:
@@ -416,7 +445,20 @@ class NativeRelay:
                             50: 'card_reset_pending', 200: 'peer_type_pending',
                         }[frame.command])
                     return
+            if route.pending_atr is not None:
+                # Only a bank identity report can release the held response.
+                if session is not route.bank or frame.command not in wire.BANK_TEXT_LENGTHS:
+                    return
+                reset_frame, reset_peer = route.pending_atr
+                route.pending_atr = None
+                if not await self.forward_bank_atr(route, reset_frame, reset_peer):
+                    return
             if frame.command == 10 and route.bank is session:
+                if route.bank_refreshing:
+                    # The bank can send A10 after reporting the same card again.
+                    # On the GoIP this would start another SIM change during reset.
+                    route.bank_refreshing = False
+                    return
                 if not route.restart_after_peer and not route.line.send(frame.relay(route.line.wire_id)):
                     await self.close_route(session)
                 return
@@ -440,6 +482,9 @@ class NativeRelay:
                 route.card_request = route.card_response = False
             elif not route.reset_sent or (frame.source_role == wire.MODULE and not route.bank_data):
                 return
+            elif session is route.bank and not route.bank_data:
+                await self.forward_bank_atr(route, frame, peer)
+                return
             elif session is route.line and not route.card_started:
                 if not await asyncio.to_thread(self.mark_card_started, route):
                     await self.close_route(session)
@@ -449,19 +494,27 @@ class NativeRelay:
             if not other.send(frame.relay(other.wire_id)):
                 await self.close_route(session)
                 return
+            if frame.command == 0 and session is route.bank:
+                # The inventory A10 follows the identifiers on this same TCP stream.
+                route.bank_refreshing = False
             if frame.command == 50:
                 await asyncio.to_thread(self.checkpoint, route, session, peer, frame, 'reset', 'card_reset_relay')
             elif frame.command == 200:
                 await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'peer_type_relay')
-            elif session is route.bank and not route.bank_data:
-                route.bank_data = True
-                await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'bank_reset_response_relay')
             elif session is route.line and not route.card_request and frame.payload[:1] != b'\xff':
                 route.card_request = True
                 await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'card_request_relay')
             elif session is route.bank and route.card_request and not route.card_response:
                 route.card_response = True
                 await asyncio.to_thread(self.checkpoint, route, session, peer, frame, 'card', 'card_response_relay')
+
+    async def forward_bank_atr(self, route, frame, peer):
+        if not route.line.send(frame.relay(route.line.wire_id)):
+            await self.close_route(route.bank)
+            return False
+        route.bank_data = True
+        await asyncio.to_thread(self.checkpoint, route, route.bank, peer, frame, 'atr', 'bank_reset_response_relay')
+        return True
 
     async def handle_local(self, route, session, frame, peer):
         try:
@@ -504,22 +557,31 @@ class NativeRelay:
     def validate(self, route):
         with Connection(self.settings) as db:
             pair = self.current_pair(db, route)
-            if route.local and self.valid_pair(pair, route):
+            # The bank listener can commit A93 before the relay receives the frame.
+            refresh = not route.card_started
+            if not self.valid_pair(pair, route, identity_refresh=refresh):
+                return None
+            identity_pending = any(not pair[field] for field in route.bank_identity_fields)
+            if identity_pending and not refresh:
+                return None
+            if route.local:
                 renewed = db.execute(
                     'UPDATE softsim_sessions SET expires_at=GREATEST(expires_at,clock_timestamp()+(?*INTERVAL \'1 second\')) '
                     'WHERE fence=? AND ended_at IS NULL AND expires_at>clock_timestamp() RETURNING fence',
                     (native_softsim.IDLE_SECONDS, route.local.card.grant.fence),
                 ).fetchone()
                 if not renewed:
-                    return False
-            return self.valid_pair(pair, route) and bool(db.execute(
+                    return None
+            if not db.execute(
                 'SELECT 1 FROM native_sim_routes r JOIN job_attempts a ON a.id=r.attempt_id '
                 'JOIN job_plans p ON p.job_id=r.job_id JOIN devices d ON d.id=p.device_id '
                 f'JOIN device_profiles f ON f.id=p.profile_id AND {jobs.SIM_ROUTE_PROFILE} '
                 'WHERE r.binding_id=? AND r.line_session=? AND r.bank_session IS NOT DISTINCT FROM ? AND r.closed_at IS NULL '
                 "AND (a.phase='succeeded' OR (a.phase='dispatching' AND a.lease_until>clock_timestamp()))",
                 (route.binding_id, route.line.connection_id, route.bank.connection_id if route.bank else None),
-            ).fetchone())
+            ).fetchone():
+                return None
+            return 'identity_pending' if identity_pending else 'ready'
 
     def releases(self):
         with Connection(self.settings) as db, db.write_transaction():
@@ -595,7 +657,8 @@ class NativeRelay:
 
     def checkpoint(self, route, session, peer, frame, stage, reason):
         with Connection(self.settings) as db, db.write_transaction():
-            update = ('reset_at=clock_timestamp(),card_at=NULL' if stage == 'reset' else 'card_at=clock_timestamp()')
+            update = {'reset': 'reset_at=clock_timestamp(),atr_at=NULL,card_at=NULL',
+                      'atr': 'atr_at=clock_timestamp()', 'card': 'card_at=clock_timestamp()'}[stage]
             current = db.execute(f'UPDATE native_sim_routes SET {update},observed_at=clock_timestamp() '
                                  'WHERE binding_id=? AND generation=? AND line_session=? AND closed_at IS NULL '
                                  'RETURNING attempt_id', (route.binding_id, route.generation, route.line.connection_id)).fetchone()

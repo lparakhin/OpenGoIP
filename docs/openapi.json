@@ -3729,7 +3729,7 @@
     "/api/v1/bindings": {
       "get": {
         "summary": "List bindings",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. The list includes gateway confirmation and cellular registration.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. The list includes gateway confirmation and cellular registration. For physical cards, remote_sim_path distinguishes a reset request from a reset response sent to GoIP. Authorized operators can see bank_iccid, bank_imsi, and bank_card_reported_at from the current slot connection.",
         "responses": {
           "200": {
             "description": "Success",
@@ -4162,7 +4162,7 @@
     "/api/v1/bindings/{id}": {
       "get": {
         "summary": "Get bindings",
-        "description": " Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": " Bearer access requires HTTPS, the operation scope, and current group access. For physical cards, remote_sim_path distinguishes a reset request from a reset response sent to GoIP. Authorized operators can see bank_iccid, bank_imsi, and bank_card_reported_at from the current slot connection.",
         "responses": {
           "200": {
             "description": "Success",

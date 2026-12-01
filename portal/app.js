@@ -33,7 +33,7 @@ const specs={
  users:{title:'Users',desc:'User accounts and access roles.',table:'users',create:'Add user',icon:'user',cols:['username','role','enabled','created_at']},
  audit:{title:'Audit log',desc:'User operation history that cannot be changed through the API.',table:'audit',icon:'file',cols:['created_at','actor','action','entity_id']}
 };
-const captions={gateway_report_phase:'Gateway report timing',transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Card presence',power:'Power',observed_at:'Last read',identified:'Card identifiers read',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',binding_state:'Binding status',registration_state:'Cellular registration',gateway_observed_at:'Last gateway report',registration:'Service registrations',last_seen:'Last seen',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
+const captions={gateway_report_phase:'Gateway report timing',bank_iccid:'ICCID reported by SIM Bank',bank_imsi:'IMSI reported by SIM Bank',bank_card_reported_at:'Last SIM Bank card report',transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Card presence',power:'Power',observed_at:'Last read',identified:'Card identifiers read',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',binding_state:'Binding status',registration_state:'Cellular registration',gateway_observed_at:'Last gateway report',registration:'Service registrations',last_seen:'Last seen',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
 Object.assign(captions,{observed_at:'Card data updated',remote_sim_status:'Remote SIM connection',remote_sim_seen_at:'Last Remote SIM check-in',observation_source:'Report source'});
 Object.assign(captions,{signal:'RSSI',cell_info:'Cell ID and LAC',packet_attached:'GPRS attached',ussd_ready:'USSD ready',
   gateway_sim_state:'Remote SIM'});
@@ -113,7 +113,8 @@ const simPaths={assigned_card_reported:'Gateway reported the assigned SIM',
     softsim_atr_sent:'The SoftSIM answered reset. Waiting for the gateway to read the SIM identifiers.',
     relay_transport_unsupported:'The current Remote SIM settings do not support TCP card transfer.',
     relay_wait_reset:'SIM path open. Waiting for a gateway reset request.',
-    relay_reset:'Reset sent to the bank. Waiting for a card command and response.',
+    relay_reset:'Reset sent to SIM Bank. Waiting for its reset response.',
+    relay_atr_received:'Reset response forwarded to GoIP. Waiting for the card exchange.',
     relay_confirming:'SIM data passed. Waiting for the gateway to report the assigned card.',
     relay_reconnecting:'Waiting to reopen the SIM path after reconnection.',
     relay_closed:'SIM path closed. Release the assignment before assigning again.'};
@@ -189,6 +190,7 @@ async function connectionPage(spec,ticket){
     card_data_relay:'First SIM data forwarded to gateway',bank_slot_disconnected:'SIM Bank slot TCP session closed',
     bank_slot_frame_rejected:'SIM Bank slot TCP session closed after a rejected frame',
     bank_reset_response_relay:'SIM Bank reset response forwarded to gateway',
+    bank_identity_refresh:'SIM Bank is reporting its card identifiers again',
     card_request_relay:'First card command forwarded to SIM Bank',card_response_relay:'First card command response forwarded to gateway',
     softsim_peer_type:'SoftSIM answered the peer type request',
     modem_restart_after_peer_type:'Modem restart sent after the peer type reply',
@@ -934,6 +936,7 @@ document.addEventListener('click',event=>{
   const card=softsimRows.find(row=>row.id===button.dataset.id);
   if(button.dataset.softsim==='create'||card)softsimForm(button.dataset.softsim,card);
 });
+$('#modal').addEventListener('cancel',()=>clearSoftsimInputs($('#softsim-form')));
 $('#modal').addEventListener('close',()=>clearSoftsimInputs($('#softsim-form')));
 document.addEventListener('submit',event=>{
   if(event.target.id==='softsim-form'){

@@ -553,6 +553,11 @@ paths['/api/v1/messages']['post']['description'] = (
 )
 paths['/api/v1/sims']['get']['description'] += ' The list includes the home network and visible gateway assignment.'
 paths['/api/v1/bindings']['get']['description'] += ' The list includes gateway confirmation and cellular registration.'
+for path in ('/api/v1/bindings', '/api/v1/bindings/{id}'):
+    paths[path]['get']['description'] += (
+        ' For physical cards, remote_sim_path distinguishes a reset request from a reset response sent to GoIP. '
+        'Authorized operators can see bank_iccid, bank_imsi, and bank_card_reported_at from the current slot connection.'
+    )
 paths['/api/v1/bindings']['get']['parameters'] = [
     *paths['/api/v1/bindings']['get']['parameters'],
     {'name':'active','in':'query','schema':{'type':'string','enum':['1']},

@@ -291,6 +291,9 @@ def inventory_status(db, user, collection, items):
                             'gateway_sim_seen_at', 'bank_sim_seen_at'):
                     item[key] = report[key]
                 if user['role'] != 'viewer':
+                    if report['bank_sim_wire_id'] is not None:
+                        for key in ('bank_iccid', 'bank_imsi', 'bank_card_reported_at'):
+                            item[key] = report[key]
                     item.update(gateway_iccid=report['gateway_iccid'], gateway_imsi=report['gateway_imsi'],
                                 gateway_report_phase=report['gateway_report_phase'])
             elif item['desired_state'] == 'released':

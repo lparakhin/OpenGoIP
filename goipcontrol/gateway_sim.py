@@ -76,7 +76,7 @@ def binding_reports(db, line_ids):
     records = db.execute(
         'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
-        'route.closed_at AS relay_closed,route.reset_at,route.card_at,route.binding_id AS relay_binding,'
+        'route.closed_at AS relay_closed,route.reset_at,route.atr_at,route.card_at,route.binding_id AS relay_binding,'
         f"COALESCE(attempt.phase='succeeded' OR ({INTERRUPTED_STARTUP}),FALSE) AS relay_can_resume,"
         'g.serving_operator,g.rssi,g.cell_info,g.packet_attached,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
         '(c.generation IS NOT NULL) AS has_report,s.label AS sim_alias,'
@@ -93,7 +93,7 @@ def binding_reports(db, line_ids):
         '(module_sim.tcp_connection_id IS NOT NULL) AS gateway_sim_tcp_connected, '
         "COALESCE(module_sim.last_seen>clock_timestamp()-interval '120 seconds',FALSE) AS gateway_sim_recent, "
         "(bank_native.connection_id IS NOT NULL) AS bank_slot_connected, bank_native.presence AS bank_slot_presence, "
-        'bank_native.iccid AS bank_slot_iccid,bank_native.imsi AS bank_slot_imsi,'
+        'bank_native.iccid AS bank_slot_iccid,bank_native.imsi AS bank_slot_imsi,bank_native.observed_at AS bank_slot_observed_at,'
         "EXISTS (SELECT 1 FROM remote_sim_credentials other "
         "JOIN simbank_native_slots live ON live.generation=other.generation AND live.connection_id IS NOT NULL "
         "WHERE other.device_id=bank_sim.device_id AND other.ordinal<>bank_sim.ordinal) AS other_bank_slot_connected, "
@@ -146,6 +146,7 @@ def binding_reports(db, line_ids):
         )
         awaiting_sim = report['desired_state'] == 'bound' and not report_matches_assignment
         show_line_radio = line_fresh and not awaiting_sim
+        bank_identity_current = report['bank_slot_connected'] and report['bank_slot_presence'] == 'present'
         values[report['line_id']] = {
             'device_id': report['device_id'], 'binding_id': report['binding_id'], 'sim_id': report['sim_id'],
             'sim_alias': report['sim_alias'],
@@ -163,6 +164,10 @@ def binding_reports(db, line_ids):
             'bank_sim_wire_id': report['bank_sim_wire_id'],
             'gateway_sim_seen_at': report['gateway_sim_seen_at'].isoformat() if report['gateway_sim_seen_at'] else None,
             'bank_sim_seen_at': report['bank_sim_seen_at'].isoformat() if report['bank_sim_seen_at'] else None,
+            'bank_iccid': report['bank_slot_iccid'] if bank_identity_current else None,
+            'bank_imsi': report['bank_slot_imsi'] if bank_identity_current else None,
+            'bank_card_reported_at': report['bank_slot_observed_at'].isoformat() if bank_identity_current and
+            (report['bank_slot_iccid'] or report['bank_slot_imsi']) else None,
             'gateway_observed_at': report['observed_at'].isoformat() if report['observed_at'] else None,
             'gateway_report_fresh': fresh,
             'line_gsm_state': ('awaiting_sim_report' if awaiting_sim and report['gateway_enabled'] else
@@ -242,6 +247,8 @@ def remote_sim_path(report, matched):
         return 'relay_reconnecting' if report['relay_can_resume'] else 'relay_closed'
     if report['card_at']:
         return 'relay_confirming'
+    if report['atr_at']:
+        return 'relay_atr_received'
     if report['reset_at']:
         return 'relay_reset'
     if report['relay_binding']:

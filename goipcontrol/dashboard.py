@@ -41,7 +41,7 @@ BANK_PATH_ISSUES = {
 }
 NATIVE_LINE_EVENTS = ('module_login', 'module_logout', 'card_reset_relay', 'softsim_data',
                       'gateway_sim_disconnected', 'gateway_sim_frame_rejected')
-BANK_SLOT_EVENTS = ('bank_slot_disconnected', 'bank_slot_frame_rejected', 'bank_reset_response_relay',
+BANK_SLOT_EVENTS = ('bank_slot_disconnected', 'bank_slot_frame_rejected', 'bank_identity_refresh', 'bank_reset_response_relay',
                     'card_response_relay')
 
 

@@ -56,6 +56,7 @@ MIGRATIONS = (
     Migration(35, '035_native_goip1_sms.sql'),
     Migration(36, '036_remote_sim_tcp_line.sql'),
     Migration(37, '037_sim_bank_card_dispatch.sql'),
+    Migration(38, '038_native_sim_atr.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

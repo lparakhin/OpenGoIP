@@ -136,6 +136,14 @@ DASH-38, ROAM-03. Summary uses the live native slot session and matching card id
 
 `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` passed 14 tests. The GHSFVT switch case and portal DOM tests passed again with the SoftSIM home network check. `GOIP_TEST_MODULE=test_dashboard bash tools/test_postgres.sh --browser` passed six tests and the Chromium flows. `npm run check:portal` and `python3 tools/check_dev.py` passed.
 
+## SIM Bank identity reports during startup
+
+SIM-06, SIM-07, COMP-P0-04. The SMBT32 firmware can send A93, the card identifiers, and A10 when it reads the card again. OpenGoIP cleared the live card identifiers on A93 and could close the route during this sequence. Before the first card command, the server now waits for the identifiers that matched when the route opened. It keeps a valid ATR from the current reset until those identifiers match again on the same connection. It consumes the associated A10 during startup so the GoIP does not start another card change. [SMBT32 inventory callback](../../research/firmware_analysis/results/smb_sim/annotated/0000dd48_FUN_0000dd48.c#L14-L34) · [GoIP A10 handler](../../research/firmware_analysis/results/g1_smb_module/annotated/0000c8b4_FUN_0000c8b4.c#L108-L119)
+
+Schema 38 records when the server forwards the SIM Bank reset response. **SIM bindings** shows the last card identifiers from the live slot. **Device connections** shows when the bank reports its identifiers again. The socket test delays each identifier in turn. It verifies that the ATR goes to the gateway after both identifiers return and that the route accepts the next card command. The new sequence still requires a bench check with the selected physical slot.
+
+`GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` passed 14 tests. The GHSFVT switch case passed again with the final startup changes. `GOIP_TEST_MODULE=test_dashboard bash tools/test_postgres.sh --browser` passed six tests and the Chromium flows. `GOIP_TEST_MODULE=test_network_observations bash tools/test_postgres.sh --ui` passed six tests and the DOM check. `bash tools/test_postgres_restore.sh` verified a backup and restore with schema 38.
+
 ## RADMIN device list and live SIM Bank status
 
 The November 30 bench capture contains the GoIP line on TCP 56012. The server replies to A3 and A1. The line sends seven A50 reset requests, one A200 peer type request, A30 GSM logout, A71 diagnostics, and A72 modem IMEI. The file contains no traffic from the SIM Bank or on TCP 1920. The binding pane also shows an expired registration for slot 101. The capture cannot show the cause of the missing slot connection.
