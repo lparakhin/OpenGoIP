@@ -86,6 +86,16 @@ The `opengoip-both.JTJKPz.pcap` bench capture spans 16:38:47 to 16:41:43 Moscow 
 | COMP-P0-03, SIM-07 | **Device connections** identifies the server idle timeout and shows the slot ID. A close event has no Remote SIM message number. `test_remote_sim_registration` uses a short timeout to check the observed close after an A1 reply. [VPS guide](../NATIVE_DEPLOYMENT_EN.md#read-equipment-details-and-inspect-traffic) |
 | INV-01, UI-02 | GoIP-1 emits A73 from the `SMSID` branch. The two captured A73 payloads have the same value as the serial number on this gateway's status page. The status page supplies the equipment serial number. The connection log shows the report type and length. The socket tests check that the report payload remains private and that the inventory serial stays unchanged. [GoIP-1 report builder](../../research/firmware_analysis/results/g1_smb_module/annotated/00009d94_FUN_00009d94.c#L304-L319) |
 
+## Remote SIM connection recovery
+
+| Requirement | Evidence and verification |
+|---|---|
+| COMP-P0-03, SIM-07 | The GHSFVT builder sends fixed signed A20 and A21 reports. The listener accepts them as call state observations. Authenticated diagnostic frames can arrive before registration. A1, A3, or A101 remains necessary to open a gateway route. The socket test sends reports before registration and between fragmented and combined frames. [GoIP-1 state builder](../../research/firmware_analysis/results/g1_smb_module/annotated/0000b37c_FUN_0000b37c.c) · [GoIP-1 report builder](../../research/firmware_analysis/results/g1_smb_module/annotated/00009d94_FUN_00009d94.c#L236-L264) |
+| SIM-06, INV-01 | TCP keepalive now detects loss of an authenticated slot connection during a pause in reports. This replaces the server idle close shown in the capture above. The slot stays online when its registration time becomes old and the TCP connection stays open. The socket test also transfers card data through slot 101 after it makes the registration timestamp ten minutes old. [SMBT32 A1 handler](../../research/firmware_analysis/results/smb_sim/annotated/0000ac74_FUN_0000ac74.c#L60-L80) |
+| SSIM-11 to SSIM-14 | The SoftSIM uses an ASCII session signing key because the native digest rejects NUL bytes. A successful GHSFVT bench test admits later assignments on the same enrolled Long Command line. On reconnection, a confirmed SoftSIM gets a new card session. The socket test verifies reconnection, a switch to the physical bank, and a new SoftSIM assignment without a second bench action. [SoftSIM procedure](../SOFTSIM_LAB_EN.md#test-one-ghsfvt-goip-1-assignment) |
+
+`GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh --browser` checks the listener with synthetic sockets and the portal with Chromium. Physical SIM Bank cellular registration still needs a new test with slot 101 on the VPS.
+
 ## RADMIN device list and live SIM Bank status
 
 The November 30 bench capture contains the GoIP line on TCP 56012. The server replies to A3 and A1. The line sends seven A50 reset requests, one A200 peer type request, A30 GSM logout, A71 diagnostics, and A72 modem IMEI. The file contains no traffic from the SIM Bank or on TCP 1920. The binding pane also shows an expired registration for slot 101. The capture cannot show the cause of the missing slot connection.

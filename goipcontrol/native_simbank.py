@@ -26,7 +26,7 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
                       (entry['device_id'], entry['ordinal'])).fetchone()['id']
     state = db.execute(
         'SELECT s.*,host(s.peer_ip) AS source,'
-        "(c.last_seen>clock_timestamp()-interval '120 seconds') AS live "
+        "(s.connection_id IS NOT NULL OR c.last_seen>clock_timestamp()-interval '120 seconds') AS live "
         'FROM simbank_native_slots s JOIN remote_sim_credentials c ON c.generation=s.generation '
         'WHERE s.slot_id=?', (slot,),
     ).fetchone()

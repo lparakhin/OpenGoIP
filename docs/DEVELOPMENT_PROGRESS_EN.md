@@ -49,8 +49,10 @@ After a SIM Bank reboot, the bench capture shows the ATR and card data relay fro
 
 The listener uses the bank's authenticated A76 and A77 reports when the same TCP connection registers with A1. The latest capture has no traffic from the SIM Bank. The VPS guide gives a procedure to capture the same test on the VPS and on the bank's LAN. [Stage 15 report](stage_reports/15_RESULT_EN.md#smbt32-identity-reports-before-a1)
 
-The slot inventory shows the latest card observation separately from Remote SIM registration. It marks saved identifiers. The RADMIN read result gives the number of ICCIDs, IMSIs, and MSISDNs from the device response. [Stage 15 report](stage_reports/15_RESULT_EN.md#sim-bank-slot-report-and-registration-times)
+The slot inventory shows the time of the last card observation, the time of the last Remote SIM check-in, and the current TCP connection state. The RADMIN read result gives the number of ICCIDs, IMSIs, and MSISDNs from the device response. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-connection-recovery)
 
 Schema 34 adds authenticated SMS keepalive data to **GoIP lines**. The native relay starts a new physical card exchange on the identified GHSFVT Long Command line. A socket regression verifies the switch from SoftSIM to a physical slot. The physical SIM Bank bench check remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#ghsfvt-switch-to-a-physical-sim-bank-slot)
 
 Schema 35 adds an administrator-selected GoIP-1 SMS and USSD bench profile. Incoming SMS and USSD notifications use event authentication independently of the UDP source port for commands. UDP tests verify multipart submission, delivery report handling, and correlated USSD replies. Hardware verification remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#goip-1-sms-and-ussd-bench-profile)
+
+Remote SIM accepts the GHSFVT call state reports and authenticated startup diagnostics. TCP keepalive maintains quiet SIM Bank connections. A successful SoftSIM bench test admits later assignments on that line. Socket tests cover reconnection and switching between SoftSIM and the bank. Physical SIM Bank cellular registration remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-connection-recovery)

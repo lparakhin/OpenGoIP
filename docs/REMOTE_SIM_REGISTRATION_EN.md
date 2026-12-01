@@ -61,6 +61,8 @@ The server forwards A200, A201, A50, and A0 to the other endpoint of the route. 
 
 The server closes the route when its authorization or endpoints change. A confirmed assignment can use new sessions for the same endpoints. The server waits for a new A50 before forwarding card data on the new sessions. It sends no stored card data. An interrupted initial assignment requires a new operator action.
 
+After the slot's A1, the server uses TCP keepalive to maintain the authenticated slot connection during a pause in reports. The route requires the selected slot's current TCP session and matching card identity. The gateway still supplies its own registration and card report.
+
 Ordinary TCP has no A0 length field. The compatibility profile uses a following authenticated header or a 20 ms receive gap for the last A0. A0 frames have a 1024-byte limit in this profile. A long pause inside an A0 can interrupt transfer. TCP with RC4 supplies an explicit length. [Wire evidence](NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp)
 
 | Last observed event | Check |

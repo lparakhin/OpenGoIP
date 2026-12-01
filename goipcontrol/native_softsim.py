@@ -51,7 +51,8 @@ class LocalCard:
         self.command = None
         self.seen = OrderedDict()
         self.sequence = randbelow(2**31)
-        self.signing_key = token_bytes(16)
+        # The native signature format requires a key without NUL bytes.
+        self.signing_key = token_bytes(16).hex().encode('ascii')
 
     def frame(self, line_id, data):
         self.sequence = (self.sequence + 1) % 2**31

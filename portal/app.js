@@ -13,7 +13,7 @@ const specs={
  banks:{title:'SIM Bank',desc:'Remote SIM banks and physical slots.',table:'devices',filter:'kind=simbank',create:'Add SIM Bank',icon:'device',cols:['name','serial','firmware','model','capacity','transport_state','peer_ip']},
  connections:{title:'Device connections',desc:'Registration results and source IP addresses observed by the listeners.',icon:'lines'},
  lines:{title:'GoIP lines',desc:'GSM status, SIM assignments, and Remote SIM registration for each gateway line.',table:'lines',icon:'lines',cols:['device_id','ordinal','wire_id','gsm_state','signal']},
- slots:{title:'SIM Bank slots',desc:'Remote SIM registration and the last reported card data.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
+ slots:{title:'SIM Bank slots',desc:'Card status and identifiers come from the slot report. Remote SIM check-in shows when the slot last registered with the server.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
  sims:{title:'SIM cards',desc:'SIM identifiers, operators, phone numbers, and history.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','home_country','home_operator','phone','slot_id','line_id','binding_state','registration_state','enabled']},
  'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
  softsim:{title:'SoftSIM',desc:'Virtual SIM and USIM profiles.',icon:'sim'},
@@ -34,7 +34,7 @@ const specs={
  audit:{title:'Audit log',desc:'User operation history that cannot be changed through the API.',table:'audit',icon:'file',cols:['created_at','actor','action','entity_id']}
 };
 const captions={gateway_report_phase:'Gateway report timing',transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Card presence',power:'Power',observed_at:'Last read',identified:'Card identifiers read',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',binding_state:'Binding status',registration_state:'Cellular registration',gateway_observed_at:'Last gateway report',registration:'Service registrations',last_seen:'Last seen',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
-Object.assign(captions,{observed_at:'Last slot report',remote_sim_status:'Remote SIM',remote_sim_seen_at:'Last Remote SIM registration',observation_source:'Report source'});
+Object.assign(captions,{observed_at:'Card data updated',remote_sim_status:'Remote SIM connection',remote_sim_seen_at:'Last Remote SIM check-in',observation_source:'Report source'});
 Object.assign(captions,{signal:'RSSI',cell_info:'Cell ID and LAC',packet_attached:'GPRS attached',ussd_ready:'USSD ready',
   gateway_sim_state:'Remote SIM'});
 Object.assign(statusNames,{not_configured:'Not configured',waiting_registration:'Awaiting registration',
@@ -109,7 +109,7 @@ const simPaths={assigned_card_reported:'Gateway reported the assigned SIM',
     softsim_disabled:'The SoftSIM is disabled.',
     softsim_group_mismatch:'The SoftSIM and the gateway must be in the same group.',
     softsim_profile_required:'The gateway needs a tested SoftSIM T=0 profile for this model and firmware.',
-    softsim_bench_available:'Start a SoftSIM bench test for this assignment.',
+    softsim_bench_available:'This GoIP line needs its first SoftSIM compatibility test.',
     softsim_bench_wait:'Bench test queued. Waiting for the next Remote SIM request from the gateway.',
     softsim_route_wait:'Waiting for the SoftSIM worker and the authenticated GoIP line.',
     softsim_atr_sent:'The SoftSIM answered reset. Waiting for the gateway to read the SIM identifiers.',
@@ -117,13 +117,10 @@ const simPaths={assigned_card_reported:'Gateway reported the assigned SIM',
     relay_wait_reset:'SIM path open. Waiting for a gateway reset request.',
     relay_reset:'Reset sent to the bank. Waiting for card data.',
     relay_confirming:'SIM data passed. Waiting for the gateway to report the assigned card.',
+    relay_reconnecting:'Waiting to reopen the SIM path after reconnection.',
     relay_closed:'SIM path closed. Release the assignment before assigning again.'};
 const slotConnectionNames={not_configured:'Not configured',waiting_registration:'Waiting for registration',online:'Online',recent_udp:'Recent UDP registration',offline:'Offline'};
 const slotReportSources={remote_sim:'Remote SIM',radmin:'RADMIN status read'};
-function reportedValue(record,key){
-  const value=record[key];
-  return value&&record.saved_identifiers?.includes(key)?`${value} (saved)`:value;
-}
 function cell(key,value){
   if(key==='imei_report_source')return ({sim:'Remote SIM',sms:'SMS Server'})[value]||'—';
   if(key==='registration')return Object.entries(value||{}).map(([service,time])=>esc(({radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM'})[service]||service)+' · '+(time?date(time):'Awaiting registration')).join('<br>')||'—';
@@ -188,6 +185,7 @@ async function connectionPage(spec,ticket){
     card_reset_pending:'SIM reset requested. The card path is unavailable.',peer_type_pending:'Peer type requested. The card path is unavailable.',
     gateway_diagnostic:'Gateway diagnostic report',gateway_sms_id:'Gateway reported its SMS Client ID',
     module_login:'Gateway reported GSM login',module_logout:'Gateway reported GSM logout',
+    module_call_state:'Gateway reported call state',
     peer_type_relay:'Peer type message forwarded',card_reset_relay:'SIM reset forwarded to bank',
     card_data_relay:'First SIM data forwarded to gateway',bank_slot_disconnected:'SIM Bank slot TCP session closed',
     softsim_atr:'SoftSIM answered the reset request',softsim_data:'SoftSIM sent a SIM identifier',
@@ -385,7 +383,7 @@ async function listPage(s,ticket=requestSerial){
     const rows=data.items.map((record,i)=>({id:record.id,name:record.name,values:columns.map(col=>
       selection&&col.name==='transport_state'?deviceConnection(record):
       selection&&record['reported_'+col.name]?record['reported_'+col.name]:
-      col.name==='desired_state'&&record.desired_state==='bound'?'assignment_requested':reportedValue(record,col.name)),actions:actions[i]}));
+      col.name==='desired_state'&&record.desired_state==='bound'?'assignment_requested':record[col.name]),actions:actions[i]}));
     closeRecords=window.GoIPSummary.mountRecords($('#records-table'),{columns,rows,selection,format,statuses:statusNames});
   }
   if(s.table==='lines')await networkPanel(ticket);
@@ -1277,7 +1275,7 @@ function detail(id){
   const fields=line?lineFields.filter(key=>Object.hasOwn(r,key)):
     Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_start_softsim_bench','saved_identifiers'].includes(key));
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
-  modal(title,`<div class="detail-grid">${fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,reportedValue(r,key))}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
+  modal(title,`<div class="detail-grid">${fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,r[key])}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.gatewayRegistration){
     await showGatewayRegistration(button.dataset.gatewayRegistration,button.dataset.protocol);return;

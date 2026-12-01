@@ -277,8 +277,8 @@ try {
   await page.getByRole('link',{name:/Open slots in the inventory/}).click();
   await page.getByRole('columnheader',{name:'ICCID',exact:true}).waitFor();
   await page.getByRole('columnheader',{name:'IMSI',exact:true}).waitFor();
-  await page.getByRole('columnheader',{name:'Last slot report',exact:true}).waitFor();
-  await page.getByRole('columnheader',{name:'Last Remote SIM registration',exact:true}).waitFor();
+  await page.getByRole('columnheader',{name:'Card data updated',exact:true}).waitFor();
+  await page.getByRole('columnheader',{name:'Last Remote SIM check-in',exact:true}).waitFor();
   await page.getByText('Waiting for registration',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
   await page.goto(new URL('#sims',fixture.url).href);

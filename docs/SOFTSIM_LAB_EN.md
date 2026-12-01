@@ -55,11 +55,11 @@ For enrolled GHSFVT firmware with **Long Command**, the adapter handles the star
 Use the bench action for a GoIP-1 with GHSFVT-1.1-68-2 and G610_V0C.58.0D_T1B. Verify **Long Command** on the gateway and in the portal's Remote SIM settings. Use an enrolled TCP line. Record the firmware on the device when available. If the inventory firmware field is empty, the administrator confirms the firmware and modem in the test dialog.
 
 1. Sign in as an administrator. Open the pending SoftSIM assignment in **SIM bindings**.
-2. Select **Start SoftSIM bench test**. Confirm that you can restart the modem on the selected line. The action authorizes this assignment generation. Use the existing assignment when it has not reached dispatch.
+2. Select **Start SoftSIM bench test**. Confirm that you can restart the modem on the selected line. This action authorizes the first test for the line. Use the pending assignment before dispatch starts.
 3. Check **Remote SIM path**. The listener restarts the modem on the next authenticated request. It answers the next A200. It sends the ATR in response to A50.
 4. Check **IMSI reported by gateway** and **Gateway report timing**. A report before the current card exchange can contain the previous IMSI. The active SoftSIM supplies confirmation after the modem reads EF_IMSI or EF_ICCID. Cellular registration remains a separate report.
 
-The bench profile supports the legacy GSM selection sequence for a USIM profile. It uses the same provisioned identity and keys with the existing GSM-MILENAGE engine for CLA `A0`. The USIM application uses its own file selection and the existing durable SQN. A successful bench test supplies evidence for the specific gateway and card. Use the normal hardware profile workflow to admit later assignments. [Captured exchange](stage_reports/15_RESULT_EN.md#ghsfvt-long-command-review)
+The bench profile supports the legacy GSM selection sequence for a USIM profile. It uses the same provisioned identity and keys with the existing GSM-MILENAGE engine for CLA `A0`. The USIM application uses its own file selection and the existing durable SQN. After a successful test, use **Assign SIM** for later SoftSIM assignments on the same enrolled Long Command line. The server reopens a confirmed route after the line reconnects and waits for a new card exchange. If the first exchange stops before confirmation, release the assignment before you assign the card again. [Captured exchange](stage_reports/15_RESULT_EN.md#ghsfvt-long-command-review)
 
 ## Recovery and anti-replay
 

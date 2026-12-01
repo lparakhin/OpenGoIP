@@ -205,8 +205,7 @@ def bank_slot_observations(db, user, slot_ids):
         "CASE WHEN c.phone<>'' AND c.phone IS DISTINCT FROM o.msisdn THEN 'phone' END],NULL) AS saved_identifiers,"
         "r.last_seen AS remote_sim_seen_at,"
         "CASE WHEN r.generation IS NULL THEN 'not_configured' WHEN r.last_seen IS NULL THEN 'waiting_registration' "
-        "WHEN r.last_seen<=clock_timestamp()-interval '120 seconds' THEN 'offline' "
-        "WHEN r.transport IN ('udp','udp_rc4') THEN 'recent_udp' "
+        "WHEN r.transport IN ('udp','udp_rc4') AND r.last_seen>clock_timestamp()-interval '120 seconds' THEN 'recent_udp' "
         "WHEN ns.generation=r.generation AND ns.connection_id IS NOT NULL THEN 'online' "
         "ELSE 'offline' END AS remote_sim_status "
         'FROM slots s JOIN devices d ON d.id=s.device_id '

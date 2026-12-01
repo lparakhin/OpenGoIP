@@ -77,6 +77,7 @@ def binding_reports(db, line_ids):
         'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
         'route.closed_at AS relay_closed,route.reset_at,route.card_at,route.binding_id AS relay_binding,'
+        "COALESCE(attempt.phase='succeeded',FALSE) AS relay_can_resume,"
         'g.serving_operator,g.rssi,g.cell_info,g.packet_attached,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
         '(c.generation IS NOT NULL) AS has_report,s.label AS sim_alias,'
         's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,s.iccid,s.imsi,'
@@ -84,18 +85,17 @@ def binding_reports(db, line_ids):
         f'{jobs.SOFTSIM_HARDWARE} AS softsim_admitted,'
         f'COALESCE({jobs.softsim_bench_endpoint("module_sim")},FALSE) AS softsim_bench_endpoint,'
         f'{jobs.SOFTSIM_BENCH_REQUEST} AS softsim_bench_requested,'
+        f'{jobs.SOFTSIM_BENCH_CONFIRMED} AS softsim_bench_confirmed,'
         'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
         'module_sim.transport AS gateway_sim_transport,module_sim.data_format AS gateway_sim_format,'
         'bank_sim.transport AS bank_sim_transport,'
         'module_sim.last_seen AS gateway_sim_seen_at,bank_sim.last_seen AS bank_sim_seen_at,'
         "COALESCE(module_sim.last_seen>clock_timestamp()-interval '120 seconds',FALSE) AS gateway_sim_recent, "
-        "COALESCE(bank_sim.last_seen>clock_timestamp()-interval '120 seconds',FALSE) AS bank_sim_recent, "
         "(bank_native.connection_id IS NOT NULL) AS bank_slot_connected, bank_native.presence AS bank_slot_presence, "
         'bank_native.iccid AS bank_slot_iccid,bank_native.imsi AS bank_slot_imsi,'
         "EXISTS (SELECT 1 FROM remote_sim_credentials other "
         "JOIN simbank_native_slots live ON live.generation=other.generation AND live.connection_id IS NOT NULL "
-        "WHERE other.device_id=bank_sim.device_id AND other.ordinal<>bank_sim.ordinal "
-        "AND other.last_seen>clock_timestamp()-interval '120 seconds') AS other_bank_slot_connected, "
+        "WHERE other.device_id=bank_sim.device_id AND other.ordinal<>bank_sim.ordinal) AS other_bank_slot_connected, "
         "(NOT s.auto_discovered OR s.slot_id IS NOT NULL) AS present, "
         f'COALESCE({LIVE_REPORT},FALSE) AS fresh, '
         "COALESCE(g.iccid=NULLIF(s.iccid,''),FALSE) OR (COALESCE(g.imsi=NULLIF(s.imsi,''),FALSE) "
@@ -109,6 +109,7 @@ def binding_reports(db, line_ids):
         'LEFT JOIN device_profiles f ON f.id=d.profile_id '
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
         'LEFT JOIN native_sim_routes route ON route.binding_id=b.id AND route.generation=b.generation '
+        'LEFT JOIN job_attempts attempt ON attempt.id=route.attempt_id '
         'LEFT JOIN sims s ON s.id=b.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id '
         'LEFT JOIN slots physical ON physical.id=s.slot_id '
         'LEFT JOIN remote_sim_credentials module_sim ON module_sim.device_id=d.id AND module_sim.ordinal=l.ordinal '
@@ -150,7 +151,7 @@ def binding_reports(db, line_ids):
             'softsim_bench_eligible': bool(report['source_kind'] == 'software_sim' and active and report['gateway_enabled'] and
                                            report['same_group'] and report['softsim_bench_endpoint'] and
                                            not report['softsim_admitted'] and not report['softsim_bench_requested'] and
-                                           not report['relay_binding']),
+                                           not report['softsim_bench_confirmed'] and not report['relay_binding']),
             'remote_sim_path': remote_sim_path(report, matched),
             'gateway_sim_wire_id': report['gateway_sim_wire_id'],
             'gateway_sim_state': gateway_sim_state(report),
@@ -188,11 +189,11 @@ def remote_sim_path(report, matched):
         if not report['same_group']:
             return 'softsim_group_mismatch'
         if report['relay_closed']:
-            return 'relay_closed'
-        if report['softsim_bench_endpoint'] and report['softsim_bench_requested']:
+            return 'relay_reconnecting' if report['relay_can_resume'] else 'relay_closed'
+        if report['softsim_bench_endpoint'] and report['softsim_bench_requested'] and not report['softsim_bench_confirmed']:
             if report['gateway_sim_recent'] and not report['relay_binding']:
                 return 'softsim_bench_wait'
-        elif not report['softsim_admitted']:
+        elif not (report['softsim_admitted'] or (report['softsim_bench_endpoint'] and report['softsim_bench_confirmed'])):
             if report['softsim_bench_endpoint']:
                 return 'softsim_bench_available'
             return 'softsim_profile_required'
@@ -222,7 +223,7 @@ def remote_sim_path(report, matched):
         return 'relay_transport_unsupported'
     if not report['gateway_sim_recent']:
         return 'gateway_sim_registration_missing'
-    if not report['bank_sim_recent'] or not report['bank_slot_connected']:
+    if not report['bank_slot_connected']:
         if report['other_bank_slot_connected']:
             return 'bank_sim_selected_slot_offline'
         return 'bank_sim_registration_missing'
@@ -234,7 +235,7 @@ def remote_sim_path(report, matched):
     if not matches_card(report, bank_iccid, bank_imsi):
         return 'bank_sim_card_identity_mismatch'
     if report['relay_closed']:
-        return 'relay_closed'
+        return 'relay_reconnecting' if report['relay_can_resume'] else 'relay_closed'
     if report['card_at']:
         return 'relay_confirming'
     if report['reset_at']:

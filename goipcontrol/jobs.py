@@ -44,6 +44,12 @@ SOFTSIM_BENCH_REQUEST = (
     "WHERE j.target_id=b.id AND j.kind='sim.bind' AND j.status IN ('waiting_adapter','queued','claimed','dispatching','succeeded') "
     "AND j.payload::jsonb->'softsim_bench'='true'::jsonb AND j.payload::jsonb->>'generation'=b.generation::text)"
 )
+SOFTSIM_BENCH_SUCCESS = (
+    'SELECT 1 FROM job_plans tested JOIN jobs completed ON completed.id=tested.job_id '
+    f"WHERE tested.profile_id='{GHSFVT_BENCH_PROFILE}' AND tested.execution_mode='sim_native' "
+    "AND completed.kind='sim.bind' AND completed.status='succeeded' AND completed.payload::jsonb->'softsim_bench'='true'::jsonb "
+)
+SOFTSIM_BENCH_CONFIRMED = f'EXISTS ({SOFTSIM_BENCH_SUCCESS} AND tested.line_id=l.id)'
 SIM_ROUTE_PROFILE = (
     f"(p.profile_id='{ENROLLED_SIM_PROFILE}' OR "
     f"(p.profile_id='{GHSFVT_BENCH_PROFILE}' AND {GHSFVT_BENCH_DEVICE}) OR "
@@ -54,6 +60,10 @@ SIM_ROUTE_PROFILE = (
 def softsim_bench_endpoint(alias):
     return (f"({GHSFVT_BENCH_DEVICE} AND f.evidence_kind IS DISTINCT FROM 'synthetic' "
             f"AND {alias}.transport IN ('tcp','tcp_rc4') AND {alias}.data_format='long')")
+
+
+def softsim_bench_confirmed(db, line_id):
+    return db.execute(SOFTSIM_BENCH_SUCCESS + ' AND tested.line_id=? LIMIT 1', (line_id,)).fetchone() is not None
 
 
 def admits_native_sim(profile, device, operation):
@@ -159,17 +169,20 @@ def plan_snapshot(db, job, *, mode='simulation'):
                 if job['kind'] != 'sim.unbind' and not source['enabled']:
                     raise QueueError('The SIM source is disabled')
                 if mode == 'sim_native' and job['kind'] == 'sim.bind' and source['kind'] == 'software_sim':
+                    bench_endpoint = (device['capacity'] == 1 and device['firmware'] in ('', GHSFVT_BENCH_FIRMWARE)
+                                      and endpoint['data_format'] == 'long')
                     if payload.get('softsim_bench') is True:
-                        if (actor['role'] != 'admin' or device['capacity'] != 1 or
-                                device['firmware'] not in ('', GHSFVT_BENCH_FIRMWARE) or endpoint['data_format'] != 'long'):
+                        if actor['role'] != 'admin' or not bench_endpoint:
                             raise QueueError('The SoftSIM bench test requires the authorized GHSFVT GoIP-1 Long Command profile')
                         profile_id = GHSFVT_BENCH_PROFILE
-                    elif (not profile or profile['evidence_kind'] != 'hardware' or
-                            (profile['model'], profile['firmware']) != (device['model'], device['firmware']) or
-                            SOFTSIM_T0 not in profile['capabilities']):
-                        raise QueueError('The gateway needs a tested SoftSIM T=0 profile for its model and firmware')
-                    else:
+                    elif (profile and profile['evidence_kind'] == 'hardware' and
+                          (profile['model'], profile['firmware']) == (device['model'], device['firmware']) and
+                          SOFTSIM_T0 in profile['capabilities']):
                         profile_id = profile['id']
+                    elif bench_endpoint and softsim_bench_confirmed(db, line_id):
+                        profile_id = GHSFVT_BENCH_PROFILE
+                    else:
+                        raise QueueError('The gateway needs a tested SoftSIM T=0 profile for its model and firmware')
     except APIError as error:
         raise QueueError('The job target is unavailable to its actor') from error
     except (TypeError, ValueError) as error:

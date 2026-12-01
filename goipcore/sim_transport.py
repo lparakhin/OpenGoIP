@@ -16,7 +16,7 @@ MODULE_LOG = 71
 MODULE_IMEI = 72
 MODULE_SMS_ID = 73
 MODULE_TEXT_REPORTS = (MODULE_LOG, MODULE_IMEI, MODULE_SMS_ID, 74)
-MODULE_STATE = {30: 'module_logout', 31: 'module_login'}
+MODULE_STATE = {20: 'module_call_state', 21: 'module_call_state', 30: 'module_logout', 31: 'module_login'}
 RELAY_COMMANDS = (0, 50, 200, 201)
 MAX_MODULE_LOG = 1024
 HEX_DIGITS = b'0123456789ABCDEFabcdef'
@@ -25,7 +25,7 @@ MAX_FRAME = 4096
 LEGACY_TCP_MAX_FRAME = 1024
 HEADER = struct.Struct('<IIHHi')
 SIGNED_ROLES = {0:(BANK,MODULE), 1:(BANK,MODULE), 3:(MODULE,), 10:(BANK,), 11:(BANK,),
-                30:(MODULE,), 31:(MODULE,), 50:(MODULE,), **dict.fromkeys(MODULE_TEXT_REPORTS, (MODULE,)),
+                50:(MODULE,), **dict.fromkeys((*MODULE_STATE, *MODULE_TEXT_REPORTS), (MODULE,)),
                 76:(BANK,), 77:(BANK,), 93:(BANK,), 100:(MODULE,),
                 101:(MODULE,), 200:(MODULE,), 201:(BANK,)}
 CONTROLS = (10, 11, 40, 90, 91, 201)

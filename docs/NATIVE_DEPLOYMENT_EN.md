@@ -87,9 +87,9 @@ You can also request a read through RADMIN.
 
 1. In **SIM Bank**, find the bank and select **Read SIM cards**. The action also appears in **SIM Bank slots** when the list shows one bank.
 2. If the device prompts for credentials, sign in with its web credentials. The result shows the number of present, empty, and unknown slots. It also shows how many ICCIDs, IMSIs, and MSISDNs the bank returned.
-3. Return to **SIM Bank slots** and select **Refresh**. **Last slot report** shows when the server saved the latest slot observation. Open the slot details to see its report source. The **Remote SIM** and **Last Remote SIM registration** columns show the current connection state and last accepted registration separately.
+3. Return to **SIM Bank slots** and select **Refresh**. **Card data updated** shows the time of the last card observation. Open the slot details to see its report source. **Remote SIM connection** shows the current slot connection state. **Last Remote SIM check-in** shows when the server last accepted the slot's registration.
 
-The action requests `/default/en_US/sim_status.xml` through RADMIN. **Refresh** reads data that the server has already saved. A slot with power off has unknown presence. A status report can add a card to inventory when the bank supplies an ICCID or IMSI. The table marks an identifier as **(saved)** if it comes from the matching inventory record. The slot report time applies to the observation. Each identifier can have a different reporting time.
+The action requests `/default/en_US/sim_status.xml` through RADMIN. **Refresh** reads data from the server. A slot with power off has unknown presence. A status report can add a card to inventory when the bank supplies an ICCID or IMSI. The table can show identifiers from the matching inventory record. The observation time applies to the slot report. Each identifier can have a different reporting time.
 
 On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send these reports before A1 or after the server replies to A1. An A1 keepalive does not contain card identifiers. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
 
@@ -236,7 +236,9 @@ The **GSM**, **RSSI**, and **Serving operator** columns use the latest authentic
 
 **Device connections** shows the source IP address, source port, Remote SIM command, and report length. Filter by **Remote SIM** and **Observed** to see the reset, peer type, SIM data, and gateway login or logout. The systemd journal shows listener messages. Run this command on the VPS.
 
-The A73 report contains the SMS Client ID. Read the equipment serial number from **Status**. The **Closed** result can show that the server closed a SIM Bank TCP connection after 120 seconds without data.
+The A73 report contains the SMS Client ID. Read the equipment serial number from **Status**.
+
+The server uses TCP keepalive to detect a lost SIM Bank connection during a pause in slot reports.
 
 ```sh
 journalctl -u opengoip@gateway-listen.service -u opengoip@remote-sim-listen.service --since '10 minutes ago' --no-pager

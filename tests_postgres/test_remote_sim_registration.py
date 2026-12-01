@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import gateway_registration, gateway_sim, remote_sim_listener
+from goipcontrol import gateway_registration, gateway_sim, native_softsim, remote_sim_listener
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcore import sim_transport as wire
@@ -99,7 +99,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                     'result': 'observed', 'device_id': self.gateway,
                 }).json()['items']
                 self.assertEqual({(item['native_command'], item['native_payload_bytes']) for item in report if item['transport']==tcp},
-                                 {(30, 0), (71, len(b'fixture xV!C diagnostic')), (72, 15), (73, 14)})
+                                 {(20, 0), (21, 0), (30, 0), (71, len(b'fixture xV!C diagnostic')),
+                                  (72, 15), (73, 14), (74, 0)})
                 self.assertTrue(any(item['native_command'] == 73 and item['reason'] == 'gateway_sms_id'
                                     for item in report))
                 self.assertNotIn('fixture xV!C diagnostic', str(report))
@@ -111,9 +112,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertEqual((line['reported_imei'], line['imei_report_source']), ('490154203237518', 'sim'))
 
     def test_native_softsim_uses_the_line_without_a_sim_bank(self):
-        for revision, mode in enumerate(('tcp', 'tcp_rc4'), 1):
-            with self.subTest(mode=mode):
-                self.exercise_native_softsim(mode, revision)
+        with patch.object(native_softsim, 'token_bytes', return_value=bytes(16)):
+            for revision, mode in enumerate(('tcp', 'tcp_rc4'), 1):
+                with self.subTest(mode=mode):
+                    self.exercise_native_softsim(mode, revision)
 
     def test_ghsfvt_switch_from_softsim_to_a_physical_slot(self):
         self.exercise_native_softsim('tcp', 1, bench=True)
@@ -266,6 +268,20 @@ class RemoteSimRegistrationTests(PostgresCase):
                         gateway_report(17 + revision, imsi, 'LOGIN')
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
                         self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')
+                        if bench:
+                            writer.close()
+                            await writer.wait_closed()
+                            async with asyncio.timeout(3):
+                                while admin.get(path).json()['remote_sim_path'] != 'relay_reconnecting':
+                                    await asyncio.sleep(0.02)
+                            reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                            self.assertEqual(await send(3, 10), await receive(32))
+                            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
+                            await send(200, 11)
+                            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
+                            await send(50, ID)
+                            await data(b'\x3b\x00')
+                            self.assertEqual(admin.get(path).json()['gateway_report_phase'], 'before_exchange')
                         write('POST', path.removeprefix('/api/v1/') + '/actions',
                               {'action': 'release', 'expected_generation': generation})
                         maintenance = asyncio.create_task(listener.relay.maintenance())
@@ -274,6 +290,20 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual(admin.get(path).json()['desired_state'], 'released')
                             if bench:
                                 await self.switch_to_bank(admin, csrf, server, send, receive, write, line, gateway_report)
+                                reassigned = write('POST', 'bindings', {'sim_id': card, 'line_id': line})
+                                status = admin.get(f"/api/v1/bindings/{reassigned['id']}").json()
+                                self.assertFalse(status.get('can_start_softsim_bench'))
+                                self.assertEqual(status['remote_sim_path'], 'softsim_route_wait')
+                                await send(200, 20)
+                                self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
+                                self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
+                                await send(200, 21)
+                                self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
+                                await send(50, ID)
+                                await data(b'\x3b\x00')
+                                write('POST', f"bindings/{reassigned['id']}/actions",
+                                      {'action': 'release', 'expected_generation': 1})
+                                self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
                             write('DELETE', 'software-sims/' + card, {'expected_revision': 2})
                         finally:
                             maintenance.cancel()
@@ -304,6 +334,9 @@ class RemoteSimRegistrationTests(PostgresCase):
             await send_bank(77, 2, b'8912345678901234567F')
             registration = await send_bank(1, 3)
             self.assertEqual(await bank_packet(), registration.encode())
+            with Connection(self.settings) as db:
+                db.execute("UPDATE remote_sim_credentials SET last_seen=clock_timestamp()-interval '10 minutes' "
+                           'WHERE role=1 AND wire_id=?', (bank_id,))
             card = next(item for item in admin.get('/api/v1/sims').json()['items'] if item['imsi'] == imsi)
             assignment = write('POST', 'bindings', {'sim_id': card['id'], 'line_id': line})
             path = '/api/v1/bindings/' + assignment['id']
@@ -345,6 +378,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                               current_line['gateway_sim_wire_id'], current_line['binding_state']),
                              ('registered', 'recent_registration', ID, 'bound'))
             self.assertEqual(admin.get('/api/v1/lines/' + line + '/network').json()['sim_id'], card['id'])
+            write('POST', f"bindings/{assignment['id']}/actions", {'action': 'release', 'expected_generation': 1})
+            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
         finally:
             bank_writer.close()
             await bank_writer.wait_closed()
@@ -557,7 +592,12 @@ class RemoteSimRegistrationTests(PostgresCase):
             try:
                 start = self.packet(ID, 3, wire.MODULE, mode)
                 followup = self.packet(ID, 101, wire.MODULE, mode)
-                writer.write(start[:8])
+                startup_call_state = self.packet(ID, 20, wire.MODULE, mode)
+                imei = self.packet(ID, wire.MODULE_IMEI, wire.MODULE, mode, payload=b'490154203237518')
+                writer.write(self.packet(ID, 74, wire.MODULE, mode))
+                await writer.drain()
+                await asyncio.sleep(0.15)
+                writer.write(imei + startup_call_state + start[:8])
                 await writer.drain()
                 await asyncio.sleep(0.02)
                 peer_type = self.packet(ID, 200, wire.MODULE, mode)
@@ -568,9 +608,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                     report = wire.encode_transport(report, mode, CIPHER.encode())
                 writer.write(start[8:] + self.packet(ID, 30, wire.MODULE, mode) + peer_type + reset + report[:26])
                 await writer.drain()
-                imei = self.packet(ID, wire.MODULE_IMEI, wire.MODULE, mode, payload=b'490154203237518')
                 sms_id = self.packet(ID, wire.MODULE_SMS_ID, wire.MODULE, mode, payload=b'fixture-sms-id')
-                writer.write(report[26:] + imei + sms_id + followup)
+                writer.write(report[26:] + self.packet(ID, 21, wire.MODULE, mode) + imei + sms_id + followup)
                 await writer.drain()
                 replies = await asyncio.wait_for(reader.readexactly(len(start) + len(followup)), 5)
                 self.assertEqual(replies, start + followup)
@@ -633,21 +672,21 @@ class RemoteSimRegistrationTests(PostgresCase):
                                         and item['native_command'] == 0 and item['transport'] == mode
                                         for item in observations))
 
-    def test_idle_bank_close_identifies_slot_and_reason(self):
+    def test_idle_bank_remains_online_until_tcp_disconnect(self):
         with self.client() as client:
             self.provision(client, self.login(client), self.bank, 'tcp', base_id=1)
-            asyncio.run(self.exercise_idle_bank())
+            asyncio.run(self.exercise_idle_bank(client))
             events = client.get('/api/v1/device-connections', params={
                 'service': 'sim', 'device_id': self.bank, 'result': 'closed',
             }).json()['items']
             self.assertEqual(len(events), 1)
             self.assertEqual((events[0]['reason'], events[0]['wire_id'], events[0]['native_command']),
-                             ('bank_slot_idle_timeout', 101, None))
+                             ('bank_slot_disconnected', 101, None))
             slot = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items'][0]
             self.assertEqual(slot['remote_sim_status'], 'offline')
             self.assertTrue(slot['remote_sim_seen_at'])
 
-    async def exercise_idle_bank(self):
+    async def exercise_idle_bank(self, client):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
         finished = asyncio.Event()
 
@@ -665,11 +704,17 @@ class RemoteSimRegistrationTests(PostgresCase):
                     writer.write(keepalive)
                     await writer.drain()
                     self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
-                    self.assertEqual(await asyncio.wait_for(reader.read(1), 5), b'')
-                    await asyncio.wait_for(finished.wait(), 5)
+                    with self.assertRaises(TimeoutError):
+                        await asyncio.wait_for(reader.read(1), 0.3)
+                    with Connection(self.settings) as db:
+                        db.execute("UPDATE remote_sim_credentials SET last_seen=clock_timestamp()-interval '10 minutes' "
+                                   'WHERE role=1 AND wire_id=101')
+                    slot = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items'][0]
+                    self.assertEqual(slot['remote_sim_status'], 'online')
                 finally:
                     writer.close()
                     await writer.wait_closed()
+                await asyncio.wait_for(finished.wait(), 5)
 
     async def exercise_bank_tcp(self, mode, client):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))

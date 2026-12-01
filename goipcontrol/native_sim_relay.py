@@ -7,7 +7,7 @@ import logging
 from goipcore import sim_transport as wire
 from portal.db import uid
 
-from . import device_connections, jobs, native_softsim
+from . import device_connections, jobs, native_softsim, remote_sim_registration
 from .database import Connection
 from .simbank_observations import matches_card
 from .softsim_lab import SoftSimError
@@ -37,21 +37,21 @@ LIVE_PAIR = (
     "WHERE b.desired_state='bound' AND (s.source_id IS NULL OR (src.enabled=1 AND src.kind='dbl_sim_bank')) "
     "AND gp.evidence_kind IS DISTINCT FROM 'synthetic' AND bp.evidence_kind IS DISTINCT FROM 'synthetic' "
     "AND d.group_id IS NOT DISTINCT FROM bank.group_id AND d.group_id IS NOT DISTINCT FROM s.group_id "
-    "AND LEAST(m.last_seen,n.last_seen)>clock_timestamp()-interval '120 seconds' "
-    "AND m.last_seen IS NOT NULL AND n.last_seen IS NOT NULL "
+    "AND m.last_seen>clock_timestamp()-interval '120 seconds' "
 )
+GHSFVT_SOFTSIM = (f"({jobs.softsim_bench_endpoint('m')} AND "
+                  f'({jobs.SOFTSIM_BENCH_REQUEST} OR ({jobs.SOFTSIM_BENCH_CONFIRMED} AND NOT {jobs.SOFTSIM_HARDWARE})))')
 LIVE_SOFTSIM = (
     'SELECT b.id,b.generation,b.line_id,b.sim_id,p.template,p.revision,p.credential_version,p.mnc_length,'
     'm.wire_id AS line_wire,m.generation AS line_generation,m.data_format,d.firmware,'
-    f'({jobs.softsim_bench_endpoint("m")} AND {jobs.SOFTSIM_BENCH_REQUEST}) AS bench '
+    f'{GHSFVT_SOFTSIM} AS bench '
     'FROM bindings b JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1 '
     'LEFT JOIN device_profiles f ON f.id=d.profile_id '
     'JOIN sims s ON s.id=b.sim_id AND s.enabled=1 AND s.group_id IS NOT DISTINCT FROM d.group_id '
     'JOIN sim_sources src ON src.id=s.source_id AND src.enabled=1 '
     'JOIN softsim_profiles p ON p.sim_id=s.id AND p.source_id=src.id AND p.enabled AND p.removed_at IS NULL '
     f'JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 AND {jobs.SIM_LINE_TCP} '
-    f"WHERE b.desired_state='bound' AND ({jobs.SOFTSIM_HARDWARE} OR "
-    f"({jobs.softsim_bench_endpoint('m')} AND {jobs.SOFTSIM_BENCH_REQUEST})) "
+    f"WHERE b.desired_state='bound' AND ({jobs.SOFTSIM_HARDWARE} OR {GHSFVT_SOFTSIM}) "
     "AND m.last_seen>clock_timestamp()-interval '120 seconds' "
 )
 
@@ -108,10 +108,7 @@ def needs_modem_restart(db, pair):
         return False
     if pair['firmware']:
         return pair['firmware'] == jobs.GHSFVT_BENCH_FIRMWARE
-    return db.execute(
-        "SELECT 1 FROM job_plans p JOIN jobs j ON j.id=p.job_id WHERE p.line_id=? "
-        "AND p.profile_id=? AND j.status='succeeded' LIMIT 1", (pair['line_id'], jobs.GHSFVT_BENCH_PROFILE),
-    ).fetchone() is not None
+    return jobs.softsim_bench_confirmed(db, pair['line_id'])
 
 
 def pending_job(db, binding_id):
@@ -172,16 +169,16 @@ class NativeRelay:
                 await self.close_route(previous)
             self.sessions[key] = session
 
-    async def disconnect(self, session, reason):
+    async def disconnect(self, session):
         async with self.lock:
             key = session.role, session.wire_id
             if self.sessions.get(key) is session:
                 del self.sessions[key]
             if session.role == wire.BANK:
-                await asyncio.to_thread(self.close_bank_slot, session, reason)
+                await asyncio.to_thread(self.close_bank_slot, session)
             await self.close_route(session)
 
-    def close_bank_slot(self, session, reason):
+    def close_bank_slot(self, session):
         with Connection(self.settings) as db, db.write_transaction():
             slot = db.execute(
                 'UPDATE simbank_native_slots SET connection_id=NULL WHERE generation=? AND connection_id=? '
@@ -190,7 +187,7 @@ class NativeRelay:
             ).fetchone()
             if slot:
                 device_connections.write(db, 'sim', session.mode, 'closed', (slot['peer_ip'], slot['peer_port']),
-                                         session.device_id, session.ordinal, reason=reason,
+                                         session.device_id, session.ordinal, reason='bank_slot_disconnected',
                                          wire_id=session.wire_id, role=wire.BANK)
 
     async def close_route(self, session):
@@ -237,7 +234,7 @@ class NativeRelay:
     def resume(self, route):
         with Connection(self.settings) as db, db.write_transaction():
             pair = self.current_pair(db, route)
-            if not self.valid_pair(pair, route) or pair.get('bench'):
+            if not self.valid_pair(pair, route):
                 return False
             previous = db.execute(
                 'SELECT r.job_id FROM native_sim_routes r,job_attempts a,job_plans p,devices d,device_profiles f '
@@ -485,11 +482,22 @@ class NativeRelay:
             for item in db.execute('SELECT binding_id FROM native_sim_routes WHERE closed_at IS NULL').fetchall():
                 end_route(db, item['binding_id'], reason='The SIM listener restarted before confirmation')
 
+    def enrolled_bank_slots(self, generations):
+        with Connection(self.settings) as db:
+            return {row['generation'] for row in db.execute(
+                remote_sim_registration.ENABLED_ENDPOINTS + 'AND c.generation=ANY(?)', (generations,),
+            )}
+
     async def maintenance(self):
         while True:
             await asyncio.sleep(2)
             try:
                 async with self.lock:
+                    banks = {s.generation: s for s in self.sessions.values() if s.role == wire.BANK}
+                    if banks:
+                        enrolled = await asyncio.to_thread(self.enrolled_bank_slots, list(banks))
+                        for generation in banks.keys() - enrolled:
+                            banks[generation].writer.close()
                     for item in await asyncio.to_thread(self.releases):
                         route = self.routes.get(item['line_session'])
                         if route:
