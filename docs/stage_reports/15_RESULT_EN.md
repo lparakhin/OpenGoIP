@@ -88,6 +88,12 @@ The `opengoip-both.JTJKPz.pcap` bench capture spans 16:38:47 to 16:41:43 Moscow 
 
 ## Remote SIM connection recovery
 
+Schema 36 tracks the current GoIP TCP connection separately from the time of its last registration. The listener retains that connection during pauses in reports. A new connection or a listener restart invalidates the previous connection ID. The slot and gateway connections remain independent of GSM registration.
+
+At 17:34 Moscow time, the operator's screenshots show that slot 101 registered and that the server forwarded the peer type exchange, A50, and a 22-byte reset response. The screenshots do not show a later card command response. The previous packet capture includes more card responses and ends with a server-to-bank packet that receives no TCP acknowledgment.
+
+SIM-06, SIM-07, COMP-P0-03, COMP-P0-04. The GoIP firmware suppresses another A200 until its peer type timer clears the request flag. A modem restart can leave that flag set. The listener now completes an authenticated A200 that opens a physical or SoftSIM route. Socket tests exercise both paths with one A200. The tests also check a split TCP header and a card response after the bank's ATR and PPS exchange. An ATR or PPS response alone supplies no confirmation of the selected card. Receipt of a card command response extends the assignment report deadline within a five-minute limit. [Peer type builder](../../research/firmware_analysis/results/g1_smb_module/annotated/0000bb60_FUN_0000bb60.c) · [Timer](../../research/firmware_analysis/results/g1_smb_module/annotated/0000d65c_FUN_0000d65c.c) · [Socket cases](../../tests_postgres/test_remote_sim_registration.py)
+
 | Requirement | Evidence and verification |
 |---|---|
 | COMP-P0-03, SIM-07 | The GHSFVT builder sends fixed signed A20 and A21 reports. The listener accepts them as call state observations. Authenticated diagnostic frames can arrive before registration. A1, A3, or A101 remains necessary to open a gateway route. The socket test sends reports before registration and between fragmented and combined frames. [GoIP-1 state builder](../../research/firmware_analysis/results/g1_smb_module/annotated/0000b37c_FUN_0000b37c.c) · [GoIP-1 report builder](../../research/firmware_analysis/results/g1_smb_module/annotated/00009d94_FUN_00009d94.c#L236-L264) |
@@ -95,6 +101,8 @@ The `opengoip-both.JTJKPz.pcap` bench capture spans 16:38:47 to 16:41:43 Moscow 
 | SSIM-11 to SSIM-14 | The SoftSIM uses an ASCII session signing key because the native digest rejects NUL bytes. The built-in profile uses the enrolled GHSFVT-1.1-68-2 Long Command line. On reconnection, a confirmed SoftSIM gets a new card session. The socket test uses the ordinary assignment job for the first SoftSIM exchange, verifies reconnection, switches to the physical bank, and assigns the SoftSIM again. [SoftSIM procedure](../SOFTSIM_LAB_EN.md#assign-softsim-on-a-ghsfvt-goip-1) |
 
 `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh --browser` checks the listener with synthetic sockets and the portal with Chromium. Physical SIM Bank cellular registration still needs a new test with slot 101 on the VPS.
+
+`bash tools/test_postgres_restore.sh` verifies backup and restore on schema 36.
 
 ## RADMIN device list and live SIM Bank status
 

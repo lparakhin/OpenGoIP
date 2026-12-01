@@ -88,6 +88,7 @@ def binding_reports(db, line_ids):
         'module_sim.transport AS gateway_sim_transport,module_sim.data_format AS gateway_sim_format,'
         'bank_sim.transport AS bank_sim_transport,'
         'module_sim.last_seen AS gateway_sim_seen_at,bank_sim.last_seen AS bank_sim_seen_at,'
+        '(module_sim.tcp_connection_id IS NOT NULL) AS gateway_sim_tcp_connected, '
         "COALESCE(module_sim.last_seen>clock_timestamp()-interval '120 seconds',FALSE) AS gateway_sim_recent, "
         "(bank_native.connection_id IS NOT NULL) AS bank_slot_connected, bank_native.presence AS bank_slot_presence, "
         'bank_native.iccid AS bank_slot_iccid,bank_native.imsi AS bank_slot_imsi,'
@@ -102,7 +103,9 @@ def binding_reports(db, line_ids):
         "WHERE p.sim_id=other.id)))) AS matches, "
         "COALESCE(g.iccid<>NULLIF(s.iccid,''),FALSE) OR COALESCE(g.imsi<>NULLIF(s.imsi,''),FALSE) AS mismatch, "
         "COALESCE(g.observed_at>=b.created_at::timestamptz,FALSE) AS after_assignment, "
-        "COALESCE(route.closed_at IS NULL AND g.observed_at>=route.card_at,FALSE) AS after_relay "
+        "COALESCE(route.closed_at IS NULL AND g.observed_at>=route.card_at "
+        'AND module_sim.tcp_connection_id=route.line_session '
+        'AND (route.bank_session IS NULL OR bank_native.connection_id=route.bank_session),FALSE) AS after_relay '
         'FROM lines l JOIN devices d ON d.id=l.device_id '
         'LEFT JOIN device_profiles f ON f.id=d.profile_id '
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
@@ -173,6 +176,8 @@ def gateway_sim_state(report):
         return 'disabled'
     if report['gateway_sim_seen_at'] is None:
         return 'waiting_registration'
+    if report['gateway_sim_transport'] in ('tcp', 'tcp_rc4'):
+        return 'online' if report['gateway_sim_tcp_connected'] else 'offline'
     return 'recent_registration' if report['gateway_sim_recent'] else 'registration_expired'
 
 
@@ -191,7 +196,7 @@ def remote_sim_path(report, matched):
         if not (report['gateway_sim_transport'] == 'tcp_rc4' or
                 (report['gateway_sim_transport'] == 'tcp' and report['gateway_sim_format'] == 'long')):
             return 'relay_transport_unsupported'
-        if not report['gateway_sim_recent']:
+        if not report['gateway_sim_tcp_connected']:
             return 'gateway_sim_registration_missing'
         if not report['relay_binding']:
             return 'softsim_route_wait'
@@ -210,7 +215,7 @@ def remote_sim_path(report, matched):
             not (report['gateway_sim_transport'] == 'tcp_rc4' or
                  (report['gateway_sim_transport'] == 'tcp' and report['gateway_sim_format'] == 'long'))):
         return 'relay_transport_unsupported'
-    if not report['gateway_sim_recent']:
+    if not report['gateway_sim_tcp_connected']:
         return 'gateway_sim_registration_missing'
     if not report['bank_slot_connected']:
         if report['other_bank_slot_connected']:

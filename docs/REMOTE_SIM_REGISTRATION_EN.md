@@ -55,13 +55,13 @@ After a slot registers, the bank's IMSI and ICCID reports add or update the card
 
 Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. Select **Assign SIM** to authorize dispatch. The server checks the requested line, the assigned slot, and a SIM identifier from the current bank connection.
 
-On the GHSFVT-1.1-68-2 GoIP-1 with **Long Command**, a new assignment sends C91 with value 1 and C40. C40 restarts the modem. The server forwards A50 after the new A200 and the selected slot's A201. On other profiles, an authenticated A200 or A50 can open the route and start the exchange. If a registration or bank report opens the route for a new assignment on those profiles, the server sends C91 and C40. [VPS procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32)
+If A200 opens the route, the server completes that peer type exchange on the same connection. For a physical card, the server relays A200 and the selected slot's A201. For a SoftSIM, the server replies with C201. On the GHSFVT-1.1-68-2 GoIP-1 with **Long Command**, a new assignment that starts outside this exchange sends C91 and C40. C40 restarts the modem. The server then waits for peer type negotiation before it handles A50. [VPS procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32)
 
-The server forwards A200, A201, A50, and A0 to the other endpoint of the route. It forwards the bank's A10 SIM change report to the assigned gateway while the route is valid. It changes the recipient ID and keeps the source role, digest, and payload. It uses the receiving endpoint's transport and key if configured. The first bank A0 after the reset records SIM data transfer. A later gateway report supplies confirmation of the assigned SIM and its cellular registration.
+The server also forwards A50, A0, and the bank's A10 SIM change report while the route is valid. It changes the recipient ID and keeps the source role, digest, and payload. It uses the receiving endpoint's transport and key if configured. The log shows the bank's reset response, the first card command, and its response. The server waits for a card command and response before it uses a gateway report to confirm a physical card. The server gives the gateway more time to report its identity after card data transfer.
 
 The server closes the route when its authorization or endpoints change. A confirmed assignment can use new sessions for the same endpoints. The server waits for a new A50 before forwarding card data on the new sessions. It sends no stored card data. An interrupted initial assignment requires a new operator action.
 
-After the slot's A1, the server uses TCP keepalive to maintain the authenticated slot connection during a pause in reports. The route requires the selected slot's current TCP session and matching card identity. The gateway still supplies its own registration and card report.
+After registration, the server uses TCP keepalive to maintain the authenticated GoIP and SIM Bank connections during a pause in reports. The route requires both current TCP sessions and a matching card identity. The gateway still supplies its own cellular registration and card report.
 
 Ordinary TCP has no A0 length field. The compatibility profile uses a following authenticated header or a 20 ms receive gap for the last A0. A0 frames have a 1024-byte limit in this profile. A long pause inside an A0 can interrupt transfer. TCP with RC4 supplies an explicit length. [Wire evidence](NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp)
 
@@ -70,7 +70,8 @@ Ordinary TCP has no A0 length field. The compatibility profile uses a following 
 | **Accepted** for the gateway line only | Check for a TCP connection from the selected slot. Check A1 from that slot and the server reply. Other slots can be connected at the same time. |
 | **SIM reset requested. The card path is unavailable.** | Check **Remote SIM path**. Verify a live line, a live slot, the card identity, and the current assignment. |
 | **SIM reset forwarded to bank** | Check whether the bank acknowledges the TCP bytes and sends its A0 with the ATR. The server records the event when it writes the reset to the socket. |
-| **First SIM data forwarded to gateway** | Check the remaining A0 exchange. Check the gateway's SMS Server registration report for the assigned card and `gsm_status:LOGIN`. |
+| **SIM Bank reset response forwarded to gateway** | Check for the first card command from the gateway and the reply from the SIM Bank. |
+| **First card command response forwarded to gateway** | Check the gateway's SMS Server report for the assigned card and `gsm_status:LOGIN`. |
 
 The trace with both devices shows the ATR and three card responses for the selected slot. The last server-to-bank A0 in that trace has no TCP acknowledgment before the capture ends. A capture on the VPS and on the SIM Bank LAN can locate the missing packet or acknowledgment. [Bench evidence](stage_reports/15_RESULT_EN.md#smbt32-startup-atr-and-first-captured-sim-relay) · [Capture procedure](NATIVE_DEPLOYMENT_EN.md#read-equipment-details-and-inspect-traffic)
 

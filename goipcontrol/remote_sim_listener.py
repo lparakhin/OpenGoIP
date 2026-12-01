@@ -22,10 +22,10 @@ from . import device_connections, device_identity, native_sim_relay, native_simb
 LOG = logging.getLogger(__name__)
 CONNECTION_LIMIT = 256
 FIRST_REGISTRATION_SECONDS = 5
-REGISTRATION_IDLE_SECONDS = 120
 MAX_PACKET = wire.MAX_FRAME - 4
 PLAIN_TCP_CARD_GAP = 0.020
 PLAIN_TCP_REPORT_GAP = 0.100
+PLAIN_TCP_PARTIAL_HEADER_GAP = 0.250
 MODULE_PATH_REQUESTS = {50: 'card_reset_pending', 200: 'peer_type_pending'}
 MODULE_REPORTS = {**dict.fromkeys(wire.MODULE_TEXT_REPORTS, 'gateway_diagnostic'), wire.MODULE_SMS_ID: 'gateway_sms_id'}
 ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *wire.MODULE_STATE, *MODULE_PATH_REQUESTS, *wire.MODULE_TEXT_REPORTS)
@@ -107,8 +107,12 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
         observation = 'bank_startup_data_ignored'
     early_module_report = frame.source_role == wire.MODULE and observation is not None
     with db.write_transaction():
-        if not db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone():
+        current = db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone()
+        if not current:
             return failure('endpoint_mismatch')
+        tcp_line = frame.source_role == wire.MODULE and connection_id is not None
+        if tcp_line and established and current['tcp_connection_id'] != connection_id:
+            return failure('stale_connection')
         if path_request or observation or frame.command in wire.RELAY_COMMANDS:
             if (transport.startswith('tcp') and not (established or early_card_data or early_module_report)) or (
                 transport.startswith('udp') and not db.execute(
@@ -132,8 +136,8 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
         ):
             return failure('stale_connection')
         if registration:
-            db.execute('UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=? WHERE generation=?',
-                       (frame.command, entry['generation']))
+            db.execute('UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=?,tcp_connection_id=? '
+                       'WHERE generation=?', (frame.command, connection_id if tcp_line else None, entry['generation']))
             device_connections.write(db, 'sim', transport, 'accepted', peer, entry['device_id'], entry['ordinal'])
     reply = None
     if registration:
@@ -208,9 +212,9 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
     return failure
 
 
-async def read_encrypted_packet(reader, cipher, *, idle_bank=False):
-    first = await reader.readexactly(1) if idle_bank else b''
-    async with asyncio.timeout(FIRST_REGISTRATION_SECONDS if idle_bank else None):
+async def read_encrypted_packet(reader, cipher, *, established=False):
+    first = await reader.readexactly(1) if established else b''
+    async with asyncio.timeout(FIRST_REGISTRATION_SECONDS if established else None):
         prefix = first + await reader.readexactly(8 - len(first))
         size = wire.encrypted_frame_size(prefix, cipher, MAX_PACKET + 4)
         return prefix + await reader.readexactly(size - len(prefix))
@@ -262,7 +266,7 @@ def plain_startup_report(settings, key, source, header):
     return None
 
 
-def keep_bank_socket_alive(writer):
+def keep_socket_alive(writer):
     sock = writer.get_extra_info('socket')
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
     for option, value in (('TCP_KEEPIDLE', 45), ('TCP_KEEPINTVL', 15), ('TCP_KEEPCNT', 3)):
@@ -289,9 +293,9 @@ class PlainTcpPackets:
         except asyncio.IncompleteReadError as error:
             raise asyncio.IncompleteReadError(prefix + error.partial, size) from error
 
-    async def read(self, session, startup_report, *, idle_bank=False):
-        first = await self.exact(1) if idle_bank else b''
-        async with asyncio.timeout(FIRST_REGISTRATION_SECONDS if idle_bank else None):
+    async def read(self, session, startup_report, *, established=False):
+        first = await self.exact(1) if established else b''
+        async with asyncio.timeout(FIRST_REGISTRATION_SECONDS if established else None):
             header = first + await self.exact(records.SIGNED_LENGTH - len(first))
             _, _, command, role, _ = wire.HEADER.unpack_from(header)
             if not session and role == wire.MODULE and command in wire.MODULE_TEXT_REPORTS:
@@ -328,6 +332,10 @@ class PlainTcpPackets:
             # A lone variable-length frame uses a receive gap.
             gap = PLAIN_TCP_CARD_GAP if card else PLAIN_TCP_REPORT_GAP
             timeout = FIRST_REGISTRATION_SECONDS if incomplete_header or (card and not self.pending) else gap
+            if not incomplete_header and any(self.pending.endswith(marker[:size]) for size in range(4, len(marker))):
+                # The next header can split inside the endpoint ID. Keep its prefix
+                # until there is enough data to verify the complete signed header.
+                timeout = PLAIN_TCP_PARTIAL_HEADER_GAP
             try:
                 async with asyncio.timeout(timeout):
                     chunk = await self.reader.read(room)
@@ -393,6 +401,7 @@ class SimConnections:
         established = False
         startup_identities = {}
         relay_session = None
+        close_reason = 'gateway_sim_disconnected'
         plaintext = PlainTcpPackets(reader) if mode == 'tcp' else None
 
         async def startup_report(header):
@@ -401,14 +410,12 @@ class SimConnections:
         try:
             while True:
                 generation = admitted.generation if admitted else None
-                idle_bank = established and admitted.role == wire.BANK
-                timeout = None if idle_bank else REGISTRATION_IDLE_SECONDS if established else FIRST_REGISTRATION_SECONDS
                 try:
-                    async with asyncio.timeout(timeout):
+                    async with asyncio.timeout(None if established else FIRST_REGISTRATION_SECONDS):
                         if plaintext:
-                            packet = await plaintext.read(admitted, startup_report, idle_bank=idle_bank)
+                            packet = await plaintext.read(admitted, startup_report, established=established)
                         elif admitted:
-                            packet = await read_encrypted_packet(reader, admitted.cipher, idle_bank=idle_bank)
+                            packet = await read_encrypted_packet(reader, admitted.cipher, established=established)
                         else:
                             packet = await read_encrypted_startup(reader, self.settings, self.key, peer[0])
                     if packet is None:
@@ -418,13 +425,16 @@ class SimConnections:
                             register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1],
                             connection_id=connection_id, established=established, startup_identities=startup_identities,
                         )
-                except (TimeoutError, asyncio.IncompleteReadError) as error:
-                    if established and not getattr(error, 'partial', b''):
+                except asyncio.IncompleteReadError as error:
+                    if established and not error.partial:
                         return
+                    result = reject('incomplete_frame')
+                except TimeoutError:
                     result = reject('incomplete_frame')
                 except (ValueError, InvalidTag):
                     result = reject('invalid_frame')
                 if isinstance(result, Rejected):
+                    close_reason = 'gateway_sim_frame_rejected'
                     await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer,
                                             reason=result.reason, wire_id=result.wire_id,
                                             role=result.role, command=result.command)
@@ -433,16 +443,15 @@ class SimConnections:
                 if admitted.reply is not None:
                     established = True
                     startup_identities.clear()
-                    writer.write(admitted.reply)
-                    await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
                     if relay_session is None:
                         relay_session = native_sim_relay.Session(
                             connection_id, admitted.generation, admitted.wire_id, admitted.role,
                             admitted.device_id, admitted.ordinal, mode, admitted.cipher, writer,
                         )
-                        if admitted.role == wire.BANK:
-                            keep_bank_socket_alive(writer)
+                        keep_socket_alive(writer)
                         await self.relay.register(relay_session)
+                    writer.write(admitted.reply)
+                    await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
                 elif not established and admitted.role == wire.BANK:
                     native_simbank.remember_startup_identity(startup_identities, admitted.frame)
                 if relay_session is not None:
@@ -455,7 +464,7 @@ class SimConnections:
             self.clients -= 1
             writer.close()
             if relay_session is not None:
-                await self.relay.disconnect(relay_session)
+                await self.relay.disconnect(relay_session, peer, close_reason)
 
 
 async def listen(settings, host, network):

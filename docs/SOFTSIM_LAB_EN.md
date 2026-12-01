@@ -55,7 +55,7 @@ For enrolled GHSFVT firmware with **Long Command**, the adapter handles the star
 
 Use **Assign SIM** on a one-line GoIP-1 with GHSFVT-1.1-68-2 and G610_V0C.58.0D_T1B. Set **Long Command** on the gateway and in the portal's Remote SIM settings. Use an enrolled TCP line. The server selects the built-in profile from the firmware in inventory or from a successful legacy test on the same line if the firmware field is empty.
 
-1. Assign the card in **SIM bindings**. The listener restarts the modem on the selected line to start the card exchange. It answers A200 and then sends the ATR in response to A50.
+1. Assign the card in **SIM bindings**. The listener completes an A200 peer type request that is already in progress. Otherwise, it restarts the modem on the selected line to start the card exchange. The SoftSIM sends its ATR in response to A50.
 2. Check **IMSI reported by gateway** and **Gateway report timing**. A report before the current card exchange can contain the previous IMSI. The active SoftSIM supplies confirmation after the modem reads EF_IMSI or EF_ICCID. Cellular registration remains a separate report.
 
 The built-in profile supports the legacy GSM selection sequence for a USIM profile. It uses the provisioned identity and keys with the GSM-MILENAGE engine for CLA `A0`. The USIM application uses its own file selection and durable SQN. The server reopens a confirmed route after the line reconnects and waits for a new card exchange. If the first exchange stops before confirmation, release the assignment before you assign the card again. [Captured exchange](stage_reports/15_RESULT_EN.md#ghsfvt-long-command-review)

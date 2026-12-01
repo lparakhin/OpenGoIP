@@ -159,7 +159,8 @@ schemas['OperatorRegistry'] = request({
 line_status_description = (
     'The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from '
     'the latest authenticated SMS keepalive. last_seen gives the time of the last accepted report for the current credential. '
-    'gateway_sim_state, gateway_sim_wire_id, and gateway_sim_seen_at describe Remote SIM registration.'
+    'gateway_sim_state shows the current Remote SIM TCP connection state or the freshness of the last UDP registration. '
+    'gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time.'
 )
 for line_path in ('/api/v1/lines', '/api/v1/lines/{id}'):
     line_read = paths[line_path]['get']

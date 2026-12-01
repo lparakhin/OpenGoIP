@@ -58,3 +58,5 @@ Schema 35 adds an administrator-selected GoIP-1 SMS and USSD bench profile. Inco
 Remote SIM accepts the GHSFVT call state reports and authenticated startup diagnostics. TCP keepalive maintains quiet SIM Bank connections. A successful SoftSIM bench test admits later assignments on that line. Socket tests cover reconnection and switching between SoftSIM and the bank. Physical SIM Bank cellular registration remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-connection-recovery)
 
 **Add SoftSIM** saves an enabled profile. Administrators can show and replace Ki and OPc in **Edit**. **Assign SIM** selects the built-in profile for the supported GHSFVT Long Command line. [SoftSIM procedure](SOFTSIM_LAB_EN.md#assign-softsim-on-a-ghsfvt-goip-1)
+
+Schema 36 tracks live GoIP TCP connections. The listener completes a peer type exchange that has already started, then waits for card data and a current gateway report. The connection log shows the first card command and response separately from the reset response. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-connection-recovery)

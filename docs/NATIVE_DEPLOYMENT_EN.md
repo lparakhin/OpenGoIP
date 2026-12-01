@@ -103,7 +103,7 @@ Keep the settings of devices already registered over TCP. An existing pending as
 4. Select **SIM bindings → Assign SIM**. Select the card and the gateway line. Check **Remote SIM path** for the reset, the first card data, and confirmation from a gateway report. Check **Cellular registration** for the modem's registration result.
 5. If the path closes during the initial exchange, check the gateway and slot state before you use **Release** and assign the card again. After a confirmed assignment reconnects, the server waits for a new reset request.
 
-On a GHSFVT-1.1-68-2 GoIP-1 line with **Long Command**, a new bank assignment sends C91 and C40 to restart the modem. The server waits for a new A200 and the selected slot's A201 before it forwards A50. The server selects this sequence from the firmware in inventory or from a successful GHSFVT SoftSIM bench test on the same line if the firmware field is empty.
+On a GHSFVT-1.1-68-2 GoIP-1 line with **Long Command**, the server forwards A200 if the gateway has already started the peer type exchange. Otherwise, a new bank assignment sends C91 and C40 to restart the modem. The server waits for A200 and the selected slot's A201 before it forwards A50. The server selects this sequence from the firmware in inventory or from a successful GHSFVT SoftSIM bench test on the same line if the firmware field is empty.
 
 The server uses its Remote SIM profile for registered TCP endpoints. TCP 56212 with an existing key remains available. Ordinary TCP 56012 uses the legacy frame rules. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
 
@@ -232,7 +232,7 @@ If you use Auto-provision, leave a new device's serial number empty to learn it 
 
 In **GoIP lines**, administrators and operators can see the latest modem IMEI from an authenticated SMS Server keepalive or a Remote SIM A72 report. The device record shows the equipment serial number. The line record shows the modem IMEI.
 
-The **GSM**, **RSSI**, and **Serving operator** columns use the latest authenticated SMS keepalive. The line details show GPRS attachment and Cell ID and LAC when the gateway includes them. **Last GSM report** shows when the server saved the report. The cellular status expires after 60 seconds. **Remote SIM** shows the result of the line's registration within the last 120 seconds. **Binding status** shows the status of the requested SIM.
+The **GSM**, **RSSI**, and **Serving operator** columns use the latest authenticated SMS keepalive. The line details show GPRS attachment and Cell ID and LAC when the gateway includes them. **Last GSM report** shows when the server saved the report. The cellular status expires after 60 seconds. **Remote SIM** shows the state of the authenticated TCP connection or the freshness of the last UDP registration. **Binding status** shows the status of the requested SIM.
 
 **Device connections** shows the source IP address, source port, Remote SIM command, and report length. Filter by **Remote SIM** and **Observed** to see the reset, peer type, SIM data, and gateway login or logout. The systemd journal shows listener messages. Run this command on the VPS.
 
