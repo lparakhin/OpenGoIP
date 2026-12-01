@@ -175,14 +175,22 @@ try {
     }
     if (hash === '#lines' && backend === 'postgres') {
       await waitFor(() => document.querySelectorAll('#network-panel .network-r').length === 2, 'network badges');
+      const currentLine = [...document.querySelectorAll('#records-table tbody tr')]
+        .find(row => row.textContent.includes('Fixture carrier'));
+      assert.ok(currentLine);
+      assert.equal(currentLine.querySelector('.badge.good')?.textContent, 'Registered');
+      assert.match(currentLine.textContent, /Registered17Fixture carrier/);
+      assert.match(document.querySelector('#records-table thead').textContent, /RSSI.*Last GSM report/);
       const current = document.querySelector('#network-panel .network-r[aria-label="Roaming"]');
       const stale = document.querySelector('#network-panel .network-r.network-stale');
       assert.match(current.title, /CS.*CREG_query/);
       assert.ok(current.parentElement.querySelector('.good'));
       assert.match(stale.title, /seconds old/);
       english(document.querySelector('#network-panel').textContent, 'network summary');
-      document.querySelector('#content [data-detail]').click();
+      currentLine.querySelector('[data-detail]').click();
       await waitFor(() => document.querySelector('.network-detail')?.textContent.includes('Cell 00AB (16 bits)'), 'network details');
+      assert.match(document.querySelector('#modal .detail-grid').textContent, /Cell ID and LACLAC:001A,CELL ID:00AB/);
+      assert.match(document.querySelector('#modal .detail-grid').textContent, /GPRS attachedYes/);
       document.querySelector('#modal [data-close]').click();
       network = true;
     }

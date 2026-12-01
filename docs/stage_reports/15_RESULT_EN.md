@@ -52,6 +52,19 @@ COMP-P0-01, COMP-P0-04, SSIM-11 to SSIM-14. Schema 33 adds the static GHSFVT-1.1
 
 The Remote SIM suite passed 12 PostgreSQL tests. The SoftSIM suite passed seven PostgreSQL tests and the English portal DOM check. The checks use synthetic gateway connections. The physical gateway and cellular network still require verification. [Remote SIM tests](../../tests_postgres/test_remote_sim_registration.py) · [SoftSIM tests](../../tests_postgres/test_softsim_integration.py)
 
+## GHSFVT switch to a physical SIM Bank slot
+
+The operator's December 1 screenshots show the GHSFVT-1.1-68-2 GoIP-1 with modem G610_V0C.58.0D_T1B. The gateway reports the assigned SoftSIM's IMSI and ICCID after the current card exchange. The gateway and **SIM bindings** show GSM registration with MTS-RUS. This bench result applies to this gateway and card.
+
+| Requirement | Evidence and verification |
+|---|---|
+| SIM-01, SIM-06, SIM-07, COMP-P0-04 | A new physical card assignment uses C91 and C40 on the identified GHSFVT Long Command line. The selected slot must have a current authenticated TCP session and a matching card identity. The relay waits for A200 and the selected slot's A201 before it forwards A50. The socket regression releases a confirmed SoftSIM, assigns slot 101, discards early reset requests, and checks ATR, card data, and a new identity report. [Scheduler assignment](../../research/implementation_spec/evidence/server/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/08052068__scheduler.c#L153-L205) · [Socket regression](../../tests_postgres/test_remote_sim_registration.py) |
+| INV-01, UI-02 | Schema 34 adds raw RSSI, Cell ID and LAC, and GPRS attachment from the authenticated SMS keepalive. The line list and details show the latest GSM state and serving operator. They also show Remote SIM registration and the assigned SIM status. The tests check missing and stale reports, wrong credentials, RSSI 0 and 99, and credential replacement. The portal uses fresh GSM status in the CS view when a current domain-specific report is unavailable. The GSM report supplies a carrier name. Numeric PLMN and roaming continue to require their own evidence. [SMS keepalive](../SMS_WIRE_PROTOCOL_SPEC_EN.md#2-registration-heartbeat-and-endpoint) · [Gateway regression](../../tests_postgres/test_gateway_registration.py) |
+
+The SMBT32 capture shows the selected slot's ATR and early card replies. Full physical SIM Bank registration after the switch still requires a bench run with the selected slot and gateway. [Capture evidence](#smbt32-startup-atr-and-first-captured-sim-relay) · [VPS procedure](../NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32)
+
+`bash tools/test_postgres.sh --ui` passed 115 PostgreSQL tests and the portal DOM check. `bash tools/test_postgres_restore.sh` verified backup and restore on schema 34.
+
 ## SIM Bank TCP close and SMS Client ID
 
 The `opengoip-both.JTJKPz.pcap` bench capture spans 16:38:47 to 16:41:43 Moscow time. All 215 packets use TCP 56012. The server returns the A1 frame for slot 129. The bank acknowledges this reply at the TCP layer. The server sends FIN approximately 120 seconds after the last data from slot 129. The capture shows no new SIM Bank connection or frame for slot 101. The gateway sends 21 A50 reset requests. The capture cannot show why slot 101 did not connect.

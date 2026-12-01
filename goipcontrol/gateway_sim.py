@@ -1,4 +1,6 @@
 """SIM identity and GSM registration from authenticated GoIP keepalives."""
+import re
+
 from .simbank_observations import matches_card
 from .native_sim_relay import observe_gateway
 from .device_identity import save_imei
@@ -15,17 +17,26 @@ def record(db, credential, event, peer):
     fields = event.metadata
     iccid, imsi, number = (fields.get(key) for key in ('iccid', 'imsi', 'num'))
     operator = fields.get('pro', '').strip()
-    if not operator.isprintable() or operator in ('-', '0', 'null', '(null)'):
+    if not operator.isprintable() or operator in ('', '-', '0', 'null', '(null)'):
         operator = None
     # GoIP firmware sets LINE*_GSM_STATUS to LOGIN after GSM registration.
     state = {'LOGIN': 'registered', 'LOGOUT': 'not_registered'}.get(fields.get('gsm_status'), 'unknown')
+    signal = fields.get('signal', '')
+    rssi = int(signal) if re.fullmatch(r'[0-9]{1,2}', signal) else None
+    if rssi is not None and rssi > 31:
+        rssi = None
+    cell_info = fields.get('CELLINFO', '').strip()
+    if not re.fullmatch(r'LAC:[0-9A-Fa-f]{1,8}, *CELL ID:[0-9A-Fa-f]{1,8}', cell_info):
+        cell_info = None
+    packet_attached = {'Y': True, 'N': False, '1': True, '0': False}.get(fields.get('CGATT'))
     saved = db.execute(
         'INSERT INTO gateway_sim_observations (line_id,generation,peer_ip,peer_port,sequence,'
-        'iccid,imsi,msisdn,serving_operator,registration) '
-        'SELECT l.id,?,?,?,?,?,?,?,?,? FROM lines l WHERE l.device_id=? AND l.ordinal=? '
+        'iccid,imsi,msisdn,serving_operator,registration,rssi,cell_info,packet_attached) '
+        'SELECT l.id,?,?,?,?,?,?,?,?,?,?,?,? FROM lines l WHERE l.device_id=? AND l.ordinal=? '
         'ON CONFLICT (line_id) DO UPDATE SET generation=EXCLUDED.generation,peer_ip=EXCLUDED.peer_ip,'
         'peer_port=EXCLUDED.peer_port,sequence=EXCLUDED.sequence,iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,'
         'msisdn=EXCLUDED.msisdn,serving_operator=EXCLUDED.serving_operator,registration=EXCLUDED.registration,'
+        'rssi=EXCLUDED.rssi,cell_info=EXCLUDED.cell_info,packet_attached=EXCLUDED.packet_attached,'
         'observed_at=EXCLUDED.observed_at '
         'WHERE gateway_sim_observations.generation<>EXCLUDED.generation '
         'OR gateway_sim_observations.peer_ip IS DISTINCT FROM EXCLUDED.peer_ip '
@@ -33,7 +44,7 @@ def record(db, credential, event, peer):
         "OR gateway_sim_observations.observed_at<=clock_timestamp()-interval '60 seconds' "
         'OR mod(EXCLUDED.sequence-gateway_sim_observations.sequence+4294967296,4294967296) BETWEEN 1 AND 2147483647 '
         'RETURNING line_id',
-        (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state,
+        (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state, rssi, cell_info, packet_attached,
          credential['device_id'], credential['line']),
     ).fetchone()
     if not saved:
@@ -66,7 +77,8 @@ def binding_reports(db, line_ids):
         'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
         'route.closed_at AS relay_closed,route.reset_at,route.card_at,route.binding_id AS relay_binding,'
-        'g.serving_operator,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
+        'g.serving_operator,g.rssi,g.cell_info,g.packet_attached,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
+        '(c.generation IS NOT NULL) AS has_report,s.label AS sim_alias,'
         's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,s.iccid,s.imsi,'
         '(s.group_id IS NOT DISTINCT FROM d.group_id) AS same_group,'
         f'{jobs.SOFTSIM_HARDWARE} AS softsim_admitted,'
@@ -103,12 +115,14 @@ def binding_reports(db, line_ids):
         'LEFT JOIN remote_sim_credentials bank_sim ON bank_sim.device_id=physical.device_id AND bank_sim.ordinal=physical.ordinal '
         'LEFT JOIN simbank_native_slots bank_native ON bank_native.slot_id=physical.id AND bank_native.generation=bank_sim.generation '
         'LEFT JOIN gateway_sim_observations g ON g.line_id=l.id '
-        'LEFT JOIN gateway_credentials c ON c.generation=g.generation WHERE l.id=ANY(?)',
+        "LEFT JOIN gateway_credentials c ON c.generation=g.generation AND c.protocol='sms' "
+        'AND c.device_id=l.device_id AND c.line=l.ordinal WHERE l.id=ANY(?)',
         (line_ids,),
     )
     values = {}
     for report in records:
-        fresh = report['fresh'] and report['after_assignment'] and report['gateway_enabled']
+        line_fresh = report['fresh'] and report['gateway_enabled']
+        fresh = line_fresh and report['after_assignment']
         active = report['sim_enabled'] and report['source_enabled'] != 0 and report['present']
         requires_exchange = (report['source_kind'] == 'software_sim' or report['relay_binding'] is not None or
                              bool(report['gateway_sim_wire_id'] and report['bank_sim_wire_id']))
@@ -124,6 +138,7 @@ def binding_reports(db, line_ids):
         registration = report['registration'] if active and matched else 'unknown'
         values[report['line_id']] = {
             'device_id': report['device_id'], 'binding_id': report['binding_id'], 'sim_id': report['sim_id'],
+            'sim_alias': report['sim_alias'],
             'generation': report['generation'], 'desired_state': report['desired_state'], 'observed_state': observed,
             'binding_state': binding_state(report, observed, fresh),
             'registration_state': registration,
@@ -138,13 +153,31 @@ def binding_reports(db, line_ids):
                                            not report['relay_binding']),
             'remote_sim_path': remote_sim_path(report, matched),
             'gateway_sim_wire_id': report['gateway_sim_wire_id'],
+            'gateway_sim_state': gateway_sim_state(report),
             'bank_sim_wire_id': report['bank_sim_wire_id'],
             'gateway_sim_seen_at': report['gateway_sim_seen_at'].isoformat() if report['gateway_sim_seen_at'] else None,
             'bank_sim_seen_at': report['bank_sim_seen_at'].isoformat() if report['bank_sim_seen_at'] else None,
             'gateway_observed_at': report['observed_at'].isoformat() if report['observed_at'] else None,
+            'line_gsm_state': (report['registration'] if line_fresh else
+                               'observation_stale' if report['has_report'] and report['gateway_enabled'] else 'unknown'),
+            'line_observed_at': report['observed_at'].isoformat() if report['has_report'] else None,
+            'line_operator': report['serving_operator'] if line_fresh else None,
+            'line_rssi': report['rssi'] if line_fresh else None,
+            'line_cell_info': report['cell_info'] if line_fresh else None,
+            'line_packet_attached': report['packet_attached'] if line_fresh else None,
             'ussd_ready': report['desired_state'] == 'bound' and registration == 'registered',
         }
     return values
+
+
+def gateway_sim_state(report):
+    if report['gateway_sim_wire_id'] is None:
+        return 'not_configured'
+    if not report['gateway_enabled']:
+        return 'disabled'
+    if report['gateway_sim_seen_at'] is None:
+        return 'waiting_registration'
+    return 'recent_registration' if report['gateway_sim_recent'] else 'registration_expired'
 
 
 def remote_sim_path(report, matched):

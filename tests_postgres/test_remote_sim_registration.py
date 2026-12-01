@@ -115,7 +115,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             with self.subTest(mode=mode):
                 self.exercise_native_softsim(mode, revision)
 
-    def test_explicit_ghsfvt_bench_restarts_modem_before_the_new_card_exchange(self):
+    def test_ghsfvt_switch_from_softsim_to_a_physical_slot(self):
         self.exercise_native_softsim('tcp', 1, bench=True)
 
     def exercise_native_softsim(self, mode, revision, *, bench=False):
@@ -272,6 +272,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                         try:
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
                             self.assertEqual(admin.get(path).json()['desired_state'], 'released')
+                            if bench:
+                                await self.switch_to_bank(admin, csrf, server, send, receive, write, line, gateway_report)
                             write('DELETE', 'software-sims/' + card, {'expected_revision': 2})
                         finally:
                             maintenance.cancel()
@@ -281,6 +283,71 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await writer.wait_closed()
 
             asyncio.run(exercise())
+
+    async def switch_to_bank(self, admin, csrf, server, send, receive, write, line, gateway_report):
+        self.provision(admin, csrf, self.bank, 'tcp', source=None, base_id=1)
+        bank_id = 101
+        imsi = '250011234567890'
+        bank_reader, bank_writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+
+        async def send_bank(command, sequence, payload=b''):
+            frame = wire.SignedFrame.build(bank_id, command, wire.BANK, sequence, PASSWORD.encode(), payload)
+            bank_writer.write(frame.encode())
+            await bank_writer.drain()
+            return frame
+
+        async def bank_packet(size=32):
+            return await asyncio.wait_for(bank_reader.readexactly(size), 3)
+
+        try:
+            await send_bank(76, 1, imsi.encode())
+            await send_bank(77, 2, b'8912345678901234567F')
+            registration = await send_bank(1, 3)
+            self.assertEqual(await bank_packet(), registration.encode())
+            card = next(item for item in admin.get('/api/v1/sims').json()['items'] if item['imsi'] == imsi)
+            assignment = write('POST', 'bindings', {'sim_id': card['id'], 'line_id': line})
+            path = '/api/v1/bindings/' + assignment['id']
+
+            await send(50, ID)
+            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
+            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
+            await send(50, ID)
+            with self.assertRaises(TimeoutError):
+                await asyncio.wait_for(bank_reader.read(1), 0.1)
+            await send_bank(10, bank_id)
+            with self.assertRaises(TimeoutError):
+                await asyncio.wait_for(receive(), 0.1)
+            peer_request = wire.SignedFrame.decode(await send(200, ID))
+            self.assertEqual(await bank_packet(), peer_request.relay(bank_id))
+            # A reset from the old exchange can arrive before the bank identifies itself.
+            await send(50, ID)
+            with self.assertRaises(TimeoutError):
+                await asyncio.wait_for(bank_reader.read(1), 0.1)
+            peer_type = await send_bank(201, bank_id)
+            self.assertEqual(await receive(32), peer_type.relay(ID))
+
+            reset = wire.SignedFrame.decode(await send(50, ID))
+            self.assertEqual(await bank_packet(), reset.relay(bank_id))
+            atr = await send_bank(0, 4, bytes.fromhex('3b00'))
+            self.assertEqual(await receive(34), atr.relay(ID))
+            pps = wire.SignedFrame.decode(await send(0, 5, bytes.fromhex('ff00ff')))
+            self.assertEqual(await bank_packet(35), pps.relay(bank_id))
+            answer = await send_bank(0, 6, bytes.fromhex('00ff'))
+            self.assertEqual(await receive(34), answer.relay(ID))
+            self.assertEqual(admin.get(path).json()['remote_sim_path'], 'relay_confirming')
+            gateway_report(19, imsi, 'LOGIN')
+            binding = admin.get(path).json()
+            self.assertEqual((binding['observed_state'], binding['registration_state'], binding['bank_sim_wire_id']),
+                             ('bound', 'registered', 101))
+            self.assertEqual(admin.get('/api/v1/jobs/' + assignment['job_id']).json()['status'], 'succeeded')
+            current_line = admin.get('/api/v1/lines/' + line).json()
+            self.assertEqual((current_line['gsm_state'], current_line['gateway_sim_state'],
+                              current_line['gateway_sim_wire_id'], current_line['binding_state']),
+                             ('registered', 'recent_registration', ID, 'bound'))
+            self.assertEqual(admin.get('/api/v1/lines/' + line + '/network').json()['sim_id'], card['id'])
+        finally:
+            bank_writer.close()
+            await bank_writer.wait_closed()
 
     def test_framed_binding_exchange_confirmation_and_release(self):
         with self.client() as client:

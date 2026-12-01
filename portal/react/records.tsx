@@ -8,10 +8,10 @@ type Props = {
   format:(key:string,value:unknown)=>string; statuses:Record<string,string>;
 };
 
-const states = new Set(['status','transport_state','gsm_state','presence','desired_state','observed_state','binding_state','registration_state','delivery_state','direction']);
+const states = new Set(['status','transport_state','gsm_state','gateway_sim_state','presence','desired_state','observed_state','binding_state','registration_state','delivery_state','direction']);
 const tones:Record<string,string> = Object.fromEntries([
-  ...['online','sent','delivered','running','bound','registered','present'].map(key=>[key,'good']),
-  ...['waiting_adapter','queued','claimed','dispatching','release_requested','awaiting_confirmation','observation_stale'].map(key=>[key,'warn']),
+  ...['online','sent','delivered','running','bound','registered','present','recent_registration'].map(key=>[key,'good']),
+  ...['waiting_adapter','queued','claimed','dispatching','release_requested','awaiting_confirmation','observation_stale','registration_expired'].map(key=>[key,'warn']),
   ...['failed','offline','different_sim','card_unavailable','not_registered'].map(key=>[key,'bad']),
 ]);
 

@@ -321,13 +321,27 @@ def inventory_status(db, user, collection, items):
             )}
         for item in items:
             report = reports[item['id']]
+            item.update(
+                gsm_state=report['line_gsm_state'],
+                signal=report['line_rssi'],
+                cell_info=report['line_cell_info'],
+                packet_attached=report['line_packet_attached'],
+                last_seen=report['line_observed_at'],
+                serving_operator=report['line_operator'],
+                gateway_sim_wire_id=report['gateway_sim_wire_id'],
+                gateway_sim_seen_at=report['gateway_sim_seen_at'],
+                gateway_sim_state=report['gateway_sim_state'],
+            )
             if modem := modems.get(item['id']):
                 item.update({key: value for key, value in modem.items() if key != 'line_id'})
             item['ussd_ready'] = report['binding_id'] in allowed and report['ussd_ready']
             if report['binding_id'] in allowed:
                 item['sim_id'] = report['sim_id']
+                item['sim_alias'] = report['sim_alias']
                 item['binding_state'] = report['binding_state']
                 item['registration_state'] = report['registration_state']
+            elif report['binding_id'] is None:
+                item['binding_state'] = 'unbound'
 
 
 def device_identity_reports(db, devices):

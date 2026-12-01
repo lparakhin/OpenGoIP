@@ -156,7 +156,16 @@ schemas['OperatorRegistry'] = request({
          'match':request({name:string(limit=64) for name in ('imsi_prefix','iccid_prefix','spn','gid1','gid2')})},
         ('plmn','brand','operator_id','source','priority','match'))},
 }, ('source','networks'))
-operation('get','/api/v1/lines/{id}/network','Current network observations')
+line_status_description = (
+    'The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from '
+    'the latest authenticated SMS keepalive. last_seen gives the time of the last accepted report for the current credential. '
+    'gateway_sim_state, gateway_sim_wire_id, and gateway_sim_seen_at describe Remote SIM registration.'
+)
+for line_path in ('/api/v1/lines', '/api/v1/lines/{id}'):
+    line_read = paths[line_path]['get']
+    line_read['description'] = (line_read['description'] + ' ' + line_status_description).strip()
+operation('get','/api/v1/lines/{id}/network','Current network observations',
+          description='gateway_report gives the GSM state and report time from the SMS keepalive.')
 operation('get','/api/v1/lines/{id}/network/history','Network observation history',params=[
     {'name':'before','in':'query','schema':cursor_field},
     {'name':'raw','in':'query','schema':{'type':'integer','enum':[0,1]},'description':'Admin only.'},
@@ -167,7 +176,8 @@ operation('post','/api/v1/groups/{id}/roaming-policy','Create a group roaming po
 operation('get','/api/v1/network/operator-registry','Inspect the operator registry',description='Admin only.')
 operation('post','/api/v1/network/operator-registry','Publish an operator registry revision','OperatorRegistry',
           description='Admin only. Supply sources and identify any complete MCC coverage explicitly.')
-operation('get','/api/v1/network/summary','Summarize one registration domain',description='Counts are for the filtered lines.',
+operation('get','/api/v1/network/summary','Summarize one registration domain',
+          description='Counts are for the filtered lines. Each gateway_report gives the GSM state and SMS keepalive time.',
           params=network_filters + [{'name':name,'in':'query','schema':cursor_field} for name in ('limit','offset')])
 operation('get','/api/v1/network/export','Export the scoped network summary as CSV',params=network_filters)
 paths['/api/v1/network/export']['get']['responses']['200']['content'] = {'text/csv':{'schema':{'type':'string'}}}

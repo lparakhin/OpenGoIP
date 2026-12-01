@@ -23,7 +23,8 @@ LIVE_PAIR = (
     "SELECT b.id,b.generation,b.desired_state,s.slot_id,s.iccid,s.imsi,"
     "m.wire_id AS line_wire,m.generation AS line_generation,"
     "n.wire_id AS bank_wire,n.generation AS bank_generation,"
-    "ns.connection_id AS bank_session,ns.iccid AS bank_iccid,ns.imsi AS bank_imsi "
+    "ns.connection_id AS bank_session,ns.iccid AS bank_iccid,ns.imsi AS bank_imsi,"
+    "b.line_id,d.capacity,d.firmware,m.data_format "
     "FROM bindings b JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1 "
     "JOIN sims s ON s.id=b.sim_id AND s.enabled=1 "
     "LEFT JOIN sim_sources src ON src.id=s.source_id "
@@ -98,6 +99,19 @@ class Route:
 
 def slot_matches(pair):
     return matches_card(pair, pair['bank_iccid'], pair['bank_imsi'])
+
+
+def needs_modem_restart(db, pair):
+    if 'bank_wire' not in pair:
+        return pair['bench']
+    if pair['capacity'] != 1 or pair['data_format'] != 'long':
+        return False
+    if pair['firmware']:
+        return pair['firmware'] == jobs.GHSFVT_BENCH_FIRMWARE
+    return db.execute(
+        "SELECT 1 FROM job_plans p JOIN jobs j ON j.id=p.job_id WHERE p.line_id=? "
+        "AND p.profile_id=? AND j.status='succeeded' LIMIT 1", (pair['line_id'], jobs.GHSFVT_BENCH_PROFILE),
+    ).fetchone() is not None
 
 
 def pending_job(db, binding_id):
@@ -218,7 +232,7 @@ class NativeRelay:
                     jobs.queue_in_transaction(db, job['id'], 'sim_native')
                 except jobs.QueueError:
                     return None
-            return job['id']
+            return job['id'], needs_modem_restart(db, pair)
 
     def resume(self, route):
         with Connection(self.settings) as db, db.write_transaction():
@@ -297,8 +311,9 @@ class NativeRelay:
             route = Route(pair['id'], pair['generation'], line, bank)
             if not self.valid_pair(pair, route):
                 continue
-            job_id = await asyncio.to_thread(self.plan, pair)
-            if job_id:
+            plan = await asyncio.to_thread(self.plan, pair)
+            if plan:
+                job_id, restart_modem = plan
                 lease = await asyncio.to_thread(
                     self.queue.claim, self.worker, ATTEMPT_SECONDS, job_id=job_id, mode='sim_native',
                 )
@@ -309,7 +324,7 @@ class NativeRelay:
             self.routes[line.connection_id] = route
             if bank:
                 self.routes[bank.connection_id] = route
-            if job_id and pair.get('bench'):
+            if plan and restart_modem:
                 # The Scheduler restarts the modem when it switches cards. Discard
                 # the request that opened the route and wait for the new A200.
                 route.wait_peer_type = True
@@ -322,7 +337,7 @@ class NativeRelay:
                 # A control immediately before the reply can hide it.
                 continue
             controls = [wire.ControlFrame(line.wire_id, 91, 1).encode()]
-            if job_id:
+            if plan:
                 controls.append(wire.ControlFrame(line.wire_id, 40).encode())
             if not line.send(*controls):
                 await self.close_route(line)
@@ -337,21 +352,19 @@ class NativeRelay:
                 await self.close_route(session)
                 route = None
             if not route:
-                if frame.command in ROUTE_DISCOVERY:
-                    await self.attach(session)
-                    route = self.routes.get(session.connection_id)
-                elif frame.command in (50, 200):
-                    if await self.attach(session, handshake_started=True):
+                handshake_started = frame.command in (50, 200)
+                if handshake_started or frame.command in ROUTE_DISCOVERY:
+                    if await self.attach(session, handshake_started=handshake_started):
                         return
                     route = self.routes.get(session.connection_id)
                 if not route:
-                    if frame.command in (50, 200):
+                    if handshake_started:
                         await asyncio.to_thread(self.event, session, peer, frame, 'pending', {
                             50: 'card_reset_pending', 200: 'peer_type_pending',
                         }[frame.command])
                     return
             if frame.command == 10 and route.bank is session:
-                if not route.line.send(frame.relay(route.line.wire_id)):
+                if not route.wait_peer_type and not route.line.send(frame.relay(route.line.wire_id)):
                     await self.close_route(session)
                 return
             if frame.command not in wire.RELAY_COMMANDS:
@@ -359,12 +372,15 @@ class NativeRelay:
             if route.local:
                 await self.handle_local(route, session, frame, peer)
                 return
+            if route.wait_peer_type and frame.command not in (200, 201):
+                return
             if frame.command == 200:
                 route.peer_pending = True
             elif frame.command == 201:
                 if not route.peer_pending:
                     return
                 route.peer_pending = False
+                route.wait_peer_type = False
             elif frame.command == 50:
                 route.reset_sent, route.bank_data = True, False
             elif not route.reset_sent or (frame.source_role == wire.MODULE and not route.bank_data):

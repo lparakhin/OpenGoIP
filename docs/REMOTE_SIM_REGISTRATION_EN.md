@@ -53,7 +53,9 @@ After a slot registers, the bank's IMSI and ICCID reports add or update the card
 
 ## Bind a card through TCP
 
-Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. Select **Assign SIM** to authorize dispatch. The server checks the requested line, the assigned slot, and a SIM identifier from the current bank connection. If a registration or bank report opens the route, the server sends C91 with value 1. For a new assignment, the server also sends C40 to restart the modem. If an authenticated A200 or A50 opens the route, the server continues with that request.
+Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. Select **Assign SIM** to authorize dispatch. The server checks the requested line, the assigned slot, and a SIM identifier from the current bank connection.
+
+On the GHSFVT-1.1-68-2 GoIP-1 with **Long Command**, a new assignment sends C91 with value 1 and C40. C40 restarts the modem. The server forwards A50 after the new A200 and the selected slot's A201. On other profiles, an authenticated A200 or A50 can open the route and start the exchange. If a registration or bank report opens the route for a new assignment on those profiles, the server sends C91 and C40. [VPS procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32)
 
 The server forwards A200, A201, A50, and A0 to the other endpoint of the route. It forwards the bank's A10 SIM change report to the assigned gateway while the route is valid. It changes the recipient ID and keeps the source role, digest, and payload. It uses the receiving endpoint's transport and key if configured. The first bank A0 after the reset records SIM data transfer. A later gateway report supplies confirmation of the assigned SIM and its cellular registration.
 

@@ -95,12 +95,15 @@ On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send 
 
 ## Assign a card from an SMBT32
 
-Keep the settings of devices already registered over TCP. An existing pending assignment starts when the server has both authenticated sessions and the selected slot reports the card. The first assignment restarts the selected modem.
+Keep the settings of devices already registered over TCP. An existing pending assignment starts when the server has both authenticated sessions and the selected slot reports the card.
 
 1. For a new device, enter its base ID and SIM password in **Device setup → Remote SIM**. The default is TCP 56012 and **Long Command** for the gateway. The firmware must already point to the VPS. Use **Remote SIM options** if the device already uses different settings.
-2. Wait for **Accepted** under **Remote SIM** for the required gateway line and bank slot. Verify the card's ICCID or IMSI in **SIM cards**.
-3. For a new binding, select **SIM bindings → Assign SIM**. Select the card and the gateway line. Check **Remote SIM path**. The status shows whether the SIM Bank or the selected slot is offline. When both sessions are live and the card is present, the status shows the reset, the first card data, and confirmation from a gateway report. **Cellular registration** is a separate field.
-4. If the path closes during the initial dispatch, check the gateway and slot state before you use **Release** and assign the card again. After a confirmed assignment reconnects, the server waits for a new reset request.
+2. In **SIM Bank slots**, check that **Remote SIM** shows **Online** for the selected slot. Verify the card's ICCID or IMSI in **SIM cards**. Check **Device connections** for an accepted **Remote SIM** registration for the gateway line.
+3. If the line already has a card assignment, open the assignment in **SIM bindings**. Select **Release** and wait for **Released**.
+4. Select **SIM bindings → Assign SIM**. Select the card and the gateway line. Check **Remote SIM path** for the reset, the first card data, and confirmation from a gateway report. Check **Cellular registration** for the modem's registration result.
+5. If the path closes during the initial exchange, check the gateway and slot state before you use **Release** and assign the card again. After a confirmed assignment reconnects, the server waits for a new reset request.
+
+On a GHSFVT-1.1-68-2 GoIP-1 line with **Long Command**, a new bank assignment sends C91 and C40 to restart the modem. The server waits for a new A200 and the selected slot's A201 before it forwards A50. The server selects this sequence from the firmware in inventory or from a successful GHSFVT SoftSIM bench test on the same line if the firmware field is empty.
 
 The server uses its Remote SIM profile for registered TCP endpoints. TCP 56212 with an existing key remains available. Ordinary TCP 56012 uses the legacy frame rules. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
 
@@ -184,7 +187,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":33}` for the release with the GHSFVT SoftSIM bench action. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":34}` for the release with updated **GoIP lines** status. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 
@@ -224,6 +227,8 @@ Open **Web interface** on the gateway or SIM Bank and sign in to the device. The
 If you use Auto-provision, leave a new device's serial number empty to learn it from the first authorized profile download. Keep the Provision Server URL specific to that device. [Auto-provision setup](DEVICE_AUTO_PROVISION_EN.md)
 
 In **GoIP lines**, administrators and operators can see the latest modem IMEI from an authenticated SMS Server keepalive or a Remote SIM A72 report. The device record shows the equipment serial number. The line record shows the modem IMEI.
+
+The **GSM**, **RSSI**, and **Serving operator** columns use the latest authenticated SMS keepalive. The line details show GPRS attachment and Cell ID and LAC when the gateway includes them. **Last GSM report** shows when the server saved the report. The cellular status expires after 60 seconds. **Remote SIM** shows the result of the line's registration within the last 120 seconds. **Binding status** shows the status of the requested SIM.
 
 **Device connections** shows the source IP address, source port, Remote SIM command, and report length. Filter by **Remote SIM** and **Observed** to see the reset, peer type, SIM data, and gateway login or logout. The systemd journal shows listener messages. Run this command on the VPS.
 

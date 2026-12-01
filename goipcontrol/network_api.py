@@ -10,6 +10,7 @@ from portal.permissions import visibility
 from portal.resources import APIError, audit, row
 
 from . import network_store as store
+from .gateway_sim import binding_reports
 
 
 ROOT = '/api/v1/'
@@ -179,11 +180,20 @@ def sim_visible(db, user, sim_id):
     return True
 
 
-def scoped_snapshot(db, user, context, now, catalog):
+def scoped_snapshot(db, user, context, now, catalog, gateway=None):
     if not sim_visible(db,user,context['sim_id']):
         context = {**context, 'stamp':'hidden','sim_id':None,'sim_alias':None,'sim_group':None,
                    'imsi':None,'iccid':None,'provider_country':None}
-    return store.snapshot(db,context,now,catalog)
+    snapshot = store.snapshot(db,context,now,catalog)
+    if gateway:
+        snapshot['gateway_report'] = {
+            'gsm_state': gateway['line_gsm_state'],
+            'observed_at': gateway['line_observed_at'],
+        }
+        if (snapshot['sim_id'] is None and gateway['desired_state'] == 'bound' and
+                gateway['observed_state'] == 'bound' and sim_visible(db, user, gateway['sim_id'])):
+            snapshot.update(sim_id=gateway['sim_id'], sim_alias=gateway['sim_alias'])
+    return snapshot
 
 
 def summary(db, user, query, now, catalog):
@@ -195,11 +205,13 @@ def summary(db, user, query, now, catalog):
             numeric_plmn(query[key])
     scope, params = visibility(db,user,'lines')
     ids = db.execute(f'SELECT id FROM lines WHERE {scope} ORDER BY _row_order',params).fetchall()
+    gateway_reports = binding_reports(db, [entry['id'] for entry in ids])
     counts = dict.fromkeys(('home','roaming','unknown','conflict'),0)
     items = []
     sites = {}
     for entry in ids:
-        value = scoped_snapshot(db,user,store.line_context(db,entry['id']),now,catalog)
+        line_id = entry['id']
+        value = scoped_snapshot(db,user,store.line_context(db,line_id),now,catalog,gateway_reports.get(line_id))
         state = value['domains'][domain]
         fields = {'site_id':value['site_id'],'home_plmn':value['subscription']['home_plmn'],
                   'serving_plmn':value['serving']['plmn'],'roaming':state['roaming_state']}
@@ -210,7 +222,7 @@ def summary(db, user, query, now, catalog):
                                                     'country':value['site_country'],'counts':dict.fromkeys(counts,0)})
         site['counts'][state['roaming_state']] += 1
         items.append({key:value[key] for key in ('line_id','ordinal','gateway','site','site_country','sim_alias',
-                                                 'site_id','site_timezone','sim_id')} |
+                                                 'site_id','site_timezone','sim_id','gateway_report')} |
                      {**state, 'home_plmn':fields['home_plmn'],'home_operator':value['subscription']['home_operator'],
                       'serving_plmn':fields['serving_plmn']})
     return {'items':items,'counts':counts,'counts_by_site':list(sites.values()),'domain':domain,
@@ -240,7 +252,8 @@ def read(db,user,path,query):
             line_id = match[1]
             row(db,'lines',line_id,user)
             if not match[2]:
-                return scoped_snapshot(db,user,store.line_context(db,line_id),now,catalog)
+                return scoped_snapshot(db,user,store.line_context(db,line_id),now,catalog,
+                                       binding_reports(db, [line_id]).get(line_id))
             raw = query.get('raw') == '1'
             if raw and user['role'] != 'admin':
                 raise APIError(403,'Administrator permissions are required for raw observations')

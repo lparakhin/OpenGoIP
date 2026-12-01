@@ -160,6 +160,15 @@ try {
   await page.getByRole('button',{name:'Apply filters',exact:true}).click();
   await page.getByText('No connection events',{exact:true}).waitFor();
 
+  await page.goto(new URL('#lines',fixture.url).href);
+  const liveLine=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture carrier'});
+  await liveLine.getByText('Registered',{exact:true}).waitFor();
+  await liveLine.getByRole('cell',{name:'17',exact:true}).waitFor();
+  await liveLine.getByRole('button',{name:'Open',exact:true}).click();
+  const lineDetails=page.locator('#modal');
+  await lineDetails.getByText('LAC:001A,CELL ID:00AB',{exact:true}).waitFor();
+  await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
+
   await page.goto(new URL('#messages',fixture.url).href);
   await page.getByRole('link',{name:'Inbox',exact:true}).click();
   await page.waitForURL(/direction=incoming/);

@@ -35,12 +35,13 @@ def sqlite_fixture(state, password, credentials):
 
 
 def seed_network_fixture(settings, actor):
+    from goipcontrol import gateway_registration, gateway_sim
     from goipcontrol.database import Connection
     from goipcontrol.device_connections import rejected, write
     from goipcontrol.network_api import configure
     from goipcontrol.sms_lab import Admission
     from goipcontrol.sms_worker import Datagram, OfflineSmsWorker
-    from goipcore.sms_wire import Profile
+    from goipcore.sms_wire import Profile, parse_event
     from goipcore.telemetry import EC25
     from portal.api import dispatch
 
@@ -66,6 +67,9 @@ def seed_network_fixture(settings, actor):
                          imsi=f'25001012345678{index}', iccid=f'891234567890123456{index}', phone='+12025550101')
             binding = create('bindings', sim_id=sim, line_id=line['id'])
             db.execute("UPDATE bindings SET observed_state='bound' WHERE id=?", (binding,))
+        gateway_registration.write(db, settings, actor, device, 'POST', {
+            'protocol': 'sms', 'line': 1, 'wire_id': 'dom-sms', 'secret': 'fixture-sms', 'source_ip': '192.0.2.17',
+        }, 'dom-sms', True)
 
     async def collect():
         for index, line in enumerate(lines):
@@ -83,6 +87,16 @@ def seed_network_fixture(settings, actor):
             db.execute("UPDATE sms_lab_sessions SET network_valid_until=clock_timestamp()-interval '1 second' "
                        "WHERE peer='network-dom-1'")
     asyncio.run(collect())
+    event = parse_event(
+        b'req:1;id:dom-sms;pass:fixture-sms;gsm_status:LOGIN;signal:17;pro:Fixture carrier;'
+        b'CELLINFO:LAC:001A,CELL ID:00AB;CGATT:Y;', Profile('dom-fixture'),
+    )
+    with Connection(settings) as db, db.write_transaction():
+        credential = db.execute("SELECT * FROM gateway_credentials WHERE device_id=? AND protocol='sms' AND line=1",
+                                (device,)).fetchone()
+        peer = ('192.0.2.17', 1234)
+        gateway_registration.record(db, credential['generation'], peer)
+        gateway_sim.record(db, credential, event, peer)
 
 
 def postgres_fixture(password, credentials):

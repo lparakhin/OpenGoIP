@@ -7,7 +7,7 @@ from pathlib import Path
 from psycopg import sql
 
 from .database import Connection, require_current_schema, WRITE_LOCK
-from .jobs import ENROLLED_SIM_PROFILE
+from .jobs import ENROLLED_SIM_PROFILE, GHSFVT_BENCH_PROFILE
 from .settings import Settings
 
 
@@ -80,7 +80,8 @@ def import_sqlite(path: Path, settings: Settings) -> dict[str, int]:
                 if table == 'settings':
                     continue
                 if table == 'device_profiles':
-                    if target.execute('SELECT 1 FROM device_profiles WHERE id<>? LIMIT 1', (ENROLLED_SIM_PROFILE,)).fetchone():
+                    if target.execute('SELECT 1 FROM device_profiles WHERE id NOT IN (?,?) LIMIT 1',
+                                      (ENROLLED_SIM_PROFILE, GHSFVT_BENCH_PROFILE)).fetchone():
                         raise LegacyImportError('Import requires a new database')
                     continue
                 query = sql.SQL('SELECT 1 FROM {} LIMIT 1').format(sql.Identifier(table))

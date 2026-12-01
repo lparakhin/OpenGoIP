@@ -78,6 +78,49 @@ class GatewayRegistrationTests(PostgresCase):
                 self.login(viewer, 'viewer')
                 self.assertEqual(viewer.get('/api/v1/device-connections').status_code, 403)
 
+    def test_line_status_uses_current_authenticated_gateway_report(self):
+        with self.client() as admin:
+            headers = self.login(admin)
+            self.configure(admin, headers, 'sms', 'fixture-sms-key')
+            line_id = admin.get('/api/v1/lines').json()['items'][0]['id']
+            path = '/api/v1/lines/' + line_id
+
+            def keepalive(sequence, fields, key='fixture-sms-key'):
+                packet = f'req:{sequence};id:fixture-line;pass:{key};{fields}'.encode()
+                return gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
+                                                         packet, '127.0.0.1', 1234)
+
+            self.assertIsNone(keepalive(1, 'gsm_status:LOGIN;signal:31;', key='wrong-key'))
+            self.assertEqual(admin.get(path).json()['gsm_state'], 'unknown')
+            self.assertTrue(keepalive(2, 'gsm_status:LOGIN;signal:17;pro:MTS-RUS;CELLINFO:LAC:01B3,CELL ID:52FA;CGATT:Y;'))
+            item = admin.get(path).json()
+            self.assertEqual((item['gsm_state'], item['signal'], item['serving_operator'], item['cell_info'],
+                              item['packet_attached'], item['binding_state']),
+                             ('registered', 17, 'MTS-RUS', 'LAC:01B3,CELL ID:52FA', True, 'unbound'))
+            self.assertEqual(admin.get('/api/v1/lines').json()['items'][0], item)
+            network = admin.get(path + '/network').json()
+            self.assertEqual(network['gateway_report'], {'gsm_state': 'registered', 'observed_at': item['last_seen']})
+            self.assertIsNone(network['serving']['plmn'])
+            self.assertEqual(network['domains']['CS']['roaming_state'], 'unknown')
+            self.assertEqual(admin.get('/api/v1/network/summary').json()['items'][0]['gateway_report'],
+                             network['gateway_report'])
+
+            self.assertTrue(keepalive(3, 'gsm_status:LOGOUT;signal:99;CGATT:N;'))
+            item = admin.get(path).json()
+            self.assertEqual((item['gsm_state'], item['signal'], item['serving_operator'], item['packet_attached']),
+                             ('not_registered', None, None, False))
+            self.assertTrue(keepalive(4, 'gsm_status:LOGIN;signal:0;'))
+            self.assertEqual(admin.get(path).json()['signal'], 0)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp()-interval '61 seconds'")
+            item = admin.get(path).json()
+            self.assertEqual((item['gsm_state'], item['signal']), ('observation_stale', None))
+            self.assertTrue(item['last_seen'])
+
+            self.configure(admin, headers, 'sms', 'replacement-key')
+            item = admin.get(path).json()
+            self.assertEqual((item['gsm_state'], item['last_seen']), ('unknown', None))
+
     def test_native_sms_and_ussd_jobs_over_udp(self):
         with self.client() as admin:
             headers = self.login(admin)
