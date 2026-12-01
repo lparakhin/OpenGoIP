@@ -19,6 +19,13 @@ TCP_MODES = ('tcp', 'tcp_rc4')
 ATTEMPT_SECONDS = 90
 CARD_REPORT_SECONDS = 180
 MAX_ASSIGNMENT_SECONDS = 300
+MAX_STARTUP_ATTEMPTS = 3
+INTERRUPTED_STARTUP = (
+    'route.closed_at IS NOT NULL AND route.reset_at IS NULL '
+    "AND job.kind='sim.bind' AND job.status='unknown' AND attempt.phase='unknown' "
+    'AND (SELECT COUNT(*) FROM job_attempts prior WHERE prior.job_id=job.id '
+    f'AND prior.dispatch_started_at IS NOT NULL)<{MAX_STARTUP_ATTEMPTS}'
+)
 BUFFER_LIMIT = 32 * wire.MAX_FRAME
 ROUTE_DISCOVERY = (*wire.REGISTER, 10, *wire.BANK_TEXT_LENGTHS)
 LIVE_PAIR = (
@@ -46,6 +53,7 @@ GHSFVT_SOFTSIM = (f"({jobs.ghsfvt_softsim_ready('m')} AND "
 LIVE_SOFTSIM = (
     'SELECT b.id,b.generation,b.line_id,b.sim_id,p.template,p.revision,p.credential_version,p.mnc_length,'
     'm.wire_id AS line_wire,m.generation AS line_generation,m.tcp_connection_id AS line_session,m.data_format,d.firmware,'
+    f"{jobs.ghsfvt_softsim_ready('m')} AS ghsfvt,"
     f'{GHSFVT_SOFTSIM} AS bench '
     'FROM bindings b JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1 '
     'LEFT JOIN device_profiles f ON f.id=d.profile_id '
@@ -94,7 +102,7 @@ class Route:
     card_request: bool = False
     card_response: bool = False
     peer_pending: bool = False
-    wait_peer_type: bool = False
+    restart_after_peer: bool = False
     local: native_softsim.LocalCard | None = field(default=None, repr=False)
 
     def other(self, session):
@@ -107,7 +115,7 @@ def slot_matches(pair):
 
 def needs_modem_restart(db, pair):
     if 'bank_wire' not in pair:
-        return pair['bench']
+        return pair['ghsfvt']
     if pair['capacity'] != 1 or pair['data_format'] != 'long':
         return False
     if pair['firmware']:
@@ -135,6 +143,22 @@ def end_route(db, binding_id, *, reason='The authenticated SIM path closed'):
     ).fetchone():
         jobs.close_attempt(db, route['attempt_id'], 'unknown')
         jobs.change_status(db, route['job_id'], 'unknown', reason)
+
+
+def interrupted_startup(db, pair):
+    # Card traffic requires a reset. Only a new authenticated session can resume
+    # an initial assignment that closed before the first reset.
+    prior = db.execute(
+        'SELECT job.id FROM native_sim_routes route JOIN jobs job ON job.id=route.job_id '
+        'JOIN job_attempts attempt ON attempt.id=route.attempt_id '
+        'WHERE route.binding_id=? AND route.generation=? AND route.slot_id IS NOT DISTINCT FROM ? '
+        'AND (route.line_session<>? OR route.bank_session IS DISTINCT FROM ?) '
+        f'AND {INTERRUPTED_STARTUP}',
+        (pair['id'], pair['generation'], pair.get('slot_id'), pair['line_session'], pair.get('bank_session')),
+    ).fetchone()
+    if prior and jobs.snapshot_matches(db, prior['id']):
+        jobs.change_status(db, prior['id'], 'queued', 'Starting SIM negotiation on a new authenticated TCP session')
+        return {'id': prior['id'], 'status': 'queued'}
 
 
 def observe_gateway(db, line_id, iccid, imsi):
@@ -183,7 +207,7 @@ class NativeRelay:
             if self.sessions.get(key) is session:
                 del self.sessions[key]
             if session.role == wire.BANK:
-                await asyncio.to_thread(self.close_bank_slot, session)
+                await asyncio.to_thread(self.close_bank_slot, session, reason)
             else:
                 await asyncio.to_thread(self.close_line_session, session, peer, reason)
             await self.close_route(session)
@@ -197,7 +221,7 @@ class NativeRelay:
                 device_connections.write(db, 'sim', session.mode, 'closed', peer, session.device_id, session.ordinal,
                                          reason=reason, wire_id=session.wire_id, role=wire.MODULE)
 
-    def close_bank_slot(self, session):
+    def close_bank_slot(self, session, reason):
         with Connection(self.settings) as db, db.write_transaction():
             slot = db.execute(
                 'UPDATE simbank_native_slots SET connection_id=NULL WHERE generation=? AND connection_id=? '
@@ -205,8 +229,9 @@ class NativeRelay:
                 (session.generation, session.connection_id),
             ).fetchone()
             if slot:
+                bank_reason = 'bank_slot_frame_rejected' if reason == 'gateway_sim_frame_rejected' else 'bank_slot_disconnected'
                 device_connections.write(db, 'sim', session.mode, 'closed', (slot['peer_ip'], slot['peer_port']),
-                                         session.device_id, session.ordinal, reason='bank_slot_disconnected',
+                                         session.device_id, session.ordinal, reason=bank_reason,
                                          wire_id=session.wire_id, role=wire.BANK)
 
     async def close_route(self, session):
@@ -240,7 +265,7 @@ class NativeRelay:
 
     def plan(self, pair):
         with Connection(self.settings) as db, db.write_transaction():
-            job = pending_job(db, pair['id'])
+            job = pending_job(db, pair['id']) or interrupted_startup(db, pair)
             if not job:
                 return None
             if job['status'] == 'waiting_adapter':
@@ -342,12 +367,11 @@ class NativeRelay:
             if bank:
                 self.routes[bank.connection_id] = route
             if command == 200:
-                # The firmware can suppress a second A200 after a modem restart.
-                # Complete the probe that opened the route on this connection.
-                route.wait_peer_type = restart_modem if plan else False
+                # The GoIP plain TCP receiver can drop 201 if it follows a control.
+                # Complete this probe, then deliver the restart for the new card.
+                route.restart_after_peer = bool(plan and restart_modem)
                 continue
             if plan and restart_modem:
-                route.wait_peer_type = True
                 if not line.send(wire.ControlFrame(line.wire_id, 91, 1).encode(),
                                  wire.ControlFrame(line.wire_id, 40).encode()):
                     await self.close_route(line)
@@ -384,7 +408,7 @@ class NativeRelay:
                         }[frame.command])
                     return
             if frame.command == 10 and route.bank is session:
-                if not route.wait_peer_type and not route.line.send(frame.relay(route.line.wire_id)):
+                if not route.restart_after_peer and not route.line.send(frame.relay(route.line.wire_id)):
                     await self.close_route(session)
                 return
             if frame.command not in wire.RELAY_COMMANDS:
@@ -392,7 +416,7 @@ class NativeRelay:
             if route.local:
                 await self.handle_local(route, session, frame, peer)
                 return
-            if route.wait_peer_type and frame.command not in (200, 201):
+            if route.restart_after_peer and frame.command not in (200, 201):
                 return
             if frame.command == 200:
                 route.peer_pending = True
@@ -400,7 +424,8 @@ class NativeRelay:
                 if not route.peer_pending:
                     return
                 route.peer_pending = False
-                route.wait_peer_type = False
+                await self.answer_peer_type(route, session, peer, frame, frame.relay(route.line.wire_id))
+                return
             elif frame.command == 50:
                 route.reset_sent, route.bank_data = True, False
                 route.card_request = route.card_response = False
@@ -412,7 +437,7 @@ class NativeRelay:
                 return
             if frame.command == 50:
                 await asyncio.to_thread(self.checkpoint, route, session, peer, frame, 'reset', 'card_reset_relay')
-            elif frame.command in (200, 201):
+            elif frame.command == 200:
                 await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'peer_type_relay')
             elif session is route.bank and not route.bank_data:
                 route.bank_data = True
@@ -427,13 +452,7 @@ class NativeRelay:
     async def handle_local(self, route, session, frame, peer):
         try:
             if frame.command == 200:
-                route.wait_peer_type = False
-                if not session.send(wire.ControlFrame(session.wire_id, 201).encode()):
-                    await self.close_route(session)
-                else:
-                    await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'softsim_peer_type')
-                return
-            if route.wait_peer_type:
+                await self.answer_peer_type(route, session, peer, frame, wire.ControlFrame(session.wire_id, 201).encode())
                 return
             if frame.command == 50:
                 data = await asyncio.to_thread(route.local.reset)
@@ -454,6 +473,19 @@ class NativeRelay:
         except (ValueError, SoftSimError, VaultError):
             await asyncio.to_thread(self.event, session, peer, frame, 'closed', 'softsim_exchange_closed')
             await self.close_route(session)
+
+    async def answer_peer_type(self, route, session, peer, frame, reply):
+        controls = [reply]
+        if route.restart_after_peer:
+            controls.append(wire.ControlFrame(route.line.wire_id, 40).encode())
+            route.restart_after_peer = False
+        if not route.line.send(*controls):
+            await self.close_route(session)
+            return
+        reason = 'softsim_peer_type' if route.local else 'peer_type_relay'
+        await asyncio.to_thread(self.event, session, peer, frame, 'observed', reason)
+        if len(controls) > 1:
+            await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'modem_restart_after_peer_type')
 
     def validate(self, route):
         with Connection(self.settings) as db:

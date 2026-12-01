@@ -33,6 +33,13 @@ MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND (c.source_ip=? OR c.source_ip
 
 
 @dataclass(frozen=True)
+class PlainIdentity:
+    wire_id: int
+    role: int
+    password: bytes = field(repr=False)
+
+
+@dataclass(frozen=True)
 class Admitted:
     reply: bytes | None
     generation: str
@@ -100,9 +107,9 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     registration = frame.command in wire.REGISTER
     path_request = MODULE_PATH_REQUESTS.get(frame.command)
     observation = wire.MODULE_STATE.get(frame.command) or MODULE_REPORTS.get(frame.command)
-    # A bank can send its startup ATR after identity reports and before A1.
+    # A bank can send its startup ATR before A1 and before its identity reports.
     early_card_data = (frame.command == 0 and frame.source_role == wire.BANK
-                       and transport.startswith('tcp') and generation is not None and not established)
+                       and transport.startswith('tcp') and not established)
     if early_card_data:
         observation = 'bank_startup_data_ignored'
     early_module_report = frame.source_role == wire.MODULE and observation is not None
@@ -249,18 +256,20 @@ def authenticated_header(header, session):
             and hmac.compare_digest(header[wire.HEADER.size:], wire.signature(session.password, sequence, endpoint)))
 
 
-def plain_startup_report(settings, key, source, header):
-    # Verify a diagnostic header before consuming its variable-length body.
+def plain_startup_identity(settings, key, source, header):
+    # Authenticate the header before consuming a variable-length startup body.
+    magic, wire_id, _, role, _ = wire.HEADER.unpack_from(header)
+    if magic != wire.DEVICE_MAGIC or wire_id == 0:
+        return None
     try:
-        frame = wire.SignedFrame.decode(header)
         with Connection(settings) as db:
             entry = db.execute(MATCHING_SOURCE + ' AND c.role=? AND c.wire_id=?',
-                               (source, 'tcp', wire.MODULE, frame.wire_id)).fetchone()
+                               (source, 'tcp', role, wire_id)).fetchone()
         if entry:
-            password, cipher = records.decrypt(key, entry)
-            if frame.authentic(password):
-                return Admitted(None, entry['generation'], cipher, frame.wire_id, wire.MODULE, password,
-                                frame, entry['device_id'], entry['ordinal'])
+            password, _ = records.decrypt(key, entry)
+            identity = PlainIdentity(wire_id, role, password)
+            if authenticated_header(header, identity):
+                return identity
     except (ValueError, InvalidTag):
         pass
     return None
@@ -293,13 +302,19 @@ class PlainTcpPackets:
         except asyncio.IncompleteReadError as error:
             raise asyncio.IncompleteReadError(prefix + error.partial, size) from error
 
-    async def read(self, session, startup_report, *, established=False):
+    async def read(self, session, startup_identity, *, established=False):
         first = await self.exact(1) if established else b''
         async with asyncio.timeout(FIRST_REGISTRATION_SECONDS if established else None):
-            header = first + await self.exact(records.SIGNED_LENGTH - len(first))
+            try:
+                header = first + await self.exact(records.SIGNED_LENGTH - len(first))
+            except asyncio.IncompleteReadError as error:
+                if first:
+                    raise asyncio.IncompleteReadError(first + error.partial, records.SIGNED_LENGTH) from error
+                raise
             _, _, command, role, _ = wire.HEADER.unpack_from(header)
-            if not session and role == wire.MODULE and command in wire.MODULE_TEXT_REPORTS:
-                session = await startup_report(header)
+            if not session and ((role == wire.MODULE and command in wire.MODULE_TEXT_REPORTS)
+                                or (role == wire.BANK and command == 0)):
+                session = await startup_identity(header)
                 if session is None:
                     # The normal registration path records the authentication rejection from this header.
                     return header
@@ -404,8 +419,8 @@ class SimConnections:
         close_reason = 'gateway_sim_disconnected'
         plaintext = PlainTcpPackets(reader) if mode == 'tcp' else None
 
-        async def startup_report(header):
-            return await asyncio.to_thread(plain_startup_report, self.settings, self.key, peer[0], header)
+        async def startup_identity(header):
+            return await asyncio.to_thread(plain_startup_identity, self.settings, self.key, peer[0], header)
 
         try:
             while True:
@@ -413,7 +428,7 @@ class SimConnections:
                 try:
                     async with asyncio.timeout(None if established else FIRST_REGISTRATION_SECONDS):
                         if plaintext:
-                            packet = await plaintext.read(admitted, startup_report, established=established)
+                            packet = await plaintext.read(admitted, startup_identity, established=established)
                         elif admitted:
                             packet = await read_encrypted_packet(reader, admitted.cipher, established=established)
                         else:

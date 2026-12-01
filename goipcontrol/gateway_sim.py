@@ -2,7 +2,7 @@
 import re
 
 from .simbank_observations import matches_card
-from .native_sim_relay import observe_gateway
+from .native_sim_relay import INTERRUPTED_STARTUP, observe_gateway
 from .device_identity import save_imei
 from . import jobs
 
@@ -77,7 +77,7 @@ def binding_reports(db, line_ids):
         'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
         'route.closed_at AS relay_closed,route.reset_at,route.card_at,route.binding_id AS relay_binding,'
-        "COALESCE(attempt.phase='succeeded',FALSE) AS relay_can_resume,"
+        f"COALESCE(attempt.phase='succeeded' OR ({INTERRUPTED_STARTUP}),FALSE) AS relay_can_resume,"
         'g.serving_operator,g.rssi,g.cell_info,g.packet_attached,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
         '(c.generation IS NOT NULL) AS has_report,s.label AS sim_alias,'
         's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,s.iccid,s.imsi,'
@@ -111,6 +111,7 @@ def binding_reports(db, line_ids):
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
         'LEFT JOIN native_sim_routes route ON route.binding_id=b.id AND route.generation=b.generation '
         'LEFT JOIN job_attempts attempt ON attempt.id=route.attempt_id '
+        'LEFT JOIN jobs job ON job.id=route.job_id '
         'LEFT JOIN sims s ON s.id=b.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id '
         'LEFT JOIN slots physical ON physical.id=s.slot_id '
         'LEFT JOIN remote_sim_credentials module_sim ON module_sim.device_id=d.id AND module_sim.ordinal=l.ordinal '

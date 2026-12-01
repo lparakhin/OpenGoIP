@@ -55,7 +55,7 @@ Schema 34 adds authenticated SMS keepalive data to **GoIP lines**. The native re
 
 Schema 35 adds an administrator-selected GoIP-1 SMS and USSD bench profile. Incoming SMS and USSD notifications use event authentication independently of the UDP source port for commands. UDP tests verify multipart submission, delivery report handling, and correlated USSD replies. Hardware verification remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#goip-1-sms-and-ussd-bench-profile)
 
-Remote SIM accepts the GHSFVT call state reports and authenticated startup diagnostics. TCP keepalive maintains quiet SIM Bank connections. A successful SoftSIM bench test admits later assignments on that line. Socket tests cover reconnection and switching between SoftSIM and the bank. Physical SIM Bank cellular registration remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-connection-recovery)
+Remote SIM accepts the GHSFVT call state reports and authenticated startup diagnostics. TCP keepalive monitors idle SIM Bank connections. For a new GHSFVT assignment that starts with A200, the server sends the peer type reply before C40 to restart the modem. If the path closes before A50, negotiation can start again when a device reconnects. Socket tests cover both SoftSIM and physical slots. Cellular registration after this change requires a hardware test. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-connection-recovery)
 
 **Add SoftSIM** saves an enabled profile. Administrators can show and replace Ki and OPc in **Edit**. **Assign SIM** selects the built-in profile for the supported GHSFVT Long Command line. [SoftSIM procedure](SOFTSIM_LAB_EN.md#assign-softsim-on-a-ghsfvt-goip-1)
 

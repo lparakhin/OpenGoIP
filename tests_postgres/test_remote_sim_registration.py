@@ -223,7 +223,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
                         await send(200, 11)
-                        self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
+                        if bench:
+                            self.assertEqual(await receive(24), wire.ControlFrame(ID, 201).encode() +
+                                             wire.ControlFrame(ID, 40).encode())
+                        else:
+                            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
                         await send(50, ID)
                         try:
                             await data(b'\x3b\x00')
@@ -284,12 +288,40 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 status = admin.get(f"/api/v1/bindings/{reassigned['id']}").json()
                                 self.assertEqual(status['remote_sim_path'], 'softsim_route_wait')
                                 await send(200, 20)
-                                self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
+                                self.assertEqual(await receive(24), wire.ControlFrame(ID, 201).encode() +
+                                                 wire.ControlFrame(ID, 40).encode())
+                                # GoIP can open a fresh TCP session before sending the first A50.
+                                writer.close()
+                                await writer.wait_closed()
+                                reassigned_path = f"/api/v1/bindings/{reassigned['id']}"
+                                async with asyncio.timeout(3):
+                                    while admin.get(reassigned_path).json()['remote_sim_path'] != 'relay_reconnecting':
+                                        await asyncio.sleep(0.02)
+                                reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                                self.assertEqual(await send(3, 21), await receive(32))
+                                self.assertEqual(await receive(24), wire.ControlFrame(ID, 91, 1).encode() +
+                                                 wire.ControlFrame(ID, 40).encode())
+                                # GoIP can suppress a duplicate A200 on the fresh TCP session.
                                 await send(50, ID)
                                 await data(b'\x3b\x00')
-                                write('POST', f"bindings/{reassigned['id']}/actions",
+                                async with asyncio.timeout(3):
+                                    while admin.get(reassigned_path).json()['remote_sim_path'] != 'softsim_atr_sent':
+                                        await asyncio.sleep(0.02)
+                                writer.close()
+                                await writer.wait_closed()
+                                async with asyncio.timeout(3):
+                                    while admin.get(reassigned_path).json()['remote_sim_path'] != 'relay_closed':
+                                        await asyncio.sleep(0.02)
+                                reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                                self.assertEqual(await send(3, 22), await receive(32))
+                                await send(50, ID)
+                                with self.assertRaises(TimeoutError):
+                                    await asyncio.wait_for(reader.read(1), 0.1)
+                                write('POST', reassigned_path.removeprefix('/api/v1/') + '/actions',
                                       {'action': 'release', 'expected_generation': 1})
-                                self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
+                                async with asyncio.timeout(3):
+                                    while admin.get(reassigned_path).json()['desired_state'] != 'released':
+                                        await asyncio.sleep(0.02)
                             write('DELETE', 'software-sims/' + card, {'expected_revision': 1})
                         finally:
                             maintenance.cancel()
@@ -334,7 +366,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             with self.assertRaises(TimeoutError):
                 await asyncio.wait_for(bank_reader.read(1), 0.1)
             peer_type = await send_bank(201, bank_id)
-            self.assertEqual(await receive(32), peer_type.relay(ID))
+            self.assertEqual(await receive(44), peer_type.relay(ID) + wire.ControlFrame(ID, 40).encode())
 
             reset = wire.SignedFrame.decode(await send(50, ID))
             self.assertEqual(await bank_packet(), reset.relay(bank_id))
@@ -748,7 +780,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             reader, writer = await asyncio.open_connection(*address)
             try:
                 early_imsi = packet(76, sequence=502, body=b'250020987654321')
-                writer.write(early_imsi[:7])
+                early_atr = packet(0, sequence=500, body=bytes.fromhex('3b9f96801fc78031e073fe211b66d001770009'))
+                writer.write(early_atr + early_imsi[:7])
                 await writer.drain()
                 writer.write(early_imsi[7:])
                 await writer.drain()

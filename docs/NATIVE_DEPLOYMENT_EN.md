@@ -103,7 +103,7 @@ Keep the settings of devices already registered over TCP. An existing pending as
 4. Select **SIM bindings → Assign SIM**. Select the card and the gateway line. Check **Remote SIM path** for the reset, the first card data, and confirmation from a gateway report. Check **Cellular registration** for the modem's registration result.
 5. If the path closes during the initial exchange, check the gateway and slot state before you use **Release** and assign the card again. After a confirmed assignment reconnects, the server waits for a new reset request.
 
-On a GHSFVT-1.1-68-2 GoIP-1 line with **Long Command**, the server forwards A200 if the gateway has already started the peer type exchange. Otherwise, a new bank assignment sends C91 and C40 to restart the modem. The server waits for A200 and the selected slot's A201 before it forwards A50. The server selects this sequence from the firmware in inventory or from a successful GHSFVT SoftSIM bench test on the same line if the firmware field is empty.
+On a GHSFVT-1.1-68-2 GoIP-1 line with **Long Command**, a new assignment restarts the modem with C40. If the gateway has started the peer type exchange, the server forwards A200 and the selected slot's A201, then sends C40. Otherwise, it sends C91 followed by C40. After the restart, the gateway can send A50 without repeating A200. The server selects this sequence from the firmware in inventory or from a successful GHSFVT SoftSIM bench test on the same line if the firmware field is empty.
 
 The server uses its Remote SIM profile for registered TCP endpoints. TCP 56212 with an existing key remains available. Ordinary TCP 56012 uses the legacy frame rules. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
 
@@ -172,7 +172,7 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
 
-   A pending assignment can start when both devices reconnect and the slot reports the assigned card. If an initial dispatch ended with an unknown outcome, check the gateway and SIM Bank state before you release or assign the card again. **Show history** includes removed assignments.
+   A pending assignment can start when both devices reconnect and the slot reports the assigned card. If the path closes before the first A50 reset, the server can start the negotiation again when either device opens a new authenticated session. It allows up to three startup attempts for the assignment. If the path closes with an unknown outcome after A50, release the assignment and assign the card again. **Show history** includes removed assignments.
 
 If an upgrade fails, record the installer error and check the services and `/ready` before you make another change. For recovery from a migration that already committed, use the verified backup and matching application release with a separate empty database. [Recovery procedure](RUNBOOK_EN.md#restore-and-recover-a-migration)
 
