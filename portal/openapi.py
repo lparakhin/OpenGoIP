@@ -523,9 +523,10 @@ paths['/api/v1/bindings']['get']['parameters'] = [
      'description':'Return current assignments. Omit to include released assignments.'},
 ]
 binding_action = paths['/api/v1/bindings/{id}/actions']['post']
-binding_action['description'] = 'Release requests device reconciliation. Edit, retry, and remove apply before adapter dispatch.'
+binding_action['description'] = ('Release requests device reconciliation. Edit, retry, and remove apply before adapter dispatch. '
+                                 'The SoftSIM bench test requires an administrator and a compatible GHSFVT Long Command endpoint.')
 binding_properties = binding_action['requestBody']['content']['application/json']['schema']['properties']
-binding_properties['action']['enum'].extend(['discard','retry','replace'])
+binding_properties['action']['enum'].extend(['discard','retry','replace','softsim_bench'])
 binding_properties.update(line_id=refid(),sim_id=refid())
 binding_action['responses']['200'] = {'description':'Local assignment removed. The previous record remains in history.'}
 

@@ -184,7 +184,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":32}` for the release with SoftSIM inventory updates. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":33}` for the release with the GHSFVT SoftSIM bench action. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

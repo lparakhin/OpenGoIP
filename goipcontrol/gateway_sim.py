@@ -2,6 +2,7 @@
 from .simbank_observations import matches_card
 from .native_sim_relay import observe_gateway
 from .device_identity import save_imei
+from . import jobs
 
 
 LIVE_REPORT = (
@@ -68,8 +69,9 @@ def binding_reports(db, line_ids):
         'g.serving_operator,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
         's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,s.iccid,s.imsi,'
         '(s.group_id IS NOT DISTINCT FROM d.group_id) AS same_group,'
-        "COALESCE(f.evidence_kind='hardware' AND f.model=d.model AND f.firmware=d.firmware "
-        "AND jsonb_exists(f.capabilities,'softsim.t0'),FALSE) AS softsim_admitted,"
+        f'{jobs.SOFTSIM_HARDWARE} AS softsim_admitted,'
+        f'COALESCE({jobs.softsim_bench_endpoint("module_sim")},FALSE) AS softsim_bench_endpoint,'
+        f'{jobs.SOFTSIM_BENCH_REQUEST} AS softsim_bench_requested,'
         'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
         'module_sim.transport AS gateway_sim_transport,module_sim.data_format AS gateway_sim_format,'
         'bank_sim.transport AS bank_sim_transport,'
@@ -108,16 +110,16 @@ def binding_reports(db, line_ids):
     for report in records:
         fresh = report['fresh'] and report['after_assignment'] and report['gateway_enabled']
         active = report['sim_enabled'] and report['source_enabled'] != 0 and report['present']
-        requires_exchange = report['source_kind'] == 'software_sim' or report['relay_binding'] is not None
-        matched = fresh and report['matches'] and not report['mismatch'] and (
-            not requires_exchange or report['after_relay']
-        )
+        requires_exchange = (report['source_kind'] == 'software_sim' or report['relay_binding'] is not None or
+                             bool(report['gateway_sim_wire_id'] and report['bank_sim_wire_id']))
+        current_exchange = not requires_exchange or report['after_relay']
+        matched = fresh and current_exchange and report['matches'] and not report['mismatch']
         observed = 'unknown'
-        if fresh and report['mismatch']:
+        if fresh and current_exchange and report['mismatch']:
             observed = 'different_sim'
         elif active and matched:
             observed = 'bound'
-        elif active and report['adapter_state'] == 'bound' and report['gateway_enabled'] and not fresh:
+        elif active and not requires_exchange and report['adapter_state'] == 'bound' and report['gateway_enabled'] and not fresh:
             observed = 'bound'
         registration = report['registration'] if active and matched else 'unknown'
         values[report['line_id']] = {
@@ -128,6 +130,12 @@ def binding_reports(db, line_ids):
             'serving_operator': report['serving_operator'] if active and matched else None,
             'gateway_iccid': report['gateway_iccid'] if fresh else None,
             'gateway_imsi': report['gateway_imsi'] if fresh else None,
+            'gateway_report_phase': ('current_exchange' if current_exchange else 'before_exchange')
+            if fresh and requires_exchange else None,
+            'softsim_bench_eligible': bool(report['source_kind'] == 'software_sim' and active and report['gateway_enabled'] and
+                                           report['same_group'] and report['softsim_bench_endpoint'] and
+                                           not report['softsim_admitted'] and not report['softsim_bench_requested'] and
+                                           not report['relay_binding']),
             'remote_sim_path': remote_sim_path(report, matched),
             'gateway_sim_wire_id': report['gateway_sim_wire_id'],
             'bank_sim_wire_id': report['bank_sim_wire_id'],
@@ -145,7 +153,14 @@ def remote_sim_path(report, matched):
             return 'softsim_disabled'
         if not report['same_group']:
             return 'softsim_group_mismatch'
-        if not report['softsim_admitted']:
+        if report['relay_closed']:
+            return 'relay_closed'
+        if report['softsim_bench_endpoint'] and report['softsim_bench_requested']:
+            if report['gateway_sim_recent'] and not report['relay_binding']:
+                return 'softsim_bench_wait'
+        elif not report['softsim_admitted']:
+            if report['softsim_bench_endpoint']:
+                return 'softsim_bench_available'
             return 'softsim_profile_required'
         if not report['gateway_sim_wire_id']:
             return 'remote_sim_setup_required'
@@ -156,8 +171,6 @@ def remote_sim_path(report, matched):
             return 'gateway_sim_registration_missing'
         if not report['relay_binding']:
             return 'softsim_route_wait'
-        if report['relay_closed']:
-            return 'relay_closed'
         if matched:
             return 'assigned_card_reported'
         if report['card_at']:

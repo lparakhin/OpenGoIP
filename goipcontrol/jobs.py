@@ -32,11 +32,27 @@ NATIVE_MODES = ('sms_native', 'sim_native')
 SIM_NATIVE_OPERATIONS = ('sim.bind', 'sim.unbind')
 ENROLLED_SIM_PROFILE = 'enrolled-remote-sim-tcp'
 SOFTSIM_T0 = 'softsim.t0'
+GHSFVT_BENCH_PROFILE = 'ghsfvt-68-2-softsim-bench'
+GHSFVT_BENCH_FIRMWARE = 'GHSFVT-1.1-68-2'
+GHSFVT_BENCH_DEVICE = f"(d.capacity=1 AND d.firmware IN ('','{GHSFVT_BENCH_FIRMWARE}'))"
 SIM_LINE_TCP = "(m.transport='tcp_rc4' OR (m.transport='tcp' AND m.data_format='long'))"
+SOFTSIM_HARDWARE = ("COALESCE(f.evidence_kind='hardware' AND f.model=d.model AND f.firmware=d.firmware "
+                    f"AND jsonb_exists(f.capabilities,'{SOFTSIM_T0}'),FALSE)")
+SOFTSIM_BENCH_REQUEST = (
+    "EXISTS (SELECT 1 FROM jobs j JOIN users u ON u.id=j.actor_id AND u.enabled=1 AND u.role='admin' "
+    "WHERE j.target_id=b.id AND j.kind='sim.bind' AND j.status IN ('waiting_adapter','queued','claimed','dispatching','succeeded') "
+    "AND j.payload::jsonb->'softsim_bench'='true'::jsonb AND j.payload::jsonb->>'generation'=b.generation::text)"
+)
 SIM_ROUTE_PROFILE = (
     f"(p.profile_id='{ENROLLED_SIM_PROFILE}' OR "
+    f"(p.profile_id='{GHSFVT_BENCH_PROFILE}' AND {GHSFVT_BENCH_DEVICE}) OR "
     '(d.profile_id=p.profile_id AND f.model=d.model AND f.firmware=d.firmware))'
 )
+
+
+def softsim_bench_endpoint(alias):
+    return (f"({GHSFVT_BENCH_DEVICE} AND f.evidence_kind IS DISTINCT FROM 'synthetic' "
+            f"AND {alias}.transport IN ('tcp','tcp_rc4') AND {alias}.data_format='long')")
 
 
 def admits_native_sim(profile, device, operation):
@@ -82,7 +98,7 @@ def plan_snapshot(db, job, *, mode='simulation'):
             profile_id = previous['profile_id']
         elif mode == 'sim_native':
             endpoint = db.execute(
-                'SELECT 1 FROM remote_sim_credentials m JOIN lines l ON l.device_id=m.device_id AND l.ordinal=m.ordinal '
+                'SELECT m.data_format FROM remote_sim_credentials m JOIN lines l ON l.device_id=m.device_id AND l.ordinal=m.ordinal '
                 f'WHERE l.id=? AND m.role=2 AND {SIM_LINE_TCP}', (line_id,),
             ).fetchone()
             if not device['enabled'] or not endpoint:
@@ -110,6 +126,8 @@ def plan_snapshot(db, job, *, mode='simulation'):
             payload = json.loads(job['payload'])
             if not isinstance(payload, dict):
                 raise QueueError('The job parameters are invalid')
+            if payload.get('softsim_bench') is True and mode != 'sim_native':
+                raise QueueError('The SoftSIM bench test requires the native listener')
             generation = payload.get('generation', 1)
             if binding['desired_state'] != intent or binding['generation'] != generation:
                 raise QueueError('The binding intent has changed')
@@ -136,11 +154,17 @@ def plan_snapshot(db, job, *, mode='simulation'):
                 if job['kind'] != 'sim.unbind' and not source['enabled']:
                     raise QueueError('The SIM source is disabled')
                 if mode == 'sim_native' and job['kind'] == 'sim.bind' and source['kind'] == 'software_sim':
-                    if (not profile or profile['evidence_kind'] != 'hardware' or
+                    if payload.get('softsim_bench') is True:
+                        if (actor['role'] != 'admin' or device['capacity'] != 1 or
+                                device['firmware'] not in ('', GHSFVT_BENCH_FIRMWARE) or endpoint['data_format'] != 'long'):
+                            raise QueueError('The SoftSIM bench test requires the authorized GHSFVT GoIP-1 Long Command profile')
+                        profile_id = GHSFVT_BENCH_PROFILE
+                    elif (not profile or profile['evidence_kind'] != 'hardware' or
                             (profile['model'], profile['firmware']) != (device['model'], device['firmware']) or
                             SOFTSIM_T0 not in profile['capabilities']):
                         raise QueueError('The gateway needs a tested SoftSIM T=0 profile for its model and firmware')
-                    profile_id = profile['id']
+                    else:
+                        profile_id = profile['id']
     except APIError as error:
         raise QueueError('The job target is unavailable to its actor') from error
     except (TypeError, ValueError) as error:

@@ -9672,7 +9672,7 @@
     "/api/v1/bindings/{id}/actions": {
       "post": {
         "summary": "Action on bindings",
-        "description": "Release requests device reconciliation. Edit, retry, and remove apply before adapter dispatch.",
+        "description": "Release requests device reconciliation. Edit, retry, and remove apply before adapter dispatch. The SoftSIM bench test requires an administrator and a compatible GHSFVT Long Command endpoint.",
         "responses": {
           "200": {
             "description": "Local assignment removed. The previous record remains in history."
@@ -9831,7 +9831,8 @@
                       "release",
                       "discard",
                       "retry",
-                      "replace"
+                      "replace",
+                      "softsim_bench"
                     ],
                     "minLength": 1
                   },

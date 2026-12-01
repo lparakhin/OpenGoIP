@@ -206,15 +206,22 @@ def action(db,user,kind,ident,body):
     if kind=='devices' and operation=='delete':
         inventory.require_admin(user)
     target=row(db,kind,ident,user)
-    if kind=='bindings' and operation in ('discard','retry','replace') and getattr(db,'group_scopes',False):
+    if kind=='bindings' and operation in ('discard','retry','replace','softsim_bench') and getattr(db,'group_scopes',False):
         from goipcontrol import binding_management
+        if operation=='softsim_bench':
+            inventory.require_admin(user)
+            from goipcontrol.gateway_sim import binding_reports
+            report=binding_reports(db,[target['line_id']]).get(target['line_id'],{})
+            if report.get('binding_id')!=ident or not report.get('softsim_bench_eligible') or target['desired_state']!='bound':
+                raise APIError(409,'This assignment does not qualify for the GHSFVT SoftSIM bench test')
         binding_management.prepare_change(db,target,body.get('expected_generation'))
-        if operation=='retry':
+        if operation in ('retry','softsim_bench'):
             if not row(db,'sims',target['sim_id'],user)['enabled']:
                 raise APIError(409,'SIM disabled')
             generation=binding_management.retry(db,target)
-            result={'id':ident,'job_id':job(db,user,'sim.bind',ident,{
-                'sim_id':target['sim_id'],'line_id':target['line_id'],'generation':generation})}
+            payload={'sim_id':target['sim_id'],'line_id':target['line_id'],'generation':generation}
+            if operation=='softsim_bench':payload['softsim_bench']=True
+            result={'id':ident,'job_id':job(db,user,'sim.bind',ident,payload)}
         else:
             binding_management.retire(db,target)
             result=create(db,user,'bindings',body) if operation=='replace' else {'id':ident}

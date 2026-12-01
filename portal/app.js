@@ -33,7 +33,7 @@ const specs={
  users:{title:'Users',desc:'User accounts and access roles.',table:'users',create:'Add user',icon:'user',cols:['username','role','enabled','created_at']},
  audit:{title:'Audit log',desc:'User operation history that cannot be changed through the API.',table:'audit',icon:'file',cols:['created_at','actor','action','entity_id']}
 };
-const captions={transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Card presence',power:'Power',observed_at:'Last read',identified:'Card identifiers read',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',binding_state:'Binding status',registration_state:'Cellular registration',gateway_observed_at:'Last gateway report',registration:'Service registrations',last_seen:'Last seen',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
+const captions={gateway_report_phase:'Gateway report timing',transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Card presence',power:'Power',observed_at:'Last read',identified:'Card identifiers read',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',binding_state:'Binding status',registration_state:'Cellular registration',gateway_observed_at:'Last gateway report',registration:'Service registrations',last_seen:'Last seen',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
 Object.assign(captions,{observed_at:'Last slot report',remote_sim_status:'Remote SIM',remote_sim_seen_at:'Last Remote SIM registration',observation_source:'Report source'});
 const fields={
  devices:[['name','text',true],['kind','kind',true],['model'],['firmware'],['host'],['serial'],['capacity','number',true,16],['group_id','groups'],['secret_ref']],
@@ -95,8 +95,10 @@ const simPaths={assigned_card_reported:'Gateway reported the assigned SIM',
     softsim_disabled:'The SoftSIM is disabled.',
     softsim_group_mismatch:'The SoftSIM and the gateway must be in the same group.',
     softsim_profile_required:'The gateway needs a tested SoftSIM T=0 profile for this model and firmware.',
+    softsim_bench_available:'Start a SoftSIM bench test for this assignment.',
+    softsim_bench_wait:'Bench test queued. Waiting for the next Remote SIM request from the gateway.',
     softsim_route_wait:'Waiting for the SoftSIM worker and the authenticated GoIP line.',
-    softsim_atr_sent:'The SoftSIM answered reset. Waiting for the first card command.',
+    softsim_atr_sent:'The SoftSIM answered reset. Waiting for the gateway to read the SIM identifiers.',
     relay_transport_unsupported:'The current Remote SIM settings do not support TCP card transfer.',
     relay_wait_reset:'SIM path open. Waiting for a gateway reset request.',
     relay_reset:'Reset sent to the bank. Waiting for card data.',
@@ -112,6 +114,7 @@ function cell(key,value){
   if(key==='imei_report_source')return ({sim:'Remote SIM',sms:'SMS Server'})[value]||'—';
   if(key==='registration')return Object.entries(value||{}).map(([service,time])=>esc(({radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM'})[service]||service)+' · '+(time?date(time):'Awaiting registration')).join('<br>')||'—';
   if(key==='desired_state'&&value==='bound')return 'Assign SIM';
+  if(key==='gateway_report_phase')return ({before_exchange:'Before the current card exchange',current_exchange:'After the current card exchange'})[value]||'—';
   if(key==='remote_sim_path')return esc(simPaths[value]||'—');
   if(key==='remote_sim_status')return esc(slotConnectionNames[value]||'—');
   if(key==='observation_source')return esc(slotReportSources[value]||'—');
@@ -172,7 +175,7 @@ async function connectionPage(spec,ticket){
     module_login:'Gateway reported GSM login',module_logout:'Gateway reported GSM logout',
     peer_type_relay:'Peer type message forwarded',card_reset_relay:'SIM reset forwarded to bank',
     card_data_relay:'First SIM data forwarded to gateway',bank_slot_disconnected:'SIM Bank slot TCP session closed',
-    softsim_atr:'SoftSIM answered the reset request',softsim_data:'First SoftSIM card response sent',
+    softsim_atr:'SoftSIM answered the reset request',softsim_data:'SoftSIM sent a SIM identifier',
     softsim_exchange_closed:'The SoftSIM exchange closed. Check the gateway transport profile.',
     bank_slot_idle_timeout:'The server closed the idle SIM Bank TCP session',
     bank_startup_data_ignored:'SIM Bank sent card data before slot registration',
@@ -436,6 +439,7 @@ function recordActions(s,r){
     if(r.can_manage_assignment){
       add('replace','Edit');
       add('retry','Retry');
+      if(r.can_start_softsim_bench)add('softsim_bench','Start SoftSIM bench test');
       add('discard','Remove');
     }else if(r.desired_state==='bound'){
       add('release','Release');
@@ -1078,7 +1082,7 @@ async function showDeviceSetup(id){
 
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
-  const options=profiles.items.filter(item=>item.device_kind===device.kind&&item.code!=='enrolled-remote-sim-tcp').map(item=>
+  const options=profiles.items.filter(item=>item.device_kind===device.kind&&!['enrolled-remote-sim-tcp','ghsfvt-68-2-softsim-bench'].includes(item.code)).map(item=>
     `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.evidence_kind)}</option>`
   ).join('');
   modal('Hardware profile',`<form id="entity-form" data-hardware-profile="${esc(id)}">
@@ -1221,13 +1225,14 @@ $('#modal').addEventListener('close',()=>{
 function bindingDialog(record,operation){
   const name=entityName('sims',record.sim_id);
   const line=entityName('lines',record.line_id);
-  const labels={replace:'Edit assignment',retry:'Retry assignment',discard:'Remove assignment'};
+  const labels={replace:'Edit assignment',retry:'Retry assignment',discard:'Remove assignment',softsim_bench:'Start SoftSIM bench test'};
   const fields=operation==='replace'?
     `<label>SIM<select name="sim_id" required>${selectOptions('sims',record.sim_id,item=>item.enabled)}</select></label>
       <label>GoIP line<select name="line_id" required>${selectOptions('lines',record.line_id)}</select></label>`:
     `<p><strong>${esc(name)}</strong> · ${esc(line)}</p>`;
   const hint={replace:'The current assignment moves to history. The selected SIM and line receive a new assignment.',
     retry:'A new assignment request replaces the previous pending request.',
+    softsim_bench:'Confirm the gateway runs GHSFVT-1.1-68-2 with modem G610_V0C.58.0D_T1B and Long Command. Starting the test restarts the modem on this line.',
     discard:'This frees the SIM and line on the server and keeps the assignment in history.'}[operation];
   modal(labels[operation],`<form id="binding-form" data-id="${esc(record.id)}" data-op="${operation}" data-generation="${record.generation}">
     ${fields}<p class="field-hint">${hint}</p><p id="form-error" class="error" role="alert"></p>
@@ -1235,7 +1240,7 @@ function bindingDialog(record,operation){
     </form>`);
 }
 
-function detail(id){const s=specs[route()],r=currentRows.find(x=>x.id===id);if(!r)return;modal(r.name||r.label||s.title,`<div class="detail-grid">${Object.entries(r).filter(([k])=>!['text','redacted_text','password','can_manage_assignment','saved_identifiers'].includes(k)).map(([k])=>`<div><small>${esc(labels[k]||captions[k]||k)}</small><p>${cell(k,reportedValue(r,k))}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
+function detail(id){const s=specs[route()],r=currentRows.find(x=>x.id===id);if(!r)return;modal(r.name||r.label||s.title,`<div class="detail-grid">${Object.entries(r).filter(([k])=>!['text','redacted_text','password','can_manage_assignment','can_start_softsim_bench','saved_identifiers'].includes(k)).map(([k])=>`<div><small>${esc(labels[k]||captions[k]||k)}</small><p>${cell(k,reportedValue(r,k))}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.gatewayRegistration){
     await showGatewayRegistration(button.dataset.gatewayRegistration,button.dataset.protocol);return;
@@ -1261,7 +1266,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
   }if(button.dataset.op==='remote-revoke'){
     await api('remotes/'+encodeURIComponent(button.dataset.id)+'/revoke',{method:'POST',body:'{}'});
     await load();toast('Remote session closed.');return;
-  }if(route()==='bindings'&&['replace','retry','discard'].includes(button.dataset.op)){
+  }if(route()==='bindings'&&['replace','retry','discard','softsim_bench'].includes(button.dataset.op)){
     const record=currentRows.find(item=>item.id===button.dataset.id);
     if(record)bindingDialog(record,button.dataset.op);
     return;
@@ -1297,7 +1302,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const form=e.tar
     await api('bindings/'+encodeURIComponent(form.dataset.id)+'/actions',{method:'POST',body:JSON.stringify(body)});
     $('#modal').close();
     await load();
-    toast(body.action==='discard'?'Assignment removed.':'Assignment saved.');
+    toast(body.action==='discard'?'Assignment removed.':body.action==='softsim_bench'?'SoftSIM bench test queued.':'Assignment saved.');
   }catch(error){
     form.querySelector('#form-error').textContent=error.message;
   }finally{

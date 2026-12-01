@@ -51,6 +51,7 @@ MIGRATIONS = (
     Migration(30, '030_line_modem_reports.sql'),
     Migration(31, '031_radmin_connection.sql'),
     Migration(32, '032_softsim_inventory.sql'),
+    Migration(33, '033_ghsfvt_softsim_bench.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

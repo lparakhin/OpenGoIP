@@ -41,15 +41,16 @@ LIVE_PAIR = (
 )
 LIVE_SOFTSIM = (
     'SELECT b.id,b.generation,b.line_id,b.sim_id,p.template,p.revision,p.credential_version,p.mnc_length,'
-    'm.wire_id AS line_wire,m.generation AS line_generation,m.data_format,d.firmware '
+    'm.wire_id AS line_wire,m.generation AS line_generation,m.data_format,d.firmware,'
+    f'({jobs.softsim_bench_endpoint("m")} AND {jobs.SOFTSIM_BENCH_REQUEST}) AS bench '
     'FROM bindings b JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1 '
-    'JOIN device_profiles f ON f.id=d.profile_id AND f.model=d.model AND f.firmware=d.firmware '
+    'LEFT JOIN device_profiles f ON f.id=d.profile_id '
     'JOIN sims s ON s.id=b.sim_id AND s.enabled=1 AND s.group_id IS NOT DISTINCT FROM d.group_id '
     'JOIN sim_sources src ON src.id=s.source_id AND src.enabled=1 '
     'JOIN softsim_profiles p ON p.sim_id=s.id AND p.source_id=src.id AND p.enabled AND p.removed_at IS NULL '
     f'JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 AND {jobs.SIM_LINE_TCP} '
-    "WHERE b.desired_state='bound' AND f.evidence_kind='hardware' "
-    f"AND jsonb_exists(f.capabilities,'{jobs.SOFTSIM_T0}') "
+    f"WHERE b.desired_state='bound' AND ({jobs.SOFTSIM_HARDWARE} OR "
+    f"({jobs.softsim_bench_endpoint('m')} AND {jobs.SOFTSIM_BENCH_REQUEST})) "
     "AND m.last_seen>clock_timestamp()-interval '120 seconds' "
 )
 
@@ -88,6 +89,7 @@ class Route:
     reset_sent: bool = False
     bank_data: bool = False
     peer_pending: bool = False
+    wait_peer_type: bool = False
     local: native_softsim.LocalCard | None = field(default=None, repr=False)
 
     def other(self, session):
@@ -221,7 +223,7 @@ class NativeRelay:
     def resume(self, route):
         with Connection(self.settings) as db, db.write_transaction():
             pair = self.current_pair(db, route)
-            if not self.valid_pair(pair, route):
+            if not self.valid_pair(pair, route) or pair.get('bench'):
                 return False
             previous = db.execute(
                 'SELECT r.job_id FROM native_sim_routes r,job_attempts a,job_plans p,devices d,device_profiles f '
@@ -307,6 +309,14 @@ class NativeRelay:
             self.routes[line.connection_id] = route
             if bank:
                 self.routes[bank.connection_id] = route
+            if job_id and pair.get('bench'):
+                # The Scheduler restarts the modem when it switches cards. Discard
+                # the request that opened the route and wait for the new A200.
+                route.wait_peer_type = True
+                if not line.send(wire.ControlFrame(line.wire_id, 91, 1).encode(),
+                                 wire.ControlFrame(line.wire_id, 40).encode()):
+                    await self.close_route(line)
+                return True
             if handshake_started:
                 # GHSFVT plain TCP does not recognize 201 as a split point.
                 # A control immediately before the reply can hide it.
@@ -316,6 +326,7 @@ class NativeRelay:
                 controls.append(wire.ControlFrame(line.wire_id, 40).encode())
             if not line.send(*controls):
                 await self.close_route(line)
+        return False
 
     async def handle(self, session, frame, peer):
         async with self.lock:
@@ -330,7 +341,8 @@ class NativeRelay:
                     await self.attach(session)
                     route = self.routes.get(session.connection_id)
                 elif frame.command in (50, 200):
-                    await self.attach(session, handshake_started=True)
+                    if await self.attach(session, handshake_started=True):
+                        return
                     route = self.routes.get(session.connection_id)
                 if not route:
                     if frame.command in (50, 200):
@@ -370,8 +382,11 @@ class NativeRelay:
     async def handle_local(self, route, session, frame, peer):
         try:
             if frame.command == 200:
+                route.wait_peer_type = False
                 if not session.send(wire.ControlFrame(session.wire_id, 201).encode()):
                     await self.close_route(session)
+                return
+            if route.wait_peer_type:
                 return
             if frame.command == 50:
                 atr = await asyncio.to_thread(route.local.reset)
@@ -380,7 +395,7 @@ class NativeRelay:
                 data = atr
             elif frame.command == 0:
                 data = await asyncio.to_thread(route.local.process, frame)
-                if route.local.apdu_complete and not route.bank_data:
+                if route.local.identity_read and not route.bank_data:
                     await asyncio.to_thread(self.checkpoint, route, session, peer, frame, local_data=True)
                     route.bank_data = True
             else:

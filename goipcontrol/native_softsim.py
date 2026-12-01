@@ -34,8 +34,10 @@ def open_card(db, settings, pair, job_id):
     ).fetchone()
     if not grant:
         raise SoftSimError('The SoftSIM already has a card or line owner')
-    card = SoftSimCard(settings, vault, card_grant(grant), TEMPLATES[pair['template']], pair['mnc_length'])
-    return LocalCard(card, ghsfvt_long=pair['firmware'].startswith('GHSFVT-') and pair['data_format'] == 'long')
+    card = SoftSimCard(settings, vault, card_grant(grant), TEMPLATES[pair['template']], pair['mnc_length'],
+                       legacy_gsm=pair['bench'])
+    ghsfvt = pair['bench'] or pair['firmware'].startswith('GHSFVT-')
+    return LocalCard(card, ghsfvt_long=ghsfvt and pair['data_format'] == 'long')
 
 
 class LocalCard:
@@ -44,7 +46,7 @@ class LocalCard:
         self.ghsfvt_long = ghsfvt_long
         self.ready = False
         self.pps_allowed = False
-        self.apdu_complete = False
+        self.identity_read = False
         self.header = bytearray()
         self.command = None
         self.seen = OrderedDict()
@@ -59,14 +61,14 @@ class LocalCard:
         self.command = None
         self.header.clear()
         self.ready = False
-        self.apdu_complete = False
+        self.identity_read = False
         atr = self.card.reset()
         self.ready = True
         self.pps_allowed = self.ghsfvt_long
         return atr
 
     def process(self, frame):
-        self.apdu_complete = False
+        self.identity_read = False
         timestamp = monotonic()
         if not self.ready or timestamp - self.seen.get(frame.sequence, float('-inf')) < DUPLICATE_SECONDS:
             return b''
@@ -100,7 +102,7 @@ class LocalCard:
             return procedure
         command, self.command = self.command, None
         result = command.response(self.card.transmit(command.apdu()))
-        self.apdu_complete = True
+        self.identity_read = self.card.identity_read
         # A complete Long command already contains the write data. A split
         # command still gets INS while its body is pending.
         return result if self.ghsfvt_long else procedure + result

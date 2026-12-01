@@ -55,6 +55,7 @@ class CardState:
         self.db, self.vault, self.grant = db, vault, grant
         self.mnc_length = mnc_length
         self._credentials = None
+        self.identity_read = False
 
     def credentials(self):
         if self._credentials is None:
@@ -63,8 +64,10 @@ class CardState:
 
     def contents(self, entry):
         if entry.identity == 'imsi':
+            self.identity_read = True
             return imsi_file(self.credentials().imsi)
         if entry.identity == 'iccid':
+            self.identity_read = True
             return bcd(self.credentials().iccid).ljust(10, b'\xff')
         if entry.identity == 'mnc':
             return bytes(3) if self.mnc_length is None else bytes([0, 0, 0, self.mnc_length])
@@ -102,15 +105,23 @@ class CardState:
             raise SoftSimError('The SoftSIM authentication state changed')
 
 
+def engine_for(template, mnc_length):
+    if mnc_length is None:
+        template = replace(template, files=tuple(
+            replace(entry, data=bytes(3)) if entry.identity == 'mnc' else entry for entry in template.files
+        ))
+    return CardEngine(template)
+
+
 class SoftSimCard:
-    def __init__(self, settings, vault, grant, template, mnc_length):
+    def __init__(self, settings, vault, grant, template, mnc_length, *, legacy_gsm=False):
         self.settings, self.vault, self.grant = settings, vault, grant
-        if mnc_length is None:
-            template = replace(template, files=tuple(
-                replace(entry, data=bytes(3)) if entry.identity == 'mnc' else entry for entry in template.files
-            ))
-        self.engine = CardEngine(template)
+        self.engine = engine_for(template, mnc_length)
+        self.gsm_engine = (engine_for(TEMPLATES['gsm-milenage-v1'], mnc_length)
+                           if legacy_gsm and not self.engine.gsm else None)
         self._selection = None
+        self._gsm_selection = None
+        self.identity_read = False
         self._last = 0
         self._epoch = 0
         self._cache = OrderedDict()
@@ -127,6 +138,8 @@ class SoftSimCard:
             self._epoch += 1
             self._cache.clear()
             self._selection = Selection()
+            self._gsm_selection = Selection() if self.gsm_engine else None
+            self.identity_read = False
             return ATR
 
     def transmit(self, apdu):
@@ -138,6 +151,7 @@ class SoftSimCard:
             return self._exchange(epoch, request, apdu)
 
     def _exchange(self, epoch, request, apdu):
+        self.identity_read = False
         if self._selection is None or self._epoch != epoch or type(request) is not int or not 1 <= request < 2**63:
             raise SoftSimError('The SoftSIM exchange is stale')
         if not isinstance(apdu, bytes) or len(apdu) > 261:
@@ -151,18 +165,24 @@ class SoftSimCard:
                     raise SoftSimError('The SoftSIM request is stale')
                 return cached[1]
         self._last = request
-        updated = replace(self._selection)
+        use_gsm = self.gsm_engine is not None and apdu.startswith(b'\xa0')
+        engine = self.gsm_engine if use_gsm else self.engine
+        updated = replace(self._gsm_selection if use_gsm else self._selection)
         try:
             with Connection(self.settings) as db, db.write_transaction():
                 record = current_card(db, self.grant)
                 state = CardState(db, self.vault, self.grant, record['mnc_length'])
-                response = self.engine.transmit(updated, state, apdu)
+                response = engine.transmit(updated, state, apdu)
                 current_card(db, self.grant)
         except (psycopg.Error, VaultError) as error:
             self._selection = None
             self._cache.clear()
             raise SoftSimError('The SoftSIM exchange outcome is unknown') from error
-        self._selection = updated
+        if use_gsm:
+            self._gsm_selection = updated
+        else:
+            self._selection = updated
+        self.identity_read = state.identity_read and len(response) > 2 and response[-2:] == b'\x90\x00'
         self._cache[request] = digest, response
         if len(self._cache) > 32:
             self._cache.popitem(last=False)
