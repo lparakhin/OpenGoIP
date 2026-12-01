@@ -140,16 +140,14 @@ class RemoteSimRegistrationTests(PostgresCase):
             imsi = f'27002000000000{revision}'
             card = write('POST', 'software-sims', {
                 'label': 'Native test card', 'template': 'usim-aka-v1' if bench else 'gsm-milenage-v1', 'imsi': imsi,
-                'iccid': '89010000000000000001', 'ki': '01' * 16, 'opc': '02' * 16,
+                'iccid': '89010000000000000001', 'ki': '01' * 16, 'opc': '02' * 16, 'enabled': True,
             })['id']
-            write('POST', f'software-sims/{card}/actions', {'action': 'enable', 'expected_revision': 1})
             line = next(r['id'] for r in admin.get('/api/v1/lines', params={'device_id': self.gateway}).json()['items']
                         if r['ordinal'] == 1)
             binding = write('POST', 'bindings', {'sim_id': card, 'line_id': line})
             path = '/api/v1/bindings/' + binding['id']
             write('PATCH', 'devices/' + self.gateway, {'profile_id': None})
-            self.assertEqual(admin.get(path).json()['remote_sim_path'],
-                             'softsim_bench_available' if bench else 'softsim_profile_required')
+            self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_profile_required')
             ghsfvt_long = mode == 'tcp'
             firmware = 'GHSFVT-1.1-68-2' if ghsfvt_long else 'Fixture v1'
             profile = write('POST', 'device-profiles', {
@@ -216,11 +214,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 self.assertEqual(report['gateway_report_phase'], 'before_exchange')
                                 self.assertEqual(report['observed_state'], 'unknown')
                                 self.assertEqual(report['gateway_imsi'], '250020000000001')
-                                self.assertTrue(report['can_start_softsim_bench'])
-                                attempt = write('POST', path.removeprefix('/api/v1/') + '/actions',
-                                                {'action': 'softsim_bench', 'expected_generation': generation})
-                                job_id, generation = attempt['job_id'], generation + 1
-                                self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_bench_wait')
+                                write('PATCH', 'devices/' + self.gateway,
+                                      {'model': 'GoIP-1 with G610', 'firmware': firmware})
+                                self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_route_wait')
                                 await send(200, ID)
                                 self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
                                 self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
@@ -292,7 +288,6 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 await self.switch_to_bank(admin, csrf, server, send, receive, write, line, gateway_report)
                                 reassigned = write('POST', 'bindings', {'sim_id': card, 'line_id': line})
                                 status = admin.get(f"/api/v1/bindings/{reassigned['id']}").json()
-                                self.assertFalse(status.get('can_start_softsim_bench'))
                                 self.assertEqual(status['remote_sim_path'], 'softsim_route_wait')
                                 await send(200, 20)
                                 self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
@@ -304,7 +299,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 write('POST', f"bindings/{reassigned['id']}/actions",
                                       {'action': 'release', 'expected_generation': 1})
                                 self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
-                            write('DELETE', 'software-sims/' + card, {'expected_revision': 2})
+                            write('DELETE', 'software-sims/' + card, {'expected_revision': 1})
                         finally:
                             maintenance.cancel()
                             await asyncio.gather(maintenance, return_exceptions=True)

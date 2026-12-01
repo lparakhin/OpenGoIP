@@ -9831,8 +9831,7 @@
                       "release",
                       "discard",
                       "retry",
-                      "replace",
-                      "softsim_bench"
+                      "replace"
                     ],
                     "minLength": 1
                   },
@@ -15006,7 +15005,7 @@
         ]
       },
       "post": {
-        "summary": "Create a disabled SoftSIM profile",
+        "summary": "Create a SoftSIM profile",
         "description": "Administrator only. Use HTTPS.",
         "responses": {
           "200": {
@@ -15570,7 +15569,7 @@
     },
     "/api/v1/software-sims/{id}/credentials": {
       "post": {
-        "summary": "Replace write-only SoftSIM credentials",
+        "summary": "Replace SoftSIM credentials",
         "description": "Administrator only. Use HTTPS. Disable the profile before replacing credentials.",
         "responses": {
           "200": {
@@ -15713,6 +15712,175 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SoftSIMCredentials"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/software-sims/{id}/credentials/reveal": {
+      "post": {
+        "summary": "Show one SoftSIM credential",
+        "description": "Administrator only. Use HTTPS. Access is audited. The response has Cache-Control: no-store.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{32}$",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "value"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "ki",
+                      "opc"
+                    ],
+                    "minLength": 1
+                  },
+                  "expected_revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "field",
+                  "expected_revision"
+                ]
               }
             }
           }
@@ -30435,6 +30603,10 @@
             "writeOnly": true,
             "minLength": 1
           },
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          },
           "initial_sqn": {
             "type": "string",
             "pattern": "^[0-9a-fA-F]{12}$",
@@ -30567,6 +30739,18 @@
               null
             ],
             "description": "Optional. Null uses a unique catalog match, if available."
+          },
+          "ki": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{32}$",
+            "writeOnly": true,
+            "minLength": 1
+          },
+          "opc": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{32}$",
+            "writeOnly": true,
+            "minLength": 1
           }
         },
         "required": [

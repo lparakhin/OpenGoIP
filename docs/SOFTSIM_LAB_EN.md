@@ -31,35 +31,34 @@ The initial image uses unused PLMN entries and an invalid location state. `UPDAT
    - The first three IMSI digits give the MCC. The server selects the MNC length if exactly one PLMN prefix matches in the network catalog. If there is no unique match, the server omits the optional fourth byte of EF_AD. Use **Advanced options** → **MNC length** if the modem needs this byte. The modem uses it to read the home PLMN. The card authentication algorithm uses the keys and challenge instead of this byte.
    - Use **Advanced options** → **Group** to give group members access to the profile metadata. Without a group, only administrators can see the profile.
    - A new USIM uses an initial SQN of 0 by default. To set a different value, enter the last accepted SQN as 12 hexadecimal digits in **Advanced options** → **Initial SQN**.
-3. Enable the card for the offline lab. Open **SIM bindings** to select the virtual card and a scoped synthetic gateway line. The assignment creates a normal binding job.
+3. Select **Save** to add and enable the card. Open **SIM bindings** to select the virtual card and a scoped synthetic gateway line. The assignment creates a normal binding job.
 4. In the offline harness, select the job with `SoftSimLab.queue_job`. Claim it, then open the provider with the claimed attempt. Use the stage 09 bridge in `synthetic-t0` mode. `reset` returns the ATR. Each complete APDU runs under the current lease and binding generation. [Integration example](../tests_postgres/test_softsim_integration.py)
-5. To replace Ki or OPc, disable the profile first. Submit both new values with the current profile revision. This creates a new encrypted credential revision. Re-enable the profile and explicitly acquire a new card session before using it again. The replacement preserves the same IMSI, EF data, and SQN watermark.
 
 The **SoftSIM** and **SIM cards** lists show IMSI, ICCID, and the MSISDN for profiles in the user's scope. Schema 32 copies identifiers from existing encrypted profiles when the server has their wrapping key. The browser clears Ki, OPc, and initial SQN at submission. AES-GCM protects credentials and mutable file bytes in PostgreSQL. HKDF separates the encryption, IMSI uniqueness, and idempotency keys. [OpenAPI contract](openapi.json)
+
+An administrator can open **Edit** and select the eye button for Ki or OPc over HTTPS. The portal clears the displayed key when the editor closes. To change one or both keys, release the SIM binding, enter the new values in **Edit**, and select **Save**. The server stores a new encrypted credential revision and preserves the EF data and SQN watermark when the SIM identity stays the same.
 
 Use **Edit** to change the label, group, identifiers, MSISDN, or MNC length after you release the binding. An identity change creates a credential revision and clears the mutable card files. The SQN retains its last accepted value. Use **Remove** to take the profile out of inventory. If the gateway has already started the binding, release it first. Removal retains the authentication history and prevents reuse of the IMSI in a new SoftSIM profile.
 
 ## Use a tested GoIP gateway
 
 1. Enroll the gateway line for Remote SIM over TCP with RC4 or TCP with the long data format. Use the existing enrollment if it meets these conditions.
-2. In the gateway's **Hardware profile**, select a profile for its exact model and firmware with **Use SoftSIM with direct T=0**. Record hardware test evidence for this capability when you add a tested profile.
-3. Enable the SoftSIM. In **SIM bindings**, assign it to the enrolled gateway line in the same group.
+2. Use the built-in profile for the GoIP-1 configuration below. For other gateways, select a profile for the exact model and firmware with **Use SoftSIM with direct T=0** in **Hardware profile**.
+3. In **SIM bindings**, assign the enabled SoftSIM to the enrolled gateway line in the same group.
 4. Open the binding. **Remote SIM path** shows the gateway profile or connection requirement, the reset result, and the gateway's card report. **Device connections** records the reset and first card response. **Cellular registration** uses the gateway's current GSM report for the assigned card.
 
 A local SoftSIM uses the authenticated GoIP connection without a SIM Bank slot. The adapter implements direct-convention T=0 with full-block INS procedure bytes. Hardware acceptance must cover the gateway's ATR handling, APDU transport, and firmware for this profile. [Native SIM command contracts](SIM_COMMAND_CONTRACTS_EN.md)
 
-For enrolled GHSFVT firmware with **Long Command**, the adapter handles the startup exchange seen on GoIP-1 with the G610 modem. After ATR, it answers the default T=0 `FF 00 FF` request with `00 FF`. For a write command that includes its full body, it returns the status word. For a write header that still needs a body, it sends INS to request the body. The configured gateway profile must include **Use SoftSIM with direct T=0**. [Captured exchange](stage_reports/15_RESULT_EN.md#ghsfvt-long-command-review)
+For enrolled GHSFVT firmware with **Long Command**, the adapter handles the startup exchange seen on GoIP-1 with the G610 modem. After ATR, it answers the default T=0 `FF 00 FF` request with `00 FF`. For a write command that includes its full body, it returns the status word. For a write header that still needs a body, it sends INS to request the body. [Captured exchange](stage_reports/15_RESULT_EN.md#ghsfvt-long-command-review)
 
-## Test one GHSFVT GoIP-1 assignment
+## Assign SoftSIM on a GHSFVT GoIP-1
 
-Use the bench action for a GoIP-1 with GHSFVT-1.1-68-2 and G610_V0C.58.0D_T1B. Verify **Long Command** on the gateway and in the portal's Remote SIM settings. Use an enrolled TCP line. Record the firmware on the device when available. If the inventory firmware field is empty, the administrator confirms the firmware and modem in the test dialog.
+Use **Assign SIM** on a one-line GoIP-1 with GHSFVT-1.1-68-2 and G610_V0C.58.0D_T1B. Set **Long Command** on the gateway and in the portal's Remote SIM settings. Use an enrolled TCP line. The server selects the built-in profile from the firmware in inventory or from a successful legacy test on the same line if the firmware field is empty.
 
-1. Sign in as an administrator. Open the pending SoftSIM assignment in **SIM bindings**.
-2. Select **Start SoftSIM bench test**. Confirm that you can restart the modem on the selected line. This action authorizes the first test for the line. Use the pending assignment before dispatch starts.
-3. Check **Remote SIM path**. The listener restarts the modem on the next authenticated request. It answers the next A200. It sends the ATR in response to A50.
-4. Check **IMSI reported by gateway** and **Gateway report timing**. A report before the current card exchange can contain the previous IMSI. The active SoftSIM supplies confirmation after the modem reads EF_IMSI or EF_ICCID. Cellular registration remains a separate report.
+1. Assign the card in **SIM bindings**. The listener restarts the modem on the selected line to start the card exchange. It answers A200 and then sends the ATR in response to A50.
+2. Check **IMSI reported by gateway** and **Gateway report timing**. A report before the current card exchange can contain the previous IMSI. The active SoftSIM supplies confirmation after the modem reads EF_IMSI or EF_ICCID. Cellular registration remains a separate report.
 
-The bench profile supports the legacy GSM selection sequence for a USIM profile. It uses the same provisioned identity and keys with the existing GSM-MILENAGE engine for CLA `A0`. The USIM application uses its own file selection and the existing durable SQN. After a successful test, use **Assign SIM** for later SoftSIM assignments on the same enrolled Long Command line. The server reopens a confirmed route after the line reconnects and waits for a new card exchange. If the first exchange stops before confirmation, release the assignment before you assign the card again. [Captured exchange](stage_reports/15_RESULT_EN.md#ghsfvt-long-command-review)
+The built-in profile supports the legacy GSM selection sequence for a USIM profile. It uses the provisioned identity and keys with the GSM-MILENAGE engine for CLA `A0`. The USIM application uses its own file selection and durable SQN. The server reopens a confirmed route after the line reconnects and waits for a new card exchange. If the first exchange stops before confirmation, release the assignment before you assign the card again. [Captured exchange](stage_reports/15_RESULT_EN.md#ghsfvt-long-command-review)
 
 ## Recovery and anti-replay
 

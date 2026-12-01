@@ -62,6 +62,11 @@ def softsim_bench_endpoint(alias):
             f"AND {alias}.transport IN ('tcp','tcp_rc4') AND {alias}.data_format='long')")
 
 
+def ghsfvt_softsim_ready(alias):
+    return (f"({softsim_bench_endpoint(alias)} AND (d.firmware='{GHSFVT_BENCH_FIRMWARE}' "
+            f'OR {SOFTSIM_BENCH_CONFIRMED} OR {SOFTSIM_BENCH_REQUEST}))')
+
+
 def softsim_bench_confirmed(db, line_id):
     return db.execute(SOFTSIM_BENCH_SUCCESS + ' AND tested.line_id=? LIMIT 1', (line_id,)).fetchone() is not None
 
@@ -179,7 +184,8 @@ def plan_snapshot(db, job, *, mode='simulation'):
                           (profile['model'], profile['firmware']) == (device['model'], device['firmware']) and
                           SOFTSIM_T0 in profile['capabilities']):
                         profile_id = profile['id']
-                    elif bench_endpoint and softsim_bench_confirmed(db, line_id):
+                    elif bench_endpoint and (device['firmware'] == GHSFVT_BENCH_FIRMWARE or
+                                             softsim_bench_confirmed(db, line_id)):
                         profile_id = GHSFVT_BENCH_PROFILE
                     else:
                         raise QueueError('The gateway needs a tested SoftSIM T=0 profile for its model and firmware')

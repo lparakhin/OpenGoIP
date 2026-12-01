@@ -39,8 +39,8 @@ LIVE_PAIR = (
     "AND d.group_id IS NOT DISTINCT FROM bank.group_id AND d.group_id IS NOT DISTINCT FROM s.group_id "
     "AND m.last_seen>clock_timestamp()-interval '120 seconds' "
 )
-GHSFVT_SOFTSIM = (f"({jobs.softsim_bench_endpoint('m')} AND "
-                  f'({jobs.SOFTSIM_BENCH_REQUEST} OR ({jobs.SOFTSIM_BENCH_CONFIRMED} AND NOT {jobs.SOFTSIM_HARDWARE})))')
+GHSFVT_SOFTSIM = (f"({jobs.ghsfvt_softsim_ready('m')} AND "
+                  f'({jobs.SOFTSIM_BENCH_REQUEST} OR NOT {jobs.SOFTSIM_HARDWARE}))')
 LIVE_SOFTSIM = (
     'SELECT b.id,b.generation,b.line_id,b.sim_id,p.template,p.revision,p.credential_version,p.mnc_length,'
     'm.wire_id AS line_wire,m.generation AS line_generation,m.data_format,d.firmware,'

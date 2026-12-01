@@ -11,7 +11,7 @@ import { chromium } from 'playwright-core';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const scratch=await mkdtemp(join(tmpdir(),'goip-noc-browser-'));
 const server=spawn(process.env.GOIP_TEST_PYTHON||'python3',
-  ['tools/english_ui_fixture.py','--state',scratch,'--backend','postgres'],{cwd:root,stdio:'inherit'});
+  ['tools/english_ui_fixture.py','--state',scratch,'--backend','postgres','--https'],{cwd:root,stdio:'inherit'});
 const file=join(scratch,'fixture.json');
 let browser;
 try {
@@ -24,7 +24,7 @@ try {
   const fixture=JSON.parse(await readFile(file,'utf8'));
   browser=await chromium.launch({executablePath:process.env.GOIP_TEST_CHROMIUM||'/usr/bin/chromium',headless:true,
     args:['--disable-dev-shm-usage']});
-  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
+  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1,ignoreHTTPSErrors:true});
   const errors=[];
   page.on('pageerror',error=>{errors.push(error.message);});
   const capture=async label=>{
@@ -182,8 +182,6 @@ try {
 
   await page.goto(new URL('#gateways',fixture.url).href);
 
-  await page.route(/\/api\/v1\/devices(?:\/[^/]+\/(?:setup|registration\/reveal))?$/,route=>
-    route.continue({headers:{...route.request().headers(),'x-forwarded-proto':'https'}}));
   await page.getByRole('button',{name:/Add gateway$/}).click();
   assert.equal(await form.getByLabel('Provision server IPv4 address').isVisible(),false);
   assert.equal(await form.getByLabel('Device source IPv4 address').count(),0);
@@ -281,6 +279,44 @@ try {
   await page.getByRole('columnheader',{name:'Last Remote SIM check-in',exact:true}).waitFor();
   await page.getByText('Waiting for registration',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
+
+  await page.goto(new URL('#softsim',fixture.url).href);
+  await page.getByRole('button',{name:'Add SoftSIM',exact:true}).click();
+  const softsimForm=page.locator('#softsim-form');
+  await softsimForm.getByLabel('Label',{exact:true}).fill('Browser SoftSIM');
+  await softsimForm.getByLabel('IMSI',{exact:true}).fill('001010000000452');
+  await softsimForm.getByLabel('ICCID',{exact:true}).fill('89010000000000000452');
+  const ki='01'.repeat(16), opc='02'.repeat(16), updatedKi='03'.repeat(16);
+  await softsimForm.locator('[name=ki]').fill(ki);
+  await softsimForm.locator('[name=opc]').fill(opc);
+  await softsimForm.getByRole('button',{name:'Save',exact:true}).click();
+  const softsimRow=page.getByRole('row').filter({hasText:'Browser SoftSIM'});
+  await softsimRow.getByRole('button',{name:'Disable',exact:true}).waitFor();
+  await softsimRow.getByRole('button',{name:'Edit',exact:true}).click();
+  const kiInput=softsimForm.locator('[name=ki]');
+  const visibleKi=kiInput.locator('xpath=../input[@data-revealed]');
+  assert.equal(await kiInput.inputValue(),'');
+  await softsimForm.getByRole('button',{name:'Show Ki / K',exact:true}).click();
+  await visibleKi.waitFor();
+  assert.equal(await visibleKi.inputValue(),ki);
+  await softsimForm.getByRole('button',{name:'Hide Ki / K',exact:true}).click();
+  assert.equal(await visibleKi.inputValue(),'');
+  await kiInput.fill(updatedKi);
+  await softsimForm.getByRole('button',{name:'Save',exact:true}).click();
+  await softsimForm.waitFor({state:'hidden'});
+  await softsimRow.getByRole('button',{name:'Edit',exact:true}).click();
+  await softsimForm.getByRole('button',{name:'Show Ki / K',exact:true}).click();
+  await visibleKi.waitFor();
+  assert.equal(await visibleKi.inputValue(),updatedKi);
+  await softsimForm.getByRole('button',{name:'Show OPc',exact:true}).click();
+  const visibleOpc=softsimForm.locator('[name=opc]').locator('xpath=../input[@data-revealed]');
+  await visibleOpc.waitFor();
+  assert.equal(await visibleOpc.inputValue(),opc);
+  await page.keyboard.press('Escape');
+  await softsimForm.waitFor({state:'hidden'});
+  assert.equal(await visibleKi.inputValue(),'');
+  assert.equal(await visibleOpc.inputValue(),'');
+
   await page.goto(new URL('#sims',fixture.url).href);
   for(const name of ['ICCID','IMSI','Home country','Home operator','MSISDN','GoIP line','Binding status']){
     await page.getByRole('columnheader',{name,exact:true}).waitFor();
@@ -341,7 +377,7 @@ try {
   assert.equal(await tile.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(23, 33, 46)');
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
-    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','RADMIN device list','connection log and source port','SMS inbox and compose','call workspace','SIM identity and binding','USSD line availability','SIM summary contrast']})+'\n');
+    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','RADMIN device list','connection log and source port','SMS inbox and compose','call workspace','SIM identity and binding','SoftSIM creation and credential editing over HTTPS','USSD line availability','SIM summary contrast']})+'\n');
 } finally {
   await browser?.close();
   if (server.exitCode===null) {

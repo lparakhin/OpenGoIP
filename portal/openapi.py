@@ -248,6 +248,7 @@ schemas['SoftSIMCreate'] = request({
     'mcc': {'type': 'string', 'pattern': '^[0-9]{3}$', 'deprecated': True},
     'mnc': {'type': 'string', 'pattern': '^[0-9]{2,3}$', 'deprecated': True},
     'ki': softsim_credential, 'opc': softsim_credential,
+    'enabled': {'type': 'boolean', 'default': False},
     'initial_sqn': {'type': 'string', 'pattern': '^[0-9a-fA-F]{12}$', 'writeOnly': True,
                     'description': 'Optional for USIM. The initial value is 0 if you omit this field.'},
 }, ('label', 'template', 'imsi', 'iccid', 'ki', 'opc'))
@@ -261,7 +262,8 @@ schemas['SoftSIMCredentials'] = request({'expected_revision': softsim_version, '
 schemas['SoftSIMWriteResult'] = request({'id': string(), 'revision': softsim_version}, ('id', 'revision'))
 schemas['SoftSIMEdit'] = request({'expected_revision': softsim_version, 'label': string(), 'group_id': refid(),
                                  'imsi': softsim_imsi, 'iccid': softsim_iccid, 'msisdn': string(),
-                                 'mnc_length': softsim_mnc_length}, ('expected_revision',))
+                                 'mnc_length': softsim_mnc_length, 'ki': softsim_credential,
+                                 'opc': softsim_credential}, ('expected_revision',))
 schemas['SoftSIMRemove'] = request({'expected_revision': softsim_version}, ('expected_revision',))
 schemas['SoftSIMAction'] = request({'expected_revision': softsim_version,
                                     'action': {'type': 'string', 'enum': ['enable', 'disable']}},
@@ -286,12 +288,22 @@ schemas['VirtualCardTemplate'] = request({
 operation('get', '/api/v1/software-sims', 'List SoftSIM profiles', params=[
     {'name': name, 'in': 'query', 'schema': cursor_field} for name in ('limit','offset')
 ])
-operation('post', '/api/v1/software-sims', 'Create a disabled SoftSIM profile', 'SoftSIMCreate', description=softsim_access)
+operation('post', '/api/v1/software-sims', 'Create a SoftSIM profile', 'SoftSIMCreate', description=softsim_access)
 operation('get', '/api/v1/software-sims/{id}', 'Read SoftSIM profile metadata')
 operation('patch', '/api/v1/software-sims/{id}', 'Edit a SoftSIM profile', 'SoftSIMEdit', description=softsim_access)
 operation('delete', '/api/v1/software-sims/{id}', 'Remove a SoftSIM profile from inventory', 'SoftSIMRemove', description=softsim_access)
-operation('post', '/api/v1/software-sims/{id}/credentials', 'Replace write-only SoftSIM credentials', 'SoftSIMCredentials',
+operation('post', '/api/v1/software-sims/{id}/credentials', 'Replace SoftSIM credentials', 'SoftSIMCredentials',
           description=softsim_access + ' Disable the profile before replacing credentials.')
+softsim_reveal_route = '/api/v1/software-sims/{id}/credentials/reveal'
+operation('post', softsim_reveal_route, 'Show one SoftSIM credential',
+          request({'field': {'type': 'string', 'enum': ['ki', 'opc']}, 'expected_revision': softsim_version},
+                  ('field', 'expected_revision')),
+          description=softsim_access + ' Access is audited. The response has Cache-Control: no-store.')
+softsim_reveal = paths[softsim_reveal_route]['post']
+softsim_reveal['parameters'] = [p for p in softsim_reveal['parameters'] if p['name'] != 'Idempotency-Key']
+softsim_reveal['responses']['200']['content']['application/json']['schema'] = request({
+    'value': {'type': 'string', 'pattern': '^[0-9a-f]{32}$'},
+}, ('value',))
 operation('post', '/api/v1/software-sims/{id}/actions', 'Enable or disable the SoftSIM profile', 'SoftSIMAction',
           description=softsim_access)
 operation('get', '/api/v1/virtual-card-templates', 'List virtual card templates and admission status')
@@ -541,7 +553,7 @@ binding_action = paths['/api/v1/bindings/{id}/actions']['post']
 binding_action['description'] = ('Release requests device reconciliation. Edit, retry, and remove apply before adapter dispatch. '
                                  'The SoftSIM bench test requires an administrator and a compatible GHSFVT Long Command endpoint.')
 binding_properties = binding_action['requestBody']['content']['application/json']['schema']['properties']
-binding_properties['action']['enum'].extend(['discard','retry','replace','softsim_bench'])
+binding_properties['action']['enum'].extend(['discard','retry','replace'])
 binding_properties.update(line_id=refid(),sim_id=refid())
 binding_action['responses']['200'] = {'description':'Local assignment removed. The previous record remains in history.'}
 

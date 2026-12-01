@@ -1,4 +1,4 @@
-"""Scoped SoftSIM metadata and write-only provisioning."""
+"""Scoped SoftSIM metadata and administrator credential operations."""
 import hmac
 import json
 import re
@@ -16,6 +16,7 @@ from .softsim_secrets import Credentials, SoftSimVault, VaultError
 
 
 DETAIL = re.compile(r'/api/v1/software-sims/([^/]+)(?:/(credentials|actions))?')
+REVEAL = re.compile(r'/api/v1/software-sims/([^/]+)/credentials/reveal')
 ROOT = '/api/v1/software-sims'
 TEMPLATE_PATH = '/api/v1/virtual-card-templates'
 PROFILE_SELECT = ('SELECT p.sim_id AS id,p.source_id,p.template,p.mnc_length,p.revision,p.credential_version, '
@@ -99,7 +100,10 @@ def resolve_mnc_length(db, body, imsi):
 
 def create(db, user, vault, body):
     exact_fields(body, ('label', 'template', 'imsi', 'iccid', 'ki', 'opc'),
-                 ('group_id', 'mcc', 'mnc', 'mnc_length', 'initial_sqn', 'msisdn'))
+                 ('group_id', 'mcc', 'mnc', 'mnc_length', 'initial_sqn', 'msisdn', 'enabled'))
+    enabled = body.get('enabled', False)
+    if type(enabled) is not bool:
+        raise APIError(422, 'Invalid SoftSIM enabled state')
     template = TEMPLATES.get(text(body, 'template', limit=32))
     if template is None:
         raise APIError(422, 'Select a SoftSIM template')
@@ -123,10 +127,10 @@ def create(db, user, vault, body):
     created = now()
     db.execute("INSERT INTO sim_sources (id,name,kind,group_id,created_at) VALUES(?,?,'software_sim',?,?)",
                (source, label, group, created))
-    db.execute('INSERT INTO sims (id,label,group_id,source_id,imsi,iccid,phone,enabled,created_at) VALUES(?,?,?,?,?,?,?,0,?)',
-               (sim, label, group, source, imsi, iccid, msisdn, created))
-    db.execute('INSERT INTO softsim_profiles (sim_id,source_id,template,mnc_length,imsi_tag) VALUES(?,?,?,?,?)',
-               (sim, source, template.id, mnc_length, imsi_tag))
+    db.execute('INSERT INTO sims (id,label,group_id,source_id,imsi,iccid,phone,enabled,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
+               (sim, label, group, source, imsi, iccid, msisdn, int(enabled), created))
+    db.execute('INSERT INTO softsim_profiles (sim_id,source_id,template,mnc_length,imsi_tag,enabled) VALUES(?,?,?,?,?,?)',
+               (sim, source, template.id, mnc_length, imsi_tag, enabled))
     vault.save_credentials(db, sim, 1, credentials)
     if initial is not None:
         db.execute('INSERT INTO softsim_auth_state (sim_id,last_sqn) VALUES(?,?)', (sim, initial))
@@ -154,7 +158,7 @@ def active_binding(db, sim):
 
 
 def edit(db, user, vault, profile, body):
-    exact_fields(body, ('expected_revision',), ('label', 'imsi', 'iccid', 'msisdn', 'group_id', 'mnc_length'))
+    exact_fields(body, ('expected_revision',), ('label', 'imsi', 'iccid', 'msisdn', 'group_id', 'mnc_length', 'ki', 'opc'))
     sim = profile['sim_id']
     inventory = row(db, 'sims', sim, user)
     imsi = digits(body, 'imsi', '[0-9]{5,15}') if 'imsi' in body else inventory['imsi']
@@ -169,10 +173,15 @@ def edit(db, user, vault, profile, body):
     if active_binding(db, sim):
         raise APIError(409, 'Release the SIM binding before editing this SoftSIM')
     version = profile['credential_version']
-    if new_identity:
+    new_keys = 'ki' in body or 'opc' in body
+    if new_identity or new_keys:
         old = vault.credentials(db, sim, version)
+        ki = secret(body, 'ki') if 'ki' in body else old.ki
+        opc = secret(body, 'opc') if 'opc' in body else old.opc
+        identity = (imsi, iccid) if new_identity else (old.imsi, old.iccid)
         version += 1
-        vault.save_credentials(db, sim, version, Credentials(imsi, iccid, old.ki, old.opc))
+        vault.save_credentials(db, sim, version, Credentials(*identity, ki, opc))
+    if new_identity:
         db.execute('DELETE FROM softsim_files WHERE sim_id=?', (sim,))
     db.execute('UPDATE sims SET label=?,imsi=?,iccid=?,phone=?,group_id=? WHERE id=?',
                (label, imsi, iccid, msisdn, group, sim))
@@ -181,6 +190,8 @@ def edit(db, user, vault, profile, body):
                'WHERE sim_id=?', (vault.tag(imsi), length, version, sim))
     db.execute('UPDATE softsim_sessions SET ended_at=clock_timestamp() WHERE sim_id=? AND ended_at IS NULL', (sim,))
     audit(db, user, 'softsim.edited', sim)
+    if new_keys:
+        audit(db, user, 'softsim.credentials_replaced', sim)
 
 
 def change(db, user, vault, sim, operation, body):
@@ -260,3 +271,28 @@ def write(db, settings, user, path, body, key, secure, method='POST'):
         raise APIError(503, 'The SoftSIM credential store is unavailable') from None
     except db.integrity_error:
         raise APIError(409, 'The SoftSIM identity or source conflicts with existing inventory') from None
+
+
+def reveal(db, settings, user, sim, body):
+    if user['role'] != 'admin':
+        raise APIError(403, 'Administrator permissions are required')
+    exact_fields(body, ('field', 'expected_revision'))
+    field = body['field']
+    if field not in ('ki', 'opc'):
+        raise APIError(422, 'Select one SoftSIM credential to show')
+    expected = integer(body, 'expected_revision', None, 1, 2**31 - 1)
+    try:
+        with db.write_transaction():
+            live = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1', (user['id'],)).fetchone()
+            if live is None or live['role'] != 'admin':
+                raise APIError(403, 'Administrator permissions are required')
+            profile = profile_row(db, live, sim)
+            if profile['revision'] != expected:
+                raise APIError(409, 'The SoftSIM profile revision changed. Refresh the list.')
+            vault = SoftSimVault(settings)
+            vault.verify_key(db)
+            credentials = vault.credentials(db, sim, profile['credential_version'])
+            audit(db, live, 'softsim.credential_revealed', sim, field)
+            return {'value': getattr(credentials, field).hex()}
+    except VaultError:
+        raise APIError(503, 'The SoftSIM credential store is unavailable') from None

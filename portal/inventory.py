@@ -293,8 +293,6 @@ def inventory_status(db, user, collection, items):
                 if user['role'] != 'viewer':
                     item.update(gateway_iccid=report['gateway_iccid'], gateway_imsi=report['gateway_imsi'],
                                 gateway_report_phase=report['gateway_report_phase'])
-                if user['role'] == 'admin' and report['softsim_bench_eligible']:
-                    item['can_start_softsim_bench'] = True
             elif item['desired_state'] == 'released':
                 item['binding_state'] = 'released'
         from goipcontrol.binding_management import manageable

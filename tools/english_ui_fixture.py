@@ -8,6 +8,7 @@ import json
 import os
 import secrets
 import socket
+import subprocess
 import sys
 from functools import partial
 
@@ -16,11 +17,11 @@ sys.path.insert(0, str(ROOT))
 from portal.db import initialize, connect, add_user
 from portal.http import Server
 
-def write_credentials(state, password, port):
+def write_credentials(state, password, port, scheme='http'):
     credentials = state / 'fixture.json'
     pending = credentials.with_suffix('.tmp')
     with os.fdopen(os.open(pending, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'w') as handle:
-        json.dump({'url': f'http://127.0.0.1:{port}', 'username': 'englishqa', 'password': password}, handle)
+        json.dump({'url': f'{scheme}://127.0.0.1:{port}', 'username': 'englishqa', 'password': password}, handle)
     pending.replace(credentials)
 
 
@@ -99,7 +100,7 @@ def seed_network_fixture(settings, actor):
         gateway_sim.record(db, credential, event, peer)
 
 
-def postgres_fixture(password, credentials):
+def postgres_fixture(password, credentials, tls_dir=None):
     import psycopg
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
@@ -113,17 +114,25 @@ def postgres_fixture(password, credentials):
     with psycopg.connect(database_url, autocommit=True) as db:
         db.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(schema)))
     settings = Settings(database_url=make_conninfo(database_url, options='-c search_path='+schema),
-                        secure_cookie=False, gateway_wrapping_key=secrets.token_hex(32))
+                        secure_cookie=tls_dir is not None, gateway_wrapping_key=secrets.token_hex(32),
+                        softsim_wrapping_key=secrets.token_hex(32))
     try:
         migrate(settings)
         with Connection(settings) as connection:
             owner = add_user(connection, 'englishqa', password, 'admin')
         seed_network_fixture(settings, {'id':owner,'username':'englishqa','role':'admin'})
+        tls = {}
+        if tls_dir is not None:
+            cert, key = tls_dir / 'tls.crt', tls_dir / 'tls.key'
+            subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+                            '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1',
+                            '-keyout', str(key), '-out', str(cert)], check=True, capture_output=True)
+            tls = {'ssl_certfile': str(cert), 'ssl_keyfile': str(key)}
         with socket.socket() as listener:
             listener.bind(('127.0.0.1', 0))
             listener.listen()
-            config = uvicorn.Config(create_app(settings), access_log=False, log_level='warning')
-            credentials(listener.getsockname()[1])
+            config = uvicorn.Config(create_app(settings), access_log=False, log_level='warning', **tls)
+            credentials(listener.getsockname()[1], 'https' if tls else 'http')
             uvicorn.Server(config).run(sockets=[listener])
     finally:
         with psycopg.connect(database_url, autocommit=True) as db:
@@ -134,13 +143,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--state', required=True)
     parser.add_argument('--backend', choices=('sqlite', 'postgres'), default='sqlite')
+    parser.add_argument('--https', action='store_true')
     args = parser.parse_args()
     state = Path(args.state)
     state.mkdir(parents=True, exist_ok=True)
     password = secrets.token_urlsafe(24)
     credentials = partial(write_credentials, state, password)
     if args.backend == 'postgres':
-        postgres_fixture(password, credentials)
+        postgres_fixture(password, credentials, state if args.https else None)
     else:
         sqlite_fixture(state, password, credentials)
 

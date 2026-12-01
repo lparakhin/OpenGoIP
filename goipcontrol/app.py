@@ -206,6 +206,9 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
                     **JSON_HEADERS, 'Content-Disposition':'attachment; filename="sim-summary.csv"',
                 })
             return response(value)
+        if match := softsim_api.REVEAL.fullmatch(path):
+            tls(request)
+            return response(softsim_api.reveal(db, settings, user, match[1], body))
         if softsim_api.known_route(path):
             if method in ('POST', 'PATCH', 'DELETE'):
                 return response(softsim_api.write(db, settings, user, path, body,

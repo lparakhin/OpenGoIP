@@ -23,15 +23,15 @@ Form of creation:
 | Title, group, description | The usual metadata with object scopes |
 | IMSI | Decimal digit string, up to 15 digits and additional profile restrictions; lead zeros are retained |
 | MCC/MNC and MNC length | Derive the MCC from the IMSI. Use the MNC length from the profile or a unique PLMN match. If the length is unknown, omit the optional fourth byte of EF_AD. Profile creation and card authentication can continue. |
-| Ki/K | For the first MILENAGE- implementation, 128 bits, 32 hex- characters; write-only secret input |
-| OPc | For MILENAGE/GSM-MILENAGE 128 bits, 32 hex- characters; write-only, clearly OPc, not OP |
+| Ki/K | 128 bits, 32 hexadecimal characters for MILENAGE |
+| OPc | 128 bits, 32 hexadecimal characters for MILENAGE and GSM-MILENAGE. Label the field OPc. |
 | Authentication profile | Mandatory; explicit algorithm/version and GSM/USIM application capabilities |
 | Card template | SIM or USIM/UICC, version EF/service/APDU/ATR profile |
 | ICCID, SPN and other map fields | Validate format/consistency. Obtain values from an explicit template instead of inventing identifiers silently. |
 | SQN policy / initial SQN | USIM AKA: durable state required; expert settings, controlled initialization |
 | Gateway / line | You can choose immediately or appoint later; separate binding job |
 
-**SSIM-05.** Secret fields are designated "In/Not" and write-only "In/Replace" After saving, do not return Ki/OPc to GET, HTML, masked with JSON with a base value, export, browser storage, analytics, audit, webhooks, messenger/email or error text. Clear the form after dispatch and eliminate request-body capture on these routes. Viewing metadata and replacing secrets are different rights. Validation of the form does not prove the correctness of the keys in the network.
+**SSIM-05.** An administrator can request one saved key per action through the provisioning portal over HTTPS. Audit access without key values. Clear a displayed key when the administrator hides it, submits the form, or closes the editor. Do not include keys in GET responses, HTML, exports, browser storage, analytics, audit records, webhooks, messages, or errors. Do not capture the request body of credential operations. Viewing metadata and managing credentials require separate permissions.
 
 IMSI, ICCID, and MSISDN are inventory metadata. Show them to users who have access to the profile.
 
@@ -67,7 +67,7 @@ IMSI, ICCID, and MSISDN are inventory metadata. Show them to users who have acce
 
 ## 6. Key Storage and Data Model
 
-**SSIM-18.** Ki/OPc must be available only authentication engine in the minimum volume required. Use an encrypted secret store with separate encryption-key management. The product database contains credential_ref/version, not plaintext Ki/OPc. The total hash is not suitable for the key: engine requires a secret for the calculations. HSM/KMS - Target if it supports the desired operation; do not declare arbitrary HSM to support MILENAGE. Consider worker memory, crash dumps, tracing and backup secret material. Standard crypto-primitives to take from trusted libraries; do not write your own AES.
+**SSIM-18.** Limit access to Ki/OPc to the authentication engine and the administrator credential operations. Use an encrypted secret store with separate encryption-key management. The product database contains credential_ref/version, not plaintext Ki/OPc. The total hash is not suitable for the key: engine requires a secret for the calculations. HSM/KMS - Target if it supports the desired operation; do not declare arbitrary HSM to support MILENAGE. Consider worker memory, crash dumps, tracing and backup secret material. Standard crypto-primitives to take from trusted libraries; do not write your own AES.
 
 **SSIM-19.** Add SoftwareSimProfile, SoftwareSimCredentialVersion, SoftwareSimAuthState, VirtualCardTemplate/Revision and SoftwareSimSession. SoftwareSimProfile is associated with SIMIdentity and SimEndpoint(kind=software_sim). In the model to store IMSI/ICCID metadata, algorithm/card revisions, credential refs, SQN state version, enabled/admission/owner scopes and audit links. Implement migrations PostgreSQL with bank and PC/SC history saved; do not edit only bootstrap schema.
 
@@ -83,6 +83,7 @@ Project routes under /api/v1; current openapi.json is not extended until:
 | GET/PATCH /software-sims/{id} | Metadata and versioned config; optimistic revision check |
 | DELETE /software-sims/{id} | Remove the profile from inventory. Retain the authentication history. Check the expected revision. |
 | POST /software-sims/{id}/credentials | Write-only new version Ki/OPc or permitted secret reference; operation does not return baseline values |
+| POST /software-sims/{id}/credentials/reveal | Return one selected key to a signed-in administrator over HTTPS. Check CSRF and the expected profile revision. Audit access and prohibit response caching. |
 | POST /software-sims/{id}/actions | Enable/disable/drain/verify/archive as typed jobs; separate permissions |
 | GET /virtual-card-templates | Version templates and hardware admission matrix |
 | POST /bindings | Total binding sim_id to line_id; backend allowed by server |
@@ -95,7 +96,7 @@ Project routes under /api/v1; current openapi.json is not extended until:
 
 | ID | Mandatory inspection |
 |---|---|
-| SSIM-T01 | Form IMSI/Ki/OPc: length/hex/leading zeros, OP vs OPc, algorithm-specific mandatory; no secrets in all responses/logs/exports |
+| SSIM-T01 | Validate identifier and key formats. Check administrator-only credential reveal over HTTPS. Check that metadata, logs, and exports omit secret values. |
 | SSIM-T02 | Official vectors MILENAGE f1/f1*/f2/f3/f4/f5/f5* and GSM-MILENAGE; negative and boundary tests |
 | SSIM-T03 | SIM/USIM reset/ATR, SELECT/EF/service tables, response lengths/status, UPDATE persistence and unknown commands without false 9000 |
 | SSIM-T04 | Unfaithful MAC, old SQN, AUTS/resync, reset/restart without rollback anti-replay state |

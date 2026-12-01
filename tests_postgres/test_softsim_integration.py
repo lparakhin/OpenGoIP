@@ -118,6 +118,13 @@ class SoftSimTests(SimFixture):
         changed = self.http.patch('/api/v1/sim-sources/' + source, json={'enabled': False}, headers=headers)
         self.assertEqual(changed.status_code, 409)
         self.assertEqual(self.http.get('/api/v1/virtual-card-templates').json()['items'][1]['algorithm'], 'milenage-aka')
+        reveal = f'{path}/{sim}/credentials/reveal'
+        response = self.http.post(reveal, json={'field': 'ki', 'expected_revision': 1}, headers=self.csrf)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'value': payload['ki']})
+        self.assertEqual(response.headers['cache-control'], 'no-store')
+        self.assertEqual(self.http.get(reveal).status_code, 405)
+        self.assertEqual(self.http.post(reveal, json={'field': 'ki', 'expected_revision': 1}).status_code, 403)
 
         with Connection(self.settings) as db:
             spool = db.execute('SELECT * FROM softsim_credentials WHERE sim_id=?', (sim,)).fetchone()
@@ -145,12 +152,38 @@ class SoftSimTests(SimFixture):
             self.assertEqual(other.get(path).json()['total'], 1)
             self.assertEqual(other.get(path + '/' + sim).json()['imsi'], payload['imsi'])
             self.assertEqual(other.post(path, json=payload, headers={**csrf, 'Idempotency-Key': 'denied'}).status_code, 403)
+            self.assertEqual(other.post(reveal, json={'field': 'opc', 'expected_revision': 1}, headers=csrf).status_code, 403)
         insecure_settings = self.settings.model_copy(update={'secure_cookie': False})
         with TestClient(create_app(insecure_settings), base_url='http://portal.test') as insecure:
             login = insecure.post('/api/v1/login', json={'username': 'admin', 'password': 'Local-Test-Password!'})
             self.assertEqual(login.status_code, 200, login.text)
             headers = {'X-CSRF-Token': login.json()['csrf'], 'Idempotency-Key': 'http'}
             self.assertEqual(insecure.post(path, json=payload, headers=headers).status_code, 403)
+            self.assertEqual(insecure.post(reveal, json={'field': 'opc', 'expected_revision': 1}, headers=headers).status_code, 403)
+
+    def test_edit_one_credential_on_an_enabled_softsim(self):
+        payload = self.payload()
+        sim = self.post('software-sims', {**payload, 'enabled': True})['id']
+        path = f'/api/v1/software-sims/{sim}'
+        self.assertTrue(self.http.get(path).json()['enabled'])
+        changed_ki = 'a4' * 16
+        edited = self.http.patch(path, json={'expected_revision': 1, 'ki': changed_ki},
+                                 headers={**self.csrf, 'Idempotency-Key': uuid4().hex})
+        self.assertEqual(edited.json(), {'id': sim, 'revision': 2})
+        metadata = self.http.get(path).json()
+        self.assertEqual((metadata['enabled'], metadata['credential_version']), (True, 2))
+        self.assertEqual(self.auth_row(sim)['last_sqn'], WATERMARK - 1)
+        reveal = path + '/credentials/reveal'
+        self.assertEqual(self.http.post(reveal, json={'field': 'ki', 'expected_revision': 1},
+                                        headers=self.csrf).status_code, 409)
+        for field, value in (('ki', changed_ki), ('opc', payload['opc'])):
+            response = self.http.post(reveal, json={'field': field, 'expected_revision': 2}, headers=self.csrf)
+            self.assertEqual(response.json(), {'value': value})
+        self.post('bindings', {'sim_id': sim, 'line_id': self.line}, status=202)
+        bound = self.http.patch(path, json={'expected_revision': 2, 'opc': 'ba' * 16},
+                                headers={**self.csrf, 'Idempotency-Key': uuid4().hex})
+        self.assertEqual(bound.status_code, 409)
+        self.assertNotIn(changed_ki, self.http.get('/api/v1/audit').text)
 
     def test_edit_remove_and_backfill_preserve_authentication_state(self):
         payload = self.payload()

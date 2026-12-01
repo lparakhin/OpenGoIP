@@ -109,8 +109,6 @@ const simPaths={assigned_card_reported:'Gateway reported the assigned SIM',
     softsim_disabled:'The SoftSIM is disabled.',
     softsim_group_mismatch:'The SoftSIM and the gateway must be in the same group.',
     softsim_profile_required:'The gateway needs a tested SoftSIM T=0 profile for this model and firmware.',
-    softsim_bench_available:'This GoIP line needs its first SoftSIM compatibility test.',
-    softsim_bench_wait:'Bench test queued. Waiting for the next Remote SIM request from the gateway.',
     softsim_route_wait:'Waiting for the SoftSIM worker and the authenticated GoIP line.',
     softsim_atr_sent:'The SoftSIM answered reset. Waiting for the gateway to read the SIM identifiers.',
     relay_transport_unsupported:'The current Remote SIM settings do not support TCP card transfer.',
@@ -464,7 +462,6 @@ function recordActions(s,r){
     if(r.can_manage_assignment){
       add('replace','Edit');
       add('retry','Retry');
-      if(r.can_start_softsim_bench)add('softsim_bench','Start SoftSIM bench test');
       add('discard','Remove');
     }else if(r.desired_state==='bound'){
       add('release','Release');
@@ -812,7 +809,6 @@ async function softsimPage(spec,ticket){
     const action=card.enabled?'Disable':'Enable';
     const controls=admin?`<button data-softsim="edit" data-id="${esc(card.id)}">Edit</button>
       <button data-softsim="${action.toLowerCase()}" data-id="${esc(card.id)}">${action}</button>
-      ${card.enabled?'':`<button data-softsim="rotate" data-id="${esc(card.id)}">Replace credentials</button>`}
       <button data-softsim="remove" data-id="${esc(card.id)}">Remove</button>`:'';
     return `<tr><td>${esc(card.label)}</td><td>${esc(card.iccid||'—')}</td><td>${esc(card.imsi||'—')}</td>
       <td>${esc(card.msisdn||'—')}</td><td>${esc(card.home_country||'—')}</td><td>${esc(card.home_operator||'—')}</td>
@@ -837,13 +833,16 @@ function softsimForm(action,card){
   const fields={
     create:`<label>Template<select name="template">${softsimTemplates.map(t=>`<option value="${esc(t.id)}">${esc(t.id)}</option>`).join('')}</select></label>${profileFields}`,
     edit:profileFields,
-    rotate:'', enable:`<p>Enable ${esc(card?.label)} for assignment.</p>`,
+    enable:`<p>Enable ${esc(card?.label)} for assignment.</p>`,
     disable:`<p>Disable ${esc(card?.label)} and end its current SoftSIM session.</p>`,
     remove:`<p>Remove ${esc(card?.label)} from the SoftSIM and SIM lists?</p>`
   };
-  const hasCredentials=action==='create'||action==='rotate';
-  const credentials=hasCredentials?`${credentialInput('ki','Ki / K',32,{required:true,pattern:hex+'{32}'})}
-    ${credentialInput('opc','OPc',32,{required:true,pattern:hex+'{32}'})}`:'';
+  const credentials=['create','edit'].includes(action)?[
+    ['ki','Ki / K'],['opc','OPc'],
+  ].map(([field,label])=>credentialInput(field,label,32,{required:action==='create',pattern:hex+'{32}',
+    saved:action==='edit'?{protocol:'softsim',line:0,field}:null})).join(''):'';
+  const credentialHint=action==='edit'?`<p class="field-hint">Use the eye buttons to show the current keys.
+    ${card.line_id?'Release the SIM binding before you save changes.':'Enter a new value for each key you want to replace.'}</p>`:'';
   const advanced=['create','edit'].includes(action)?`<details>
     <summary>Advanced options</summary>
     <label>Group<select name="group_id"><option value="">No group (administrators only)</option>
@@ -856,9 +855,9 @@ function softsimForm(action,card){
     ${action==='create'?`<div data-softsim-sqn>${credentialInput('initial_sqn','Initial SQN',12,{pattern:hex+'{12}'})}
       <div class="field-hint">The default for a new USIM is 0. Enter 12 hexadecimal digits to set a different value.</div>
     </div>`:''}</details>`:'';
-  const titles={create:'Add SoftSIM',edit:'Edit SoftSIM',remove:'Remove SoftSIM',rotate:'Replace credentials',enable:'Enable SoftSIM',disable:'Disable SoftSIM'};
+  const titles={create:'Add SoftSIM',edit:'Edit SoftSIM',remove:'Remove SoftSIM',enable:'Enable SoftSIM',disable:'Disable SoftSIM'};
   modal(titles[action],`<form id="softsim-form" autocomplete="off" data-mode="${action}" data-id="${esc(card?.id||'')}" data-revision="${card?.revision||0}">
-    ${fields[action]}${credentials}${advanced}<p id="form-error" class="error" role="alert"></p>
+    ${fields[action]}${credentials}${credentialHint}${advanced}<p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">${action==='remove'?'Remove':'Save'}</button></div></form>`);
   if(action==='create'){
     const form=$('#softsim-form'), template=form.elements.template;
@@ -886,7 +885,7 @@ async function submitSoftsim(form){
   submit.disabled=true;
   const action=form.dataset.mode;
   const method={edit:'PATCH',remove:'DELETE'}[action]||'POST';
-  const suffix={rotate:'/credentials',enable:'/actions',disable:'/actions'}[action]||'';
+  const suffix={enable:'/actions',disable:'/actions'}[action]||'';
   const path='software-sims'+(action==='create'?'':`/${encodeURIComponent(form.dataset.id)}${suffix}`);
   try{
     if(location.protocol!=='https:')throw Error('Use HTTPS to change SoftSIM profiles.');
@@ -896,6 +895,8 @@ async function submitSoftsim(form){
       data.mnc_length=data.mnc_length?Number(data.mnc_length):null;
       if(!data.initial_sqn)delete data.initial_sqn;
     }
+    if(action==='create')data.enabled=true;
+    if(action==='edit')for(const field of ['ki','opc'])if(!data[field])delete data[field];
     if(action!=='create')data.expected_revision=Number(form.dataset.revision);
     if(action==='enable'||action==='disable')data.action=action;
     await api(path,{method,body:JSON.stringify(data)});
@@ -955,16 +956,22 @@ async function toggleCredential(button){
   const field=button.closest('.credential-field'), form=button.closest('form');
   const input=field.querySelector('[data-credential]'), revealed=field.querySelector('[data-revealed]');
   if(input.disabled)return;
-  const id=form.dataset.deviceSetup||form.dataset.gatewayId;
   const protocol=button.dataset.saved;
+  const softsim=protocol==='softsim';
+  const id=softsim?form.dataset.id:form.dataset.deviceSetup||form.dataset.gatewayId;
   if(!input.value&&protocol&&id){
     button.disabled=true;
     try{
       const line=button.dataset.line==='selected'?Number(form.elements.line.value):Number(button.dataset.line);
-      const {value}=await api('devices/'+encodeURIComponent(id)+'/registration/reveal',{
-        method:'POST',body:JSON.stringify({protocol,line,field:button.dataset.field}),
+      const credential=button.dataset.field;
+      const path=softsim?`software-sims/${encodeURIComponent(id)}/credentials/reveal`:
+        `devices/${encodeURIComponent(id)}/registration/reveal`;
+      const body=softsim?{field:credential,expected_revision:Number(form.dataset.revision)}:{protocol,line,field:credential};
+      const {value}=await api(path,{
+        method:'POST',cache:'no-store',body:JSON.stringify(body),
       });
       if(!form.isConnected||!$('#modal').open||input.value||
+         (softsim&&form.querySelector('[type="submit"]').disabled)||
          (button.dataset.line==='selected'&&line!==Number(form.elements.line.value))||field.closest('fieldset[disabled]'))return;
       revealed.value=value;revealed.hidden=false;input.hidden=true;
     }finally{button.disabled=false;}
@@ -1253,14 +1260,13 @@ $('#modal').addEventListener('close',()=>{
 function bindingDialog(record,operation){
   const name=entityName('sims',record.sim_id);
   const line=entityName('lines',record.line_id);
-  const labels={replace:'Edit assignment',retry:'Retry assignment',discard:'Remove assignment',softsim_bench:'Start SoftSIM bench test'};
+  const labels={replace:'Edit assignment',retry:'Retry assignment',discard:'Remove assignment'};
   const fields=operation==='replace'?
     `<label>SIM<select name="sim_id" required>${selectOptions('sims',record.sim_id,item=>item.enabled)}</select></label>
       <label>GoIP line<select name="line_id" required>${selectOptions('lines',record.line_id)}</select></label>`:
     `<p><strong>${esc(name)}</strong> · ${esc(line)}</p>`;
   const hint={replace:'The current assignment moves to history. The selected SIM and line receive a new assignment.',
     retry:'A new assignment request replaces the previous pending request.',
-    softsim_bench:'Confirm the gateway runs GHSFVT-1.1-68-2 with modem G610_V0C.58.0D_T1B and Long Command. Starting the test restarts the modem on this line.',
     discard:'This frees the SIM and line on the server and keeps the assignment in history.'}[operation];
   modal(labels[operation],`<form id="binding-form" data-id="${esc(record.id)}" data-op="${operation}" data-generation="${record.generation}">
     ${fields}<p class="field-hint">${hint}</p><p id="form-error" class="error" role="alert"></p>
@@ -1273,7 +1279,7 @@ function detail(id){
   if(!r)return;
   const line=s.table==='lines'&&summaryEnabled;
   const fields=line?lineFields.filter(key=>Object.hasOwn(r,key)):
-    Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_start_softsim_bench','saved_identifiers'].includes(key));
+    Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','saved_identifiers'].includes(key));
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
   modal(title,`<div class="detail-grid">${fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,r[key])}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
@@ -1301,7 +1307,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
   }if(button.dataset.op==='remote-revoke'){
     await api('remotes/'+encodeURIComponent(button.dataset.id)+'/revoke',{method:'POST',body:'{}'});
     await load();toast('Remote session closed.');return;
-  }if(route()==='bindings'&&['replace','retry','discard','softsim_bench'].includes(button.dataset.op)){
+  }if(route()==='bindings'&&['replace','retry','discard'].includes(button.dataset.op)){
     const record=currentRows.find(item=>item.id===button.dataset.id);
     if(record)bindingDialog(record,button.dataset.op);
     return;
@@ -1337,7 +1343,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const form=e.tar
     await api('bindings/'+encodeURIComponent(form.dataset.id)+'/actions',{method:'POST',body:JSON.stringify(body)});
     $('#modal').close();
     await load();
-    toast(body.action==='discard'?'Assignment removed.':body.action==='softsim_bench'?'SoftSIM bench test queued.':'Assignment saved.');
+    toast(body.action==='discard'?'Assignment removed.':'Assignment saved.');
   }catch(error){
     form.querySelector('#form-error').textContent=error.message;
   }finally{

@@ -83,9 +83,7 @@ def binding_reports(db, line_ids):
         's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,s.iccid,s.imsi,'
         '(s.group_id IS NOT DISTINCT FROM d.group_id) AS same_group,'
         f'{jobs.SOFTSIM_HARDWARE} AS softsim_admitted,'
-        f'COALESCE({jobs.softsim_bench_endpoint("module_sim")},FALSE) AS softsim_bench_endpoint,'
-        f'{jobs.SOFTSIM_BENCH_REQUEST} AS softsim_bench_requested,'
-        f'{jobs.SOFTSIM_BENCH_CONFIRMED} AS softsim_bench_confirmed,'
+        f'COALESCE({jobs.ghsfvt_softsim_ready("module_sim")},FALSE) AS softsim_ghsfvt_ready,'
         'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
         'module_sim.transport AS gateway_sim_transport,module_sim.data_format AS gateway_sim_format,'
         'bank_sim.transport AS bank_sim_transport,'
@@ -148,10 +146,6 @@ def binding_reports(db, line_ids):
             'gateway_imsi': report['gateway_imsi'] if fresh else None,
             'gateway_report_phase': ('current_exchange' if current_exchange else 'before_exchange')
             if fresh and requires_exchange else None,
-            'softsim_bench_eligible': bool(report['source_kind'] == 'software_sim' and active and report['gateway_enabled'] and
-                                           report['same_group'] and report['softsim_bench_endpoint'] and
-                                           not report['softsim_admitted'] and not report['softsim_bench_requested'] and
-                                           not report['softsim_bench_confirmed'] and not report['relay_binding']),
             'remote_sim_path': remote_sim_path(report, matched),
             'gateway_sim_wire_id': report['gateway_sim_wire_id'],
             'gateway_sim_state': gateway_sim_state(report),
@@ -190,12 +184,7 @@ def remote_sim_path(report, matched):
             return 'softsim_group_mismatch'
         if report['relay_closed']:
             return 'relay_reconnecting' if report['relay_can_resume'] else 'relay_closed'
-        if report['softsim_bench_endpoint'] and report['softsim_bench_requested'] and not report['softsim_bench_confirmed']:
-            if report['gateway_sim_recent'] and not report['relay_binding']:
-                return 'softsim_bench_wait'
-        elif not (report['softsim_admitted'] or (report['softsim_bench_endpoint'] and report['softsim_bench_confirmed'])):
-            if report['softsim_bench_endpoint']:
-                return 'softsim_bench_available'
+        if not (report['softsim_admitted'] or report['softsim_ghsfvt_ready']):
             return 'softsim_profile_required'
         if not report['gateway_sim_wire_id']:
             return 'remote_sim_setup_required'
