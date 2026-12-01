@@ -57,6 +57,8 @@ Schema 35 adds an administrator-selected GoIP-1 SMS and USSD bench profile. Inco
 
 Remote SIM accepts the GHSFVT call state reports and authenticated startup diagnostics. TCP keepalive monitors idle SIM Bank connections. For a new GHSFVT assignment that starts with A200, the server sends the peer type reply before C40 to restart the modem. If the path closes before A50, negotiation can start again when a device reconnects. Socket tests cover both SoftSIM and physical slots. Cellular registration after this change requires a hardware test. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-connection-recovery)
 
+The plain TCP listener can receive a bank ATR in separate TCP segments. A confirmed physical assignment on GHSFVT restarts the modem when the route opens again. **GoIP lines** waits for a matching SIM report before it shows current radio data for a new assignment. The network details use service names and show the available reports. [Stage 15 report](stage_reports/15_RESULT_EN.md#sim-bank-reset-response-and-line-status)
+
 **Add SoftSIM** saves an enabled profile. Administrators can show and replace Ki and OPc in **Edit**. **Assign SIM** selects the built-in profile for the supported GHSFVT Long Command line. [SoftSIM procedure](SOFTSIM_LAB_EN.md#assign-softsim-on-a-ghsfvt-goip-1)
 
 Schema 36 tracks live GoIP TCP connections. The listener completes a peer type exchange that has already started, then waits for card data and a current gateway report. The connection log shows the first card command and response separately from the reset response. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-connection-recovery)

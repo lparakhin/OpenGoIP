@@ -302,6 +302,8 @@ class NativeRelay:
                 (route.line.connection_id, route.bank.connection_id if route.bank else None,
                  route.local.card.grant.fence if route.local else None, route.binding_id),
             )
+            if route.bank:
+                route.restart_after_peer = needs_modem_restart(db, pair)
             return True
 
     def start(self, lease, route):
@@ -361,6 +363,7 @@ class NativeRelay:
                 )
                 if not lease or not await asyncio.to_thread(self.start, lease, route):
                     continue
+                route.restart_after_peer = restart_modem
             elif not await asyncio.to_thread(self.resume, route):
                 continue
             self.routes[line.connection_id] = route
@@ -369,9 +372,9 @@ class NativeRelay:
             if command == 200:
                 # The GoIP plain TCP receiver can drop 201 if it follows a control.
                 # Complete this probe, then deliver the restart for the new card.
-                route.restart_after_peer = bool(plan and restart_modem)
                 continue
-            if plan and restart_modem:
+            if route.restart_after_peer:
+                route.restart_after_peer = False
                 if not line.send(wire.ControlFrame(line.wire_id, 91, 1).encode(),
                                  wire.ControlFrame(line.wire_id, 40).encode()):
                     await self.close_route(line)
@@ -386,6 +389,10 @@ class NativeRelay:
             if not line.send(*controls):
                 await self.close_route(line)
         return False
+
+    def expects_bank_atr(self, session):
+        route = self.routes.get(session.connection_id) if session else None
+        return route is not None and route.bank is session and route.reset_sent and not route.bank_data
 
     async def handle(self, session, frame, peer):
         async with self.lock:

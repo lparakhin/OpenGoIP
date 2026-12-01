@@ -167,6 +167,8 @@ try {
   await liveLine.getByRole('button',{name:'Open',exact:true}).click();
   const lineDetails=page.locator('#modal');
   await lineDetails.getByText('LAC:001A,CELL ID:00AB',{exact:true}).waitFor();
+  await lineDetails.locator('.network-detail').getByText('Voice (CS)',{exact:true}).waitFor();
+  assert.equal(await lineDetails.locator('.network-detail').getByText('LTE (EPS)',{exact:true}).count(),0);
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
 
   await page.goto(new URL('#messages',fixture.url).href);

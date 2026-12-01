@@ -41,14 +41,14 @@ Object.assign(statusNames,{not_configured:'Not configured',waiting_registration:
   recent_registration:'Recent registration',registration_expired:'Registration expired',disabled:'Disabled'});
 Object.assign(captions,{smsc:'Service centre',sender_timestamp:'Reported send time'});
 Object.assign(statusNames,{submitted:'Submitted',received:'Received',responded:'Responded',waiting:'Awaiting reply',
-  notification:'Network notification',gateway_reported:'Delivery report received'});
+  notification:'Network notification',gateway_reported:'Delivery report received',awaiting_sim_report:'Waiting for SIM report'});
 const smsBenchProfile='ghsfvt-68-2-sms-bench';
 const smsBenchFirmware='GHSFVT-1.1-68-2';
 const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','sim_alias','binding_state','gateway_sim_state','last_seen'];
 const lineFields=['device_id','ordinal','gsm_state','signal','serving_operator','last_seen','cell_info','packet_attached',
-  'sim_id','binding_state','registration_state','gateway_sim_state','gateway_sim_wire_id','gateway_sim_seen_at',
+  'sim_id','binding_state','remote_sim_path','gateway_sim_state','gateway_sim_wire_id','gateway_sim_seen_at',
   'reported_imei','imei_report_source','imei_reported_at','ussd_ready','wire_id','id'];
-const lineLabels={last_seen:'Last GSM report',registration_state:'Assigned SIM registration',sim_alias:'Assigned SIM',sim_id:'Assigned SIM'};
+const lineLabels={gsm_state:'Cellular registration',last_seen:'Last GSM report',sim_alias:'Assigned SIM',sim_id:'Assigned SIM'};
 const fields={
  devices:[['name','text',true],['kind','kind',true],['model'],['firmware'],['host'],['serial'],['capacity','number',true,16],['group_id','groups'],['secret_ref']],
  sims:[['label','text',true],['iccid'],['imsi'],['phone'],['operator'],['group_id','groups'],['slot_id','slots']],
@@ -63,7 +63,7 @@ function requestKey(){return [...crypto.getRandomValues(new Uint8Array(16))].map
 async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...(['POST','PATCH','DELETE'].includes(options.method)?{'Idempotency-Key':requestKey()}:{}),...(options.headers||{})}});const body=await res.json();if(!res.ok){if(res.status===401&&path!=='login')showLogin();throw Object.assign(Error(body.error||'Server error'),{status:res.status});}return body;}
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6500);}
 function date(value){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(value));}catch{return value;}}
-function badge(value){let cls=['online','sent','delivered','running','active','present','registered','bound','recent_registration'].includes(value)?'good':['waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation'].includes(value)?'warn':['failed','offline','not_registered','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
+function badge(value){let cls=['online','sent','delivered','running','active','present','registered','bound','recent_registration'].includes(value)?'good':['waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation','awaiting_sim_report'].includes(value)?'warn':['failed','offline','not_registered','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
 function route(){const key=location.hash.slice(1).split('?')[0];return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
 function editable(collection){return me&&me.role!=='viewer'&&(!['devices','sims','groups','configs','schedules','contacts','templates','webhooks','users'].includes(collection)||me.role==='admin');}
 function stopSummary(){closeSummary?.();closeSummary=null;closeRecords?.();closeRecords=null;$('#workspace').classList.remove('noc-mode','noc-wallboard-mode');}
@@ -225,19 +225,20 @@ async function connectionPage(spec,ticket){
   </section>`;
 }
 let networkRequest=0;
+const networkDomains={CS:'Voice (CS)',PS:'Mobile data (PS)',EPS:'LTE (EPS)',unspecified:'Other reports'};
 
 function networkMark(state,domain,serving,homeOperator,asOf,gateway){
     const titles={registered_home:'Registered home',registered_roaming:'Registered roaming',searching:'Searching',
-        denied:'Registration denied',not_registered:'Unregistered',conflict:'Conflicting sources',unknown:'Unknown'};
+        denied:'Registration denied',not_registered:'Unregistered',conflict:'Conflicting sources',unknown:'No registration report'};
     const showGateway=domain==='CS'&&state.registration_state==='unknown'&&
-        ['registered','not_registered'].includes(gateway?.gsm_state);
+        ['registered','not_registered','awaiting_sim_report'].includes(gateway?.gsm_state);
     const report=state.report;
     const stamp=report&&(report.observed_at||report.received_at);
     const stale=state.roaming_badge==='stale';
     const age=stamp?Math.max(0,Math.round((new Date(asOf)-new Date(stamp))/1000)):null;
     const name=stale?'Last observed roaming':'Roaming';
     const tooltip=[name,'Serving PLMN '+(serving||'unknown'),'Home operator '+(homeOperator||'unknown'),
-        domain,stamp||'Unknown time',report?.source||'Unknown source',stale&&age!==null?age+' seconds old':'']
+        networkDomains[domain],stamp||'Unknown time',report?.source||'Unknown source',stale&&age!==null?age+' seconds old':'']
         .filter(Boolean).join(' · ');
     const tone={registered_home:'good',registered_roaming:'good',searching:'warn',denied:'bad'}[state.registration_state]||'';
     const policy=state.policy?.alert?'<span class="badge bad">Roaming policy blocked</span>':'';
@@ -246,7 +247,7 @@ function networkMark(state,domain,serving,homeOperator,asOf,gateway){
     const registration=showGateway?badge(gateway.gsm_state):
         '<span class="badge '+tone+'">'+esc(titles[state.registration_state])+'</span>';
     return '<div class="network-marks">'+registration+mark+policy+'</div>'+
-        (showGateway?'<small>SMS keepalive · '+esc(date(gateway.observed_at))+'</small>':'');
+        (showGateway&&gateway.observed_at?'<small>Gateway report · '+esc(date(gateway.observed_at))+'</small>':'');
 }
 
 async function networkPanel(ticket){
@@ -261,11 +262,10 @@ async function networkPanel(ticket){
         const plmn=(name,label)=>'<label>'+label+'<input name="'+name+'" value="'+esc(networkFilters[name])+
             '" inputmode="numeric" pattern="[0-9]{5,6}"></label>';
         const form='<form id="network-filters" class="network-filters">'+
-            choices('domain','Registration domain',[['CS','CS'],['PS','PS'],['EPS','EPS'],['unspecified','Unspecified']])+
+            choices('domain','Network service',Object.entries(networkDomains))+
             choices('roaming','Roaming state',[['','All'],['home','Home'],['roaming','Roaming'],['unknown','Unknown'],['conflict','Conflict']])+
             choices('site_id','Site',[['','All sites'],...sites.items.map(site=>[site.id,site.name])])+
-            plmn('home_plmn','Home PLMN')+plmn('serving_plmn','Serving PLMN')+'<button>Apply filters</button></form>';
-        const counts=['home','roaming','unknown','conflict'].map(key=>key+' '+data.counts[key]).join(' · ');
+            plmn('home_plmn','Home network code')+plmn('serving_plmn','Serving network code')+'<button>Apply filters</button></form>';
         const rows=data.items.map(item=>'<tr><td>'+esc(item.gateway)+' · '+esc(item.ordinal)+'</td><td>'+
             esc(item.site||'Unknown')+'</td><td>'+esc(item.sim_alias||'—')+'</td><td>'+esc(item.home_plmn||'—')+
             '</td><td>'+esc(item.serving_plmn||'—')+'</td><td>'+
@@ -274,10 +274,10 @@ async function networkPanel(ticket){
         section.id='network-panel';
         section.className='panel';
         section.innerHTML='<div class="panel-title"><div><h2>Network observations</h2><small>'+
-            esc(data.domain+' · '+data.total+' lines · '+counts+' · '+date(data.as_of))+'</small></div>'+
+            esc(networkDomains[data.domain]+' · '+data.total+' lines · '+date(data.as_of))+'</small></div>'+
             '<a href="/api/v1/network/export?'+esc(params.toString())+'">Download CSV</a></div>'+form+
             (rows?'<div class="table-wrap"><table><thead><tr><th>Gateway and line</th><th>Site</th><th>SIM</th>'+
-                '<th>Home PLMN</th><th>Serving PLMN</th><th>Registration</th></tr></thead><tbody>'+rows+
+                '<th>Home network code</th><th>Serving network code</th><th>Registration</th></tr></thead><tbody>'+rows+
                 '</tbody></table></div>':'<div class="empty">No matching lines.</div>');
         const previous=$('#network-panel');
         if(previous)previous.replaceWith(section);else $('#content').append(section);
@@ -309,17 +309,25 @@ async function showNetworkDetail(id){
         if(!body?.isConnected||!$('#modal').open)return;
         const network=table==='lines'?result:result.network;
         const subscription=result.subscription;
-        const details=['<h3>Network registration</h3><p>Home PLMN '+esc(subscription.home_plmn||'unknown')+
-            ' · '+esc(subscription.home_operator||'Unknown operator')+' · '+esc(subscription.home_basis)+'</p>'];
+        const details=['<h3>Network details</h3>'];
+        const home=[subscription.home_operator,subscription.home_plmn].filter(Boolean).join(' · ');
+        if(home)details.push('<p>SIM home network · '+esc(home)+'</p>');
         if(subscription.brand)details.push('<p>Subscription brand '+esc(subscription.brand.brand)+'</p>');
         if(network){
-            details.push('<p>Serving PLMN '+esc(network.serving.plmn||'unknown')+' · Gateway site '+
-                esc(network.site||'unknown')+' · SIM source country '+esc(network.provider_country||'unknown')+'</p>');
+            if(network.serving.plmn)details.push('<p>Serving network code · '+esc(network.serving.plmn)+'</p>');
+            if(network.site)details.push('<p>Gateway site · '+esc(network.site)+'</p>');
+            if(network.provider_country)details.push('<p>SIM source country · '+esc(network.provider_country)+'</p>');
+            let hasReport=false;
             for(const [domain,state] of Object.entries(network.domains)){
-                details.push('<p>'+esc(domain)+'</p>'+networkMark(state,domain,network.serving.plmn,
+                const gatewayVoice=domain==='CS'&&['registered','not_registered'].includes(network.gateway_report?.gsm_state);
+                if(!state.report&&!gatewayVoice)continue;
+                hasReport=true;
+                details.push('<p>'+esc(networkDomains[domain])+'</p>'+networkMark(state,domain,network.serving.plmn,
                     subscription.home_operator,network.as_of,network.gateway_report)+networkRadio(state.report&&
                         {...state.report,freshness:state.freshness}));
             }
+            if(!hasReport)details.push('<p class="muted">'+(network.gateway_report?.gsm_state==='awaiting_sim_report'?
+                'Waiting for a network report for the assigned SIM.':'No network registration reports.')+'</p>');
             for(const report of network.diagnostics)details.push(networkRadio(report));
         }else details.push('<p>No observed line binding.</p>');
         body.insertAdjacentHTML('beforeend','<section class="network-detail">'+details.join('')+'</section>');
@@ -1285,7 +1293,7 @@ function detail(id){
   const s=specs[route()],r=currentRows.find(x=>x.id===id);
   if(!r)return;
   const line=s.table==='lines'&&summaryEnabled;
-  const fields=line?lineFields.filter(key=>Object.hasOwn(r,key)):
+  const fields=line?lineFields.filter(key=>Object.hasOwn(r,key)&&(r[key]!=null||key==='last_seen')):
     Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','saved_identifiers'].includes(key));
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
   modal(title,`<div class="detail-grid">${fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,r[key])}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}

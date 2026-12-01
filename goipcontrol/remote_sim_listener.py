@@ -10,6 +10,7 @@ import socket
 import struct
 
 from cryptography.exceptions import InvalidTag
+from goipcore.card_transport import ATR
 from goipcore import sim_transport as wire
 from portal.db import uid
 
@@ -302,7 +303,7 @@ class PlainTcpPackets:
         except asyncio.IncompleteReadError as error:
             raise asyncio.IncompleteReadError(prefix + error.partial, size) from error
 
-    async def read(self, session, startup_identity, *, established=False):
+    async def read(self, session, startup_identity, *, established=False, expecting_bank_atr):
         first = await self.exact(1) if established else b''
         async with asyncio.timeout(FIRST_REGISTRATION_SECONDS if established else None):
             try:
@@ -319,10 +320,11 @@ class PlainTcpPackets:
                     # The normal registration path records the authentication rejection from this header.
                     return header
             if session and command in (0, *wire.MODULE_TEXT_REPORTS) and authenticated_header(header, session):
-                return header + await self.variable_body(session, command)
+                bank_atr = command == 0 and role == wire.BANK and (not established or expecting_bank_atr())
+                return header + await self.variable_body(session, command, bank_atr=bank_atr)
             return header + await self.exact(wire.BANK_TEXT_LENGTHS.get(command, 0) if role == wire.BANK else 0)
 
-    async def variable_body(self, session, command):
+    async def variable_body(self, session, command, *, bank_atr):
         marker = struct.pack('<II', wire.DEVICE_MAGIC, session.wire_id)
         width = records.SIGNED_LENGTH
         card = command == 0
@@ -343,10 +345,22 @@ class PlainTcpPackets:
             room = limit + width - len(self.pending)
             if room <= 0:
                 raise ValueError('Plain TCP variable frame exceeds the compatibility limit')
+            atr_pending = False
+            if bank_atr and self.pending[:1] == b'\x3b':
+                try:
+                    layout = ATR.layout(self.pending)
+                    atr_pending = layout is None or len(self.pending) < layout[0]
+                    if not atr_pending:
+                        length = layout[0]
+                        ATR.parse(self.pending[:length])
+                        if len(self.pending) == length:
+                            return self.take(length)
+                except ValueError:
+                    pass
             # Plain firmware omits lengths. Prefer authenticated headers between frames.
             # A lone variable-length frame uses a receive gap.
             gap = PLAIN_TCP_CARD_GAP if card else PLAIN_TCP_REPORT_GAP
-            timeout = FIRST_REGISTRATION_SECONDS if incomplete_header or (card and not self.pending) else gap
+            timeout = FIRST_REGISTRATION_SECONDS if atr_pending or incomplete_header or (card and not self.pending) else gap
             if not incomplete_header and any(self.pending.endswith(marker[:size]) for size in range(4, len(marker))):
                 # The next header can split inside the endpoint ID. Keep its prefix
                 # until there is enough data to verify the complete signed header.
@@ -355,7 +369,7 @@ class PlainTcpPackets:
                 async with asyncio.timeout(timeout):
                     chunk = await self.reader.read(room)
             except TimeoutError:
-                if not incomplete_header and len(self.pending) <= limit and (self.pending or not card):
+                if not (incomplete_header or atr_pending) and len(self.pending) <= limit and (self.pending or not card):
                     return self.take(len(self.pending))
                 raise ValueError('Incomplete plain TCP variable frame') from None
             if not chunk:
@@ -422,13 +436,17 @@ class SimConnections:
         async def startup_identity(header):
             return await asyncio.to_thread(plain_startup_identity, self.settings, self.key, peer[0], header)
 
+        def expecting_bank_atr():
+            return self.relay.expects_bank_atr(relay_session)
+
         try:
             while True:
                 generation = admitted.generation if admitted else None
                 try:
                     async with asyncio.timeout(None if established else FIRST_REGISTRATION_SECONDS):
                         if plaintext:
-                            packet = await plaintext.read(admitted, startup_identity, established=established)
+                            packet = await plaintext.read(admitted, startup_identity, established=established,
+                                                          expecting_bank_atr=expecting_bank_atr)
                         elif admitted:
                             packet = await read_encrypted_packet(reader, admitted.cipher, established=established)
                         else:

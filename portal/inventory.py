@@ -337,6 +337,7 @@ def inventory_status(db, user, collection, items):
                 item['sim_alias'] = report['sim_alias']
                 item['binding_state'] = report['binding_state']
                 item['registration_state'] = report['registration_state']
+                item['remote_sim_path'] = report['remote_sim_path']
             elif report['binding_id'] is None:
                 item['binding_state'] = 'unbound'
 

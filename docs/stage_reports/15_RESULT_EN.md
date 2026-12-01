@@ -108,6 +108,16 @@ Scheduler sends C40 when it assigns a new card. OpenGoIP had omitted C40 when A2
 
 `bash tools/test_postgres_restore.sh` verifies backup and restore on schema 36.
 
+## SIM Bank reset response and line status
+
+SIM-06, SIM-07, COMP-P0-04. The November 30 capture shows a 22-byte ATR on slot 101, followed by card responses. A later SELECT gets no TCP acknowledgment from that slot before the capture ends. The December 1 screenshots show an attempt with a card response and an SMS keepalive that still contains the SoftSIM IMSI. They do not identify the last card command that reached slot 101. [Captured exchange](#ghsfvt-long-command-review)
+
+The plain listener can calculate the length of a direct-convention ATR in the first bank A0 after reset. It waits for the remaining ATR bytes within the frame deadline. On GHSFVT, a confirmed physical route sends C40 when it opens again after a connection loss. The new route starts a new reset exchange. The listener does not retransmit card commands from the previous connection. [Native TCP framing](../NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp)
+
+UI-02. When GoIP reports the previous IMSI after a new assignment, **GoIP lines** shows **Waiting for SIM report** and hides the previous radio data. **SIM bindings** still shows the last gateway identifiers and the current Remote SIM path. Network details show the service name and the reports that are available. [Socket and status fixture](../../tests_postgres/test_remote_sim_registration.py)
+
+`GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh --browser` passed 12 tests and the Chromium flows. The tests cover the split ATR, a gateway report with the previous IMSI, and a fresh reset after the bank reconnects. `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` passed eight tests. Registration with the physical card at slot 101 requires a new hardware test.
+
 ## RADMIN device list and live SIM Bank status
 
 The November 30 bench capture contains the GoIP line on TCP 56012. The server replies to A3 and A1. The line sends seven A50 reset requests, one A200 peer type request, A30 GSM logout, A71 diagnostics, and A72 modem IMEI. The file contains no traffic from the SIM Bank or on TCP 1920. The binding pane also shows an expired registration for slot 101. The capture cannot show the cause of the missing slot connection.

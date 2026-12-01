@@ -24,30 +24,42 @@ class ATR:
     protocols: frozenset[int]
 
     @classmethod
-    def parse(cls, raw):
-        if not 2 <= len(raw) <= MAX_ATR or raw[0] != 0x3B:
-            raise ValueError('Expected a complete direct-convention ATR')
+    def layout(cls, raw):
+        """Return the encoded length and protocols once all TD bytes are available."""
+        if raw and raw[0] != 0x3B:
+            raise ValueError('Expected a direct-convention ATR')
+        if len(raw) < 2:
+            return None
         format_byte = raw[1]
         flags, historical = format_byte >> 4, format_byte & 0x0F
         offset = 2
         protocols = set()
         while flags:
             offset += (flags & 7).bit_count()
+            if offset > MAX_ATR or (flags & 8 and offset == MAX_ATR):
+                raise ValueError('ATR interface bytes exceed the maximum length')
             if flags & 8:
                 if offset >= len(raw):
-                    raise ValueError('Missing ATR interface byte')
+                    return None
                 descriptor = raw[offset]
                 protocols.add(descriptor & 0x0F)
                 flags = descriptor >> 4
                 offset += 1
             else:
                 break
-        checksum = bool(protocols - {0})
-        if len(raw) != offset + historical + checksum:
+        length = offset + historical + bool(protocols - {0})
+        if length > MAX_ATR:
+            raise ValueError('ATR exceeds the maximum length')
+        return length, frozenset(protocols or {0})
+
+    @classmethod
+    def parse(cls, raw):
+        layout = cls.layout(raw)
+        if not layout or len(raw) != layout[0]:
             raise ValueError('ATR length does not match its interface and historical bytes')
-        if checksum and reduce(xor, raw[1:]) != 0:
+        if layout[1] - {0} and reduce(xor, raw[1:]) != 0:
             raise ValueError('Invalid ATR check byte')
-        return cls(bytes(raw), frozenset(protocols or {0}))
+        return cls(bytes(raw), layout[1])
 
 
 def short_apdu(raw):

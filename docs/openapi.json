@@ -1548,7 +1548,7 @@
     "/api/v1/lines": {
       "get": {
         "summary": "List lines",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from the latest authenticated SMS keepalive. last_seen gives the time of the last accepted report for the current credential. gateway_sim_state shows the current Remote SIM TCP connection state or the freshness of the last UDP registration. gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from the latest authenticated SMS keepalive. If the assigned SIM has no matching report from the current card exchange, gsm_state is awaiting_sim_report and radio fields and last_seen are null. remote_sim_path describes the current assignment for users who can see it. gateway_sim_state shows the current Remote SIM TCP connection state or the freshness of the last UDP registration. gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -1820,7 +1820,7 @@
     "/api/v1/lines/{id}": {
       "get": {
         "summary": "Get lines",
-        "description": "The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from the latest authenticated SMS keepalive. last_seen gives the time of the last accepted report for the current credential. gateway_sim_state shows the current Remote SIM TCP connection state or the freshness of the last UDP registration. gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from the latest authenticated SMS keepalive. If the assigned SIM has no matching report from the current card exchange, gsm_state is awaiting_sim_report and radio fields and last_seen are null. remote_sim_path describes the current assignment for users who can see it. gateway_sim_state shows the current Remote SIM TCP connection state or the freshness of the last UDP registration. gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -12912,7 +12912,7 @@
     "/api/v1/lines/{id}/network": {
       "get": {
         "summary": "Current network observations",
-        "description": "gateway_report gives the GSM state and report time from the SMS keepalive. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "gateway_report gives the GSM state and report time from the SMS keepalive. A pending SIM assignment has gsm_state awaiting_sim_report and a null report time. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",

@@ -139,6 +139,11 @@ def binding_reports(db, line_ids):
         elif active and not requires_exchange and report['adapter_state'] == 'bound' and report['gateway_enabled'] and not fresh:
             observed = 'bound'
         registration = report['registration'] if active and matched else 'unknown'
+        report_matches_assignment = active and report['after_assignment'] and current_exchange and (
+            report['matches'] and not report['mismatch']
+        )
+        awaiting_sim = report['desired_state'] == 'bound' and not report_matches_assignment
+        show_line_radio = line_fresh and not awaiting_sim
         values[report['line_id']] = {
             'device_id': report['device_id'], 'binding_id': report['binding_id'], 'sim_id': report['sim_id'],
             'sim_alias': report['sim_alias'],
@@ -158,13 +163,14 @@ def binding_reports(db, line_ids):
             'bank_sim_seen_at': report['bank_sim_seen_at'].isoformat() if report['bank_sim_seen_at'] else None,
             'gateway_observed_at': report['observed_at'].isoformat() if report['observed_at'] else None,
             'gateway_report_fresh': fresh,
-            'line_gsm_state': (report['registration'] if line_fresh else
+            'line_gsm_state': ('awaiting_sim_report' if awaiting_sim and report['gateway_enabled'] else
+                               report['registration'] if show_line_radio else
                                'observation_stale' if report['has_report'] and report['gateway_enabled'] else 'unknown'),
-            'line_observed_at': report['observed_at'].isoformat() if report['has_report'] else None,
-            'line_operator': report['serving_operator'] if line_fresh else None,
-            'line_rssi': report['rssi'] if line_fresh else None,
-            'line_cell_info': report['cell_info'] if line_fresh else None,
-            'line_packet_attached': report['packet_attached'] if line_fresh else None,
+            'line_observed_at': report['observed_at'].isoformat() if report['has_report'] and not awaiting_sim else None,
+            'line_operator': report['serving_operator'] if show_line_radio else None,
+            'line_rssi': report['rssi'] if show_line_radio else None,
+            'line_cell_info': report['cell_info'] if show_line_radio else None,
+            'line_packet_attached': report['packet_attached'] if show_line_radio else None,
             'ussd_ready': report['desired_state'] == 'bound' and registration == 'registered',
         }
     return values

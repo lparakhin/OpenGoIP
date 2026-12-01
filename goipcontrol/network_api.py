@@ -192,7 +192,9 @@ def scoped_snapshot(db, user, context, now, catalog, gateway=None):
         }
         if (snapshot['sim_id'] is None and gateway['desired_state'] == 'bound' and
                 gateway['observed_state'] == 'bound' and sim_visible(db, user, gateway['sim_id'])):
-            snapshot.update(sim_id=gateway['sim_id'], sim_alias=gateway['sim_alias'])
+            sim = row(db, 'sims', gateway['sim_id'], user)
+            snapshot.update(sim_id=sim['id'], sim_alias=sim['label'],
+                            subscription=store.subscription(db, {**sim, 'sim_id': sim['id']}, catalog))
     return snapshot
 
 

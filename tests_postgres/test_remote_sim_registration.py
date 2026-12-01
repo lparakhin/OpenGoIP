@@ -169,7 +169,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                     peer = ('127.0.0.1', 1234)
                     gateway_registration.record(db, credential['generation'], peer)
                     gateway_sim.record(db, credential, SimpleNamespace(
-                        sequence=sequence, metadata={'imsi': reported_imsi, 'gsm_status': status}), peer)
+                        sequence=sequence, metadata={'imsi': reported_imsi, 'gsm_status': status, 'signal': '17',
+                                                     'pro': 'Fixture network', 'CELLINFO': 'LAC:01B3,CELL ID:52FA',
+                                                     'CGATT': 'Y'}), peer)
 
             async def exercise():
                 listener = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
@@ -370,15 +372,26 @@ class RemoteSimRegistrationTests(PostgresCase):
 
             reset = wire.SignedFrame.decode(await send(50, ID))
             self.assertEqual(await bank_packet(), reset.relay(bank_id))
-            atr = await send_bank(0, 4, bytes.fromhex('3b00'))
-            self.assertEqual(await receive(34), atr.relay(ID))
+            atr = wire.SignedFrame.build(bank_id, 0, wire.BANK, 4, PASSWORD.encode(), b'\x3b\x0f' + bytes(range(15)))
+            bank_writer.write(atr.encode()[:34])
+            await bank_writer.drain()
+            with self.assertRaises(TimeoutError):
+                await asyncio.wait_for(receive(34), 0.12)
+            bank_writer.write(atr.encode()[34:])
+            await bank_writer.drain()
+            self.assertEqual(await receive(32 + len(atr.payload)), atr.relay(ID))
             pps = wire.SignedFrame.decode(await send(0, 5, bytes.fromhex('ff00ff')))
             self.assertEqual(await bank_packet(35), pps.relay(bank_id))
             answer = await send_bank(0, 6, bytes.fromhex('00ff'))
             self.assertEqual(await receive(34), answer.relay(ID))
-            gateway_report(19, imsi, 'LOGOUT')
+            gateway_report(19, '270020000000001', 'LOGIN')
             status = admin.get(path).json()
             self.assertEqual((status['remote_sim_path'], status['observed_state']), ('relay_reset', 'unknown'))
+            line_path = '/api/v1/lines/' + line
+            previous = admin.get(line_path).json()
+            self.assertEqual(previous['gsm_state'], 'awaiting_sim_report')
+            for field in ('signal', 'serving_operator', 'cell_info', 'packet_attached', 'last_seen'):
+                self.assertIsNone(previous[field], field)
             select = wire.SignedFrame.decode(await send(0, 7, bytes.fromhex('a0a40000027f20')))
             self.assertEqual(await bank_packet(39), select.relay(bank_id))
             response = await send_bank(0, 8, bytes.fromhex('9f17'))
@@ -386,7 +399,11 @@ class RemoteSimRegistrationTests(PostgresCase):
             async with asyncio.timeout(3):
                 while admin.get(path).json()['remote_sim_path'] != 'relay_confirming':
                     await asyncio.sleep(0.02)
-            gateway_report(20, imsi, 'LOGIN')
+            gateway_report(20, '270020000000001', 'LOGIN')
+            self.assertEqual(admin.get(path).json()['observed_state'], 'different_sim')
+            self.assertEqual(admin.get(line_path + '/network').json()['gateway_report'],
+                             {'gsm_state': 'awaiting_sim_report', 'observed_at': None})
+            gateway_report(21, imsi, 'LOGIN')
             binding = admin.get(path).json()
             self.assertEqual((binding['observed_state'], binding['registration_state'], binding['bank_sim_wire_id']),
                              ('bound', 'registered', 101))
@@ -396,6 +413,20 @@ class RemoteSimRegistrationTests(PostgresCase):
                               current_line['gateway_sim_wire_id'], current_line['binding_state']),
                              ('registered', 'online', ID, 'bound'))
             self.assertEqual(admin.get('/api/v1/lines/' + line + '/network').json()['sim_id'], card['id'])
+            self.assertEqual(current_line['signal'], 17)
+            bank_writer.close()
+            await bank_writer.wait_closed()
+            async with asyncio.timeout(3):
+                while admin.get(path).json()['remote_sim_path'] == 'assigned_card_reported':
+                    await asyncio.sleep(0.02)
+            bank_reader, bank_writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+            await send_bank(76, 11, imsi.encode())
+            await send_bank(77, 12, b'8912345678901234567F')
+            registration = await send_bank(1, 13)
+            self.assertEqual(await bank_packet(), registration.encode())
+            self.assertEqual(await receive(24), wire.ControlFrame(ID, 91, 1).encode() + wire.ControlFrame(ID, 40).encode())
+            reset = wire.SignedFrame.decode(await send(50, ID))
+            self.assertEqual(await bank_packet(), reset.relay(bank_id))
             write('POST', f"bindings/{assignment['id']}/actions", {'action': 'release', 'expected_generation': 1})
             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
         finally:
