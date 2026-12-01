@@ -56,11 +56,11 @@ def seed_network_fixture(settings, actor):
                          model='Fixture', firmware='1', evidence_kind='synthetic',
                          evidence_ref='DOM fixture', capabilities=['sms.send'])
         device = create('devices', name='Fixture gateway', kind='gateway', model='Fixture', firmware='1',
-                        capacity=2, profile_id=profile, group_id=group, site_id=site)
+                        capacity=3, profile_id=profile, group_id=group, site_id=site)
         write(db, 'radmin', 'tcp', 'accepted', ('198.51.100.74', 51234), device)
         rejected(settings, 'sim', 'tcp', ('198.51.100.75', 51235),
                  reason='signature_mismatch', wire_id=101, role=1, command=1)
-        lines = db.execute('SELECT id,wire_id FROM lines WHERE device_id=? ORDER BY ordinal', (device,)).fetchall()
+        lines = db.execute('SELECT id,wire_id FROM lines WHERE device_id=? AND ordinal<3 ORDER BY ordinal', (device,)).fetchall()
         configure(db, actor, f'groups/{group}/roaming-policy', {'mode':'allowed'}, 'dom-policy')
         for index, line in enumerate(lines):
             sim = create('sims', label='Fixture subscription', group_id=group,
@@ -68,7 +68,7 @@ def seed_network_fixture(settings, actor):
             binding = create('bindings', sim_id=sim, line_id=line['id'])
             db.execute("UPDATE bindings SET observed_state='bound' WHERE id=?", (binding,))
         gateway_registration.write(db, settings, actor, device, 'POST', {
-            'protocol': 'sms', 'line': 1, 'wire_id': 'dom-sms', 'secret': 'fixture-sms', 'source_ip': '192.0.2.17',
+            'protocol': 'sms', 'line': 3, 'wire_id': 'dom-sms', 'secret': 'fixture-sms', 'source_ip': '192.0.2.17',
         }, 'dom-sms', True)
 
     async def collect():
@@ -92,7 +92,7 @@ def seed_network_fixture(settings, actor):
         b'CELLINFO:LAC:001A,CELL ID:00AB;CGATT:Y;', Profile('dom-fixture'),
     )
     with Connection(settings) as db, db.write_transaction():
-        credential = db.execute("SELECT * FROM gateway_credentials WHERE device_id=? AND protocol='sms' AND line=1",
+        credential = db.execute("SELECT * FROM gateway_credentials WHERE device_id=? AND protocol='sms' AND line=3",
                                 (device,)).fetchone()
         peer = ('192.0.2.17', 1234)
         gateway_registration.record(db, credential['generation'], peer)

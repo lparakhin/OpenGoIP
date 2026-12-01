@@ -63,7 +63,7 @@ The operator's December 1 screenshots show the GHSFVT-1.1-68-2 GoIP-1 with modem
 
 The SMBT32 capture shows the selected slot's ATR and early card replies. Full physical SIM Bank registration after the switch still requires a bench run with the selected slot and gateway. [Capture evidence](#smbt32-startup-atr-and-first-captured-sim-relay) · [VPS procedure](../NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32)
 
-`bash tools/test_postgres.sh --ui` passed 115 PostgreSQL tests and the portal DOM check. `bash tools/test_postgres_restore.sh` verified backup and restore on schema 34.
+`bash tools/test_postgres.sh --ui` passed 115 PostgreSQL tests and the portal DOM check. The Chromium check verified the line table and detail fields. `bash tools/test_postgres_restore.sh` verified backup and restore on schema 34.
 
 ## SIM Bank TCP close and SMS Client ID
 

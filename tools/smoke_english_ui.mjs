@@ -186,11 +186,16 @@ try {
       assert.match(current.title, /CS.*CREG_query/);
       assert.ok(current.parentElement.querySelector('.good'));
       assert.match(stale.title, /seconds old/);
+      assert.match(document.querySelector('#network-panel').textContent, /RegisteredSMS keepalive/);
       english(document.querySelector('#network-panel').textContent, 'network summary');
       currentLine.querySelector('[data-detail]').click();
-      await waitFor(() => document.querySelector('.network-detail')?.textContent.includes('Cell 00AB (16 bits)'), 'network details');
       assert.match(document.querySelector('#modal .detail-grid').textContent, /Cell ID and LACLAC:001A,CELL ID:00AB/);
       assert.match(document.querySelector('#modal .detail-grid').textContent, /GPRS attachedYes/);
+      document.querySelector('#modal [data-close]').click();
+      const observedLine = [...document.querySelectorAll('#records-table tbody tr')]
+        .find(row => row.textContent.includes('Fixture subscription'));
+      observedLine.querySelector('[data-detail]').click();
+      await waitFor(() => document.querySelector('.network-detail')?.textContent.includes('Cell 00AB (16 bits)'), 'network details');
       document.querySelector('#modal [data-close]').click();
       network = true;
     }

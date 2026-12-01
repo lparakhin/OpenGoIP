@@ -690,8 +690,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 40817,
-      "sha256": "899de12363fe459cefa27cbef475e06c5a8632be5728e1edad81219b1c6599f2"
+      "bytes": 40879,
+      "sha256": "4b2190efbe1e3ad45d99d462e5fe59b5dd671ae2a3b83e594196b2dff506b7aa"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -131155,8 +131155,8 @@
     },
     {
       "path": "tools/english_ui_fixture.py",
-      "bytes": 7412,
-      "sha256": "70a9efb1f8c753eebad585d4b30c2bb3da27ce4dcd64e6e8d2b3df20ddd00118"
+      "bytes": 7426,
+      "sha256": "1d272adefceecd71894220bb150c01439d10f0a154a4447351793abb5580502f"
     },
     {
       "path": "tools/fetch_research_assets.py",
@@ -131255,8 +131255,8 @@
     },
     {
       "path": "tools/smoke_english_ui.mjs",
-      "bytes": 12351,
-      "sha256": "8bcf7c57a5691266e46038128f23e489d2657ba808c6175307aaefa219983d33"
+      "bytes": 12729,
+      "sha256": "682ce43a24f6eb14b551d1a73e44d27cf66d8828efe257c11557d0da34038444"
     },
     {
       "path": "tools/test_noc_browser.mjs",
