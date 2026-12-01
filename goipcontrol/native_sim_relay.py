@@ -21,7 +21,8 @@ CARD_REPORT_SECONDS = 180
 MAX_ASSIGNMENT_SECONDS = 300
 MAX_STARTUP_ATTEMPTS = 3
 INTERRUPTED_STARTUP = (
-    'route.closed_at IS NOT NULL AND route.reset_at IS NULL '
+    'route.closed_at IS NOT NULL AND CASE WHEN route.slot_id IS NULL '
+    'THEN route.reset_at IS NULL ELSE route.card_started_at IS NULL END '
     "AND job.kind='sim.bind' AND job.status='unknown' AND attempt.phase='unknown' "
     'AND (SELECT COUNT(*) FROM job_attempts prior WHERE prior.job_id=job.id '
     f'AND prior.dispatch_started_at IS NOT NULL)<{MAX_STARTUP_ATTEMPTS}'
@@ -100,6 +101,7 @@ class Route:
     reset_sent: bool = False
     bank_data: bool = False
     card_request: bool = False
+    card_started: bool = False
     card_response: bool = False
     peer_pending: bool = False
     restart_after_peer: bool = False
@@ -146,8 +148,8 @@ def end_route(db, binding_id, *, reason='The authenticated SIM path closed'):
 
 
 def interrupted_startup(db, pair):
-    # Card traffic requires a reset. Only a new authenticated session can resume
-    # an initial assignment that closed before the first reset.
+    # A new authenticated session can restart negotiation before card dispatch.
+    # Local cards use the reset as the end of the safe startup retry period.
     prior = db.execute(
         'SELECT job.id FROM native_sim_routes route JOIN jobs job ON job.id=route.job_id '
         'JOIN job_attempts attempt ON attempt.id=route.attempt_id '
@@ -298,7 +300,7 @@ class NativeRelay:
                     return False
             db.execute(
                 'UPDATE native_sim_routes SET line_session=?,bank_session=?,softsim_fence=?,reset_at=NULL,card_at=NULL,'
-                'closed_at=NULL,observed_at=clock_timestamp() WHERE binding_id=?',
+                'card_started_at=NULL,closed_at=NULL,observed_at=clock_timestamp() WHERE binding_id=?',
                 (route.line.connection_id, route.bank.connection_id if route.bank else None,
                  route.local.card.grant.fence if route.local else None, route.binding_id),
             )
@@ -327,7 +329,7 @@ class NativeRelay:
                 'VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (binding_id) DO UPDATE SET generation=EXCLUDED.generation,'
                 'job_id=EXCLUDED.job_id,attempt_id=EXCLUDED.attempt_id,line_session=EXCLUDED.line_session,'
                 'bank_session=EXCLUDED.bank_session,slot_id=EXCLUDED.slot_id,softsim_fence=EXCLUDED.softsim_fence,'
-                'reset_at=NULL,card_at=NULL,'
+                'reset_at=NULL,card_at=NULL,card_started_at=NULL,'
                 'observed_at=clock_timestamp(),closed_at=NULL',
                 (route.binding_id, route.generation, lease.job_id, lease.attempt_id, route.line.connection_id,
                  route.bank.connection_id if route.bank else None, pair.get('slot_id'),
@@ -438,6 +440,11 @@ class NativeRelay:
                 route.card_request = route.card_response = False
             elif not route.reset_sent or (frame.source_role == wire.MODULE and not route.bank_data):
                 return
+            elif session is route.line and not route.card_started:
+                if not await asyncio.to_thread(self.mark_card_started, route):
+                    await self.close_route(session)
+                    return
+                route.card_started = True
             other = route.other(session)
             if not other.send(frame.relay(other.wire_id)):
                 await self.close_route(session)
@@ -602,6 +609,18 @@ class NativeRelay:
                                'WHERE fence=? AND ended_at IS NULL AND expires_at>clock_timestamp()',
                                (CARD_REPORT_SECONDS, route.local.card.grant.fence))
             self.write_event(db, session, peer, frame, 'observed', reason)
+
+    def mark_card_started(self, route):
+        # Record the dispatch before writing to the bank socket. A lost response
+        # cannot cause an automatic restart after card data has been sent.
+        with Connection(self.settings) as db, db.write_transaction():
+            return db.execute(
+                'UPDATE native_sim_routes r SET card_started_at=clock_timestamp() FROM bindings b '
+                "WHERE b.id=r.binding_id AND b.generation=r.generation AND b.desired_state='bound' "
+                'AND r.binding_id=? AND r.generation=? AND r.line_session=? AND r.bank_session=? '
+                'AND r.closed_at IS NULL RETURNING r.binding_id',
+                (route.binding_id, route.generation, route.line.connection_id, route.bank.connection_id),
+            ).fetchone() is not None
 
     def event(self, session, peer, frame, result, reason):
         with Connection(self.settings) as db, db.write_transaction():

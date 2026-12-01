@@ -186,14 +186,14 @@ try {
       assert.match(current.title, /CS.*CREG_query/);
       assert.ok(current.parentElement.querySelector('.good'));
       assert.match(stale.title, /seconds old/);
-      assert.match(document.querySelector('#network-panel').textContent, /RegisteredGateway report/);
+      assert.match(document.querySelector('#network-panel').textContent, /RegisteredRoaming unknownGateway report/);
       assert.match(document.querySelector('#network-panel select[name="domain"]').textContent, /Voice \(CS\).*Mobile data \(PS\).*LTE \(EPS\)/);
       english(document.querySelector('#network-panel').textContent, 'network summary');
       currentLine.querySelector('[data-detail]').click();
       assert.match(document.querySelector('#modal .detail-grid').textContent, /Cell ID and LACLAC:001A,CELL ID:00AB/);
       assert.match(document.querySelector('#modal .detail-grid').textContent, /GPRS attachedYes/);
       await waitFor(() => document.querySelector('.network-detail')?.textContent.includes('Voice (CS)'), 'gateway voice report');
-      assert.doesNotMatch(document.querySelector('.network-detail').textContent, /Mobile data|LTE|Other reports|unknown/i);
+      assert.doesNotMatch(document.querySelector('.network-detail').textContent, /Mobile data|LTE|Other reports|Unknown operator/i);
       document.querySelector('#modal [data-close]').click();
       const observedLine = [...document.querySelectorAll('#records-table tbody tr')]
         .find(row => row.textContent.includes('Fixture subscription'));

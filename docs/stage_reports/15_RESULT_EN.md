@@ -118,6 +118,14 @@ UI-02. When GoIP reports the previous IMSI after a new assignment, **GoIP lines*
 
 `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh --browser` passed 12 tests and the Chromium flows. The tests cover the split ATR, a gateway report with the previous IMSI, and a fresh reset after the bank reconnects. `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` passed eight tests. Registration with the physical card at slot 101 requires a new hardware test.
 
+## Physical startup recovery and Summary registration
+
+SIM-06, SIM-07. The December 1 screenshots show an authenticated A200/A201 exchange on slot 101 and a subsequent loss of its TCP session before the gateway confirms the physical SIM. Schema 37 records the first gateway card command before the server sends it to the bank. Before that command, a new authenticated session can start another reset exchange for the current assignment. The server uses a maximum of three startup attempts. An upgrade treats reset attempts from schema 36 as possible card dispatches. [Native relay](../../goipcontrol/native_sim_relay.py) · [Socket cases](../../tests_postgres/test_remote_sim_registration.py)
+
+DASH-38, ROAM-03, ROAM-05. Summary counts fresh CS registration from the authenticated GoIP SMS keepalive. It counts a confirmed native binding when the current assignment and reported card match. The GHSFVT firmware maps CREG 1 and 5 to one registration state for the keepalive. This report supplies no roaming distinction. The interface shows **Roaming unknown** until a current modem report identifies the state. USSD readiness also requires the compatible SMS and USSD profile. [GHSFVT CREG handler](../../research/firmware_analysis/results/g1_ata/annotated/00015f9c_FUN_00015f9c.c#L23-L57) · [Keepalive builder](../../research/firmware_analysis/results/g1_ata/annotated/00039e7c_FUN_00039e7c.c#L23-L89)
+
+The Remote SIM socket tests cover loss of the bank session after A50, recovery before card dispatch, and loss of the response after card dispatch. Dashboard and network tests cover native registration and confirmed roaming. `npm run check:portal`, the DOM and Chromium tests, and `bash tools/test_postgres_restore.sh` passed. Restored schema version is 37. The physical slot still requires a bench check with the deployed release.
+
 ## RADMIN device list and live SIM Bank status
 
 The November 30 bench capture contains the GoIP line on TCP 56012. The server replies to A3 and A1. The line sends seven A50 reset requests, one A200 peer type request, A30 GSM logout, A71 diagnostics, and A72 modem IMEI. The file contains no traffic from the SIM Bank or on TCP 1920. The binding pane also shows an expired registration for slot 101. The capture cannot show the cause of the missing slot connection.

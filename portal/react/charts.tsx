@@ -106,17 +106,18 @@ export function Registration({lines,inspect,wallboard}:{lines:Snapshot['lines'];
   const names=[
     ['registered_home','Home','home'],
     ['registered_roaming','Roaming','roaming'],
+    ['registered','Registered · roaming unknown','registered'],
     ['searching','Searching','warning'],
     ['denied','Denied','critical'],
     ['not_registered','Unregistered','inactive'],
     ['unknown','Unknown or stale','unknown'],
   ];
   const found=names.map(([state,title,tone])=>({state,title,tone,count:eligible.filter(line=>
-    state==='unknown'?(line.freshness!=='fresh'||!names.slice(0,5).some(([key])=>key===line.status)):
+    state==='unknown'?(line.freshness!=='fresh'||!names.slice(0,-1).some(([key])=>key===line.status)):
       (line.freshness==='fresh'&&line.status===state)).length}));
   let offset=0;
   const ratio=(n:number)=>eligible.length?n*100/eligible.length:0;
-  const registered=found[0].count+found[1].count;
+  const registered=found[0].count+found[1].count+found[2].count;
   return <div className="noc-registration">
     <svg viewBox="0 0 100 100" className="noc-ring" role="img" aria-label={eligible.length?registered+' registered of '+eligible.length:'No eligible lines'}>
       <circle className="noc-ring-track" cx="50" cy="50" r="38"/>

@@ -191,6 +191,19 @@ def projection(context, now, catalog, current, reports, operators, policy):
             'domains': domains, 'diagnostics': diagnostics, 'as_of': now.isoformat()}
 
 
+def add_gateway_report(snapshot, gateway):
+    state, observed_at = gateway['line_gsm_state'], gateway['line_observed_at']
+    snapshot['gateway_report'] = {'gsm_state': state, 'observed_at': observed_at}
+    voice = snapshot['domains']['CS']
+    # LOGIN and LOGOUT supply CS status. The firmware does not send the CREG roaming value.
+    if voice['registration_state'] == 'unknown' and state in ('registered', 'not_registered'):
+        voice.update(registration_state=state, report_freshness=voice['freshness'], freshness='fresh',
+                     registration_source='gateway_report',
+                     registration_observed_at=observed_at, roaming_basis='gateway_registration_without_roaming')
+        if not snapshot['serving']['operator']:
+            snapshot['serving']['operator'] = gateway['line_operator']
+
+
 def emit(db, observation_id, snapshot_value, domain, kind, before=None):
     projected = snapshot_value['domains'][domain]
     report = projected['report']

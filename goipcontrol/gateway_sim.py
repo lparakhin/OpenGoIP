@@ -4,7 +4,7 @@ import re
 from .simbank_observations import matches_card
 from .native_sim_relay import INTERRUPTED_STARTUP, observe_gateway
 from .device_identity import save_imei
-from . import jobs
+from . import jobs, sms_profiles
 
 
 LIVE_REPORT = (
@@ -83,6 +83,8 @@ def binding_reports(db, line_ids):
         's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,s.iccid,s.imsi,'
         '(s.group_id IS NOT DISTINCT FROM d.group_id) AS same_group,'
         f'{jobs.SOFTSIM_HARDWARE} AS softsim_admitted,'
+        f"EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id AND {sms_profiles.ADMITTED} "
+        "AND jsonb_exists(p.capabilities,'ussd.start')) AS ussd_admitted,"
         f'COALESCE({jobs.ghsfvt_softsim_ready("module_sim")},FALSE) AS softsim_ghsfvt_ready,'
         'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
         'module_sim.transport AS gateway_sim_transport,module_sim.data_format AS gateway_sim_format,'
@@ -171,7 +173,8 @@ def binding_reports(db, line_ids):
             'line_rssi': report['rssi'] if show_line_radio else None,
             'line_cell_info': report['cell_info'] if show_line_radio else None,
             'line_packet_attached': report['packet_attached'] if show_line_radio else None,
-            'ussd_ready': report['desired_state'] == 'bound' and registration == 'registered',
+            'ussd_admitted': report['ussd_admitted'],
+            'ussd_ready': report['desired_state'] == 'bound' and registration == 'registered' and report['ussd_admitted'],
         }
     return values
 
@@ -270,6 +273,8 @@ def ussd_issue(db, line_id, *, plan=None):
         plan['binding_id'], plan['binding_generation'], plan['sim_id'],
     ):
         return 'The SIM assignment changed before USSD transmission.'
-    if not report['ussd_ready']:
+    if report['registration_state'] != 'registered':
         return 'USSD requires current cellular registration for the assigned SIM.'
+    if not report['ussd_admitted']:
+        return 'Select a compatible SMS and USSD profile in Hardware profile for this gateway.'
     return None

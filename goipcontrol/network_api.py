@@ -186,10 +186,7 @@ def scoped_snapshot(db, user, context, now, catalog, gateway=None):
                    'imsi':None,'iccid':None,'provider_country':None}
     snapshot = store.snapshot(db,context,now,catalog)
     if gateway:
-        snapshot['gateway_report'] = {
-            'gsm_state': gateway['line_gsm_state'],
-            'observed_at': gateway['line_observed_at'],
-        }
+        store.add_gateway_report(snapshot, gateway)
         if (snapshot['sim_id'] is None and gateway['desired_state'] == 'bound' and
                 gateway['observed_state'] == 'bound' and sim_visible(db, user, gateway['sim_id'])):
             sim = row(db, 'sims', gateway['sim_id'], user)
@@ -269,7 +266,7 @@ def read(db,user,path,query):
             return {'items':items,'next_before':records[-1]['id'] if len(records)==200 else None}
         if match := SIM_PATH.fullmatch(path):
             sim = row(db,'sims',match[1],user)
-            binding = db.execute("SELECT line_id FROM bindings WHERE sim_id=? AND desired_state='bound' AND observed_state='bound'",
+            binding = db.execute("SELECT line_id FROM bindings WHERE sim_id=? AND desired_state='bound'",
                                  (sim['id'],)).fetchone()
             operator = store.subscription(db,{**sim,'sim_id':sim['id']},catalog)
             observed = None
@@ -277,7 +274,11 @@ def read(db,user,path,query):
                 scope, params = visibility(db,user,'lines')
                 visible_line = db.execute(f'SELECT id FROM lines WHERE id=? AND {scope}',(binding['line_id'],*params)).fetchone()
                 if visible_line:
-                    observed = scoped_snapshot(db,user,store.line_context(db,binding['line_id']),now,catalog)
+                    line_id = binding['line_id']
+                    snapshot = scoped_snapshot(db,user,store.line_context(db,line_id),now,catalog,
+                                               binding_reports(db, [line_id]).get(line_id))
+                    if snapshot['sim_id'] == sim['id']:
+                        observed = snapshot
             return {'subscription':operator,'network':observed,'as_of':now.isoformat()}
         if path == 'network/operator-registry':
             if user['role'] != 'admin':

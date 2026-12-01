@@ -169,6 +169,7 @@ for line_path in ('/api/v1/lines', '/api/v1/lines/{id}'):
     line_read['description'] = (line_read['description'] + ' ' + line_status_description).strip()
 operation('get','/api/v1/lines/{id}/network','Current network observations',
           description='gateway_report gives the GSM state and report time from the SMS keepalive. '
+          'A fresh gateway report can supply CS status registered with roaming unknown. '
           'A pending SIM assignment has gsm_state awaiting_sim_report and a null report time.')
 operation('get','/api/v1/lines/{id}/network/history','Network observation history',params=[
     {'name':'before','in':'query','schema':cursor_field},
@@ -413,6 +414,10 @@ wallboard_header = {'name':'X-GoIP-Wallboard','in':'header','schema':{'type':'st
 for key, purpose in (('summary','Read a scoped NOC snapshot'),('metrics','Read scoped metric cohorts and time buckets'),
                      ('topology','Read scoped gateway, site, and binding paths'),('incidents','Read scoped incidents and events')):
     operation('get',f'{dashboard_root}/{key}',purpose,params=dashboard_filters+[wallboard_header])
+paths[dashboard_root+'/summary']['get']['description'] = (
+    'The CS registration count includes fresh authenticated gateway reports with roaming unknown. '
+    'The SIM binding count includes the current assignment when the gateway confirms its identity.'
+)
 operation('get',dashboard_root+'/export','Export the scoped dashboard snapshot as CSV',params=dashboard_filters)
 paths[dashboard_root+'/export']['get']['responses']['200']['content']={'text/csv':{'schema':{'type':'string'}}}
 operation('get',dashboard_root+'/events','Listen for scoped network snapshot invalidation',params=dashboard_filters)

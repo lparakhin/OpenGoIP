@@ -52,6 +52,7 @@ try {
   assert.equal(await page.locator('.noc-map .site-online').count(),1);
   assert.equal(await page.locator('.noc-matrix-cell .current').count(),1);
   assert.equal(await page.locator('.noc-matrix-cell .stale').count(),1);
+  assert.equal(await page.getByRole('button',{name:/Registered · roaming unknown/}).locator('b').textContent(),'1');
   assert.match(await page.locator('.noc-asof').textContent(),/Snapshot/);
   assert.equal(await page.getByText('Fixture text').count(),0);
   await capture('summary-1920');
@@ -168,6 +169,7 @@ try {
   const lineDetails=page.locator('#modal');
   await lineDetails.getByText('LAC:001A,CELL ID:00AB',{exact:true}).waitFor();
   await lineDetails.locator('.network-detail').getByText('Voice (CS)',{exact:true}).waitFor();
+  await lineDetails.locator('.network-detail').getByText('Roaming unknown',{exact:true}).waitFor();
   assert.equal(await lineDetails.locator('.network-detail').getByText('LTE (EPS)',{exact:true}).count(),0);
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
 
@@ -361,7 +363,7 @@ try {
   await page.goto(new URL('#ussd',fixture.url).href);
   await page.getByRole('button',{name:/New request/}).first().click();
   assert.equal(await form.locator('select[name="line_id"] option').count(),1);
-  await form.getByText('No gateway line has a confirmed SIM with current cellular registration.').waitFor();
+  await form.getByText('USSD requires a confirmed SIM, current cellular registration, and a compatible SMS and USSD profile.').waitFor();
   await form.getByRole('button',{name:'Cancel',exact:true}).click();
   await page.goto(new URL('#gateways',fixture.url).href);
   const benchGateway=page.getByRole('row').filter({hasText:'Pending binding gateway'});

@@ -172,7 +172,7 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
 
-   A pending assignment can start when both devices reconnect and the slot reports the assigned card. If the path closes before the first A50 reset, the server can start the negotiation again when either device opens a new authenticated session. It allows up to three startup attempts for the assignment. If the path closes with an unknown outcome after A50, release the assignment and assign the card again. **Show history** includes removed assignments.
+   A pending assignment can start when both devices reconnect and the slot reports the assigned card. If the path closes before the first card command, a physical assignment can start again when either device opens a new authenticated session. For SoftSIM, this recovery applies before the first A50. The server allows up to three startup attempts for the assignment. If a card command has an unknown outcome, release the assignment and assign the card again. **Show history** includes removed assignments.
 
 If an upgrade fails, record the installer error and check the services and `/ready` before you make another change. For recovery from a migration that already committed, use the verified backup and matching application release with a separate empty database. [Recovery procedure](RUNBOOK_EN.md#restore-and-recover-a-migration)
 

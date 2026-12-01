@@ -14,7 +14,7 @@ export type Line = {
   source: string|null; source_label: string|null; binding: string; desired: string|null; observed: string|null;
   sim_label: string|null; home_plmn: string|null; serving_plmn: string|null; home_operator: string|null;
   serving_operator: string|null; home_confidence: string; rat: string|null; observed_at: string|null;
-  observed_source: string|null; signal: {value: number|null; unit: string}|null;
+  observed_source: string|null; roaming_observed_at: string|null; signal: {value: number|null; unit: string}|null;
   cell: {value_hex: string; bits: number}|null; lac: {hex:string}|null; tac: {hex:string}|null;
 };
 export type Gateway = { id:string; name:string; site_id:string|null; state:string; observed_at:string|null };

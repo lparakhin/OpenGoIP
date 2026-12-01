@@ -35,7 +35,7 @@ function Glyph({index}:{index:number}) {
 }
 
 function statusTone(status:string) {
-  if (['registered_home','registered_roaming','online','matching','connected','responding','healthy'].includes(status)) return 'good';
+  if (['registered_home','registered_roaming','registered','online','matching','connected','responding','healthy'].includes(status)) return 'good';
   if (['critical','denied','mismatch'].includes(status)) return 'bad';
   if (['searching','warning','stale','pending','unconfirmed','laboratory evidence'].includes(status)) return 'warn';
   return 'neutral';
@@ -47,8 +47,9 @@ function State({value}:{value:string}) {
 function LineMark({line}:{line:Line}) {
   return <span className="noc-line-state"><State value={line.freshness==='stale'?'stale':line.status}/>
     {line.roaming_badge&&<span className={'noc-r '+line.roaming_badge}
-      title={(line.roaming_badge==='current'?'Roaming':'Last observed roaming')+' · '+(line.serving_plmn||'Unknown serving PLMN')+' · '+(line.observed_at||'Unknown time')}
+      title={(line.roaming_badge==='current'?'Roaming':'Last observed roaming')+' · '+(line.serving_plmn||'Unknown serving PLMN')+' · '+(line.roaming_observed_at||'Unknown time')}
       aria-label={line.roaming_badge==='current'?'Roaming':'Last observed roaming'}>R</span>}
+    {line.status==='registered'&&<State value="roaming_unknown"/>}
     {line.policy_blocked&&<State value="critical"/>}
   </span>;
 }
@@ -100,7 +101,7 @@ function Topology({data,inspect,wallboard}:{data:Snapshot;inspect:Inspect;wallbo
   return <div className="noc-topology">{routes.map(line=><div key={line.id}>
     <button disabled={wallboard} onClick={()=>inspect('lines',line.id)}>{line.gateway}<small>Line {line.ordinal}</small></button>
     <span className={'noc-route-link '+statusTone(line.binding)} aria-hidden="true"/>
-    <button disabled={wallboard} onClick={()=>inspect('bindings',line.id)}>{label(line.binding)}<small>{label(line.desired)} / {label(line.observed)}</small></button>
+    <button disabled={wallboard} onClick={()=>inspect('bindings',line.id)}>{line.sim_label||label(line.binding)}{line.sim_label&&<small>{label(line.binding)}</small>}</button>
     <span className={'noc-route-link '+statusTone(line.binding)} aria-hidden="true"/>
     <button disabled={wallboard} onClick={()=>inspect('sources')}>{line.source?providerNames[line.source]:'Unknown'}<small>{line.source_label||'SIM provider'}</small></button>
   </div>)}{configured.length>routes.length&&!wallboard&&<button onClick={()=>inspect('bindings')}>View all bindings</button>}</div>;
@@ -158,8 +159,8 @@ function Dialog({title,close,children}:{title:string;close:()=>void;children:Rea
 
 const tableFields:Record<string,[string,string][]> = {
   gateways:[['name','Gateway'],['state','Transport'],['model','Model'],['firmware','Firmware'],['observed_at','Last observation']],
-  lines:[['gateway','Gateway'],['ordinal','Line'],['status','Registration'],['freshness','Freshness'],['home_plmn','Home PLMN'],
-    ['serving_plmn','Serving PLMN'],['rat','RAT'],['signal','Signal'],['cell','Cell ID'],['lac','LAC'],['tac','TAC'],
+  lines:[['gateway','Gateway'],['ordinal','Line'],['status','Registration'],['roaming','Roaming'],['freshness','Freshness'],['home_plmn','Home PLMN'],
+    ['serving_plmn','Serving PLMN'],['serving_operator','Serving operator'],['rat','RAT'],['signal','Signal'],['cell','Cell ID'],['lac','LAC'],['tac','TAC'],
     ['home_confidence','Operator confidence'],['observed_at','Last observation'],['observed_source','Source']],
   bindings:[['gateway','Gateway'],['ordinal','Line'],['desired','Desired'],['observed','Observed'],['binding','Condition'],['source','Provider']],
   incidents:[['gateway','Gateway'],['ordinal','Line'],['title','Condition'],['severity','Severity'],['acknowledged','Acknowledged'],['suppressed','Suppressed']],
@@ -545,7 +546,7 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
       <label>Roaming<select value={filters.roaming||''} onChange={e=>updateFilter('roaming',e.target.value)}><option value="">All</option>
         {['home','roaming','unknown','conflict'].map(value=><option key={value}>{value}</option>)}</select></label>
       <label>Line state<select value={filters.status||''} onChange={e=>updateFilter('status',e.target.value)}><option value="">All</option>
-        {['registered_home','registered_roaming','searching','denied','not_registered','unknown'].map(value=><option key={value} value={value}>{label(value)}</option>)}</select></label>
+        {['registered_home','registered_roaming','registered','searching','denied','not_registered','unknown'].map(value=><option key={value} value={value}>{label(value)}</option>)}</select></label>
       <button onClick={()=>setFilters({})}>Clear filters</button></div>}</>}
     <p className="noc-asof" role="status" data-snapshot={data?.snapshot_id}>
       {data?'Snapshot '+time(data.as_of,zone,true)+' · '+age+' s ago':'Waiting for snapshot'}

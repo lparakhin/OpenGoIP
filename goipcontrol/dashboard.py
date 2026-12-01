@@ -11,6 +11,7 @@ from portal.permissions import visibility
 from portal.resources import APIError
 
 from . import balance, network_store
+from .gateway_sim import binding_reports
 
 
 PERIODS = {'15m': 900, '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800}
@@ -18,7 +19,7 @@ CALENDAR_PERIODS = ('today','yesterday')
 FILTERS = ('site_id', 'group_id', 'device_id', 'line_id', 'model', 'firmware', 'profile_id', 'source_id',
            'source', 'home_plmn', 'serving_plmn', 'roaming', 'rat', 'status')
 LINE_FILTERS = ('line_id', 'source_id', 'source', 'home_plmn', 'serving_plmn', 'roaming', 'rat', 'status')
-REGISTERED = ('registered_home', 'registered_roaming')
+REGISTERED = ('registered_home', 'registered_roaming', 'registered')
 DEFINITIONS = {
     'gateway_online_now': ('Gateways online', 'Gateways', 'Fresh admitted transport observations', 'at_least', 'gateways'),
     'line_registered_now': ('Lines registered', 'Lines', 'Fresh circuit-switched registration', 'at_least', 'lines'),
@@ -47,8 +48,10 @@ def event_marker(db, user, query):
              and (not filters.get('line_id') or filters['line_id']==line['id'])]
     sims = [item['id'] for item in scope_records(db,user,'sims')]
     result = db.execute(
-        'SELECT MAX(received_at) AS stamp FROM network_observations WHERE line_id=ANY(?) '
-        'AND (sim_id IS NULL OR sim_id=ANY(?))', (lines,sims)).fetchone()
+        'SELECT GREATEST((SELECT MAX(received_at) FROM network_observations WHERE line_id=ANY(?) '
+        'AND (sim_id IS NULL OR sim_id=ANY(?))), '
+        '(SELECT MAX(observed_at) FROM gateway_sim_observations WHERE line_id=ANY(?))) AS stamp',
+        (lines,sims,lines)).fetchone()
     return result['stamp']
 
 
@@ -139,12 +142,21 @@ def link_state(context, current):
     return 'matching' if (context['binding_id'],context['binding_generation']) in current else 'unconfirmed'
 
 
-def line_projection(context, observation, sim, provider, domain, current):
+def line_projection(context, observation, sim, provider, domain, current, gateway):
     state = observation['domains'][domain]
     report = state['report'] or {}
     recent = [item for item in observation['diagnostics'] if item['freshness'] == 'fresh']
     radio = {**(next((item['values'] for item in recent if item['values'].get('cell')), {})), **report.get('values', {})}
     signal = next((item['values']['signal'] for item in recent if item['values'].get('signal')), None)
+    observed_state, binding = context['observed_state'], link_state(context, current)
+    if gateway and context['desired_state'] == 'bound' and gateway['gateway_report_fresh']:
+        if gateway['observed_state'] == 'bound':
+            observed_state, binding = 'bound', 'matching'
+        elif gateway['observed_state'] == 'different_sim':
+            observed_state, binding = 'different_sim', 'mismatch'
+    native_report = state.get('registration_source') == 'gateway_report'
+    if native_report and signal is None and gateway['line_rssi'] is not None:
+        signal = {'value': gateway['line_rssi'], 'unit': 'RSSI'}
     return {'id': context['line_id'], 'line_id': context['line_id'], 'gateway': context['gateway'], 'device_id': context['device_id'],
             'ordinal': context['ordinal'], 'enabled': bool(context['enabled']), 'site_id': context['site_id'],
             'status': state['registration_state'], 'freshness': state['freshness'],
@@ -159,8 +171,10 @@ def line_projection(context, observation, sim, provider, domain, current):
             'source': provider['kind'] if provider else None, 'source_id': provider['id'] if provider else None,
             'source_label': provider['name'] if provider else None,
             'binding_id': context['binding_id'], 'binding_generation': context['binding_generation'],
-            'binding': link_state(context, current), 'desired': context['desired_state'], 'observed': context['observed_state'],
-            'observed_at': report.get('observed_at') or report.get('received_at'), 'observed_source': report.get('source')}
+            'binding': binding, 'desired': context['desired_state'], 'observed': observed_state,
+            'observed_at': state['registration_observed_at'] if native_report else report.get('observed_at') or report.get('received_at'),
+            'observed_source': 'Gateway report' if native_report else report.get('source'),
+            'roaming_observed_at': report.get('observed_at') or report.get('received_at')}
 
 
 def inventory(db, user, filters, domain, now):
@@ -183,11 +197,22 @@ def inventory(db, user, filters, domain, now):
                            binding_generation=None, desired_state=None, observed_state=None, synthetic_binding=False, stamp='')
     current = current_bindings(db,contexts,now)
     observations = network_store.snapshots(db,contexts,now,catalog)
+    reports = binding_reports(db, ordered_ids)
     for ident in ordered_ids:
         context = contexts[ident]
+        observation = observations[ident]
+        gateway = reports.get(ident)
+        if gateway and (gateway['binding_id'] != context['binding_id'] or gateway['generation'] != context['binding_generation']):
+            gateway = None
         sim = sims.get(context['sim_id'])
+        if gateway:
+            network_store.add_gateway_report(observation, gateway)
+            if context['desired_state'] == 'bound' and sim is None:
+                sim = sims.get(gateway['sim_id'])
+                if sim and gateway['observed_state'] == 'bound':
+                    observation['subscription'] = network_store.subscription(db, {**sim, 'sim_id': sim['id']}, catalog)
         provider = sources.get(sim['source_id']) if sim else None
-        item = line_projection(context, observations[ident], sim, provider, domain, current)
+        item = line_projection(context, observation, sim, provider, domain, current, gateway)
         available.append(item)
         if matches(item, {key: value for key, value in filters.items() if key in LINE_FILTERS}):
             lines.append(item)
@@ -479,7 +504,9 @@ def summary(db, user, query):
                status='stale' if stale_devices and not known_devices else None,detail=f'{stale_devices} stale' if stale_devices else None),
         metric('line_registered_now',registered if registration else None,now=now,numerator=registered,denominator=total_lines,
                sample_count=sum(registration.values()),unknown=total_lines-sum(registration.values()),
-               reason=None if registration else 'No fresh registration observation',detail=f'{registration["registered_roaming"]} roaming'),
+               reason=None if registration else 'No fresh registration observation',
+               detail=f'{registration["registered_roaming"]} roaming' +
+               (f' · {registration["registered"]} with roaming unknown' if registration['registered'] else '')),
         metric('binding_matching_now',matched if known_bindings else None,now=now,numerator=matched,denominator=total_bindings,
                sample_count=known_bindings,unknown=total_bindings-known_bindings,reason=None if known_bindings else 'No current binding evidence'),
         metric('sms_submitted',None if sms_scope_unavailable else sms['submitted'],now=now,start=start,end=end,

@@ -228,7 +228,7 @@ let networkRequest=0;
 const networkDomains={CS:'Voice (CS)',PS:'Mobile data (PS)',EPS:'LTE (EPS)',unspecified:'Other reports'};
 
 function networkMark(state,domain,serving,homeOperator,asOf,gateway){
-    const titles={registered_home:'Registered home',registered_roaming:'Registered roaming',searching:'Searching',
+    const titles={registered_home:'Registered home',registered_roaming:'Registered roaming',registered:'Registered',searching:'Searching',
         denied:'Registration denied',not_registered:'Unregistered',conflict:'Conflicting sources',unknown:'No registration report'};
     const showGateway=domain==='CS'&&state.registration_state==='unknown'&&
         ['registered','not_registered','awaiting_sim_report'].includes(gateway?.gsm_state);
@@ -240,14 +240,16 @@ function networkMark(state,domain,serving,homeOperator,asOf,gateway){
     const tooltip=[name,'Serving PLMN '+(serving||'unknown'),'Home operator '+(homeOperator||'unknown'),
         networkDomains[domain],stamp||'Unknown time',report?.source||'Unknown source',stale&&age!==null?age+' seconds old':'']
         .filter(Boolean).join(' · ');
-    const tone={registered_home:'good',registered_roaming:'good',searching:'warn',denied:'bad'}[state.registration_state]||'';
+    const tone={registered_home:'good',registered_roaming:'good',registered:'good',searching:'warn',denied:'bad'}[state.registration_state]||'';
     const policy=state.policy?.alert?'<span class="badge bad">Roaming policy blocked</span>':'';
     const mark=state.roaming_badge?'<span class="badge network-r '+(stale?'network-stale':'')+
         '" aria-label="'+esc(name)+'" title="'+esc(tooltip)+'">R</span>':'';
     const registration=showGateway?badge(gateway.gsm_state):
         '<span class="badge '+tone+'">'+esc(titles[state.registration_state])+'</span>';
-    return '<div class="network-marks">'+registration+mark+policy+'</div>'+
-        (showGateway&&gateway.observed_at?'<small>Gateway report · '+esc(date(gateway.observed_at))+'</small>':'');
+    const roaming=state.registration_state==='registered'?'<span class="badge">Roaming unknown</span>':'';
+    const gatewayTime=state.registration_observed_at||(showGateway?gateway.observed_at:null);
+    return '<div class="network-marks">'+registration+roaming+mark+policy+'</div>'+
+        (gatewayTime?'<small>Gateway report · '+esc(date(gatewayTime))+'</small>':'');
 }
 
 async function networkPanel(ticket){
@@ -324,7 +326,7 @@ async function showNetworkDetail(id){
                 hasReport=true;
                 details.push('<p>'+esc(networkDomains[domain])+'</p>'+networkMark(state,domain,network.serving.plmn,
                     subscription.home_operator,network.as_of,network.gateway_report)+networkRadio(state.report&&
-                        {...state.report,freshness:state.freshness}));
+                        {...state.report,freshness:state.report_freshness||state.freshness}));
             }
             if(!hasReport)details.push('<p class="muted">'+(network.gateway_report?.gsm_state==='awaiting_sim_report'?
                 'Waiting for a network report for the assigned SIM.':'No network registration reports.')+'</p>');
@@ -1202,7 +1204,7 @@ function communicationFields(table){
     <output class="field-hint" data-message-length>0 / 3000 bytes</output>`:
     '<label>USSD command<input name="command" maxlength="512" placeholder="*123#" required></label>';
   const hint=table==='ussd'&&!Object.values(cache.lines||{}).some(eligible)?
-    'No gateway line has a confirmed SIM with current cellular registration.':
+    'USSD requires a confirmed SIM, current cellular registration, and a compatible SMS and USSD profile.':
     'The request stays in the queue until a compatible adapter accepts it.';
   return selector+service+`<p class="field-hint">${hint}</p>`;
 }

@@ -38,6 +38,8 @@ Open **Lines** to see counts and rows for one registration domain. Apply site, r
 
 The configured gateway site, SIM source country, home PLMN, and serving PLMN remain separate. A numeric PLMN difference is a diagnostic. It does not set the roaming badge.
 
+A fresh GoIP SMS keepalive can supply voice (CS) registration. The GHSFVT firmware sends `LOGIN` for the home and roaming states. **GoIP lines** and **Summary** show **Registered** and **Roaming unknown** for this report. A current, profile-specific modem report can supply **Home** or **Roaming**. [GHSFVT keepalive builder](../research/firmware_analysis/results/g1_ata/annotated/00039e7c_FUN_00039e7c.c#L23-L89) · [GHSFVT CREG handler](../research/firmware_analysis/results/g1_ata/annotated/00015f9c_FUN_00015f9c.c#L23-L57)
+
 The API provides current line data, observation history, SIM operator resolution, network summary, CSV, and a scoped event feed. The event feed carries a preview with the SIM alias and network evidence. It omits IMSI and ICCID. The application creates a roaming change event when fresh confirmed states change. It records a policy alert when a new observation first blocks a confirmed roaming state. External delivery remains a later stage.
 
 Live telemetry, hardware admission, and a globally maintained registry remain pending. LTE QENG and NR modem formats require their own verified parser profiles. The lab displays no inferred map coordinates.
