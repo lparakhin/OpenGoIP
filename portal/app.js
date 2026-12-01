@@ -39,6 +39,11 @@ Object.assign(captions,{signal:'RSSI',cell_info:'Cell ID and LAC',packet_attache
   gateway_sim_state:'Remote SIM'});
 Object.assign(statusNames,{not_configured:'Not configured',waiting_registration:'Awaiting registration',
   recent_registration:'Recent registration',registration_expired:'Registration expired',disabled:'Disabled'});
+Object.assign(captions,{smsc:'Service centre',sender_timestamp:'Reported send time'});
+Object.assign(statusNames,{submitted:'Submitted',received:'Received',responded:'Responded',waiting:'Awaiting reply',
+  notification:'Network notification',gateway_reported:'Delivery report received'});
+const smsBenchProfile='ghsfvt-68-2-sms-bench';
+const smsBenchFirmware='GHSFVT-1.1-68-2';
 const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','sim_alias','binding_state','gateway_sim_state','last_seen'];
 const lineFields=['device_id','ordinal','gsm_state','signal','serving_operator','last_seen','cell_info','packet_attached',
   'sim_id','binding_state','registration_state','gateway_sim_state','gateway_sim_wire_id','gateway_sim_seen_at',
@@ -189,7 +194,10 @@ async function connectionPage(spec,ticket){
     softsim_exchange_closed:'The SoftSIM exchange closed. Check the gateway transport profile.',
     bank_slot_idle_timeout:'The server closed the idle SIM Bank TCP session',
     bank_startup_data_ignored:'SIM Bank sent card data before slot registration',
-    radmin_registration_invalid:'RADMIN credentials or registration format did not match'};
+    radmin_registration_invalid:'RADMIN credentials or registration format did not match',
+    sms_registration_invalid:'SMS Server credentials or registration format did not match',
+    sms_event_invalid:'SMS Server credentials or inbound event format did not match',
+    sms_received:'Incoming SMS saved',ussd_notification:'USSD notification saved'};
   const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
     <form class="toolbar" id="connection-filters">
@@ -431,6 +439,11 @@ async function showCall(id){
 
 async function showUssd(id){
   const {request,job,steps}=await api('ussd/'+encodeURIComponent(id)+'/transcript');
+  if(request.status==='notification'){
+    modal('USSD notification',`<p>${esc(entityName('lines',request.line_id))} · ${date(request.created_at)}</p>
+      <pre class="detail-text">${esc(request.response||'')}</pre>`);
+    return;
+  }
   modal('USSD session',`<p>${esc(entityName('lines',request.line_id))} · ${date(request.created_at)} · ${badge(job?.status||request.status)}</p>
     <dl class="operation-details"><dt>Command</dt><dd><code>${esc(request.command)}</code></dd>
       <dt>Worker status</dt><dd>${esc(job?.reason||'—')}</dd></dl>
@@ -1096,15 +1109,18 @@ async function showDeviceSetup(id){
 
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
-  const options=profiles.items.filter(item=>item.device_kind===device.kind&&!['enrolled-remote-sim-tcp','ghsfvt-68-2-softsim-bench'].includes(item.code)).map(item=>
-    `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.evidence_kind)}</option>`
+  const canTestSms=device.capacity===1&&(!device.firmware||device.firmware===smsBenchFirmware);
+  const options=profiles.items.filter(item=>item.device_kind===device.kind&&
+    !['enrolled-remote-sim-tcp','ghsfvt-68-2-softsim-bench'].includes(item.code)&&
+    (item.id!==smsBenchProfile||canTestSms)).map(item=>
+    `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.id===smsBenchProfile?'SMS and USSD bench':item.evidence_kind)}</option>`
   ).join('');
   modal('Hardware profile',`<form id="entity-form" data-hardware-profile="${esc(id)}">
     <div class="entity-form-fields">
       <label>Model<input name="model" value="${esc(device.model)}" maxlength="256"></label>
       <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256"></label>
       <label>Profile<select name="profile_id"><option value="">No execution profile</option>${options}</select></label>
-      ${device.kind==='gateway'?'<p class="field-hint">SMS, USSD, and SoftSIM require a tested profile for this model and firmware.</p>':''}
+      ${device.kind==='gateway'?'<p class="field-hint">Select a profile that matches the gateway. Select SMS and USSD bench only for a GoIP-1 with a G610 modem and firmware GHSFVT-1.1-68-2.</p>':''}
     </div>
     <p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Close</button>
@@ -1346,6 +1362,11 @@ if(form.id==='traffic-filters'){
 }if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.dataset.hardwareProfile||form.dataset.newNativeProfile){
       const id=form.dataset.hardwareProfile||form.dataset.newNativeProfile;
       const values={model:data.model,firmware:data.firmware,profile_id:data.profile_id||null};
+      if(values.profile_id===smsBenchProfile){
+        if(values.firmware&&values.firmware!==smsBenchFirmware)throw Error('The SMS and USSD bench profile requires firmware GHSFVT-1.1-68-2.');
+        values.model='GoIP-1 with G610';
+        values.firmware=smsBenchFirmware;
+      }
       if(form.dataset.newNativeProfile){
         const capabilities=new FormData(form).getAll('capability');
         if(!capabilities.length)throw Error('Select at least one operation tested on this firmware');

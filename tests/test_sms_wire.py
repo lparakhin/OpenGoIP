@@ -40,7 +40,9 @@ class SmsWireTests(unittest.TestCase):
         self.assertEqual(wire.parse_reply(b'PASSWORD 12\n', profile).request_id, 12)
         self.assertEqual(wire.parse_reply(b'OK 12 1 255\n', profile).reference, 255)
         self.assertEqual(wire.parse_reply(b'ERROR 12 PASSWORD\n', profile).recipient_id, None)
+        self.assertEqual(wire.parse_reply(b'ERROR 12 1 \n', profile).recipient_id, 1)
         self.assertEqual(wire.parse_reply(b'ERROR 12 1 errorstatus:-1\n', profile).error_code, 'modem_error')
+        self.assertEqual(wire.parse_reply(b'USSDERROR 12 PasswordError', profile).error_code, 'PASSWORD')
         self.assertEqual(wire.parse_reply(b'USSD 12 a;b:\n', profile).text, 'a;b:\n')
         self.assertEqual(wire.ussd(12, b'key', '*100#', profile), b'USSD 12 key *100#')
         self.assertEqual(wire.ussd_exit(12, b'key'), b'USSDEXIT 12 key')
@@ -58,3 +60,8 @@ class SmsWireTests(unittest.TestCase):
             wire.segments('x' * 161, wire.Profile('single'))
         with self.assertRaises(ValueError):
             wire.segments('🙂', wire.Profile('UCS-2'))
+        gateway = wire.Profile('gateway', gateway_multipart=True)
+        self.assertEqual(wire.segments('x' * 1500, gateway), ('x' * 1500,))
+        self.assertTrue(wire.gateway_concatenates('x' * 71, gateway))
+        with self.assertRaises(ValueError):
+            wire.segments('x' * 1501, gateway)

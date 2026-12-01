@@ -83,7 +83,7 @@ cmp "$scratch/backup.json" "$scratch/restore.json"
 cmp \
     <(db --dbname goip --command 'SELECT (SELECT COUNT(*) FROM jobs), (SELECT COUNT(*) FROM event_outbox), (SELECT COUNT(*) FROM integration_events), (SELECT COUNT(*) FROM integration_deliveries)') \
     <(db --dbname goip_restore --command 'SELECT (SELECT COUNT(*) FROM jobs), (SELECT COUNT(*) FROM event_outbox), (SELECT COUNT(*) FROM integration_events), (SELECT COUNT(*) FROM integration_deliveries)')
-[[ "$(db --dbname goip_restore --command 'SELECT MAX(version),(SELECT COUNT(*) FROM sessions),(SELECT COUNT(*) FROM external_tokens WHERE revoked_at IS NULL),(SELECT COUNT(*) FROM integration_channels WHERE enabled OR inbound_enabled) FROM schema_version')" == '34|0|0|0' ]]
+[[ "$(db --dbname goip_restore --command 'SELECT MAX(version),(SELECT COUNT(*) FROM sessions),(SELECT COUNT(*) FROM external_tokens WHERE revoked_at IS NULL),(SELECT COUNT(*) FROM integration_channels WHERE enabled OR inbound_enabled) FROM schema_version')" == '35|0|0|0' ]]
 if "${compose[@]}" "${archive_args[@]}" --env GOIP_DATABASE_URL portal postgres-backup restore /backup/verified > "$scratch/refused.log" 2>&1; then
     echo 'Unexpected restore into a populated database.'
     exit 1

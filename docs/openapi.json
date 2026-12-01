@@ -4291,7 +4291,7 @@
     "/api/v1/messages": {
       "get": {
         "summary": "List messages",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. Incoming native reports can include smsc and sender_timestamp.",
         "responses": {
           "200": {
             "description": "Success",
@@ -4553,7 +4553,7 @@
       },
       "post": {
         "summary": "Create messages",
-        "description": "Admin changes inventory. Operator and admin can use bindings/messages/ussd/remotes. Device operations remain waiting_adapter. Schedules/webhooks are created disabled. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "Queue SMS submission. Native sending requires an assigned SMS profile. Submission and delivery have separate states.",
         "responses": {
           "200": {
             "description": "Success",
@@ -5104,7 +5104,7 @@
       },
       "post": {
         "summary": "Create ussd",
-        "description": "For a native request, the assigned SIM must be present on the selected gateway line and have current cellular registration.",
+        "description": "For a native request, select a compatible SMS and USSD profile. The assigned SIM must be present on the selected gateway line and have current cellular registration.",
         "responses": {
           "200": {
             "description": "Success",
@@ -26991,7 +26991,7 @@
     "/api/v1/ussd/{id}/transcript": {
       "get": {
         "summary": "Read the USSD request and session transcript",
-        "description": "Operator or administrator access. The transcript contains persisted session steps.",
+        "description": "Operator or administrator access. Read persisted session steps or a network notification.",
         "responses": {
           "200": {
             "description": "Success",

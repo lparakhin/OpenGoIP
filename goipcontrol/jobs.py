@@ -9,6 +9,7 @@ from portal.resources import APIError, audit, row
 from .database import Connection, require_current_schema
 from .settings import Settings
 from .external_auth import dispatch_allowed
+from . import sms_profiles
 
 
 class QueueError(RuntimeError):
@@ -112,12 +113,16 @@ def plan_snapshot(db, job, *, mode='simulation'):
             if not device['enabled'] or profile_id is None:
                 raise QueueError('The device needs an enabled execution profile')
             profile = row(db, 'device_profiles', profile_id)
-            evidence = 'hardware' if mode == 'sms_native' else 'synthetic'
-            if profile['evidence_kind'] != evidence or job['kind'] not in profile['capabilities']:
+            if job['kind'] not in profile['capabilities']:
                 raise QueueError('The execution profile does not admit this operation')
-            if mode == 'sms_native' and (profile['code'] != 'native-sms-utf8' or
-                    (device['model'], device['firmware']) != (profile['model'], profile['firmware'])):
-                raise QueueError('The hardware profile must match the installed model and firmware')
+            if mode == 'sms_native':
+                if not db.execute(
+                    'SELECT 1 FROM devices d JOIN device_profiles p ON p.id=d.profile_id '
+                    f'WHERE d.id=? AND {sms_profiles.ADMITTED}', (device_id,),
+                ).fetchone():
+                    raise QueueError('The SMS and USSD profile must match the installed model and firmware')
+            elif profile['evidence_kind'] != 'synthetic':
+                raise QueueError('The execution profile does not admit this operation')
 
         binding = None
         if target == 'bindings':

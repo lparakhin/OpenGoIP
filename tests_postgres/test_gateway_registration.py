@@ -7,6 +7,7 @@ from pydantic import SecretStr
 from goipcontrol import gateway_listener
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
+from goipcontrol.sms_profiles import GHSFVT_SMS_BENCH
 from goipcore.remote import RC4
 from portal.api import dispatch
 
@@ -122,18 +123,60 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual((item['gsm_state'], item['last_seen']), ('unknown', None))
 
     def test_native_sms_and_ussd_jobs_over_udp(self):
+        self.exercise_gateway_communications(bench=False)
+
+    def test_goip1_bench_profile_uses_modem_result_deadlines_and_native_multipart(self):
+        self.exercise_gateway_communications(bench=True)
+
+    def test_incoming_events_allow_a_new_port_without_moving_the_command_endpoint(self):
         with self.client() as admin:
             headers = self.login(admin)
             self.configure(admin, headers, 'sms', 'fixture-sms-key')
-            profile = admin.post('/api/v1/device-profiles', json={
-                'code': 'native-sms-utf8', 'revision': 1, 'device_kind': 'gateway',
-                'model': 'Fixture', 'firmware': 'Fixture firmware', 'evidence_kind': 'hardware',
-                'evidence_ref': 'Synthetic bench profile for the test only', 'capabilities': ['sms.send', 'ussd.start'],
-            }, headers={**headers, 'Idempotency-Key': 'native-profile'})
+            key = bytes.fromhex('a1' * 32)
+
+            def receive(packet, source='127.0.0.1', port=1679):
+                return gateway_listener.sms_registration(self.settings, key, packet, source, port)
+
+            original = (b'RECEIVE:-5;id:fixture-line;password:fixture-sms-key;srcnum:MTS Info;'
+                        b'smscnum:+12025550100;senttime:26-12-01-08-14-44;msg:' + 'Текст; поле\n2'.encode())
+            self.assertIsNone(receive(original, source='127.0.0.2'))
+            self.assertIsNone(receive(original.replace(b'fixture-sms-key', b'wrong-key')))
+            self.assertEqual(receive(original), b'RECEIVE -5 OK')
+            self.assertTrue(receive(b'req:20;id:fixture-line;pass:fixture-sms-key;', port=1678))
+            self.assertEqual(receive(original), b'RECEIVE -5 OK')
+            inbox = admin.get('/api/v1/messages?direction=incoming').json()['items']
+            self.assertEqual(len(inbox), 1)
+            self.assertEqual((inbox[0]['sender'], inbox[0]['text'], inbox[0]['smsc'], inbox[0]['sender_timestamp']),
+                             ('MTS Info', 'Текст; поле\n2', '+12025550100', '26-12-01-08-14-44'))
+
+            notification = b'USSN:-5;id:fixture-line;password:fixture-sms-key;msg:Network notice'
+            for _ in range(2):
+                self.assertEqual(receive(notification), b'USSN -5 OK')
+            requests = admin.get('/api/v1/ussd').json()['items']
+            self.assertEqual([(item['status'], item['response']) for item in requests], [('notification', 'Network notice')])
+            with Connection(self.settings) as db:
+                self.assertEqual(db.execute("SELECT peer_port FROM gateway_credentials WHERE protocol='sms'").fetchone()['peer_port'],
+                                 1678)
+
+    def exercise_gateway_communications(self, *, bench):
+        with self.client() as admin:
+            headers = self.login(admin)
+            self.configure(admin, headers, 'sms', 'fixture-sms-key')
+            model, firmware = ('GoIP-1 with G610', 'GHSFVT-1.1-68-2') if bench else ('Fixture', 'Fixture firmware')
+            profile_id = GHSFVT_SMS_BENCH
+            if not bench:
+                profile = admin.post('/api/v1/device-profiles', json={
+                    'code': 'native-sms-utf8', 'revision': 1, 'device_kind': 'gateway',
+                    'model': model, 'firmware': firmware, 'evidence_kind': 'hardware',
+                    'evidence_ref': 'Synthetic bench profile for the test only', 'capabilities': ['sms.send', 'ussd.start'],
+                }, headers={**headers, 'Idempotency-Key': 'native-profile'})
+                self.assertEqual(profile.status_code, 200, profile.text)
+                profile_id = profile.json()['id']
+            profile = admin.patch('/api/v1/devices/' + self.device, json={
+                'model': model, 'firmware': firmware, 'profile_id': profile_id,
+            }, headers={**headers, 'Idempotency-Key': 'assign-native-profile'})
             self.assertEqual(profile.status_code, 200, profile.text)
             with Connection(self.settings) as db:
-                db.execute('UPDATE devices SET profile_id=?,model=?,firmware=? WHERE id=?',
-                           (profile.json()['id'], 'Fixture', 'Fixture firmware', self.device))
                 line = db.execute('SELECT id FROM lines WHERE device_id=?', (self.device,)).fetchone()['id']
 
             def submit(path, body):
@@ -174,12 +217,19 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertTrue(admin.get('/api/v1/lines/' + line).json()['ussd_ready'])
                 return submit('ussd', {'command': '*123#'})
 
+            unsupported = admin.post('/api/v1/messages', json={'line_id': line, 'recipient': '+12025550100', 'text': '🙂'},
+                                     headers={**headers, 'Idempotency-Key': 'unsupported-glyph'})
+            self.assertEqual(unsupported.status_code, 422, unsupported.text)
             sms_id = submit('messages', {'recipient': '+12025550100', 'text': 'Synthetic message'})
-            ussd_id = asyncio.run(self.exchange_native_messages(unavailable, registered))
+            ussd_id, long_id = asyncio.run(self.exchange_native_messages(unavailable, registered, submit, bench=bench))
             inbox = admin.get('/api/v1/messages?direction=incoming').json()['items']
             self.assertEqual([(item['sender'], item['text']) for item in inbox], [('SUPPORT', 'Synthetic inbound')])
             submitted = admin.get('/api/v1/messages/' + sms_id).json()
-            self.assertEqual((submitted['status'], submitted['delivery_state']), ('submitted', 'unknown'))
+            self.assertEqual((submitted['status'], submitted['delivery_state']),
+                             ('submitted', 'failed' if bench else 'unknown'))
+            if bench:
+                long_message = admin.get('/api/v1/messages/' + long_id).json()
+                self.assertEqual((long_message['status'], long_message['delivery_state']), ('submitted', 'unknown'))
             transcript = admin.get(f'/api/v1/ussd/{ussd_id}/transcript').json()
             self.assertEqual(transcript['job']['status'], 'succeeded')
             self.assertEqual(transcript['request']['response'], 'Synthetic USSD reply')
@@ -233,7 +283,7 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual({item['desired_state'] for item in items}, {'released'})
             write('bindings', {'sim_id':first,'line_id':line}, 202)
 
-    async def exchange_native_messages(self, unavailable, registered):
+    async def exchange_native_messages(self, unavailable, registered, submit, *, bench):
         loop = asyncio.get_running_loop()
         key = bytes.fromhex('a1' * 32)
         udp = gateway_listener.SmsDatagrams(self.settings, key, DeviceNetworks('127.0.0.0/8'))
@@ -264,19 +314,49 @@ class GatewayRegistrationTests(PostgresCase):
             msg = await read()
             self.assertTrue(msg.startswith(b'MSG '), msg)
             sms_id = msg.split()[1]
+            await send(b'PASSWORD '+sms_id+b'\n')
+            self.assertEqual(await read(), b'PASSWORD '+sms_id+b' fixture-sms-key\n')
             await send(b'SEND '+sms_id)
             self.assertEqual(await read(), b'SEND '+sms_id+b' 1 +12025550100\n')
-            await send(b'OK '+sms_id+b' 1 45')
+            await send(b'WAIT '+sms_id+b' 1 \n')
+            await send(b'OK '+sms_id+b' 1 45 \n')
             self.assertEqual(await read(), b'DONE '+sms_id+b'\n')
             ussd = await read()
             self.assertTrue(ussd.startswith(b'USSD ') and ussd.endswith(b'*123#'), ussd)
+            if bench:
+                with Connection(self.settings) as db:
+                    windows = db.execute('SELECT kind,EXTRACT(EPOCH FROM (deadline-clock_timestamp())) AS seconds '
+                                         'FROM sms_lab_runs ORDER BY kind').fetchall()
+                self.assertGreater(windows[0]['seconds'], 70)
+                self.assertGreater(windows[1]['seconds'], 45)
             await send(b'USSD '+ussd.split()[1]+b' Synthetic USSD reply')
             incoming = (b'RECEIVE:44;id:fixture-line;password:fixture-sms-key;'
                         b'srcnum:SUPPORT;msg:Synthetic inbound')
             for _ in range(2):
                 await send(incoming)
                 self.assertEqual(await read(), b'RECEIVE 44 OK')
-            return ussd_id
+            long_id = None
+            if bench:
+                delivery = b';id:fixture-line;password:fixture-sms-key;sms_no:'
+                await send(b'DELIVER:9'+delivery+b'45;state:0;num:+12025550100')
+                self.assertEqual(await read(), b'DELIVER 9 OK')
+                with Connection(self.settings) as db:
+                    summary = db.execute("SELECT delivery_state FROM messages WHERE direction='outgoing'").fetchone()
+                self.assertEqual(summary['delivery_state'], 'gateway_reported')
+                await send(b'DELIVER:11'+delivery+b'45;state:64;num:+12025550100')
+                self.assertEqual(await read(), b'DELIVER 11 OK')
+                text = 'Составное сообщение. ' * 8
+                long_id = submit('messages', {'recipient': '+12025550101', 'text': text})
+                msg = await read()
+                kind, request_id, width, body = msg.split(b' ', 3)
+                self.assertEqual((kind, int(width), body), (b'MSG', len(text.encode()), text.encode()+b'\n'))
+                await send(b'SEND '+request_id)
+                self.assertEqual(await read(), b'SEND '+request_id+b' 1 +12025550101\n')
+                await send(b'OK '+request_id+b' 1 46')
+                self.assertEqual(await read(), b'DONE '+request_id+b'\n')
+                await send(b'DELIVER:10'+delivery+b'46;state:0;num:+12025550101')
+                self.assertEqual(await read(), b'DELIVER 10 OK')
+            return ussd_id, long_id
         finally:
             sender.close()
             worker.cancel()

@@ -158,6 +158,7 @@ def binding_reports(db, line_ids):
             'gateway_sim_seen_at': report['gateway_sim_seen_at'].isoformat() if report['gateway_sim_seen_at'] else None,
             'bank_sim_seen_at': report['bank_sim_seen_at'].isoformat() if report['bank_sim_seen_at'] else None,
             'gateway_observed_at': report['observed_at'].isoformat() if report['observed_at'] else None,
+            'gateway_report_fresh': fresh,
             'line_gsm_state': (report['registration'] if line_fresh else
                                'observation_stale' if report['has_report'] and report['gateway_enabled'] else 'unknown'),
             'line_observed_at': report['observed_at'].isoformat() if report['has_report'] else None,

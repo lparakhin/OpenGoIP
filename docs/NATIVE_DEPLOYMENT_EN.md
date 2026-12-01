@@ -109,11 +109,15 @@ The server uses its Remote SIM profile for registered TCP endpoints. TCP 56212 w
 
 ## Admit SMS and USSD
 
-Authenticated incoming UTF-8 SMS appear in **SMS → Inbox** after the gateway registers on the SMS Server. The receiver saves a message before it acknowledges the packet. A repeated packet receives an ACK without a duplicate inbox item.
+Enable **SMS Server** for the gateway line. Set the VPS address, UDP port 44444, and the same SMS Client ID and password in the gateway and OpenGoIP. Check for an accepted registration in **Device connections**.
 
-For outgoing SMS or USSD, use **Hardware profile** in the device card. Assign a profile that matches the installed model and firmware. Add a profile only after that firmware passes the hardware tests for the selected operations. The `native-sms-utf8` profile supports the native single-segment SMS exchange and one-shot USSD. The SMS delivery state remains unknown until verified delivery evidence is available.
+Incoming UTF-8 SMS appear in **SMS → Inbox** when the gateway forwards them. The server verifies the SMS Client ID, password, and source policy. It saves each event before it sends its ACK. A move to a new source port does not require the gateway to register before it can forward incoming SMS. The next valid keepalive updates the port for outgoing commands. The gateway's local Inbox can contain SMS received before forwarding was available.
 
-Use **Outbox** for requests and submission results. Open a USSD record for its command, worker state, and persisted response. Use **Calls** for controlled activity schedules, observed phases, and outcomes. At this release, call execution uses the laboratory adapter.
+For a GoIP-1 with a G610 modem and firmware GHSFVT-1.1-68-2, open the gateway card and select **Hardware profile**. Select **GoIP-1 with G610 · GHSFVT-1.1-68-2 · SMS and USSD bench**. Select **Save profile**. Wait for the next SMS Server keepalive before you send a new test request. Use a matching hardware profile for other gateways.
+
+Use **Outbox** to check SMS submission and delivery reports. The bench profile sends one complete message to the gateway. The gateway creates the segments for long messages. After the modem returns a valid submission result, the portal shows **Submitted**. A delivery report for one segment does not establish delivery of a complete multipart SMS.
+
+Before you send a USSD request, check that **SIM bindings** shows **Confirmed** and **GoIP lines** shows **Registered**. Open the request to read the response or the failure reason. Unsolicited USSD notifications appear as separate records. Verify the gateway and the operator result on this firmware before you rely on the bench profile in production.
 
 ## Upgrade a native installation
 
@@ -187,7 +191,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":34}` for the release with updated **GoIP lines** status. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":35}` for the release with the GoIP-1 SMS and USSD bench profile. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

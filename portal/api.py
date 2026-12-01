@@ -152,7 +152,13 @@ def create(db,user,kind,body):
         extra['job_id']=job(db,user,'sms.send',ident,{'message_id':ident})
         if scoped:
             from goipcontrol.sms_live import admit_job
-            admit_job(db,extra['job_id'])
+            if admit_job(db,extra['job_id']):
+                db.execute("UPDATE messages SET status='queued' WHERE id=?",(ident,))
+            else:
+                db.execute(
+                    "UPDATE jobs SET reason=? WHERE id=?",
+                    ('Select a compatible SMS profile in Hardware profile to send from an enrolled gateway.',extra['job_id']),
+                )
     elif kind=='ussd':
         line=foreign(db,body,'line_id','lines',user=user);command=text(body,'command',required=True,limit=512)
         if '\n' in command or '\r' in command:raise APIError(422,'Invalid USSD-command')
@@ -175,7 +181,7 @@ def create(db,user,kind,body):
         if scoped and not synthetic:
             from goipcontrol.sms_live import admit_job
             if not admit_job(db,extra['job_id']):
-                raise APIError(409,'The gateway needs an admitted hardware profile for USSD.')
+                raise APIError(409,'Select a compatible SMS and USSD profile in Hardware profile for this gateway.')
     elif kind=='remotes':
         device=foreign(db,body,'device_id','devices',user=user);db.execute('INSERT INTO remotes(id,device_id,status,created_at) VALUES(?,?,?,?)',(ident,device,'waiting_adapter',created));extra['job_id']=job(db,user,'remote.open',ident,{'device_id':device})
     elif kind=='configs':

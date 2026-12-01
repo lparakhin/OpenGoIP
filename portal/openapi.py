@@ -521,9 +521,14 @@ for name in ('devices','bindings'):
 
 gateway_registration_route = '/api/v1/devices/{id}/registration'
 operation('get', '/api/v1/ussd/{id}/transcript', 'Read the USSD request and session transcript',
-          description='Operator or administrator access. The transcript contains persisted session steps.')
+          description='Operator or administrator access. Read persisted session steps or a network notification.')
 paths['/api/v1/ussd']['post']['description'] = (
-    'For a native request, the assigned SIM must be present on the selected gateway line and have current cellular registration.'
+    'For a native request, select a compatible SMS and USSD profile. The assigned SIM must be present on the selected '
+    'gateway line and have current cellular registration.'
+)
+paths['/api/v1/messages']['get']['description'] += ' Incoming native reports can include smsc and sender_timestamp.'
+paths['/api/v1/messages']['post']['description'] = (
+    'Queue SMS submission. Native sending requires an assigned SMS profile. Submission and delivery have separate states.'
 )
 paths['/api/v1/sims']['get']['description'] += ' The list includes the home network and visible gateway assignment.'
 paths['/api/v1/bindings']['get']['description'] += ' The list includes gateway confirmation and cellular registration.'

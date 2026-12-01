@@ -52,3 +52,5 @@ The listener uses the bank's authenticated A76 and A77 reports when the same TCP
 The slot inventory shows the latest card observation separately from Remote SIM registration. It marks saved identifiers. The RADMIN read result gives the number of ICCIDs, IMSIs, and MSISDNs from the device response. [Stage 15 report](stage_reports/15_RESULT_EN.md#sim-bank-slot-report-and-registration-times)
 
 Schema 34 adds authenticated SMS keepalive data to **GoIP lines**. The native relay starts a new physical card exchange on the identified GHSFVT Long Command line. A socket regression verifies the switch from SoftSIM to a physical slot. The physical SIM Bank bench check remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#ghsfvt-switch-to-a-physical-sim-bank-slot)
+
+Schema 35 adds an administrator-selected GoIP-1 SMS and USSD bench profile. Incoming SMS and USSD notifications use event authentication independently of the UDP source port for commands. UDP tests verify multipart submission, delivery report handling, and correlated USSD replies. Hardware verification remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#goip-1-sms-and-ussd-bench-profile)

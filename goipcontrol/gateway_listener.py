@@ -20,11 +20,12 @@ from .sms_live import NativeSms
 
 LOG = logging.getLogger(__name__)
 SMS_PROFILE = sms_wire.Profile('gateway-registration')
+SMS_EVENTS = (b'req:', b'RECEIVE:', b'USSN:')
 CONNECTION_LIMIT = 64
 
 
 def sms_registration(settings, key, packet, source, port=None):
-    if not packet.startswith((b'req:', b'RECEIVE:')):
+    if not packet.startswith(SMS_EVENTS):
         return None
     event = sms_wire.parse_event(packet, SMS_PROFILE)
     with Connection(settings) as db:
@@ -36,8 +37,8 @@ def sms_registration(settings, key, packet, source, port=None):
         ).fetchone()
         if credential is not None and event.authenticated(registration.decrypt(key, credential)):
             with db.write_transaction():
-                if event.kind == 'RECEIVE':
-                    if native_sms.receive(db, key, credential, event, (source, port), SMS_PROFILE.keepalive_seconds):
+                if event.kind != 'req':
+                    if native_sms.receive(db, key, credential, event, (source, port)):
                         return sms_wire.acknowledge(event)
                 elif registration.record(db, credential['generation'], (source, port)):
                     gateway_sim.record(db, credential, event, (source, port))
@@ -127,11 +128,12 @@ class SmsDatagrams(asyncio.DatagramProtocol):
                 except (ValueError, InvalidTag):
                     reply = None
                 if reply is not None:
+                    self.transport.sendto(reply, peer)
                     if packet.startswith(b'req:'):
                         await asyncio.to_thread(self.live.receive, packet, peer)
-                    self.transport.sendto(reply, peer)
-                elif packet.startswith((b'req:', b'RECEIVE:')):
-                    await asyncio.to_thread(device_connections.rejected, self.settings, 'sms', 'udp', peer)
+                elif packet.startswith(SMS_EVENTS):
+                    reason = 'sms_event_invalid' if not packet.startswith(b'req:') else 'sms_registration_invalid'
+                    await asyncio.to_thread(device_connections.rejected, self.settings, 'sms', 'udp', peer, reason=reason)
                 else:
                     for response in await asyncio.to_thread(self.live.receive, packet, peer):
                         self.transport.sendto(response, peer)

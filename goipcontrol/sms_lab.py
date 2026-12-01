@@ -6,7 +6,7 @@ import json
 from goipcore import sms_wire as wire
 from goipcore import telemetry
 
-from . import activity, balance, free_calls, gateway_sim, network_store
+from . import activity, balance, free_calls, gateway_sim, network_store, sms_profiles
 from .database import Connection
 from .external_auth import dispatch_allowed
 from .integration_events import add_inbound_event
@@ -54,16 +54,17 @@ class NetworkTicket:
 
 def identity_stamp(db, admission):
     """Read current inventory under the portal and worker write lock."""
+    profile_match = sms_profiles.ADMITTED if admission.native_generation else "p.evidence_kind='synthetic'"
     current = db.execute(
         'SELECT l.wire_id, d.profile_id, d.site_id, b.id AS binding_id, b.generation, b.desired_state, '
         'b.observed_state, b.sim_id, s.source_id, s.slot_id '
         'FROM lines l JOIN devices d ON d.id=l.device_id JOIN device_profiles p ON p.id=d.profile_id '
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
         'LEFT JOIN sims s ON s.id=b.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id '
-        "WHERE l.id=? AND d.enabled=1 AND d.kind='gateway' AND p.evidence_kind=? "
+        f"WHERE l.id=? AND d.enabled=1 AND d.kind='gateway' AND {profile_match} "
         "AND jsonb_exists_any(p.capabilities,ARRAY['sms.send','ussd.start']) "
         'AND (s.id IS NULL OR s.enabled=1) AND (src.id IS NULL OR src.enabled=1)',
-        (admission.line_id, 'hardware' if admission.native_generation else 'synthetic'),
+        (admission.line_id,),
     ).fetchone()
     if current is None or current['desired_state'] == 'release_requested':
         return None
@@ -77,7 +78,11 @@ def identity_stamp(db, admission):
     elif current['wire_id'] != admission.wire_id:
         return None
     # Fingerprint the configured evidence and inventory, without credentials or caller content.
-    identity = {'inventory': dict(current), 'wire_profile': asdict(admission.profile)}
+    settings = asdict(admission.profile)
+    for field in ('gateway_multipart', 'sms_result_seconds', 'ussd_result_seconds'):
+        if not settings[field]:
+            del settings[field]
+    identity = {'inventory': dict(current), 'wire_profile': settings}
     if admission.native_generation:
         identity['credential_generation'] = admission.native_generation
     if admission.native_network_profile or admission.modem_profiles:
@@ -155,22 +160,22 @@ def reconcile_reports(db, epoch, destination, reference, window):
         "AND e.metadata->>'num'=? AND (e.metadata->>'sms_no')::int=? "
         "AND p.destination=? AND e.received_at >= p.send_at "
         "AND e.received_at <= p.send_at + (? * INTERVAL '1 second') "
-        "AND (p.reference=? OR p.phase IN ('await_result','unknown')) "
-        "GROUP BY e.id HAVING COUNT(*)=1 AND COUNT(p.reference)=1) "
+        "AND (p.gateway_multipart OR p.reference=? OR p.phase IN ('await_result','unknown')) "
+        "GROUP BY e.id HAVING COUNT(*)=1 AND COUNT(p.reference)=1 AND NOT BOOL_OR(p.gateway_multipart)) "
         "UPDATE sms_lab_events e SET part_id=c.native_id FROM candidates c WHERE e.id=c.id",
         (epoch, destination, reference, destination, window, reference),
     )
 
 
 def apply_delivery_mapping(db, epoch, reference, destination, profile):
-    for native, state in profile.delivery_states:
+    for state in {state for _, state in profile.delivery_states}:
         db.execute(
             "UPDATE sms_lab_parts p SET delivery_state=? WHERE p.reference=? AND p.destination=? "
             "AND p.delivery_state='unknown' AND EXISTS (SELECT 1 FROM sms_lab_events e "
-            "WHERE e.part_id=p.native_id AND e.epoch=? AND (e.metadata->>'state')::int=?) "
+            "WHERE e.part_id=p.native_id AND e.epoch=? AND (e.metadata->>'state')::int=ANY(?)) "
             "AND NOT EXISTS (SELECT 1 FROM sms_lab_events e "
             "WHERE e.part_id=p.native_id AND e.epoch=? AND (e.metadata->>'state')::int=ANY(?))",
-            (state, reference, destination, epoch, native, epoch,
+            (state, reference, destination, epoch, [code for code, result in profile.delivery_states if result == state], epoch,
              [code for code, other in profile.delivery_states if other != state]),
         )
 
@@ -178,20 +183,31 @@ def apply_delivery_mapping(db, epoch, reference, destination, profile):
 def delivery(db, epoch, reference, destination, profile):
     reconcile_reports(db, epoch, destination, reference, profile.report_window_seconds)
     apply_delivery_mapping(db, epoch, reference, destination, profile)
+    if profile.delivery_states:
+        db.execute(
+            "UPDATE messages m SET delivery_state=t.state FROM jobs j JOIN job_plans plan ON plan.job_id=j.id "
+            "JOIN (SELECT p.job_id,CASE WHEN BOOL_OR(p.delivery_state='failed') THEN 'failed' "
+            "WHEN BOOL_AND(p.delivery_state='delivered') THEN 'delivered' ELSE 'gateway_reported' END AS state "
+            "FROM sms_lab_parts p WHERE EXISTS (SELECT 1 FROM sms_lab_parts related "
+            "JOIN sms_lab_events e ON e.part_id=related.native_id WHERE related.job_id=p.job_id AND e.epoch=? "
+            "AND related.reference=? AND related.destination=?) GROUP BY p.job_id) t ON t.job_id=j.id "
+            "WHERE plan.execution_mode='sms_native' AND j.kind='sms.send' AND j.target_id=m.id",
+            (epoch, reference, destination),
+        )
 
 
-def touch(db, job_id, profile):
+def touch(db, job_id, profile, result_seconds=None):
     db.execute("UPDATE sms_lab_runs SET deadline=clock_timestamp() + (? * INTERVAL '1 second') WHERE job_id=?",
-               (profile.timeout_seconds, job_id))
+               (result_seconds or profile.timeout_seconds, job_id))
 
 
-def finish(db, lease, state):
+def finish(db, lease, state, reason=None):
     db.execute('UPDATE sms_lab_runs SET state=? WHERE job_id=?', (state, lease.job_id))
     mode = db.execute('SELECT execution_mode FROM job_plans WHERE job_id=?', (lease.job_id,)).fetchone()['execution_mode']
     if mode == SMS_NATIVE:
         outcome = state if state in ('failed', 'unknown') else 'succeeded'
         close_attempt(db, lease.attempt_id, outcome, require_lease=True)
-        change_status(db, lease.job_id, outcome, {
+        change_status(db, lease.job_id, outcome, reason or {
             'succeeded': 'The native gateway returned a result',
             'failed': 'The native gateway exchange failed',
             'unknown': 'The native gateway outcome is unknown',
@@ -246,7 +262,7 @@ def send_ussd_step(db, job_id, admission, command):
     step = db.execute(
         "INSERT INTO sms_lab_ussd_steps (job_id,phase) VALUES(?,'waiting') RETURNING native_id", (job_id,),
     ).fetchone()
-    touch(db, job_id, admission.profile)
+    touch(db, job_id, admission.profile, admission.profile.ussd_result_seconds)
     return wire.ussd(step['native_id'], admission.key, command, admission.profile)
 
 
@@ -276,14 +292,14 @@ def sms_reply(db, run, reply, admission):
             finish(db, lease, outcome)
             return ()
         db.execute("UPDATE sms_lab_parts SET phase='await_result',send_at=clock_timestamp() WHERE native_id=?", (native,))
-        touch(db, lease.job_id, profile)
+        touch(db, lease.job_id, profile, profile.sms_result_seconds)
         return (wire.submit(native, RECIPIENT_ID, part['destination'], service=bool(request)),)
     if reply.recipient_id is not None and reply.recipient_id != RECIPIENT_ID:
         return ()
     if reply.kind == 'OK' and phase == 'await_result':
         db.execute("UPDATE sms_lab_parts SET phase='submitted',reference=?,submitted_at=clock_timestamp() WHERE native_id=?",
                    (reply.reference, native))
-        if reply.reference is not None:
+        if reply.reference is not None and not part['gateway_multipart']:
             delivery(db, run['epoch'], reply.reference, part['destination'], profile)
         next_packet = announce_next(db, lease.job_id, profile)
         if next_packet is None:
@@ -292,9 +308,10 @@ def sms_reply(db, run, reply, admission):
         return wire.done(native), next_packet
     if reply.kind == 'ERROR' and phase in ('announce', 'authenticate', 'await_result'):
         definitive = reply.recipient_id == RECIPIENT_ID and reply.error_code == 'modem_error'
-        status = 'unknown' if phase == 'await_result' and not definitive else 'failed'
+        status = 'unknown' if phase == 'await_result' and (not definitive or part['gateway_multipart']) else 'failed'
         db.execute('UPDATE sms_lab_parts SET phase=? WHERE native_id=?', (status, native))
-        finish(db, lease, status)
+        reason = 'The gateway rejected the SMS password' if reply.error_code == 'PASSWORD' else None
+        finish(db, lease, status, reason)
     return ()
 
 
@@ -331,10 +348,11 @@ def ussd_reply(db, run, reply, admission):
     elif phase in ('waiting', 'closing') and reply.kind == 'USSDERROR':
         status = 'failed' if phase == 'waiting' else 'unknown'
         db.execute('UPDATE sms_lab_ussd_steps SET phase=? WHERE native_id=?', (status, reply.request_id))
-        finish(db, lease, status)
+        reason = 'The gateway rejected the USSD password' if reply.error_code == 'PASSWORD' else None
+        finish(db, lease, status, reason)
         if request:
             balance.change(db, request, status, 'ussd_error')
-    elif phase == 'closing' and reply.kind == 'USSDEXIT':
+    elif phase in ('waiting', 'closing') and reply.kind == 'USSDEXIT':
         db.execute("UPDATE sms_lab_ussd_steps SET phase='closed' WHERE native_id=?", (reply.request_id,))
         finish(db, lease, 'closed')
     return ()
@@ -456,10 +474,13 @@ class SmsLedger:
             if plan['kind'] == 'ussd.start':
                 request = db.execute('SELECT command FROM ussd WHERE id=?', (plan['target_id'],)).fetchone()
                 try:
-                    return (send_ussd_step(db, lease.job_id, admission, request['command']),)
+                    packet = send_ussd_step(db, lease.job_id, admission, request['command'])
                 except ValueError:
                     finish(db, lease, 'failed')
                     return ()
+                if admission.mode == SMS_NATIVE:
+                    db.execute("UPDATE ussd SET status='waiting' WHERE id=?", (plan['target_id'],))
+                return (packet,)
             message = db.execute('SELECT text,recipient FROM messages WHERE id=?', (plan['target_id'],)).fetchone()
             try:
                 if request:
@@ -473,8 +494,10 @@ class SmsLedger:
                 finish(db, lease, 'failed')
                 return ()
             for ordinal, text in enumerate(parts, 1):
-                db.execute('INSERT INTO sms_lab_parts (job_id,ordinal,destination,text) VALUES(?,?,?,?)',
-                           (lease.job_id, ordinal, message['recipient'], text))
+                db.execute('INSERT INTO sms_lab_parts (job_id,ordinal,destination,text,gateway_multipart) VALUES(?,?,?,?,?)',
+                           (lease.job_id, ordinal, message['recipient'], text, wire.gateway_concatenates(text, admission.profile)))
+            if admission.mode == SMS_NATIVE:
+                db.execute("UPDATE messages SET status='dispatching' WHERE id=?", (plan['target_id'],))
             return (announce_next(db, lease.job_id, admission.profile),)
 
     def ussd_control(self, lease, peer, command=None):

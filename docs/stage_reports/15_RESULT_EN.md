@@ -65,6 +65,18 @@ The SMBT32 capture shows the selected slot's ATR and early card replies. Full ph
 
 `bash tools/test_postgres.sh --ui` passed 115 PostgreSQL tests and the portal DOM check. The Chromium check verified the line table and detail fields. `bash tools/test_postgres_restore.sh` verified backup and restore on schema 34.
 
+## GoIP-1 SMS and USSD bench profile
+
+The operator's GHSFVT-1.1-68-2 screenshot shows a local SMS in the gateway Inbox. It shows an operator restriction on SMS service. The supplied captures contain SMS keepalives. They contain no `RECEIVE` or correlated USSD result for this test. Hardware transmission and operator acceptance require a new test.
+
+| Requirement | Evidence and verification |
+|---|---|
+| SMS-01, G1-01 | The GoIP-1 sender builds the basic `RECEIVE` event. The original server looks up the client ID and password. OpenGoIP accepts this event from an allowed source before a keepalive or after a source port change. The same rules apply to `USSN`. The UDP test checks wrong credentials, source policy, save before ACK, and duplicate events. The server keeps SMSC and the reported send time when present. [GoIP-1 sender](../../research/firmware_analysis/results/g1_ata/annotated/00039aa4_FUN_00039aa4.c) · [UDP tests](../../tests_postgres/test_gateway_registration.py) |
+| SMS-03 to SMS-06 | The GoIP-1 firmware calculates segment counts in `msg_init` and sends subsequent parts in `do_send_finish`. The bench profile retains the full UTF-8 text in one UDP submission and gives the modem 90 seconds to reply. SMS submission and delivery remain separate. The firmware rewrites GSM TP-Status 0x30 to zero. A matched report with code zero shows **Delivery report received**. Defined final GSM failure codes show **Failed**. The server keeps multipart delivery unknown when it has only a single reference. [Segment count](../../research/firmware_analysis/results/g1_ata/annotated/00036558_FUN_00036558.c) · [SMS completion](../../research/firmware_analysis/results/g1_ata/annotated/00036000_FUN_00036000.c) · [Modem status report](../../research/firmware_analysis/results/g1_ata/annotated/000176e8_FUN_000176e8.c#L1645-L1661) |
+| USSD-01, USSD-02, COMP-P0-01 | The administrator selects the GHSFVT bench profile for the matching one-line gateway with a G610 modem. A user request uses `USSD` with the native request ID and password. The worker allows 60 seconds for the reply. The gateway's result supplies text and an ID. The result does not supply a menu state. The portal also shows each authenticated `USSN` event as a network notification. [GoIP-1 result builder](../../research/firmware_analysis/results/g1_ata/annotated/0002d1e4_FUN_0002d1e4.c) · [Operation](../NATIVE_DEPLOYMENT_EN.md#admit-sms-and-ussd) |
+
+`GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` passed eight PostgreSQL tests. Chromium verified selection and activation of the profile in the gateway card. `bash tools/test_postgres_restore.sh` verified backup and restore on schema 35.
+
 ## SIM Bank TCP close and SMS Client ID
 
 The `opengoip-both.JTJKPz.pcap` bench capture spans 16:38:47 to 16:41:43 Moscow time. All 215 packets use TCP 56012. The server returns the A1 frame for slot 129. The bank acknowledges this reply at the TCP layer. The server sends FIN approximately 120 seconds after the last data from slot 129. The capture shows no new SIM Bank connection or frame for slot 101. The gateway sends 21 A50 reset requests. The capture cannot show why slot 101 did not connect.

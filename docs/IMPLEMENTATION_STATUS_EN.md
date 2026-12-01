@@ -8,7 +8,7 @@ Stage 02 added a FastAPI backend with PostgreSQL, migrations, a SQLite import, a
 
 Stage 03 added sites, device profiles, SIM sources, and group permissions to PostgreSQL. A synthetic worker verifies durable attempts, leases, fencing, outbox events, and restart recovery. See the [inventory and jobs guide](INVENTORY_AND_JOBS_EN.md) and [stage report](stage_reports/03_RESULT_EN.md).
 
-Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage 15 connects the ledger to the native UDP listener for admitted single-segment SMS and one-shot USSD. Hardware acceptance remains pending. [Lab guide](SMS_USSD_LAB_EN.md) · [Stage report](stage_reports/15_RESULT_EN.md)
+Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage 15 connects the ledger to the native UDP listener. Schema 35 adds the GoIP-1 bench profile for gateway-generated multipart SMS and one-shot USSD. The listener saves authenticated incoming SMS and USSD notifications. Hardware acceptance remains pending. [Lab guide](SMS_USSD_LAB_EN.md) · [Stage report](stage_reports/15_RESULT_EN.md#goip-1-sms-and-ussd-bench-profile)
 
 Stage 05 added the RADMIN duplex codec, scoped PostgreSQL leases, and isolated reverse-web handling for synthetic devices. Stage 15 connects this path to the native TCP listener. [Lab guide](RADMIN_LAB_EN.md) · [Stage report](stage_reports/15_RESULT_EN.md)
 

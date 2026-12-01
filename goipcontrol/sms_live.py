@@ -6,21 +6,22 @@ from time import monotonic
 
 from goipcore import sms_wire as wire
 from portal.db import uid
+from portal.resources import APIError
 
 from . import gateway_registration as registration
+from . import sms_profiles
 from .database import Connection
 from .jobs import JobQueue, QueueError, queue_in_transaction
 from .sms_lab import Admission, SmsLedger, SMS_NATIVE, identity_stamp, lease_for
 
 
 LOG = logging.getLogger(__name__)
-PROFILE = wire.Profile('native-sms-utf8')
+PROFILE = sms_profiles.DEFAULT_PROFILE
 ADMISSIONS = (
-    'SELECT c.*, l.id AS line_id,host(c.peer_ip) AS host FROM gateway_credentials c '
+    'SELECT c.*,l.id AS line_id,host(c.peer_ip) AS host,p.id AS profile_id FROM gateway_credentials c '
     'JOIN devices d ON d.id=c.device_id JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line '
     'JOIN device_profiles p ON p.id=d.profile_id '
-    "WHERE d.enabled=1 AND c.protocol='sms' AND p.code='native-sms-utf8' AND p.evidence_kind='hardware' "
-    'AND p.model=d.model AND p.firmware=d.firmware AND c.peer_port IS NOT NULL '
+    f"WHERE d.enabled=1 AND c.protocol='sms' AND {sms_profiles.ADMITTED} AND c.peer_port IS NOT NULL "
     "AND c.last_seen > clock_timestamp()-interval '60 seconds' "
 )
 
@@ -30,6 +31,17 @@ def admit_job(db, job_id):
         queue_in_transaction(db, job_id, SMS_NATIVE)
     except QueueError:
         return False
+    message = db.execute(
+        "SELECT m.text,p.profile_id FROM jobs j JOIN job_plans p ON p.job_id=j.id JOIN messages m ON m.id=j.target_id "
+        "WHERE j.id=? AND j.kind='sms.send'", (job_id,),
+    ).fetchone()
+    if message:
+        try:
+            wire.segments(message['text'], sms_profiles.wire_profile(message['profile_id']))
+        except UnicodeError as error:
+            raise APIError(422, 'The SMS contains characters that the gateway cannot encode.') from error
+        except ValueError as error:
+            raise APIError(422, str(error)) from error
     return True
 
 
@@ -46,7 +58,8 @@ class NativeSms:
             return None
         peer = (entry['host'], entry['peer_port'])
         prefix = f"native/{entry['generation']}/{peer[0]}:{peer[1]}/"
-        admission = Admission(entry['line_id'], entry['wire_id'], registration.decrypt(self.key, entry), 1, PROFILE,
+        profile = sms_profiles.wire_profile(entry['profile_id'])
+        admission = Admission(entry['line_id'], entry['wire_id'], registration.decrypt(self.key, entry), 1, profile,
                               native_generation=entry['generation'])
         session = db.execute('SELECT peer,identity_stamp FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL',
                              (entry['line_id'],)).fetchone()
@@ -60,7 +73,7 @@ class NativeSms:
 
     def receive(self, payload, peer):
         try:
-            if payload.startswith((b'req:', b'DELIVER:', b'USSN:')):
+            if payload.startswith((b'req:', b'DELIVER:')):
                 event = wire.parse_event(payload, PROFILE)
                 with Connection(self.settings) as db:
                     entry = db.execute(ADMISSIONS + ' AND c.peer_ip=?::inet AND c.peer_port=? AND c.wire_id=?',

@@ -325,6 +325,16 @@ try {
   assert.equal(await form.locator('select[name="line_id"] option').count(),1);
   await form.getByText('No gateway line has a confirmed SIM with current cellular registration.').waitFor();
   await form.getByRole('button',{name:'Cancel',exact:true}).click();
+  await page.goto(new URL('#gateways',fixture.url).href);
+  const benchGateway=page.getByRole('row').filter({hasText:'Pending binding gateway'});
+  await benchGateway.getByRole('button',{name:'Open',exact:true}).click();
+  await page.getByRole('button',{name:'Hardware profile',exact:true}).click();
+  await page.getByRole('heading',{name:'Hardware profile',exact:true}).waitFor();
+  await form.locator('select[name="profile_id"]').selectOption('ghsfvt-68-2-sms-bench');
+  await form.getByRole('button',{name:'Save profile',exact:true}).click();
+  await page.getByText('Hardware profile saved.',{exact:true}).waitFor();
+  assert.equal(await form.getByLabel('Firmware',{exact:true}).inputValue(),'GHSFVT-1.1-68-2');
+  await form.getByRole('button',{name:'Close',exact:true}).click();
   await page.goto(new URL('#sim-summary',fixture.url).href);
   const tile=page.locator('.kpi').first();
   await tile.waitFor();

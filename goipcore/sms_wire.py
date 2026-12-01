@@ -31,6 +31,9 @@ class Profile:
     report_window_seconds: int = 600
     delivery_states: tuple[tuple[int, str], ...] = ()
     menu_prefix: str | None = None
+    gateway_multipart: bool = False
+    sms_result_seconds: int | None = None
+    ussd_result_seconds: int | None = None
 
     def __post_init__(self):
         if not self.name or self.wire_encoding not in ('utf-8', 'ascii', 'cp1251'):
@@ -45,6 +48,10 @@ class Profile:
             raise ValueError('Invalid delivery mapping')
         if self.menu_prefix == '':
             raise ValueError('An interactive marker must contain text')
+        if self.gateway_multipart and self.allow_independent_parts:
+            raise ValueError('Select one multipart method')
+        if any(value is not None and not 1 <= value <= 90 for value in (self.sms_result_seconds, self.ussd_result_seconds)):
+            raise ValueError('Invalid modem result deadline')
 
 
 @dataclass(frozen=True)
@@ -153,8 +160,10 @@ def parse_event(raw: bytes, profile: Profile) -> Event:
     elif kind == 'RECEIVE':
         if b'srcnum' not in fields:
             raise ValueError('Missing sender')
-        # Alphanumeric SMS senders can occur. Keep the bounded source token.
-        metadata['srcnum'] = token(fields[b'srcnum']).decode('ascii')
+        sender = fields[b'srcnum'].decode(profile.wire_encoding)
+        if not 1 <= len(fields[b'srcnum']) <= 128 or not sender.isprintable() or not sender.strip():
+            raise ValueError('Invalid SMS sender')
+        metadata['srcnum'] = sender
         for name in (b'smscnum', b'senttime'):
             if name in fields:
                 metadata[name.decode('ascii')] = fields[name].decode(profile.wire_encoding)
@@ -185,7 +194,9 @@ def parse_reply(raw: bytes, profile: Profile) -> Reply:
     if kind in ('USSD', 'USSDERROR'):
         if tail is None or (kind == 'USSDERROR' and not tail):
             raise ValueError('Missing USSD result')
-        return Reply(kind, request_id, text=tail.decode(profile.wire_encoding) if kind == 'USSD' else None)
+        if kind == 'USSD':
+            return Reply(kind, request_id, text=tail.decode(profile.wire_encoding))
+        return Reply(kind, request_id, error_code='PASSWORD' if tail.rstrip(b'\r\n') == b'PasswordError' else None)
     if kind in ('PASSWORD', 'SEND', 'DONE', 'USSDEXIT'):
         if tail is not None and tail.strip(b'\r\n'):
             raise ValueError('Unexpected reply data')
@@ -195,7 +206,7 @@ def parse_reply(raw: bytes, profile: Profile) -> Reply:
     if fields and re.fullmatch(rb'[0-9]{1,10}', fields[0]):
         recipient = integer(fields.pop(0))
     if kind == 'ERROR':
-        if not fields:
+        if not fields and recipient is None:
             raise ValueError('Missing error detail')
         detail = fields[0] if fields else b''
         code = detail.decode('ascii') if detail in (b'PASSWORD', b'SENDID', b'too_many_sends_in_server') else None
@@ -245,16 +256,31 @@ def ussd_exit(request_id: int, key: bytes) -> bytes:
     return b'USSDEXIT ' + number(request_id) + b' ' + token(key)
 
 
-def segments(text: str, profile: Profile) -> tuple[str, ...]:
+def sms_widths(text: str, profile: Profile) -> tuple[list[int], bool]:
     if not text or '\0' in text:
         raise ValueError('Invalid SMS text')
     gsm = all(char in GSM_BASIC or char in GSM_EXTENSION for char in text)
     if not gsm and not profile.allow_utf16 and any(ord(char) > 0xFFFF for char in text):
         raise ValueError('The profile requires UCS-2 text')
     widths = [(2 if char in GSM_EXTENSION else 1) if gsm else len(char.encode('utf-16-be')) // 2 for char in text]
+    return widths, gsm
+
+
+def gateway_concatenates(text: str, profile: Profile) -> bool:
+    # The gateway can use UCS-2 even for GSM-7 text.
+    return profile.gateway_multipart and len(text) > 70
+
+
+def segments(text: str, profile: Profile) -> tuple[str, ...]:
+    widths, gsm = sms_widths(text, profile)
     single_limit, split_limit = (160, 153) if gsm else (70, 67)
     if sum(widths) <= single_limit:
         encode_text(text, profile)
+        return (text,)
+    if profile.gateway_multipart:
+        encode_text(text, profile)
+        if sum(widths) > 3000 or len(text.encode('utf-16-be')) > 3000:
+            raise ValueError('SMS exceeds the gateway message limit')
         return (text,)
     if not profile.allow_independent_parts:
         raise ValueError('The profile has no verified multipart method')

@@ -1,32 +1,49 @@
-"""Store authenticated GoIP RECEIVE events from a current UDP endpoint."""
+"""Store authenticated inbound SMS and USSD notifications."""
 
 import hmac
 
 from portal.db import uid
 
+from . import device_connections, gateway_sim
 
-def receive(db, key, credential, event, peer, keepalive_seconds):
+
+def receive(db, key, credential, event, peer):
     line = db.execute(
-        'SELECT l.id,b.sim_id FROM gateway_credentials c JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line '
+        'SELECT l.id,c.device_id,c.line,(c.peer_ip=?::inet AND c.peer_port=?) AS current_peer '
+        'FROM gateway_credentials c JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line '
         'JOIN devices d ON d.id=c.device_id '
-        "LEFT JOIN bindings b ON b.line_id=l.id AND b.observed_state='bound' AND b.desired_state='bound' "
-        "WHERE c.generation=? AND c.protocol='sms' AND d.enabled=1 AND c.peer_ip=?::inet AND c.peer_port=? "
-        "AND c.last_seen + (? * INTERVAL '1 second') > clock_timestamp()",
-        (credential['generation'], peer[0], peer[1], keepalive_seconds),
+        "WHERE c.generation=? AND c.protocol='sms' AND d.enabled=1 AND (c.source_ip IS NULL OR c.source_ip=?)",
+        (*peer, credential['generation'], peer[0]),
     ).fetchone()
     if line is None:
         return False
-    fingerprint = hmac.digest(key, b'native-sms-receive/' + event.fingerprint.encode('ascii'), 'sha256')
+    prefix = b'native-sms-receive/' if event.kind == 'RECEIVE' else b'native-sms-ussn/'
+    fingerprint = hmac.digest(key, prefix + event.fingerprint.encode('ascii'), 'sha256')
     saved = db.execute(
         'INSERT INTO native_sms_receive (credential_generation,sequence,fingerprint) VALUES (?,?,?) '
         'ON CONFLICT (credential_generation,sequence,fingerprint) DO UPDATE SET received_at=clock_timestamp() '
         "WHERE native_sms_receive.received_at < clock_timestamp() - interval '10 minutes'",
         (credential['generation'], event.sequence, fingerprint),
     )
-    if saved.rowcount:
+    if not saved.rowcount:
+        return True
+    if event.kind == 'RECEIVE':
+        sim = None
+        if line['current_peer']:
+            report = gateway_sim.binding_reports(db, [line['id']])[line['id']]
+            if report['observed_state'] == 'bound' and report['gateway_report_fresh']:
+                sim = report['sim_id']
         db.execute(
-            'INSERT INTO messages (id,direction,line_id,sim_id,sender,text,status,created_at) '
-            "VALUES (?,'incoming',?,?,?,?,'received',clock_timestamp()::text)",
-            (uid(), line['id'], line['sim_id'], event.metadata['srcnum'], event.text),
+            'INSERT INTO messages (id,direction,line_id,sim_id,sender,text,smsc,sender_timestamp,status,created_at) '
+            "VALUES (?,'incoming',?,?,?,?,?,?,'received',clock_timestamp()::text)",
+            (uid(), line['id'], sim, event.metadata['srcnum'], event.text,
+             event.metadata.get('smscnum'), event.metadata.get('senttime')),
         )
+    else:
+        db.execute(
+            "INSERT INTO ussd (id,line_id,command,response,status,created_at) VALUES (?,?,'',?,'notification',clock_timestamp()::text)",
+            (uid(), line['id'], event.text),
+        )
+    device_connections.write(db, 'sms', 'udp', 'observed', peer, line['device_id'], line['line'],
+                             reason='sms_received' if event.kind == 'RECEIVE' else 'ussd_notification')
     return True
