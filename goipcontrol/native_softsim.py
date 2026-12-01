@@ -15,6 +15,7 @@ IDLE_SECONDS = 120
 DUPLICATE_SECONDS = 2
 READ = {0xB0, 0xB2, 0xC0, 0xF2}
 WRITE = {0xA4, 0x88, 0xD6, 0xDC}
+DEFAULT_T0_PPS = b'\xff\x00\xff'
 
 
 def open_card(db, settings, pair, job_id):
@@ -34,13 +35,16 @@ def open_card(db, settings, pair, job_id):
     if not grant:
         raise SoftSimError('The SoftSIM already has a card or line owner')
     card = SoftSimCard(settings, vault, card_grant(grant), TEMPLATES[pair['template']], pair['mnc_length'])
-    return LocalCard(card)
+    return LocalCard(card, ghsfvt_long=pair['firmware'].startswith('GHSFVT-') and pair['data_format'] == 'long')
 
 
 class LocalCard:
-    def __init__(self, card):
+    def __init__(self, card, *, ghsfvt_long=False):
         self.card = card
+        self.ghsfvt_long = ghsfvt_long
         self.ready = False
+        self.pps_allowed = False
+        self.apdu_complete = False
         self.header = bytearray()
         self.command = None
         self.seen = OrderedDict()
@@ -55,11 +59,14 @@ class LocalCard:
         self.command = None
         self.header.clear()
         self.ready = False
+        self.apdu_complete = False
         atr = self.card.reset()
         self.ready = True
+        self.pps_allowed = self.ghsfvt_long
         return atr
 
     def process(self, frame):
+        self.apdu_complete = False
         timestamp = monotonic()
         if not self.ready or timestamp - self.seen.get(frame.sequence, float('-inf')) < DUPLICATE_SECONDS:
             return b''
@@ -70,6 +77,16 @@ class LocalCard:
         fragment = frame.payload
         if self.command is None:
             self.header.extend(fragment)
+            if self.pps_allowed and self.header.startswith(DEFAULT_T0_PPS[:1]):
+                if self.header == DEFAULT_T0_PPS:
+                    self.pps_allowed = False
+                    self.header.clear()
+                    # The GHSFVT Long exchange carries PPS0 and PCK back from the bank.
+                    return DEFAULT_T0_PPS[1:]
+                if DEFAULT_T0_PPS.startswith(self.header):
+                    return b''
+                raise ValueError('Unsupported GHSFVT PPS request')
+            self.pps_allowed = False
             if len(self.header) < 5:
                 return b''
             fragment = bytes(self.header)
@@ -82,4 +99,8 @@ class LocalCard:
         if not self.command.complete:
             return procedure
         command, self.command = self.command, None
-        return procedure + command.response(self.card.transmit(command.apdu()))
+        result = command.response(self.card.transmit(command.apdu()))
+        self.apdu_complete = True
+        # A complete Long command already contains the write data. A split
+        # command still gets INS while its body is pending.
+        return result if self.ghsfvt_long else procedure + result

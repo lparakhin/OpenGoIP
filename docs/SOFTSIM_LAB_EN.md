@@ -48,6 +48,8 @@ Use **Edit** to change the label, group, identifiers, MSISDN, or MNC length afte
 
 A local SoftSIM uses the authenticated GoIP connection without a SIM Bank slot. The adapter implements direct-convention T=0 with full-block INS procedure bytes. Hardware acceptance must cover the gateway's ATR handling, APDU transport, and firmware for this profile. [Native SIM command contracts](SIM_COMMAND_CONTRACTS_EN.md)
 
+For enrolled GHSFVT firmware with **Long Command**, the adapter handles the startup exchange seen on GoIP-1 with the G610 modem. After ATR, it answers the default T=0 `FF 00 FF` request with `00 FF`. For a write command that includes its full body, it returns the status word. For a write header that still needs a body, it sends INS to request the body. The configured gateway profile must include **Use SoftSIM with direct T=0**. [Captured exchange](stage_reports/15_RESULT_EN.md#ghsfvt-long-command-review)
+
 ## Recovery and anti-replay
 
 The lab grants one active session per card and line. Each session fixes the binding generation, profile revision, and credential version. Reset clears file selection, pending response, and the duplicate exchange cache. A duplicate request ID with the same APDU can use a cached response only in the current card epoch and active lease. The cache has a fixed size. An evicted ID is stale.

@@ -248,7 +248,7 @@ tcpdump -nn -tt -q -r "$capture" > "${capture%.pcap}.headers.txt"
 
 While the capture is running, use the SIM Bank web interface to check **Use External SIM Server** and **SIM Server** mode. Check the server address, TCP, and power for the selected slot. If the slot has no connection and is not in use, switch its power off and on from the device web interface. Record the time and slot number. Check for an **Accepted** event for that slot in **Device connections**. An assignment that is waiting for the slot starts automatically when the server sees the live slot and the assigned card.
 
-If the VPS capture has no SIM Bank packets, capture the same test at two points. Start the VPS capture first. Start the second capture on the SIM Bank's LAN, on the router's LAN interface or a switch mirror port. Use the interface that sees the bank's packets. Replace the example interface and address with the real values.
+Capture the same test at two points if the assigned slot is missing or the VPS retransmits card data without a TCP acknowledgment. Start the VPS capture first. Start the second capture on the SIM Bank's LAN, on the router's LAN interface or a switch mirror port. Use the interface that sees the bank's packets. Replace the example interface and address with the real values.
 
 ```sh
 umask 077

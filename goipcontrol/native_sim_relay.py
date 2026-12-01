@@ -18,7 +18,7 @@ LOG = logging.getLogger(__name__)
 TCP_MODES = ('tcp', 'tcp_rc4')
 ATTEMPT_SECONDS = 90
 BUFFER_LIMIT = 32 * wire.MAX_FRAME
-ROUTE_DISCOVERY = (*wire.REGISTER, *wire.BANK_TEXT_LENGTHS)
+ROUTE_DISCOVERY = (*wire.REGISTER, 10, *wire.BANK_TEXT_LENGTHS)
 LIVE_PAIR = (
     "SELECT b.id,b.generation,b.desired_state,s.slot_id,s.iccid,s.imsi,"
     "m.wire_id AS line_wire,m.generation AS line_generation,"
@@ -41,7 +41,7 @@ LIVE_PAIR = (
 )
 LIVE_SOFTSIM = (
     'SELECT b.id,b.generation,b.line_id,b.sim_id,p.template,p.revision,p.credential_version,p.mnc_length,'
-    'm.wire_id AS line_wire,m.generation AS line_generation '
+    'm.wire_id AS line_wire,m.generation AS line_generation,m.data_format,d.firmware '
     'FROM bindings b JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1 '
     'JOIN device_profiles f ON f.id=d.profile_id AND f.model=d.model AND f.firmware=d.firmware '
     'JOIN sims s ON s.id=b.sim_id AND s.enabled=1 AND s.group_id IS NOT DISTINCT FROM d.group_id '
@@ -284,10 +284,8 @@ class NativeRelay:
             route.bank.generation, route.bank.connection_id,
         ) and slot_matches(pair))
 
-    async def attach(self, session, *, local_only=False):
+    async def attach(self, session, *, handshake_started=False):
         for pair in await asyncio.to_thread(self.candidates, session):
-            if local_only and 'bank_wire' in pair:
-                continue
             line = self.sessions.get((wire.MODULE, pair['line_wire']))
             bank = self.sessions.get((wire.BANK, pair['bank_wire'])) if 'bank_wire' in pair else None
             if not line or line.writer.is_closing() or ('bank_wire' in pair and (not bank or bank.writer.is_closing())):
@@ -309,6 +307,10 @@ class NativeRelay:
             self.routes[line.connection_id] = route
             if bank:
                 self.routes[bank.connection_id] = route
+            if handshake_started:
+                # GHSFVT plain TCP does not recognize 201 as a split point.
+                # A control immediately before the reply can hide it.
+                continue
             controls = [wire.ControlFrame(line.wire_id, 91, 1).encode()]
             if job_id:
                 controls.append(wire.ControlFrame(line.wire_id, 40).encode())
@@ -328,7 +330,7 @@ class NativeRelay:
                     await self.attach(session)
                     route = self.routes.get(session.connection_id)
                 elif frame.command in (50, 200):
-                    await self.attach(session, local_only=True)
+                    await self.attach(session, handshake_started=True)
                     route = self.routes.get(session.connection_id)
                 if not route:
                     if frame.command in (50, 200):
@@ -336,6 +338,10 @@ class NativeRelay:
                             50: 'card_reset_pending', 200: 'peer_type_pending',
                         }[frame.command])
                     return
+            if frame.command == 10 and route.bank is session:
+                if not route.line.send(frame.relay(route.line.wire_id)):
+                    await self.close_route(session)
+                return
             if frame.command not in wire.RELAY_COMMANDS:
                 return
             if route.local:
@@ -374,7 +380,7 @@ class NativeRelay:
                 data = atr
             elif frame.command == 0:
                 data = await asyncio.to_thread(route.local.process, frame)
-                if len(data) > 1 and not route.bank_data:
+                if route.local.apdu_complete and not route.bank_data:
                     await asyncio.to_thread(self.checkpoint, route, session, peer, frame, local_data=True)
                     route.bank_data = True
             else:

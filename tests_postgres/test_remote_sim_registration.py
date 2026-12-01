@@ -138,13 +138,19 @@ class RemoteSimRegistrationTests(PostgresCase):
             path = '/api/v1/bindings/' + binding['id']
             write('PATCH', 'devices/' + self.gateway, {'profile_id': None})
             self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_profile_required')
+            ghsfvt_long = mode == 'tcp'
+            firmware = 'GHSFVT-1.1-68-2' if ghsfvt_long else 'Fixture v1'
             profile = write('POST', 'device-profiles', {
-                'code': 'native-sim-framed', 'model': 'Fixture', 'firmware': 'Fixture v1', 'device_kind': 'gateway',
+                'code': 'native-sim-framed', 'model': 'Fixture', 'firmware': firmware, 'device_kind': 'gateway',
                 'evidence_kind': 'hardware', 'evidence_ref': 'Synthetic test of the hardware policy',
                 'capabilities': ['softsim.t0'], 'revision': revision,
             })['id']
-            write('PATCH', 'devices/' + self.gateway,
-                  {'model': 'Fixture', 'firmware': 'Fixture v1', 'profile_id': profile})
+            def admit_profile():
+                write('PATCH', 'devices/' + self.gateway,
+                      {'model': 'Fixture', 'firmware': firmware, 'profile_id': profile})
+
+            if not ghsfvt_long:
+                admit_profile()
 
             async def exercise():
                 listener = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
@@ -175,13 +181,27 @@ class RemoteSimRegistrationTests(PostgresCase):
 
                     try:
                         self.assertEqual(await send(3, 10), await receive(32))
-                        self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
-                        self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
+                        if ghsfvt_long:
+                            await send(200, ID)
+                            async with asyncio.timeout(3):
+                                while not admin.get('/api/v1/device-connections', params={
+                                    'device_id': self.gateway, 'result': 'pending',
+                                }).json()['items']:
+                                    await asyncio.sleep(0.02)
+                            admit_profile()
+                        else:
+                            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
+                            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
                         await send(200, 11)
                         self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
                         await send(50, ID)
                         await data(b'\x3b\x00')
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_atr_sent')
+                        if ghsfvt_long:
+                            # The bench sends this before its first SELECT in Long mode.
+                            await send(0, 100, bytes.fromhex('ff00ff'))
+                            await data(bytes.fromhex('00ff'))
+                            self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_atr_sent')
                         await send(0, 12, bytes.fromhex('a0a4000002'))
                         await data(b'\xa4')
                         await send(0, 13, bytes.fromhex('2fe2'))
@@ -189,9 +209,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await send(0, 14, bytes.fromhex('a0b000000a'))
                         await data(bytes.fromhex('b0981000000000000000109000'))
                         await send(0, 15, bytes.fromhex('a0a40000027f20'))
-                        await data(bytes.fromhex('a49f16'))
+                        await data(bytes.fromhex('9f16' if ghsfvt_long else 'a49f16'))
                         await send(0, 16, bytes.fromhex('a0a40000026fad'))
-                        await data(bytes.fromhex('a49f0f'))
+                        await data(bytes.fromhex('9f0f' if ghsfvt_long else 'a49f0f'))
                         await send(0, 17, bytes.fromhex('a0b0000003'))
                         await data(bytes.fromhex('b00000009000'))
                         with Connection(self.settings) as db, db.write_transaction():
@@ -238,7 +258,14 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertEqual(client.get(self.path(device)).json()['sim'][0]['transport'], 'tcp')
             asyncio.run(self.exercise_relay(client, headers, 'tcp', b''))
 
-    async def exercise_relay(self, client, headers, mode, bank_cipher):
+    def test_gateway_reset_can_start_a_physical_route_between_keepalives(self):
+        with self.client() as client:
+            headers = self.login(client)
+            self.provision(client, headers, self.gateway, 'tcp', source=None)
+            self.provision(client, headers, self.bank, 'tcp', source=None, base_id=1)
+            asyncio.run(self.exercise_relay(client, headers, 'tcp', b'', late_reset=True))
+
+    async def exercise_relay(self, client, headers, mode, bank_cipher, *, late_reset=False):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.0/8'))
         cipher = CIPHER.encode()
         imsi, iccid = '250020123456789', '8912345678901234567'
@@ -298,36 +325,45 @@ class RemoteSimRegistrationTests(PostgresCase):
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 101, 12)
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(module_reader.read(1), 0.15)
-                bank_writer.close()
-                await bank_writer.wait_closed()
-                async with asyncio.timeout(5):
-                    while not client.get('/api/v1/device-connections', params={
-                        'device_id': self.bank, 'result': 'closed',
-                    }).json()['items']:
-                        await asyncio.sleep(0.02)
-                assignment = post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
-                binding_path = '/api/v1/bindings/' + assignment['id']
-                self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'bank_sim_registration_missing')
-                module_writer.write(encode(reference.authenticated_packet(
-                    ID, 50, wire.MODULE, ID, PASSWORD.encode(), b'',
-                ), wire.MODULE))
-                await exchange(module_writer, module_reader, ID, wire.MODULE, 101, 13)
-                with self.assertRaises(TimeoutError):
-                    await asyncio.wait_for(module_reader.read(1), 0.1)
+                if late_reset:
+                    assignment = post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
+                    binding_path = '/api/v1/bindings/' + assignment['id']
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                    with self.assertRaises(TimeoutError):
+                        await asyncio.wait_for(module_reader.read(1), 0.1)
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 200, ID, destination=bank_id)
+                else:
+                    bank_writer.close()
+                    await bank_writer.wait_closed()
+                    async with asyncio.timeout(5):
+                        while not client.get('/api/v1/device-connections', params={
+                            'device_id': self.bank, 'result': 'closed',
+                        }).json()['items']:
+                            await asyncio.sleep(0.02)
+                    assignment = post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
+                    binding_path = '/api/v1/bindings/' + assignment['id']
+                    self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'bank_sim_registration_missing')
+                    module_writer.write(encode(reference.authenticated_packet(
+                        ID, 50, wire.MODULE, ID, PASSWORD.encode(), b'',
+                    ), wire.MODULE))
+                    await exchange(module_writer, module_reader, ID, wire.MODULE, 101, 13)
+                    with self.assertRaises(TimeoutError):
+                        await asyncio.wait_for(module_reader.read(1), 0.1)
 
-                bank_reader, bank_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
-                bank_writer.write(bank_report(93, 101, b'') + bank_report(76, 102, imsi.encode()) +
-                                  bank_report(77, 103, (iccid + 'F').encode()) + bank_report(0, 104, b'\x3b\x00'))
-                await bank_writer.drain()
-                with self.assertRaises(TimeoutError):
-                    await asyncio.wait_for(module_reader.read(1), 0.1)
-                self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'bank_sim_registration_missing')
-                await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 101)
-                self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
-                self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
-                await exchange(module_writer, bank_reader, ID, wire.MODULE, 200, ID, destination=bank_id)
-                await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                    bank_reader, bank_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
+                    bank_writer.write(bank_report(93, 101, b'') + bank_report(76, 102, imsi.encode()) +
+                                      bank_report(77, 103, (iccid + 'F').encode()) + bank_report(0, 104, b'\x3b\x00'))
+                    await bank_writer.drain()
+                    with self.assertRaises(TimeoutError):
+                        await asyncio.wait_for(module_reader.read(1), 0.1)
+                    self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'bank_sim_registration_missing')
+                    await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 101)
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 200, ID, destination=bank_id)
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
                 await exchange(bank_writer, module_reader, bank_id, wire.BANK, 201, 14, destination=ID)
+                await exchange(bank_writer, module_reader, bank_id, wire.BANK, 10, bank_id, destination=ID)
                 atr = b'\x3b\x00\x78\x56\x21\x43'
                 if mode == 'tcp':
                     # Preserve a header-like value inside the card bytes. Only the real

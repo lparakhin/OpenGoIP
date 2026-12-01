@@ -30,6 +30,24 @@ At 16:56:03.738, the server sends the next A0 to slot 101. It retransmits the sa
 |---|---|
 | COMP-P0-03, SIM-04, SIM-07 | The listener discards an early authenticated bank A0 when the connection already identifies the peer. It keeps the TCP connection open for A1. `test_remote_sim_registration` checks A76, A77, and A0 before A1. It checks that these frames create no slot or card record before A1. The bench capture verifies the first card exchange. Full cellular registration still requires a hardware check. [Registration sequence](../REMOTE_SIM_REGISTRATION_EN.md#configure-the-device) |
 
+## GHSFVT Long Command review
+
+The bench GoIP-1 uses GHSFVT-1.1-68-2 and G610_V0C.58.0D_T1B. In `opengoip-both.UJuM1D.pcap`, frames 460 to 534 show C91/C40, signed peer-type A200/A201, the reset, and the 22-byte ATR on the gateway connection. Frames 538 to 562 show the A0 bodies below. The third response starts with INS `C0` and ends with status `90 00`.
+
+| Gateway A0 body | Bank reply body |
+|---|---|
+| `FF 00 FF` | `00 FF` |
+| `A0 A4 00 00 02 7F 20` | `9F 17` |
+| `A0 C0 00 00 17` | `C0`, 23 file data bytes, `90 00` |
+
+Frame 570 carries the next SELECT to the bank. The VPS retransmits those TCP bytes. The capture ends before a TCP acknowledgment for those bytes. The previous ATR and card replies show that the route was active. The capture does not locate the loss on the network path. [Capture procedure](../NATIVE_DEPLOYMENT_EN.md#read-equipment-details-and-inspect-traffic)
+
+The third-party PC/SC emulator starts an ATR timer after A200. The bench trace shows A200/A201 first, then two A50 reset requests. The bank sends its ATR about 1.56 seconds after the last forwarded A50. This trace gives one timing sample for the physical bank. SoftSIM ATR timing on this modem still requires a bench check. [Emulator comparison](../GoIP_SIM_GitHub_Comparison_EN.md)
+
+SIM-01, SIM-06, SIM-07, COMP-P0-04. The native worker can start a pending route on an authenticated A200 or A50. It continues the active handshake without C91 or C40. A preceding control can hide the 201 reply because the GHSFVT plain TCP receiver omits 201 from its list of message boundaries. The worker forwards A10 from the live bank slot on that route. Scheduler forwards the signed bank state by changing its destination ID. The GHSFVT dispatcher handles A10 as SIM change. [Scheduler state handler](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805a19e_handle_sim_state.c) · [GoIP-1 dispatcher](../../research/firmware_analysis/results/g1_smb_module/annotated/0000c8b4_FUN_0000c8b4.c) · [GoIP-1 plain TCP receiver](../../research/firmware_analysis/results/g1_smb_module/annotated/0000c0c8_FUN_0000c0c8.c) · [Worker](../../goipcontrol/native_sim_relay.py)
+
+SSIM-11 to SSIM-14. The GHSFVT Long Command adapter uses the captured PPS request and reply. It returns the status word for a complete SELECT, and it retains the INS procedure byte for a split write header and for read data. `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks PPS, complete and split writes, bank state relay, and a reset that opens a route between keepalives. The socket fixtures use synthetic card data after the captured negotiation. SoftSIM startup and cellular registration on the physical gateway remain to be verified. [Adapter](../../goipcontrol/native_softsim.py) · [Tests](../../tests_postgres/test_remote_sim_registration.py)
+
 ## SIM Bank TCP close and SMS Client ID
 
 The `opengoip-both.JTJKPz.pcap` bench capture spans 16:38:47 to 16:41:43 Moscow time. All 215 packets use TCP 56012. The server returns the A1 frame for slot 129. The bank acknowledges this reply at the TCP layer. The server sends FIN approximately 120 seconds after the last data from slot 129. The capture shows no new SIM Bank connection or frame for slot 101. The gateway sends 21 A50 reset requests. The capture cannot show why slot 101 did not connect.
