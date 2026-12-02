@@ -43,11 +43,11 @@ Registration covers signed A1, A3, and A101 frames. The listener echoes a valid 
 
 An SMBT32 can send a signed A93 report before its A1 registration. The listener checks the report and keeps the connection open for A1. It also accepts the bank's known state and identity reports on the connection. Only A1 records a bank registration. The firmware sends A1 for a slot when the card is inserted and the slot is powered on. Check **Install / Remove SIM Cards** on the bank to verify the slot state. [Firmware reconnect](../research/firmware_analysis/results/smb_sim/annotated/0000b440_FUN_0000b440.c#L34-L45) · [Firmware keepalive](../research/firmware_analysis/results/smb_sim/annotated/0000a278_FUN_0000a278.c#L29-L45)
 
-The bank can also send signed A0 with an ATR before A1. The listener checks the signature and discards this startup ATR. A route can use the slot after A1 and a matching card identity.
-
-During startup, an SMBT32 can send A76, A77, and an A0 frame with the ATR before A1. The listener holds authenticated A76 and A77 reports in memory for that connection. When the same slot registers with A1 on that connection, the listener saves the card identifiers with the slot registration. A11, A93, or a connection close clears the pending identifiers. The listener discards the startup ATR. A route still requires A1 and a matching card.
+During startup, an SMBT32 can send A76, A77, and an A0 frame with the ATR before A1. The listener holds these authenticated reports for that connection. When the same slot registers with A1, the listener saves the card identifiers. It saves a valid startup ATR for the identified SIM when the bank reports a matching ICCID on the same connection. A11, A93, or a connection close clears pending evidence. A route can use the slot after A1 and a matching card identity.
 
 On TCP with RC4, the listener uses the eligible transport keys to read the length of the first frame. The first frame can contain an identity report. The listener authenticates the complete frame before it uses the report.
+
+Open a SIM in **SIM cards** to see its ATR. For a physical SIM, the detail shows the source and time of the last valid ATR. For SoftSIM, the detail shows the ATR from the card template. To inspect an assigned card exchange, open the line in **GoIP lines** and select **Refresh APDU**. Operators and administrators can see the last 24 events for the route. An event can show an APDU header or a response status word. The portal shows only the size and direction of data fragments that it cannot classify. The log excludes command and response bodies.
 
 Open **Device connections** and select **Remote SIM** and **All devices** to inspect rejections. A password or signature mismatch means the wire ID matches an enabled endpoint and the signature check failed. A reported wire ID on a rejection is an unverified value from the packet. No passwords or signatures appear in the log.
 

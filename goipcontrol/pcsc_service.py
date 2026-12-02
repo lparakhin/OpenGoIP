@@ -197,6 +197,7 @@ class Broker:
         try:
             self.call(grant, 'RESERVE', budget=seconds * 1000)
             info = card_info(self.call(grant, 'OPEN'))
+            self.store.observe_atr(grant, info.atr)
             if attempt and self.store.finish_bind(attempt, grant, 'simulated') != 'simulated':
                 raise PcscError('unknown')
         except (PcscError, QueueError) as error:
@@ -237,6 +238,7 @@ class RemoteCard:
             self.info = card_info(reply[1:])
             if self.info.protocol != 1:
                 raise PcscError('unsupported')
+            self.broker.store.observe_atr(self.grant, self.info.atr)
             return self.info.atr
         except PcscError:
             self.withdraw_after_error()

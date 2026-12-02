@@ -171,6 +171,16 @@ try {
   await lineDetails.locator('.network-detail').getByText('Voice (CS)',{exact:true}).waitFor();
   await lineDetails.locator('.network-detail').getByText('Roaming unknown',{exact:true}).waitFor();
   assert.equal(await lineDetails.locator('.network-detail').getByText('LTE (EPS)',{exact:true}).count(),0);
+  const apdu = lineDetails.locator('[data-card-diagnostics]');
+  await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();
+  await page.route('**/api/v1/lines/*/apdu',request=>request.fulfill({json:{connected:true,items:[
+    {at:'2026-01-17T10:00:00.000Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7},
+    {at:'2026-01-17T10:00:00.024Z',direction:'from_card',kind:'status',code:'9F 17',bytes:2},
+  ]}}));
+  await apdu.getByRole('button',{name:'Refresh APDU',exact:true}).click();
+  await apdu.getByText('A0 A4 00 00 02',{exact:true}).waitFor();
+  await apdu.getByText('9F 17',{exact:true}).waitFor();
+  await page.unroute('**/api/v1/lines/*/apdu');
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
 
   await page.goto(new URL('#messages',fixture.url).href);
@@ -302,6 +312,9 @@ try {
   await softsimForm.getByRole('button',{name:'Save',exact:true}).click();
   const softsimRow=page.getByRole('row').filter({hasText:'Browser SoftSIM'});
   await softsimRow.getByRole('button',{name:'Disable',exact:true}).waitFor();
+  await softsimRow.getByRole('button',{name:'Browser SoftSIM',exact:true}).click();
+  await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
+  await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
   await softsimRow.getByRole('button',{name:'Edit',exact:true}).click();
   const kiInput=softsimForm.locator('[name=ki]');
   const visibleKi=kiInput.locator('xpath=../input[@data-revealed]');
@@ -335,6 +348,9 @@ try {
   for(const value of ['250010123456780','Russia','MTS','+12025550101','Fixture gateway · line 1','Confirmed']){
     await simRow.getByText(value,{exact:true}).waitFor();
   }
+  await simRow.getByRole('button',{name:'Open',exact:true}).click();
+  await page.locator('#modal').getByText('No ATR has been observed for this card.',{exact:true}).waitFor();
+  await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
   const pending=await page.evaluate(async()=>{
     const {csrf}=await (await fetch('/api/v1/me')).json();
     const post=async (path,value)=>{

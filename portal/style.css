@@ -4,7 +4,8 @@
 .network-marks{display:flex;flex-wrap:wrap;gap:5px}
 .network-r{font-weight:700}
 .network-stale{opacity:.62;border-style:dashed}
-.network-detail{margin-top:18px}
+.network-detail,.card-diagnostics{margin-top:18px}
+.card-diagnostics code{overflow-wrap:anywhere}
 .welcome-sms-text{white-space:pre-wrap;overflow-wrap:anywhere}
 
 #modal-content:has(#entity-form) {

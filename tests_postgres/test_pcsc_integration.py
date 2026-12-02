@@ -162,6 +162,8 @@ class PcscBrokerTests(SimFixture):
         card = self.broker.open(binding['job_id'], reset='warm', attempt=attempt)
         bridge = GoIPSimBridge(card, profile='synthetic-t0')
         self.assertEqual(bridge.reset(), self.driver.info_value.atr)
+        atr = self.http.get(f'/api/v1/sims/{self.pcsc_sim}/atr').json()
+        self.assertEqual((atr['atr'], atr['source']), (self.driver.info_value.atr.hex().upper(), 'pcsc'))
         reply = self.http.get(f"/api/v1/jobs/{binding['job_id']}").json()
         self.assertEqual(reply['status'], 'simulated')
         self.assertEqual(self.http.get(f"/api/v1/bindings/{binding['id']}").json()['observed_state'], 'unknown')

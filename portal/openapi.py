@@ -280,7 +280,7 @@ softsim_card_fields = {
     'line_id': refid(), 'serving_operator': {'type': ['string', 'null']},
     'binding_state': string(), 'registration_state': string(),
     'mnc_length': {'type': ['integer', 'null'], 'enum': [2, 3, None]},
-    'algorithm': {'type': 'string', 'enum': ['gsm-milenage', 'milenage-aka']},
+    'algorithm': {'type': 'string', 'enum': ['gsm-milenage', 'milenage-aka']}, 'atr': string(limit=66),
     'revision': softsim_version, 'credential_version': softsim_version, 'credentials_set': {'const': True},
     'created_at': {'type': 'string', 'format': 'date-time'}, 'enabled': {'type': 'boolean'}, 'admission': {'const': 'not_admitted'},
 }
@@ -763,6 +763,29 @@ paths[setup_route]['get']['responses']['200']['content']['application/json']['sc
 }
 operation('post', setup_route, 'Save device setup', 'DeviceSetup',
           description='Administrator access over HTTPS. Updates the selected services atomically. Use null to omit a service or stop Auto-provision.')
+
+
+operation('get', '/api/v1/sims/{id}/atr', 'Read SIM ATR',
+          description='Returns the last validated hardware ATR for the identified SIM or the SoftSIM template ATR.')
+paths['/api/v1/sims/{id}/atr']['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'atr': {'type': ['string', 'null'], 'maxLength': 66},
+    'source': {'enum': ['sim_bank', 'pcsc', 'softsim', None]},
+    'observed_at': {'type': ['string', 'null'], 'format': 'date-time'},
+}, ('atr', 'source', 'observed_at'))
+operation('get', '/api/v1/lines/{id}/apdu', 'Read recent GoIP card exchanges',
+          description='Operator access to the line and assigned SIM is required. The route stores at most 24 entries. '
+                      'Entries can contain APDU headers and status words. Card data is excluded.')
+apdu_fields = {
+    'at': {'type': 'string', 'format': 'date-time'},
+    'direction': {'enum': ['to_card', 'from_card']},
+    'kind': {'enum': ['reset', 'atr', 'pps', 'command', 'status', 'procedure', 'fragment']},
+    'bytes': {'type': 'integer', 'minimum': 0},
+    'code': {'type': ['string', 'null'], 'maxLength': 14},
+}
+paths['/api/v1/lines/{id}/apdu']['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'connected': {'type': 'boolean'},
+    'items': {'type': 'array', 'maxItems': 24, 'items': request(apdu_fields, apdu_fields)},
+}, ('connected', 'items'))
 
 
 def contract(*, postgres=False):

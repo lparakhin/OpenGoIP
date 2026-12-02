@@ -78,3 +78,5 @@ The operator confirmed GSM registration with a physical MTS SIM and with SoftSIM
 Schema 40 automatically selects known GHSFVT capabilities. The USSD transcript records each menu step and its result. A configured operator profile can queue a single-step native USSD balance query. The GHSFVT SMS Server forwards decoded text and the sender. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-gateway-capabilities-and-native-messaging)
 
 The native relay retains a following plain TCP header when the endpoint ID arrives in parts. The bank route can start a fresh reset after a reconnect during default PPS. The socket suite also covers a framed bank connection with a plain TCP gateway. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-sim-bank-tcp-header-and-pps-recovery)
+
+Schema 41 adds the latest validated ATR to physical SIM properties and shows the template ATR for SoftSIM. GoIP line properties show up to 24 recent card exchange events with APDU headers and status words for recognized exchanges. [Stage 15 report](stage_reports/15_RESULT_EN.md#sim-atr-and-line-apdu-diagnostics)

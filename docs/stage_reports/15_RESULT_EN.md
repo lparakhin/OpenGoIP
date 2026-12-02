@@ -14,7 +14,7 @@ In `opengoip-both.UJuM1D.pcap`, slot 103 sends A76 and A77 at 16:54:07 Moscow ti
 
 The `opengoip-after-upgrade.bEMAw6.pcap` capture spans 17:07:23 to 17:10:34 Moscow time on November 30. It shows the gateway and VPS exchanging TCP 56012 traffic. The VPS echoes the gateway A1. The capture has no SIM Bank packets. It gives no evidence of the current connection or cellular registration for slot 101.
 
-The earlier `opengoip-both.UJuM1D.pcap` capture shows that slot 101 can send A76 and A77 before A1. The listener now keeps these authenticated reports for the current TCP connection. It uses the identifiers when the slot sends a valid A1. A11 and A93 clear the pending identifiers. The listener discards the startup ATR and waits for a reset on an authorized route before it forwards card data.
+The earlier `opengoip-both.UJuM1D.pcap` capture shows that slot 101 can send A76 and A77 before A1. The listener keeps these authenticated reports for the current TCP connection. It uses the identifiers when the slot sends a valid A1. A11 and A93 clear the pending identifiers. The listener waits for a reset on an authorized route before it forwards card data.
 
 | Requirement | Evidence and verification |
 |---|---|
@@ -28,7 +28,7 @@ At 16:56:03.738, the server sends the next A0 to slot 101. It retransmits the sa
 
 | Requirement | Evidence and verification |
 |---|---|
-| COMP-P0-03, SIM-04, SIM-07 | The listener discards an early authenticated bank A0 and keeps the TCP connection open for A1. `test_remote_sim_registration` checks A0 as the first frame and after A76 and A77. It checks that these frames create no slot or card record before A1. The bench capture verifies the first card exchange. Full cellular registration still requires a hardware check. [Registration sequence](../REMOTE_SIM_REGISTRATION_EN.md#configure-the-device) |
+| COMP-P0-03, SIM-04, SIM-07 | The listener accepts an early authenticated bank A0 and keeps the TCP connection open for A1. `test_remote_sim_registration` checks A0 as the first frame and after A76 and A77. It checks that these frames create no slot or card record before A1. The bench capture verifies the first card exchange. Full cellular registration still requires a hardware check. [Registration sequence](../REMOTE_SIM_REGISTRATION_EN.md#configure-the-device) |
 
 ## GHSFVT Long Command review
 
@@ -390,3 +390,15 @@ A socket regression reproduces a lost bank A1 acknowledgment when the first seve
 The physical route treats the initial `FF 00 FF` PPS as setup. If the bank reconnects after PPS and before an APDU, the gateway can start a new reset. The server requires the new session and verifies the selected slot identity. The previous attempt remains in history. If the result of a sent APDU is unknown, the server does not repeat it.
 
 The PostgreSQL socket suite covers the split header, an incomplete header timeout, a bank reconnect after PPS, and a later disconnect after APDU dispatch. It also checks a bank on TCP with RC4 paired with a gateway on plain TCP. The tests use simulated devices. Repeat the physical assignment on the operator's equipment to verify this failure on the live link.
+
+## SIM ATR and line APDU diagnostics
+
+Schema 41 saves the last valid direct-convention ATR for each identified physical SIM. The SIM Bank supplies an authenticated startup ATR or a response to a routed reset. A startup sample requires a matching ICCID from the same connection. The PC/SC lab bridge saves the ATR when an identified card opens or resets under its active lease. SoftSIM shows the ATR from its template. [SMBT32 capture](#smbt32-startup-atr-and-first-captured-sim-relay) · [ATR validation](../../goipcore/card_transport.py)
+
+**GoIP lines** shows up to 24 events for the current assignment. The line log records T=0 headers and status words for complete SoftSIM exchanges and recognized GHSFVT-1.1-68-2 Long Command exchanges. It records direction and size when the frame layout is unknown. The relay excludes card data from the log. [GHSFVT exchange capture](#ghsfvt-long-command-review)
+
+| Requirement | Verification |
+|---|---|
+| SIM-04, SIM-06, SIM-07, SIM-09 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` covers startup, reset, card replacement, route recovery, and a switch between SoftSIM and the SIM Bank. |
+| SIM-04, PCSC-18 | `GOIP_TEST_MODULE=test_pcsc_integration bash tools/test_postgres.sh` checks the ATR from the lab reader and the existing lease and reader epoch rules. |
+| IAM-02, IAM-03, UI-02 | The PostgreSQL API uses the line and SIM inventory scopes. The Chromium fixture checks both SIM property views and refresh of the APDU log. Hardware observation on the deployed version remains pending. |

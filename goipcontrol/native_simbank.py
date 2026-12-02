@@ -1,6 +1,6 @@
 """Bank card discovery from authenticated Remote SIM reports."""
 
-from . import simbank_observations as cards
+from . import card_diagnostics, simbank_observations as cards
 
 
 IDENTITIES = {76: ('imsi', cards.IMSI), 77: ('iccid', cards.ICCID)}
@@ -13,11 +13,15 @@ def newer_sequence(sequence, previous):
 def remember_startup_identity(identities, frame):
     if frame.command in (11, 93):
         identities.clear()
+    elif frame.command == 0 and card_diagnostics.valid_atr(frame.payload):
+        identities['atr'] = frame.payload
     elif frame.command in IDENTITIES:
         name, pattern = IDENTITIES[frame.command]
-        previous = identities.get(name, (None, None))[1]
+        old, previous = identities.get(name, (None, None))
         value = cards.identity(frame.payload.decode('ascii'), pattern)
         if value and newer_sequence(frame.sequence, previous):
+            if old and old != value:
+                identities.pop('atr', None)
             identities[name] = value, frame.sequence
 
 
@@ -42,15 +46,19 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
             imsi, imsi_sequence = identities.get('imsi', (None, None))
             db.execute(
                 'INSERT INTO simbank_native_slots (slot_id,generation,peer_ip,peer_port,connection_id,presence,power,'
-                'iccid,imsi,iccid_sequence,imsi_sequence) '
-                "VALUES (?,?,?,?,?,'present','on',?,?,?,?) ON CONFLICT(slot_id) DO UPDATE SET "
+                'iccid,imsi,iccid_sequence,imsi_sequence,startup_atr) '
+                "VALUES (?,?,?,?,?,'present','on',?,?,?,?,?) ON CONFLICT(slot_id) DO UPDATE SET "
                 "generation=EXCLUDED.generation,peer_ip=EXCLUDED.peer_ip,peer_port=EXCLUDED.peer_port,"
                 "connection_id=EXCLUDED.connection_id,presence='present',power='on',iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,"
-                'iccid_sequence=EXCLUDED.iccid_sequence,imsi_sequence=EXCLUDED.imsi_sequence,observed_at=clock_timestamp()',
-                (slot, entry['generation'], *peer, connection_id, iccid, imsi, iccid_sequence, imsi_sequence),
+                'iccid_sequence=EXCLUDED.iccid_sequence,imsi_sequence=EXCLUDED.imsi_sequence,'
+                'startup_atr=EXCLUDED.startup_atr,observed_at=clock_timestamp()',
+                (slot, entry['generation'], *peer, connection_id, iccid, imsi, iccid_sequence, imsi_sequence,
+                 identities.get('atr')),
             )
             if iccid or imsi:
                 cards.reconcile_card(db, slot)
+                if 'atr' in identities:
+                    card_diagnostics.observe_bank_atr(db, slot, connection_id)
         return True
     if not same_peer or not state['live'] or state['presence'] != 'present':
         return True
@@ -58,12 +66,13 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
         # Firmware sends this report for both power-off and no-card detection.
         db.execute(
             "UPDATE simbank_native_slots SET presence='unknown',power='unknown',iccid=NULL,imsi=NULL,"
-            'observed_at=clock_timestamp() WHERE slot_id=?', (slot,),
+            'startup_atr=NULL,observed_at=clock_timestamp() WHERE slot_id=?', (slot,),
         )
         cards.detach_card(db, slot)
     elif frame.command == 93:
         db.execute(
-            'UPDATE simbank_native_slots SET iccid=NULL,imsi=NULL,observed_at=clock_timestamp() WHERE slot_id=?',
+            'UPDATE simbank_native_slots SET iccid=NULL,imsi=NULL,startup_atr=NULL,'
+            'observed_at=clock_timestamp() WHERE slot_id=?',
             (slot,),
         )
     elif frame.command in IDENTITIES:
@@ -75,11 +84,15 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
         if value:
             other = 'iccid' if name == 'imsi' else 'imsi'
             # A changed identity invalidates the other identifier until the bank reports it again.
-            other_value = None if state[name] and state[name] != value else state[other]
+            changed = state[name] and state[name] != value
+            other_value = None if changed else state[other]
+            startup_atr = None if changed else state['startup_atr']
             db.execute(
                 f'UPDATE simbank_native_slots SET {name}=?,{name}_sequence=?,{other}=?,'
-                'observed_at=clock_timestamp() WHERE slot_id=?',
-                (value, frame.sequence, other_value, slot),
+                'startup_atr=?,observed_at=clock_timestamp() WHERE slot_id=?',
+                (value, frame.sequence, other_value, startup_atr, slot),
             )
             cards.reconcile_card(db, slot)
+            if startup_atr:
+                card_diagnostics.observe_bank_atr(db, slot, connection_id)
     return True

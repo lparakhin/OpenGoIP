@@ -7,15 +7,13 @@ from goipcore import sim_transport as wire
 from goipcore.card_transport import T0Command
 from goipcore.softsim import TEMPLATES
 
+from .card_diagnostics import DEFAULT_PPS as DEFAULT_T0_PPS, READ, WRITE
 from .softsim_lab import SoftSimCard, SoftSimError, card_grant
 from .softsim_secrets import SoftSimVault
 
 
 IDLE_SECONDS = 120
 DUPLICATE_SECONDS = 2
-READ = {0xB0, 0xB2, 0xC0, 0xF2}
-WRITE = {0xA4, 0x88, 0xD6, 0xDC}
-DEFAULT_T0_PPS = b'\xff\x00\xff'
 
 
 def open_card(db, settings, pair, job_id):
@@ -49,6 +47,7 @@ class LocalCard:
         self.identity_read = False
         self.header = bytearray()
         self.command = None
+        self.last_exchange = None
         self.seen = OrderedDict()
         self.sequence = randbelow(2**31)
         # The native signature format requires a key without NUL bytes.
@@ -69,6 +68,7 @@ class LocalCard:
         return atr
 
     def process(self, frame):
+        self.last_exchange = None
         self.identity_read = False
         timestamp = monotonic()
         if not self.ready or timestamp - self.seen.get(frame.sequence, float('-inf')) < DUPLICATE_SECONDS:
@@ -102,7 +102,9 @@ class LocalCard:
         if not self.command.complete:
             return procedure
         command, self.command = self.command, None
-        result = command.response(self.card.transmit(command.apdu()))
+        apdu = command.apdu()
+        result = command.response(self.card.transmit(apdu))
+        self.last_exchange = (len(apdu), apdu[:5], result[-2:])
         self.identity_read = self.card.identity_read
         # A complete Long command already contains the write data. A split
         # command still gets INS while its body is pending.

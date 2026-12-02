@@ -144,6 +144,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                 'iccid': '89010000000000000001', 'ki': '01' * 16, 'opc': '02' * 16, 'enabled': True,
                 'mnc_length': 2,
             })['id']
+            self.assertEqual(admin.get(f'/api/v1/sims/{card}/atr').json(),
+                             {'atr': '3B00', 'source': 'softsim', 'observed_at': None})
             line = next(r['id'] for r in admin.get('/api/v1/lines', params={'device_id': self.gateway}).json()['items']
                         if r['ordinal'] == 1)
             binding = write('POST', 'bindings', {'sim_id': card, 'line_id': line})
@@ -288,6 +290,12 @@ class RemoteSimRegistrationTests(PostgresCase):
                                         await asyncio.sleep(0.02)
                             writer.close()
                             await writer.wait_closed()
+                            trace = admin.get(line_path + '/apdu').json()
+                            self.assertFalse(trace['connected'])
+                            codes = [item['code'] for item in trace['items'] if item['code']]
+                            self.assertIn('A0 A4 00 00 02', codes)
+                            self.assertIn('90 00', codes)
+                            self.assertNotIn('2F E2', ' '.join(codes))
                             events = admin.get('/api/v1/device-connections', params={'device_id': self.gateway}).json()['items']
                             self.assertTrue(any(event['reason'] == 'gateway_sim_idle_timeout' for event in events))
                             reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
@@ -392,6 +400,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                 db.execute("UPDATE remote_sim_credentials SET last_seen=clock_timestamp()-interval '10 minutes' "
                            'WHERE role=1 AND wire_id=?', (bank_id,))
             card = next(item for item in admin.get('/api/v1/sims').json()['items'] if item['imsi'] == imsi)
+            self.assertIsNone(admin.get(f"/api/v1/sims/{card['id']}/atr").json()['atr'])
             assignment = write('POST', 'bindings', {'sim_id': card['id'], 'line_id': line})
             path = '/api/v1/bindings/' + assignment['id']
 
@@ -468,6 +477,9 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual((reported['remote_sim_path'], reported['bank_imsi'], reported['bank_iccid']),
                              ('relay_atr_received', imsi, '8912345678901234567'))
             self.assertTrue(reported['bank_card_reported_at'])
+            stored = admin.get(f"/api/v1/sims/{card['id']}/atr").json()
+            self.assertEqual((stored['atr'], stored['source']), (atr.payload.hex().upper(), 'sim_bank'))
+            self.assertTrue(stored['observed_at'])
             pps = wire.SignedFrame.decode(await send(0, 5, bytes.fromhex('ff00ff')))
             self.assertEqual(await bank_packet(35), pps.relay(bank_id))
             answer = wire.SignedFrame.build(bank_id, 0, wire.BANK, 6, PASSWORD.encode(), bytes.fromhex('00ff'))
@@ -520,6 +532,21 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(await bank_packet(39), select.relay(bank_id))
             response = await send_bank(0, 8, bytes.fromhex('9f17'))
             self.assertEqual(await receive(34), response.relay(ID))
+            get_response = wire.SignedFrame.decode(await send(0, 9, bytes.fromhex('a0c0000017')))
+            self.assertEqual(await bank_packet(37), get_response.relay(bank_id))
+            card_data = await send_bank(0, 10, b'\xc0' + b'\x35' * 23 + b'\x90\x00')
+            self.assertEqual(await receive(58), card_data.relay(ID))
+            async with asyncio.timeout(4):
+                while True:
+                    trace = admin.get(line_path + '/apdu').json()
+                    if len(trace['items']) >= 6:
+                        break
+                    await asyncio.sleep(0.05)
+            self.assertTrue(trace['connected'])
+            self.assertEqual([(event['kind'], event['code'], event['bytes']) for event in trace['items']],
+                             [('reset', None, 0), ('atr', None, 2),
+                              ('command', 'A0 A4 00 00 02', 7), ('status', '9F 17', 2),
+                              ('command', 'A0 C0 00 00 17', 5), ('status', '90 00', 26)])
             async with asyncio.timeout(3):
                 while admin.get(path).json()['remote_sim_path'] != 'relay_confirming':
                     await asyncio.sleep(0.02)
@@ -568,6 +595,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(await bank_packet(), reset.relay(bank_id))
             write('POST', f"bindings/{assignment['id']}/actions", {'action': 'release', 'expected_generation': 1})
             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
+            self.assertEqual(admin.get(line_path + '/apdu').json(), {'items': [], 'connected': False})
+            self.assertEqual(admin.get(f"/api/v1/sims/{card['id']}/atr").json()['atr'], '3B00')
         finally:
             bank_writer.close()
             await bank_writer.wait_closed()
@@ -908,10 +937,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertTrue(slot['last_seen'])
                     self.assertEqual(slot['last_command'], 1)
                     inventory = admin.get('/api/v1/sims').json()
-                    self.assertEqual(inventory['total'], 1)
-                    self.assertEqual(inventory['items'][0]['iccid'], '8912345678901234567')
-                    self.assertEqual(inventory['items'][0]['imsi'], '250020123456789')
-                    self.assertTrue(inventory['items'][0]['auto_discovered'])
+                    self.assertEqual(inventory['total'], 2)
+                    current, = [item for item in inventory['items'] if item['slot_id']]
+                    self.assertEqual(current['iccid'], '8912345678901234568')
+                    self.assertEqual(current['imsi'], '250020987654321')
+                    self.assertTrue(current['auto_discovered'])
                     observations = admin.get('/api/v1/device-connections', params={
                         'device_id': self.bank, 'result': 'observed',
                     }).json()['items']
@@ -1104,6 +1134,25 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertTrue(slots[0]['remote_sim_seen_at'])
                 self.assertEqual(slots[1]['remote_sim_status'], 'waiting_registration')
                 self.assertIsNone(slots[1]['observed_at'])
+                card = next(item for item in client.get('/api/v1/sims').json()['items']
+                            if item['imsi'] == '250020123456789')
+                self.assertEqual(card['slot_id'], slots[0]['id'])
+                self.assertEqual(card['iccid'], '8912345678901234567')
+                atr = client.get(f"/api/v1/sims/{card['id']}/atr").json()
+                self.assertEqual((atr['atr'], atr['source']), ('3B00', 'sim_bank'))
+                writer.write(packet(11) + packet(1) + packet(76, sequence=503, body=b'250020987654321')
+                             + packet(77, sequence=504, body=b'8912345678901234568F'))
+                await writer.drain()
+                self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
+                async with asyncio.timeout(3):
+                    while True:
+                        cards = client.get('/api/v1/sims').json()['items']
+                        replacement = next((item for item in cards if item['iccid'] == '8912345678901234568'
+                                            and item['slot_id'] == slots[0]['id']), None)
+                        if replacement:
+                            break
+                        await asyncio.sleep(0.02)
+                self.assertIsNone(client.get(f"/api/v1/sims/{replacement['id']}/atr").json()['atr'])
                 writer.write(packet(1, wire_id=102, sequence=102))
                 await writer.drain()
                 self.assertEqual(await asyncio.wait_for(reader.read(1), 5), b'')

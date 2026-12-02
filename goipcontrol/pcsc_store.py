@@ -7,6 +7,7 @@ from goipcore.pcsc_session import Fence
 from goipcore.pcsc_wire import ident
 from portal.resources import audit, row
 
+from .card_diagnostics import save_atr
 from .database import Connection
 from .jobs import QueueError, active_attempt, change_status, close_attempt, snapshot_matches, start_attempt
 
@@ -202,6 +203,13 @@ class PcscStore:
     def remaining(self, grant):
         with Connection(self.settings) as db, db.write_transaction():
             return self._remaining(db, grant)
+
+    def observe_atr(self, grant, atr):
+        with Connection(self.settings) as db, db.write_transaction():
+            if self._remaining(db, grant):
+                card = db.execute('SELECT s.id,s.iccid,s.imsi FROM sims s JOIN pcsc_leases l ON l.sim_id=s.id '
+                                  'WHERE l.fence=?', (grant.fence.token,)).fetchone()
+                save_atr(db, card, atr, 'pcsc')
 
     def end(self, grant):
         with Connection(self.settings) as db, db.write_transaction():

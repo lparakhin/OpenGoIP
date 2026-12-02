@@ -351,6 +351,12 @@ def dispatch(db,user,method,path,body=None,query=None,idem=None):
                 return inventory.memberships(db,user,tail[1])
             if (tail[0],tail[2])==('jobs','attempts'):
                 return inventory.job_attempts(db,user,tail[1])
+            if (tail[0],tail[2])==('sims','atr'):
+                from goipcontrol.card_diagnostics import card_atr
+                return card_atr(db, row(db, 'sims', tail[1], user))
+            if (tail[0],tail[2])==('lines','apdu'):
+                from goipcontrol.card_diagnostics import line_trace
+                return line_trace(db, user, tail[1])
         if len(tail)==1:return list_items(db,user,tail[0],query)
         if len(tail)==2 and tail[0] in collections(db):
             collection=tail[0]

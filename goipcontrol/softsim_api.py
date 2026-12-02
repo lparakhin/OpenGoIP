@@ -58,7 +58,8 @@ def project(item):
     template = TEMPLATES[item['template']]
     item.pop('operator')
     item.pop('softsim')
-    return {**item, 'algorithm': template.algorithm, 'credentials_set': True, 'admission': 'not_admitted'}
+    return {**item, 'algorithm': template.algorithm, 'atr': template.metadata()['atr'],
+            'credentials_set': True, 'admission': 'not_admitted'}
 
 
 def exact_fields(body, required, optional=()):
