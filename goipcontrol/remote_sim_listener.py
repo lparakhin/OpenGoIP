@@ -376,10 +376,15 @@ class PlainTcpPackets:
                     pass
             # Plain firmware omits lengths. Prefer authenticated headers between frames.
             # A lone variable-length frame uses a receive gap.
+            if not incomplete_header:
+                # The full magic can precede a split endpoint ID. Keep it
+                # until the signed header arrives or the frame deadline expires.
+                incomplete_header = any(self.pending.endswith(marker[:size])
+                                        for size in range(4, len(marker)))
             gap = PLAIN_TCP_CARD_GAP if card else PLAIN_TCP_REPORT_GAP
             timeout = FIRST_REGISTRATION_SECONDS if atr_pending or incomplete_header or (card and not self.pending) else gap
             if not (incomplete_header or atr_pending) and any(
-                self.pending.endswith(marker[:size]) for size in range(1, len(marker))
+                self.pending.endswith(marker[:size]) for size in range(1, 4)
             ):
                 # A following header can split inside the magic or endpoint ID.
                 timeout = max(timeout, PLAIN_TCP_PARTIAL_HEADER_GAP)
@@ -491,7 +496,10 @@ class SimConnections:
                     if gateway_registered and deadline.expired():
                         close_reason = 'gateway_sim_idle_timeout'
                         return
-                    result = reject('tcp_frame_timeout' if established else 'incomplete_frame')
+                    reason = 'tcp_frame_timeout' if established else 'incomplete_frame'
+                    if established and plaintext and plaintext.command is None:
+                        reason = 'tcp_header_timeout'
+                    result = reject(reason)
                 except (ValueError, InvalidTag):
                     result = reject('invalid_frame')
                 if isinstance(result, Rejected):

@@ -472,10 +472,12 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(await bank_packet(35), pps.relay(bank_id))
             answer = wire.SignedFrame.build(bank_id, 0, wire.BANK, 6, PASSWORD.encode(), bytes.fromhex('00ff'))
             keepalive = wire.SignedFrame.build(bank_id, 1, wire.BANK, 13, PASSWORD.encode()).encode()
-            bank_writer.write(answer.encode() + keepalive[:2])
+            # The next signed header can split inside its wire ID. Keep the
+            # prefix out of the card response even after the short receive gap.
+            bank_writer.write(answer.encode() + keepalive[:7])
             await bank_writer.drain()
-            await asyncio.sleep(0.10)
-            bank_writer.write(keepalive[2:])
+            await asyncio.sleep(remote_sim_listener.PLAIN_TCP_PARTIAL_HEADER_GAP + 0.1)
+            bank_writer.write(keepalive[7:])
             await bank_writer.drain()
             self.assertEqual(await receive(34), answer.relay(ID))
             self.assertEqual(await bank_packet(), keepalive)
@@ -491,6 +493,29 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertIsNone(previous[field], field)
             waiting, = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()['lines']
             self.assertEqual((waiting['status'], waiting['binding'], waiting['sim_id']), ('unknown', 'pending', card['id']))
+
+            # The bank completed PPS but disconnected before any APDU. The
+            # next authenticated socket can start a fresh card exchange.
+            with Connection(self.settings) as db:
+                route = db.execute('SELECT card_started_at FROM native_sim_routes WHERE binding_id=?',
+                                   (assignment['id'],)).fetchone()
+                self.assertIsNone(route['card_started_at'])
+            bank_writer.close()
+            await bank_writer.wait_closed()
+            async with asyncio.timeout(3):
+                while admin.get(path).json()['remote_sim_path'] != 'bank_sim_registration_missing':
+                    await asyncio.sleep(0.02)
+            bank_reader, bank_writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+            await send_bank(76, 19, imsi.encode())
+            await send_bank(77, 20, b'8912345678901234567F')
+            registration = await send_bank(1, 21)
+            self.assertEqual(await bank_packet(), registration.encode())
+            self.assertEqual(await receive(24), wire.ControlFrame(ID, 91, 1).encode() + wire.ControlFrame(ID, 40).encode())
+            reset = wire.SignedFrame.decode(await send(50, ID))
+            self.assertEqual(await bank_packet(), reset.relay(bank_id))
+            fresh_atr = await send_bank(0, 22, b'\x3b\x00')
+            self.assertEqual(await receive(34), fresh_atr.relay(ID))
+
             select = wire.SignedFrame.decode(await send(0, 7, bytes.fromhex('a0a40000027f20')))
             self.assertEqual(await bank_packet(39), select.relay(bank_id))
             response = await send_bank(0, 8, bytes.fromhex('9f17'))
@@ -555,6 +580,14 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1, cipher=bank_cipher)
             asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', bank_cipher.encode()))
 
+    def test_framed_bank_can_feed_a_plain_tcp_gateway(self):
+        with self.client() as client:
+            headers = self.login(client)
+            self.provision(client, headers, self.gateway, 'tcp', source=None)
+            bank_cipher = 'fixture-distinct-bank-key'
+            self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1, cipher=bank_cipher)
+            asyncio.run(self.exercise_relay(client, headers, 'tcp', bank_cipher.encode()))
+
     def test_legacy_binding_uses_only_enrolled_base_id_and_password(self):
         with self.client() as client:
             headers = self.login(client)
@@ -582,18 +615,18 @@ class RemoteSimRegistrationTests(PostgresCase):
 
     async def exercise_relay(self, client, headers, mode, bank_cipher, *, late_reset=False, lost_response=False):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.0/8'))
-        cipher = CIPHER.encode()
+        cipher = CIPHER.encode() if mode == 'tcp_rc4' else b''
+        bank_mode = 'tcp_rc4' if bank_cipher else 'tcp'
         imsi, iccid = '250020123456789', '8912345678901234567'
         bank_id = 101
 
         def encode(raw, role):
-            if mode == 'tcp':
-                return raw
-            return reference.encode_encrypted_tcp(raw, cipher if role == wire.MODULE else bank_cipher)
+            key = cipher if role == wire.MODULE else bank_cipher
+            return reference.encode_encrypted_tcp(raw, key) if key else raw
 
         async def receive(reader, size=12, key=cipher):
             async with asyncio.timeout(5):
-                if mode == 'tcp':
+                if not key:
                     return await reader.readexactly(size)
                 header = await reader.readexactly(8)
                 length = wire.encrypted_frame_size(header, key)
@@ -617,7 +650,9 @@ class RemoteSimRegistrationTests(PostgresCase):
             return response.json()
 
         async def handle(reader, writer):
-            await connections.handle(reader, writer, mode)
+            peer_ip, _ = writer.get_extra_info('peername')
+            transport = bank_mode if peer_ip == '127.0.0.3' else mode
+            await connections.handle(reader, writer, transport)
 
         async with await asyncio.start_server(handle, '127.0.0.1', 0) as server:
             address = server.sockets[0].getsockname()
@@ -684,7 +719,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                 await exchange(bank_writer, module_reader, bank_id, wire.BANK, 201, 14, destination=ID)
                 await exchange(bank_writer, module_reader, bank_id, wire.BANK, 10, bank_id, destination=ID)
                 atr = b'\x3b\x00\x78\x56\x21\x43'
-                if mode == 'tcp':
+                if not bank_cipher:
                     # Preserve a header-like value inside the card bytes. Only the real
                     # signed keepalive that follows the card frame supplies a boundary.
                     atr += wire.HEADER.pack(wire.DEVICE_MAGIC, bank_id, 1, wire.BANK, 91) + bytes(16)
@@ -908,6 +943,36 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertTrue(any((item['reason'], item['wire_id'], item['native_command']) ==
                                 ('incomplete_frame', 101, 76) for item in events))
             self.assertTrue(any(item['reason'] == 'bank_slot_frame_rejected' for item in events))
+
+    def test_partial_bank_header_timeout_identifies_the_registered_slot(self):
+        with self.client() as client:
+            self.provision(client, self.login(client), self.bank, 'tcp', base_id=1)
+
+            async def exercise():
+                connections = remote_sim_listener.SimConnections(
+                    self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'),
+                )
+                async with await asyncio.start_server(
+                    lambda reader, writer: connections.handle(reader, writer, 'tcp'), '127.0.0.1', 0,
+                ) as server:
+                    reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                    try:
+                        keepalive = self.packet(101, 1, wire.BANK, 'tcp')
+                        writer.write(keepalive)
+                        self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 3), keepalive)
+                        with patch('goipcontrol.remote_sim_listener.FIRST_REGISTRATION_SECONDS', 0.3):
+                            writer.write(keepalive[:7])
+                            self.assertEqual(await asyncio.wait_for(reader.read(1), 3), b'')
+                    finally:
+                        writer.close()
+                        await writer.wait_closed()
+
+            asyncio.run(exercise())
+            events = client.get('/api/v1/device-connections', params={
+                'service': 'sim', 'device_id': self.bank, 'result': 'rejected',
+            }).json()['items']
+            self.assertEqual([(item['reason'], item['wire_id'], item['native_command']) for item in events],
+                             [('tcp_header_timeout', 101, None)])
 
     async def exercise_fragmented_bank_tcp(self):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))

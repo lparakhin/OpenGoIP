@@ -113,7 +113,7 @@ Receive buffers of the series considered callbacks = 1024 bytes; Bank SIM UART b
 
 OpenGoIP uses a limited compatibility profile for enrolled GoIP and SMBT32 TCP endpoints. Fixed messages use their known lengths. An A0 frame can end before a complete authenticated header for the same endpoint. A receive gap of 20 ms can end an isolated A0, up to a total frame length of 1024 bytes. The gap is an OpenGoIP rule for legacy compatibility. The wire format provides no way to distinguish an isolated A0 from an A0 whose remaining bytes arrive after the gap. [Scheduler receive callback](../research/implementation_spec/evidence/server/08057938_svr_tcp_callback.c#L23-L79) · [GoIP receive callback](../research/firmware_analysis/results/g1_smb_module/annotated/0000c0c8_FUN_0000c0c8.c#L24-L100)
 
-During bank startup, while the bank is idle, and while the gateway waits for the bank reset response, a valid direct-convention ATR can give the A0 body length. The listener waits for the ATR bytes within the TCP frame deadline. It keeps a partial following header for the next frame and checks its signature separately. An A0 without a recognized ATR uses the legacy receive-gap rule. A possible signed header prefix at the end of the buffer extends the receive gap to 250 ms.
+During bank startup, while the bank is idle, and while the gateway waits for the bank reset response, a valid direct-convention ATR can give the A0 body length. The listener waits for the ATR bytes within the TCP frame deadline. It keeps a partial following header for the next frame and checks its signature separately. An A0 without a recognized ATR uses the legacy receive-gap rule. If the buffer ends with one to three bytes of the expected header, the receive gap can extend to 250 ms. If it ends with the full magic and a partial endpoint ID, the listener waits until the TCP frame deadline for the rest of the signed header. This also applies when the endpoint ID has yet to arrive.
 
 ## 5. Teams and directions
 
@@ -214,6 +214,8 @@ R: native seq dedup is supplemented by a local session epochs/role/route generat
 S: server client expiry UDP61000ms/TCP35000ms, sending_fail2000ms; manager keepalive60000ms. xchanged bottom timeout125000ms, resend3000ms, init recheck60000ms. These periods are not the limit of card response time..
 
 TCP disconnect: remove route current session, close crypto/parser buffers, reinstall peer session and re-reconcile binding. UDP change source port is permitted after authentic device message is verified by profile; not to move the route on unconfirmed datagram. Reconnect does not automatically restore the previous SoftSIM/PCSC handle.
+
+For a physical SIM Bank route, an initial default T=0 PPS request of `FF 00 FF` can occur after the ATR. If either endpoint disconnects before the first APDU bytes are sent, the route can start a new reset using the new authenticated sessions and the selected card identity. Once APDU bytes have been sent, an unfinished route requires reconciliation.
 
 ## 10. References 0.12 and the current boundary
 

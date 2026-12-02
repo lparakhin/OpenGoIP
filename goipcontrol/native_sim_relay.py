@@ -497,7 +497,8 @@ class NativeRelay:
             elif session is route.bank and not route.bank_data:
                 await self.forward_bank_atr(route, frame, peer)
                 return
-            elif session is route.line and not route.card_started:
+            elif session is route.line and not route.card_started and frame.payload != native_softsim.DEFAULT_T0_PPS:
+                # The default T=0 PPS exchange precedes card commands.
                 if not await asyncio.to_thread(self.mark_card_started, route):
                     await self.close_route(session)
                     return
@@ -521,7 +522,7 @@ class NativeRelay:
                 await asyncio.to_thread(self.checkpoint, route, session, peer, frame, 'reset', 'card_reset_relay')
             elif frame.command == 200:
                 await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'peer_type_relay')
-            elif session is route.line and not route.card_request and frame.payload[:1] != b'\xff':
+            elif session is route.line and not route.card_request and frame.payload != native_softsim.DEFAULT_T0_PPS:
                 route.card_request = True
                 await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'card_request_relay')
             elif session is route.bank and route.card_request and not route.card_response:
