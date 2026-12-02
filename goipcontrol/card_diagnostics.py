@@ -84,6 +84,16 @@ def line_trace(db, user, line_id):
     row(db, 'sims', binding['sim_id'], user)
     route = db.execute('SELECT apdu_trace AS items,closed_at IS NULL AS connected FROM native_sim_routes '
                        'WHERE binding_id=? AND generation=?', (binding['id'], binding['generation'])).fetchone()
+    if route and route['items']:
+        return route
+    previous = db.execute(
+        'SELECT r.apdu_trace AS items FROM native_sim_routes r JOIN bindings b ON b.id=r.binding_id '
+        "WHERE b.line_id=? AND b.sim_id=? AND b.desired_state='released' "
+        "AND r.closed_at IS NOT NULL AND r.apdu_trace<>'[]'::jsonb ORDER BY r.closed_at DESC,b.id LIMIT 1",
+        (line_id, binding['sim_id']),
+    ).fetchone()
+    if previous:
+        return {'items': previous['items'], 'connected': False, 'previous_assignment': True}
     return route or {'items': [], 'connected': False}
 
 

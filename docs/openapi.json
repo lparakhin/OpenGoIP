@@ -29856,7 +29856,7 @@
     "/api/v1/lines/{id}/apdu": {
       "get": {
         "summary": "Read recent GoIP card exchanges",
-        "description": "Operator access to the line and assigned SIM is required. The route stores at most 24 entries. Entries can contain APDU headers and status words. Card data is excluded.",
+        "description": "Operator access to the line and assigned SIM is required. The route stores at most 24 entries. Entries can contain APDU headers and status words. Card data is excluded. If the current assignment has no entries, the response can show the previous assignment for the same SIM and line.",
         "responses": {
           "200": {
             "description": "Success",
@@ -29867,6 +29867,10 @@
                   "properties": {
                     "connected": {
                       "type": "boolean"
+                    },
+                    "previous_assignment": {
+                      "const": true,
+                      "description": "The entries belong to an earlier assignment."
                     },
                     "items": {
                       "type": "array",

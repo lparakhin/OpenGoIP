@@ -203,6 +203,8 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
    The installer keeps the existing database and wrapping keys and applies any pending migrations. Use the existing portal account. The installer supports `--restore` for an empty recovery database.
 
+   The installer compares the portal assets in the Python package with the checkout before it switches releases. It compares the JavaScript served over HTTPS with the checkout and prints **Portal script SHA-256**. Reload any portal tabs that were open during the upgrade.
+
    If `GOIP_SOFTSIM_WRAPPING_KEY` is absent and the SoftSIM store is empty, the installer adds a key. Keep a new private copy of `/etc/opengoip/platform.env` after the upgrade. If the installer reports existing SoftSIM data with a missing key, restore the original SoftSIM key from the private configuration backup to use the existing profiles. [SoftSIM provisioning](SOFTSIM_LAB_EN.md#provision-a-laboratory-card)
 
    Schema 32 copies saved SoftSIM identifiers to inventory during migration. The copy requires the original SoftSIM key. Use **SIM bindings** to check the Remote SIM path for software cards. [GoIP gateway setup](SOFTSIM_LAB_EN.md#use-a-tested-goip-gateway)

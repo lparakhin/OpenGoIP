@@ -125,8 +125,8 @@
     },
     {
       "path": "deploy/install-native.sh",
-      "bytes": 13146,
-      "sha256": "5f2b5d6bd01a2910b82072673c36b83e6ec97240f22b6ba1b9093f1c4bcf952f"
+      "bytes": 13954,
+      "sha256": "958ffcdc67f3f1333fd02d941ee569dd53fd0103983cfe65ffd2b8ddc51d434a"
     },
     {
       "path": "deploy/native/opengoip-admin",
@@ -255,8 +255,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 14706,
-      "sha256": "e4e1314cf00d90e074fb9fba54284de5c02039142201df4df02b3286ccfa315c"
+      "bytes": 14984,
+      "sha256": "85084527eba2305099c9f2d9b58738137179dfaef406de84a0196b138eece41e"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -360,8 +360,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 27518,
-      "sha256": "fa3d2da0e1bc73c3c13ce49067c89c6b37e3e013592daeaa635a7c4b703db115"
+      "bytes": 27791,
+      "sha256": "31d652319ce0b8cd52ae6119901c703968e62b476cb156de90ee7d850a766cac"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -435,8 +435,8 @@
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
-      "bytes": 13323,
-      "sha256": "eac6d18fb1b143553834de23af15e0cbafcd02b804b987e50f78b1f4c9b1f24a"
+      "bytes": 13456,
+      "sha256": "b31812b6392269f3674154249b264bd85e946a6b5e392075780ae332b7e864fc"
     },
     {
       "path": "docs/REPOSITORY_DELIVERY_EN.md",
@@ -565,8 +565,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 878968,
-      "sha256": "72ef603bae50dc0ff3b668d2d3e0f3e141e0884640404be24077dd795f5ecfb0"
+      "bytes": 879272,
+      "sha256": "0252631fbe91c71a38cd7679c2471f4bda87d5096b655b8e01502887deeee26b"
     },
     {
       "path": "docs/php_inventory.json",
@@ -690,8 +690,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 70208,
-      "sha256": "684d391064f84857da6ab6ac03c3d14c861132d23132e9c68fefa2c95bb7c07c"
+      "bytes": 71375,
+      "sha256": "ea48f4eb28d14842b7ac3b768b8df2d29cfaf387ffc22f46e13c6caa6e191a87"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -745,8 +745,8 @@
     },
     {
       "path": "goipcontrol/card_diagnostics.py",
-      "bytes": 7733,
-      "sha256": "517329458def98cf5fab22834dbbc08649ca5526c993474bd4de21a481c72fde"
+      "bytes": 8264,
+      "sha256": "65739c1033c260352befead6fe69baa0d0449da3d64259b2e54b1d89ebd5fe85"
     },
     {
       "path": "goipcontrol/channel_ingress.py",
@@ -1355,8 +1355,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 137982,
-      "sha256": "ecc954176c17ae101c7c648f4d7cf97279e97c6c86798b1cc435353688bfb2bd"
+      "bytes": 138064,
+      "sha256": "689bc761f48a5e8f6f9fca4b43e19fbb4078f31d14cedf87ef5153b20e385718"
     },
     {
       "path": "portal/auth.py",
@@ -1385,8 +1385,8 @@
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 66702,
-      "sha256": "6da5c8c19a5b666f2f8df2c7c117c0929027a24f97403f58bf78f4112bf2c1e4"
+      "bytes": 66949,
+      "sha256": "8bd39d32a005c1044f7ad98e3edf36752a205e8c4b4f7b553ee2f328e5b72a67"
     },
     {
       "path": "portal/permissions.py",
@@ -131135,8 +131135,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 81567,
-      "sha256": "42e86e70d856d40fa6aa0dfae52a7b66c4b951ebf2abee9d649214d43db949fa"
+      "bytes": 82034,
+      "sha256": "08a6842c39a05465c053766e2ac2e36a1c23f12506ef2a76301b11377676144a"
     },
     {
       "path": "tests_postgres/test_sim_control.py",
@@ -131315,8 +131315,8 @@
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 29129,
-      "sha256": "b3d97c3fe595b496b224499920a66d88a0b53330c18c6b2aa211daaf5bff5931"
+      "bytes": 29241,
+      "sha256": "67abc4b46113847338b7840efbc8b18090134c90c01323b92fd4fa6a4142264d"
     },
     {
       "path": "tools/test_postgres.sh",

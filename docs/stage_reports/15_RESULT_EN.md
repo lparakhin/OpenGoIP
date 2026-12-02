@@ -412,3 +412,13 @@ The listener records `tcp_transport_timeout` when the operating system reports `
 | Requirement | Verification |
 |---|---|
 | COMP-P0-03, SIM-06, SIM-07, UI-02 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` covers the incomplete-header deadline, the operating-system timeout on an enrolled SIM Bank slot, and a transport error while reading part of a card response. The cause of the missing slot 103 connection still requires evidence from the SIM Bank network. |
+
+## Installed portal assets and APDU history
+
+The operator's December 3 export shows A1 from slot 103 at 01:27 Moscow time, then forwarded A200 and A50 from the gateway. The connection closes at 01:28. The export contains no reset response from slot 103. The screenshots also lack the ATR and APDU sections.
+
+The installer compares the packaged assets with the checkout before it switches releases. After it starts the portal, it compares the HTTPS response for `app.js` with that file in the checkout. The GoIP line detail places the APDU section above the inventory properties. If a new assignment has no APDU entries, it can show the last recorded exchange for that SIM on the same line. [Upgrade procedure](../NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, IAM-02, UI-02 | The PostgreSQL socket test reads a closed exchange after the same SIM is assigned again. A Chromium fixture checks the **Previous assignment** label and the ATR section. A local package check accepts matching assets and rejects a different `app.js`. The current SIM Bank connection still requires hardware verification. |

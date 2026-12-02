@@ -795,11 +795,17 @@ class RemoteSimRegistrationTests(PostgresCase):
                     await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 23)
                     self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'relay_closed')
                     self.assertEqual(client.get('/api/v1/jobs/' + assignment['job_id']).json()['status'], 'unknown')
+                    apdu_path = f"/api/v1/lines/{line['id']}/apdu"
+                    previous_trace = client.get(apdu_path).json()
+                    self.assertTrue(previous_trace['items'])
+                    self.assertFalse(previous_trace['connected'])
                     with self.assertRaises(TimeoutError):
                         await asyncio.wait_for(bank_reader.read(1), 0.1)
                     post(binding_path + '/actions', {'action': 'release', 'expected_generation': 1})
                     self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 90))
                     self.assertEqual(client.get(binding_path).json()['desired_state'], 'released')
+                    post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
+                    self.assertEqual(client.get(apdu_path).json(), {**previous_trace, 'previous_assignment': True})
                     return
                 with Connection(self.settings) as db, db.write_transaction():
                     lease = db.execute("SELECT lease_until>clock_timestamp()+interval '90 seconds' AS extended "

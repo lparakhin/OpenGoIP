@@ -173,11 +173,12 @@ try {
   assert.equal(await lineDetails.locator('.network-detail').getByText('LTE (EPS)',{exact:true}).count(),0);
   const apdu = lineDetails.locator('[data-card-diagnostics]');
   await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();
-  await page.route('**/api/v1/lines/*/apdu',request=>request.fulfill({json:{connected:true,items:[
+  await page.route('**/api/v1/lines/*/apdu',request=>request.fulfill({json:{connected:false,previous_assignment:true,items:[
     {at:'2026-01-17T10:00:00.000Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7},
     {at:'2026-01-17T10:00:00.024Z',direction:'from_card',kind:'status',code:'9F 17',bytes:2},
   ]}}));
   await apdu.getByRole('button',{name:'Refresh APDU',exact:true}).click();
+  await apdu.getByText('Previous assignment · Newest first',{exact:true}).waitFor();
   await apdu.getByText('A0 A4 00 00 02',{exact:true}).waitFor();
   await apdu.getByText('9F 17',{exact:true}).waitFor();
   await page.unroute('**/api/v1/lines/*/apdu');

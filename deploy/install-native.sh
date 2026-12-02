@@ -139,15 +139,21 @@ release=$(mktemp -d "$prefix/releases/release.XXXXXXXX")
         --reinstall-package opengoip-control
 )
 chmod 0755 "$release"
-expected_schema=$("$release/bin/python" -I - "$source_dir/goipcontrol/migrations" <<'PY'
+expected_schema=$("$release/bin/python" -I - "$source_dir" <<'PY'
 import sys
 from pathlib import Path
 
+import portal
 from goipcontrol.database import CURRENT_VERSION, MIGRATIONS
 
-source = {path.name for path in Path(sys.argv[1]).glob('*.sql')}
+checkout = Path(sys.argv[1])
+source = {path.name for path in (checkout / 'goipcontrol' / 'migrations').glob('*.sql')}
 if source != {migration.filename for migration in MIGRATIONS}:
     sys.exit('The installed application does not match the source database migrations.')
+installed_portal = Path(portal.__file__).resolve().parent
+for asset in ('index.html', 'app.js', 'style.css', 'summary.js', 'summary.css'):
+    if (installed_portal / asset).read_bytes() != (checkout / 'portal' / asset).read_bytes():
+        sys.exit(f'The installed portal asset {asset} differs from the checkout.')
 print(CURRENT_VERSION)
 PY
 )
@@ -315,6 +321,11 @@ systemctl restart nginx.service
 readiness_tls=()
 if [[ $tls_mode == local ]]; then readiness_tls=(--cacert "$cert_dir/fullchain.pem"); fi
 curl --noproxy '*' --max-time 12 -fsS "${readiness_tls[@]}" "https://$server_ip/ready" >/dev/null
+curl --noproxy '*' --max-time 12 -fsS "${readiness_tls[@]}" "https://$server_ip/app.js" -o "$scratch/served-app.js" ||
+    fail 'The HTTPS portal script is unavailable.'
+cmp -s "$source_dir/portal/app.js" "$scratch/served-app.js" ||
+    fail 'The HTTPS portal script differs from the checkout. Check the Nginx portal configuration and running service.'
+printf 'Portal script SHA-256 %s\n' "$(sha256sum < "$scratch/served-app.js" | cut -d ' ' -f1)"
 curl --noproxy '*' --retry 5 --retry-delay 1 --max-time 12 -fsS \
     "${readiness_tls[@]}" "https://$server_ip:8443/_goip/ready" >/dev/null
 printf '\nPortal URL https://%s/\n' "$server_ip"

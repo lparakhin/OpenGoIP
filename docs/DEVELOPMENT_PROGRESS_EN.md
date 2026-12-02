@@ -82,3 +82,5 @@ The native relay retains a following plain TCP header when the endpoint ID arriv
 Schema 41 adds the latest validated ATR to physical SIM properties and shows the template ATR for SoftSIM. GoIP line properties show up to 24 recent card exchange events with APDU headers and status words for recognized exchanges. [Stage 15 report](stage_reports/15_RESULT_EN.md#sim-atr-and-line-apdu-diagnostics)
 
 The Remote SIM connection log identifies a transport timeout reported by the operating system. The socket checks cover a timeout while idle and a timeout while the server reads a card frame. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-transport-timeout-reporting)
+
+The native installer checks the packaged portal assets and the JavaScript served over HTTPS. The GoIP line detail can show the previous APDU exchange when the same SIM is assigned again. [Stage 15 report](stage_reports/15_RESULT_EN.md#installed-portal-assets-and-apdu-history)
