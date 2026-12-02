@@ -21,11 +21,15 @@ def site_assignment(db, body, group):
 
 
 def device_assignment(db, ident, body):
+    from goipcontrol.sms_profiles import GHSFVT_IDS
+
     device = row(db, 'devices', ident)
     group = foreign(db, body, 'group_id', 'groups', optional=True) if 'group_id' in body else device['group_id']
     values = {**device, **body, 'group_id': group}
     site = site_assignment(db, values, group)
     profile = foreign(db, values, 'profile_id', 'device_profiles', optional=True)
+    if profile is None and device['profile_id'] in GHSFVT_IDS:
+        profile = device['profile_id']
     if profile is not None:
         definition = row(db, 'device_profiles', profile)
         if (definition['device_kind'], definition['model'], definition['firmware']) != (
@@ -123,9 +127,12 @@ def update_assignment(db, user, kind, ident, body):
     if kind == 'devices':
         device = row(db, 'devices', ident)
         if 'model' in body or 'firmware' in body:
+            from goipcontrol.sms_profiles import GHSFVT_IDS
             values = {**device, **body}
-            db.execute('UPDATE devices SET model=?,firmware=? WHERE id=?',
-                       (text(values, 'model'), text(values, 'firmware'), ident))
+            identity_changed = (values['model'], values['firmware']) != (device['model'], device['firmware'])
+            profile = None if device['profile_id'] in GHSFVT_IDS and identity_changed else device['profile_id']
+            db.execute('UPDATE devices SET model=?,firmware=?,profile_id=? WHERE id=?',
+                       (text(values, 'model'), text(values, 'firmware'), profile, ident))
         device_assignment(db, ident, body)
     else:
         sim_assignment(db, ident, body)
@@ -336,6 +343,7 @@ def inventory_status(db, user, collection, items):
                 item.update({key: value for key, value in modem.items() if key != 'line_id'})
             item['ussd_ready'] = report['binding_id'] in allowed and report['ussd_ready']
             item['dial_ready'] = report['binding_id'] in allowed and report['dial_ready']
+            item['ussd_menu_supported'] = report['dial_admitted']
             if report['binding_id'] in allowed:
                 item['sim_id'] = report['sim_id']
                 item['sim_alias'] = report['sim_alias']

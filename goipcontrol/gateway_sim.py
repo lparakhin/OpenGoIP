@@ -86,7 +86,7 @@ def binding_reports(db, line_ids):
         f"EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id AND {sms_profiles.ADMITTED} "
         "AND jsonb_exists(p.capabilities,'ussd.start')) AS ussd_admitted,"
         f"EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id AND {sms_profiles.ADMITTED} "
-        f"AND p.id='{sms_profiles.GHSFVT_DIAL_BENCH}' AND jsonb_exists(p.capabilities,'call.dial')) AS dial_admitted,"
+        f"AND {sms_profiles.GHSFVT_ID_SQL} AND jsonb_exists(p.capabilities,'call.dial')) AS dial_admitted,"
         f'COALESCE({jobs.ghsfvt_softsim_ready("module_sim")},FALSE) AS softsim_ghsfvt_ready,'
         'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
         'module_sim.transport AS gateway_sim_transport,module_sim.data_format AS gateway_sim_format,'

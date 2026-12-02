@@ -44,7 +44,6 @@ Object.assign(statusNames,{submitted:'Submitted',received:'Received',responded:'
   notification:'Network notification',gateway_reported:'Delivery report received',awaiting_sim_report:'Waiting for SIM report'});
 const smsBenchProfile='ghsfvt-68-2-sms-bench';
 const dialBenchProfile='ghsfvt-68-2-dial-bench';
-const smsBenchFirmware='GHSFVT-1.1-68-2';
 const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','sim_alias','binding_state','gateway_sim_state','last_seen'];
 const lineFields=['device_id','ordinal','gsm_state','signal','serving_operator','last_seen','cell_info','packet_attached',
   'sim_id','binding_state','remote_sim_path','gateway_sim_state','gateway_sim_wire_id','gateway_sim_seen_at',
@@ -506,18 +505,38 @@ async function showCall(id){
 }
 
 async function showUssd(id){
-  const {request,job,steps}=await api('ussd/'+encodeURIComponent(id)+'/transcript');
+  const {request,job,steps,can_act:canAct}=await api('ussd/'+encodeURIComponent(id)+'/transcript');
   if(request.status==='notification'){
     modal('USSD notification',`<p>${esc(entityName('lines',request.line_id))} · ${date(request.created_at)}</p>
       <pre class="detail-text">${esc(request.response||'')}</pre>`);
     return;
   }
-  modal('USSD session',`<p>${esc(entityName('lines',request.line_id))} · ${date(request.created_at)} · ${badge(job?.status||request.status)}</p>
+  const current=steps.at(-1);
+  const state=request.status==='interactive'?'Reply window open':null;
+  modal('USSD session',`<p>${esc(entityName('lines',request.line_id))} · ${date(request.created_at)} · ${state||badge(job?.status||request.status)}</p>
     <dl class="operation-details"><dt>Command</dt><dd><code>${esc(request.command)}</code></dd>
       <dt>Worker status</dt><dd>${esc(job?.reason||'—')}</dd></dl>
-    ${steps.length?`<ol class="session-transcript">${steps.map(step=>`<li><span>${esc(subscriptionLabel(step.phase))}</span>
-      ${step.response?`<pre class="detail-text">${esc(step.response)}</pre>`:''}</li>`).join('')}</ol>`:
-      '<p class="field-hint">No session response has been recorded.</p>'}`);
+    ${steps.length?`<ol class="session-transcript">${steps.map(step=>`<li>
+      <span>${step.operation==='close'?'Close session':step.command?`<code>${esc(step.command)}</code>`:'Request'} ·
+      ${esc(step.phase==='interactive'?'Reply received':subscriptionLabel(step.phase))}</span>
+      ${step.replied_at?`<small> · ${date(step.replied_at)}</small>`:''}
+      ${step.response!==null?`<pre class="detail-text">${esc(step.response)}</pre>`:''}
+      ${step.reply_detail?`<p>${esc(step.reply_detail)}</p>`:''}</li>`).join('')}</ol>`:
+      '<p class="field-hint">No session response has been recorded.</p>'}
+    ${canAct?`<form id="ussd-menu-form" data-id="${esc(id)}" data-step="${current.native_id}">
+      <label>Menu response<input name="command" maxlength="182" placeholder="1" autocomplete="off" required></label>
+      <p class="field-hint">Send a response if the network asks for one. The gateway supplies the reply text.</p>
+      <p id="form-error" class="error" role="alert"></p>
+      <div class="modal-actions"><button type="button" data-ussd-refresh="${esc(id)}">Refresh</button>
+        <button type="submit" value="close" formnovalidate>End session</button>
+        <button type="submit" class="primary" value="reply">Send reply</button></div></form>`:
+      `<div class="modal-actions"><button type="button" data-ussd-refresh="${esc(id)}">Refresh</button></div>`}`);
+  if(['waiting_adapter','waiting'].includes(request.status)||(request.status==='interactive'&&current?.queued_action)){
+    const head=$('#modal-content').firstElementChild;
+    setTimeout(()=>{
+      if($('#modal').open&&$('#modal-content').firstElementChild===head)void showUssd(id).catch(error=>toast(error.message));
+    },1500);
+  }
 }
 function deviceConnection(record){
   if(!record.enabled)return 'Disabled';
@@ -1187,18 +1206,18 @@ async function showDeviceSetup(id){
 
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
-  const canTestSms=device.capacity===1&&(!device.firmware||device.firmware===smsBenchFirmware);
+  const builtInProfiles=[smsBenchProfile,dialBenchProfile,'enrolled-remote-sim-tcp','ghsfvt-68-2-softsim-bench'];
   const options=profiles.items.filter(item=>item.device_kind===device.kind&&
-    !['enrolled-remote-sim-tcp','ghsfvt-68-2-softsim-bench'].includes(item.code)&&
-    (![smsBenchProfile,dialBenchProfile].includes(item.id)||canTestSms)).map(item=>
-    `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.id===dialBenchProfile?'SMS, USSD and dial test':item.id===smsBenchProfile?'SMS and USSD bench':item.evidence_kind)}</option>`
+    !builtInProfiles.includes(item.id)).map(item=>
+    `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.evidence_kind)}</option>`
   ).join('');
   modal('Hardware profile',`<form id="entity-form" data-hardware-profile="${esc(id)}">
     <div class="entity-form-fields">
       <label>Model<input name="model" value="${esc(device.model)}" maxlength="256"></label>
       <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256"></label>
-      <label>Profile<select name="profile_id"><option value="">No execution profile</option>${options}</select></label>
-      ${device.kind==='gateway'?'<p class="field-hint">Select a profile that matches the model, modem, and firmware of the gateway.</p>':''}
+      <label>Profile<select name="profile_id"><option value="">Automatic</option>${options}</select></label>
+      ${device.kind==='gateway'?'<p class="field-hint">OpenGoIP selects supported commands for known firmware. Select a tested profile for other firmware.</p>':''}
+      ${[smsBenchProfile,dialBenchProfile].includes(device.profile_id)?'<p>Available on this firmware: SMS, USSD menus, and dial tests.</p>':''}
     </div>
     <p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Close</button>
@@ -1264,7 +1283,8 @@ function communicationFields(table){
   const service=table==='messages'?`<label>Recipient<input type="tel" name="recipient" pattern="[+]?[0-9]{3,20}" inputmode="tel" required></label>
     <label>Message<textarea name="text" rows="8" maxlength="3000" required></textarea></label>
     <output class="field-hint" data-message-length>0 / 3000 bytes</output>`:
-    '<label>USSD command<input name="command" maxlength="512" placeholder="*123#" required></label>';
+    '<label>USSD command<input name="command" maxlength="512" placeholder="*123#" required></label>'+
+    '<label data-ussd-menu hidden><input type="checkbox" name="interactive"> Keep session open for menu replies</label>';
   return selector+service+(table==='ussd'?'<p class="field-hint" data-ussd-hint></p><div data-ussd-setup></div>':
     '<p class="field-hint">The request stays in the queue until a compatible adapter accepts it.</p>');
 }
@@ -1272,11 +1292,13 @@ function communicationFields(table){
 function updateUssdForm(form){
   const line=cache.lines?.[form.elements.line_id.value];
   const needsProfile=line?.binding_state==='bound'&&line.registration_state==='registered'&&!line.ussd_ready;
+  form.querySelector('[data-ussd-menu]').hidden=!line?.ussd_menu_supported;
+  form.elements.interactive.disabled=!line?.ussd_menu_supported;
   let hint='';
   if(!line)hint=form.elements.line_id.options.length>1?'Select a gateway line.':'No gateway lines are available.';
   else if(line.binding_state!=='bound')hint='Waiting for the gateway to confirm the assigned SIM.';
   else if(line.registration_state!=='registered')hint='Waiting for cellular registration for this SIM.';
-  else if(!line.ussd_ready)hint='Select a compatible SMS and USSD profile in Hardware profile for this gateway.';
+  else if(!line.ussd_ready)hint='Check the gateway firmware and SMS Server settings.';
   form.querySelector('[data-ussd-hint]').textContent=hint;
   form.querySelector('[data-ussd-setup]').innerHTML=needsProfile&&me.role==='admin'?
     `<button type="button" data-hardware-settings="${esc(line.device_id)}">Hardware profile</button>`:'';
@@ -1430,7 +1452,8 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     if(ticket!==requestSerial||route()!=='calls')return;
     cache.lines=Object.fromEntries(items.map(line=>[line.id,line]));
     showDialTest();return;
-  }if(button.dataset.callDetail){await showCall(button.dataset.callDetail);return;}
+  }if(button.dataset.ussdRefresh){await showUssd(button.dataset.ussdRefresh);return;}
+  if(button.dataset.callDetail){await showCall(button.dataset.callDetail);return;}
   if(button.dataset.callCancel){
     await api('sim-activity-runs/'+encodeURIComponent(button.dataset.callCancel)+'/cancel',{method:'POST',body:'{}'});
     await showCall(button.dataset.callCancel);return;
@@ -1439,7 +1462,21 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     if(route()==='ussd'&&summaryEnabled&&me.role!=='viewer'){await showUssd(button.dataset.detail);return;}
     detail(button.dataset.detail);await showNetworkDetail(button.dataset.detail);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
-document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id.startsWith('subscription-'))return;if(form.id==='binding-form'){
+document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id.startsWith('subscription-'))return;
+if(form.id==='ussd-menu-form'){
+  const action=e.submitter?.value||'reply';
+  const body={action,step_id:Number(form.dataset.step)};
+  if(action==='reply')body.command=form.elements.command.value;
+  const buttons=form.querySelectorAll('[type=submit]');
+  buttons.forEach(button=>button.disabled=true);
+  try{
+    await api('ussd/'+encodeURIComponent(form.dataset.id)+'/actions',{method:'POST',body:JSON.stringify(body)});
+    await showUssd(form.dataset.id);
+  }catch(error){form.querySelector('#form-error').textContent=error.message;}
+  finally{buttons.forEach(button=>button.disabled=false);}
+  return;
+}
+if(form.id==='binding-form'){
   const submit=form.querySelector('button.primary');
   submit.disabled=true;
   try{
@@ -1471,14 +1508,14 @@ if(form.id==='traffic-filters'){
 }if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.hasAttribute('data-dial-form')){
       await api('calls',{method:'POST',body:JSON.stringify({...data,duration_seconds:Number(data.duration_seconds)})});
       $('#modal').close();await load();toast('Dial request queued.');return;
+    }if(form.elements.interactive&&route()==='ussd'){
+      const {id}=await api('ussd',{method:'POST',body:JSON.stringify({
+        ...data,interactive:!form.elements.interactive.disabled&&form.elements.interactive.checked
+      })});
+      await load();await showUssd(id);return;
     }if(form.dataset.hardwareProfile||form.dataset.newNativeProfile){
       const id=form.dataset.hardwareProfile||form.dataset.newNativeProfile;
       const values={model:data.model,firmware:data.firmware,profile_id:data.profile_id||null};
-      if([smsBenchProfile,dialBenchProfile].includes(values.profile_id)){
-        if(values.firmware&&values.firmware!==smsBenchFirmware)throw Error('This GoIP-1 profile requires firmware GHSFVT-1.1-68-2.');
-        values.model='GoIP-1 with G610';
-        values.firmware=smsBenchFirmware;
-      }
       if(form.dataset.newNativeProfile){
         const capabilities=new FormData(form).getAll('capability');
         if(!capabilities.length)throw Error('Select at least one operation tested on this firmware');

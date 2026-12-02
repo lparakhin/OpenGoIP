@@ -275,9 +275,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                             network = admin.get(f'/api/v1/sims/{card}/operator-resolution').json()['network']
                             self.assertEqual(network['domains']['CS']['roaming_state'], 'unknown')
                             line_path = f'/api/v1/lines/{line}'
-                            self.assertFalse(admin.get(line_path).json()['ussd_ready'])
-                            write('PATCH', 'devices/' + self.gateway,
-                                  {'model': 'GoIP-1 with G610', 'profile_id': GHSFVT_DIAL_BENCH})
+                            self.assertEqual(admin.get('/api/v1/devices/' + self.gateway).json()['profile_id'],
+                                             GHSFVT_DIAL_BENCH)
                             registered = admin.get(line_path).json()
                             self.assertTrue(registered['ussd_ready'])
                             self.assertTrue(registered['dial_ready'])

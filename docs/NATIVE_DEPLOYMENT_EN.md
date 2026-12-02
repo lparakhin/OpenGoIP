@@ -113,7 +113,7 @@ Enable **SMS Server** for the gateway line. Set the VPS address, UDP port 44444,
 
 Incoming UTF-8 SMS appear in **SMS → Inbox** when the gateway forwards them. The server verifies the SMS Client ID, password, and source policy. It saves each event before it sends its ACK. A move to a new source port does not require the gateway to register before it can forward incoming SMS. The next valid keepalive updates the port for outgoing commands. The gateway's local Inbox can contain SMS received before forwarding was available.
 
-For a GoIP-1 with a G610 modem and firmware GHSFVT-1.1-68-2, open the gateway card and select **Hardware profile**. Select **GoIP-1 with G610 · GHSFVT-1.1-68-2 · SMS and USSD bench**. Select **Save profile**. Wait for the next SMS Server keepalive before you send a new test request. Use a matching hardware profile for other gateways.
+OpenGoIP selects SMS, USSD, and dial test capabilities automatically for a one-line GoIP-1 with firmware GHSFVT-1.1-68-2. The gateway must have an SMS Server registration. If the inventory has no firmware version, use **Read device details** on the connected RADMIN gateway or enter the model and firmware in **Hardware profile**. Use **Automatic** for this gateway. Use a matching tested profile for other gateways. Wait for the next SMS Server keepalive before you send a request.
 
 Use **Outbox** to check SMS submission and delivery reports. The bench profile sends one complete message to the gateway. The gateway creates the segments for long messages. After the modem returns a valid submission result, the portal shows **Submitted**. A delivery report for one segment does not establish delivery of a complete multipart SMS.
 
@@ -121,9 +121,13 @@ Before you send a USSD request, check that **SIM bindings** shows **Confirmed** 
 
 Open **USSD → New request** to see the current lines. Select the line to see why **Queue request** is unavailable. If a registered line needs a profile, an administrator can open **Hardware profile** from this form. After you save the profile, reopen **New request** to refresh the line status.
 
+Select **Keep session open for menu replies** when the network is expected to return a menu. OpenGoIP saves each command, reply, and timestamp. Use **Send reply** for a menu option or **End session** to close the USSD session. The reply window is 45 seconds. The SMS Server reply contains text only. Use the network prompt to determine whether it asks for a response.
+
+For balance queries, configure a versioned operator profile with the verified one-step USSD code and the response labels and currency. Set the refresh interval only when the profile is ready for scheduled requests. The gateway must report a registered SIM, and OpenGoIP needs current evidence of the serving network and its roaming state before a query can run. [Balance profiles](SIM_OVERVIEW_BALANCE_ACTIVITY_REQUIREMENTS_EN.md)
+
 ## Send a dial test
 
-1. For a GoIP-1 with a G610 modem and firmware GHSFVT-1.1-68-2, open **Hardware profile**. Select **GoIP-1 with G610 · GHSFVT-1.1-68-2 · SMS, USSD and dial test** and save the profile. Wait for the next SMS Server keepalive.
+1. Use the automatic configuration for the GoIP-1 with a G610 modem and firmware GHSFVT-1.1-68-2. Wait for the next SMS Server keepalive.
 2. Confirm that the gateway reports the assigned SIM and that the line is registered. Open **Calls → New call**. Select the line, enter a test telephone number, and set a duration from 1 to 60 seconds. Select **Queue call**.
 3. Use **Refresh** to read the gateway reply. **Accepted by gateway** means that the gateway accepted the dial request. Use the receiving telephone to verify that the call arrives. If the result is **Outcome unknown**, check the receiving telephone or gateway before submitting a new request.
 

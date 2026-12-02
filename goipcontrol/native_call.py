@@ -79,7 +79,7 @@ def begin(db, lease, admission, session_key, plan):
     call = db.execute("SELECT * FROM calls WHERE id=? AND status='queued'", (plan['target_id'],)).fetchone()
     session = admitted_session(db, admission, session_key)
     reason = issue(db, admission.line_id, plan)
-    if (call is None or session is None or reason or plan['profile_id'] != sms_profiles.GHSFVT_DIAL_BENCH
+    if (call is None or session is None or reason or plan['profile_id'] not in sms_profiles.GHSFVT_IDS
             or not start_attempt(db, lease)):
         if call is not None:
             db.execute("UPDATE calls SET status='rejected',reason=? WHERE id=?",

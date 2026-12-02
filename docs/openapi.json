@@ -1583,6 +1583,10 @@
                                 "type": "boolean",
                                 "description": "The assigned SIM is registered and the gateway has the dial test profile."
                               },
+                              "ussd_menu_supported": {
+                                "type": "boolean",
+                                "description": "The admitted gateway firmware supports operator USSD replies."
+                              },
                               "imei_reported_at": {
                                 "type": "string",
                                 "maxLength": 256,
@@ -1849,6 +1853,10 @@
                     "dial_ready": {
                       "type": "boolean",
                       "description": "The assigned SIM is registered and the gateway has the dial test profile."
+                    },
+                    "ussd_menu_supported": {
+                      "type": "boolean",
+                      "description": "The admitted gateway firmware supports operator USSD replies."
                     },
                     "imei_reported_at": {
                       "type": "string",
@@ -5112,7 +5120,7 @@
       },
       "post": {
         "summary": "Create ussd",
-        "description": "For a native request, select a compatible SMS and USSD profile. The assigned SIM must be present on the selected gateway line and have current cellular registration.",
+        "description": "A native request requires admitted gateway firmware and current cellular registration for the assigned SIM on the selected line. Choose interactive mode for operator menu replies.",
         "responses": {
           "200": {
             "description": "Success",
@@ -27167,7 +27175,7 @@
     "/api/v1/ussd/{id}/transcript": {
       "get": {
         "summary": "Read the USSD request and session transcript",
-        "description": "Operator or administrator access. Read persisted session steps or a network notification.",
+        "description": "Operator or administrator access. Read commands, replies, and timestamps for all recorded steps.",
         "responses": {
           "200": {
             "description": "Success",
@@ -27285,6 +27293,189 @@
             }
           }
         ]
+      }
+    },
+    "/api/v1/ussd/{id}/actions": {
+      "post": {
+        "summary": "Reply to or close the current USSD step",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Queued the USSD menu action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "reply",
+                      "close"
+                    ],
+                    "minLength": 1
+                  },
+                  "step_id": {
+                    "type": "integer"
+                  },
+                  "command": {
+                    "type": "string",
+                    "maxLength": 182,
+                    "description": "The menu response for a reply action."
+                  }
+                },
+                "required": [
+                  "action",
+                  "step_id"
+                ]
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/calls": {
@@ -29766,6 +29957,11 @@
             "maxLength": 44,
             "description": "Optional deadline for Bearer requests.",
             "format": "date-time"
+          },
+          "interactive": {
+            "type": "boolean",
+            "default": false,
+            "description": "Keep the portal reply window open on supported firmware."
           }
         },
         "required": [

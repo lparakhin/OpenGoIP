@@ -132,17 +132,21 @@ class NativeSms:
                         "AND j.status IN ('unknown','failed','cancelled')"
                     )
             due = db.execute(
-                'SELECT r.job_id,r.attempt_id,a.worker_id,a.fence,p.line_id FROM sms_lab_runs r '
+                'SELECT r.job_id,r.attempt_id,a.worker_id,a.fence,p.line_id,'
+                '(r.deadline<=clock_timestamp()) AS expired FROM sms_lab_runs r '
                 'JOIN job_plans p USING(job_id) JOIN job_attempts a ON a.id=r.attempt_id '
                 "WHERE p.execution_mode='sms_native' AND r.state='active' AND a.phase='dispatching' "
-                'AND a.lease_until>clock_timestamp() AND r.deadline<=clock_timestamp()',
+                'AND a.lease_until>clock_timestamp() AND (r.deadline<=clock_timestamp() OR EXISTS ('
+                'SELECT 1 FROM sms_lab_ussd_steps s WHERE s.job_id=r.job_id '
+                "AND s.phase='interactive' AND s.queued_action IS NOT NULL))",
             ).fetchall()
             for run in due:
                 entry = db.execute(ADMISSIONS + ' AND l.id=?', (run['line_id'],)).fetchone()
                 if endpoint := self.endpoint(db, entry):
                     ledger, key, peer = endpoint
                     try:
-                        outgoing.extend((packet, peer) for packet in ledger.tick(lease_for(run), key))
+                        update = ledger.tick if run['expired'] else ledger.native_ussd_control
+                        outgoing.extend((packet, peer) for packet in update(lease_for(run), key))
                     except QueueError:
                         continue
         lease = self.queue.claim(self.worker, seconds=120, mode=SMS_NATIVE)

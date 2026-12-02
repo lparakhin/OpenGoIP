@@ -381,7 +381,7 @@ try {
     const response=await route.fetch();
     const data=await response.json();
     const line=data.items.find(item=>item.id===ussdLineId);
-    Object.assign(line,{binding_state:'bound',registration_state:'registered',ussd_ready:ussdReady});
+    Object.assign(line,{binding_state:'bound',registration_state:'registered',ussd_ready:ussdReady,ussd_menu_supported:ussdReady});
     await route.fulfill({response,json:data});
   });
   await page.getByRole('button',{name:/New request/}).first().click();
@@ -389,7 +389,9 @@ try {
   assert.ok(await form.getByRole('button',{name:'Queue request'}).isDisabled());
   await form.getByRole('button',{name:'Hardware profile',exact:true}).click();
   await page.getByRole('heading',{name:'Hardware profile',exact:true}).waitFor();
-  await form.locator('select[name="profile_id"]').selectOption('ghsfvt-68-2-sms-bench');
+  assert.equal(await form.locator('select[name="profile_id"]').inputValue(),'');
+  await form.getByLabel('Model',{exact:true}).fill('GoIP');
+  await form.getByLabel('Firmware',{exact:true}).fill('GHSFVT-1.1-68-2');
   await form.getByRole('button',{name:'Save profile',exact:true}).click();
   await page.getByText('Hardware profile saved.',{exact:true}).waitFor();
   assert.equal(await form.getByLabel('Firmware',{exact:true}).inputValue(),'GHSFVT-1.1-68-2');
@@ -398,7 +400,31 @@ try {
   await page.getByRole('button',{name:/New request/}).first().click();
   await ussdLines.selectOption(ussdLineId);
   assert.ok(await form.getByRole('button',{name:'Queue request'}).isEnabled());
-  await form.getByRole('button',{name:'Cancel',exact:true}).click();
+  await form.getByRole('checkbox',{name:'Keep session open for menu replies'}).check();
+  await form.getByLabel('USSD command').fill('*111#');
+  const menu='МТС Сервис\n1>Счет\n2>Тарифы';
+  const mockRequest={line_id:ussdLineId,command:'*111#',status:'interactive',created_at:new Date().toISOString()};
+  let menuReply;
+  await page.route('**/api/v1/ussd',async route=>{
+    assert.equal(route.request().postDataJSON().interactive,true);
+    await route.fulfill({status:202,json:{id:'fixture-menu'}});
+  });
+  await page.route('**/api/v1/ussd/fixture-menu/transcript',async route=>{
+    await route.fulfill({json:{request:mockRequest,job:{status:'dispatching'},can_act:!menuReply,
+      steps:[{native_id:1,phase:'interactive',command:'*111#',operation:'request',response:menu,
+        queued_action:menuReply?'reply':null}]}});
+  });
+  await page.route('**/api/v1/ussd/fixture-menu/actions',async route=>{
+    menuReply=route.request().postDataJSON();
+    await route.fulfill({status:202,json:{id:'fixture-menu'}});
+  });
+  await form.getByRole('button',{name:'Queue request'}).click();
+  await page.locator('#ussd-menu-form').getByLabel('Menu response').fill('1');
+  assert.match(await page.locator('.session-transcript').innerText(),/МТС Сервис/);
+  await page.locator('#ussd-menu-form').getByRole('button',{name:'Send reply'}).click();
+  await page.locator('#ussd-menu-form').waitFor({state:'detached'});
+  assert.deepEqual(menuReply,{action:'reply',step_id:1,command:'1'});
+  await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
   await page.unroute(lineLookup);
   await page.goto(new URL('#sim-summary',fixture.url).href);
   const tile=page.locator('.kpi').first();

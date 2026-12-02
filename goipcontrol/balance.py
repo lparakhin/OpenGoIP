@@ -64,15 +64,25 @@ def create_request(db, user, sim_id, method, now=None):
     else:
         status, reason = 'queued', 'balance_profile_selected'
     request_id, job_id, token = uid(), None, None
+    synthetic = False
     spec = profile['spec'] if profile else {}
     if status == 'queued':
         line_info = line_context(db, line)
         capability = 'ussd.start' if method == 'ussd' else 'sms.send'
         device = row(db, 'device_profiles', line_info['profile_id']) if line_info['profile_id'] else None
-        if not device or device['evidence_kind'] != 'synthetic' or capability not in device['capabilities']:
+        synthetic = bool(device and device['evidence_kind'] == 'synthetic' and capability in device['capabilities'])
+        from .gateway_sim import ussd_issue
+        native_ussd = method == 'ussd' and not synthetic and not ussd_issue(db, line)
+        if native_ussd and spec.get('menu'):
+            status, reason = 'unsupported', 'native_ussd_menu_requires_operator'
+        elif not synthetic and not native_ussd:
             status, reason = 'unsupported', 'balance_transport_unavailable'
         elif method == 'ussd':
-            job_id = create(db, user, 'ussd', {'line_id': line, 'command': spec['command']})['job_id']
+            if db.execute("SELECT id FROM ussd WHERE line_id=? AND status IN ('waiting_adapter','waiting','interactive')",
+                          (line,)).fetchone():
+                status, reason = 'deferred', 'ussd_session_active'
+            else:
+                job_id = create(db, user, 'ussd', {'line_id': line, 'command': spec['command']})['job_id']
         else:
             token = 'FA' + token_hex(5).upper() if spec.get('token') else None
             target = uid()
@@ -86,7 +96,7 @@ def create_request(db, user, sim_id, method, now=None):
                'VALUES(?,?,?,?,?,?,?::jsonb,?,?,?,?,?,?)',
                (request_id, sim_id, profile['id'] if profile else None, user['id'], line, job_id, encoded(stored),
                 method, status, reason, token, now, now + timedelta(seconds=spec.get('response_seconds', 30))))
-    if job_id:
+    if job_id and synthetic:
         queue_in_transaction(db, job_id, 'sms_lab')
     event(db, sim_id, 'balance.query', request_id, status)
     return {'id': request_id, 'status': status, 'reason': reason, 'job_id': job_id}

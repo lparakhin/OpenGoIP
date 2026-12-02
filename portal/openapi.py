@@ -542,10 +542,20 @@ for name in ('devices','bindings'):
 
 gateway_registration_route = '/api/v1/devices/{id}/registration'
 operation('get', '/api/v1/ussd/{id}/transcript', 'Read the USSD request and session transcript',
-          description='Operator or administrator access. Read persisted session steps or a network notification.')
+          description='Operator or administrator access. Read commands, replies, and timestamps for all recorded steps.')
+schemas['USSDCreate']['properties']['interactive'] = {
+    'type': 'boolean', 'default': False, 'description': 'Keep the portal reply window open on supported firmware.',
+}
+operation('post', '/api/v1/ussd/{id}/actions', 'Reply to or close the current USSD step',
+          request({'action': {'type': 'string', 'enum': ['reply','close']}, 'step_id': {'type': 'integer'},
+                   'command': string('The menu response for a reply action.', 182)}, ('action','step_id')))
+paths['/api/v1/ussd/{id}/actions']['post']['responses']['202'] = {
+    'description': 'Queued the USSD menu action.',
+    'content': {'application/json': {'schema': {'$ref': '#/components/schemas/ObjectResult'}}},
+}
 paths['/api/v1/ussd']['post']['description'] = (
-    'For a native request, select a compatible SMS and USSD profile. The assigned SIM must be present on the selected '
-    'gateway line and have current cellular registration.'
+    'A native request requires admitted gateway firmware and current cellular registration for the assigned SIM on the '
+    'selected line. Choose interactive mode for operator menu replies.'
 )
 schemas['DialTest'] = request({
     'line_id': refid(),
@@ -707,6 +717,7 @@ for resource, properties in (
                                       limit=15, pattern='^[0-9]{15}$'),
                'imei_report_source': {'type': 'string', 'enum': ['sms', 'sim']},
                'dial_ready': {'type': 'boolean', 'description': 'The assigned SIM is registered and the gateway has the dial test profile.'},
+               'ussd_menu_supported': {'type': 'boolean', 'description': 'The admitted gateway firmware supports operator USSD replies.'},
                'imei_reported_at': string(format='date-time')}),
 ):
     item_schema = {'type': 'object', 'properties': properties}

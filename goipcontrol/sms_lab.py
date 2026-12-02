@@ -5,6 +5,7 @@ import json
 
 from goipcore import sms_wire as wire
 from goipcore import telemetry
+from portal.resources import APIError, row
 
 from . import activity, balance, free_calls, gateway_sim, network_store, sms_profiles
 from .database import Connection
@@ -17,6 +18,7 @@ SMS_LAB = 'sms_lab'
 SMS_NATIVE = 'sms_native'
 USSD_REPLIES = ('USSD', 'USSDERROR', 'USSDEXIT')
 RECIPIENT_ID = 1
+MENU_SECONDS = 45
 
 
 @dataclass(frozen=True)
@@ -236,7 +238,8 @@ def active_run(db, epoch, job_id=None):
     restriction = ' AND r.job_id=?' if job_id is not None else ''
     return db.execute(
         'SELECT r.*, (r.deadline > clock_timestamp()) AS timely, '
-        'a.worker_id,a.fence FROM sms_lab_runs r JOIN job_attempts a ON a.id=r.attempt_id '
+        'a.worker_id,a.fence,j.target_id FROM sms_lab_runs r JOIN job_attempts a ON a.id=r.attempt_id '
+        'JOIN jobs j ON j.id=r.job_id '
         "WHERE r.epoch=? AND r.state='active' AND a.phase='dispatching' "
         'AND a.lease_until > clock_timestamp()' + restriction,
         (epoch, job_id) if job_id is not None else (epoch,),
@@ -262,7 +265,8 @@ def announce_next(db, job_id, profile):
 def send_ussd_step(db, job_id, admission, command):
     wire.encode_text(command, admission.profile, command=True)
     step = db.execute(
-        "INSERT INTO sms_lab_ussd_steps (job_id,phase) VALUES(?,'waiting') RETURNING native_id", (job_id,),
+        "INSERT INTO sms_lab_ussd_steps (job_id,phase,command,sent_at) "
+        "VALUES(?,'waiting',?,clock_timestamp()) RETURNING native_id", (job_id, command),
     ).fetchone()
     touch(db, job_id, admission.profile, admission.profile.ussd_result_seconds)
     return wire.ussd(step['native_id'], admission.key, command, admission.profile)
@@ -324,6 +328,11 @@ def ussd_reply(db, run, reply, admission):
         return ()
     lease, phase = lease_for(run), step['phase']
     request = balance.by_job(db, lease.job_id)
+    if phase == 'waiting' or (phase == 'closing' and reply.kind in ('USSDERROR', 'USSDEXIT')):
+        db.execute(
+            'UPDATE sms_lab_ussd_steps SET replied_at=clock_timestamp(),reply_kind=?,reply_detail=? WHERE native_id=?',
+            (reply.kind, reply.text if reply.kind == 'USSDERROR' else None, step['native_id']),
+        )
     if request and phase == 'waiting' and reply.kind == 'USSD':
         now = network_store.clock(db)
         menu = request['spec'].get('menu', [])
@@ -340,11 +349,24 @@ def ussd_reply(db, run, reply, admission):
         return ()
     if phase == 'waiting' and reply.kind == 'USSD':
         marker = admission.profile.menu_prefix
-        interactive = marker is not None and reply.text.startswith(marker)
+        native_menu = admission.mode == SMS_NATIVE and db.execute(
+            'SELECT u.interactive FROM ussd u JOIN jobs j ON j.target_id=u.id WHERE j.id=?',
+            (lease.job_id,),
+        ).fetchone()['interactive']
+        interactive = native_menu or (marker is not None and reply.text.startswith(marker))
         db.execute('UPDATE sms_lab_ussd_steps SET phase=?,response=? WHERE native_id=?',
                    ('interactive' if interactive else 'answered', reply.text, reply.request_id))
         if interactive:
-            touch(db, lease.job_id, admission.profile)
+            touch(db, lease.job_id, admission.profile, MENU_SECONDS if native_menu else None)
+            if native_menu:
+                db.execute(
+                    "UPDATE ussd SET status='interactive',response=? WHERE id=(SELECT target_id FROM jobs WHERE id=?)",
+                    (reply.text, lease.job_id),
+                )
+                db.execute(
+                    "UPDATE job_attempts SET lease_until=GREATEST(lease_until,clock_timestamp()+?*interval '1 second') "
+                    'WHERE id=?', (MENU_SECONDS + 15, lease.attempt_id),
+                )
         else:
             finish(db, lease, 'responded')
     elif phase in ('waiting', 'closing') and reply.kind == 'USSDERROR':
@@ -358,6 +380,38 @@ def ussd_reply(db, run, reply, admission):
         db.execute("UPDATE sms_lab_ussd_steps SET phase='closed' WHERE native_id=?", (reply.request_id,))
         finish(db, lease, 'closed')
     return ()
+
+
+def dispatch_ussd_control(db, admission, run, step):
+    lease = lease_for(run)
+    action, command = step['queued_action'], step['queued_command']
+    actor = db.execute("SELECT id,role FROM users WHERE id=? AND enabled=1 AND role IN ('admin','operator')",
+                       (step['queued_by'],)).fetchone()
+    plan = db.execute('SELECT * FROM job_plans WHERE job_id=?', (lease.job_id,)).fetchone()
+    try:
+        if actor is None or balance.by_job(db, lease.job_id):
+            raise APIError(403, 'The menu action is unavailable')
+        row(db, 'ussd', run['target_id'], actor)
+        row(db, 'sims', plan['sim_id'], actor)
+        if action == 'reply' and gateway_sim.ussd_issue(db, admission.line_id, plan=plan):
+            raise APIError(409, 'The assigned SIM has changed')
+    except APIError as error:
+        db.execute("UPDATE sms_lab_ussd_steps SET phase='answered',reply_detail=? WHERE native_id=?",
+                   (str(error), step['native_id']))
+        finish(db, lease, 'responded', 'The menu action could not be sent')
+        return ()
+    db.execute("UPDATE sms_lab_ussd_steps SET phase='answered' WHERE native_id=?", (step['native_id'],))
+    db.execute("UPDATE ussd SET status='waiting' WHERE id=?", (run['target_id'],))
+    db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '120 seconds' WHERE id=?",
+               (lease.attempt_id,))
+    if action == 'reply':
+        return (send_ussd_step(db, lease.job_id, admission, command),)
+    close = db.execute(
+        "INSERT INTO sms_lab_ussd_steps (job_id,phase,operation,sent_at) "
+        "VALUES(?,'closing','close',clock_timestamp()) RETURNING native_id", (lease.job_id,),
+    ).fetchone()
+    touch(db, lease.job_id, admission.profile, 15)
+    return (wire.ussd_exit(close['native_id'], admission.key),)
 
 
 class SmsLedger:
@@ -527,6 +581,21 @@ class SmsLedger:
             touch(db, lease.job_id, admission.profile)
             return (wire.ussd_exit(step['native_id'], admission.key),)
 
+    def native_ussd_control(self, lease, peer):
+        admission = self.admission
+        with Connection(self.settings) as db, db.write_transaction():
+            active_attempt(db, lease, ('dispatching',))
+            session = admitted_session(db, admission, peer)
+            run = active_run(db, session['epoch'], lease.job_id) if session else None
+            if run is None or not run['timely'] or not snapshot_matches(db, lease.job_id) or not dispatch_allowed(db, lease.job_id):
+                return ()
+            step = db.execute(
+                'SELECT * FROM sms_lab_ussd_steps WHERE job_id=? ORDER BY native_id DESC LIMIT 1', (lease.job_id,),
+            ).fetchone()
+            if step and step['phase'] == 'interactive' and step['queued_action'] is not None:
+                return dispatch_ussd_control(db, admission, run, step)
+            return ()
+
     def tick(self, lease, peer):
         admission = self.admission
         with Connection(self.settings) as db, db.write_transaction():
@@ -557,6 +626,12 @@ class SmsLedger:
                 db.execute('UPDATE sms_lab_parts SET phase=? WHERE native_id=?', (state, part['native_id']))
             else:
                 state = 'unknown'
+                if admission.mode == SMS_NATIVE and db.execute(
+                    "UPDATE sms_lab_ussd_steps SET phase='answered' WHERE job_id=? AND phase='interactive'",
+                    (lease.job_id,),
+                ).rowcount:
+                    finish(db, lease, 'responded', 'The USSD reply window ended')
+                    return ()
                 db.execute(
                     "UPDATE sms_lab_ussd_steps SET phase='unknown' WHERE job_id=? AND phase IN ('waiting','interactive','closing')",
                     (lease.job_id,),

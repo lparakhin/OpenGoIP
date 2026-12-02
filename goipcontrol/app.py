@@ -221,18 +221,8 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
         if method == 'GET' and path == '/api/v1/radmin-devices':
             return response(remote_lease.devices(db, user, query))
         if match := USSD_TRANSCRIPT.fullmatch(path):
-            if user['role'] == 'viewer':
-                raise APIError(403, 'An operator or administrator is required')
-            request_row = row(db, 'ussd', match[1], user)
-            job = db.execute(
-                "SELECT id,status,reason FROM jobs WHERE kind='ussd.start' AND target_id=? ORDER BY _row_order DESC LIMIT 1",
-                (match[1],),
-            ).fetchone()
-            steps = db.execute(
-                'SELECT native_id,phase,response FROM sms_lab_ussd_steps WHERE job_id=? ORDER BY native_id',
-                (job['id'],),
-            ).fetchall() if job else []
-            return response({'request': request_row, 'job': job, 'steps': steps})
+            from .ussd_sessions import transcript
+            return response(transcript(db, user, match[1]))
         if match := device_setup.ROUTE.fullmatch(path):
             tls(request)
             if method == 'GET':

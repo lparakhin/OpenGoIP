@@ -16,6 +16,9 @@ class SmsWireTests(unittest.TestCase):
         self.assertEqual((extended.metadata['smscnum'], extended.metadata['senttime'], extended.text), ('', '10-02', ''))
         notification = wire.parse_event(b'USSN:7;id:line;password:key;msg:a;b\n', profile)
         self.assertEqual(notification.text, 'a;b\n')
+        hex_text = b'07919761989900F0'
+        event = wire.parse_event(b'RECEIVE:8;id:line;password:key;srcnum:TEST;msg:' + hex_text, profile)
+        self.assertEqual(event.text, hex_text.decode('ascii'))
 
     def test_grammar_bounds_and_authentication(self):
         profile = wire.Profile('basic')

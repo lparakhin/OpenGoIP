@@ -170,14 +170,23 @@ def create(db,user,kind,body):
     elif kind=='ussd':
         line=foreign(db,body,'line_id','lines',user=user);command=text(body,'command',required=True,limit=512)
         if '\n' in command or '\r' in command:raise APIError(422,'Invalid USSD-command')
+        interactive = body.get('interactive', False)
+        if type(interactive) is not bool or (interactive and not scoped):
+            raise APIError(422, 'Select whether to keep the USSD menu open')
         synthetic = False
         if scoped:
             from goipcontrol.gateway_sim import ussd_issue
+            from goipcontrol.sms_profiles import GHSFVT_IDS, validate_ussd
             profile=db.execute(
-                'SELECT p.evidence_kind FROM device_profiles p JOIN devices d ON d.profile_id=p.id '
+                'SELECT p.id,p.evidence_kind FROM device_profiles p JOIN devices d ON d.profile_id=p.id '
                 'JOIN lines l ON l.device_id=d.id WHERE l.id=?',(line,),
             ).fetchone()
             synthetic=bool(profile and profile['evidence_kind']=='synthetic')
+            known = profile and profile['id'] in GHSFVT_IDS
+            if known:
+                validate_ussd(command)
+            elif interactive:
+                raise APIError(409, 'This gateway profile does not support USSD menus')
             binding=db.execute("SELECT sim_id FROM bindings WHERE line_id=? AND desired_state<>'released'",(line,)).fetchone()
             if binding:
                 row(db,'sims',binding['sim_id'],user)
@@ -186,6 +195,8 @@ def create(db,user,kind,body):
         busy=db.execute("SELECT id FROM ussd WHERE line_id=? AND status IN ('waiting_adapter','waiting','interactive')",(line,)).fetchone()
         if busy:raise APIError(409,'The line already has a USSD-job')
         db.execute('INSERT INTO ussd(id,line_id,command,status,created_at) VALUES(?,?,?,?,?)',(ident,line,command,'waiting_adapter',created));extra['job_id']=job(db,user,'ussd.start',ident,{'session_id':ident})
+        if interactive:
+            db.execute('UPDATE ussd SET interactive=TRUE WHERE id=?',(ident,))
         if scoped and not synthetic:
             from goipcontrol.sms_live import admit_job
             if not admit_job(db,extra['job_id']):
@@ -227,6 +238,9 @@ def action(db,user,kind,ident,body):
     if kind=='devices' and operation=='delete':
         inventory.require_admin(user)
     target=row(db,kind,ident,user)
+    if kind=='ussd' and operation in ('reply','close') and getattr(db,'group_scopes',False):
+        from goipcontrol.ussd_sessions import queue_action
+        return queue_action(db,user,target,body)
     if kind=='bindings' and operation in ('discard','retry','replace') and getattr(db,'group_scopes',False):
         from goipcontrol import binding_management
         binding_management.prepare_change(db,target,body.get('expected_generation'))

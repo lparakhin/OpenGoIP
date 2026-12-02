@@ -4,12 +4,13 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import gateway_listener
+from goipcontrol import device_identity, gateway_listener, network_store
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.sms_live import NativeSms
 from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH, GHSFVT_SMS_BENCH
 from goipcore.remote import RC4
+from goipcore.telemetry import EC25, modem_observation
 from portal.api import dispatch
 
 from test_foundation import PostgresCase
@@ -140,7 +141,7 @@ class GatewayRegistrationTests(PostgresCase):
             return reply.json()
 
         write('devices/' + self.device, {
-            'model': 'GoIP-1 with G610', 'firmware': 'GHSFVT-1.1-68-2', 'profile_id': profile,
+            'model': 'GoIP-1 with G610' if profile else 'GoIP', 'firmware': 'GHSFVT-1.1-68-2', 'profile_id': profile,
         }, expected=200, method='PATCH')
         line = admin.get('/api/v1/lines').json()['items'][0]['id']
         sim = write('sims', {'label': 'Native test SIM', 'imsi': '250010123456789'}, expected=200)['id']
@@ -207,6 +208,13 @@ class GatewayRegistrationTests(PostgresCase):
     def test_native_ussd_lease_expiry_allows_a_new_request(self):
         with self.client() as admin:
             line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            self.assertTrue(admin.get('/api/v1/lines/' + line).json()['dial_ready'])
+            with Connection(self.settings) as db, db.write_transaction():
+                observed = network_store.clock(db)
+                device_identity.save(db, self.device, observed, {'firmware': 'Unknown-1'})
+            self.assertFalse(admin.get('/api/v1/lines/' + line).json()['ussd_ready'])
+            with Connection(self.settings) as db, db.write_transaction():
+                device_identity.save(db, self.device, network_store.clock(db), {'firmware': 'GHSFVT-1.1-68-2'})
             body = {'line_id': line, 'command': '*123#'}
             ussd = write('ussd', body, expected=202)
             [(packet, address)] = worker.poll()
@@ -219,6 +227,100 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(admin.get('/api/v1/ussd/' + ussd['id']).json()['status'], 'unknown')
             write('ussd', body, expected=202)
 
+    def test_native_ussd_menu_records_each_command_response_and_close(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, None)
+            device = admin.get('/api/v1/devices/' + self.device).json()
+            self.assertEqual(device['profile_id'], GHSFVT_DIAL_BENCH)
+            self.assertTrue(admin.get('/api/v1/lines/' + line).json()['ussd_menu_supported'])
+            body = {'line_id': line, 'command': '*111#', 'interactive': True}
+            write('ussd', {**body, 'command': '1"2'}, expected=422)
+            initial = write('ussd', body, expected=202)
+            path = 'ussd/' + initial['id']
+
+            def poll(verb, command=None):
+                [(packet, address)] = worker.poll()
+                fields = packet.split()
+                self.assertEqual((fields[0], fields[2], address), (verb, b'fixture-sms-key', peer))
+                self.assertEqual(fields[3:], [command] if command else [])
+                return int(fields[1])
+
+            first = poll(b'USSD', b'*111#')
+            menu = 'МТС Сервис\n1>Счет\n2>Тарифы'
+            worker.receive(f'USSD {first} {menu}'.encode(), peer)
+            transcript = admin.get('/api/v1/' + path + '/transcript').json()
+            self.assertTrue(transcript['can_act'])
+            self.assertEqual(transcript['steps'][0]['response'], menu)
+            write('ussd', body, expected=409)
+            action = {'action': 'reply', 'step_id': first, 'command': '1'}
+            write(path + '/actions', action, expected=202, idem='menu-reply')
+            write(path + '/actions', action, expected=202, idem='menu-reply')
+            second = poll(b'USSD', b'1')
+            self.assertNotEqual(first, second)
+            self.assertEqual(worker.poll(), [])
+            worker.receive(f'USSD {first} Delayed reply'.encode(), peer)
+            worker.receive(f'USSD {second} Balance:61,10r'.encode(), (peer[0], peer[1] + 1))
+            self.assertEqual(admin.get('/api/v1/' + path).json()['status'], 'waiting')
+            worker.receive(f'USSD {second} Balance:61,10r'.encode(), peer)
+            write(path + '/actions', {'action': 'close', 'step_id': first}, expected=409)
+            write(path + '/actions', {'action': 'close', 'step_id': second}, expected=202)
+            close = poll(b'USSDEXIT')
+            worker.receive(f'USSDEXIT {close}'.encode(), peer)
+            view = admin.get('/api/v1/' + path + '/transcript').json()
+            self.assertFalse(view['can_act'])
+            self.assertEqual(view['request']['status'], 'closed')
+            self.assertEqual([(step['command'], step['operation'], step['response']) for step in view['steps']],
+                             [('*111#', 'request', menu), ('1', 'request', 'Balance:61,10r'), (None, 'close', None)])
+            self.assertTrue(all(step['sent_at'] and step['replied_at'] for step in view['steps']))
+            self.assertEqual(view['steps'][-1]['reply_kind'], 'USSDEXIT')
+
+            later = write('ussd', body, expected=202)
+            req = poll(b'USSD', b'*111#')
+            worker.receive(f'USSD {req} {menu}'.encode(), peer)
+            with Connection(self.settings) as db:
+                db.execute('UPDATE sms_lab_runs SET deadline=clock_timestamp() WHERE job_id=?', (later['job_id'],))
+            self.assertEqual(worker.poll(), [])
+            done = admin.get('/api/v1/ussd/' + later['id'] + '/transcript').json()
+            self.assertEqual((done['request']['status'], done['steps'][0]['response']), ('responded', menu))
+            self.assertFalse(done['can_act'])
+
+    def test_native_balance_uses_a_correlated_ussd_reply_and_keeps_unknown_roaming_deferred(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, None)
+            sim = admin.get('/api/v1/sims').json()['items'][0]['id']
+            write(f'sims/{sim}/network-config', {'evidence': {'mnc_length': 2, 'source': 'SIM fixture'}},
+                  expected=200)
+            write('balance-profiles', {'code': 'fixture-native-balance', 'expected_revision': 0, 'spec': {
+                'plmn': '25001', 'method': 'ussd', 'command': '#100#', 'separator': ',',
+                'wallets': [{'kind': 'main', 'label': 'Balance', 'symbol': 'r', 'unit': 'RUB'}],
+                'response_seconds': 60, 'ttl_seconds': 86400, 'provenance': 'Fixture balance response',
+            }}, expected=200)
+            path = f'sims/{sim}/balance-queries'
+            query = {'method': 'ussd'}
+            self.assertEqual(write(path, query, expected=200)['status'], 'deferred')
+            self.assertEqual(worker.poll(), [])
+
+            with Connection(self.settings) as db, db.write_transaction():
+                db.execute("UPDATE bindings SET observed_state='bound' WHERE line_id=?", (line,))
+            worker.receive(b'req:72;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;', peer)
+            with Connection(self.settings) as db, db.write_transaction():
+                context = network_store.line_context(db, line)
+                epoch = db.execute('SELECT epoch FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL',
+                                   (line,)).fetchone()['epoch']
+                for payload in ('+COPS: 0,2,"25001",7', '+CREG: 1,1'):
+                    observation = modem_observation(payload, EC25, 'query')
+                    network_store.record(db, context, epoch, observation, seconds=60)
+            queued = write(path, query, expected=200)
+            self.assertEqual(queued['status'], 'queued', queued)
+            [(packet, address)] = worker.poll()
+            self.assertEqual(address, peer)
+            verb, native_id, key, command = packet.split()
+            self.assertEqual((verb, command), (b'USSD', b'#100#'))
+            worker.receive(b'USSD ' + native_id + b' Balance:61,10r', peer)
+            result = admin.get(f'/api/v1/sims/{sim}/balances').json()['current']
+            self.assertEqual(result['wallets'], [{'kind': 'main', 'amount': '61.10', 'unit': 'RUB'}])
+            self.assertEqual(result['request_id'], queued['id'])
+
     def test_incoming_events_allow_a_new_port_without_moving_the_command_endpoint(self):
         with self.client() as admin:
             headers = self.login(admin)
@@ -228,8 +330,9 @@ class GatewayRegistrationTests(PostgresCase):
             def receive(packet, source='127.0.0.1', port=1679):
                 return gateway_listener.sms_registration(self.settings, key, packet, source, port)
 
+            text = 'Сообщение; поле\n你好! مرحبا! ' * 7
             original = (b'RECEIVE:-5;id:fixture-line;password:fixture-sms-key;srcnum:MTS Info;'
-                        b'smscnum:+12025550100;senttime:26-12-01-08-14-44;msg:' + 'Текст; поле\n2'.encode())
+                        b'smscnum:+12025550100;senttime:26-12-01-08-14-44;msg:' + text.encode())
             self.assertIsNone(receive(original, source='127.0.0.2'))
             self.assertIsNone(receive(original.replace(b'fixture-sms-key', b'wrong-key')))
             self.assertEqual(receive(original), b'RECEIVE -5 OK')
@@ -238,7 +341,7 @@ class GatewayRegistrationTests(PostgresCase):
             inbox = admin.get('/api/v1/messages?direction=incoming').json()['items']
             self.assertEqual(len(inbox), 1)
             self.assertEqual((inbox[0]['sender'], inbox[0]['text'], inbox[0]['smsc'], inbox[0]['sender_timestamp']),
-                             ('MTS Info', 'Текст; поле\n2', '+12025550100', '26-12-01-08-14-44'))
+                             ('MTS Info', text, '+12025550100', '26-12-01-08-14-44'))
 
             notification = b'USSN:-5;id:fixture-line;password:fixture-sms-key;msg:Network notice'
             for _ in range(2):
@@ -438,7 +541,7 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertEqual(summary['delivery_state'], 'gateway_reported')
                 await send(b'DELIVER:11'+delivery+b'45;state:64;num:+12025550100')
                 self.assertEqual(await read(), b'DELIVER 11 OK')
-                text = 'Составное сообщение. ' * 8
+                text = 'Составное сообщение. 你好! مرحبا! ' * 8
                 long_id = submit('messages', {'recipient': '+12025550101', 'text': text})
                 msg = await read()
                 kind, request_id, width, body = msg.split(b' ', 3)

@@ -196,7 +196,8 @@ def parse_reply(raw: bytes, profile: Profile) -> Reply:
             raise ValueError('Missing USSD result')
         if kind == 'USSD':
             return Reply(kind, request_id, text=tail.decode(profile.wire_encoding))
-        return Reply(kind, request_id, error_code='PASSWORD' if tail.rstrip(b'\r\n') == b'PasswordError' else None)
+        detail = tail.rstrip(b'\r\n').decode(profile.wire_encoding)
+        return Reply(kind, request_id, text=detail, error_code='PASSWORD' if detail == 'PasswordError' else None)
     if kind in ('PASSWORD', 'SEND', 'DONE', 'USSDEXIT'):
         if tail is not None and tail.strip(b'\r\n'):
             raise ValueError('Unexpected reply data')
