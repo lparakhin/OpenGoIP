@@ -178,6 +178,7 @@ async function connectionPage(spec,ticket){
   const reasons={invalid_frame:'Invalid packet format',incomplete_frame:'Incomplete packet',
     tcp_frame_timeout:'Timed out while reading a TCP frame',
     tcp_header_timeout:'Timed out while reading the TCP header',
+    tcp_transport_timeout:'TCP connection timed out',
     unsupported_message:'Unsupported message',unknown_endpoint:'Wire ID not configured',
     transport_mismatch:'Transport mismatch',source_mismatch:'Source address mismatch',
     credential_unavailable:'Credential unavailable',signature_mismatch:'SIM password or signature mismatch',

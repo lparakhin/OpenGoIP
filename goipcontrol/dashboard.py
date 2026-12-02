@@ -40,9 +40,11 @@ BANK_PATH_ISSUES = {
     'relay_closed': 'SIM Bank card exchange stopped',
 }
 NATIVE_LINE_EVENTS = ('module_login', 'module_logout', 'card_reset_relay', 'softsim_data',
-                      'gateway_sim_disconnected', 'gateway_sim_idle_timeout', 'gateway_sim_frame_rejected')
+                      'gateway_sim_disconnected', 'gateway_sim_idle_timeout', 'gateway_sim_frame_rejected',
+                      'tcp_transport_timeout')
 BANK_SLOT_EVENTS = ('bank_slot_response_timeout', 'bank_slot_disconnected', 'bank_slot_frame_rejected',
-                    'bank_identity_refresh', 'bank_reset_response_relay', 'card_response_relay')
+                    'bank_identity_refresh', 'bank_reset_response_relay', 'card_response_relay',
+                    'tcp_transport_timeout')
 
 
 def scope_records(db, user, table):

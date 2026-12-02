@@ -402,3 +402,13 @@ Schema 41 saves the last valid direct-convention ATR for each identified physica
 | SIM-04, SIM-06, SIM-07, SIM-09 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` covers startup, reset, card replacement, route recovery, and a switch between SoftSIM and the SIM Bank. |
 | SIM-04, PCSC-18 | `GOIP_TEST_MODULE=test_pcsc_integration bash tools/test_postgres.sh` checks the ATR from the lab reader and the existing lease and reader epoch rules. |
 | IAM-02, IAM-03, UI-02 | The PostgreSQL API uses the line and SIM inventory scopes. The Chromium fixture checks both SIM property views and refresh of the APDU log. Hardware observation on the deployed version remains pending. |
+
+## Remote SIM transport timeout reporting
+
+The operator's December 3 VPS trace shows three TCP keepalive probes to port 6363 with no reply. The VPS sends RST at 01:14:44.999 Moscow time. The connection log identifies slot 105 on this port and previously records `tcp_header_timeout` at 01:14:45.014. Slot 128 continues to send A1 on port 2178. The gateway sends A50 and A200 while the assignment is waiting for a SIM path. The sampled log contains no A1 from the selected slot 103.
+
+The listener records `tcp_transport_timeout` when the operating system reports `ETIMEDOUT` on an established connection. When the read gap expires, the plain TCP framer can finish an isolated variable-length frame under the existing rules. A transport error stops the read and discards any incomplete frame. [Listener](../../goipcontrol/remote_sim_listener.py) · [Capture procedure](../NATIVE_DEPLOYMENT_EN.md#read-equipment-details-and-inspect-traffic)
+
+| Requirement | Verification |
+|---|---|
+| COMP-P0-03, SIM-06, SIM-07, UI-02 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` covers the incomplete-header deadline, the operating-system timeout on an enrolled SIM Bank slot, and a transport error while reading part of a card response. The cause of the missing slot 103 connection still requires evidence from the SIM Bank network. |

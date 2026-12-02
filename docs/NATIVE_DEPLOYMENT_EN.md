@@ -154,6 +154,8 @@ If the GoIP line sends no Remote SIM frame for 35 seconds, the listener closes i
 
 On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in full. `tcp_frame_timeout` with a native command identifies the frame that the listener read when the deadline expired. Use the affected slot's wire ID in the query and compare it with the slot in **SIM bindings**. [Remote SIM framing](NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp)
 
+`tcp_transport_timeout` records a timeout reported by the operating system for the TCP connection. TCP keepalive probes can cause this event when the device stops replying. Check the selected slot for a new A1 registration. If the slot remains offline, start the captures and reconnect the idle slot. [Capture procedure](#read-equipment-details-and-inspect-traffic)
+
 ## Upgrade a native installation
 
 Run these steps as root on the VPS in a maintenance window. The installer restarts the native services. The gateway and the SIM Bank must reconnect after that restart.

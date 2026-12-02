@@ -1,7 +1,8 @@
 import asyncio
+from errno import ETIMEDOUT
 import socket
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from pydantic import SecretStr
@@ -1003,6 +1004,56 @@ class RemoteSimRegistrationTests(PostgresCase):
             }).json()['items']
             self.assertEqual([(item['reason'], item['wire_id'], item['native_command']) for item in events],
                              [('tcp_header_timeout', 101, None)])
+
+    def test_bank_tcp_transport_timeout_closes_without_rejecting_a_frame(self):
+        with self.client() as client:
+            self.provision(client, self.login(client), self.bank, 'tcp', base_id=1)
+
+            async def exercise():
+                connections = remote_sim_listener.SimConnections(
+                    self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'),
+                )
+                server_reader = asyncio.get_running_loop().create_future()
+                finished = asyncio.Event()
+
+                async def handle(reader, writer):
+                    server_reader.set_result(reader)
+                    try:
+                        await connections.handle(reader, writer, 'tcp')
+                    finally:
+                        finished.set()
+
+                async with await asyncio.start_server(handle, '127.0.0.1', 0) as server:
+                    reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                    try:
+                        keepalive = self.packet(101, 1, wire.BANK, 'tcp')
+                        writer.write(keepalive)
+                        self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 3), keepalive)
+                        (await server_reader).set_exception(TimeoutError(ETIMEDOUT, 'Connection timed out'))
+                        self.assertEqual(await asyncio.wait_for(reader.read(1), 3), b'')
+                        await asyncio.wait_for(finished.wait(), 3)
+                    finally:
+                        writer.close()
+                        await writer.wait_closed()
+
+            asyncio.run(exercise())
+            events = client.get('/api/v1/device-connections', params={'device_id': self.bank}).json()['items']
+            self.assertEqual([(item['result'], item['reason'], item['wire_id']) for item in events],
+                             [('closed', 'tcp_transport_timeout', 101), ('accepted', '', 101)])
+            slot = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items'][0]
+            self.assertEqual(slot['remote_sim_status'], 'offline')
+
+    def test_tcp_transport_timeout_does_not_finish_a_partial_card_frame(self):
+        async def exercise():
+            reader = SimpleNamespace(read=AsyncMock(side_effect=(b'\x9f', TimeoutError(ETIMEDOUT, 'Connection timed out'))))
+            packets = remote_sim_listener.PlainTcpPackets(reader)
+            session = SimpleNamespace(wire_id=101)
+            with self.assertRaises(TimeoutError) as failure:
+                await packets.variable_body(session, 0, bank_atr=False)
+            self.assertEqual(failure.exception.errno, ETIMEDOUT)
+            self.assertEqual(packets.pending, b'\x9f')
+
+        asyncio.run(exercise())
 
     async def exercise_fragmented_bank_tcp(self):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))

@@ -18,6 +18,7 @@ from .softsim_secrets import VaultError
 
 LOG = logging.getLogger(__name__)
 TCP_MODES = ('tcp', 'tcp_rc4')
+TCP_TRANSPORT_TIMEOUT = 'tcp_transport_timeout'
 BANK_RESPONSE_SILENCE_SECONDS = 35
 ATTEMPT_SECONDS = 90
 CARD_REPORT_SECONDS = 180
@@ -242,9 +243,14 @@ class NativeRelay:
                 (session.generation, session.connection_id),
             ).fetchone()
             if slot:
-                bank_reason = 'bank_slot_frame_rejected' if reason == 'gateway_sim_frame_rejected' else 'bank_slot_disconnected'
                 if session.response_timed_out:
                     bank_reason = 'bank_slot_response_timeout'
+                elif reason == 'gateway_sim_frame_rejected':
+                    bank_reason = 'bank_slot_frame_rejected'
+                elif reason == TCP_TRANSPORT_TIMEOUT:
+                    bank_reason = reason
+                else:
+                    bank_reason = 'bank_slot_disconnected'
                 device_connections.write(db, 'sim', session.mode, 'closed', (slot['peer_ip'], slot['peer_port']),
                                          session.device_id, session.ordinal, reason=bank_reason,
                                          wire_id=session.wire_id, role=wire.BANK)

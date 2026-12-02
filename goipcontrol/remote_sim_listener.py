@@ -3,6 +3,7 @@
 import asyncio
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
+from errno import ETIMEDOUT
 from ipaddress import IPv4Address
 import hmac
 import logging
@@ -388,11 +389,13 @@ class PlainTcpPackets:
             ):
                 # A following header can split inside the magic or endpoint ID.
                 timeout = max(timeout, PLAIN_TCP_PARTIAL_HEADER_GAP)
+            receive_deadline = asyncio.timeout(timeout)
             try:
-                async with asyncio.timeout(timeout):
+                async with receive_deadline:
                     chunk = await self.reader.read(room)
             except TimeoutError:
-                if not (incomplete_header or atr_pending) and len(self.pending) <= limit and (self.pending or not card):
+                if (receive_deadline.expired() and not (incomplete_header or atr_pending)
+                        and len(self.pending) <= limit and (self.pending or not card)):
                     return self.take(len(self.pending))
                 raise
             if not chunk:
@@ -492,7 +495,9 @@ class SimConnections:
                     if established and not error.partial:
                         return
                     result = reject('incomplete_frame')
-                except TimeoutError:
+                except TimeoutError as error:
+                    if error.errno == ETIMEDOUT:
+                        raise
                     if gateway_registered and deadline.expired():
                         close_reason = 'gateway_sim_idle_timeout'
                         return
@@ -529,7 +534,10 @@ class SimConnections:
                     native_simbank.remember_startup_identity(startup_identities, admitted.frame)
                 if relay_session is not None:
                     await self.relay.handle(relay_session, admitted.frame, peer)
-        except (TimeoutError, asyncio.IncompleteReadError, ConnectionError, ValueError, InvalidTag):
+        except TimeoutError as error:
+            if error.errno == ETIMEDOUT:
+                close_reason = native_sim_relay.TCP_TRANSPORT_TIMEOUT
+        except (asyncio.IncompleteReadError, ConnectionError, ValueError, InvalidTag):
             pass
         except Exception:
             LOG.error('Remote SIM TCP registration processing failed')
