@@ -131,6 +131,8 @@ def plan_snapshot(db, job, *, mode='simulation'):
             if job['kind'] not in profile['capabilities']:
                 raise QueueError('The execution profile does not admit this operation')
             if mode == 'sms_native':
+                if job['kind'] == 'call.dial' and profile_id != sms_profiles.GHSFVT_DIAL_BENCH:
+                    raise QueueError('Select the GoIP-1 dial test profile')
                 if not db.execute(
                     'SELECT 1 FROM devices d JOIN device_profiles p ON p.id=d.profile_id '
                     f'WHERE d.id=? AND {sms_profiles.ADMITTED}', (device_id,),
@@ -266,8 +268,11 @@ def queue_in_transaction(db, job_id, mode):
     job = db.execute('SELECT * FROM jobs WHERE id=?', (job_id,)).fetchone()
     if job is None or job['status'] != 'waiting_adapter':
         raise QueueError('Only a job waiting for an adapter can enter simulation')
+    if job['kind'] == 'call.dial' and mode != 'sms_native':
+        raise QueueError('The dial test requires the native SMS Server listener')
     allowed = {
-        'sms_lab': ('sms.send', 'ussd.start'), 'sms_native': ('sms.send', 'ussd.start'), 'activity_call_lab': ('activity.call',),
+        'sms_lab': ('sms.send', 'ussd.start'), 'sms_native': ('sms.send', 'ussd.start', 'call.dial'),
+        'activity_call_lab': ('activity.call',),
         **dict.fromkeys(('sim_lab', 'pcsc_lab', 'softsim_lab', 'sim_native'), SIM_NATIVE_OPERATIONS),
     }
     if mode in allowed and job['kind'] not in allowed[mode]:
@@ -310,15 +315,19 @@ class JobQueue:
                 restriction += (' AND EXISTS (SELECT 1 FROM sms_lab_sessions s JOIN lines l ON l.id=s.line_id '
                                 'JOIN gateway_credentials c ON c.device_id=l.device_id AND c.line=l.ordinal '
                                 "WHERE c.protocol='sms' AND c.last_seen > clock_timestamp()-interval '60 seconds' "
-                                'AND s.line_id=plan.line_id AND s.retired_at IS NULL '
+                                "AND s.line_id=plan.line_id AND s.retired_at IS NULL "
+                                "AND s.last_seen > clock_timestamp()-interval '60 seconds' "
                                 "AND s.profile_name='native-sms-utf8' "
-                                "AND starts_with(s.peer,'native/'||c.generation||'/'))")
+                                "AND starts_with(s.peer,'native/'||c.generation||'/'||host(c.peer_ip)||':'||c.peer_port||'/'))")
             queued = db.execute(
                 "SELECT jobs.id, plan.device_id FROM jobs JOIN job_plans plan ON plan.job_id=jobs.id "
                 f"WHERE jobs.status='queued' AND plan.execution_mode=? {restriction} "
                 "AND NOT EXISTS (SELECT 1 FROM job_attempts a WHERE a.device_id=plan.device_id "
                 "AND a.phase IN ('claimed','dispatching')) "
                 'AND NOT EXISTS (SELECT 1 FROM activity_calls c JOIN lines l ON l.id=c.line_id WHERE c.closed_at IS NULL '
+                'AND (c.line_id=plan.line_id OR (plan.line_id IS NULL AND l.device_id=plan.device_id))) '
+                'AND NOT EXISTS (SELECT 1 FROM calls c JOIN lines l ON l.id=c.line_id '
+                'WHERE c.reserve_until>clock_timestamp() '
                 'AND (c.line_id=plan.line_id OR (plan.line_id IS NULL AND l.device_id=plan.device_id))) '
                 'AND NOT EXISTS (SELECT 1 FROM activity_attachments t JOIN activity_runs r ON r.id=t.run_id '
                 'WHERE t.line_id=plan.line_id AND t.ended_at IS NULL AND jobs.id IS DISTINCT FROM t.attach_job '

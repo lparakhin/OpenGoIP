@@ -83,6 +83,14 @@ def redact(db,user,collection,item):
     item.pop('password',None)
     if collection=='jobs':
         item.pop('payload',None)
+    if collection=='calls':
+        for field in ('native_id','probe_id','attempt_id','epoch','reply_until','reserve_until'):
+            item.pop(field,None)
+        for field in ('created_at','reported_at'):
+            if item.get(field):
+                item[field]=item[field].isoformat()
+        if user['role']=='viewer':
+            item.pop('destination',None)
     if collection=='messages' and user['role']=='viewer':
         item['text']='[no permission to read message text]'
     if getattr(db,'group_scopes',False) and user['role']!='admin':
@@ -182,6 +190,13 @@ def create(db,user,kind,body):
             from goipcontrol.sms_live import admit_job
             if not admit_job(db,extra['job_id']):
                 raise APIError(409,'Select a compatible SMS and USSD profile in Hardware profile for this gateway.')
+    elif kind=='calls' and scoped:
+        from goipcontrol.native_call import create as create_call
+        from goipcontrol.sms_live import admit_job
+        create_call(db,user,ident,body)
+        extra['job_id']=job(db,user,'call.dial',ident,{})
+        if not admit_job(db,extra['job_id']):
+            raise APIError(409,'Select the GoIP-1 dial test profile in Hardware profile.')
     elif kind=='remotes':
         device=foreign(db,body,'device_id','devices',user=user);db.execute('INSERT INTO remotes(id,device_id,status,created_at) VALUES(?,?,?,?)',(ident,device,'waiting_adapter',created));extra['job_id']=job(db,user,'remote.open',ident,{'device_id':device})
     elif kind=='configs':
@@ -229,6 +244,9 @@ def action(db,user,kind,ident,body):
             'SELECT run_id FROM activity_calls WHERE line_id=? AND closed_at IS NULL',(target['line_id'],)
         ).fetchone():raise APIError(409,'Reconcile the owned activity call before releasing this line')
         if getattr(db,'group_scopes',False) and db.execute(
+            'SELECT id FROM calls WHERE line_id=? AND reserve_until>clock_timestamp()',(target['line_id'],)
+        ).fetchone():raise APIError(409,'Wait for the gateway dial test to finish before releasing this line')
+        if getattr(db,'group_scopes',False) and db.execute(
             'SELECT a.run_id FROM activity_attachments a JOIN activity_runs r ON r.id=a.run_id '
             'WHERE a.binding_id=? AND a.ended_at IS NULL AND r.completed_at IS NULL',(ident,)
         ).fetchone():raise APIError(409,'The scheduled activity still owns this temporary binding')
@@ -245,7 +263,7 @@ def action(db,user,kind,ident,body):
         if updated.rowcount!=1:raise APIError(409,'This job can no longer be cancelled with this operation')
         if scoped and target['status']=='claimed':
             db.execute("UPDATE job_attempts SET phase='abandoned',finished_at=clock_timestamp() WHERE job_id=? AND phase='claimed'",(ident,))
-        related={'sms.send':'messages','ussd.start':'ussd','remote.open':'remotes'}.get(target['kind'])
+        related={'sms.send':'messages','ussd.start':'ussd','remote.open':'remotes','call.dial':'calls'}.get(target['kind'])
         if related:db.execute(f"UPDATE {related} SET status='cancelled' WHERE id=?",(target['target_id'],))
         result={'id':ident}
     elif kind in ('devices','sims','users') and operation in ('enable','disable'):

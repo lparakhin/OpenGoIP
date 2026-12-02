@@ -1,4 +1,4 @@
-"""Drive admitted SMS and USSD jobs through the native UDP listener."""
+"""Drive admitted SMS, USSD, and dial jobs through the native UDP listener."""
 
 import asyncio
 import logging
@@ -9,10 +9,10 @@ from portal.db import uid
 from portal.resources import APIError
 
 from . import gateway_registration as registration
-from . import sms_profiles
+from . import native_call, sms_profiles
 from .database import Connection
-from .jobs import JobQueue, QueueError, queue_in_transaction
-from .sms_lab import Admission, SmsLedger, SMS_NATIVE, identity_stamp, lease_for
+from .jobs import JobQueue, QueueError, change_status, close_attempt, queue_in_transaction
+from .sms_lab import Admission, SmsLedger, SMS_NATIVE, admitted_session, identity_stamp, lease_for
 
 
 LOG = logging.getLogger(__name__)
@@ -72,6 +72,19 @@ class NativeSms:
         return SmsLedger(self.settings, admission), key, peer
 
     def receive(self, payload, peer):
+        if dial_ack := native_call.parse_ack(payload):
+            native_id, kind, value = dial_ack
+            with Connection(self.settings) as db, db.write_transaction():
+                entry = db.execute(
+                    ADMISSIONS + ' AND c.peer_ip=?::inet AND c.peer_port=? '
+                    'AND EXISTS (SELECT 1 FROM calls x WHERE (x.native_id=? OR x.probe_id=?) AND x.line_id=l.id)',
+                    (*peer, native_id, native_id),
+                ).fetchone()
+                if endpoint := self.endpoint(db, entry):
+                    ledger, key, _ = endpoint
+                    return native_call.acknowledge(db, native_id, kind, value, ledger.admission, key)
+            if kind != 'error':
+                return ()
         try:
             if payload.startswith((b'req:', b'DELIVER:')):
                 event = wire.parse_event(payload, PROFILE)
@@ -103,11 +116,21 @@ class NativeSms:
 
     def poll(self):
         now = monotonic()
-        if now >= self.recover_at:
+        recover = now >= self.recover_at
+        if recover:
             self.queue.recover()
             self.recover_at = now + 10
         outgoing = []
         with Connection(self.settings) as db:
+            with db.write_transaction():
+                native_call.expire(db)
+                if recover:
+                    db.execute(
+                        "UPDATE ussd u SET status=j.status FROM jobs j JOIN job_plans p ON p.job_id=j.id "
+                        "WHERE p.execution_mode='sms_native' AND j.kind='ussd.start' AND j.target_id=u.id "
+                        "AND u.status IN ('waiting_adapter','waiting','interactive') "
+                        "AND j.status IN ('unknown','failed','cancelled')"
+                    )
             due = db.execute(
                 'SELECT r.job_id,r.attempt_id,a.worker_id,a.fence,p.line_id FROM sms_lab_runs r '
                 'JOIN job_plans p USING(job_id) JOIN job_attempts a ON a.id=r.attempt_id '
@@ -126,16 +149,31 @@ class NativeSms:
         if lease is None:
             return outgoing
         with Connection(self.settings) as db:
-            entry = db.execute(
-                ADMISSIONS + ' AND l.id=(SELECT line_id FROM job_plans WHERE job_id=?)', (lease.job_id,),
+            plan = db.execute(
+                'SELECT p.*,j.kind,j.target_id FROM job_plans p JOIN jobs j ON j.id=p.job_id WHERE p.job_id=?',
+                (lease.job_id,),
             ).fetchone()
+            entry = db.execute(ADMISSIONS + ' AND l.id=?', (plan['line_id'],)).fetchone()
             endpoint = self.endpoint(db, entry)
-        if endpoint:
-            ledger, key, peer = endpoint
-            try:
-                outgoing.extend((packet, peer) for packet in ledger.begin(lease, key))
-            except QueueError:
-                LOG.info('A native SMS or USSD job lost its session before transmission')
+            if endpoint:
+                ledger, key, peer = endpoint
+                if plan['kind'] == 'call.dial':
+                    with db.write_transaction():
+                        if packet := native_call.begin(db, lease, ledger.admission, key, plan):
+                            outgoing.append((packet, peer))
+                    return outgoing
+                if admitted_session(db, ledger.admission, key):
+                    try:
+                        outgoing.extend((packet, peer) for packet in ledger.begin(lease, key))
+                        return outgoing
+                    except QueueError:
+                        LOG.info('A native SMS or USSD job lost its session before transmission')
+            with db.write_transaction():
+                attempt = db.execute("SELECT id FROM job_attempts WHERE id=? AND phase='claimed'",
+                                     (lease.attempt_id,)).fetchone()
+                if attempt:
+                    close_attempt(db, lease.attempt_id, 'abandoned')
+                    change_status(db, lease.job_id, 'queued', 'Waiting for a fresh SMS Server session')
         return outgoing
 
     async def run(self, send):

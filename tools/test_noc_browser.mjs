@@ -183,6 +183,12 @@ try {
   await page.goto(new URL('#calls',fixture.url).href);
   await page.getByRole('heading',{name:'Calls',exact:true}).waitFor();
   await page.getByRole('button',{name:'Activity policies',exact:true}).waitFor();
+  await page.getByRole('button',{name:'New call',exact:true}).click();
+  await page.locator('#modal').getByRole('heading',{name:'New call',exact:true}).waitFor();
+  assert.ok(await form.locator('select[name="line_id"] option').count()>1);
+  assert.equal(await form.getByLabel('Call duration in seconds').inputValue(),'5');
+  assert.equal(await form.getByRole('button',{name:'Queue call',exact:true}).isEnabled(),false);
+  await form.getByRole('button',{name:'Cancel',exact:true}).click();
 
   await page.goto(new URL('#gateways',fixture.url).href);
 

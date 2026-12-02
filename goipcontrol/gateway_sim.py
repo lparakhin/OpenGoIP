@@ -85,6 +85,8 @@ def binding_reports(db, line_ids):
         f'{jobs.SOFTSIM_HARDWARE} AS softsim_admitted,'
         f"EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id AND {sms_profiles.ADMITTED} "
         "AND jsonb_exists(p.capabilities,'ussd.start')) AS ussd_admitted,"
+        f"EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id AND {sms_profiles.ADMITTED} "
+        f"AND p.id='{sms_profiles.GHSFVT_DIAL_BENCH}' AND jsonb_exists(p.capabilities,'call.dial')) AS dial_admitted,"
         f'COALESCE({jobs.ghsfvt_softsim_ready("module_sim")},FALSE) AS softsim_ghsfvt_ready,'
         'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
         'module_sim.transport AS gateway_sim_transport,module_sim.data_format AS gateway_sim_format,'
@@ -180,6 +182,8 @@ def binding_reports(db, line_ids):
             'line_packet_attached': report['packet_attached'] if show_line_radio else None,
             'ussd_admitted': report['ussd_admitted'],
             'ussd_ready': report['desired_state'] == 'bound' and registration == 'registered' and report['ussd_admitted'],
+            'dial_ready': report['desired_state'] == 'bound' and registration == 'registered' and report['dial_admitted'],
+            'dial_admitted': report['dial_admitted'],
         }
     return values
 

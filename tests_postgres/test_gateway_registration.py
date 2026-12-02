@@ -7,7 +7,8 @@ from pydantic import SecretStr
 from goipcontrol import gateway_listener
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
-from goipcontrol.sms_profiles import GHSFVT_SMS_BENCH
+from goipcontrol.sms_live import NativeSms
+from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH, GHSFVT_SMS_BENCH
 from goipcore.remote import RC4
 from portal.api import dispatch
 
@@ -127,6 +128,96 @@ class GatewayRegistrationTests(PostgresCase):
 
     def test_goip1_bench_profile_uses_modem_result_deadlines_and_native_multipart(self):
         self.exercise_gateway_communications(bench=True)
+
+    def native_bench(self, admin, profile):
+        headers = self.login(admin)
+        self.configure(admin, headers, 'sms', 'fixture-sms-key')
+
+        def write(path, body, *, expected, method='POST', idem=None):
+            reply = admin.request(method, '/api/v1/' + path, json=body,
+                                  headers={**headers, 'Idempotency-Key': idem or uuid4().hex})
+            self.assertEqual(reply.status_code, expected, reply.text)
+            return reply.json()
+
+        write('devices/' + self.device, {
+            'model': 'GoIP-1 with G610', 'firmware': 'GHSFVT-1.1-68-2', 'profile_id': profile,
+        }, expected=200, method='PATCH')
+        line = admin.get('/api/v1/lines').json()['items'][0]['id']
+        sim = write('sims', {'label': 'Native test SIM', 'imsi': '250010123456789'}, expected=200)['id']
+        write('bindings', {'sim_id': sim, 'line_id': line}, expected=202)
+        key = bytes.fromhex('a1' * 32)
+        peer = ('127.0.0.1', 17000)
+        worker = NativeSms(self.settings, key)
+        keepalive = (b'req:71;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;')
+        self.assertIsNotNone(gateway_listener.sms_registration(self.settings, key, keepalive, *peer))
+        worker.receive(keepalive, peer)
+        return line, peer, worker, write
+
+    def test_native_dial_requires_idle_and_correlates_gateway_ack(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, GHSFVT_DIAL_BENCH)
+            report = admin.get('/api/v1/lines/' + line).json()
+            self.assertTrue(report['dial_ready'])
+            self.assertTrue(report['ussd_ready'])
+            body = {'line_id': line, 'destination': '+12025550123', 'duration_seconds': 5}
+            write('calls', {**body, 'destination': '*123#'}, expected=422)
+            rejected = write('calls', body, expected=202)
+            write('calls', body, expected=409)
+
+            def probe():
+                [(packet, address)] = worker.poll()
+                verb, seq, key = packet.split()
+                self.assertEqual((verb, key, address), (b'get_gsm_state', b'fixture-sms-key', peer))
+                return b'get_gsm_state ' + seq + b' '
+
+            self.assertEqual(worker.receive(probe() + b'BUSY', peer), ())
+            self.assertEqual(admin.get('/api/v1/calls/' + rejected['id']).json()['status'], 'rejected')
+            self.assertEqual(worker.poll(), [])
+
+            call = write('calls', body, expected=202, idem='dial-once')
+            self.assertEqual(write('calls', body, expected=202, idem='dial-once'), call)
+            idle = probe() + b'IDLE'
+            wrong_peer = (peer[0], peer[1] + 1)
+            self.assertEqual(worker.receive(idle, wrong_peer), ())
+            [packet] = worker.receive(idle, peer)
+            dial, seq, key, number, duration = packet.split()
+            self.assertEqual((dial, key, number, duration), (b'DIAL', b'fixture-sms-key', b'+12025550123', b'5'))
+            self.assertEqual(worker.receive(idle, peer), ())
+            ack = b'DIAL ' + seq + b' ok'
+            worker.receive(ack, wrong_peer)
+            path = '/api/v1/calls/' + call['id']
+            self.assertEqual(admin.get(path).json()['status'], 'waiting')
+            worker.receive(ack, peer)
+            result = admin.get(path).json()
+            self.assertEqual(result['status'], 'accepted')
+            self.assertNotIn('native_id', result)
+            self.assertEqual(admin.get('/api/v1/jobs/' + call['job_id']).json()['status'], 'succeeded')
+            write('calls', body, expected=409)
+            self.assertEqual(worker.poll(), [])
+
+            with Connection(self.settings) as db:
+                db.execute("UPDATE calls SET reserve_until=clock_timestamp() WHERE id=?", (call['id'],))
+            lost = write('calls', body, expected=202)
+            self.assertEqual(len(worker.receive(probe() + b'IDLE', peer)), 1)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE calls SET reply_until=clock_timestamp() WHERE id=?", (lost['id'],))
+            self.assertEqual(worker.poll(), [])
+            self.assertEqual(admin.get('/api/v1/calls/' + lost['id']).json()['status'], 'unknown')
+
+    def test_native_ussd_lease_expiry_allows_a_new_request(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            body = {'line_id': line, 'command': '*123#'}
+            ussd = write('ussd', body, expected=202)
+            [(packet, address)] = worker.poll()
+            self.assertTrue(packet.startswith(b'USSD '))
+            self.assertEqual(address, peer)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE job_attempts SET lease_until=clock_timestamp() WHERE job_id=?", (ussd['job_id'],))
+            worker.recover_at = 0
+            self.assertEqual(worker.poll(), [])
+            self.assertEqual(admin.get('/api/v1/ussd/' + ussd['id']).json()['status'], 'unknown')
+            write('ussd', body, expected=202)
 
     def test_incoming_events_allow_a_new_port_without_moving_the_command_endpoint(self):
         with self.client() as admin:
@@ -309,9 +400,11 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(await read(), b'reg:1;status:200;v:0.18;')
             unavailable('cellular registration')
             await send(b'req:2;' + heartbeat + b'gsm_status:LOGIN;')
-            self.assertEqual(await read(), b'reg:2;status:200;v:0.18;')
+            reply = await read()
+            msg = reply if reply.startswith(b'MSG ') else None
+            self.assertEqual(await read() if msg else reply, b'reg:2;status:200;v:0.18;')
             ussd_id = registered()
-            msg = await read()
+            msg = msg or await read()
             self.assertTrue(msg.startswith(b'MSG '), msg)
             sms_id = msg.split()[1]
             await send(b'PASSWORD '+sms_id+b'\n')

@@ -16,7 +16,7 @@ def text(body,key,default='',limit=256,required=False):
     if required and not value.strip():raise APIError(422,'Complete '+key)
     return value.strip() if key!='text' else value
 def collections(db):
-    return COLLECTIONS | INVENTORY_COLLECTIONS if getattr(db, 'group_scopes', False) else COLLECTIONS
+    return COLLECTIONS | INVENTORY_COLLECTIONS | {'calls'} if getattr(db, 'group_scopes', False) else COLLECTIONS
 
 def row(db,table,ident,user=None):
     if table not in collections(db):raise APIError(404,'Object not found')

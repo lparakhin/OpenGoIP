@@ -221,6 +221,8 @@ def finish(db, lease, state, reason=None):
                 'WHERE job_id=? AND response IS NOT NULL ORDER BY native_id DESC LIMIT 1) WHERE id=?',
                 (state, lease.job_id, job['target_id']),
             )
+        elif job['kind'] == 'ussd.start' and state in ('failed', 'unknown'):
+            db.execute('UPDATE ussd SET status=? WHERE id=?', (state, job['target_id']))
         return
     outcome = state if state in ('failed', 'unknown') else 'simulated'
     close_attempt(db, lease.attempt_id, outcome, require_lease=True)

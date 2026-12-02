@@ -356,3 +356,15 @@ The scheduler starts a 35-second expiry timer for TCP clients. The GoIP firmware
 | Requirement | Verification |
 |---|---|
 | SIM-04, SIM-06, SIM-07, COMP-P0-03 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks an idle GoIP connection, SoftSIM startup after authenticated reconnection, and C90 on the original gateway connection after the bank stops responding. The test does not repeat a card command whose outcome is unknown. A complete card exchange and cellular registration on the operator's gateway still need hardware evidence. |
+
+## Physical SIM registration and GoIP-1 dial test
+
+On December 2 at 18:19 Moscow time, OpenGoIP and the gateway's GSM status page showed the same ICCID and IMSI for a physical MTS SIM. The portal showed a confirmed assignment and the gateway showed GSM registration on MTS-RUS. The operator also confirmed SoftSIM operation. This evidence applies to one GoIP-1 with a G610 modem and firmware GHSFVT-1.1-68-2. The generic `LOGIN` report supplies a registration result. A modem roaming indication or usable network codes are necessary to classify roaming.
+
+Schema 39 adds an optional GoIP-1 profile for manual outgoing dial tests, SMS, and USSD. The worker sends `get_gsm_state <id> <key>` on the registered SMS Server UDP session. The matching reply must report `IDLE`. The worker then sends `DIAL <id> <key> <number> <seconds>` once. The result `DIAL <id> ok` confirms acceptance by the gateway. A separate firmware function controls setup and connected-call duration. A lost acknowledgment gives an unknown outcome. Call audio, connected state, and a remote hangup operation require more evidence. [SMS Server parser](../../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L441) · [DIAL parser](../../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L802) · [Setup timer](../../research/firmware_analysis/results/g1_ata/annotated/000203e0_FUN_000203e0.c#L50) · [Duration timer](../../research/firmware_analysis/results/g1_ata/annotated/000249f4_FUN_000249f4.c#L22)
+
+| Requirement | Verification |
+|---|---|
+| SIM-04, SIM-06, SIM-07 | The supplied gateway status and binding screenshots show physical SIM registration. The PostgreSQL Remote SIM socket checks exercise physical and SoftSIM startup and switching. |
+| USSD-01, UI-02 | The native UDP checks cover a correlated USSD reply and recovery after an expired dispatch lease. The portal entry page refers to the current script by its content hash. The USSD selector shows lines that need a hardware profile. |
+| ACT-11 (dial and acknowledgment), IAM-02/03, SEC-03 to SEC-06 | The PostgreSQL dial tests check the accepted profile, the current gateway endpoint, a busy line, request deduplication, and a missing acknowledgment. The Chromium fixture checks the dial form. Verify the dial and USSD results on the gateway and the mobile network. |

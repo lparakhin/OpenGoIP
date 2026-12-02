@@ -1,5 +1,6 @@
 from asyncio import sleep
 from functools import partial
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -275,9 +276,13 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
 def portal_file(name, media_type, remote_origin=None):
     headers = STATIC_HEADERS
     if name == 'index.html':
-        headers = {**headers, 'Link':'</summary.js>; rel=preload; as=script, </summary.css>; rel=preload; as=style'}
+        headers = {**headers, 'Cache-Control':'no-store',
+                   'Link':'</summary.js>; rel=preload; as=script, </summary.css>; rel=preload; as=style'}
         if remote_origin:
             headers['Content-Security-Policy'] += ' ' + remote_origin
+        version = sha256((STATIC / 'app.js').read_bytes()).hexdigest()[:16]
+        page = (STATIC / name).read_text(encoding='utf-8').replace('src="/app.js"', f'src="/app.js?v={version}"', 1)
+        return Response(page, media_type=media_type, headers=headers)
     return FileResponse(STATIC / name, media_type=media_type, headers=headers)
 
 

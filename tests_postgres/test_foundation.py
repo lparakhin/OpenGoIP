@@ -93,6 +93,8 @@ class PostgresTests(PostgresCase):
             self.assertIn('id="login-form"', root.text)
             self.assertEqual(root.headers['content-language'], 'en')
             self.assertIn("frame-ancestors 'none'", root.headers['content-security-policy'])
+            self.assertRegex(root.text, r'src="/app\.js\?v=[0-9a-f]{16}"')
+            self.assertEqual(root.headers['cache-control'], 'no-store')
             self.assertEqual(client.get('/app.js').status_code, 200)
             schema = client.get('/openapi.json')
             self.assertEqual(schema.headers['content-language'], 'en')

@@ -21,7 +21,7 @@ const specs={
  groups:{title:'Groups',desc:'Shared groups for devices, SIM and contacts.',table:'groups',create:'Create group',icon:'grid',cols:['name','description']},
  messages:{title:'SMS',desc:'Incoming messages, outgoing requests, and delivery results.',table:'messages',create:'Compose SMS',icon:'message',cols:['created_at','direction','line_id','sender','recipient','text','status','delivery_state']},
  ussd:{title:'USSD',desc:'Network requests, balance, and session status.',table:'ussd',create:'New request',icon:'terminal',cols:['created_at','line_id','command','response','status']},
- calls:{title:'Calls',desc:'Scheduled call activity, progress, and outcomes.',icon:'clock'},
+ calls:{title:'Calls',desc:'GoIP dial tests and scheduled call activity.',icon:'clock'},
  remotes:{title:'Remote access',desc:'Open the device web interface through Remote Control.',table:'remotes',create:'Request access',icon:'link',cols:['device_id','status','created_at','expires_at']},
  configs:{title:'Configurations',desc:'Configuration versions and redacted previews.',table:'configs',create:'Import preview',icon:'file',cols:['name','device_id','source','created_at']},
  schedules:{title:'Schedules',desc:'Assignment schedules for SIM. New rules are saved as disabled.',table:'schedules',create:'Create rule',icon:'clock',cols:['name','group_id','timezone','interval_minutes','enabled']},
@@ -43,6 +43,7 @@ Object.assign(captions,{smsc:'Service centre',sender_timestamp:'Reported send ti
 Object.assign(statusNames,{submitted:'Submitted',received:'Received',responded:'Responded',waiting:'Awaiting reply',
   notification:'Network notification',gateway_reported:'Delivery report received',awaiting_sim_report:'Waiting for SIM report'});
 const smsBenchProfile='ghsfvt-68-2-sms-bench';
+const dialBenchProfile='ghsfvt-68-2-dial-bench';
 const smsBenchFirmware='GHSFVT-1.1-68-2';
 const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','sim_alias','binding_state','gateway_sim_state','last_seen'];
 const lineFields=['device_id','ordinal','gsm_state','signal','serving_operator','last_seen','cell_info','packet_attached',
@@ -426,12 +427,31 @@ function trafficToolbar(spec,query){
 }
 
 async function callsPage(spec,ticket){
-  const {items,total}=await api('sim-activity-runs?kind=call&limit=50&offset='+offset);
+  const [manual,{items,total}]=await Promise.all([
+    api('calls?limit=20'),api('sim-activity-runs?kind=call&limit=50&offset='+offset)
+  ]);
   if(ticket!==requestSerial)return;
+  const replies={
+    queued:['Queued','warn'],checking:['Checking line state','warn'],waiting:['Awaiting gateway reply','warn'],
+    accepted:['Accepted by gateway','good'],rejected:['Rejected','bad'],unknown:['Outcome unknown',''],
+    cancelled:['Cancelled','']
+  };
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
+    <div class="panel-title"><h2>Dial tests</h2>
+      ${me.role!=='viewer'?'<button class="primary" data-dial-test>New call</button>':''}</div>
+    ${manual.items.length?`<div class="table-wrap"><table><thead><tr>
+      ${['Created','GoIP line','Destination','Duration','Gateway reply'].map(name=>`<th scope="col">${name}</th>`).join('')}
+      </tr></thead><tbody>${manual.items.map(item=>{
+        const [label,style]=replies[item.status]||['Unknown',''];
+        return `<tr><td>${date(item.created_at)}</td>
+        <td>${esc(entityName('lines',item.line_id))}</td><td>${esc(item.destination||'—')}</td><td>${item.duration_seconds} s</td>
+        <td><span class="badge ${style}">${label}</span>${item.reason&&item.status!=='accepted'?`<small class="muted"> ${esc(item.reason)}</small>`:''}</td></tr>`;
+      }).join('')}
+      </tbody></table></div>`:'<div class="empty"><p>No dial requests</p></div>'}
+  </section><section class="panel">
     <div class="toolbar">${me.role==='admin'?'<button class="primary" data-subscription="policies">Activity policies</button><button data-subscription="free-numbers">Free call numbers</button>':''}
       <span class="count">Total ${total}</span></div>
-    <p class="operation-note">Controlled call execution uses the laboratory adapter. The portal records schedules and shows their results.</p>
+    <p class="operation-note">Scheduled call policies use the laboratory adapter.</p>
     ${items.length?`<div class="table-wrap"><table><thead><tr>${['Scheduled','SIM','Line','State','Action'].map(name=>`<th scope="col">${name}</th>`).join('')}</tr></thead>
       <tbody>${items.map(item=>`<tr><td>${date(item.occurrence)}</td><td>${esc(entityName('sims',item.sim_id))}</td>
         <td>${esc(entityName('lines',item.line_id))}</td><td>${subscriptionBadge(item.state)}</td>
@@ -440,6 +460,35 @@ async function callsPage(spec,ticket){
     <div class="pager"><button data-page="prev" ${offset===0?'disabled':''}>Previous</button>
       <button data-page="next" ${offset+50>=total?'disabled':''}>Next</button></div>
   </section>`;
+}
+
+function showDialTest(){
+  const lines=Object.values(cache.lines||{});
+  const selected=lines.find(line=>line.dial_ready)?.id||(lines.length===1?lines[0].id:'');
+  modal('New call',`<form id="entity-form" data-dial-form>
+    <div class="entity-form-fields">
+      <label>Gateway line<select name="line_id" required>${selectOptions('lines',selected)}</select></label>
+      <label>Destination<input name="destination" type="tel" inputmode="tel" pattern="[+]?[0-9]{3,20}" required></label>
+      <label>Call duration in seconds<input name="duration_seconds" type="number" min="1" max="60" value="5" required></label>
+      <p class="field-hint" data-dial-hint></p><div data-dial-setup></div>
+    </div>
+    <p id="form-error" class="error" role="alert"></p>
+    <div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary" type="submit">Queue call</button></div>
+  </form>`);
+  const form=$('#entity-form');
+  const update=()=>{
+    const line=cache.lines?.[form.elements.line_id.value];
+    const registered=line?.binding_state==='bound'&&line.registration_state==='registered';
+    form.querySelector('[data-dial-hint]').textContent=!line?'Select a gateway line.':
+      !registered?'The line needs a confirmed SIM and current cellular registration.':
+      !line.dial_ready?'Select the GoIP-1 dial test profile in Hardware profile.':
+      'The gateway applies the duration. Its reply confirms that it accepted the dial request.';
+    form.querySelector('[data-dial-setup]').innerHTML=registered&&!line.dial_ready&&me.role==='admin'?
+      `<button type="button" data-hardware-settings="${esc(line.device_id)}">Hardware profile</button>`:'';
+    form.querySelector('[type=submit]').disabled=!line?.dial_ready;
+  };
+  form.elements.line_id.addEventListener('change',update);
+  update();
 }
 
 async function showCall(id){
@@ -1141,15 +1190,15 @@ async function showHardwareProfile(id){
   const canTestSms=device.capacity===1&&(!device.firmware||device.firmware===smsBenchFirmware);
   const options=profiles.items.filter(item=>item.device_kind===device.kind&&
     !['enrolled-remote-sim-tcp','ghsfvt-68-2-softsim-bench'].includes(item.code)&&
-    (item.id!==smsBenchProfile||canTestSms)).map(item=>
-    `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.id===smsBenchProfile?'SMS and USSD bench':item.evidence_kind)}</option>`
+    (![smsBenchProfile,dialBenchProfile].includes(item.id)||canTestSms)).map(item=>
+    `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.id===dialBenchProfile?'SMS, USSD and dial test':item.id===smsBenchProfile?'SMS and USSD bench':item.evidence_kind)}</option>`
   ).join('');
   modal('Hardware profile',`<form id="entity-form" data-hardware-profile="${esc(id)}">
     <div class="entity-form-fields">
       <label>Model<input name="model" value="${esc(device.model)}" maxlength="256"></label>
       <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256"></label>
       <label>Profile<select name="profile_id"><option value="">No execution profile</option>${options}</select></label>
-      ${device.kind==='gateway'?'<p class="field-hint">Select a profile that matches the gateway. Select SMS and USSD bench only for a GoIP-1 with a G610 modem and firmware GHSFVT-1.1-68-2.</p>':''}
+      ${device.kind==='gateway'?'<p class="field-hint">Select a profile that matches the model, modem, and firmware of the gateway.</p>':''}
     </div>
     <p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Close</button>
@@ -1375,6 +1424,12 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
       cache.lines=Object.fromEntries(items.map(line=>[line.id,line]));
     }
     createForm();return;
+  }if(button.hasAttribute('data-dial-test')){
+    const ticket=requestSerial;
+    const {items}=await api('lines?limit=500');
+    if(ticket!==requestSerial||route()!=='calls')return;
+    cache.lines=Object.fromEntries(items.map(line=>[line.id,line]));
+    showDialTest();return;
   }if(button.dataset.callDetail){await showCall(button.dataset.callDetail);return;}
   if(button.dataset.callCancel){
     await api('sim-activity-runs/'+encodeURIComponent(button.dataset.callCancel)+'/cancel',{method:'POST',body:'{}'});
@@ -1413,11 +1468,14 @@ if(form.id==='traffic-filters'){
   const hash='#connections'+(query.size?'?'+query:'');
   if(location.hash===hash)await load();else location.hash=hash;
   return;
-}if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.dataset.hardwareProfile||form.dataset.newNativeProfile){
+}if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.hasAttribute('data-dial-form')){
+      await api('calls',{method:'POST',body:JSON.stringify({...data,duration_seconds:Number(data.duration_seconds)})});
+      $('#modal').close();await load();toast('Dial request queued.');return;
+    }if(form.dataset.hardwareProfile||form.dataset.newNativeProfile){
       const id=form.dataset.hardwareProfile||form.dataset.newNativeProfile;
       const values={model:data.model,firmware:data.firmware,profile_id:data.profile_id||null};
-      if(values.profile_id===smsBenchProfile){
-        if(values.firmware&&values.firmware!==smsBenchFirmware)throw Error('The SMS and USSD bench profile requires firmware GHSFVT-1.1-68-2.');
+      if([smsBenchProfile,dialBenchProfile].includes(values.profile_id)){
+        if(values.firmware&&values.firmware!==smsBenchFirmware)throw Error('This GoIP-1 profile requires firmware GHSFVT-1.1-68-2.');
         values.model='GoIP-1 with G610';
         values.firmware=smsBenchFirmware;
       }

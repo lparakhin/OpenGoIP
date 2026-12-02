@@ -547,6 +547,21 @@ paths['/api/v1/ussd']['post']['description'] = (
     'For a native request, select a compatible SMS and USSD profile. The assigned SIM must be present on the selected '
     'gateway line and have current cellular registration.'
 )
+schemas['DialTest'] = request({
+    'line_id': refid(),
+    'destination': string(limit=21, pattern=r'^\+?[0-9]{3,20}$'),
+    'duration_seconds': {'type': 'integer', 'minimum': 1, 'maximum': 60, 'default': 5},
+}, ('line_id', 'destination'))
+schemas['DialTest']['additionalProperties'] = False
+operation('get', '/api/v1/calls', 'List native dial tests', read='list', params=query,
+          description='Group scope applies. An acknowledgment confirms the gateway accepted the request.')
+operation('get', '/api/v1/calls/{id}', 'Get a native dial test')
+operation('post', '/api/v1/calls', 'Queue a native dial test', 'DialTest',
+          description='Requires a confirmed registered SIM and the GoIP-1 dial test profile. The gateway applies the duration.')
+paths['/api/v1/calls']['post']['responses']['202'] = {
+    'description': 'Queued the dial request',
+    'content': {'application/json': {'schema': {'$ref': '#/components/schemas/ObjectResult'}}},
+}
 paths['/api/v1/messages']['get']['description'] += ' Incoming native reports can include smsc and sender_timestamp.'
 paths['/api/v1/messages']['post']['description'] = (
     'Queue SMS submission. Native sending requires an assigned SMS profile. Submission and delivery have separate states.'
@@ -691,6 +706,7 @@ for resource, properties in (
     ('lines', {'reported_imei': string('Reported modem IMEI. Administrator and operator only.',
                                       limit=15, pattern='^[0-9]{15}$'),
                'imei_report_source': {'type': 'string', 'enum': ['sms', 'sim']},
+               'dial_ready': {'type': 'boolean', 'description': 'The assigned SIM is registered and the gateway has the dial test profile.'},
                'imei_reported_at': string(format='date-time')}),
 ):
     item_schema = {'type': 'object', 'properties': properties}

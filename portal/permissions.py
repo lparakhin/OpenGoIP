@@ -9,6 +9,7 @@ JOB_TARGETS = {
     'device.reboot': 'devices',
     'device.config_backup': 'devices',
     'activity.call': 'lines',
+    'call.dial': 'calls',
 }
 
 GROUP_FIELDS = {
@@ -29,6 +30,7 @@ PARENTS = {
     'bindings': (('sim_id', 'sims', False), ('line_id', 'lines', False)),
     'messages': (('sim_id', 'sims', True), ('line_id', 'lines', True)),
     'ussd': (('line_id', 'lines', False),),
+    'calls': (('line_id', 'lines', False),),
     'remotes': (('device_id', 'devices', False),),
     'configs': (('device_id', 'devices', False),),
 }

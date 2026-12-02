@@ -121,6 +121,14 @@ Before you send a USSD request, check that **SIM bindings** shows **Confirmed** 
 
 Open **USSD → New request** to see the current lines. Select the line to see why **Queue request** is unavailable. If a registered line needs a profile, an administrator can open **Hardware profile** from this form. After you save the profile, reopen **New request** to refresh the line status.
 
+## Send a dial test
+
+1. For a GoIP-1 with a G610 modem and firmware GHSFVT-1.1-68-2, open **Hardware profile**. Select **GoIP-1 with G610 · GHSFVT-1.1-68-2 · SMS, USSD and dial test** and save the profile. Wait for the next SMS Server keepalive.
+2. Confirm that the gateway reports the assigned SIM and that the line is registered. Open **Calls → New call**. Select the line, enter a test telephone number, and set a duration from 1 to 60 seconds. Select **Queue call**.
+3. Use **Refresh** to read the gateway reply. **Accepted by gateway** means that the gateway accepted the dial request. Use the receiving telephone to verify that the call arrives. If the result is **Outcome unknown**, check the receiving telephone or gateway before submitting a new request.
+
+The gateway controls call setup and duration. The portal records the dial reply. Use the SIM Bank or SoftSIM through the same procedure after the gateway confirms its identity and registration.
+
 ## Check a physical SIM switch
 
 On the VPS, run this query immediately after a switch. Set the two wire IDs to the values in **SIM bindings**. The query shows the last event time and the count in each one-minute group for the two endpoints.

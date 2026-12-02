@@ -9,6 +9,7 @@ from pydantic import SecretStr
 from goipcontrol import gateway_registration, gateway_sim, native_softsim, remote_sim_listener
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
+from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH
 from goipcore import sim_transport as wire
 from portal.api import dispatch
 from tools.protocol_reference_v0_13 import sim_wire_reference as reference
@@ -276,8 +277,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                             line_path = f'/api/v1/lines/{line}'
                             self.assertFalse(admin.get(line_path).json()['ussd_ready'])
                             write('PATCH', 'devices/' + self.gateway,
-                                  {'model': 'GoIP-1 with G610', 'profile_id': 'ghsfvt-68-2-sms-bench'})
-                            self.assertTrue(admin.get(line_path).json()['ussd_ready'])
+                                  {'model': 'GoIP-1 with G610', 'profile_id': GHSFVT_DIAL_BENCH})
+                            registered = admin.get(line_path).json()
+                            self.assertTrue(registered['ussd_ready'])
+                            self.assertTrue(registered['dial_ready'])
                             with patch('goipcontrol.remote_sim_listener.GATEWAY_TCP_IDLE_SECONDS', 0.6):
                                 self.assertEqual(await send(1, ID), await receive(32))
                                 async with asyncio.timeout(3):
@@ -484,6 +487,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             previous = admin.get(line_path).json()
             self.assertEqual(previous['gsm_state'], 'awaiting_sim_report')
             self.assertFalse(previous['ussd_ready'])
+            self.assertFalse(previous['dial_ready'])
             for field in ('signal', 'serving_operator', 'cell_info', 'packet_attached', 'last_seen'):
                 self.assertIsNone(previous[field], field)
             waiting, = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()['lines']
@@ -508,6 +512,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual((current_line['gsm_state'], current_line['gateway_sim_state'],
                               current_line['gateway_sim_wire_id'], current_line['binding_state']),
                              ('registered', 'online', ID, 'bound'))
+            self.assertTrue(current_line['ussd_ready'])
+            self.assertTrue(current_line['dial_ready'])
             self.assertEqual(admin.get('/api/v1/lines/' + line + '/network').json()['sim_id'], card['id'])
             self.assertEqual(current_line['signal'], 17)
             self.assertTrue(current_line['ussd_ready'])

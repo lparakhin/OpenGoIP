@@ -335,6 +335,7 @@ def inventory_status(db, user, collection, items):
             if modem := modems.get(item['id']):
                 item.update({key: value for key, value in modem.items() if key != 'line_id'})
             item['ussd_ready'] = report['binding_id'] in allowed and report['ussd_ready']
+            item['dial_ready'] = report['binding_id'] in allowed and report['dial_ready']
             if report['binding_id'] in allowed:
                 item['sim_id'] = report['sim_id']
                 item['sim_alias'] = report['sim_alias']
