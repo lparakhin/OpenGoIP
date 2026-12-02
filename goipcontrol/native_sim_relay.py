@@ -3,6 +3,7 @@
 import asyncio
 from dataclasses import dataclass, field
 import logging
+from time import monotonic
 
 from goipcore import sim_transport as wire
 from goipcore.card_transport import ATR
@@ -17,6 +18,7 @@ from .softsim_secrets import VaultError
 
 LOG = logging.getLogger(__name__)
 TCP_MODES = ('tcp', 'tcp_rc4')
+BANK_RESPONSE_SILENCE_SECONDS = 35
 ATTEMPT_SECONDS = 90
 CARD_REPORT_SECONDS = 180
 MAX_ASSIGNMENT_SECONDS = 300
@@ -79,6 +81,7 @@ class Session:
     mode: str
     cipher: bytes = field(repr=False)
     writer: asyncio.StreamWriter = field(repr=False)
+    response_timed_out: bool = False
 
     def send(self, *frames):
         if self.writer.is_closing() or self.writer.transport.get_write_buffer_size() >= BUFFER_LIMIT:
@@ -104,6 +107,8 @@ class Route:
     card_request: bool = False
     card_started: bool = False
     card_response: bool = False
+    bank_card_pending: bool = False
+    bank_wait_since: float | None = None
     peer_pending: bool = False
     restart_after_peer: bool = False
     bank_identity_fields: tuple[str, ...] = ()
@@ -236,6 +241,8 @@ class NativeRelay:
             ).fetchone()
             if slot:
                 bank_reason = 'bank_slot_frame_rejected' if reason == 'gateway_sim_frame_rejected' else 'bank_slot_disconnected'
+                if session.response_timed_out:
+                    bank_reason = 'bank_slot_response_timeout'
                 device_connections.write(db, 'sim', session.mode, 'closed', (slot['peer_ip'], slot['peer_port']),
                                          session.device_id, session.ordinal, reason=bank_reason,
                                          wire_id=session.wire_id, role=wire.BANK)
@@ -413,6 +420,8 @@ class NativeRelay:
                 return
             route = self.routes.get(session.connection_id)
             if route:
+                if session is route.bank and route.bank_wait_since is not None:
+                    route.bank_wait_since = monotonic()
                 if session is route.bank and frame.command == 93 and not route.card_started:
                     route.bank_refreshing = True
                     route.pending_atr = None
@@ -475,11 +484,14 @@ class NativeRelay:
                 if not route.peer_pending:
                     return
                 route.peer_pending = False
+                if not route.bank_card_pending and (not route.reset_sent or route.bank_data):
+                    route.bank_wait_since = None
                 await self.answer_peer_type(route, session, peer, frame, frame.relay(route.line.wire_id))
                 return
             elif frame.command == 50:
                 route.reset_sent, route.bank_data = True, False
                 route.card_request = route.card_response = False
+                route.bank_card_pending = False
             elif not route.reset_sent or (frame.source_role == wire.MODULE and not route.bank_data):
                 return
             elif session is route.bank and not route.bank_data:
@@ -494,9 +506,17 @@ class NativeRelay:
             if not other.send(frame.relay(other.wire_id)):
                 await self.close_route(session)
                 return
+            if session is route.line:
+                if frame.command == 0:
+                    route.bank_card_pending = True
+                if route.bank_wait_since is None:
+                    route.bank_wait_since = monotonic()
             if frame.command == 0 and session is route.bank:
                 # The inventory A10 follows the identifiers on this same TCP stream.
                 route.bank_refreshing = False
+                route.bank_card_pending = False
+                if not route.peer_pending:
+                    route.bank_wait_since = None
             if frame.command == 50:
                 await asyncio.to_thread(self.checkpoint, route, session, peer, frame, 'reset', 'card_reset_relay')
             elif frame.command == 200:
@@ -513,6 +533,8 @@ class NativeRelay:
             await self.close_route(route.bank)
             return False
         route.bank_data = True
+        if not route.peer_pending:
+            route.bank_wait_since = None
         await asyncio.to_thread(self.checkpoint, route, route.bank, peer, frame, 'atr', 'bank_reset_response_relay')
         return True
 
@@ -639,6 +661,14 @@ class NativeRelay:
             try:
                 async with self.lock:
                     sessions = {s.generation: s for s in self.sessions.values()}
+                    for session in sessions.values():
+                        route = self.routes.get(session.connection_id)
+                        if (route and session is route.bank and route.bank_wait_since is not None
+                                and monotonic() - route.bank_wait_since >= BANK_RESPONSE_SILENCE_SECONDS
+                                and not session.writer.is_closing()):
+                            # Gateway retries do not prove that the selected slot is still reachable.
+                            session.response_timed_out = True
+                            session.writer.transport.abort()
                     if sessions:
                         enrolled = await asyncio.to_thread(self.enrolled_endpoints, list(sessions))
                         for generation in sessions.keys() - enrolled:

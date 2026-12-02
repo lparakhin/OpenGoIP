@@ -187,7 +187,9 @@ async function connectionPage(spec,ticket){
     module_login:'Gateway reported GSM login',module_logout:'Gateway reported GSM logout',
     module_call_state:'Gateway reported call state',
     peer_type_relay:'Peer type message forwarded',card_reset_relay:'SIM reset forwarded to bank',
-    card_data_relay:'First SIM data forwarded to gateway',bank_slot_disconnected:'SIM Bank slot TCP session closed',
+    card_data_relay:'First SIM data forwarded to gateway',
+    bank_slot_response_timeout:'Selected SIM Bank slot stopped responding',
+    bank_slot_disconnected:'SIM Bank slot TCP session closed',
     bank_slot_frame_rejected:'SIM Bank slot TCP session closed after a rejected frame',
     bank_reset_response_relay:'SIM Bank reset response forwarded to gateway',
     bank_identity_refresh:'SIM Bank is reporting its card identifiers again',
@@ -1196,21 +1198,39 @@ function createForm(){
     <p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">${communications?'Queue request':createsJob?'Create job':'Save'}</button></div>
   </form>`);
+  if(communications&&table==='ussd'){
+    const form=$('#entity-form');
+    form.elements.line_id.addEventListener('change',()=>updateUssdForm(form));
+    updateUssdForm(form);
+  }
   if(managed)syncDeviceSetup($('#entity-form'));
 }
 
 function communicationFields(table){
   const line=new URLSearchParams(location.hash.split('?')[1]||'').get('line_id')||'';
-  const eligible=table==='ussd'?item=>item.ussd_ready:()=>true;
-  const selector=`<label>Gateway line<select name="line_id" required>${selectOptions('lines',line,eligible)}</select></label>`;
+  const lines=Object.values(cache.lines||{});
+  const selected=line||(table==='ussd'?(lines.find(item=>item.ussd_ready)?.id||(lines.length===1?lines[0].id:'')):'');
+  const selector=`<label>Gateway line<select name="line_id" required>${selectOptions('lines',selected)}</select></label>`;
   const service=table==='messages'?`<label>Recipient<input type="tel" name="recipient" pattern="[+]?[0-9]{3,20}" inputmode="tel" required></label>
     <label>Message<textarea name="text" rows="8" maxlength="3000" required></textarea></label>
     <output class="field-hint" data-message-length>0 / 3000 bytes</output>`:
     '<label>USSD command<input name="command" maxlength="512" placeholder="*123#" required></label>';
-  const hint=table==='ussd'&&!Object.values(cache.lines||{}).some(eligible)?
-    'USSD requires a confirmed SIM, current cellular registration, and a compatible SMS and USSD profile.':
-    'The request stays in the queue until a compatible adapter accepts it.';
-  return selector+service+`<p class="field-hint">${hint}</p>`;
+  return selector+service+(table==='ussd'?'<p class="field-hint" data-ussd-hint></p><div data-ussd-setup></div>':
+    '<p class="field-hint">The request stays in the queue until a compatible adapter accepts it.</p>');
+}
+
+function updateUssdForm(form){
+  const line=cache.lines?.[form.elements.line_id.value];
+  const needsProfile=line?.binding_state==='bound'&&line.registration_state==='registered'&&!line.ussd_ready;
+  let hint='';
+  if(!line)hint=form.elements.line_id.options.length>1?'Select a gateway line.':'No gateway lines are available.';
+  else if(line.binding_state!=='bound')hint='Waiting for the gateway to confirm the assigned SIM.';
+  else if(line.registration_state!=='registered')hint='Waiting for cellular registration for this SIM.';
+  else if(!line.ussd_ready)hint='Select a compatible SMS and USSD profile in Hardware profile for this gateway.';
+  form.querySelector('[data-ussd-hint]').textContent=hint;
+  form.querySelector('[data-ussd-setup]').innerHTML=needsProfile&&me.role==='admin'?
+    `<button type="button" data-hardware-settings="${esc(line.device_id)}">Hardware profile</button>`:'';
+  form.querySelector('[type=submit]').disabled=!line?.ussd_ready;
 }
 
 async function showGatewayRegistration(id,protocol){
@@ -1346,7 +1366,15 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     const {revokeRegistration:id,protocol,line}=button.dataset;
     await api('devices/'+encodeURIComponent(id)+'/registration',{method:'DELETE',body:JSON.stringify({protocol,line:Number(line)})});
     await showGatewayRegistration(id,protocol);toast('Credentials revoked.');return;
-  }if(button.dataset.action==='refresh'){await load();return;}if(button.dataset.action==='create'){createForm();return;}if(button.dataset.callDetail){await showCall(button.dataset.callDetail);return;}
+  }if(button.dataset.action==='refresh'){await load();return;}if(button.dataset.action==='create'){
+    if(summaryEnabled&&route()==='ussd'){
+      const ticket=requestSerial;
+      const {items}=await api('lines?limit=500');
+      if(ticket!==requestSerial||route()!=='ussd')return;
+      cache.lines=Object.fromEntries(items.map(line=>[line.id,line]));
+    }
+    createForm();return;
+  }if(button.dataset.callDetail){await showCall(button.dataset.callDetail);return;}
   if(button.dataset.callCancel){
     await api('sim-activity-runs/'+encodeURIComponent(button.dataset.callCancel)+'/cancel',{method:'POST',body:'{}'});
     await showCall(button.dataset.callCancel);return;

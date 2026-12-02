@@ -119,6 +119,25 @@ Use **Outbox** to check SMS submission and delivery reports. The bench profile s
 
 Before you send a USSD request, check that **SIM bindings** shows **Confirmed** and **GoIP lines** shows **Registered**. Open the request to read the response or the failure reason. Unsolicited USSD notifications appear as separate records. Verify the gateway and the operator result on this firmware before you rely on the bench profile in production.
 
+Open **USSD → New request** to see the current lines. Select the line to see why **Queue request** is unavailable. If a registered line needs a profile, an administrator can open **Hardware profile** from this form. After you save the profile, reopen **New request** to refresh the line status.
+
+## Check a physical SIM switch
+
+On the VPS, run this query immediately after a switch. Set the two wire IDs to the values in **SIM bindings**. The query shows the last event time and the count in each one-minute group for the two endpoints.
+
+```bash
+runuser -u postgres -- psql -X -d opengoip -P pager=off -v slot=101 -v line=9011101 <<'SQL'
+SELECT to_char(last_at AT TIME ZONE 'Europe/Moscow','HH24:MI:SS.MS') AS msk,
+       wire_id, peer_port, result, native_command, native_payload_bytes, reason, count
+FROM device_connections
+WHERE service='sim' AND last_at >= now() - interval '10 minutes'
+  AND ((native_role=1 AND wire_id=:slot) OR (native_role=2 AND wire_id=:line))
+ORDER BY last_at;
+SQL
+```
+
+Look for a reset from the gateway (`card_reset_relay`), a reset response from the bank (`bank_reset_response_relay`), and a card response (`card_response_relay`). Check the reported SIM identity and cellular registration in **SIM bindings**. If the selected bank session sends no authenticated frame for 35 seconds while a request is pending, **Device connections** records `bank_slot_response_timeout`. Check for a new registration from that slot. If the bank still gives no response, compare the VPS and bank LAN captures. [Capture procedure](#read-equipment-details-and-inspect-traffic)
+
 ## Upgrade a native installation
 
 Run these steps as root on the VPS in a maintenance window. The installer restarts the native services. The gateway and the SIM Bank must reconnect after that restart.

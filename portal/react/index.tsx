@@ -37,6 +37,7 @@ const nativeEvents:Record<string,string>={
   bank_identity_refresh:'SIM Bank is reporting its card identifiers again',
   card_response_relay:'First card response forwarded', softsim_data:'SoftSIM sent a SIM identifier',
   gateway_sim_disconnected:'GoIP Remote SIM connection closed', gateway_sim_frame_rejected:'GoIP Remote SIM frame rejected',
+  bank_slot_response_timeout:'Selected SIM Bank slot stopped responding',
   bank_slot_disconnected:'SIM Bank slot disconnected', bank_slot_frame_rejected:'SIM Bank slot frame rejected',
 };
 const filterFields=['site_id','group_id','device_id','line_id','model','firmware','profile_id','source_id','source','home_plmn','serving_plmn','roaming','rat','status'];

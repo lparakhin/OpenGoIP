@@ -146,7 +146,9 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
         if registration:
             db.execute('UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=?,tcp_connection_id=? '
                        'WHERE generation=?', (frame.command, connection_id if tcp_line else None, entry['generation']))
-            device_connections.write(db, 'sim', transport, 'accepted', peer, entry['device_id'], entry['ordinal'])
+            device_connections.write(db, 'sim', transport, 'accepted', peer, entry['device_id'], entry['ordinal'],
+                                     wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
+                                     payload_bytes=len(frame.payload))
     reply = None
     if registration:
         reply = (wire.encode_transport(frame.encode(), transport, cipher)

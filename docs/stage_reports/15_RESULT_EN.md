@@ -335,3 +335,14 @@ Schema 25 stores native slot evidence and records bounded rejection metadata. Th
 - Verification passed for the native Remote SIM socket tests, the RADMIN status fixtures, and the assignment lifecycle tests. Chromium verified removal of a pending release and access to the assignment history. The PostgreSQL restore exercise passed for schema 27.
 
 The [native VPS guide](../NATIVE_DEPLOYMENT_EN.md) describes installation, fast-forward upgrades, backups, and readiness checks for OPS-03 and OPS-04. The [installer](../../deploy/install-native.sh) defines the commands and service checks. Shell syntax, an isolated Git upgrade, the development checks, and the DOM check passed.
+
+## Silent SIM Bank slot and USSD line selection
+
+On December 1, slot 101 registered from port 6276 and answered A200 and A50 at 23:42 Moscow time. The server forwarded a card response at 23:42:37. The gateway log then contains 12 forwarded A50 requests and three forwarded A200 requests between 23:43 and 23:46. The slot log has no further registration or forwarded response before a TCP frame timeout at 23:59:57. The timeout has no decoded command. The SoftSIM log records a peer type reply, an ATR, and SIM data when the operator selected SoftSIM again. A capture from both ends of the bank connection can show where the transfer stops.
+
+The original scheduler sets a 35-second expiry for a TCP client. The SMBT32 handles A50 and A200 separately. OpenGoIP uses the same interval to detect a silent slot during a physical card exchange. A forwarded request starts the timer. Only traffic from the authenticated slot refreshes it. If the session closes before the first card command, a new authenticated session can resume startup under the existing attempt limit. If a card command was sent and the assignment outcome remains unknown, the operator must release the assignment before starting it again. [Scheduler timer](../../research/implementation_spec/evidence/server/0805d891_client_create.c) · [SMBT32 handler](../../research/implementation_spec/evidence/firmware/smb_sim/0000ac74_FUN_0000ac74.c)
+
+| Requirement | Verification |
+|---|---|
+| SIM-04, SIM-07, COMP-P0-03 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` exercises two TCP peers with PostgreSQL. The tests cover switching from SoftSIM to a recovered physical slot and back, and preserving the unknown assignment outcome after a lost card response. Physical registration on the operator's gateway is still unverified. |
+| UI-02, USSD-01 | The USSD form refreshes the line list and shows the reason when a line cannot send. An administrator can open the SMS and USSD profile from this form. `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` checks the native UDP exchange. The Chromium fixture exercises line selection and profile setup. A carrier response on this hardware is still unverified. [USSD wire exchanges](../SMS_WIRE_PROTOCOL_SPEC_EN.md) |
