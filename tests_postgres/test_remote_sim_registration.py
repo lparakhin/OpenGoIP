@@ -278,19 +278,38 @@ class RemoteSimRegistrationTests(PostgresCase):
                             write('PATCH', 'devices/' + self.gateway,
                                   {'model': 'GoIP-1 with G610', 'profile_id': 'ghsfvt-68-2-sms-bench'})
                             self.assertTrue(admin.get(line_path).json()['ussd_ready'])
+                            with patch('goipcontrol.remote_sim_listener.GATEWAY_TCP_IDLE_SECONDS', 0.6):
+                                self.assertEqual(await send(1, ID), await receive(32))
+                                async with asyncio.timeout(3):
+                                    self.assertEqual(await reader.read(1), b'')
+                                    while admin.get(line_path).json()['gateway_sim_state'] != 'offline':
+                                        await asyncio.sleep(0.02)
                             writer.close()
                             await writer.wait_closed()
-                            async with asyncio.timeout(3):
-                                while admin.get(path).json()['remote_sim_path'] != 'relay_reconnecting':
-                                    await asyncio.sleep(0.02)
+                            events = admin.get('/api/v1/device-connections', params={'device_id': self.gateway}).json()['items']
+                            self.assertTrue(any(event['reason'] == 'gateway_sim_idle_timeout' for event in events))
                             reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
                             self.assertEqual(await send(3, 10), await receive(32))
-                            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
+                            self.assertEqual(await receive(24), wire.ControlFrame(ID, 91, 1).encode() +
+                                             wire.ControlFrame(ID, 40).encode())
                             await send(200, 11)
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
                             await send(50, ID)
                             await data(b'\x3b\x00')
                             self.assertEqual(admin.get(path).json()['gateway_report_phase'], 'before_exchange')
+                            await send(0, 12, bytes.fromhex('a0a4000002'))
+                            await data(b'\xa4')
+                            await send(0, 13, bytes.fromhex('2fe2'))
+                            await data(b'\x9f\x0f')
+                            await send(0, 14, bytes.fromhex('a0b000000a'))
+                            await data(bytes.fromhex('b0981000000000000000109000'))
+                            async with asyncio.timeout(3):
+                                while admin.get(path).json()['remote_sim_path'] != 'relay_confirming':
+                                    await asyncio.sleep(0.02)
+                            gateway_report(19, imsi, 'LOGIN')
+                            recovered = admin.get(path).json()
+                            self.assertEqual((recovered['observed_state'], recovered['registration_state']),
+                                             ('bound', 'registered'))
                         write('POST', path.removeprefix('/api/v1/') + '/actions',
                               {'action': 'release', 'expected_generation': generation})
                         maintenance = asyncio.create_task(listener.relay.maintenance())
@@ -458,7 +477,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             await bank_writer.drain()
             self.assertEqual(await receive(34), answer.relay(ID))
             self.assertEqual(await bank_packet(), keepalive)
-            gateway_report(19, '270020000000001', 'LOGIN')
+            gateway_report(20, '270020000000001', 'LOGIN')
             status = admin.get(path).json()
             self.assertEqual((status['remote_sim_path'], status['observed_state']), ('relay_atr_received', 'unknown'))
             line_path = '/api/v1/lines/' + line
@@ -476,11 +495,11 @@ class RemoteSimRegistrationTests(PostgresCase):
             async with asyncio.timeout(3):
                 while admin.get(path).json()['remote_sim_path'] != 'relay_confirming':
                     await asyncio.sleep(0.02)
-            gateway_report(20, '270020000000001', 'LOGIN')
+            gateway_report(21, '270020000000001', 'LOGIN')
             self.assertEqual(admin.get(path).json()['observed_state'], 'different_sim')
             self.assertEqual(admin.get(line_path + '/network').json()['gateway_report'],
                              {'gsm_state': 'awaiting_sim_report', 'observed_at': None})
-            gateway_report(21, imsi, 'LOGIN')
+            gateway_report(22, imsi, 'LOGIN')
             binding = admin.get(path).json()
             self.assertEqual((binding['observed_state'], binding['registration_state'], binding['bank_sim_wire_id']),
                              ('bound', 'registered', 101))
@@ -708,6 +727,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertEqual(client.get('/api/v1/jobs/' + assignment['job_id']).json()['status'], 'unknown')
                     with self.assertRaises(TimeoutError):
                         await asyncio.wait_for(bank_reader.read(1), 0.1)
+                    post(binding_path + '/actions', {'action': 'release', 'expected_generation': 1})
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 90))
+                    self.assertEqual(client.get(binding_path).json()['desired_state'], 'released')
                     return
                 with Connection(self.settings) as db, db.write_transaction():
                     lease = db.execute("SELECT lease_until>clock_timestamp()+interval '90 seconds' AS extended "

@@ -67,6 +67,8 @@ Schema 38 records the SIM Bank reset response. During startup, a route can wait 
 
 The physical switch test now covers a slot that stops responding with an open TCP connection. The USSD form shows registered lines that need a hardware profile. [Stage 15 evidence and checks](stage_reports/15_RESULT_EN.md#silent-sim-bank-slot-and-ussd-line-selection)
 
+The TCP tests cover an idle GoIP Remote SIM session, SoftSIM startup after reconnection, and release after a SIM Bank connection closes. [Stage 15 report](stage_reports/15_RESULT_EN.md#goip-connection-recovery-after-a-sim-switch)
+
 **Add SoftSIM** saves an enabled profile. Administrators can show and replace Ki and OPc in **Edit**. **Assign SIM** selects the built-in profile for the supported GHSFVT Long Command line. [SoftSIM procedure](SOFTSIM_LAB_EN.md#assign-softsim-on-a-ghsfvt-goip-1)
 
 Schema 36 tracks live GoIP TCP connections. The listener completes a peer type exchange that has already started, then waits for card data and a current gateway report. The connection log shows the first card command and response separately from the reset response. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-connection-recovery)

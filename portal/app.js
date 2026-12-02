@@ -197,6 +197,7 @@ async function connectionPage(spec,ticket){
     softsim_peer_type:'SoftSIM answered the peer type request',
     modem_restart_after_peer_type:'Modem restart sent after the peer type reply',
     gateway_sim_disconnected:'GoIP line TCP session closed',
+    gateway_sim_idle_timeout:'GoIP line stopped sending Remote SIM traffic',
     gateway_sim_frame_rejected:'GoIP line TCP session closed after a rejected frame',
     softsim_atr:'SoftSIM answered the reset request',softsim_data:'SoftSIM sent a SIM identifier',
     softsim_exchange_closed:'The SoftSIM exchange closed. Check the gateway transport profile.',

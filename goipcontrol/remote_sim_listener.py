@@ -23,6 +23,7 @@ from . import device_connections, device_identity, native_sim_relay, native_simb
 LOG = logging.getLogger(__name__)
 CONNECTION_LIMIT = 256
 FIRST_REGISTRATION_SECONDS = 5
+GATEWAY_TCP_IDLE_SECONDS = 35
 MAX_PACKET = wire.MAX_FRAME - 4
 PLAIN_TCP_CARD_GAP = 0.020
 PLAIN_TCP_REPORT_GAP = 0.100
@@ -461,8 +462,13 @@ class SimConnections:
         try:
             while True:
                 generation = admitted.generation if admitted else None
+                idle_seconds = FIRST_REGISTRATION_SECONDS
+                gateway_registered = relay_session is not None and relay_session.role == wire.MODULE
+                if relay_session is not None:
+                    idle_seconds = GATEWAY_TCP_IDLE_SECONDS if gateway_registered else None
+                deadline = asyncio.timeout(idle_seconds)
                 try:
-                    async with asyncio.timeout(None if established else FIRST_REGISTRATION_SECONDS):
+                    async with deadline:
                         if plaintext:
                             packet = await plaintext.read(admitted, startup_identity, established=established,
                                                           expecting_bank_atr=expecting_bank_atr)
@@ -482,6 +488,9 @@ class SimConnections:
                         return
                     result = reject('incomplete_frame')
                 except TimeoutError:
+                    if gateway_registered and deadline.expired():
+                        close_reason = 'gateway_sim_idle_timeout'
+                        return
                     result = reject('tcp_frame_timeout' if established else 'incomplete_frame')
                 except (ValueError, InvalidTag):
                     result = reject('invalid_frame')

@@ -317,7 +317,7 @@ class NativeRelay:
             )
             if route.bank:
                 route.bank_identity_fields = self.bank_identity_fields(pair)
-                route.restart_after_peer = needs_modem_restart(db, pair)
+            route.restart_after_peer = needs_modem_restart(db, pair)
             return True
 
     def start(self, lease, route):
@@ -609,11 +609,15 @@ class NativeRelay:
         with Connection(self.settings) as db, db.write_transaction():
             records = db.execute(
                 "SELECT j.id,b.id AS binding_id,r.line_session,j.status,"
-                f"(r.closed_at IS NULL AND d.enabled=1 AND {jobs.SIM_ROUTE_PROFILE}) AS can_notify FROM jobs j "
+                f"CASE WHEN d.enabled=1 AND (r.closed_at IS NULL OR r.slot_id IS NOT NULL) AND {jobs.SIM_ROUTE_PROFILE} "
+                "THEN c.wire_id END AS notify_wire FROM jobs j "
                 "JOIN bindings b ON b.id=j.target_id AND b.desired_state='release_requested' "
                 "JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation-1 "
                 "JOIN job_plans p ON p.job_id=r.job_id JOIN devices d ON d.id=p.device_id "
                 "JOIN device_profiles f ON f.id=p.profile_id "
+                "JOIN lines l ON l.id=b.line_id "
+                "LEFT JOIN remote_sim_credentials c ON c.device_id=d.id AND c.ordinal=l.ordinal AND c.role=2 "
+                "AND c.tcp_connection_id=r.line_session "
                 "WHERE j.kind='sim.unbind' AND j.status IN ('waiting_adapter','queued') "
                 "AND (j.payload::jsonb->>'generation')=b.generation::text ORDER BY j._row_order LIMIT 32",
             ).fetchall()
@@ -675,13 +679,15 @@ class NativeRelay:
                             sessions[generation].writer.close()
                     for item in await asyncio.to_thread(self.releases):
                         route = self.routes.get(item['line_session'])
-                        if route:
+                        if route and route.binding_id == item['binding_id']:
                             self.forget(route)
                         lease = await asyncio.to_thread(
                             self.queue.claim, self.worker, 15, job_id=item['id'], mode='sim_native',
                         )
-                        if lease and await asyncio.to_thread(self.finish_release, lease) and route and item['can_notify']:
-                            route.line.send(wire.ControlFrame(route.line.wire_id, 90).encode())
+                        if lease and await asyncio.to_thread(self.finish_release, lease):
+                            line = self.sessions.get((wire.MODULE, item['notify_wire']))
+                            if line and line.connection_id == item['line_session']:
+                                line.send(wire.ControlFrame(line.wire_id, 90).encode())
             except Exception:
                 LOG.exception('Remote SIM route maintenance failed')
 

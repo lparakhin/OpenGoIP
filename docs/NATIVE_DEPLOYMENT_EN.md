@@ -138,6 +138,8 @@ SQL
 
 Look for a reset from the gateway (`card_reset_relay`), a reset response from the bank (`bank_reset_response_relay`), and a card response (`card_response_relay`). Check the reported SIM identity and cellular registration in **SIM bindings**. If the selected bank session sends no authenticated frame for 35 seconds while a request is pending, **Device connections** records `bank_slot_response_timeout`. Check for a new registration from that slot. If the bank still gives no response, compare the VPS and bank LAN captures. [Capture procedure](#read-equipment-details-and-inspect-traffic)
 
+If the GoIP line sends no Remote SIM frame for 35 seconds, the listener closes its TCP session and records `gateway_sim_idle_timeout`. Look for a new **Accepted** Remote SIM event for that line. SMS Server events use a separate connection.
+
 ## Upgrade a native installation
 
 Run these steps as root on the VPS in a maintenance window. The installer restarts the native services. The gateway and the SIM Bank must reconnect after that restart.

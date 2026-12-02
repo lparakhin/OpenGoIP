@@ -346,3 +346,13 @@ The original scheduler sets a 35-second expiry for a TCP client. The SMBT32 hand
 |---|---|
 | SIM-04, SIM-07, COMP-P0-03 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` exercises two TCP peers with PostgreSQL. The tests cover switching from SoftSIM to a recovered physical slot and back, and preserving the unknown assignment outcome after a lost card response. Physical registration on the operator's gateway is still unverified. |
 | UI-02, USSD-01 | The USSD form refreshes the line list and shows the reason when a line cannot send. An administrator can open the SMS and USSD profile from this form. `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` checks the native UDP exchange. The Chromium fixture exercises line selection and profile setup. A carrier response on this hardware is still unverified. [USSD wire exchanges](../SMS_WIRE_PROTOCOL_SPEC_EN.md) |
+
+## GoIP connection recovery after a SIM switch
+
+The December 2 screenshots show that slot 101 returned A201, a 22-byte ATR, and the first card response at 17:44 Moscow time. The gateway still reported the previous SIM. At 17:55, slot 101 and the SMS Server still had registration events. The screenshots do not show where the GoIP card exchange stopped or which Remote SIM frames the next SoftSIM assignment received.
+
+The scheduler starts a 35-second expiry timer for TCP clients. The GoIP firmware closes its socket and schedules a reconnect when its TCP callback receives EOF. OpenGoIP applies an application timeout to the authenticated GoIP session. A confirmed GHSFVT SoftSIM route uses the modem restart sequence when it opens on a new TCP session. On a physical release, the server sends C90 if the original authorized GoIP session is still current, including after the bank connection closes. [Scheduler timer](../../research/implementation_spec/evidence/server/0805d891_client_create.c#L115-L126) · [GoIP TCP callback](../../research/firmware_analysis/results/g1_smb_module/annotated/0000c0c8_FUN_0000c0c8.c#L24-L37)
+
+| Requirement | Verification |
+|---|---|
+| SIM-04, SIM-06, SIM-07, COMP-P0-03 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks an idle GoIP connection, SoftSIM startup after authenticated reconnection, and C90 on the original gateway connection after the bank stops responding. The test does not repeat a card command whose outcome is unknown. A complete card exchange and cellular registration on the operator's gateway still need hardware evidence. |
