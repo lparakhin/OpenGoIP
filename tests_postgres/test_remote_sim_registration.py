@@ -1,5 +1,5 @@
 import asyncio
-from errno import ETIMEDOUT
+from errno import ECONNRESET, ETIMEDOUT
 import socket
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -434,23 +434,33 @@ class RemoteSimRegistrationTests(PostgresCase):
 
             reset = wire.SignedFrame.decode(await send(50, ID))
             self.assertEqual(await bank_packet(), reset.relay(bank_id))
-            # Keep the socket open and continue gateway resets. Only the bank can
-            # establish that its slot is responsive during startup.
+            await send(50, ID)
+            with self.assertRaises(TimeoutError):
+                await asyncio.wait_for(bank_reader.read(1), 0.1)
+            self.assertEqual(admin.get(path).json()['remote_sim_path'], 'relay_reset')
+            # A1 can continue while the reader is silent. It does not answer A50.
             gateway_keepalive = 200
             with patch('goipcontrol.native_sim_relay.BANK_RESPONSE_SILENCE_SECONDS', 0.6):
                 async with asyncio.timeout(5):
-                    while admin.get(path).json()['remote_sim_path'] != 'bank_sim_registration_missing':
+                    while True:
                         await send(50, ID)
                         gateway_keepalive += 1
                         self.assertEqual(await send(3, gateway_keepalive), await receive(32))
+                        try:
+                            keepalive = await send_bank(1, bank_id)
+                            self.assertEqual(await bank_reader.readexactly(32), keepalive.encode())
+                        except (ConnectionError, asyncio.IncompleteReadError):
+                            break
                         await asyncio.sleep(0.1)
+                    while admin.get(path).json()['remote_sim_path'] != 'bank_sim_registration_missing':
+                        await asyncio.sleep(0.02)
             bank_writer.close()
             await bank_writer.wait_closed()
             offline = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()
             bank = next(source for source in offline['source_summary'] if source['type'] == 'dbl_sim_bank')
             self.assertEqual((bank['ready'], bank['connected_slots']), (0, 0))
             self.assertEqual(offline['lines'][0]['remote_sim_path'], 'bank_sim_registration_missing')
-            self.assertTrue(any(event['kind'] == 'bank_slot_response_timeout' for event in offline['events']))
+            self.assertTrue(any(event['kind'] == 'bank_slot_reset_timeout' for event in offline['events']))
             self.assertTrue(any(incident['title'] == 'SIM Bank slot has no TCP connection' for incident in offline['incidents']))
             bank_reader, bank_writer = await asyncio.open_connection(*server.sockets[0].getsockname())
             await send_bank(76, 11, imsi.encode())
@@ -1038,11 +1048,11 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual([(item['reason'], item['wire_id'], item['native_command']) for item in events],
                              [('tcp_header_timeout', 101, None)])
 
-    def test_bank_tcp_transport_timeout_closes_without_rejecting_a_frame(self):
+    def test_bank_tcp_transport_error_closes_without_rejecting_a_frame(self):
         with self.client() as client:
             self.provision(client, self.login(client), self.bank, 'tcp', base_id=1)
 
-            async def exercise():
+            async def exercise(wire_id, error):
                 connections = remote_sim_listener.SimConnections(
                     self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'),
                 )
@@ -1059,20 +1069,25 @@ class RemoteSimRegistrationTests(PostgresCase):
                 async with await asyncio.start_server(handle, '127.0.0.1', 0) as server:
                     reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
                     try:
-                        keepalive = self.packet(101, 1, wire.BANK, 'tcp')
+                        keepalive = self.packet(wire_id, 1, wire.BANK, 'tcp')
                         writer.write(keepalive)
                         self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 3), keepalive)
-                        (await server_reader).set_exception(TimeoutError(ETIMEDOUT, 'Connection timed out'))
+                        (await server_reader).set_exception(error)
                         self.assertEqual(await asyncio.wait_for(reader.read(1), 3), b'')
                         await asyncio.wait_for(finished.wait(), 3)
                     finally:
                         writer.close()
                         await writer.wait_closed()
 
-            asyncio.run(exercise())
-            events = client.get('/api/v1/device-connections', params={'device_id': self.bank}).json()['items']
-            self.assertEqual([(item['result'], item['reason'], item['wire_id']) for item in events],
-                             [('closed', 'tcp_transport_timeout', 101), ('accepted', '', 101)])
+            for wire_id, error, reason in (
+                (101, TimeoutError(ETIMEDOUT, 'Connection timed out'), 'tcp_transport_timeout'),
+                (102, ConnectionResetError(ECONNRESET, 'Connection reset'), 'tcp_peer_reset'),
+            ):
+                with self.subTest(reason=reason):
+                    asyncio.run(exercise(wire_id, error))
+                    events = client.get('/api/v1/device-connections', params={'device_id': self.bank}).json()['items']
+                    self.assertEqual([(item['result'], item['reason']) for item in events if item['wire_id'] == wire_id],
+                                     [('closed', reason), ('accepted', '')])
             slot = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items'][0]
             self.assertEqual(slot['remote_sim_status'], 'offline')
 

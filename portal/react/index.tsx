@@ -39,7 +39,9 @@ const nativeEvents:Record<string,string>={
   gateway_sim_disconnected:'GoIP Remote SIM connection closed', gateway_sim_frame_rejected:'GoIP Remote SIM frame rejected',
   gateway_sim_idle_timeout:'GoIP line stopped sending Remote SIM traffic',
   bank_slot_response_timeout:'Selected SIM Bank slot stopped responding',
+  bank_slot_reset_timeout:'SIM Bank reset response timed out',
   bank_slot_disconnected:'SIM Bank slot disconnected', bank_slot_frame_rejected:'SIM Bank slot frame rejected',
+  tcp_peer_reset:'Peer reset the TCP connection',
 };
 const filterFields=['site_id','group_id','device_id','line_id','model','firmware','profile_id','source_id','source','home_plmn','serving_plmn','roaming','rat','status'];
 const defaultSettings:Settings={

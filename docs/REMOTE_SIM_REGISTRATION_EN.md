@@ -59,9 +59,13 @@ After a slot registers, the bank's IMSI and ICCID reports add or update the card
 
 Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. Select **Assign SIM** to authorize dispatch. The server checks the requested line, the assigned slot, and a SIM identifier from the current bank connection.
 
+In **Assign SIM** and **Edit assignment**, a physical SIM option starts with the bank name and the physical slot number when the user can see that slot. For example, physical slot 3 uses Remote SIM ID 103 on a bank with base ID 1.
+
 If A200 opens the route, the server completes that peer type exchange on the same connection. For a physical card, it relays A200 and the selected slot's A201. For a SoftSIM, it replies with C201. For a new assignment on GHSFVT-1.1-68-2 GoIP-1 with **Long Command**, the server sends C40 after the peer type reply to restart the modem. If the route opens outside this exchange, it sends C91 followed by C40. The gateway can send A50 after the restart without a second A200. [VPS procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32)
 
 The server also forwards A50, A0, and the bank's A10 SIM change report while the route is valid. It changes the recipient ID and keeps the source role, digest, and payload. It uses the receiving endpoint's transport and key if configured. The log shows the bank's reset response, the first card command, and its response. The server waits for a card command and response before it uses a gateway report to confirm a physical card. The server gives the gateway more time to report its identity after card data transfer.
+
+On the GHSFVT-1.1-68-2 Long Command profile, the server holds repeated A50 requests with the line ID as their sequence while it waits for the selected bank's reset reply. A bank A1 can renew the connection without completing the reset. If there is no reply within 35 seconds of the first A50, the server closes the slot connection and records `bank_slot_reset_timeout`. The same assignment can negotiate again on a new authenticated session if card command dispatch has yet to start. [Reset sequence](NATIVE_SIM_PROTOCOL_SPEC_EN.md#8-reset--atr-data)
 
 The server closes the route when its authorization or endpoints change. A confirmed assignment can use new sessions for the same endpoints. On the GHSFVT-1.1-68-2 Long Command profile, the server sends C40 to start a new modem exchange. The server waits for a new A50 before it forwards card data. It sends no stored card data. If a card command had an unknown outcome, release the assignment before you assign the card again.
 

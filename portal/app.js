@@ -5,6 +5,7 @@ let softsimTemplates=[], softsimRows=[];
 let simSummaryFilters={};
 let summaryEnabled=false, summaryAssets, closeSummary, closeRecords;
 const oldSummaryTitle='Platform overview';
+const cardDiagnosticsEnabled=document.body.hasAttribute('data-card-diagnostics-enabled');
 const statusNames={unknown:'Unknown',present:'Present',absent:'Empty',on:'On',off:'Off',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',issued:'Grant issued',ready:'Ready',active:'Active',expired:'Expired',revoked:'Closed',queued:'Queued',claimed:'Claimed',dispatching:'Executing',succeeded:'Completed',simulated:'Simulation complete',bound:'Confirmed',registered:'Registered',not_registered:'Not registered',unbound:'Unbound',assignment_requested:'Assign SIM',awaiting_confirmation:'Awaiting gateway confirmation',different_sim:'Different SIM on line',observation_stale:'Gateway report expired',card_unavailable:'Card unavailable',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
 const labels={name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',reported_serial:'Reported serial number',reported_model:'Reported model',reported_firmware:'Reported firmware',reported_imei:'Modem IMEI',imei_report_source:'IMEI source',imei_reported_at:'IMEI observed at',hardware_reported_at:'Last equipment report',gateway_iccid:'ICCID reported by gateway',gateway_imsi:'IMSI reported by gateway',remote_sim_path:'Remote SIM path',gateway_sim_wire_id:'Remote SIM line ID',bank_sim_wire_id:'Remote SIM slot ID',gateway_sim_seen_at:'Line Remote SIM registration',bank_sim_seen_at:'Slot Remote SIM registration',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'MSISDN',operator:'Operator override',home_country:'Home country',home_operator:'Home operator',serving_operator:'Serving operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
 const specs={
@@ -179,6 +180,7 @@ async function connectionPage(spec,ticket){
     tcp_frame_timeout:'Timed out while reading a TCP frame',
     tcp_header_timeout:'Timed out while reading the TCP header',
     tcp_transport_timeout:'TCP connection timed out',
+    tcp_peer_reset:'Peer reset the TCP connection',
     unsupported_message:'Unsupported message',unknown_endpoint:'Wire ID not configured',
     transport_mismatch:'Transport mismatch',source_mismatch:'Source address mismatch',
     credential_unavailable:'Credential unavailable',signature_mismatch:'SIM password or signature mismatch',
@@ -189,8 +191,10 @@ async function connectionPage(spec,ticket){
     module_login:'Gateway reported GSM login',module_logout:'Gateway reported GSM logout',
     module_call_state:'Gateway reported call state',
     peer_type_relay:'Peer type message forwarded',card_reset_relay:'SIM reset forwarded to bank',
+    card_reset_in_progress:'Waiting for the SIM Bank response to the first reset',
     card_data_relay:'First SIM data forwarded to gateway',
     bank_slot_response_timeout:'Selected SIM Bank slot stopped responding',
+    bank_slot_reset_timeout:'SIM Bank reset response timed out',
     bank_slot_disconnected:'SIM Bank slot TCP session closed',
     bank_slot_frame_rejected:'SIM Bank slot TCP session closed after a rejected frame',
     bank_reset_response_relay:'SIM Bank reset response forwarded to gateway',
@@ -678,7 +682,16 @@ async function openRemoteWeb(deviceId, view='web'){
     throw error;
   }
 }
-function selectOptions(kind,current,filter=()=>true){if(kind==='kind')return [['gateway','GoIP gateway'],['simbank','SIM Bank']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');if(kind==='role')return [['viewer','Viewer'],['operator','Operator'],['admin','Administrator']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');return '<option value="">Select...</option>'+Object.values(cache[kind]||{}).filter(filter).map(x=>`<option value="${x.id}" ${current===x.id?'selected':''}>${esc(entityName(kind,x.id))}</option>`).join('');}
+function selectOptions(kind,current,filter=()=>true){
+  if(kind==='kind')return [['gateway','GoIP gateway'],['simbank','SIM Bank']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');
+  if(kind==='role')return [['viewer','Viewer'],['operator','Operator'],['admin','Administrator']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');
+  const showSlot=kind==='sims'&&route()==='bindings';
+  return '<option value="">Select...</option>'+Object.values(cache[kind]||{}).filter(filter).map(item=>{
+    const simName=entityName(kind,item.id);
+    const label=showSlot&&cache.slots?.[item.slot_id]?`${entityName('slots',item.slot_id)} · ${simName}`:simName;
+    return `<option value="${esc(item.id)}" ${current===item.id?'selected':''}>${esc(label)}</option>`;
+  }).join('');
+}
 function field([name,type='text',required=false,value='']){if(name==='kind')value=route()==='banks'?'simbank':'gateway';const isSelect=['kind','role','groups','sims','lines','slots','devices'].includes(type);return `<label>${esc(labels[name]||name)}${required?' *':''}${isSelect?`<select name="${name}" ${required?'required':''}>${selectOptions(type,value)}</select>`:type==='textarea'?`<textarea name="${name}" ${required?'required':''}>${esc(value)}</textarea>`:`<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='number'?'min="1" max="525600"':''} ${type==='password'?'autocomplete="new-password" minlength="12"':''}>`}</label>${name==='secret_ref'?'<div class="field-hint">Optional inventory reference. Keep the device password in your secret store.</div>':''}${name==='capacity'?'<div class="field-hint">Physical lines or slots will be created. This count does not change device capabilities.</div>':''}`;}
 function modal(title,body){$('#modal-content').innerHTML=`<div class="modal-head"><h2>${esc(title)}</h2><button class="quiet" data-close aria-label="Close">✕</button></div><div class="modal-body">${body}</div>`;$('#modal').showModal();}
 
@@ -1453,9 +1466,9 @@ function detail(id){
     Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','saved_identifiers'].includes(key));
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
   let diagnostics='';
-  if(summaryEnabled&&s.table==='sims')diagnostics=cardDiagnosticsSection(id);
-  if(line&&me.role!=='viewer')diagnostics=cardDiagnosticsSection(id,{apdu:true});
-  if(summaryEnabled&&s.table==='bindings'){
+  if(cardDiagnosticsEnabled&&s.table==='sims')diagnostics=cardDiagnosticsSection(id);
+  if(cardDiagnosticsEnabled&&s.table==='lines'&&me.role!=='viewer')diagnostics=cardDiagnosticsSection(id,{apdu:true});
+  if(cardDiagnosticsEnabled&&s.table==='bindings'){
     diagnostics=cardDiagnosticsSection(r.sim_id);
     if(r.desired_state==='bound'&&me.role!=='viewer'){
       diagnostics+=cardDiagnosticsSection(r.line_id,{apdu:true,simId:r.sim_id});

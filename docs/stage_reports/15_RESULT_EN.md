@@ -459,3 +459,18 @@ The active binding detail now includes ATR and APDU sections. The APDU request i
 | Requirement | Verification |
 |---|---|
 | UI-02, SIM-06, IAM-02, IAM-03 | The PostgreSQL contract test checks the hashed script URL against the script bytes. The browser test opens SIM card, GoIP line, and active binding properties. The native relay test checks APDU retrieval for the expected SIM and rejection for a different SIM. Live slot 103 recovery requires verification on the installed equipment. |
+
+## Physical reset retries and slot selection
+
+The December 3 screenshot at 12:31 Moscow time shows a registration for slot 103 and the expected IMSI from the bank. The GoIP line had no live Remote SIM session at that point. The 12:32 and 12:33 screenshots show the line registered and A50 forwarded to the bank. Slot 103's connection closed at 12:33. The screenshots contain no forwarded bank reset response in that exchange. The connection log groups repeated commands by minute, so the counts cannot give the reset intervals.
+
+The older VPS captures show successive A50 frames about 5.9 seconds apart on the same GoIP TCP connection. The GoIP-1 TCP builder uses the line ID as the reset sequence. The SMBT32 runs a hardware power and reset sequence. Its no-card timer can make further attempts after 4 seconds. A new A50 can restart that sequence after the firmware clears its reset guard. A local SoftSIM returns its ATR without waiting for the bank or its reader. [GoIP reset builder](../../research/firmware_analysis/results/g1_smb_module/annotated/0000e9b4_FUN_0000e9b4.c#L45-L79) · [SMBT32 reset handler](../../research/firmware_analysis/results/smb_sim/annotated/0000b058_FUN_0000b058.c) · [Reset timers](../STATIC_RESEARCH_COMPLETION_EN.md#31-simbank-reset-timers-restored-to-callback)
+
+The reviewed GHSFVT Long Command profile keeps one fixed-sequence A50 pending for the selected bank connection. A1 does not extend its 35-second response deadline. The log distinguishes expiry of that deadline from a TCP reset reported by the operating system. This change addresses a reset sequence that can restart before the bank completes its work. The exact cause of the bank disconnect at 12:33 remains open.
+
+The SIM selector shows its bank and physical slot number. The PostgreSQL entry page enables the ATR and APDU sections independently of SoftSIM template availability.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` exercises repeated A50, A1 during a pending reset, the reset deadline, recovery before card dispatch, and a TCP reset reported by the operating system. |
+| UI-02 | The Chromium test checks the slot label in new and edited assignments. It also checks the physical SIM ATR when the SoftSIM templates request fails. |

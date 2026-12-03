@@ -364,7 +364,9 @@ try {
     };
     const {id:device}=await post('devices',{name:'Pending binding gateway',kind:'gateway',capacity:1});
     const {items:[line]}=await (await fetch('/api/v1/lines?device_id='+device)).json();
-    const {id:sim}=await post('sims',{label:'Pending binding SIM'});
+    const {id:bank}=await post('devices',{name:'Fixture slot bank',kind:'simbank',capacity:3});
+    const {items:slots}=await (await fetch('/api/v1/slots?device_id='+bank)).json();
+    const {id:sim}=await post('sims',{label:'Pending binding SIM',slot_id:slots.find(slot=>slot.ordinal===3).id});
     const {id}=await post('bindings',{sim_id:sim,line_id:line.id});
     await post('bindings/'+id+'/actions',{action:'release',expected_generation:1});
     return 'Pending binding SIM';
@@ -379,7 +381,10 @@ try {
   await apduRequest;
   await bindingDetails.getByRole('button',{name:'Close',exact:true}).click();
   const pendingRow=page.getByRole('row').filter({hasText:pending});
-  await pendingRow.getByRole('button',{name:'Edit',exact:true}).waitFor();
+  await pendingRow.getByRole('button',{name:'Edit',exact:true}).click();
+  assert.equal(await bindingDetails.locator('select[name="sim_id"] option:checked').textContent(),
+    'Fixture slot bank · slot 3 · Pending binding SIM');
+  await bindingDetails.getByRole('button',{name:'Cancel',exact:true}).click();
   await pendingRow.getByRole('button',{name:'Retry',exact:true}).waitFor();
   await pendingRow.getByRole('button',{name:'Open',exact:true}).click();
   await page.locator('#modal').getByRole('button',{name:'Remove',exact:true}).click();
@@ -391,6 +396,7 @@ try {
   await page.getByRole('button',{name:/Assign SIM/}).click();
   assert.match(await form.locator('select[name="sim_id"]').textContent(),
     /MTS · ICCID 8912345678901234560 · IMSI 250010123456780 · \+12025550101/);
+  assert.match(await form.locator('select[name="sim_id"]').textContent(),/Fixture slot bank · slot 3 · Pending binding SIM/);
   await form.getByRole('button',{name:'Cancel',exact:true}).click();
   await page.goto(new URL('#ussd',fixture.url).href);
   await page.getByRole('button',{name:/New request/}).first().click();
@@ -456,6 +462,11 @@ try {
   const tile=page.locator('.kpi').first();
   await tile.waitFor();
   assert.equal(await tile.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(23, 33, 46)');
+  await page.route('**/api/v1/virtual-card-templates',request=>request.fulfill({status:503,json:{error:'Unavailable'}}));
+  await page.goto(new URL('#sims',fixture.url).href);
+  await page.reload();
+  await page.getByRole('row').filter({hasText:'8912345678901234560'}).getByRole('button',{name:'Open',exact:true}).click();
+  await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
     flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','RADMIN device list','connection log and source port','SMS inbox and compose','call workspace','SIM identity and binding','SoftSIM creation and credential editing over HTTPS','USSD line availability','SIM summary contrast']})+'\n');

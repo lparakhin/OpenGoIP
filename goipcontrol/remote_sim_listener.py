@@ -538,6 +538,8 @@ class SimConnections:
         except TimeoutError as error:
             if error.errno == ETIMEDOUT:
                 close_reason = native_sim_relay.TCP_TRANSPORT_TIMEOUT
+        except ConnectionResetError:
+            close_reason = native_sim_relay.TCP_PEER_RESET
         except (asyncio.IncompleteReadError, ConnectionError, ValueError, InvalidTag):
             pass
         except Exception:
