@@ -12,22 +12,31 @@ LIVE_SLOT_JOINS = (
 )
 
 
+ASSIGNMENT_AVAILABILITY = (
+    'SELECT s.id,p.id AS slot_id,'
+    "COALESCE(ns.connection_id IS NOT NULL AND o.presence='present' AND o.power='on' AND s.enabled=1 "
+    "AND bank.enabled=1 AND bank.group_id IS NOT DISTINCT FROM s.group_id "
+    "AND (o.iccid=s.iccid OR o.imsi=s.imsi) "
+    "AND NOT COALESCE(o.iccid<>NULLIF(s.iccid,''),FALSE) "
+    "AND NOT COALESCE(o.imsi<>NULLIF(s.imsi,''),FALSE) "
+    "AND NOT COALESCE(ns.iccid<>NULLIF(s.iccid,''),FALSE) "
+    "AND NOT COALESCE(ns.imsi<>NULLIF(s.imsi,''),FALSE) "
+    "AND (s.source_id IS NULL OR (src.kind='dbl_sim_bank' AND src.enabled=1 AND src.device_id=bank.id)),"
+    'FALSE) AS assignment_available '
+    'FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id '
+    'LEFT JOIN slots p ON p.id=s.slot_id LEFT JOIN devices bank ON bank.id=COALESCE(p.device_id,src.device_id) '
+    'LEFT JOIN simbank_card_observations o ON o.slot_id=p.id '
+    'LEFT JOIN device_profiles profile ON profile.id=bank.profile_id '
+    f'{LIVE_SLOT_JOINS}'
+    "WHERE (s.slot_id IS NOT NULL OR src.kind='dbl_sim_bank' OR s.auto_discovered) "
+    "AND profile.evidence_kind IS DISTINCT FROM 'synthetic'"
+)
+
+
 def assignment_availability(db, sim_ids):
     """Return readiness for bank SIMs that use the native Remote SIM listener."""
-    records = db.execute(
-        'SELECT s.id,s.iccid,s.imsi,ns.iccid AS bank_iccid,ns.imsi AS bank_imsi, '
-        "(ns.connection_id IS NOT NULL AND bank.enabled=1 AND bank.group_id IS NOT DISTINCT FROM s.group_id "
-        "AND (s.source_id IS NULL OR (src.kind='dbl_sim_bank' AND src.enabled=1 AND src.device_id=bank.id))) AS ready "
-        'FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id '
-        'LEFT JOIN slots p ON p.id=s.slot_id LEFT JOIN devices bank ON bank.id=COALESCE(p.device_id,src.device_id) '
-        'LEFT JOIN device_profiles profile ON profile.id=bank.profile_id '
-        f'{LIVE_SLOT_JOINS}'
-        "WHERE s.id=ANY(?) AND (s.slot_id IS NOT NULL OR src.kind='dbl_sim_bank' OR s.auto_discovered) "
-        "AND profile.evidence_kind IS DISTINCT FROM 'synthetic'",
-        (sim_ids,),
-    ).fetchall()
-    return {item['id']: bool(item['ready']) and cards.matches_card(item, item['bank_iccid'], item['bank_imsi'])
-            for item in records}
+    records = db.execute(ASSIGNMENT_AVAILABILITY + ' AND s.id=ANY(?)', (sim_ids,))
+    return {item['id']: item['assignment_available'] for item in records}
 
 
 def newer_sequence(sequence, previous):

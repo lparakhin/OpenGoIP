@@ -214,7 +214,11 @@ schemas['SIMBankSlotState'] = request({
 operation('get','/api/v1/slots/{id}/card','Inspect card presence and power',
           description='Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI or ICCID.')
 for path in ('/api/v1/slots', '/api/v1/slots/{id}'):
-    paths[path]['get']['description'] += ' An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. Saved identifiers are marked for authorized users.'
+    paths[path]['get']['description'] += (
+        ' An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields.'
+        ' For a present card, assignment_available uses the same rule as the SIM list.'
+        ' Saved identifiers are marked for authorized users.'
+    )
 paths['/api/v1/slots/{id}/card']['get']['responses']['200']['content']['application/json']['schema'] = {
     '$ref': '#/components/schemas/SIMBankSlotState',
 }
@@ -579,7 +583,7 @@ paths['/api/v1/messages']['post']['description'] = (
 for path in ('/api/v1/sims', '/api/v1/sims/{id}'):
     paths[path]['get']['description'] += (
         ' assignment_available indicates whether the SIM can be selected for an assignment. '
-        'For a physical SIM Bank card, it requires its slot to be online and report the matching card.'
+        'For a physical SIM Bank card, its slot must be online and the latest bank slot report must match the card.'
     )
 paths['/api/v1/sims']['get']['description'] += ' The list includes the home network and visible gateway assignment.'
 paths['/api/v1/bindings']['post']['description'] = (

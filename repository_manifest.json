@@ -260,8 +260,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 17898,
-      "sha256": "1174bccf569fdda953b2342b21a7aef03e1f8dd55981773e056da22252d0d49f"
+      "bytes": 18131,
+      "sha256": "351bcbea8fa92b78190fcb92fed7915ef06317b734223909853bc0ff9a316d04"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -340,8 +340,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 18716,
-      "sha256": "79a30632217b22aeb1240f698586ba264190ae3e5af629be5605f595fbdd7d27"
+      "bytes": 18753,
+      "sha256": "28211247820ac65d3f5eeefae5aefcc96c71e76433484c6379d439b50c85a103"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -365,8 +365,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 28793,
-      "sha256": "9500533558cfdfd2f4c315301d9f48c5d2196a5de65b4f3142cb77f7dedddd3f"
+      "bytes": 28754,
+      "sha256": "af3670b8219ebaa61189242223eb038e07651791c13b3307b04a5d9f60145bbc"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -440,8 +440,8 @@
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
-      "bytes": 15533,
-      "sha256": "146651d7e3a9a94300911db95dfec5079e9c62472b4427c78753e4869a86647d"
+      "bytes": 15615,
+      "sha256": "21fd4223bb96068cf60c7683cba9f4f603cdd3ed578c5c68e1b92d21bf3c008e"
     },
     {
       "path": "docs/REPOSITORY_DELIVERY_EN.md",
@@ -570,8 +570,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 880040,
-      "sha256": "8260f1cf73d9db94d949a8e397579c461d6b4ec63c7c34b5d447a9d428a1aa68"
+      "bytes": 880220,
+      "sha256": "e983fbac857e5d48c0906fe0242ee5ef81973b51a9bb19f810edcfb73a04f603"
     },
     {
       "path": "docs/php_inventory.json",
@@ -695,8 +695,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 85008,
-      "sha256": "1a119ef195a0c3acd6657b3faacd866694b0de2b3736aa152848a715df89efed"
+      "bytes": 85284,
+      "sha256": "117f92ed7c41149199c8b593d9a8308fcb397c5775b046c3935296fa2db40b3c"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1075,8 +1075,8 @@
     },
     {
       "path": "goipcontrol/native_simbank.py",
-      "bytes": 7584,
-      "sha256": "e273ef4005d323c1ec896d5acaff8b6b647103fc41ca37290000a2a8d2aedfb0"
+      "bytes": 7912,
+      "sha256": "7b9f35a19c2df5ad557461fbb35fe0860b3b62edc977223e56606e95dac7b378"
     },
     {
       "path": "goipcontrol/native_sms.py",
@@ -1360,8 +1360,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 140353,
-      "sha256": "220c8b610ebc66805e14899c47ce8eeb45b444fe656b8a5f548d0963d55ec7f0"
+      "bytes": 140462,
+      "sha256": "63f551e4ad164a9f5a992ed1ef5de4d74177a5fd4b6681868421a67325ce9478"
     },
     {
       "path": "portal/auth.py",
@@ -1385,13 +1385,13 @@
     },
     {
       "path": "portal/inventory.py",
-      "bytes": 19262,
-      "sha256": "00783902c9687c31de5da038a4cf15d5b81d3856d5c2a2f20d70da107c4a9b30"
+      "bytes": 19539,
+      "sha256": "d83fb16b052cbcaba574b20e97ab86bd3c1ee8a0e298b78ab19c0e1b335ff835"
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 67976,
-      "sha256": "614cf0e30c7eb14a001b39750267f06df5a91130b08b1e40c95bcfc198db6ea7"
+      "bytes": 68104,
+      "sha256": "3b96035f19f0be20b5c1457d5f9d791da3be50487f5fbcacf83b9f7fa7ab8962"
     },
     {
       "path": "portal/permissions.py",
@@ -131140,8 +131140,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 92080,
-      "sha256": "97951d061b0c52f847a6006efe4d428fa7d07755372e5c4d1b1a5aa7b06d852c"
+      "bytes": 93857,
+      "sha256": "8a423fe83d4b4db4bfdbced3b6bce394bdb5878d3ab4db87d4432d3c46cda5a6"
     },
     {
       "path": "tests_postgres/test_sim_control.py",
@@ -131320,8 +131320,8 @@
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 31061,
-      "sha256": "294618d1519e50c144b077d0de4b7776a761c584d19ab17380b2a7e71d1bbd22"
+      "bytes": 31048,
+      "sha256": "d63a1713c58f7268830629132f502d8a76fbc81c10f7ae7e85f9a02b9d09d994"
     },
     {
       "path": "tools/test_postgres.sh",

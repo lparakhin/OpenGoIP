@@ -2135,7 +2135,7 @@
     "/api/v1/slots": {
       "get": {
         "summary": "List slots",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. Saved identifiers are marked for authorized users. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a present card, assignment_available uses the same rule as the SIM list. Saved identifiers are marked for authorized users. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2399,7 +2399,7 @@
     "/api/v1/slots/{id}": {
       "get": {
         "summary": "Get slots",
-        "description": " An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. Saved identifiers are marked for authorized users. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": " An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a present card, assignment_available uses the same rule as the SIM list. Saved identifiers are marked for authorized users. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2528,7 +2528,7 @@
     "/api/v1/sims": {
       "get": {
         "summary": "List sims",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. assignment_available indicates whether the SIM can be selected for an assignment. For a physical SIM Bank card, it requires its slot to be online and report the matching card. The list includes the home network and visible gateway assignment.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. assignment_available indicates whether the SIM can be selected for an assignment. For a physical SIM Bank card, its slot must be online and the latest bank slot report must match the card. The list includes the home network and visible gateway assignment.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2933,7 +2933,7 @@
     "/api/v1/sims/{id}": {
       "get": {
         "summary": "Get sims",
-        "description": " Bearer access requires HTTPS, the operation scope, and current group access. assignment_available indicates whether the SIM can be selected for an assignment. For a physical SIM Bank card, it requires its slot to be online and report the matching card.",
+        "description": " Bearer access requires HTTPS, the operation scope, and current group access. assignment_available indicates whether the SIM can be selected for an assignment. For a physical SIM Bank card, its slot must be online and the latest bank slot report must match the card.",
         "responses": {
           "200": {
             "description": "Success",

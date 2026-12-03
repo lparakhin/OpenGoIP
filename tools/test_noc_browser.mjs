@@ -298,6 +298,7 @@ try {
   await page.getByRole('columnheader',{name:'ICCID',exact:true}).waitFor();
   await page.getByRole('columnheader',{name:'IMSI',exact:true}).waitFor();
   await page.getByRole('columnheader',{name:'Card data updated',exact:true}).waitFor();
+  await page.getByRole('columnheader',{name:'Available for assignment',exact:true}).waitFor();
   await page.getByRole('columnheader',{name:'Last Remote SIM check-in',exact:true}).waitFor();
   await page.getByText('Waiting for registration',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
@@ -385,7 +386,7 @@ try {
   await pendingRow.getByRole('button',{name:'Edit',exact:true}).click();
   assert.equal(await bindingDetails.locator('select[name="sim_id"] option:checked').textContent(),
     'Pending binding SIM');
-  assert.equal(await bindingDetails.getByRole('option',{name:'Fixture slot bank · slot 3 · Offline bank SIM · Unavailable'}).isDisabled(),true);
+  assert.equal(await bindingDetails.getByRole('option',{name:/Offline bank SIM/}).count(),0);
   await bindingDetails.getByRole('button',{name:'Cancel',exact:true}).click();
   await pendingRow.getByRole('button',{name:'Retry',exact:true}).waitFor();
   await pendingRow.getByRole('button',{name:'Open',exact:true}).click();
@@ -398,7 +399,7 @@ try {
   await page.getByRole('button',{name:/Assign SIM/}).click();
   assert.match(await form.locator('select[name="sim_id"]').textContent(),
     /MTS · ICCID 8912345678901234560 · IMSI 250010123456780 · \+12025550101/);
-  assert.equal(await form.getByRole('option',{name:'Fixture slot bank · slot 3 · Offline bank SIM · Unavailable'}).isDisabled(),true);
+  assert.equal(await form.getByRole('option',{name:/Offline bank SIM/}).count(),0);
   await form.getByRole('button',{name:'Cancel',exact:true}).click();
   await page.goto(new URL('#ussd',fixture.url).href);
   await page.getByRole('button',{name:/New request/}).first().click();

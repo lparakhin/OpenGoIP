@@ -13,7 +13,7 @@ const specs={
  banks:{title:'SIM Bank',desc:'Remote SIM banks and physical slots.',table:'devices',filter:'kind=simbank',create:'Add SIM Bank',icon:'device',cols:['name','serial','firmware','model','capacity','transport_state','peer_ip']},
  connections:{title:'Device connections',desc:'Registration results and source IP addresses observed by the listeners.',icon:'lines'},
  lines:{title:'GoIP lines',desc:'GSM status, SIM assignments, and Remote SIM registration for each gateway line.',table:'lines',icon:'lines',cols:['device_id','ordinal','wire_id','gsm_state','signal']},
- slots:{title:'SIM Bank slots',desc:'Card status and identifiers come from the slot report. Remote SIM check-in shows when the slot last registered with the server.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
+ slots:{title:'SIM Bank slots',desc:'Cards marked available for assignment appear in the Assign SIM list.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
  sims:{title:'SIM cards',desc:'SIM identifiers, operators, phone numbers, and history.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','home_country','home_operator','phone','slot_id','line_id','binding_state','registration_state','enabled']},
  'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
  softsim:{title:'SoftSIM',desc:'Virtual SIM and USIM profiles.',icon:'sim'},
@@ -426,7 +426,7 @@ async function listPage(s,ticket=requestSerial){
   if(ticket!==requestSerial)return;
   closeRecords?.();closeRecords=null;currentRows=data.items;
   const selection=s.table==='devices', canCreate=s.create&&editable(s.table);
-  const slotColumns=['power',...(me.role==='viewer'?[]:['iccid','imsi','phone']),'observed_at','remote_sim_status','remote_sim_seen_at'];
+  const slotColumns=['power',...(me.role==='viewer'?[]:['iccid','imsi','phone']),'observed_at','remote_sim_status','assignment_available','remote_sim_seen_at'];
   const names=summaryEnabled&&s.table==='lines'?lineColumns:summaryEnabled&&s.table==='slots'?[...s.cols,...slotColumns]:
     s.cols.filter(name=>(summaryEnabled||!['home_country','home_operator','binding_state','registration_state','gateway_observed_at','reported_imei','remote_sim_path'].includes(name))
       &&(me.role!=='viewer'||!['iccid','imsi','phone','reported_imei'].includes(name)));
@@ -459,6 +459,7 @@ async function listPage(s,ticket=requestSerial){
       if(name==='power')return statusNames[value]||'Unknown';
       if(name==='remote_sim_path')return simPaths[value]||'—';
       if(name==='remote_sim_status')return slotConnectionNames[value]||'—';
+      if(name==='assignment_available')return value==null?'—':value?'Yes':'No';
       const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[name];
       return ref?entityName(ref,value):value==null||value===''?'—':String(value);
     };
@@ -692,11 +693,12 @@ function selectOptions(kind,current,filter=()=>true){
   if(kind==='kind')return [['gateway','GoIP gateway'],['simbank','SIM Bank']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');
   if(kind==='role')return [['viewer','Viewer'],['operator','Operator'],['admin','Administrator']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');
   const showSlot=kind==='sims'&&route()==='bindings';
-  return '<option value="">Select...</option>'+Object.values(cache[kind]||{}).filter(filter).map(item=>{
+  return '<option value="">Select...</option>'+Object.values(cache[kind]||{}).filter(
+    item=>filter(item)&&(!showSlot||item.assignment_available!==false)
+  ).map(item=>{
     const simName=entityName(kind,item.id);
     const label=showSlot&&cache.slots?.[item.slot_id]?`${entityName('slots',item.slot_id)} · ${simName}`:simName;
-    const unavailable=showSlot&&item.assignment_available===false;
-    return `<option value="${esc(item.id)}" ${unavailable?'disabled':current===item.id?'selected':''}>${esc(label)}${unavailable?' · Unavailable':''}</option>`;
+    return `<option value="${esc(item.id)}" ${current===item.id?'selected':''}>${esc(label)}</option>`;
   }).join('');
 }
 function field([name,type='text',required=false,value='']){if(name==='kind')value=route()==='banks'?'simbank':'gateway';const isSelect=['kind','role','groups','sims','lines','slots','devices'].includes(type);return `<label>${esc(labels[name]||name)}${required?' *':''}${isSelect?`<select name="${name}" ${required?'required':''}>${selectOptions(type,value)}</select>`:type==='textarea'?`<textarea name="${name}" ${required?'required':''}>${esc(value)}</textarea>`:`<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='number'?'min="1" max="525600"':''} ${type==='password'?'autocomplete="new-password" minlength="12"':''}>`}</label>${name==='secret_ref'?'<div class="field-hint">Optional inventory reference. Keep the device password in your secret store.</div>':''}${name==='capacity'?'<div class="field-hint">Physical lines or slots will be created. This count does not change device capabilities.</div>':''}`;}
@@ -1337,7 +1339,7 @@ function createForm(){
       <label>Name<input name="name" maxlength="256"></label>
       <label>${bank?'Slots':'Physical lines'}<input name="capacity" type="number" min="1" max="256" required value="${bank?32:1}"></label>
     </details>`:communications?communicationFields(table):fields[table].map(field).join('');
-  const jobHint=table==='bindings'?'<p class="field-hint">For a physical SIM, its bank slot must be online and report the selected card.</p>':
+  const jobHint=table==='bindings'?'<p class="field-hint">See Available for assignment in SIM Bank slots.</p>':
     createsJob&&!communications?'<p class="field-hint">A job will be created with the status "Waiting for adapter". No command will be sent to a device.</p>':'';
   const configHint=table==='configs'?'<p class="field-hint">Only a redacted preview is saved. It cannot be used to restore the configuration.</p>':'';
   modal(create,`<form id="entity-form" ${managed?'data-create-setup':''} autocomplete="off">
@@ -1468,8 +1470,13 @@ function bindingDialog(record,operation){
 
 async function refreshAssignmentSims(){
   const ticket=requestSerial;
-  const {items}=await api('sims?limit=500',{cache:'no-store'});
-  if(ticket!==requestSerial||route()!=='bindings')return false;
+  const items=[];
+  while(true){
+    const page=await api(`sims?limit=500&offset=${items.length}`,{cache:'no-store'});
+    if(ticket!==requestSerial||route()!=='bindings')return false;
+    items.push(...page.items);
+    if(!page.items.length||items.length>=page.total)break;
+  }
   cache.sims=Object.fromEntries(items.map(sim=>[sim.id,sim]));
   return true;
 }

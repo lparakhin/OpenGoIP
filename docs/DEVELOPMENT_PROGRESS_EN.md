@@ -102,3 +102,5 @@ The SMBT32 listener allows time for A1 after authenticated startup reports and s
 The VPS report shows the APDU trace and connection events near the most recent closed physical SIM exchange for the selected line and slot. The December 3 report confirms a saved ATR and 22 APDU trace entries for slot 103. [Stage 15 report](stage_reports/15_RESULT_EN.md#vps-report-for-a-closed-physical-sim-exchange)
 
 The portal and API require a live Remote SIM TCP session and a matching card report for a new physical SIM Bank assignment, replacement, or retry. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-sim-assignment-availability)
+
+The **SIM Bank slots** table and the assignment options use one availability check. The form shows only the physical cards which pass this check. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-sim-assignment-availability)

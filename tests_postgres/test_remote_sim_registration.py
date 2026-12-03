@@ -8,7 +8,9 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import card_diagnostics, gateway_registration, gateway_sim, native_softsim, remote_sim_listener
+from goipcontrol import (
+    card_diagnostics, gateway_registration, gateway_sim, native_softsim, remote_sim_listener, simbank_observations,
+)
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH
@@ -1022,7 +1024,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                         and item['native_command'] == 0 and item['transport'] == mode
                                         for item in observations))
 
-    def test_bank_assignment_requires_online_slot_and_current_card_identity(self):
+    def test_bank_slot_and_assignment_use_the_same_card_availability(self):
         with self.client() as client:
             headers = self.login(client)
             self.provision(client, headers, self.bank, 'tcp', base_id=1)
@@ -1036,8 +1038,27 @@ class RemoteSimRegistrationTests(PostgresCase):
 
             imsi = '250020123456789'
             sim = post('sims', {'label': 'Bank SIM', 'slot_id': slot, 'imsi': imsi}, 200)['id']
+            post(self.path(self.bank).removeprefix('/api/v1/'), {
+                'protocol': 'radmin', 'line': 0, 'wire_id': 'bank-radmin', 'secret': 'fixture-radmin-password',
+            }, 200)
             requested = {'sim_id': sim, 'line_id': line}
             sim_path = f'/api/v1/sims/{sim}'
+
+            def radmin_observation():
+                with Connection(self.settings) as db, db.write_transaction():
+                    registration = db.execute(
+                        "SELECT generation,clock_timestamp() AS at FROM gateway_credentials "
+                        "WHERE device_id=? AND protocol='radmin'", (self.bank,),
+                    ).fetchone()
+                    simbank_observations.store(db, self.bank, registration['generation'], registration['at'], [
+                        simbank_observations.SlotObservation(1, 'present', 'on', imsi=imsi),
+                    ])
+
+            def check_availability(expected, connection):
+                row = client.get(f'/api/v1/slots/{slot}').json()
+                self.assertEqual(row['remote_sim_status'], connection)
+                self.assertIs(row['assignment_available'], expected)
+                self.assertIs(client.get(sim_path).json()['assignment_available'], expected)
 
             def unavailable():
                 self.assertFalse(client.get(sim_path).json()['assignment_available'])
@@ -1058,14 +1079,23 @@ class RemoteSimRegistrationTests(PostgresCase):
                             writer.write(data + keepalive)
                             self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 3), keepalive)
 
+                        radmin_observation()
+                        check_availability(False, 'waiting_registration')
                         unavailable()
                         await send_and_check_in()
+                        check_availability(False, 'online')
                         unavailable()
+                        radmin_observation()
+                        check_availability(True, 'online')
+                        pending = post('bindings', requested, 202)['id']
+                        post(f'bindings/{pending}/actions', {'action': 'discard', 'expected_generation': 1}, 200)
                         await send_and_check_in(self.packet(101, 76, wire.BANK, 'tcp', payload=b'250019999999999'))
+                        radmin_observation()
+                        check_availability(False, 'online')
                         unavailable()
                         report = wire.SignedFrame.build(101, 76, wire.BANK, 102, PASSWORD.encode(), imsi.encode()).encode()
                         await send_and_check_in(report)
-                        self.assertTrue(client.get(sim_path).json()['assignment_available'])
+                        check_availability(True, 'online')
                         binding = post('bindings', requested, 202)['id']
                     finally:
                         writer.close()
@@ -1073,6 +1103,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                     async with asyncio.timeout(3):
                         while client.get(sim_path).json()['assignment_available']:
                             await asyncio.sleep(0.02)
+                    check_availability(False, 'offline')
                     for action in ('retry', 'replace'):
                         post(f'bindings/{binding}/actions',
                              {**requested, 'action': action, 'expected_generation': 1}, 409)

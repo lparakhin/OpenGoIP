@@ -201,6 +201,8 @@ def bank_slot_observations(db, user, slot_ids):
     """Return card observations and Remote SIM registration for scoped slot IDs."""
     if not slot_ids:
         return {}
+    from goipcontrol.native_simbank import ASSIGNMENT_AVAILABILITY
+
     rows = db.execute(
         "SELECT s.id AS slot_id,COALESCE(o.presence,'unknown') AS presence,COALESCE(o.power,'unknown') AS power,"
         "COALESCE(o.iccid,NULLIF(c.iccid,'')) AS iccid,COALESCE(o.imsi,NULLIF(c.imsi,'')) AS imsi,"
@@ -214,7 +216,8 @@ def bank_slot_observations(db, user, slot_ids):
         "CASE WHEN r.generation IS NULL THEN 'not_configured' WHEN r.last_seen IS NULL THEN 'waiting_registration' "
         "WHEN r.transport IN ('udp','udp_rc4') AND r.last_seen>clock_timestamp()-interval '120 seconds' THEN 'recent_udp' "
         "WHEN ns.generation=r.generation AND ns.connection_id IS NOT NULL THEN 'online' "
-        "ELSE 'offline' END AS remote_sim_status "
+        "ELSE 'offline' END AS remote_sim_status,"
+        "CASE WHEN o.presence='present' THEN COALESCE(a.assignment_available,FALSE) END AS assignment_available "
         'FROM slots s JOIN devices d ON d.id=s.device_id '
         'LEFT JOIN simbank_card_observations o ON o.slot_id=s.id '
         'LEFT JOIN simbank_native_slots ns ON ns.slot_id=s.id '
@@ -222,7 +225,8 @@ def bank_slot_observations(db, user, slot_ids):
         'LEFT JOIN sims c ON c.slot_id=s.id AND c.group_id IS NOT DISTINCT FROM d.group_id '
         "AND o.presence='present' AND (o.iccid=c.iccid OR o.imsi=c.imsi) "
         "AND NOT COALESCE(o.iccid<>NULLIF(c.iccid,''),FALSE) AND NOT COALESCE(o.imsi<>NULLIF(c.imsi,''),FALSE) "
-        'WHERE s.id=ANY(?) AND d.enabled=1 AND (o.slot_id IS NOT NULL OR r.generation IS NOT NULL)', (slot_ids,),
+        f'LEFT JOIN ({ASSIGNMENT_AVAILABILITY} AND p.id=ANY(?)) a ON a.slot_id=s.id '
+        'WHERE s.id=ANY(?) AND d.enabled=1 AND (o.slot_id IS NOT NULL OR r.generation IS NOT NULL)', (slot_ids, slot_ids),
     )
     values = {}
     for item in rows:

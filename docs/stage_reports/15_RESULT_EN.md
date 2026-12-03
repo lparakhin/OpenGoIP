@@ -520,8 +520,8 @@ The VPS report now shows connection events near the most recent closed exchange 
 
 The December 3 VPS report shows separate TCP sessions for the bank slots. Slot 103 registered on a new socket at 22:52 Moscow time after earlier TCP timeouts. Its last card observation, saved ATR, and the status of the other slots provide separate information. [Remote SIM registration](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
 
-For a physical SIM Bank card, the assignment form and API require a live TCP session on the selected slot and a matching card report for that session. A disconnect disables assignment. The relay checks the current session again before transmission. The operator can release or remove an existing assignment while the slot is offline.
+The December 3 slot table at 23:08 Moscow time shows cards in slots 3 and 4 with offline TCP connections. Other occupied slots have online TCP connections. **Available for assignment** shows which cards the operator can select. The table, SIM list, and API use the same check. A physical slot must be online and the latest bank slot report must match the SIM. A conflicting identity from the TCP session prevents the assignment. The relay checks the session and card before transmission. The operator can release or remove an existing assignment while the slot is offline.
 
 | Requirement | Verification |
 |---|---|
-| SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL socket test checks assignment before A1, after A1 without a card report, with a different IMSI, with a matching IMSI, and after disconnect. It checks creation, replacement, retry, and removal. The Chromium test checks that the assignment forms disable an offline physical SIM. |
+| SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL socket test checks the slot table and SIM list before A1, after A1 without a card report, with a matching RADMIN observation, with a conflicting IMSI, and after disconnect. It checks creation, replacement, retry, and removal. The Chromium test checks the availability column and the list in both assignment forms. |
