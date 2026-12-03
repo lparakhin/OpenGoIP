@@ -24,6 +24,8 @@ from . import device_connections, device_identity, native_sim_relay, native_simb
 LOG = logging.getLogger(__name__)
 CONNECTION_LIMIT = 256
 FIRST_REGISTRATION_SECONDS = 5
+# Startup reports can precede the SMBT32's next 20-second A1.
+BANK_STARTUP_REGISTRATION_SECONDS = 25
 # GHSFVT sends A1 every 20 seconds. Allow a missed A1 and time for the next one.
 GATEWAY_TCP_IDLE_SECONDS = 60
 MAX_PACKET = wire.MAX_FRAME - 4
@@ -115,7 +117,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     early_card_data = (frame.command == 0 and frame.source_role == wire.BANK
                        and transport.startswith('tcp') and not established)
     if early_card_data:
-        observation = 'bank_startup_data_ignored'
+        observation = 'bank_startup_data_observed'
     early_module_report = frame.source_role == wire.MODULE and observation is not None
     with db.write_transaction():
         current = db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone()
@@ -311,8 +313,8 @@ class PlainTcpPackets:
 
     async def read(self, session, startup_identity, *, established=False, expecting_bank_atr):
         self.command = None
-        first = await self.exact(1) if established else b''
-        async with asyncio.timeout(FIRST_REGISTRATION_SECONDS if established else None):
+        first = await self.exact(1) if established or session is not None else b''
+        async with asyncio.timeout(FIRST_REGISTRATION_SECONDS if first else None):
             try:
                 header = first + await self.exact(records.SIGNED_LENGTH - len(first))
             except asyncio.IncompleteReadError as error:
@@ -458,6 +460,8 @@ class SimConnections:
         connection_id = uid()
         established = False
         startup_identities = {}
+        bank_registration_until = None
+        loop = asyncio.get_running_loop()
         relay_session = None
         close_reason = 'gateway_sim_disconnected'
         plaintext = PlainTcpPackets(reader) if mode == 'tcp' else None
@@ -475,6 +479,8 @@ class SimConnections:
                 gateway_registered = relay_session is not None and relay_session.role == wire.MODULE
                 if relay_session is not None:
                     idle_seconds = GATEWAY_TCP_IDLE_SECONDS if gateway_registered else None
+                elif bank_registration_until is not None:
+                    idle_seconds = max(0, bank_registration_until - loop.time())
                 deadline = asyncio.timeout(idle_seconds)
                 try:
                     async with deadline:
@@ -482,7 +488,7 @@ class SimConnections:
                             packet = await plaintext.read(admitted, startup_identity, established=established,
                                                           expecting_bank_atr=expecting_bank_atr)
                         elif admitted:
-                            packet = await read_encrypted_packet(reader, admitted.cipher, established=established)
+                            packet = await read_encrypted_packet(reader, admitted.cipher, established=True)
                         else:
                             packet = await read_encrypted_startup(reader, self.settings, self.key, peer[0])
                     if packet is None:
@@ -501,6 +507,11 @@ class SimConnections:
                         raise
                     if gateway_registered and deadline.expired():
                         close_reason = 'gateway_sim_idle_timeout'
+                        return
+                    if not established and bank_registration_until is not None and deadline.expired():
+                        await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer,
+                                                reason='bank_registration_timeout', wire_id=admitted.wire_id,
+                                                role=admitted.role)
                         return
                     reason = 'tcp_frame_timeout' if established else 'incomplete_frame'
                     if established and plaintext and plaintext.command is None:
@@ -532,7 +543,11 @@ class SimConnections:
                     relay_session.write(admitted.reply)
                     await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
                 elif not established and admitted.role == wire.BANK:
+                    if bank_registration_until is None:
+                        bank_registration_until = loop.time() + BANK_STARTUP_REGISTRATION_SECONDS
                     native_simbank.remember_startup_identity(startup_identities, admitted.frame)
+                    if {'atr', 'iccid', 'imsi'} <= startup_identities.keys():
+                        await asyncio.to_thread(self.observe_atr_before_registration, admitted, startup_identities)
                 if relay_session is not None:
                     await self.relay.handle(relay_session, admitted.frame, peer)
         except TimeoutError as error:
@@ -554,6 +569,10 @@ class SimConnections:
         with Connection(self.settings) as db:
             device_connections.write(db, 'sim', session.mode, 'rejected', peer, session.device_id, session.ordinal,
                                      reason=result.reason, wire_id=session.wire_id, role=session.role, command=command)
+
+    def observe_atr_before_registration(self, admitted, identities):
+        with Connection(self.settings) as db, db.write_transaction():
+            native_simbank.observe_atr_before_registration(db, admitted.generation, identities)
 
 
 async def listen(settings, host, network):

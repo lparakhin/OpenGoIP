@@ -5,7 +5,6 @@ let softsimTemplates=[], softsimRows=[];
 let simSummaryFilters={};
 let summaryEnabled=false, summaryAssets, closeSummary, closeRecords;
 const oldSummaryTitle='Platform overview';
-const cardDiagnosticsEnabled=document.body.hasAttribute('data-card-diagnostics-enabled');
 const statusNames={unknown:'Unknown',present:'Present',absent:'Empty',on:'On',off:'Off',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',issued:'Grant issued',ready:'Ready',active:'Active',expired:'Expired',revoked:'Closed',queued:'Queued',claimed:'Claimed',dispatching:'Executing',succeeded:'Completed',simulated:'Simulation complete',bound:'Confirmed',registered:'Registered',not_registered:'Not registered',unbound:'Unbound',assignment_requested:'Assign SIM',awaiting_confirmation:'Awaiting gateway confirmation',different_sim:'Different SIM on line',observation_stale:'Gateway report expired',card_unavailable:'Card unavailable',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
 const labels={name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',reported_serial:'Reported serial number',reported_model:'Reported model',reported_firmware:'Reported firmware',reported_imei:'Modem IMEI',imei_report_source:'IMEI source',imei_reported_at:'IMEI observed at',hardware_reported_at:'Last equipment report',gateway_iccid:'ICCID reported by gateway',gateway_imsi:'IMSI reported by gateway',remote_sim_path:'Remote SIM path',gateway_sim_wire_id:'Remote SIM line ID',bank_sim_wire_id:'Remote SIM slot ID',gateway_sim_seen_at:'Line Remote SIM registration',bank_sim_seen_at:'Slot Remote SIM registration',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'MSISDN',operator:'Operator override',home_country:'Home country',home_operator:'Home operator',serving_operator:'Serving operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
 const specs={
@@ -195,6 +194,7 @@ async function connectionPage(spec,ticket){
     card_data_relay:'First SIM data forwarded to gateway',
     bank_slot_response_timeout:'Selected SIM Bank slot stopped responding',
     bank_slot_reset_timeout:'SIM Bank reset response timed out',
+    bank_registration_timeout:'SIM Bank sent startup reports and the slot registration timed out',
     bank_reset_tcp_acked:'SIM Bank TCP acknowledged the complete reset request',
     bank_reset_tcp_unacked:'TCP acknowledgment of the complete reset was pending at timeout',
     bank_slot_disconnected:'SIM Bank slot TCP session closed',
@@ -212,6 +212,7 @@ async function connectionPage(spec,ticket){
     softsim_exchange_closed:'The SoftSIM exchange closed. Check the gateway transport profile.',
     bank_slot_idle_timeout:'The server closed the idle SIM Bank TCP session',
     bank_startup_data_ignored:'SIM Bank sent card data before slot registration',
+    bank_startup_data_observed:'SIM Bank sent card data before slot registration',
     radmin_registration_invalid:'RADMIN credentials or registration format did not match',
     sms_registration_invalid:'SMS Server credentials or registration format did not match',
     sms_event_invalid:'SMS Server credentials or inbound event format did not match',
@@ -360,7 +361,8 @@ async function showCardDiagnostics(pane){
             '<th>Event</th><th>Hex</th><th>Bytes</th></tr></thead><tbody>'+rows+
             '</tbody></table></div>':'<p class="muted">No APDU exchange has been recorded for this assignment.</p>';
     }catch(error){
-        if(pane.isConnected)output.textContent=error.message;
+        if(pane.isConnected)output.textContent=error.status===404?
+            'Card diagnostics are unavailable for this record.':error.message;
     }finally{
         if(refresh)refresh.disabled=false;
     }
@@ -1469,9 +1471,9 @@ function detail(id){
     Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','saved_identifiers'].includes(key));
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
   let diagnostics='';
-  if(cardDiagnosticsEnabled&&s.table==='sims')diagnostics=cardDiagnosticsSection(id);
-  if(cardDiagnosticsEnabled&&s.table==='lines'&&me.role!=='viewer')diagnostics=cardDiagnosticsSection(id,{apdu:true});
-  if(cardDiagnosticsEnabled&&s.table==='bindings'){
+  if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
+  if(s.table==='lines'&&me.role!=='viewer')diagnostics=cardDiagnosticsSection(id,{apdu:true});
+  if(s.table==='bindings'){
     diagnostics=cardDiagnosticsSection(r.sim_id);
     if(r.desired_state==='bound'&&me.role!=='viewer'){
       diagnostics+=cardDiagnosticsSection(r.line_id,{apdu:true,simId:r.sim_id});

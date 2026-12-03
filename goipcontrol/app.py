@@ -272,7 +272,6 @@ def portal_file(name, media_type, remote_origin=None):
         if remote_origin:
             headers['Content-Security-Policy'] += ' ' + remote_origin
         page = (STATIC / name).read_text(encoding='utf-8').replace('src="/app.js"', f'src="{PORTAL_SCRIPT}"', 1)
-        page = page.replace('<body>', '<body data-card-diagnostics-enabled>', 1)
         return Response(page, media_type=media_type, headers=headers)
     return FileResponse(STATIC / name, media_type=media_type, headers=headers)
 

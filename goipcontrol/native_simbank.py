@@ -25,6 +25,31 @@ def remember_startup_identity(identities, frame):
             identities[name] = value, frame.sequence
 
 
+def observe_startup_atr(db, generation, connection_id, raw):
+    if not card_diagnostics.valid_atr(raw):
+        return
+    slot = db.execute(
+        "UPDATE simbank_native_slots SET startup_atr=? WHERE generation=? AND connection_id=? "
+        "AND presence='present' RETURNING slot_id", (raw, generation, connection_id),
+    ).fetchone()
+    if slot:
+        card_diagnostics.observe_bank_atr(db, slot['slot_id'], connection_id)
+
+
+def observe_atr_before_registration(db, generation, identities):
+    card = db.execute(
+        'SELECT c.id,c.iccid,c.imsi FROM remote_sim_credentials r '
+        'JOIN slots s ON s.device_id=r.device_id AND s.ordinal=r.ordinal '
+        'JOIN devices d ON d.id=r.device_id AND d.enabled=1 '
+        'JOIN sims c ON c.slot_id=s.id AND c.group_id IS NOT DISTINCT FROM d.group_id '
+        'WHERE r.generation=? AND r.role=1 AND c.iccid=? AND c.imsi=? '
+        'AND NOT EXISTS (SELECT 1 FROM simbank_native_slots n WHERE n.slot_id=s.id AND n.connection_id IS NOT NULL)',
+        (generation, identities['iccid'][0], identities['imsi'][0]),
+    ).fetchone()
+    if card:
+        card_diagnostics.save_atr(db, card, identities['atr'], 'sim_bank')
+
+
 def record(db, entry, frame, peer, connection_id, established, startup_identities=None):
     slot = db.execute('SELECT id FROM slots WHERE device_id=? AND ordinal=?',
                       (entry['device_id'], entry['ordinal'])).fetchone()['id']

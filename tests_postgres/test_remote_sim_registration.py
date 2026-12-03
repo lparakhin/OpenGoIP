@@ -1005,7 +1005,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             for mode in ('tcp', 'tcp_rc4'):
                 with self.subTest(mode=mode):
                     self.provision(admin, headers, self.bank, mode, base_id=1)
-                    asyncio.run(self.exercise_bank_tcp(mode, admin))
+                    with patch.object(remote_sim_listener, 'FIRST_REGISTRATION_SECONDS', 0.5):
+                        asyncio.run(self.exercise_bank_tcp(mode, admin))
                     slot = admin.get(self.path(self.bank)).json()['sim'][0]
                     self.assertEqual(slot['wire_id'], 101)
                     self.assertTrue(slot['last_seen'])
@@ -1019,7 +1020,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                     observations = admin.get('/api/v1/device-connections', params={
                         'device_id': self.bank, 'result': 'observed',
                     }).json()['items']
-                    self.assertTrue(any(item['reason'] == 'bank_startup_data_ignored'
+                    self.assertTrue(any(item['reason'] == 'bank_startup_data_observed'
                                         and item['native_command'] == 0 and item['transport'] == mode
                                         for item in observations))
 
@@ -1244,8 +1245,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                 writer.write(iccid[13:] + packet(76, sequence=101, body=b'250020987654321') +
                              packet(0, sequence=104, body=b'\x3b\x00'))
                 await writer.drain()
+                # The bank can wait longer than the initial frame timeout before A1.
                 with self.assertRaises(TimeoutError):
-                    await asyncio.wait_for(reader.read(1), 0.15)
+                    await asyncio.wait_for(reader.read(1), 0.65)
                 with Connection(self.settings) as db:
                     self.assertIsNone(db.execute(
                         'SELECT last_seen FROM remote_sim_credentials WHERE device_id=? AND ordinal=1', (self.bank,),
@@ -1269,6 +1271,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertEqual(card['iccid'], '8912345678901234567')
                 atr = client.get(f"/api/v1/sims/{card['id']}/atr").json()
                 self.assertEqual((atr['atr'], atr['source']), ('3B00', 'sim_bank'))
+                writer.write(packet(0, sequence=105, body=b'\x3b\x01\x01') + keepalive)
+                await writer.drain()
+                self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
+                self.assertEqual(client.get(f"/api/v1/sims/{card['id']}/atr").json()['atr'], '3B0101')
                 writer.write(packet(11) + packet(1) + packet(76, sequence=503, body=b'250020987654321')
                              + packet(77, sequence=504, body=b'8912345678901234568F'))
                 await writer.drain()
@@ -1281,10 +1287,30 @@ class RemoteSimRegistrationTests(PostgresCase):
                         if replacement:
                             break
                         await asyncio.sleep(0.02)
-                self.assertIsNone(client.get(f"/api/v1/sims/{replacement['id']}/atr").json()['atr'])
+                previous_atr = '3B0102' if mode == 'tcp_rc4' else None
+                self.assertEqual(client.get(f"/api/v1/sims/{replacement['id']}/atr").json()['atr'], previous_atr)
                 writer.write(packet(1, wire_id=102, sequence=102))
                 await writer.drain()
                 self.assertEqual(await asyncio.wait_for(reader.read(1), 5), b'')
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+            previous_check_in = client.get(f"/api/v1/slots/{slots[0]['id']}").json()['remote_sim_seen_at']
+            startup_atr = bytes.fromhex('3B0102' if mode == 'tcp' else '3B0103')
+            reader, writer = await asyncio.open_connection(*address)
+            try:
+                # The initial socket can report a known card and close before A1.
+                writer.write(packet(76, sequence=510, body=b'250020987654321')
+                             + packet(77, sequence=511, body=b'8912345678901234568F')
+                             + packet(0, sequence=512, body=startup_atr))
+                await writer.drain()
+                async with asyncio.timeout(3):
+                    while client.get(f"/api/v1/sims/{replacement['id']}/atr").json()['atr'] != startup_atr.hex().upper():
+                        await asyncio.sleep(0.02)
+                slot = client.get(f"/api/v1/slots/{slots[0]['id']}").json()
+                self.assertEqual((slot['remote_sim_status'], slot['remote_sim_seen_at']),
+                                 ('offline', previous_check_in))
             finally:
                 writer.close()
                 await writer.wait_closed()

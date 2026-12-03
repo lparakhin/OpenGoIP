@@ -494,3 +494,14 @@ The listener on Linux records whether TCP acknowledged the full A50 request befo
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, SIM-08 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` verifies that the reset timeout records an acknowledged A50 on a live TCP connection without a reset reply. It then verifies negotiation after the slot opens a new connection. Live hardware verification remains pending. |
+
+## Physical SIM startup reports and diagnostic sections
+
+The November 30 VPS capture `opengoip-both.UJuM1D.pcap` shows A76, A77, and a valid 23-byte ATR from slot 103 before A1. The server closed that connection before slot 103 sent A1. The slot then registered on a new socket. The same capture shows valid ATRs after A1 on nine other slots before any relayed reset. The December 3 screenshot at 17:12 Moscow time shows saved identifiers and a last Remote SIM check-in at 17:07 for slot 103. Its TCP connection was offline.
+
+The listener extends the A1 deadline after an authenticated bank startup report. It saves an ATR before A1 for a known card in the same slot with matching ICCID and IMSI. It also saves a valid ATR received after A1 and before any relayed reset when the bank reports the matching ICCID. The portal renders the ATR and APDU sections when it opens the applicable details. The diagnostic endpoints enforce access to the SIM and line. [Startup sequence](../REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08 | The PostgreSQL socket tests check a delayed A1, a startup ATR saved before A1 with the slot offline, and an ATR received after A1 without a GoIP assignment. Live registration of slot 103 remains unverified. |
+| UI-02 | The Chromium test opens the SIM, line, and active binding details on the served portal. It also checks the physical ATR with the SoftSIM template endpoint unavailable. |

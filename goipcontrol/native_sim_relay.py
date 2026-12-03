@@ -12,7 +12,7 @@ from goipcore import sim_transport as wire
 from goipcore.card_transport import ATR
 from portal.db import uid
 
-from . import card_diagnostics, device_connections, jobs, native_softsim, remote_sim_registration
+from . import card_diagnostics, device_connections, jobs, native_simbank, native_softsim, remote_sim_registration
 from .database import Connection
 from .simbank_observations import matches_card
 from .softsim_lab import SoftSimError
@@ -90,6 +90,7 @@ class Session:
     response_timeout: str | None = None
     reset_tcp_acknowledged: bool | None = None
     bytes_written: int = 0
+    bank_reset_dispatched: bool = False
 
     def write(self, data):
         self.writer.write(data)
@@ -472,6 +473,9 @@ class NativeRelay:
         async with self.lock:
             if self.sessions.get((session.role, session.wire_id)) is not session:
                 return
+            if session.role == wire.BANK and frame.command == 0 and not session.bank_reset_dispatched:
+                await asyncio.to_thread(self.observe_startup_atr, session, frame.payload)
+                return
             route = self.routes.get(session.connection_id)
             if route:
                 if session is route.bank and route.bank_wait_since is not None:
@@ -572,6 +576,7 @@ class NativeRelay:
                 await self.close_route(session)
                 return
             if frame.command == 50:
+                other.bank_reset_dispatched = True
                 route.bank_reset_end = other.bytes_written if route.bank_reset_since is not None else None
                 route.trace.reset()
             elif frame.command == 0:
@@ -619,6 +624,10 @@ class NativeRelay:
             route.bank_wait_since = None
         await asyncio.to_thread(self.checkpoint, route, route.bank, peer, frame, 'atr', 'bank_reset_response_relay')
         return True
+
+    def observe_startup_atr(self, session, raw):
+        with Connection(self.settings) as db, db.write_transaction():
+            native_simbank.observe_startup_atr(db, session.generation, session.connection_id, raw)
 
     async def handle_local(self, route, session, frame, peer):
         try:
