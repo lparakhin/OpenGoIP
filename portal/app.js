@@ -200,6 +200,7 @@ async function connectionPage(spec,ticket){
     bank_reset_response_relay:'SIM Bank reset response forwarded to gateway',
     bank_identity_refresh:'SIM Bank is reporting its card identifiers again',
     card_request_relay:'First card command forwarded to SIM Bank',card_response_relay:'First card command response forwarded to gateway',
+    card_get_response_pending:'Repeated GET RESPONSE received while the SIM Bank reply is pending',
     softsim_peer_type:'SoftSIM answered the peer type request',
     modem_restart_after_peer_type:'Modem restart sent after the peer type reply',
     gateway_sim_disconnected:'GoIP line TCP session closed',

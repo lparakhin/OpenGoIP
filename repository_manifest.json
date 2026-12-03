@@ -260,8 +260,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 16349,
-      "sha256": "22872cae73444576073be3033ee95ecd4a722a4dd4447fe493c27a1dcc48665b"
+      "bytes": 16706,
+      "sha256": "bc5f20b8cd7a92dee9708e7428ccb55e50221dae1d6e4560873fd50b6caebf6c"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -370,8 +370,8 @@
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
-      "bytes": 26513,
-      "sha256": "4cbe686bd3e05a189cdc7fd24e9dfde5bd795a8e8a0c325ea664ed5d91e3b52c"
+      "bytes": 26847,
+      "sha256": "9f6774a6af8e35e50dca7a6adaaf3134922a66948e67760440ea372eb3946238"
     },
     {
       "path": "docs/NETWORK_OPERATOR_PORTAL_AUDIT_EN.md",
@@ -695,8 +695,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 78708,
-      "sha256": "07d56aa467079e23d296a1ea253f685af3757ac5a4eb0ed2a92940b8a162c574"
+      "bytes": 80034,
+      "sha256": "ff27503af34804ed12d371f4d84e70b948bd84205a6b4b9bbbc9b9ed083b592e"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1070,8 +1070,8 @@
     },
     {
       "path": "goipcontrol/native_sim_relay.py",
-      "bytes": 43023,
-      "sha256": "ad55ab403376a1f0d125bc7289257da1a79c6d3627978701c9b24b6cdbc82a8d"
+      "bytes": 43852,
+      "sha256": "61d8e385a82fd682182bc19757c295a46deb8c6a2dfeb233867c6857d5d5ad29"
     },
     {
       "path": "goipcontrol/native_simbank.py",
@@ -1360,8 +1360,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 139200,
-      "sha256": "d372f0c428f9ee721894e13d0b8c52abd396acd169f0c90070eeb2edc5bf7ccd"
+      "bytes": 139300,
+      "sha256": "6b0095bdf8d2906f05f8bdc644ca3f0f82977d484a4b0a29fa9e0dc1cfa4d3b4"
     },
     {
       "path": "portal/auth.py",
@@ -131140,8 +131140,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 85093,
-      "sha256": "fdf0b1fb762eec374a09f8155907269f90131c87143eab362e507bc35875a772"
+      "bytes": 86820,
+      "sha256": "4998eb9749031ec745efabbaf5989203fade9b384059ed18a6d742ea1a107ebd"
     },
     {
       "path": "tests_postgres/test_sim_control.py",

@@ -110,6 +110,7 @@ class Route:
     card_started: bool = False
     card_response: bool = False
     bank_card_pending: bool = False
+    pending_get_response: bytes | None = field(default=None, repr=False)
     bank_wait_since: float | None = None
     bank_reset_since: float | None = None
     peer_pending: bool = False
@@ -513,10 +514,15 @@ class NativeRelay:
                 route.reset_sent, route.bank_data = True, False
                 route.card_request = route.card_response = False
                 route.bank_card_pending = False
+                route.pending_get_response = None
             elif not route.reset_sent or (frame.source_role == wire.MODULE and not route.bank_data):
                 return
             elif session is route.bank and not route.bank_data:
                 await self.forward_bank_atr(route, frame, peer)
+                return
+            elif session is route.line and frame.payload == route.pending_get_response:
+                # The T=0 read is still in flight, even if GoIP uses a new sequence.
+                await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'card_get_response_pending')
                 return
             elif session is route.line and not route.card_started and frame.payload != native_softsim.DEFAULT_T0_PPS:
                 # The default T=0 PPS exchange precedes card commands.
@@ -533,8 +539,13 @@ class NativeRelay:
             elif frame.command == 0:
                 if session is route.line:
                     route.trace.command(frame.payload)
+                    route.pending_get_response = None
+                    if route.trace.phase == 'read' and frame.payload[:4] == b'\xa0\xc0\x00\x00':
+                        route.pending_get_response = frame.payload
                 else:
                     route.trace.response(frame.payload)
+                    if route.trace.phase != 'read':
+                        route.pending_get_response = None
             if session is route.line:
                 if frame.command == 0:
                     route.bank_card_pending = True
@@ -543,9 +554,10 @@ class NativeRelay:
             if frame.command == 0 and session is route.bank:
                 # The inventory A10 follows the identifiers on this same TCP stream.
                 route.bank_refreshing = False
-                route.bank_card_pending = False
-                if not route.peer_pending:
-                    route.bank_wait_since = None
+                if route.pending_get_response is None:
+                    route.bank_card_pending = False
+                    if not route.peer_pending:
+                        route.bank_wait_since = None
             if frame.command == 50:
                 await asyncio.to_thread(self.checkpoint, route, session, peer, frame, 'reset', 'card_reset_relay')
             elif frame.command == 200:

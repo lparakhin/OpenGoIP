@@ -115,6 +115,8 @@ OpenGoIP uses a limited compatibility profile for enrolled GoIP and SMBT32 TCP e
 
 During bank startup, while the bank is idle, and while the gateway waits for the bank reset response, a valid direct-convention ATR can give the A0 body length. The listener waits for the ATR bytes within the TCP frame deadline. It keeps a partial following header for the next frame and checks its signature separately. An A0 without a recognized ATR uses the legacy receive-gap rule. If the buffer ends with one to three bytes of the expected header, the receive gap can extend to 250 ms. If it ends with the full magic and a partial endpoint ID, the listener waits until the TCP frame deadline for the rest of the signed header. This also applies when the endpoint ID has yet to arrive.
 
+On the physical GHSFVT-1.1-68-2 Long Command route, a recognized T=0 GSM GET RESPONSE occupies one card exchange. The relay discards an identical header while that exchange is pending, including after a T=0 NULL procedure byte. It forwards the bank's response and accepts the same header in a new exchange after completion or reset.
+
 ## 5. Teams and directions
 
 The codes below are device protocol, not manager.. `→C` - from device to central server; `→G/B` - by gateway/bank. A single number can have different bodies and meanings in direction.

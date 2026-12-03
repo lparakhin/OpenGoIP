@@ -474,3 +474,13 @@ The SIM selector shows its bank and physical slot number. The PostgreSQL entry p
 |---|---|
 | SIM-06, SIM-07, SIM-08 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` exercises repeated A50, A1 during a pending reset, the reset deadline, recovery before card dispatch, and a TCP reset reported by the operating system. |
 | UI-02 | The Chromium test checks the slot label in new and edited assignments. It also checks the physical SIM ATR when the SoftSIM templates request fails. |
+
+## Physical GET RESPONSE exchange
+
+The December 3 VPS trace for slot 103 shows a 23-byte ATR in each of two card resets. After the first reset, the T=0 GET RESPONSE header `A0 C0 00 00 22` received 37 bytes with status `90 00`. After the second reset, this same header had no recorded reply. Three later five-byte gateway frames have no decoded header. The server closed the slot connection at 13:12:41 Moscow time, approximately 35 seconds after the unanswered request. The trace does not show whether the bank acknowledged the request at the TCP layer.
+
+The GHSFVT Long Command relay forwards one copy of a recognized T=0 GSM GET RESPONSE while the bank reply is pending. A T=0 NULL procedure byte preserves that pending exchange. The connection log records an identical header received during the wait. The relay retains the existing bank timeout and clears the pending header for a new exchange. [Protocol](../NATIVE_SIM_PROTOCOL_SPEC_EN.md)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks repeated GET RESPONSE headers with different sequence values, a NULL procedure byte, a complete 37-byte reply, and reuse of the header in a subsequent exchange. The cause of the bank's missing reply on slot 103 remains open. |
