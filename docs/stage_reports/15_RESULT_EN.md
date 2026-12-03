@@ -422,3 +422,16 @@ The installer compares the packaged assets with the checkout before it switches 
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, IAM-02, UI-02 | The PostgreSQL socket test reads a closed exchange after the same SIM is assigned again. A Chromium fixture checks the **Previous assignment** label and the ATR section. A local package check accepts matching assets and rejects a different `app.js`. The current SIM Bank connection still requires hardware verification. |
+
+## GoIP idle timeout and VPS report
+
+The operator's VPS capture `opengoip-both.UJuM1D.pcap` has 10 GoIP A1 packets on one TCP connection. The nine intervals are 20.000 to 20.010 seconds. The December 3 connection log records `gateway_sim_idle_timeout` at 01:00:56 Moscow time. The listener now allows 60 seconds of inactivity on an authenticated GoIP TCP session. The SIM Bank response deadline remains 35 seconds. [Connection behavior](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+
+The December 3 binding screen shows that slot 103 last registered at 01:27. At 01:41, slot 128 still registered and GoIP sent A50 and A200 while it waited for a SIM path. A separate export from 01:01 includes a valid ATR and a card response for slot 103. The exchange closed while it waited for a later GET RESPONSE result. The December 2 screenshots show a confirmed physical MTS assignment at 18:19, an incoming SMS at 18:34, and USSD replies later that evening. The exact deployed commit at those times is unknown. The latest evidence identifies a missing slot 103 TCP connection, with the cause still open.
+
+The read-only VPS report checks the portal asset hashes, the selected slot's registration, active slots on the same bank, and the line's physical assignment history. It shows a saved ATR and APDU event counts, with SMS and USSD totals scoped to the selected card and line. [Report procedure](../NATIVE_DEPLOYMENT_EN.md#check-a-physical-sim-switch)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` passed 18 tests. The GoIP fixture accepts the next A1 after a simulated missed keepalive and closes the socket on a longer pause. |
+| SIM-06, USSD-01, UI-02 | `bash -n deploy/native/remote-sim-report` checks the report syntax. A PostgreSQL fixture checks its results after a physical assignment and a local HTTP fixture checks the asset tag and ATR/APDU marker. Live VPS verification is pending. |

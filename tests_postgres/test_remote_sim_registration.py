@@ -283,7 +283,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                             registered = admin.get(line_path).json()
                             self.assertTrue(registered['ussd_ready'])
                             self.assertTrue(registered['dial_ready'])
-                            with patch('goipcontrol.remote_sim_listener.GATEWAY_TCP_IDLE_SECONDS', 0.6):
+                            idle_seconds = remote_sim_listener.GATEWAY_TCP_IDLE_SECONDS / 100
+                            with patch('goipcontrol.remote_sim_listener.GATEWAY_TCP_IDLE_SECONDS', idle_seconds):
+                                self.assertEqual(await send(1, ID), await receive(32))
+                                # One lost 20-second A1 gives a 40-second gap at the test scale.
+                                await asyncio.sleep(0.4)
                                 self.assertEqual(await send(1, ID), await receive(32))
                                 async with asyncio.timeout(3):
                                     self.assertEqual(await reader.read(1), b'')

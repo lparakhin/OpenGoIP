@@ -24,7 +24,8 @@ from . import device_connections, device_identity, native_sim_relay, native_simb
 LOG = logging.getLogger(__name__)
 CONNECTION_LIMIT = 256
 FIRST_REGISTRATION_SECONDS = 5
-GATEWAY_TCP_IDLE_SECONDS = 35
+# GHSFVT sends A1 every 20 seconds. Allow a missed A1 and time for the next one.
+GATEWAY_TCP_IDLE_SECONDS = 60
 MAX_PACKET = wire.MAX_FRAME - 4
 PLAIN_TCP_CARD_GAP = 0.020
 PLAIN_TCP_REPORT_GAP = 0.100

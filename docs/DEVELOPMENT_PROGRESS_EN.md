@@ -84,3 +84,5 @@ Schema 41 adds the latest validated ATR to physical SIM properties and shows the
 The Remote SIM connection log identifies a transport timeout reported by the operating system. The socket checks cover a timeout while idle and a timeout while the server reads a card frame. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-transport-timeout-reporting)
 
 The native installer checks the packaged portal assets and the JavaScript served over HTTPS. The GoIP line detail can show the previous APDU exchange when the same SIM is assigned again. [Stage 15 report](stage_reports/15_RESULT_EN.md#installed-portal-assets-and-apdu-history)
+
+The authenticated GoIP TCP session allows a missed A1 at the measured 20-second interval. The VPS report checks the selected SIM Bank slot, physical assignment history, and the served ATR and APDU assets. Recovery of slot 103 on the operator's bank remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#goip-idle-timeout-and-vps-report)

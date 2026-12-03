@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# != 2 ]] || [[ ! $1 =~ ^[0-9]{1,10}$ || ! $2 =~ ^[0-9]{1,10}$ ]] ||
+   (( 10#$1 < 1 || 10#$1 > 4294967295 || 10#$2 < 1 || 10#$2 > 4294967295 )); then
+    printf 'Usage: %s <GoIP line wire ID> <SIM Bank slot wire ID>\n' "$0" >&2
+    exit 2
+fi
+
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+
+if [[ -f portal/app.js ]]; then
+    printf 'Checkout commit  %s\n' "$(git rev-parse HEAD 2>/dev/null || printf unknown)"
+    printf 'Checkout app.js  %s\n' "$(sha256sum portal/app.js | cut -d ' ' -f 1)"
+fi
+
+report_portal() {
+    local label=$1 origin=$2 script_hash asset_tag diagnostics=absent
+    shift 2
+    local -a fetch=(curl --noproxy '*' -fsS --max-time 5 "$@")
+    if "${fetch[@]}" "$origin/" -o "$scratch/index.html" &&
+       "${fetch[@]}" "$origin/app.js" -o "$scratch/app.js"; then
+        script_hash=$(sha256sum "$scratch/app.js" | cut -d ' ' -f 1)
+        asset_tag=$(sed -nE 's/.*src="(\/?app\.js(\?v=[0-9a-f]+)?)[^"]*".*/\1/p' "$scratch/index.html")
+        if grep -Fq 'data-card-diagnostics' "$scratch/app.js"; then diagnostics=present; fi
+        printf '%s  app.js=%s  index=%s  ATR/APDU=%s\n' "$label" "$script_hash" "${asset_tag:-unknown}" "$diagnostics"
+    else
+        printf '%s  portal assets unavailable\n' "$label"
+    fi
+}
+
+report_portal 'Local portal' http://127.0.0.1:8080
+nginx_config=/etc/nginx/conf.d/opengoip-ip-https.conf
+if [[ -r $nginx_config ]]; then
+    server_ip=$(awk '$1 == "server_name" {sub(/;$/, "", $2); print $2; exit}' "$nginx_config")
+    cert_path=$(awk '$1 == "ssl_certificate" {sub(/;$/, "", $2); print $2; exit}' "$nginx_config")
+    if [[ $server_ip =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        cert_args=()
+        if [[ $cert_path == /etc/opengoip/tls/fullchain.pem ]]; then cert_args=(--cacert "$cert_path"); fi
+        report_portal 'HTTPS portal' "https://$server_ip" "${cert_args[@]}"
+    fi
+fi
+
+runuser -u postgres -- psql -X -d opengoip -P pager=off -v ON_ERROR_STOP=1 -v line_wire="$1" -v slot_wire="$2" <<'SQL'
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL TIME ZONE 'Europe/Moscow';
+SET LOCAL statement_timeout = '5s';
+SELECT max(version) AS schema_version, max(version) >= 41 AS has_card_diagnostics FROM schema_version \gset
+\echo Database schema :schema_version
+
+\echo 'Selected endpoints (Moscow time)'
+SELECT c.role, c.wire_id, c.transport, c.last_seen AS last_registration, c.last_command,
+       COALESCE(c.tcp_connection_id, n.connection_id) IS NOT NULL AS tcp_connected,
+       n.peer_port AS bank_port, n.presence, n.power, n.observed_at AS last_slot_report
+FROM remote_sim_credentials c
+LEFT JOIN simbank_native_slots n USING (generation)
+WHERE (c.role=2 AND c.wire_id=:'line_wire'::bigint) OR (c.role=1 AND c.wire_id=:'slot_wire'::bigint)
+ORDER BY c.role DESC;
+
+\echo 'Slots with live TCP on the same bank'
+SELECT c.wire_id, c.last_seen AS last_registration
+FROM remote_sim_credentials selected
+JOIN remote_sim_credentials c ON c.device_id=selected.device_id AND c.role=1
+JOIN simbank_native_slots n ON n.generation=c.generation AND n.connection_id IS NOT NULL
+WHERE selected.role=1 AND selected.wire_id=:'slot_wire'::bigint
+ORDER BY c.wire_id;
+
+\echo 'Most recent Remote SIM events for the line and slot'
+SELECT last_at, wire_id, peer_port, result, native_command AS cmd, native_payload_bytes AS bytes, reason, count
+FROM device_connections
+WHERE service='sim' AND last_at>=now()-interval '30 minutes'
+  AND ((native_role=2 AND wire_id=:'line_wire'::bigint) OR (native_role=1 AND wire_id=:'slot_wire'::bigint))
+ORDER BY last_at DESC, id DESC LIMIT 50;
+
+\if :has_card_diagnostics
+\echo 'Physical SIM assignment history on this GoIP line'
+SELECT b.created_at::timestamptz AS assigned_at, c.wire_id AS slot_wire, b.desired_state, b.observed_state,
+       j.status AS job, r.reset_at, r.atr_at, r.card_started_at, r.card_at, r.closed_at,
+       jsonb_array_length(r.apdu_trace) AS apdu_events
+FROM remote_sim_credentials g
+JOIN lines l ON l.device_id=g.device_id AND l.ordinal=g.ordinal
+JOIN bindings b ON b.line_id=l.id
+JOIN sims i ON i.id=b.sim_id
+LEFT JOIN native_sim_routes r ON r.binding_id=b.id
+JOIN slots s ON s.id=COALESCE(r.slot_id, i.slot_id)
+LEFT JOIN remote_sim_credentials c ON c.role=1 AND c.device_id=s.device_id AND c.ordinal=s.ordinal
+LEFT JOIN jobs j ON j.id=r.job_id
+WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint
+ORDER BY (b.desired_state='bound') DESC, (j.status='succeeded') DESC NULLS LAST, b._row_order DESC LIMIT 12;
+
+\echo 'Saved ATR for the physical SIM in the selected slot'
+SELECT a.observed_at, a.source, upper(encode(a.atr, 'hex')) AS atr
+FROM remote_sim_credentials c
+JOIN slots s ON s.device_id=c.device_id AND s.ordinal=c.ordinal
+JOIN sims i ON i.slot_id=s.id
+JOIN sim_atrs a ON a.sim_id=i.id AND a.iccid=i.iccid AND a.imsi=i.imsi
+WHERE c.role=1 AND c.wire_id=:'slot_wire'::bigint;
+\endif
+
+\echo 'Message and USSD history for the selected SIM on this line'
+WITH selected AS (
+    SELECT l.id AS line_id, i.id AS sim_id
+    FROM remote_sim_credentials g
+    JOIN lines l ON l.device_id=g.device_id AND l.ordinal=g.ordinal
+    JOIN remote_sim_credentials c ON c.role=1 AND c.wire_id=:'slot_wire'::bigint
+    JOIN slots s ON s.device_id=c.device_id AND s.ordinal=c.ordinal
+    JOIN sims i ON i.slot_id=s.id
+    WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint
+)
+SELECT 'Incoming SMS' AS evidence, count(*) AS total, max(m.created_at::timestamptz) AS latest
+FROM selected x JOIN messages m USING (line_id, sim_id)
+WHERE m.direction='incoming' AND m.status='received'
+UNION ALL
+SELECT 'USSD with reply', count(*), max(u.created_at::timestamptz)
+FROM selected x JOIN job_plans p USING (line_id, sim_id)
+JOIN jobs j ON j.id=p.job_id
+JOIN ussd u ON u.id=j.target_id AND u.line_id=p.line_id
+WHERE j.kind='ussd.start' AND j.status='succeeded' AND p.execution_mode='sms_native' AND u.response IS NOT NULL;
+COMMIT;
+SQL

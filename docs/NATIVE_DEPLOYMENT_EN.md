@@ -135,7 +135,17 @@ The gateway controls call setup and duration. The portal records the dial reply.
 
 ## Check a physical SIM switch
 
-On the VPS, run this query immediately after a switch. Set the two wire IDs to the values in **SIM bindings**. The query shows the last event time and the count in each one-minute group for the two endpoints.
+Run the report as root on the VPS. Set the two wire IDs to the values in **SIM bindings**. This command uses the report from GitHub without upgrading the running software.
+
+```bash
+cd /srv/opengoip &&
+git fetch origin main &&
+git show FETCH_HEAD:deploy/native/remote-sim-report | bash -s -- 9011101 103
+```
+
+The report compares the checkout and served portal scripts, checks the selected TCP endpoints, and lists physical assignment results for the gateway line. It includes the saved ATR and the number of APDU events when schema 41 or later is available. The message and USSD counts use the SIM currently recorded in the selected slot. The report excludes message text and card data from APDU exchanges.
+
+Use this query to see events in chronological order. Each row gives the last event time and the count in a one-minute group.
 
 ```bash
 runuser -u postgres -- psql -X -d opengoip -P pager=off -v slot=101 -v line=9011101 <<'SQL'
@@ -148,13 +158,13 @@ ORDER BY last_at;
 SQL
 ```
 
-Look for a reset from the gateway (`card_reset_relay`), a reset response from the bank (`bank_reset_response_relay`), and a card response (`card_response_relay`). Check the reported SIM identity and cellular registration in **SIM bindings**. If the selected bank session sends no authenticated frame for 35 seconds while a request is pending, **Device connections** records `bank_slot_response_timeout`. Check for a new registration from that slot. If the bank still gives no response, compare the VPS and bank LAN captures. [Capture procedure](#read-equipment-details-and-inspect-traffic)
+Look for a reset from the gateway (`card_reset_relay`), a reset response from the bank (`bank_reset_response_relay`), and a card response (`card_response_relay`). Check the reported SIM identity and cellular registration in **SIM bindings**. If the selected bank session sends no authenticated frame for 35 seconds while a request is pending, **Device connections** records `bank_slot_response_timeout`. Check for a new A1 from the selected slot. To check a slot with no new A1, read **SIM Bank slots** through the bank's RADMIN connection when it is available. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
 
-If the GoIP line sends no Remote SIM frame for 35 seconds, the listener closes its TCP session and records `gateway_sim_idle_timeout`. Look for a new **Accepted** Remote SIM event for that line. SMS Server events use a separate connection.
+If the GoIP line sends no Remote SIM frame for 60 seconds, the listener closes its TCP session and records `gateway_sim_idle_timeout`. Look for a new **Accepted** Remote SIM event for that line. SMS Server events use a separate connection.
 
 On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in full. `tcp_frame_timeout` with a native command identifies the frame that the listener read when the deadline expired. Use the affected slot's wire ID in the query and compare it with the slot in **SIM bindings**. [Remote SIM framing](NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp)
 
-`tcp_transport_timeout` records a timeout reported by the operating system for the TCP connection. TCP keepalive probes can cause this event when the device stops replying. Check the selected slot for a new A1 registration. If the slot remains offline, start the captures and reconnect the idle slot. [Capture procedure](#read-equipment-details-and-inspect-traffic)
+`tcp_transport_timeout` records a timeout reported by the operating system for the TCP connection. TCP keepalive probes can cause this event when the device stops replying. Check the selected slot for a new A1 registration. A VPS capture can show whether that slot starts a new TCP session. [Capture procedure](#read-equipment-details-and-inspect-traffic)
 
 ## Upgrade a native installation
 

@@ -38,6 +38,8 @@ Schema 38 records when the server forwards the SIM Bank reset response to GoIP. 
 
 The listener can close a silent physical slot during a card exchange and wait for a new connection. The USSD form shows the current line and the reason it cannot send. The TCP and UDP checks use simulated equipment. [Stage report](stage_reports/15_RESULT_EN.md#silent-sim-bank-slot-and-ussd-line-selection)
 
+The listener waits 60 seconds for activity on an authenticated GoIP TCP session. A VPS report shows active slots, physical assignment history, and the served portal asset versions. Live recovery of the affected slot remains open. [Stage report](stage_reports/15_RESULT_EN.md#goip-idle-timeout-and-vps-report)
+
 The PostgreSQL portal saves device inventory and connection credentials in one operation. The native installer finds the VPS public IPv4 address and configures systemd, Nginx, PostgreSQL, and the host firewall. The device form uses that address for Auto-provision. Schema 25 adds automatic SIM inventory from bank reports and Remote SIM rejection details. [VPS installation](NATIVE_DEPLOYMENT_EN.md) · [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
 
 Schema 30 adds modem IMEI from SMS or Remote SIM reports. The inventory also records equipment identity from the device web status page and learns a missing serial number from an authorized profile download. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-equipment-and-modem-identity)
