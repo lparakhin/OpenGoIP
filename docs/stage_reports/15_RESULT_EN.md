@@ -505,3 +505,13 @@ The listener extends the A1 deadline after an authenticated bank startup report.
 |---|---|
 | SIM-06, SIM-07, SIM-08 | The PostgreSQL socket tests check a delayed A1, a startup ATR saved before A1 with the slot offline, and an ATR received after A1 without a GoIP assignment. Live registration of slot 103 remains unverified. |
 | UI-02 | The Chromium test opens the SIM, line, and active binding details on the served portal. It also checks the physical ATR with the SoftSIM template endpoint unavailable. |
+
+## VPS report for a closed physical SIM exchange
+
+The December 3 VPS report confirms the served portal script from commit `1e3aa4cb`. It shows a reset, a saved ATR, and 22 APDU trace records for slot 103 in the 18:01 Moscow time exchange. The assignment did not receive confirmation before the route closed. At 22:52, the bank and the gateway had TCP sessions again, and the gateway still reported pending resets. Four later slot sessions in the report closed with `tcp_transport_timeout`. The report does not include the closure event from 18:01.
+
+The VPS report now shows connection events near the most recent closed exchange for the selected line and slot. It also shows the stored APDU headers, status words, and fragment sizes. This output is available without an application upgrade. [Report procedure](../NATIVE_DEPLOYMENT_EN.md#check-a-physical-sim-switch)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08 | `bash -n deploy/native/remote-sim-report` checks the report syntax. A PostgreSQL fixture runs its queries before and after a simulated bank response timeout. The cause of the 18:01 VPS closure remains open. |

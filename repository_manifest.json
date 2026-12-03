@@ -175,8 +175,8 @@
     },
     {
       "path": "deploy/native/remote-sim-report",
-      "bytes": 6191,
-      "sha256": "edec61b700e69267e4310726792e153fe733a94c13eac19a96b4392899e01d3b"
+      "bytes": 7922,
+      "sha256": "943e73f2265ef5e757cbabfc08b74d853f6315f37ef61f853b1c5f6b9e8cccae"
     },
     {
       "path": "deploy/native/server-ipv4",
@@ -260,8 +260,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 17345,
-      "sha256": "4a8069e06322e23ba9f2548f44e571eecd3f97bcbe48141e09342e92378e1ea8"
+      "bytes": 17664,
+      "sha256": "d53efdd850b40e79ecf86288af4d961f01337cbcb0d8b1ec3b3c75475bdccab8"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -365,8 +365,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 28633,
-      "sha256": "cd1100a9310d57a19a092e1c66c1528828a1f52afdd8505a8ecd087bd2596ab6"
+      "bytes": 28704,
+      "sha256": "32609fa244597da9b357beecabc240ae3470e02c6ebf4ca4dad38d45dd52d821"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -695,8 +695,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 82771,
-      "sha256": "cc578a16889a989ad02e411a58f07137255ff6b28057eefa41b8f1afb75bb381"
+      "bytes": 83916,
+      "sha256": "97446a68cff97bea65ca40d3ae3376ae10f404245580b6a38646fc60d2965425"
     },
     {
       "path": "docs/summary_dashboard_references.json",

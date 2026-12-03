@@ -95,6 +95,43 @@ LEFT JOIN jobs j ON j.id=r.job_id
 WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint
 ORDER BY (b.desired_state='bound') DESC, (j.status='succeeded') DESC NULLS LAST, b._row_order DESC LIMIT 12;
 
+WITH latest AS (
+    SELECT r.binding_id
+    FROM remote_sim_credentials g
+    JOIN lines l ON l.device_id=g.device_id AND l.ordinal=g.ordinal
+    JOIN bindings b ON b.line_id=l.id
+    JOIN native_sim_routes r ON r.binding_id=b.id
+    JOIN slots s ON s.id=r.slot_id
+    JOIN remote_sim_credentials c ON c.role=1 AND c.device_id=s.device_id AND c.ordinal=s.ordinal
+    WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint AND c.wire_id=:'slot_wire'::bigint
+      AND r.closed_at IS NOT NULL
+    ORDER BY r.closed_at DESC, r.binding_id LIMIT 1
+)
+SELECT count(*)>0 AS has_closed_exchange, COALESCE(max(binding_id),'') AS closed_binding
+FROM latest \gset
+
+\if :has_closed_exchange
+\echo 'Remote SIM events near the most recent closed exchange'
+SELECT e.last_at, e.wire_id, e.peer_port, e.result, e.native_command AS cmd, e.reason, e.count
+FROM native_sim_routes r
+JOIN device_connections e
+  ON e.last_at >= COALESCE(LEAST(r.reset_at,r.card_started_at),r.observed_at)-interval '5 seconds'
+ AND e.last_at <= r.closed_at+interval '30 seconds'
+WHERE r.binding_id=:'closed_binding' AND e.service='sim'
+  AND ((e.native_role=1 AND e.wire_id=:'slot_wire'::bigint)
+    OR (e.native_role=2 AND e.wire_id=:'line_wire'::bigint
+        AND (e.native_command IN (0,50,200,201) OR e.result IN ('closed','rejected'))))
+ORDER BY e.last_at DESC, e.id DESC LIMIT 50;
+
+\echo 'APDU trace for the most recent closed exchange'
+SELECT (e.item->>'at')::timestamptz AS at, e.item->>'direction' AS direction,
+       e.item->>'kind' AS kind, e.item->>'code' AS code, e.item->>'bytes' AS bytes
+FROM native_sim_routes r
+CROSS JOIN LATERAL jsonb_array_elements(r.apdu_trace) WITH ORDINALITY AS e(item,pos)
+WHERE r.binding_id=:'closed_binding'
+ORDER BY e.pos;
+\endif
+
 \echo 'Saved ATR for the physical SIM in the selected slot'
 SELECT a.observed_at, a.source, upper(encode(a.atr, 'hex')) AS atr
 FROM remote_sim_credentials c
