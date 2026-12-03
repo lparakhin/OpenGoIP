@@ -95,10 +95,10 @@ On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send 
 
 ## Assign a card from an SMBT32
 
-Keep the settings of devices already registered over TCP. To create an assignment, wait for the SIM Bank slot to register and report the SIM card. An existing pending assignment starts when the server has both authenticated sessions and the selected slot reports the card.
+Keep the settings of devices already registered over TCP. You can save the assignment while the SIM Bank slot is offline. Card exchange starts when the server has both authenticated sessions and the selected slot reports the matching card.
 
 1. For a new device, enter its base ID and SIM password in **Device setup → Remote SIM**. The default is TCP 56012 and **Long Command** for the gateway. The firmware must already point to the VPS. Use **Remote SIM options** if the device already uses different settings.
-2. In **SIM Bank slots**, check that **Available for assignment** shows **Yes** for the selected slot. Check **Device connections** for an accepted **Remote SIM** registration for the gateway line.
+2. In **SIM Bank slots**, check that **Available for assignment** shows **Yes** for the selected slot.
 3. If the line already has a card assignment, open the assignment in **SIM bindings**. Select **Release** and wait for **Released**.
 4. Select **SIM bindings → Assign SIM**. Select the card and the gateway line. Check **Remote SIM path** for the reset, the first card data, and confirmation from a gateway report. Check **Cellular registration** for the modem's registration result.
 5. If the path closes during the initial exchange, check the gateway and slot state before you use **Release** and assign the card again. After a confirmed assignment reconnects, the server waits for a new reset request.

@@ -106,3 +106,5 @@ The portal and API require a live Remote SIM TCP session and a matching card rep
 The **SIM Bank slots** table and the assignment options use one availability check. The form shows only the physical cards which pass this check. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-sim-assignment-availability)
 
 The plain TCP relay retains a partial Long Command GET RESPONSE block. The GoIP line shows the saved ATR and the recent card exchanges across a reconnect of the same confirmed assignment. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-get-response-framing-and-trace-retention)
+
+The server saves manual SIM Bank assignments while an eligible slot is offline. The native relay starts the exchange after the slot registers and reports the matching card. [Stage 15 report](stage_reports/15_RESULT_EN.md#offline-physical-sim-assignment)

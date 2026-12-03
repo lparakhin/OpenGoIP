@@ -537,3 +537,15 @@ The GoIP line shows the assigned card's saved ATR. The card trace includes compl
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL socket test uses the observed ATR, splits a 37-byte reply across two TCP writes, and checks trace retention after a reconnect. The Chromium test checks the ATR and complete SELECT bytes in GoIP line properties. Verification on slot 103 after deployment remains open. |
+
+## Offline physical SIM assignment
+
+The December 3 slot export at 23:32 Moscow time shows slot 103 with a present and powered card and an offline Remote SIM connection. The assignment form received HTTP 409 because OpenGoIP required a current TCP session when it saved the pair.
+
+The original Scheduler records the SIM and line IDs in its fixed binding lists. The client update checks the active client list separately. The SMBT32 firmware sends A1 for an inserted, powered card. A card observation can stay in inventory after the connection closes. [Scheduler fixed binding](../../research/implementation_spec/evidence/server/08051eef_fixed_binding.c) · [SMBT32 keepalive](../../research/firmware_analysis/results/smb_sim/annotated/0000a278_FUN_0000a278.c)
+
+The server saves manual assignments before the slot connects. The slot table and the assignment form use the same eligibility check. The relay waits for the current authenticated connections and verifies the card from the slot session before dispatch. [Assignment procedure](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL tests save, edit, and retry a manual assignment while the slot is offline. The socket test starts card exchange when the slot reconnects and reports the matching card. The browser test selects an offline bank SIM by slot number. The reason for the VPS slot disconnects remains open. |

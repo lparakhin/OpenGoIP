@@ -217,7 +217,8 @@ def bank_slot_observations(db, user, slot_ids):
         "WHEN r.transport IN ('udp','udp_rc4') AND r.last_seen>clock_timestamp()-interval '120 seconds' THEN 'recent_udp' "
         "WHEN ns.generation=r.generation AND ns.connection_id IS NOT NULL THEN 'online' "
         "ELSE 'offline' END AS remote_sim_status,"
-        "CASE WHEN o.presence='present' THEN COALESCE(a.assignment_available,FALSE) END AS assignment_available "
+        "CASE WHEN a.slot_id IS NOT NULL OR o.presence='present' THEN COALESCE(a.assignment_available,FALSE) "
+        "END AS assignment_available "
         'FROM slots s JOIN devices d ON d.id=s.device_id '
         'LEFT JOIN simbank_card_observations o ON o.slot_id=s.id '
         'LEFT JOIN simbank_native_slots ns ON ns.slot_id=s.id '
@@ -226,7 +227,8 @@ def bank_slot_observations(db, user, slot_ids):
         "AND o.presence='present' AND (o.iccid=c.iccid OR o.imsi=c.imsi) "
         "AND NOT COALESCE(o.iccid<>NULLIF(c.iccid,''),FALSE) AND NOT COALESCE(o.imsi<>NULLIF(c.imsi,''),FALSE) "
         f'LEFT JOIN ({ASSIGNMENT_AVAILABILITY} AND p.id=ANY(?)) a ON a.slot_id=s.id '
-        'WHERE s.id=ANY(?) AND d.enabled=1 AND (o.slot_id IS NOT NULL OR r.generation IS NOT NULL)', (slot_ids, slot_ids),
+        'WHERE s.id=ANY(?) AND d.enabled=1 '
+        'AND (o.slot_id IS NOT NULL OR r.generation IS NOT NULL OR a.slot_id IS NOT NULL)', (slot_ids, slot_ids),
     )
     values = {}
     for item in rows:
@@ -275,9 +277,9 @@ def inventory_status(db, user, collection, items):
 
     scope, params = visibility(db, user, 'bindings')
     if collection == 'sims':
-        from goipcontrol.native_simbank import assignment_availability
+        from goipcontrol.native_simbank import bank_assignment_states
 
-        available = assignment_availability(db, [item['id'] for item in items])
+        bank_cards = bank_assignment_states(db, [item['id'] for item in items])
         profiles = {profile['sim_id'] for profile in db.execute(
             'SELECT sim_id FROM softsim_profiles WHERE sim_id=ANY(?)', ([item['id'] for item in items],),
         )}
@@ -292,7 +294,8 @@ def inventory_status(db, user, collection, items):
             assignment = by_sim.get(item['id'])
             report = reports.get(assignment['line_id'], {}) if assignment else {}
             item.update(softsim=item['id'] in profiles, line_id=assignment['line_id'] if assignment else None,
-                        assignment_available=bool(item['enabled']) and available.get(item['id'], True),
+                        assignment_available=bool(item['enabled']) and
+                        bank_cards.get(item['id'], {}).get('assignment_available', True),
                         binding_state=report.get('binding_state', 'unbound'),
                         registration_state=report.get('registration_state', 'unknown'),
                         serving_operator=report.get('serving_operator'))

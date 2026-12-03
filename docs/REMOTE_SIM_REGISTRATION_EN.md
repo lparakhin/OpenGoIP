@@ -59,7 +59,7 @@ After a slot registers, the bank's IMSI and ICCID reports add or update the card
 
 ## Bind a card through TCP
 
-Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. Select **Assign SIM** to request an assignment. A physical slot must have a current authenticated TCP session. The latest slot report must show a powered card with a matching ICCID or IMSI. A conflicting identifier from the session prevents the assignment. The server checks these conditions when it creates, edits, or retries the assignment. The relay waits for a matching identity on the Remote SIM session before it sends card commands.
+Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. Select **Assign SIM** to save an assignment. You can select an eligible card while its bank slot is offline. An empty-slot report or a conflicting card identifier prevents a new assignment, edit, or retry. The relay waits for both authenticated TCP sessions and a matching report from the slot session before it sends card commands.
 
 In **SIM Bank slots**, **Available for assignment** shows which cards appear in **Assign SIM** and **Edit assignment**. A physical SIM option starts with the bank name and the physical slot number when the user can see that slot. Physical slot 3 uses Remote SIM ID 103 on a bank with base ID 1.
 

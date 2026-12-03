@@ -161,6 +161,8 @@ S: manager magic0x56781234, aligned DEV_BINDING packet16: magic+0, op50 u32+4, s
 
 Original workflow: PHP checks out pairs → xchanged → Scheduler fixed_binding → scheduler_* → native device control → manager binding report op10 → SIM/line IDs. → Echo of the original manager packet confirms the reception of the command, not successful physical SIM session. The new server can execute this logic directly with its application service, without emulating PHP/xchanged..
 
+The original Scheduler stores the selected pair in its fixed binding lists. The update of a live client is a separate step. The manager response confirms the request. OpenGoIP saves the selected pair when an eligible slot is offline and waits for the current authenticated device sessions before relay. [Scheduler fixed binding](../research/implementation_spec/evidence/server/08051eef_fixed_binding.c)
+
 R: atomically reserve SIM endpoint+line; keep desired pair and generation; job controller checks both native sessions; create route; agree reset/card startup; observed binding, card ready and cellular registration store separately. Over binding never tolerates the belated data of the previous pair. bank external mode must have one authoritative controller; embedded/direct modes must have separate profiles.
 
 ## 7. Way AT+SIMDATA and granularity

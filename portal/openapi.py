@@ -216,7 +216,7 @@ operation('get','/api/v1/slots/{id}/card','Inspect card presence and power',
 for path in ('/api/v1/slots', '/api/v1/slots/{id}'):
     paths[path]['get']['description'] += (
         ' An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields.'
-        ' For a present card, assignment_available uses the same rule as the SIM list.'
+        ' For a slot with an inventory card, assignment_available uses the same rule as the SIM list.'
         ' Saved identifiers are marked for authorized users.'
     )
 paths['/api/v1/slots/{id}/card']['get']['responses']['200']['content']['application/json']['schema'] = {
@@ -583,12 +583,12 @@ paths['/api/v1/messages']['post']['description'] = (
 for path in ('/api/v1/sims', '/api/v1/sims/{id}'):
     paths[path]['get']['description'] += (
         ' assignment_available indicates whether the SIM can be selected for an assignment. '
-        'For a physical SIM Bank card, its slot must be online and the latest bank slot report must match the card.'
+        'An eligible SIM Bank card can be selected while its slot is offline.'
     )
 paths['/api/v1/sims']['get']['description'] += ' The list includes the home network and visible gateway assignment.'
 paths['/api/v1/bindings']['post']['description'] = (
-    'Request a SIM assignment. For a physical SIM Bank card, the selected slot must have a current Remote SIM TCP '
-    'session and report the matching card. The server returns 409 when the card is unavailable.'
+    'Save a SIM assignment. An eligible SIM Bank card can be assigned while its slot is offline. '
+    'Card exchange waits for both Remote SIM sessions and a matching card report from the slot session.'
 )
 paths['/api/v1/bindings']['get']['description'] += ' The list includes gateway confirmation and cellular registration.'
 for path in ('/api/v1/bindings', '/api/v1/bindings/{id}'):

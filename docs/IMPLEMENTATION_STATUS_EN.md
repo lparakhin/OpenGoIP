@@ -36,7 +36,7 @@ Schema 37 records the first card dispatch for a physical SIM Bank route. A new a
 
 Schema 38 records when the server forwards the SIM Bank reset response to GoIP. The native worker can wait for a fresh report of the same card during startup. Hardware acceptance remains pending. [Stage report](stage_reports/15_RESULT_EN.md#sim-bank-identity-reports-during-startup)
 
-The **SIM Bank slots** table, assignment form, and API use the same physical SIM availability check. The check uses the current Remote SIM connection and the latest bank slot report. [Stage report](stage_reports/15_RESULT_EN.md#physical-sim-assignment-availability)
+The **SIM Bank slots** table, assignment form, and API use the same physical SIM assignment check. An eligible slot can be offline when the server saves the assignment. The relay waits for both TCP sessions and evidence of the matching card. [Stage report](stage_reports/15_RESULT_EN.md#offline-physical-sim-assignment)
 
 The GoIP line shows the saved ATR and the recent trace of its authorized card exchanges. The plain TCP listener can retain a partial GET RESPONSE block for the reviewed Long Command profile. [Stage report](stage_reports/15_RESULT_EN.md#physical-get-response-framing-and-trace-retention)
 

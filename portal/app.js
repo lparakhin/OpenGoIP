@@ -1340,7 +1340,7 @@ function createForm(){
       <label>Name<input name="name" maxlength="256"></label>
       <label>${bank?'Slots':'Physical lines'}<input name="capacity" type="number" min="1" max="256" required value="${bank?32:1}"></label>
     </details>`:communications?communicationFields(table):fields[table].map(field).join('');
-  const jobHint=table==='bindings'?'<p class="field-hint">See Available for assignment in SIM Bank slots.</p>':
+  const jobHint=table==='bindings'?'<p class="field-hint">You can assign a SIM from an offline slot. The job waits for the slot and the GoIP line to connect.</p>':
     createsJob&&!communications?'<p class="field-hint">A job will be created with the status "Waiting for adapter". No command will be sent to a device.</p>':'';
   const configHint=table==='configs'?'<p class="field-hint">Only a redacted preview is saved. It cannot be used to restore the configuration.</p>':'';
   modal(create,`<form id="entity-form" ${managed?'data-create-setup':''} autocomplete="off">

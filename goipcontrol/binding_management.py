@@ -3,14 +3,15 @@
 from portal.resources import APIError
 
 from .gateway_sim import binding_reports
-from .native_simbank import assignment_availability
+from .native_simbank import bank_assignment_states
 
 
 def require_available_sim(db, sim):
     if not sim['enabled']:
         raise APIError(409, 'SIM disabled')
-    if not assignment_availability(db, [sim['id']]).get(sim['id'], True):
-        raise APIError(409, 'The SIM Bank slot must be online and report the selected SIM')
+    bank_card = bank_assignment_states(db, [sim['id']]).get(sim['id'])
+    if bank_card and not bank_card['assignment_available']:
+        raise APIError(409, 'The selected SIM has no eligible slot or the bank reports a different card')
 
 
 def require_unowned(db, binding):

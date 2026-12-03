@@ -14,15 +14,16 @@ LIVE_SLOT_JOINS = (
 
 ASSIGNMENT_AVAILABILITY = (
     'SELECT s.id,p.id AS slot_id,'
-    "COALESCE(ns.connection_id IS NOT NULL AND o.presence='present' AND o.power='on' AND s.enabled=1 "
+    "COALESCE(p.id IS NOT NULL AND o.presence IS DISTINCT FROM 'absent' AND s.enabled=1 "
     "AND bank.enabled=1 AND bank.group_id IS NOT DISTINCT FROM s.group_id "
-    "AND (o.iccid=s.iccid OR o.imsi=s.imsi) "
     "AND NOT COALESCE(o.iccid<>NULLIF(s.iccid,''),FALSE) "
     "AND NOT COALESCE(o.imsi<>NULLIF(s.imsi,''),FALSE) "
     "AND NOT COALESCE(ns.iccid<>NULLIF(s.iccid,''),FALSE) "
     "AND NOT COALESCE(ns.imsi<>NULLIF(s.imsi,''),FALSE) "
     "AND (s.source_id IS NULL OR (src.kind='dbl_sim_bank' AND src.enabled=1 AND src.device_id=bank.id)),"
-    'FALSE) AS assignment_available '
+    'FALSE) AS assignment_available, '
+    "COALESCE(ns.connection_id IS NOT NULL AND o.presence='present' AND o.power='on' "
+    'AND (o.iccid=s.iccid OR o.imsi=s.imsi),FALSE) AS slot_ready '
     'FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id '
     'LEFT JOIN slots p ON p.id=s.slot_id LEFT JOIN devices bank ON bank.id=COALESCE(p.device_id,src.device_id) '
     'LEFT JOIN simbank_card_observations o ON o.slot_id=p.id '
@@ -33,10 +34,10 @@ ASSIGNMENT_AVAILABILITY = (
 )
 
 
-def assignment_availability(db, sim_ids):
-    """Return readiness for bank SIMs that use the native Remote SIM listener."""
+def bank_assignment_states(db, sim_ids):
+    """Return manual assignment eligibility and current slot readiness."""
     records = db.execute(ASSIGNMENT_AVAILABILITY + ' AND s.id=ANY(?)', (sim_ids,))
-    return {item['id']: item['assignment_available'] for item in records}
+    return {item['id']: item for item in records}
 
 
 def newer_sequence(sequence, previous):
