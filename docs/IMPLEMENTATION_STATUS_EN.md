@@ -38,6 +38,8 @@ Schema 38 records when the server forwards the SIM Bank reset response to GoIP. 
 
 The **SIM Bank slots** table, assignment form, and API use the same physical SIM availability check. The check uses the current Remote SIM connection and the latest bank slot report. [Stage report](stage_reports/15_RESULT_EN.md#physical-sim-assignment-availability)
 
+The GoIP line shows the saved ATR and the recent trace of its authorized card exchanges. The plain TCP listener can retain a partial GET RESPONSE block for the reviewed Long Command profile. [Stage report](stage_reports/15_RESULT_EN.md#physical-get-response-framing-and-trace-retention)
+
 The listener can close a silent physical slot during a card exchange and wait for a new connection. The USSD form shows the current line and the reason it cannot send. The TCP and UDP checks use simulated equipment. [Stage report](stage_reports/15_RESULT_EN.md#silent-sim-bank-slot-and-ussd-line-selection)
 
 The listener waits 60 seconds for activity on an authenticated GoIP TCP session. A VPS report shows active slots, physical assignment history, and the served portal asset versions. Live recovery of the affected slot remains open. [Stage report](stage_reports/15_RESULT_EN.md#goip-idle-timeout-and-vps-report)

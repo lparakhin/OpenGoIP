@@ -29856,7 +29856,7 @@
     "/api/v1/lines/{id}/apdu": {
       "get": {
         "summary": "Read recent GoIP card exchanges",
-        "description": "Operator access to the line and the SIM in the exchange is required. The route stores at most 24 entries. Entries can contain APDU headers and status words. Card data is excluded. If the current assignment has no entries, the response can show the previous assignment for the same SIM and line. If the line has no assignment, the response can show the latest released exchange that the operator can access.",
+        "description": "Operator access to the line and the SIM in the exchange is required. The route stores at most 24 entries. Entries can contain APDU headers and status words. The optional wire_hex field contains complete ATR, PPS, procedure bytes, and supported file selection exchanges. If the current assignment has no entries, the response can show the previous assignment for the same SIM and line. If the line has no assignment, the response can show the latest released exchange that the operator can access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -29908,6 +29908,10 @@
                             "type": "string",
                             "maxLength": 14,
                             "minLength": 1
+                          },
+                          "wire_hex": {
+                            "type": "string",
+                            "maxLength": 776
                           }
                         },
                         "required": [

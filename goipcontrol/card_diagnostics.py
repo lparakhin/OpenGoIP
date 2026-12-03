@@ -1,4 +1,4 @@
-"""Card identities, observed ATRs, and bounded APDU metadata."""
+"""Card identities, observed ATRs, and bounded card exchange diagnostics."""
 
 from collections import deque
 from datetime import datetime, timezone
@@ -120,14 +120,20 @@ class Trace:
         self.phase = 'opaque'
         self.instruction = None
         self.width = 0
+        self.select_result_pending = False
+        self.show_response = False
 
-    def add(self, direction, kind, size, code=None):
-        self.items.append({'at': datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
-                           'direction': direction, 'kind': kind, 'bytes': size, 'code': code})
+    def add(self, direction, kind, size, code=None, *, wire_data=None):
+        event = {'at': datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
+                 'direction': direction, 'kind': kind, 'bytes': size, 'code': code}
+        if wire_data is not None:
+            event['wire_hex'] = hex_bytes(wire_data)
+        self.items.append(event)
         self.dirty = True
 
     def reset(self):
         self.phase = 'opaque'
+        self.select_result_pending = self.show_response = False
         self.add('to_card', 'reset', 0)
 
     def atr(self, raw, *, decode_t0=False):
@@ -135,23 +141,25 @@ class Trace:
         if parsed is None:
             self.add('from_card', 'fragment', len(raw))
             return
-        self.add('from_card', 'atr', len(raw))
+        self.add('from_card', 'atr', len(raw), wire_data=raw)
         if decode_t0 and parsed.protocols - {15} == {0}:
             self.phase = 'startup'
 
     def command(self, data):
         if self.phase == 'startup' and data == DEFAULT_PPS:
             self.phase = 'pps'
-            self.add('to_card', 'pps', len(data))
+            self.add('to_card', 'pps', len(data), wire_data=data)
             return
         if self.phase == 'write_data' and len(data) == self.width:
             self.phase = 'response'
             self.add('to_card', 'fragment', len(data))
             return
         if self.phase in ('startup', 'ready') and self.read_header(data):
-            self.add('to_card', 'command', len(data), hex_bytes(data[:5]))
+            safe_select = self.instruction == 0xA4 and data[2:5] == b'\x00\x00\x02' and len(data) == 7
+            self.add('to_card', 'command', len(data), hex_bytes(data[:5]), wire_data=data if safe_select else None)
             return
         self.phase = 'opaque'
+        self.select_result_pending = self.show_response = False
         self.add('to_card', 'fragment', len(data))
 
     def read_header(self, data):
@@ -165,39 +173,48 @@ class Trace:
         else:
             return False
         self.instruction = ins
+        self.show_response = self.select_result_pending and ins == 0xC0
+        self.select_result_pending = False
         return True
 
     def response(self, data):
         if self.phase == 'pps' and data == DEFAULT_PPS[1:]:
             self.phase = 'ready'
-            self.add('from_card', 'pps', len(data))
+            self.add('from_card', 'pps', len(data), wire_data=data)
             return
         if self.phase in ('read', 'response', 'write_header') and data == b'\x60':
-            self.add('from_card', 'procedure', 1)
+            self.add('from_card', 'procedure', 1, wire_data=data)
             return
         if self.phase == 'write_header' and data == bytes([self.instruction]):
             self.phase = 'write_data'
-            self.add('from_card', 'procedure', 1)
+            self.add('from_card', 'procedure', 1, wire_data=data)
             return
         if self.phase in ('read', 'response', 'write_header'):
             exact = len(data) == 2 or (self.phase == 'read' and len(data) == self.width + 3
                                       and data[0] == self.instruction)
             if exact and data[-2] != 0x60 and data[-2] >> 4 in (6, 9):
                 self.phase = 'ready'
-                self.add('from_card', 'status', len(data), hex_bytes(data[-2:]))
+                self.select_result_pending = self.instruction == 0xA4 and data[-2] in (0x61, 0x9F)
+                self.add('from_card', 'status', len(data), hex_bytes(data[-2:]),
+                         wire_data=data if self.show_response else None)
                 return
         self.phase = 'opaque'
+        self.select_result_pending = self.show_response = False
         self.add('from_card', 'fragment', len(data))
 
     def local_exchange(self, data, reply, exchange):
         if exchange is not None:
             size, header, status = exchange
-            self.add('to_card', 'command', size, hex_bytes(header))
-            self.add('from_card', 'status', len(reply), hex_bytes(status))
+            select = header == b'\xa0\xa4\x00\x00\x02' and len(data) == 7 and data.startswith(header)
+            show_response = self.select_result_pending and header[1] == 0xC0
+            self.select_result_pending = header[1] == 0xA4 and status[0] in (0x61, 0x9F)
+            self.add('to_card', 'command', size, hex_bytes(header), wire_data=data if select else None)
+            self.add('from_card', 'status', len(reply), hex_bytes(status), wire_data=reply if show_response else None)
         elif reply and data == DEFAULT_PPS and reply == DEFAULT_PPS[1:]:
-            self.add('to_card', 'pps', len(data))
-            self.add('from_card', 'pps', len(reply))
+            self.add('to_card', 'pps', len(data), wire_data=data)
+            self.add('from_card', 'pps', len(reply), wire_data=reply)
         else:
+            self.select_result_pending = False
             self.add('to_card', 'fragment', len(data))
             if reply:
                 self.add('from_card', 'fragment', len(reply))

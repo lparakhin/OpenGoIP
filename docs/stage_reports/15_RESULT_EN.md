@@ -525,3 +525,15 @@ The December 3 slot table at 23:08 Moscow time shows cards in slots 3 and 4 with
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL socket test checks the slot table and SIM list before A1, after A1 without a card report, with a matching RADMIN observation, with a conflicting IMSI, and after disconnect. It checks creation, replacement, retry, and removal. The Chromium test checks the availability column and the list in both assignment forms. |
+
+## Physical GET RESPONSE framing and trace retention
+
+The December 3 VPS export at 23:17 Moscow time shows that the server forwarded the 23-byte reset response from slot 103. It also forwarded a seven-byte card command and the bank's two-byte reply. The slot then went offline. The export does not identify the cause of the closure. The earlier capture `opengoip-both.UJuM1D.pcap` contains a valid 23-byte ATR from slot 103. The VPS trace at 18:01 contains complete 37-byte GET RESPONSE replies and a later SELECT without a reply.
+
+The plain TCP reader retains a partial GET RESPONSE block for the reviewed Long Command path. This change uses the recognized T=0 exchange and retains the signed header check. The original Scheduler uses the next header and the available receive data to split plain TCP messages. The firmware and the VPS trace show the expected block format. [Plain TCP rules](../NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp)
+
+The GoIP line shows the assigned card's saved ATR. The card trace includes complete ATR and supported file selection exchanges. The relay keeps recent trace entries when it reopens the same confirmed assignment. [Card diagnostics](../REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL socket test uses the observed ATR, splits a 37-byte reply across two TCP writes, and checks trace retention after a reconnect. The Chromium test checks the ATR and complete SELECT bytes in GoIP line properties. Verification on slot 103 after deployment remains open. |

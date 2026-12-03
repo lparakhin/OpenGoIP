@@ -172,17 +172,23 @@ try {
   await lineDetails.locator('.network-detail').getByText('Voice (CS)',{exact:true}).waitFor();
   await lineDetails.locator('.network-detail').getByText('Roaming unknown',{exact:true}).waitFor();
   assert.equal(await lineDetails.locator('.network-detail').getByText('LTE (EPS)',{exact:true}).count(),0);
-  const apdu = lineDetails.locator('[data-card-diagnostics]');
+  const apdu = lineDetails.locator('.card-diagnostics').filter({has:page.getByRole('heading',{name:'APDU exchange'})});
   await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();
-  await page.route('**/api/v1/lines/*/apdu',request=>request.fulfill({json:{connected:false,previous_assignment:true,items:[
-    {at:'2026-01-17T10:00:00.000Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7},
+  await page.route(/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/,request=>request.fulfill({json:{connected:false,previous_assignment:true,items:[
+    {at:'2026-01-17T10:00:00.000Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 7F 20'},
     {at:'2026-01-17T10:00:00.024Z',direction:'from_card',kind:'status',code:'9F 17',bytes:2},
   ]}}));
   await apdu.getByRole('button',{name:'Refresh APDU',exact:true}).click();
   await apdu.getByText('Previous assignment · Newest first',{exact:true}).waitFor();
-  await apdu.getByText('A0 A4 00 00 02',{exact:true}).waitFor();
+  await apdu.getByText('A0 A4 00 00 02 7F 20',{exact:true}).waitFor();
   await apdu.getByText('9F 17',{exact:true}).waitFor();
-  await page.unroute('**/api/v1/lines/*/apdu');
+  await page.unroute(/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/);
+  await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
+  const assignedLine=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture gateway'}).filter({
+    has:page.getByRole('cell',{name:'1',exact:true}),
+  });
+  await assignedLine.getByRole('button',{name:'Open',exact:true}).click();
+  await lineDetails.getByText('3B 00',{exact:true}).waitFor();
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
 
   await page.goto(new URL('#messages',fixture.url).href);

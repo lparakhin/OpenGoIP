@@ -790,7 +790,8 @@ operation('get', '/api/v1/lines/{id}/apdu', 'Read recent GoIP card exchanges',
           params=[{'name': 'sim_id', 'in': 'query', 'schema': {'type': 'string'},
                    'description': 'Return conflict if this SIM is no longer assigned to the line.'}],
           description='Operator access to the line and the SIM in the exchange is required. The route stores at most 24 entries. '
-                      'Entries can contain APDU headers and status words. Card data is excluded. '
+                      'Entries can contain APDU headers and status words. The optional wire_hex field contains '
+                      'complete ATR, PPS, procedure bytes, and supported file selection exchanges. '
                       'If the current assignment has no entries, the response can show the previous assignment for the same SIM and line. '
                       'If the line has no assignment, the response can show the latest released exchange that the operator can access.')
 apdu_fields = {
@@ -803,7 +804,9 @@ apdu_fields = {
 paths['/api/v1/lines/{id}/apdu']['get']['responses']['200']['content']['application/json']['schema'] = request({
     'connected': {'type': 'boolean'},
     'previous_assignment': {'const': True, 'description': 'The entries belong to an earlier assignment.'},
-    'items': {'type': 'array', 'maxItems': 24, 'items': request(apdu_fields, apdu_fields)},
+    'items': {'type': 'array', 'maxItems': 24, 'items': request({
+        **apdu_fields, 'wire_hex': {'type': 'string', 'maxLength': 776},
+    }, apdu_fields)},
 }, ('connected', 'items'))
 
 

@@ -347,7 +347,7 @@ class NativeRelay:
             if not self.valid_pair(pair, route):
                 return False
             previous = db.execute(
-                'SELECT r.job_id FROM native_sim_routes r,job_attempts a,job_plans p,devices d,device_profiles f '
+                'SELECT r.job_id,r.apdu_trace FROM native_sim_routes r,job_attempts a,job_plans p,devices d,device_profiles f '
                 'WHERE r.binding_id=? AND r.generation=? AND r.slot_id IS NOT DISTINCT FROM ? AND r.closed_at IS NOT NULL '
                 "AND a.id=r.attempt_id AND a.phase='succeeded' AND p.job_id=r.job_id "
                 f'AND d.id=p.device_id AND f.id=p.profile_id AND {jobs.SIM_ROUTE_PROFILE}',
@@ -364,12 +364,13 @@ class NativeRelay:
                     return False
             db.execute(
                 'UPDATE native_sim_routes SET line_session=?,bank_session=?,softsim_fence=?,reset_at=NULL,atr_at=NULL,card_at=NULL,'
-                "card_started_at=NULL,apdu_trace='[]',closed_at=NULL,observed_at=clock_timestamp() WHERE binding_id=?",
+                "card_started_at=NULL,closed_at=NULL,observed_at=clock_timestamp() WHERE binding_id=?",
                 (route.line.connection_id, route.bank.connection_id if route.bank else None,
                  route.local.card.grant.fence if route.local else None, route.binding_id),
             )
             if route.bank:
                 route.bank_identity_fields = self.bank_identity_fields(pair)
+            route.trace.items.extend(previous['apdu_trace'])
             route.restart_after_peer = needs_modem_restart(db, pair)
             return True
 
@@ -467,6 +468,12 @@ class NativeRelay:
     def expects_bank_atr(self, session):
         route = self.routes.get(session.connection_id) if session else None
         return route is None or (route.bank is session and not route.bank_data)
+
+    def bank_get_response_size(self, session):
+        route = self.routes.get(session.connection_id) if session else None
+        if route and route.bank is session and route.ghsfvt_long and route.pending_get_response:
+            return (route.pending_get_response[4] or 256) + 3
+        return None
 
     async def handle(self, session, frame, peer):
         async with self.lock:

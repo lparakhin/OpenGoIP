@@ -354,7 +354,8 @@ async function showCardDiagnostics(pane){
         }
         const rows=[...result.items].reverse().map(item=>'<tr><td>'+esc(cardExchangeTime.format(new Date(item.at)))+
             '</td><td>'+(item.direction==='to_card'?'GoIP → SIM':'SIM → GoIP')+'</td><td>'+
-            esc(cardExchangeLabels[item.kind])+'</td><td>'+(item.code?'<code>'+esc(item.code)+'</code>':'—')+
+            esc(cardExchangeLabels[item.kind])+'</td><td>'+(item.wire_hex||item.code?
+                '<code>'+esc(item.wire_hex||item.code)+'</code>':'—')+
             '</td><td>'+esc(item.bytes)+'</td></tr>').join('');
         const pathState=result.previous_assignment?'Previous assignment':result.connected?'Current SIM path':'Closed SIM path';
         output.innerHTML=rows?'<p class="muted">'+pathState+
@@ -1490,7 +1491,10 @@ function detail(id){
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
   let diagnostics='';
   if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
-  if(s.table==='lines'&&me.role!=='viewer')diagnostics=cardDiagnosticsSection(id,{apdu:true});
+  if(s.table==='lines'){
+    if(r.sim_id)diagnostics=cardDiagnosticsSection(r.sim_id);
+    if(me.role!=='viewer')diagnostics+=cardDiagnosticsSection(id,{apdu:true,simId:r.sim_id});
+  }
   if(s.table==='bindings'){
     diagnostics=cardDiagnosticsSection(r.sim_id);
     if(r.desired_state==='bound'&&me.role!=='viewer'){

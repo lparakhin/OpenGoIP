@@ -559,8 +559,9 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(await receive(24), wire.ControlFrame(ID, 91, 1).encode() + wire.ControlFrame(ID, 40).encode())
             reset = wire.SignedFrame.decode(await send(50, ID))
             self.assertEqual(await bank_packet(), reset.relay(bank_id))
-            fresh_atr = await send_bank(0, 22, b'\x3b\x00')
-            self.assertEqual(await receive(34), fresh_atr.relay(ID))
+            physical_atr = bytes.fromhex('3B9F96803FC3A08031E073FE211B640740770082900075')
+            fresh_atr = await send_bank(0, 22, physical_atr)
+            self.assertEqual(await receive(32 + len(physical_atr)), fresh_atr.relay(ID))
 
             select = wire.SignedFrame.decode(await send(0, 7, bytes.fromhex('a0a40000027f20')))
             self.assertEqual(await bank_packet(39), select.relay(bank_id))
@@ -578,7 +579,14 @@ class RemoteSimRegistrationTests(PostgresCase):
             with self.assertRaises(TimeoutError):
                 await asyncio.wait_for(bank_reader.read(1), 0.2)
             card_payload = b'\xc0' + b'\x35' * 34 + b'\x90\x00'
-            card_data = await send_bank(0, 10, card_payload)
+            card_data = wire.SignedFrame.build(bank_id, 0, wire.BANK, 10, PASSWORD.encode(), card_payload)
+            encoded = card_data.encode()
+            bank_writer.write(encoded[:42])
+            await bank_writer.drain()
+            with self.assertRaises(TimeoutError):
+                await asyncio.wait_for(receive(1), 0.1)
+            bank_writer.write(encoded[42:])
+            await bank_writer.drain()
             self.assertEqual(await receive(69), card_data.relay(ID))
             # A completed read does not block the same header in a later exchange.
             select = wire.SignedFrame.decode(await send(0, 12, select.payload))
@@ -604,12 +612,15 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(admin.get(line_path + '/apdu', params={'sim_id': card['id']}).json(), trace)
             self.assertEqual(admin.get(line_path + '/apdu', params={'sim_id': 'previous-card'}).status_code, 409)
             self.assertEqual([(event['kind'], event['code'], event['bytes']) for event in trace['items']],
-                             [('reset', None, 0), ('atr', None, 2),
+                             [('reset', None, 0), ('atr', None, 23),
                               ('command', 'A0 A4 00 00 02', 7), ('status', '9F 22', 2),
                               ('command', 'A0 C0 00 00 22', 5), ('procedure', None, 1),
                               ('status', '90 00', 37),
                               ('command', 'A0 A4 00 00 02', 7), ('status', '9F 22', 2),
                               ('command', 'A0 C0 00 00 22', 5), ('status', '90 00', 37)])
+            self.assertEqual(trace['items'][1]['wire_hex'], physical_atr.hex(' ').upper())
+            self.assertEqual(trace['items'][2]['wire_hex'], 'A0 A4 00 00 02 7F 20')
+            self.assertEqual(trace['items'][6]['wire_hex'], card_payload.hex(' ').upper())
             async with asyncio.timeout(3):
                 while admin.get(path).json()['remote_sim_path'] != 'relay_confirming':
                     await asyncio.sleep(0.02)
@@ -659,14 +670,15 @@ class RemoteSimRegistrationTests(PostgresCase):
             async with asyncio.timeout(3):
                 while True:
                     trace = admin.get(line_path + '/apdu').json()
-                    if trace['connected'] and trace['items']:
+                    if trace['connected'] and trace['items'][-1]['kind'] == 'reset':
                         break
                     await asyncio.sleep(0.02)
+            self.assertIn(physical_atr.hex(' ').upper(), [item.get('wire_hex') for item in trace['items']])
             write('POST', f"bindings/{assignment['id']}/actions", {'action': 'release', 'expected_generation': 1})
             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
             self.assertEqual(admin.get(line_path + '/apdu').json(),
                              {'items': trace['items'], 'connected': False, 'previous_assignment': True})
-            self.assertEqual(admin.get(f"/api/v1/sims/{card['id']}/atr").json()['atr'], '3B00')
+            self.assertEqual(admin.get(f"/api/v1/sims/{card['id']}/atr").json()['atr'], physical_atr.hex().upper())
         finally:
             bank_writer.close()
             await bank_writer.wait_closed()

@@ -125,7 +125,8 @@ ORDER BY e.last_at DESC, e.id DESC LIMIT 50;
 
 \echo 'APDU trace for the most recent closed exchange'
 SELECT (e.item->>'at')::timestamptz AS at, e.item->>'direction' AS direction,
-       e.item->>'kind' AS kind, e.item->>'code' AS code, e.item->>'bytes' AS bytes
+       e.item->>'kind' AS kind, e.item->>'bytes' AS bytes,
+       COALESCE(e.item->>'wire_hex',e.item->>'code') AS hex
 FROM native_sim_routes r
 CROSS JOIN LATERAL jsonb_array_elements(r.apdu_trace) WITH ORDINALITY AS e(item,pos)
 WHERE r.binding_id=:'closed_binding'
@@ -137,7 +138,11 @@ SELECT a.observed_at, a.source, upper(encode(a.atr, 'hex')) AS atr
 FROM remote_sim_credentials c
 JOIN slots s ON s.device_id=c.device_id AND s.ordinal=c.ordinal
 JOIN sims i ON i.slot_id=s.id
-JOIN sim_atrs a ON a.sim_id=i.id AND a.iccid=i.iccid AND a.imsi=i.imsi
+JOIN sim_atrs a ON a.sim_id=i.id
+ AND ((a.iccid=i.iccid AND a.imsi=i.imsi)
+      OR ((NULLIF(a.iccid,'')=i.iccid OR NULLIF(a.imsi,'')=i.imsi)
+          AND NOT COALESCE(NULLIF(a.iccid,'')<>NULLIF(i.iccid,''),FALSE)
+          AND NOT COALESCE(NULLIF(a.imsi,'')<>NULLIF(i.imsi,''),FALSE)))
 WHERE c.role=1 AND c.wire_id=:'slot_wire'::bigint;
 \endif
 

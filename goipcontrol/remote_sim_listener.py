@@ -311,7 +311,7 @@ class PlainTcpPackets:
         except asyncio.IncompleteReadError as error:
             raise asyncio.IncompleteReadError(prefix + error.partial, size) from error
 
-    async def read(self, session, startup_identity, *, established=False, expecting_bank_atr):
+    async def read(self, session, startup_identity, *, established=False, expecting_bank_atr, get_response_size=None):
         self.command = None
         first = await self.exact(1) if established or session is not None else b''
         async with asyncio.timeout(FIRST_REGISTRATION_SECONDS if first else None):
@@ -335,7 +335,8 @@ class PlainTcpPackets:
             try:
                 if self.command in (0, *wire.MODULE_TEXT_REPORTS):
                     bank_atr = command == 0 and role == wire.BANK and (not established or expecting_bank_atr())
-                    return header + await self.variable_body(session, command, bank_atr=bank_atr)
+                    read_size = get_response_size() if command == 0 and role == wire.BANK and get_response_size else None
+                    return header + await self.variable_body(session, command, bank_atr=bank_atr, read_size=read_size)
                 size = wire.BANK_TEXT_LENGTHS.get(command, 0) if role == wire.BANK else 0
                 return header + await self.exact(size)
             except asyncio.IncompleteReadError as error:
@@ -343,7 +344,7 @@ class PlainTcpPackets:
                 expected = len(header) + error.expected if error.expected is not None else None
                 raise asyncio.IncompleteReadError(header + error.partial, expected) from error
 
-    async def variable_body(self, session, command, *, bank_atr):
+    async def variable_body(self, session, command, *, bank_atr, read_size=None):
         marker = struct.pack('<II', wire.DEVICE_MAGIC, session.wire_id)
         width = records.SIGNED_LENGTH
         card = command == 0
@@ -378,6 +379,15 @@ class PlainTcpPackets:
                             return self.take(length)
                 except ValueError:
                     pass
+            read_pending = False
+            # Keep a partial Long Command block after the C0 procedure byte.
+            if read_size and len(self.pending) > 1 and self.pending[0] == 0xC0:
+                read_pending = len(self.pending) < read_size
+                if not read_pending:
+                    tail = self.pending[read_size:]
+                    sw1 = self.pending[read_size - 2]
+                    if sw1 != 0x60 and sw1 >> 4 in (6, 9) and marker.startswith(tail):
+                        return self.take(read_size)
             # Plain firmware omits lengths. Prefer authenticated headers between frames.
             # A lone variable-length frame uses a receive gap.
             if not incomplete_header:
@@ -386,8 +396,9 @@ class PlainTcpPackets:
                 incomplete_header = any(self.pending.endswith(marker[:size])
                                         for size in range(4, len(marker)))
             gap = PLAIN_TCP_CARD_GAP if card else PLAIN_TCP_REPORT_GAP
-            timeout = FIRST_REGISTRATION_SECONDS if atr_pending or incomplete_header or (card and not self.pending) else gap
-            if not (incomplete_header or atr_pending) and any(
+            waiting = atr_pending or incomplete_header or read_pending or (card and not self.pending)
+            timeout = FIRST_REGISTRATION_SECONDS if waiting else gap
+            if not waiting and any(
                 self.pending.endswith(marker[:size]) for size in range(1, 4)
             ):
                 # A following header can split inside the magic or endpoint ID.
@@ -397,8 +408,7 @@ class PlainTcpPackets:
                 async with receive_deadline:
                     chunk = await self.reader.read(room)
             except TimeoutError:
-                if (receive_deadline.expired() and not (incomplete_header or atr_pending)
-                        and len(self.pending) <= limit and (self.pending or not card)):
+                if receive_deadline.expired() and not waiting and len(self.pending) <= limit:
                     return self.take(len(self.pending))
                 raise
             if not chunk:
@@ -472,6 +482,9 @@ class SimConnections:
         def expecting_bank_atr():
             return self.relay.expects_bank_atr(relay_session)
 
+        def get_response_size():
+            return self.relay.bank_get_response_size(relay_session)
+
         try:
             while True:
                 generation = admitted.generation if admitted else None
@@ -486,7 +499,8 @@ class SimConnections:
                     async with deadline:
                         if plaintext:
                             packet = await plaintext.read(admitted, startup_identity, established=established,
-                                                          expecting_bank_atr=expecting_bank_atr)
+                                                          expecting_bank_atr=expecting_bank_atr,
+                                                          get_response_size=get_response_size)
                         elif admitted:
                             packet = await read_encrypted_packet(reader, admitted.cipher, established=True)
                         else:
