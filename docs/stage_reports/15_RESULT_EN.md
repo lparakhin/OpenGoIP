@@ -447,3 +447,15 @@ The line properties can show a released exchange after the user removes the assi
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, IAM-02, IAM-03, UI-02 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` exercises the released SoftSIM and physical histories. The operator with access to the line alone receives no entries for a SIM outside their scope. The OpenAPI contract describes the history response. |
+
+## Diagnostics in SIM bindings and portal script delivery
+
+The December 3 screenshots at 12:17 Moscow time show A1 from slot 132 and repeated A50 from GoIP line 9011101 while the SIM path was unavailable. The new physical assignment for slot 103 was created at 12:12. Slot 103 last registered at 12:07. In the screenshot at 12:18, the selected slot was offline. The screenshots do not include the reason for the disconnect.
+
+The user still saw no ATR or APDU headings even though a previous report had verified the unversioned script URL. The portal now uses a file name that contains part of the script hash. The installer and the VPS report check the script at the URL in the served HTML. The VPS report gives the selected slot its own event list so that repeated gateway keepalives cannot hide the slot's last events.
+
+The active binding detail now includes ATR and APDU sections. The APDU request includes the displayed SIM ID. The API returns a conflict if another SIM is assigned to the line before the request arrives. The APDU path checks both required TCP sessions. The listener saves the final exchange before it reports a disconnected endpoint as offline.
+
+| Requirement | Verification |
+|---|---|
+| UI-02, SIM-06, IAM-02, IAM-03 | The PostgreSQL contract test checks the hashed script URL against the script bytes. The browser test opens SIM card, GoIP line, and active binding properties. The native relay test checks APDU retrieval for the expected SIM and rejection for a different SIM. Live slot 103 recovery requires verification on the installed equipment. |

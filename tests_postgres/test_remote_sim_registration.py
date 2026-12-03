@@ -562,6 +562,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                         break
                     await asyncio.sleep(0.05)
             self.assertTrue(trace['connected'])
+            self.assertEqual(admin.get(line_path + '/apdu', params={'sim_id': card['id']}).json(), trace)
+            self.assertEqual(admin.get(line_path + '/apdu', params={'sim_id': 'previous-card'}).status_code, 409)
             self.assertEqual([(event['kind'], event['code'], event['bytes']) for event in trace['items']],
                              [('reset', None, 0), ('atr', None, 2),
                               ('command', 'A0 A4 00 00 02', 7), ('status', '9F 17', 2),

@@ -36,7 +36,7 @@ def sqlite_fixture(state, password, credentials):
 
 
 def seed_network_fixture(settings, actor):
-    from goipcontrol import gateway_registration, gateway_sim
+    from goipcontrol import card_diagnostics, gateway_registration, gateway_sim
     from goipcontrol.database import Connection
     from goipcontrol.device_connections import rejected, write
     from goipcontrol.network_api import configure
@@ -66,6 +66,9 @@ def seed_network_fixture(settings, actor):
         for index, line in enumerate(lines):
             sim = create('sims', label='Fixture subscription', group_id=group,
                          imsi=f'25001012345678{index}', iccid=f'891234567890123456{index}', phone='+12025550101')
+            if index == 0:
+                card = db.execute('SELECT id,iccid,imsi FROM sims WHERE id=?', (sim,)).fetchone()
+                card_diagnostics.save_atr(db, card, bytes.fromhex('3B00'), 'sim_bank')
             binding = create('bindings', sim_id=sim, line_id=line['id'])
             db.execute("UPDATE bindings SET observed_state='bound' WHERE id=?", (binding,))
         gateway_registration.write(db, settings, actor, device, 'POST', {

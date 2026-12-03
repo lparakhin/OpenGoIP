@@ -49,6 +49,8 @@ On TCP with RC4, the listener uses the eligible transport keys to read the lengt
 
 Open a SIM in **SIM cards** to see its ATR. For a physical SIM, the detail shows the source and time of the last valid ATR. For SoftSIM, the detail shows the ATR from the card template. To inspect a card exchange, open the line in **GoIP lines** and select **Refresh APDU**. Operators and administrators can see up to 24 events. If the line has no assignment, **Previous assignment** shows the last released exchange that the user can access for the line. If the line has an assignment with no events, the previous exchange must also be for the same SIM. An event can show an APDU header or a response status word. The portal shows only the size and direction of data fragments that it cannot classify. The log excludes command and response bodies.
 
+Open an active assignment in **SIM bindings** to see its ATR and APDU sections together. The ATR can show a saved value while the SIM Bank slot is offline. The APDU section checks that the SIM in the assignment is still the assigned SIM on the line. Reopen the assignment if the SIM changes.
+
 Open **Device connections** and select **Remote SIM** and **All devices** to inspect rejections. A password or signature mismatch means the wire ID matches an enabled endpoint and the signature check failed. A reported wire ID on a rejection is an unverified value from the packet. No passwords or signatures appear in the log.
 
 After a slot registers, the bank's IMSI and ICCID reports add or update the card in **SIM cards**. The bank can report the identifiers separately. The slot view shows the card's presence as soon as it registers.

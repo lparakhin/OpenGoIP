@@ -30026,6 +30026,14 @@
         ],
         "parameters": [
           {
+            "name": "sim_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Return conflict if this SIM is no longer assigned to the line."
+          },
+          {
             "name": "id",
             "in": "path",
             "required": true,

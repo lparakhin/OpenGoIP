@@ -20,9 +20,10 @@ report_portal() {
     shift 2
     local -a fetch=(curl --noproxy '*' -fsS --max-time 5 "$@")
     if "${fetch[@]}" "$origin/" -o "$scratch/index.html" &&
-       "${fetch[@]}" "$origin/app.js" -o "$scratch/app.js"; then
+       asset_tag=$(sed -nE 's@.*src="(/assets/app-[0-9a-f]{16}\.js|/app\.js(\?v=[0-9a-f]+)?)".*@\1@p' "$scratch/index.html") &&
+       [[ -n $asset_tag ]] &&
+       "${fetch[@]}" "$origin$asset_tag" -o "$scratch/app.js"; then
         script_hash=$(sha256sum "$scratch/app.js" | cut -d ' ' -f 1)
-        asset_tag=$(sed -nE 's/.*src="(\/?app\.js(\?v=[0-9a-f]+)?)[^"]*".*/\1/p' "$scratch/index.html")
         if grep -Fq 'data-card-diagnostics' "$scratch/app.js"; then diagnostics=present; fi
         printf '%s  app.js=%s  index=%s  ATR/APDU=%s\n' "$label" "$script_hash" "${asset_tag:-unknown}" "$diagnostics"
     else
@@ -66,12 +67,17 @@ JOIN simbank_native_slots n ON n.generation=c.generation AND n.connection_id IS 
 WHERE selected.role=1 AND selected.wire_id=:'slot_wire'::bigint
 ORDER BY c.wire_id;
 
-\echo 'Most recent Remote SIM events for the line and slot'
+\echo 'Most recent SIM Bank slot events'
 SELECT last_at, wire_id, peer_port, result, native_command AS cmd, native_payload_bytes AS bytes, reason, count
 FROM device_connections
-WHERE service='sim' AND last_at>=now()-interval '30 minutes'
-  AND ((native_role=2 AND wire_id=:'line_wire'::bigint) OR (native_role=1 AND wire_id=:'slot_wire'::bigint))
-ORDER BY last_at DESC, id DESC LIMIT 50;
+WHERE service='sim' AND native_role=1 AND wire_id=:'slot_wire'::bigint AND last_at>=now()-interval '1 day'
+ORDER BY last_at DESC, id DESC LIMIT 25;
+
+\echo 'Most recent GoIP line events'
+SELECT last_at, wire_id, peer_port, result, native_command AS cmd, native_payload_bytes AS bytes, reason, count
+FROM device_connections
+WHERE service='sim' AND native_role=2 AND wire_id=:'line_wire'::bigint AND last_at>=now()-interval '30 minutes'
+ORDER BY last_at DESC, id DESC LIMIT 25;
 
 \if :has_card_diagnostics
 \echo 'Physical SIM assignment history on this GoIP line'

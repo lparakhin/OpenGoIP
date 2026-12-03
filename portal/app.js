@@ -322,15 +322,22 @@ function atrDetails(atr,source,observedAt){
             (observedAt?' · '+date(observedAt):''))+'</p>';
 }
 
-async function showCardDiagnostics(id){
-    const pane=$('#modal-content [data-card-diagnostics]');
-    if(!pane||pane.dataset.cardDiagnostics!==id)return;
+function cardDiagnosticsSection(id,{apdu=false,simId=''}={}){
+    return `<section class="card-diagnostics" data-card-diagnostics="${esc(id)}" data-assigned-sim="${esc(simId)}">
+      <h3>${apdu?'APDU exchange':'ATR'}</h3>
+      ${apdu?'<button type="button" class="small" data-card-diagnostics-refresh>Refresh APDU</button>':''}
+      <div data-diagnostics-output aria-live="polite"><p class="muted">Loading…</p></div></section>`;
+}
+
+async function showCardDiagnostics(pane){
     const output=pane.querySelector('[data-diagnostics-output]');
     const refresh=pane.querySelector('[data-card-diagnostics-refresh]');
     if(refresh)refresh.disabled=true;
     try{
-        const path=encodeURIComponent(id);
-        const result=await api(refresh?'lines/'+path+'/apdu':'sims/'+path+'/atr');
+        const path=encodeURIComponent(pane.dataset.cardDiagnostics);
+        const simId=pane.dataset.assignedSim;
+        const scope=simId?'?'+new URLSearchParams({sim_id:simId}):'';
+        const result=await api(refresh?'lines/'+path+'/apdu'+scope:'sims/'+path+'/atr');
         if(!pane.isConnected||!$('#modal').open)return;
         if(!refresh){
             output.innerHTML=atrDetails(result.atr,result.source,result.observed_at);
@@ -1445,11 +1452,15 @@ function detail(id){
   const fields=line?lineFields.filter(key=>Object.hasOwn(r,key)&&(r[key]!=null||key==='last_seen')):
     Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','saved_identifiers'].includes(key));
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
-  const atr=summaryEnabled&&s.table==='sims';
-  const diagnostics=atr||(line&&me.role!=='viewer')?`<section class="card-diagnostics" data-card-diagnostics="${esc(id)}">
-    <h3>${atr?'ATR':'APDU exchange'}</h3>
-    ${atr?'':`<button type="button" class="small" data-card-diagnostics-refresh="${esc(id)}">Refresh APDU</button>`}
-    <div data-diagnostics-output aria-live="polite"><p class="muted">Loading…</p></div></section>`:'';
+  let diagnostics='';
+  if(summaryEnabled&&s.table==='sims')diagnostics=cardDiagnosticsSection(id);
+  if(line&&me.role!=='viewer')diagnostics=cardDiagnosticsSection(id,{apdu:true});
+  if(summaryEnabled&&s.table==='bindings'){
+    diagnostics=cardDiagnosticsSection(r.sim_id);
+    if(r.desired_state==='bound'&&me.role!=='viewer'){
+      diagnostics+=cardDiagnosticsSection(r.line_id,{apdu:true,simId:r.sim_id});
+    }
+  }
   modal(title,`${diagnostics}<div class="detail-grid">${fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,r[key])}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.gatewayRegistration){
@@ -1509,7 +1520,9 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     cache.lines=Object.fromEntries(items.map(line=>[line.id,line]));
     showDialTest();return;
   }if(button.dataset.ussdRefresh){await showUssd(button.dataset.ussdRefresh);return;}
-  if(button.dataset.cardDiagnosticsRefresh){await showCardDiagnostics(button.dataset.cardDiagnosticsRefresh);return;}
+  if(button.hasAttribute('data-card-diagnostics-refresh')){
+    await showCardDiagnostics(button.closest('[data-card-diagnostics]'));return;
+  }
   if(button.dataset.callDetail){await showCall(button.dataset.callDetail);return;}
   if(button.dataset.callCancel){
     await api('sim-activity-runs/'+encodeURIComponent(button.dataset.callCancel)+'/cancel',{method:'POST',body:'{}'});
@@ -1518,7 +1531,8 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
   if(button.dataset.detail){
     if(route()==='ussd'&&summaryEnabled&&me.role!=='viewer'){await showUssd(button.dataset.detail);return;}
     detail(button.dataset.detail);
-    await Promise.all([showNetworkDetail(button.dataset.detail),showCardDiagnostics(button.dataset.detail)]);return;
+    await Promise.all([showNetworkDetail(button.dataset.detail),
+      ...Array.from(document.querySelectorAll('#modal-content [data-card-diagnostics]'),showCardDiagnostics)]);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
 document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id.startsWith('subscription-'))return;
 if(form.id==='ussd-menu-form'){

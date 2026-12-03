@@ -42,6 +42,7 @@ try {
     return layout;
   }
   await page.goto(fixture.url);
+  assert.match(await page.locator('head script[defer]').getAttribute('src'), /^\/assets\/app-[0-9a-f]{16}\.js$/);
   await page.getByLabel('Username').fill(fixture.username);
   await page.getByLabel('Password').fill(fixture.password);
   const eventStream=page.waitForResponse(response=>response.url().includes('/api/v1/dashboards/events?')&&response.ok());
@@ -350,7 +351,7 @@ try {
     await simRow.getByText(value,{exact:true}).waitFor();
   }
   await simRow.getByRole('button',{name:'Open',exact:true}).click();
-  await page.locator('#modal').getByText('No ATR has been observed for this card.',{exact:true}).waitFor();
+  await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
   await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
   const pending=await page.evaluate(async()=>{
     const {csrf}=await (await fetch('/api/v1/me')).json();
@@ -369,6 +370,14 @@ try {
     return 'Pending binding SIM';
   });
   await page.goto(new URL('#bindings',fixture.url).href);
+  const physicalBinding=page.getByRole('row').filter({hasText:'8912345678901234560'});
+  const apduRequest=page.waitForResponse(response=>response.url().includes('/apdu?sim_id=')&&response.ok());
+  await physicalBinding.getByRole('button',{name:'Open',exact:true}).click();
+  const bindingDetails=page.locator('#modal');
+  await bindingDetails.getByRole('heading',{name:'APDU exchange',exact:true}).waitFor();
+  await bindingDetails.getByText('3B 00',{exact:true}).waitFor();
+  await apduRequest;
+  await bindingDetails.getByRole('button',{name:'Close',exact:true}).click();
   const pendingRow=page.getByRole('row').filter({hasText:pending});
   await pendingRow.getByRole('button',{name:'Edit',exact:true}).waitFor();
   await pendingRow.getByRole('button',{name:'Retry',exact:true}).waitFor();

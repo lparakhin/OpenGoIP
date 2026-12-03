@@ -88,3 +88,5 @@ The native installer checks the packaged portal assets and the JavaScript served
 The authenticated GoIP TCP session allows a missed A1 at the measured 20-second interval. The VPS report checks the selected SIM Bank slot, physical assignment history, and the served ATR and APDU assets. Recovery of slot 103 on the operator's bank remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#goip-idle-timeout-and-vps-report)
 
 The GoIP line properties can show a released APDU exchange when the user has access to the line and the SIM. The December 3 VPS report confirmed stored ATR and APDU records and previous SMS and USSD results for slot 103. Its TCP timeout is still open for hardware diagnosis. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-sim-evidence-and-apdu-history-after-release)
+
+The active binding detail shows the stored ATR and the line exchange for its assigned SIM. The installer and the VPS report verify the script URL in the served HTML. The report lists slot and gateway events separately. [Stage 15 report](stage_reports/15_RESULT_EN.md#diagnostics-in-sim-bindings-and-portal-script-delivery)

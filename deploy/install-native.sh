@@ -321,11 +321,17 @@ systemctl restart nginx.service
 readiness_tls=()
 if [[ $tls_mode == local ]]; then readiness_tls=(--cacert "$cert_dir/fullchain.pem"); fi
 curl --noproxy '*' --max-time 12 -fsS "${readiness_tls[@]}" "https://$server_ip/ready" >/dev/null
-curl --noproxy '*' --max-time 12 -fsS "${readiness_tls[@]}" "https://$server_ip/app.js" -o "$scratch/served-app.js" ||
+portal_hash=$(sha256sum < "$source_dir/portal/app.js" | cut -d ' ' -f1)
+portal_script="/assets/app-${portal_hash:0:16}.js"
+curl --noproxy '*' --max-time 12 -fsS "${readiness_tls[@]}" "https://$server_ip/" -o "$scratch/served-index.html" ||
+    fail 'The HTTPS portal entry page is unavailable.'
+grep -Fq "src=\"$portal_script\"" "$scratch/served-index.html" ||
+    fail 'The HTTPS portal entry page does not reference the script from this checkout.'
+curl --noproxy '*' --max-time 12 -fsS "${readiness_tls[@]}" "https://$server_ip$portal_script" -o "$scratch/served-app.js" ||
     fail 'The HTTPS portal script is unavailable.'
 cmp -s "$source_dir/portal/app.js" "$scratch/served-app.js" ||
     fail 'The HTTPS portal script differs from the checkout. Check the Nginx portal configuration and running service.'
-printf 'Portal script SHA-256 %s\n' "$(sha256sum < "$scratch/served-app.js" | cut -d ' ' -f1)"
+printf 'Portal script %s\nPortal script SHA-256 %s\n' "$portal_script" "$portal_hash"
 curl --noproxy '*' --retry 5 --retry-delay 1 --max-time 12 -fsS \
     "${readiness_tls[@]}" "https://$server_ip:8443/_goip/ready" >/dev/null
 printf '\nPortal URL https://%s/\n' "$server_ip"

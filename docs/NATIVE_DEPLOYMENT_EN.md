@@ -143,7 +143,7 @@ git fetch origin main &&
 git show FETCH_HEAD:deploy/native/remote-sim-report | bash -s -- 9011101 103
 ```
 
-The report compares the checkout and served portal scripts, checks the selected TCP endpoints, and lists physical assignment results for the gateway line. It includes the saved ATR and the number of APDU events when schema 41 or later is available. The message and USSD counts use the SIM currently recorded in the selected slot. The report excludes message text and card data from APDU exchanges.
+The report compares the checkout with the script referenced by the portal entry page. It checks the selected TCP endpoints and shows a separate event history for each endpoint. The slot history covers up to one day. The report includes the saved ATR and the number of APDU events when schema 41 or later is available. The message and USSD counts use the SIM currently recorded in the selected slot. The report excludes message text and card data from APDU exchanges.
 
 Use this query to see events in chronological order. Each row gives the last event time and the count in a one-minute group.
 
@@ -213,7 +213,7 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
    The installer keeps the existing database and wrapping keys and applies any pending migrations. Use the existing portal account. The installer supports `--restore` for an empty recovery database.
 
-   The installer compares the portal assets in the Python package with the checkout before it switches releases. It compares the JavaScript served over HTTPS with the checkout and prints **Portal script SHA-256**. Reload any portal tabs that were open during the upgrade.
+   The installer compares the portal assets in the Python package with the checkout before it switches releases. It reads the HTTPS entry page and compares the script at the URL in that page with the checkout. The script file name includes part of its SHA-256 hash. The installer prints the script URL and the full hash. Reload any portal tabs that were open during the upgrade.
 
    If `GOIP_SOFTSIM_WRAPPING_KEY` is absent and the SoftSIM store is empty, the installer adds a key. Keep a new private copy of `/etc/opengoip/platform.env` after the upgrade. If the installer reports existing SoftSIM data with a missing key, restore the original SoftSIM key from the private configuration backup to use the existing profiles. [SoftSIM provisioning](SOFTSIM_LAB_EN.md#provision-a-laboratory-card)
 

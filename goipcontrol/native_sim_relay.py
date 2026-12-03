@@ -220,11 +220,14 @@ class NativeRelay:
             key = session.role, session.wire_id
             if self.sessions.get(key) is session:
                 del self.sessions[key]
-            if session.role == wire.BANK:
-                await asyncio.to_thread(self.close_bank_slot, session, reason)
-            else:
-                await asyncio.to_thread(self.close_line_session, session, peer, reason)
-            await self.close_route(session)
+            # Save the final exchange before the endpoint is reported offline.
+            try:
+                await self.close_route(session)
+            finally:
+                if session.role == wire.BANK:
+                    await asyncio.to_thread(self.close_bank_slot, session, reason)
+                else:
+                    await asyncio.to_thread(self.close_line_session, session, peer, reason)
 
     def close_line_session(self, session, peer, reason):
         with Connection(self.settings) as db, db.write_transaction():

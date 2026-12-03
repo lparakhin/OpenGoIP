@@ -35,6 +35,7 @@ SIM_LAB_STATUS = re.compile(r'/api/v1/bindings/([^/]+)/sim-lab')
 SIMBANK_SLOT_STATUS = re.compile(r'/api/v1/slots/([^/]+)/card')
 USSD_TRANSCRIPT = re.compile(r'/api/v1/ussd/([^/]+)/transcript')
 STATIC = Path(portal.__file__).resolve().parent
+PORTAL_SCRIPT = '/assets/app-' + sha256((STATIC / 'app.js').read_bytes()).hexdigest()[:16] + '.js'
 JSON_HEADERS = {'Content-Language': 'en', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
 STATIC_HEADERS = {
     **JSON_HEADERS,
@@ -270,8 +271,7 @@ def portal_file(name, media_type, remote_origin=None):
                    'Link':'</summary.js>; rel=preload; as=script, </summary.css>; rel=preload; as=style'}
         if remote_origin:
             headers['Content-Security-Policy'] += ' ' + remote_origin
-        version = sha256((STATIC / 'app.js').read_bytes()).hexdigest()[:16]
-        page = (STATIC / name).read_text(encoding='utf-8').replace('src="/app.js"', f'src="/app.js?v={version}"', 1)
+        page = (STATIC / name).read_text(encoding='utf-8').replace('src="/app.js"', f'src="{PORTAL_SCRIPT}"', 1)
         return Response(page, media_type=media_type, headers=headers)
     return FileResponse(STATIC / name, media_type=media_type, headers=headers)
 
@@ -425,6 +425,7 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
     for path, name, media_type in (
         ('/', 'index.html', 'text/html'),
         ('/app.js', 'app.js', 'text/javascript'),
+        (PORTAL_SCRIPT, 'app.js', 'text/javascript'),
         ('/style.css', 'style.css', 'text/css'),
         ('/summary.js', 'summary.js', 'text/javascript'),
         ('/summary.css', 'summary.css', 'text/css'),

@@ -73,18 +73,27 @@ def card_atr(db, sim):
     return {'atr': None, 'source': None, 'observed_at': None}
 
 
-def line_trace(db, user, line_id):
-    row(db, 'lines', line_id, user)
+def line_trace(db, user, line_id, *, sim_id=None):
+    line = row(db, 'lines', line_id, user)
     if user['role'] == 'viewer':
         raise APIError(403, 'An operator or administrator is required')
     binding = db.execute(
         "SELECT id,sim_id,generation FROM bindings WHERE line_id=? AND desired_state<>'released'", (line_id,),
     ).fetchone()
+    if sim_id is not None and (not binding or binding['sim_id'] != sim_id):
+        raise APIError(409, 'The assigned SIM changed. Reopen the assignment.')
     route = None
     if binding:
         row(db, 'sims', binding['sim_id'], user)
-        route = db.execute('SELECT apdu_trace AS items,closed_at IS NULL AS connected FROM native_sim_routes '
-                           'WHERE binding_id=? AND generation=?', (binding['id'], binding['generation'])).fetchone()
+        route = db.execute(
+            'SELECT r.apdu_trace AS items, r.closed_at IS NULL '
+            'AND EXISTS (SELECT 1 FROM remote_sim_credentials c WHERE c.device_id=? AND c.ordinal=? '
+            'AND c.role=2 AND c.tcp_connection_id=r.line_session) '
+            'AND (r.bank_session IS NULL OR EXISTS (SELECT 1 FROM simbank_native_slots n '
+            'WHERE n.slot_id=r.slot_id AND n.connection_id=r.bank_session)) AS connected '
+            'FROM native_sim_routes r WHERE r.binding_id=? AND r.generation=?',
+            (line['device_id'], line['ordinal'], binding['id'], binding['generation']),
+        ).fetchone()
         if route and route['items']:
             return route
     scope, values = visibility(db, user, 'bindings')

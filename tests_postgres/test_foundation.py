@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 import json
+from hashlib import sha256
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -93,9 +94,12 @@ class PostgresTests(PostgresCase):
             self.assertIn('id="login-form"', root.text)
             self.assertEqual(root.headers['content-language'], 'en')
             self.assertIn("frame-ancestors 'none'", root.headers['content-security-policy'])
-            self.assertRegex(root.text, r'src="/app\.js\?v=[0-9a-f]{16}"')
+            script = client.get('/app.js')
+            self.assertEqual(script.status_code, 200)
+            script_url = f'/assets/app-{sha256(script.content).hexdigest()[:16]}.js'
+            self.assertIn(f'src="{script_url}"', root.text)
+            self.assertEqual(client.get(script_url).content, script.content)
             self.assertEqual(root.headers['cache-control'], 'no-store')
-            self.assertEqual(client.get('/app.js').status_code, 200)
             schema = client.get('/openapi.json')
             self.assertEqual(schema.headers['content-language'], 'en')
             unknown = client.get('/api/v1/unknown')
