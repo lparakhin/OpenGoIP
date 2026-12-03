@@ -435,3 +435,15 @@ The read-only VPS report checks the portal asset hashes, the selected slot's reg
 |---|---|
 | SIM-06, SIM-07, SIM-08 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` passed 18 tests. The GoIP fixture accepts the next A1 after a simulated missed keepalive and closes the socket on a longer pause. |
 | SIM-06, USSD-01, UI-02 | `bash -n deploy/native/remote-sim-report` checks the report syntax. A PostgreSQL fixture checks its results after a physical assignment and a local HTTP fixture checks the asset tag and ATR/APDU marker. Live VPS verification is pending. |
+
+## Physical SIM evidence and APDU history after release
+
+The December 3 VPS report shows the same versioned portal script in the checkout, the local HTTP response, and the HTTPS response. The database is at schema 41. It has a saved ATR for the physical SIM in slot 103 and ten APDU events in its 01:01 Moscow time exchange. A successful assignment for slot 103 was created on December 2 at 18:15. The same SIM and line have four incoming SMS records and four USSD requests with replies.
+
+The latest A1 for slot 103 was at 11:24:17 Moscow time. The server recorded `tcp_transport_timeout` at 11:25:48. Slot 132 and the GoIP line still had TCP connections at 11:33. The report shows released physical assignments. The source of the transport silence for slot 103 remains unknown.
+
+The line properties can show a released exchange after the user removes the assignment. The response returns the latest closed exchange when the user has permission to see both the line and that SIM. An assigned line can show an earlier exchange only for the same SIM.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, IAM-02, IAM-03, UI-02 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` exercises the released SoftSIM and physical histories. The operator with access to the line alone receives no entries for a SIM outside their scope. The OpenAPI contract describes the history response. |

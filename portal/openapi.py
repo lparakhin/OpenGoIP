@@ -773,9 +773,10 @@ paths['/api/v1/sims/{id}/atr']['get']['responses']['200']['content']['applicatio
     'observed_at': {'type': ['string', 'null'], 'format': 'date-time'},
 }, ('atr', 'source', 'observed_at'))
 operation('get', '/api/v1/lines/{id}/apdu', 'Read recent GoIP card exchanges',
-          description='Operator access to the line and assigned SIM is required. The route stores at most 24 entries. '
+          description='Operator access to the line and the SIM in the exchange is required. The route stores at most 24 entries. '
                       'Entries can contain APDU headers and status words. Card data is excluded. '
-                      'If the current assignment has no entries, the response can show the previous assignment for the same SIM and line.')
+                      'If the current assignment has no entries, the response can show the previous assignment for the same SIM and line. '
+                      'If the line has no assignment, the response can show the latest released exchange that the operator can access.')
 apdu_fields = {
     'at': {'type': 'string', 'format': 'date-time'},
     'direction': {'enum': ['to_card', 'from_card']},

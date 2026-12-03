@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import gateway_registration, gateway_sim, native_softsim, remote_sim_listener
+from goipcontrol import card_diagnostics, gateway_registration, gateway_sim, native_softsim, remote_sim_listener
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH
@@ -332,6 +332,20 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
                             self.assertEqual(admin.get(path).json()['desired_state'], 'released')
                             if bench:
+                                history = admin.get(line_path + '/apdu').json()
+                                self.assertTrue(history['previous_assignment'])
+                                self.assertFalse(history['connected'])
+                                self.assertIn('90 00', [entry['code'] for entry in history['items']])
+                                operator = {'id': self.seed_user('line-operator', 'operator'), 'role': 'operator'}
+                                with Connection(self.settings) as db:
+                                    db.execute('BEGIN')
+                                    db.execute("INSERT INTO groups(id,name,created_at) VALUES('apdu-test','Line scope','fixture')")
+                                    db.execute("UPDATE devices SET group_id='apdu-test' WHERE id=?", (self.gateway,))
+                                    db.execute("INSERT INTO group_memberships(group_id,user_id) VALUES('apdu-test',?)",
+                                               (operator['id'],))
+                                    self.assertEqual(card_diagnostics.line_trace(db, operator, line),
+                                                     {'items': [], 'connected': False})
+                                    db.execute('ROLLBACK')
                                 await self.switch_to_bank(admin, csrf, server, send, receive, write, line, gateway_report)
                                 reassigned = write('POST', 'bindings', {'sim_id': card, 'line_id': line})
                                 status = admin.get(f"/api/v1/bindings/{reassigned['id']}").json()
@@ -598,9 +612,16 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(await receive(24), wire.ControlFrame(ID, 91, 1).encode() + wire.ControlFrame(ID, 40).encode())
             reset = wire.SignedFrame.decode(await send(50, ID))
             self.assertEqual(await bank_packet(), reset.relay(bank_id))
+            async with asyncio.timeout(3):
+                while True:
+                    trace = admin.get(line_path + '/apdu').json()
+                    if trace['connected'] and trace['items']:
+                        break
+                    await asyncio.sleep(0.02)
             write('POST', f"bindings/{assignment['id']}/actions", {'action': 'release', 'expected_generation': 1})
             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
-            self.assertEqual(admin.get(line_path + '/apdu').json(), {'items': [], 'connected': False})
+            self.assertEqual(admin.get(line_path + '/apdu').json(),
+                             {'items': trace['items'], 'connected': False, 'previous_assignment': True})
             self.assertEqual(admin.get(f"/api/v1/sims/{card['id']}/atr").json()['atr'], '3B00')
         finally:
             bank_writer.close()

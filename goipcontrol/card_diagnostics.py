@@ -6,6 +6,7 @@ import json
 
 from goipcore.card_transport import ATR
 from goipcore.softsim import TEMPLATES
+from portal.permissions import visibility
 from portal.resources import APIError, row
 
 from .simbank_observations import matches_card
@@ -77,20 +78,22 @@ def line_trace(db, user, line_id):
     if user['role'] == 'viewer':
         raise APIError(403, 'An operator or administrator is required')
     binding = db.execute(
-        "SELECT id,sim_id,generation FROM bindings WHERE line_id=? AND desired_state='bound'", (line_id,),
+        "SELECT id,sim_id,generation FROM bindings WHERE line_id=? AND desired_state<>'released'", (line_id,),
     ).fetchone()
-    if binding is None:
-        return {'items': [], 'connected': False}
-    row(db, 'sims', binding['sim_id'], user)
-    route = db.execute('SELECT apdu_trace AS items,closed_at IS NULL AS connected FROM native_sim_routes '
-                       'WHERE binding_id=? AND generation=?', (binding['id'], binding['generation'])).fetchone()
-    if route and route['items']:
-        return route
+    route = None
+    if binding:
+        row(db, 'sims', binding['sim_id'], user)
+        route = db.execute('SELECT apdu_trace AS items,closed_at IS NULL AS connected FROM native_sim_routes '
+                           'WHERE binding_id=? AND generation=?', (binding['id'], binding['generation'])).fetchone()
+        if route and route['items']:
+            return route
+    scope, values = visibility(db, user, 'bindings')
     previous = db.execute(
-        'SELECT r.apdu_trace AS items FROM native_sim_routes r JOIN bindings b ON b.id=r.binding_id '
-        "WHERE b.line_id=? AND b.sim_id=? AND b.desired_state='released' "
-        "AND r.closed_at IS NOT NULL AND r.apdu_trace<>'[]'::jsonb ORDER BY r.closed_at DESC,b.id LIMIT 1",
-        (line_id, binding['sim_id']),
+        'SELECT r.apdu_trace AS items FROM native_sim_routes r JOIN bindings ON bindings.id=r.binding_id '
+        "WHERE bindings.line_id=? AND bindings.sim_id=COALESCE(?,bindings.sim_id) AND bindings.desired_state='released' "
+        f"AND r.closed_at IS NOT NULL AND r.apdu_trace<>'[]'::jsonb AND ({scope}) "
+        'ORDER BY r.closed_at DESC,bindings.id LIMIT 1',
+        (line_id, binding['sim_id'] if binding else None, *values),
     ).fetchone()
     if previous:
         return {'items': previous['items'], 'connected': False, 'previous_assignment': True}
