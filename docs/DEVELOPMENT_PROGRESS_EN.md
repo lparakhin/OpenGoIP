@@ -94,3 +94,5 @@ The active binding detail shows the stored ATR and the line exchange for its ass
 The assignment selector shows the SIM Bank and physical slot number. The GHSFVT Long Command relay waits for the first bank reset reply while the GoIP repeats A50. The December 3 disconnect still requires bench verification. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-reset-retries-and-slot-selection)
 
 The physical GHSFVT Long Command relay forwards one copy of a recognized T=0 GSM GET RESPONSE while the bank reply is pending. The December 3 VPS trace confirms two ATRs and one complete GET RESPONSE reply on slot 103. The reason for the next missing bank reply remains open. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-get-response-exchange)
+
+The Linux Remote SIM listener now records TCP acknowledgment of A50 at a SIM Bank reset timeout. The December 3 VPS log confirms this timeout on slot 103. The capture began after the closure, so delivery of that reset remains unknown. [Stage 15 report](stage_reports/15_RESULT_EN.md#tcp-acknowledgment-at-sim-bank-reset-timeout)

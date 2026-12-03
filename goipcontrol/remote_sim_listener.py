@@ -529,7 +529,7 @@ class SimConnections:
                         )
                         keep_socket_alive(writer)
                         await self.relay.register(relay_session)
-                    writer.write(admitted.reply)
+                    relay_session.write(admitted.reply)
                     await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
                 elif not established and admitted.role == wire.BANK:
                     native_simbank.remember_startup_identity(startup_identities, admitted.frame)

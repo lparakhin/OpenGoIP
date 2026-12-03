@@ -1,6 +1,7 @@
 import asyncio
 from errno import ECONNRESET, ETIMEDOUT
 import socket
+import sys
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -461,6 +462,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual((bank['ready'], bank['connected_slots']), (0, 0))
             self.assertEqual(offline['lines'][0]['remote_sim_path'], 'bank_sim_registration_missing')
             self.assertTrue(any(event['kind'] == 'bank_slot_reset_timeout' for event in offline['events']))
+            if sys.platform == 'linux':
+                self.assertTrue(any(event['kind'] == 'bank_reset_tcp_acked' for event in offline['events']))
             self.assertTrue(any(incident['title'] == 'SIM Bank slot has no TCP connection' for incident in offline['incidents']))
             bank_reader, bank_writer = await asyncio.open_connection(*server.sockets[0].getsockname())
             await send_bank(76, 11, imsi.encode())

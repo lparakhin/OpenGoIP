@@ -3,6 +3,9 @@
 import asyncio
 from dataclasses import dataclass, field
 import logging
+import socket
+import struct
+import sys
 from time import monotonic
 
 from goipcore import sim_transport as wire
@@ -20,6 +23,7 @@ LOG = logging.getLogger(__name__)
 TCP_MODES = ('tcp', 'tcp_rc4')
 TCP_TRANSPORT_TIMEOUT = 'tcp_transport_timeout'
 TCP_PEER_RESET = 'tcp_peer_reset'
+TCP_ESTABLISHED = b'\x01'
 BANK_RESPONSE_SILENCE_SECONDS = 35
 ATTEMPT_SECONDS = 90
 CARD_REPORT_SECONDS = 180
@@ -84,6 +88,32 @@ class Session:
     cipher: bytes = field(repr=False)
     writer: asyncio.StreamWriter = field(repr=False)
     response_timeout: str | None = None
+    reset_tcp_acknowledged: bool | None = None
+    bytes_written: int = 0
+
+    def write(self, data):
+        self.writer.write(data)
+        self.bytes_written += len(data)
+
+    def tcp_acknowledged(self, end_offset):
+        if sys.platform != 'linux':
+            return None
+        from fcntl import ioctl
+        from termios import TIOCOUTQ
+
+        conn = self.writer.get_extra_info('socket')
+        if conn is None:
+            return None
+        buffered = self.writer.transport.get_write_buffer_size()
+        try:
+            queued, = struct.unpack('=i', ioctl(conn.fileno(), TIOCOUTQ, bytes(4)))
+            if conn.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 1) != TCP_ESTABLISHED:
+                return None
+        except OSError:
+            return None
+        # TCP acknowledges a contiguous prefix. Writes after the reset can
+        # still be outstanding after the complete reset has been acknowledged.
+        return self.bytes_written - buffered - queued >= end_offset
 
     def send(self, *frames):
         if self.writer.is_closing() or self.writer.transport.get_write_buffer_size() >= BUFFER_LIMIT:
@@ -94,7 +124,7 @@ class Session:
         elif any(len(frame) > wire.LEGACY_TCP_MAX_FRAME for frame in frames):
             self.writer.close()
             return False
-        self.writer.write(b''.join(frames))
+        self.write(b''.join(frames))
         return True
 
 
@@ -113,6 +143,7 @@ class Route:
     pending_get_response: bytes | None = field(default=None, repr=False)
     bank_wait_since: float | None = None
     bank_reset_since: float | None = None
+    bank_reset_end: int | None = None
     peer_pending: bool = False
     restart_after_peer: bool = False
     bank_identity_fields: tuple[str, ...] = ()
@@ -257,7 +288,13 @@ class NativeRelay:
                     bank_reason = reason
                 else:
                     bank_reason = 'bank_slot_disconnected'
-                device_connections.write(db, 'sim', session.mode, 'closed', (slot['peer_ip'], slot['peer_port']),
+                peer = (slot['peer_ip'], slot['peer_port'])
+                if session.reset_tcp_acknowledged is not None:
+                    delivery = 'bank_reset_tcp_acked' if session.reset_tcp_acknowledged else 'bank_reset_tcp_unacked'
+                    device_connections.write(db, 'sim', session.mode, 'observed', peer,
+                                             session.device_id, session.ordinal, reason=delivery,
+                                             wire_id=session.wire_id, role=wire.BANK)
+                device_connections.write(db, 'sim', session.mode, 'closed', peer,
                                          session.device_id, session.ordinal, reason=bank_reason,
                                          wire_id=session.wire_id, role=wire.BANK)
 
@@ -535,6 +572,7 @@ class NativeRelay:
                 await self.close_route(session)
                 return
             if frame.command == 50:
+                route.bank_reset_end = other.bytes_written if route.bank_reset_since is not None else None
                 route.trace.reset()
             elif frame.command == 0:
                 if session is route.line:
@@ -575,6 +613,7 @@ class NativeRelay:
             return False
         route.bank_data = True
         route.bank_reset_since = None
+        route.bank_reset_end = None
         route.trace.atr(frame.payload, decode_t0=route.ghsfvt_long)
         if not route.peer_pending:
             route.bank_wait_since = None
@@ -723,6 +762,8 @@ class NativeRelay:
                         if wait_since is not None and monotonic() - wait_since >= BANK_RESPONSE_SILENCE_SECONDS:
                             session.response_timeout = ('bank_slot_reset_timeout' if reset_since is not None
                                                         else 'bank_slot_response_timeout')
+                            if reset_since is not None and route.bank_reset_end is not None:
+                                session.reset_tcp_acknowledged = session.tcp_acknowledged(route.bank_reset_end)
                             session.writer.transport.abort()
                     if sessions:
                         enrolled = await asyncio.to_thread(self.enrolled_endpoints, list(sessions))

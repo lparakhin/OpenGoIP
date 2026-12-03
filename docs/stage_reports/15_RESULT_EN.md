@@ -484,3 +484,13 @@ The GHSFVT Long Command relay forwards one copy of a recognized T=0 GSM GET RESP
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, SIM-08 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks repeated GET RESPONSE headers with different sequence values, a NULL procedure byte, a complete 37-byte reply, and reuse of the header in a subsequent exchange. The cause of the bank's missing reply on slot 103 remains open. |
+
+## TCP acknowledgment at SIM Bank reset timeout
+
+The December 3 VPS log for slot 103 shows an accepted A1 at 13:33:17.983 Moscow time and `bank_slot_reset_timeout` at 13:35:32.738 on the same connection. No later slot event occurs in that query window. The two packet captures start after the timeout. They cannot establish delivery of the A50 request to slot 103. The first capture shows another slot, 129, with unanswered TCP keepalive probes. Its TCP connection closed separately.
+
+The listener on Linux records whether TCP acknowledged the full A50 request before it closed the slot connection. It measures the write buffers and records the result in **Device connections** and **Summary**. Later writes on the same socket, including A1 replies, do not change the recorded boundary of the reset. [Connection behavior](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` verifies that the reset timeout records an acknowledged A50 on a live TCP connection without a reset reply. It then verifies negotiation after the slot opens a new connection. Live hardware verification remains pending. |

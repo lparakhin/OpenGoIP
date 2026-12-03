@@ -195,6 +195,8 @@ async function connectionPage(spec,ticket){
     card_data_relay:'First SIM data forwarded to gateway',
     bank_slot_response_timeout:'Selected SIM Bank slot stopped responding',
     bank_slot_reset_timeout:'SIM Bank reset response timed out',
+    bank_reset_tcp_acked:'SIM Bank TCP acknowledged the complete reset request',
+    bank_reset_tcp_unacked:'TCP acknowledgment of the complete reset was pending at timeout',
     bank_slot_disconnected:'SIM Bank slot TCP session closed',
     bank_slot_frame_rejected:'SIM Bank slot TCP session closed after a rejected frame',
     bank_reset_response_relay:'SIM Bank reset response forwarded to gateway',
