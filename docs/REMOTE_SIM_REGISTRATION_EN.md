@@ -57,9 +57,9 @@ After a slot registers, the bank's IMSI and ICCID reports add or update the card
 
 ## Bind a card through TCP
 
-Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. Select **Assign SIM** to authorize dispatch. The server checks the requested line, the assigned slot, and a SIM identifier from the current bank connection.
+Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. Select **Assign SIM** to authorize dispatch. For a physical SIM Bank card, the selected slot must have a current authenticated TCP session. The bank must report a matching ICCID or IMSI on that session. If the bank supplies both identifiers, neither can conflict with the selected card. The server checks these conditions again when it creates, edits, or retries the assignment.
 
-In **Assign SIM** and **Edit assignment**, a physical SIM option starts with the bank name and the physical slot number when the user can see that slot. For example, physical slot 3 uses Remote SIM ID 103 on a bank with base ID 1.
+In **Assign SIM** and **Edit assignment**, a physical SIM option starts with the bank name and the physical slot number when the user can see that slot. For example, physical slot 3 uses Remote SIM ID 103 on a bank with base ID 1. The forms disable unavailable SIM options.
 
 If A200 opens the route, the server completes that peer type exchange on the same connection. For a physical card, it relays A200 and the selected slot's A201. For a SoftSIM, it replies with C201. For a new assignment on GHSFVT-1.1-68-2 GoIP-1 with **Long Command**, the server sends C40 after the peer type reply to restart the modem. If the route opens outside this exchange, it sends C91 followed by C40. The gateway can send A50 after the restart without a second A200. [VPS procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32)
 

@@ -36,6 +36,8 @@ Schema 37 records the first card dispatch for a physical SIM Bank route. A new a
 
 Schema 38 records when the server forwards the SIM Bank reset response to GoIP. The native worker can wait for a fresh report of the same card during startup. Hardware acceptance remains pending. [Stage report](stage_reports/15_RESULT_EN.md#sim-bank-identity-reports-during-startup)
 
+The portal and API check the current Remote SIM session and card report before they accept a physical SIM Bank assignment, replacement, or retry. [Stage report](stage_reports/15_RESULT_EN.md#physical-sim-assignment-availability)
+
 The listener can close a silent physical slot during a card exchange and wait for a new connection. The USSD form shows the current line and the reason it cannot send. The TCP and UDP checks use simulated equipment. [Stage report](stage_reports/15_RESULT_EN.md#silent-sim-bank-slot-and-ussd-line-selection)
 
 The listener waits 60 seconds for activity on an authenticated GoIP TCP session. A VPS report shows active slots, physical assignment history, and the served portal asset versions. Live recovery of the affected slot remains open. [Stage report](stage_reports/15_RESULT_EN.md#goip-idle-timeout-and-vps-report)

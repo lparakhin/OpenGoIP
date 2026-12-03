@@ -35,6 +35,7 @@ const specs={
 };
 const captions={gateway_report_phase:'Gateway report timing',bank_iccid:'ICCID reported by SIM Bank',bank_imsi:'IMSI reported by SIM Bank',bank_card_reported_at:'Last SIM Bank card report',transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Card presence',power:'Power',observed_at:'Last read',identified:'Card identifiers read',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',binding_state:'Binding status',registration_state:'Cellular registration',gateway_observed_at:'Last gateway report',registration:'Service registrations',last_seen:'Last seen',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
 Object.assign(captions,{observed_at:'Card data updated',remote_sim_status:'Remote SIM connection',remote_sim_seen_at:'Last Remote SIM check-in',observation_source:'Report source'});
+captions.assignment_available='Available for assignment';
 Object.assign(captions,{signal:'RSSI',cell_info:'Cell ID and LAC',packet_attached:'GPRS attached',ussd_ready:'USSD ready',
   gateway_sim_state:'Remote SIM'});
 Object.assign(statusNames,{not_configured:'Not configured',waiting_registration:'Awaiting registration',
@@ -128,7 +129,7 @@ function cell(key,value){
   if(key==='remote_sim_path')return esc(simPaths[value]||'—');
   if(key==='remote_sim_status')return esc(slotConnectionNames[value]||'—');
   if(key==='observation_source')return esc(slotReportSources[value]||'—');
-  if(key==='packet_attached'||key==='ussd_ready')return value==null?'—':value?'Yes':'No';
+  if(['packet_attached','ussd_ready','assignment_available'].includes(key))return value==null?'—':value?'Yes':'No';
 if(key.endsWith('_at')||key==='last_seen')return date(value);if(key==='enabled')return `<span class="badge ${value?'good':''}">${value?'Yes':'No'}</span>`;if(['status','transport_state','gsm_state','gateway_sim_state','presence','desired_state','observed_state','binding_state','registration_state','delivery_state','direction'].includes(key))return badge(value);const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[key];if(ref)return esc(entityName(ref,value));return esc(value==null||value===''?'—':value);}
 const notice=()=>summaryEnabled?'':`<div class="notice"><span>◉</span><div><strong>Development mode.</strong> Inventory and jobs are stored on this server. Device adapters are not connected. No commands are sent to gateways. Device status is not simulated.</div></div>`;
 function pageHead(s){return `<div class="page-head"><div><span class="eyebrow teal">GOIP CONTROL</span><h1>${s.title}</h1><p>${s.desc}</p></div><div class="head-actions"><button data-action="refresh">Refresh</button>${s.create&&editable(s.table)?`<button class="primary" data-action="create">＋ ${s.create}</button>`:''}</div></div>`;}
@@ -694,7 +695,8 @@ function selectOptions(kind,current,filter=()=>true){
   return '<option value="">Select...</option>'+Object.values(cache[kind]||{}).filter(filter).map(item=>{
     const simName=entityName(kind,item.id);
     const label=showSlot&&cache.slots?.[item.slot_id]?`${entityName('slots',item.slot_id)} · ${simName}`:simName;
-    return `<option value="${esc(item.id)}" ${current===item.id?'selected':''}>${esc(label)}</option>`;
+    const unavailable=showSlot&&item.assignment_available===false;
+    return `<option value="${esc(item.id)}" ${unavailable?'disabled':current===item.id?'selected':''}>${esc(label)}${unavailable?' · Unavailable':''}</option>`;
   }).join('');
 }
 function field([name,type='text',required=false,value='']){if(name==='kind')value=route()==='banks'?'simbank':'gateway';const isSelect=['kind','role','groups','sims','lines','slots','devices'].includes(type);return `<label>${esc(labels[name]||name)}${required?' *':''}${isSelect?`<select name="${name}" ${required?'required':''}>${selectOptions(type,value)}</select>`:type==='textarea'?`<textarea name="${name}" ${required?'required':''}>${esc(value)}</textarea>`:`<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='number'?'min="1" max="525600"':''} ${type==='password'?'autocomplete="new-password" minlength="12"':''}>`}</label>${name==='secret_ref'?'<div class="field-hint">Optional inventory reference. Keep the device password in your secret store.</div>':''}${name==='capacity'?'<div class="field-hint">Physical lines or slots will be created. This count does not change device capabilities.</div>':''}`;}
@@ -1335,7 +1337,7 @@ function createForm(){
       <label>Name<input name="name" maxlength="256"></label>
       <label>${bank?'Slots':'Physical lines'}<input name="capacity" type="number" min="1" max="256" required value="${bank?32:1}"></label>
     </details>`:communications?communicationFields(table):fields[table].map(field).join('');
-  const jobHint=table==='bindings'?'<p class="field-hint">When the assigned card and both devices are connected, OpenGoIP starts the assignment and restarts the selected gateway modem.</p>':
+  const jobHint=table==='bindings'?'<p class="field-hint">For a physical SIM, its bank slot must be online and report the selected card.</p>':
     createsJob&&!communications?'<p class="field-hint">A job will be created with the status "Waiting for adapter". No command will be sent to a device.</p>':'';
   const configHint=table==='configs'?'<p class="field-hint">Only a redacted preview is saved. It cannot be used to restore the configuration.</p>':'';
   modal(create,`<form id="entity-form" ${managed?'data-create-setup':''} autocomplete="off">
@@ -1454,13 +1456,22 @@ function bindingDialog(record,operation){
     `<label>SIM<select name="sim_id" required>${selectOptions('sims',record.sim_id,item=>item.enabled)}</select></label>
       <label>GoIP line<select name="line_id" required>${selectOptions('lines',record.line_id)}</select></label>`:
     `<p><strong>${esc(name)}</strong> · ${esc(line)}</p>`;
+  const unavailable=operation==='retry'&&cache.sims[record.sim_id]?.assignment_available===false;
   const hint={replace:'The current assignment moves to history. The selected SIM and line receive a new assignment.',
-    retry:'A new assignment request replaces the previous pending request.',
+    retry:unavailable?'The selected SIM is unavailable for assignment.':'A new assignment request replaces the previous pending request.',
     discard:'This frees the SIM and line on the server and keeps the assignment in history.'}[operation];
   modal(labels[operation],`<form id="binding-form" data-id="${esc(record.id)}" data-op="${operation}" data-generation="${record.generation}">
     ${fields}<p class="field-hint">${hint}</p><p id="form-error" class="error" role="alert"></p>
-    <div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">${labels[operation]}</button></div>
+    <div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary" ${unavailable?'disabled':''}>${labels[operation]}</button></div>
     </form>`);
+}
+
+async function refreshAssignmentSims(){
+  const ticket=requestSerial;
+  const {items}=await api('sims?limit=500',{cache:'no-store'});
+  if(ticket!==requestSerial||route()!=='bindings')return false;
+  cache.sims=Object.fromEntries(items.map(sim=>[sim.id,sim]));
+  return true;
 }
 
 function detail(id){
@@ -1506,6 +1517,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     await api('remotes/'+encodeURIComponent(button.dataset.id)+'/revoke',{method:'POST',body:'{}'});
     await load();toast('Remote session closed.');return;
   }if(route()==='bindings'&&['replace','retry','discard'].includes(button.dataset.op)){
+    if(button.dataset.op!=='discard'&&!await refreshAssignmentSims())return;
     const record=currentRows.find(item=>item.id===button.dataset.id);
     if(record)bindingDialog(record,button.dataset.op);
     return;
@@ -1524,6 +1536,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     await api('devices/'+encodeURIComponent(id)+'/registration',{method:'DELETE',body:JSON.stringify({protocol,line:Number(line)})});
     await showGatewayRegistration(id,protocol);toast('Credentials revoked.');return;
   }if(button.dataset.action==='refresh'){await load();return;}if(button.dataset.action==='create'){
+    if(route()==='bindings'&&!await refreshAssignmentSims())return;
     if(summaryEnabled&&route()==='ussd'){
       const ticket=requestSerial;
       const {items}=await api('lines?limit=500');

@@ -8,6 +8,7 @@ from portal.db import uid
 
 from .database import Connection
 from .jobs import QueueError, queue_in_transaction
+from .native_simbank import assignment_availability
 from . import balance, free_calls
 from .network_store import clock, encoded
 from .subscription_store import actor, binding_for, event, live_context, sim_identity
@@ -90,6 +91,9 @@ def attach(db, run, sim, policy, user, now):
     mode = source_mode(db, sim)
     if not mode or not policy['spec'].get('line_pool'):
         state(db, run, 'deferred_capacity', 'no_configured_provider_or_line_pool', now)
+        return
+    if not assignment_availability(db, [sim['id']]).get(sim['id'], True):
+        state(db, run, 'deferred_capacity', 'sim_bank_slot_unavailable', now)
         return
     line = temp_line(db, policy, run['kind'], user)
     if line is None:

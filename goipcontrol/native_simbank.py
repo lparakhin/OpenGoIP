@@ -4,6 +4,30 @@ from . import card_diagnostics, simbank_observations as cards
 
 
 IDENTITIES = {76: ('imsi', cards.IMSI), 77: ('iccid', cards.ICCID)}
+LIVE_SLOT_JOINS = (
+    "LEFT JOIN remote_sim_credentials n ON n.device_id=p.device_id AND n.ordinal=p.ordinal "
+    "AND n.role=1 AND n.transport IN ('tcp','tcp_rc4') "
+    "LEFT JOIN simbank_native_slots ns ON ns.slot_id=p.id AND ns.generation=n.generation "
+    "AND ns.connection_id IS NOT NULL AND ns.presence='present' AND ns.power='on' "
+)
+
+
+def assignment_availability(db, sim_ids):
+    """Return readiness for bank SIMs that use the native Remote SIM listener."""
+    records = db.execute(
+        'SELECT s.id,s.iccid,s.imsi,ns.iccid AS bank_iccid,ns.imsi AS bank_imsi, '
+        "(ns.connection_id IS NOT NULL AND bank.enabled=1 AND bank.group_id IS NOT DISTINCT FROM s.group_id "
+        "AND (s.source_id IS NULL OR (src.kind='dbl_sim_bank' AND src.enabled=1 AND src.device_id=bank.id))) AS ready "
+        'FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id '
+        'LEFT JOIN slots p ON p.id=s.slot_id LEFT JOIN devices bank ON bank.id=COALESCE(p.device_id,src.device_id) '
+        'LEFT JOIN device_profiles profile ON profile.id=bank.profile_id '
+        f'{LIVE_SLOT_JOINS}'
+        "WHERE s.id=ANY(?) AND (s.slot_id IS NOT NULL OR src.kind='dbl_sim_bank' OR s.auto_discovered) "
+        "AND profile.evidence_kind IS DISTINCT FROM 'synthetic'",
+        (sim_ids,),
+    ).fetchall()
+    return {item['id']: bool(item['ready']) and cards.matches_card(item, item['bank_iccid'], item['bank_imsi'])
+            for item in records}
 
 
 def newer_sequence(sequence, previous):

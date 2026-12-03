@@ -271,6 +271,9 @@ def inventory_status(db, user, collection, items):
 
     scope, params = visibility(db, user, 'bindings')
     if collection == 'sims':
+        from goipcontrol.native_simbank import assignment_availability
+
+        available = assignment_availability(db, [item['id'] for item in items])
         profiles = {profile['sim_id'] for profile in db.execute(
             'SELECT sim_id FROM softsim_profiles WHERE sim_id=ANY(?)', ([item['id'] for item in items],),
         )}
@@ -285,6 +288,7 @@ def inventory_status(db, user, collection, items):
             assignment = by_sim.get(item['id'])
             report = reports.get(assignment['line_id'], {}) if assignment else {}
             item.update(softsim=item['id'] in profiles, line_id=assignment['line_id'] if assignment else None,
+                        assignment_available=bool(item['enabled']) and available.get(item['id'], True),
                         binding_state=report.get('binding_state', 'unbound'),
                         registration_state=report.get('registration_state', 'unknown'),
                         serving_operator=report.get('serving_operator'))

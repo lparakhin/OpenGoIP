@@ -3,6 +3,14 @@
 from portal.resources import APIError
 
 from .gateway_sim import binding_reports
+from .native_simbank import assignment_availability
+
+
+def require_available_sim(db, sim):
+    if not sim['enabled']:
+        raise APIError(409, 'SIM disabled')
+    if not assignment_availability(db, [sim['id']]).get(sim['id'], True):
+        raise APIError(409, 'The SIM Bank slot must be online and report the selected SIM')
 
 
 def require_unowned(db, binding):

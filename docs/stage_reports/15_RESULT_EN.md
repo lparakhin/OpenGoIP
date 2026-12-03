@@ -515,3 +515,13 @@ The VPS report now shows connection events near the most recent closed exchange 
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, SIM-08 | `bash -n deploy/native/remote-sim-report` checks the report syntax. A PostgreSQL fixture runs its queries before and after a simulated bank response timeout. The cause of the 18:01 VPS closure remains open. |
+
+## Physical SIM assignment availability
+
+The December 3 VPS report shows separate TCP sessions for the bank slots. Slot 103 registered on a new socket at 22:52 Moscow time after earlier TCP timeouts. Its last card observation, saved ATR, and the status of the other slots provide separate information. [Remote SIM registration](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+
+For a physical SIM Bank card, the assignment form and API require a live TCP session on the selected slot and a matching card report for that session. A disconnect disables assignment. The relay checks the current session again before transmission. The operator can release or remove an existing assignment while the slot is offline.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL socket test checks assignment before A1, after A1 without a card report, with a different IMSI, with a matching IMSI, and after disconnect. It checks creation, replacement, retry, and removal. The Chromium test checks that the assignment forms disable an offline physical SIM. |

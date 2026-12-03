@@ -366,7 +366,8 @@ try {
     const {items:[line]}=await (await fetch('/api/v1/lines?device_id='+device)).json();
     const {id:bank}=await post('devices',{name:'Fixture slot bank',kind:'simbank',capacity:3});
     const {items:slots}=await (await fetch('/api/v1/slots?device_id='+bank)).json();
-    const {id:sim}=await post('sims',{label:'Pending binding SIM',slot_id:slots.find(slot=>slot.ordinal===3).id});
+    await post('sims',{label:'Offline bank SIM',slot_id:slots.find(slot=>slot.ordinal===3).id});
+    const {id:sim}=await post('sims',{label:'Pending binding SIM'});
     const {id}=await post('bindings',{sim_id:sim,line_id:line.id});
     await post('bindings/'+id+'/actions',{action:'release',expected_generation:1});
     return 'Pending binding SIM';
@@ -383,7 +384,8 @@ try {
   const pendingRow=page.getByRole('row').filter({hasText:pending});
   await pendingRow.getByRole('button',{name:'Edit',exact:true}).click();
   assert.equal(await bindingDetails.locator('select[name="sim_id"] option:checked').textContent(),
-    'Fixture slot bank · slot 3 · Pending binding SIM');
+    'Pending binding SIM');
+  assert.equal(await bindingDetails.getByRole('option',{name:'Fixture slot bank · slot 3 · Offline bank SIM · Unavailable'}).isDisabled(),true);
   await bindingDetails.getByRole('button',{name:'Cancel',exact:true}).click();
   await pendingRow.getByRole('button',{name:'Retry',exact:true}).waitFor();
   await pendingRow.getByRole('button',{name:'Open',exact:true}).click();
@@ -396,7 +398,7 @@ try {
   await page.getByRole('button',{name:/Assign SIM/}).click();
   assert.match(await form.locator('select[name="sim_id"]').textContent(),
     /MTS · ICCID 8912345678901234560 · IMSI 250010123456780 · \+12025550101/);
-  assert.match(await form.locator('select[name="sim_id"]').textContent(),/Fixture slot bank · slot 3 · Pending binding SIM/);
+  assert.equal(await form.getByRole('option',{name:'Fixture slot bank · slot 3 · Offline bank SIM · Unavailable'}).isDisabled(),true);
   await form.getByRole('button',{name:'Cancel',exact:true}).click();
   await page.goto(new URL('#ussd',fixture.url).href);
   await page.getByRole('button',{name:/New request/}).first().click();

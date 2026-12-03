@@ -2528,7 +2528,7 @@
     "/api/v1/sims": {
       "get": {
         "summary": "List sims",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. The list includes the home network and visible gateway assignment.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. assignment_available indicates whether the SIM can be selected for an assignment. For a physical SIM Bank card, it requires its slot to be online and report the matching card. The list includes the home network and visible gateway assignment.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2933,7 +2933,7 @@
     "/api/v1/sims/{id}": {
       "get": {
         "summary": "Get sims",
-        "description": " Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": " Bearer access requires HTTPS, the operation scope, and current group access. assignment_available indicates whether the SIM can be selected for an assignment. For a physical SIM Bank card, it requires its slot to be online and report the matching card.",
         "responses": {
           "200": {
             "description": "Success",
@@ -4018,7 +4018,7 @@
       },
       "post": {
         "summary": "Create bindings",
-        "description": "Admin changes inventory. Operator and admin can use bindings/messages/ussd/remotes. Device operations remain waiting_adapter. Schedules/webhooks are created disabled. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "Request a SIM assignment. For a physical SIM Bank card, the selected slot must have a current Remote SIM TCP session and report the matching card. The server returns 409 when the card is unavailable.",
         "responses": {
           "200": {
             "description": "Success",
@@ -9688,7 +9688,7 @@
     "/api/v1/bindings/{id}/actions": {
       "post": {
         "summary": "Action on bindings",
-        "description": "Release requests device reconciliation. Edit, retry, and remove apply before adapter dispatch. The SoftSIM bench test requires an administrator and a compatible GHSFVT Long Command endpoint.",
+        "description": "Release requests device reconciliation. Edit, retry, and remove apply before adapter dispatch. Edit and retry require the physical SIM Bank slot to be online and report the matching card. The SoftSIM bench test requires an administrator and a compatible GHSFVT Long Command endpoint.",
         "responses": {
           "200": {
             "description": "Local assignment removed. The previous record remains in history."

@@ -576,7 +576,16 @@ paths['/api/v1/messages']['get']['description'] += ' Incoming native reports can
 paths['/api/v1/messages']['post']['description'] = (
     'Queue SMS submission. Native sending requires an assigned SMS profile. Submission and delivery have separate states.'
 )
+for path in ('/api/v1/sims', '/api/v1/sims/{id}'):
+    paths[path]['get']['description'] += (
+        ' assignment_available indicates whether the SIM can be selected for an assignment. '
+        'For a physical SIM Bank card, it requires its slot to be online and report the matching card.'
+    )
 paths['/api/v1/sims']['get']['description'] += ' The list includes the home network and visible gateway assignment.'
+paths['/api/v1/bindings']['post']['description'] = (
+    'Request a SIM assignment. For a physical SIM Bank card, the selected slot must have a current Remote SIM TCP '
+    'session and report the matching card. The server returns 409 when the card is unavailable.'
+)
 paths['/api/v1/bindings']['get']['description'] += ' The list includes gateway confirmation and cellular registration.'
 for path in ('/api/v1/bindings', '/api/v1/bindings/{id}'):
     paths[path]['get']['description'] += (
@@ -590,6 +599,7 @@ paths['/api/v1/bindings']['get']['parameters'] = [
 ]
 binding_action = paths['/api/v1/bindings/{id}/actions']['post']
 binding_action['description'] = ('Release requests device reconciliation. Edit, retry, and remove apply before adapter dispatch. '
+                                 'Edit and retry require the physical SIM Bank slot to be online and report the matching card. '
                                  'The SoftSIM bench test requires an administrator and a compatible GHSFVT Long Command endpoint.')
 binding_properties = binding_action['requestBody']['content']['application/json']['schema']['properties']
 binding_properties['action']['enum'].extend(['discard','retry','replace'])

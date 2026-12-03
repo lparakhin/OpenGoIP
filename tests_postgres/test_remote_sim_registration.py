@@ -776,9 +776,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertEqual(client.get('/api/v1/lines/' + line['id']).json()['gateway_sim_state'], 'online')
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(module_reader.read(1), 0.15)
+                assignment = post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
+                binding_path = '/api/v1/bindings/' + assignment['id']
                 if late_reset:
-                    assignment = post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
-                    binding_path = '/api/v1/bindings/' + assignment['id']
                     await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
                     with self.assertRaises(TimeoutError):
                         await asyncio.wait_for(module_reader.read(1), 0.1)
@@ -791,8 +791,6 @@ class RemoteSimRegistrationTests(PostgresCase):
                             'device_id': self.bank, 'result': 'closed',
                         }).json()['items']:
                             await asyncio.sleep(0.02)
-                    assignment = post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
-                    binding_path = '/api/v1/bindings/' + assignment['id']
                     self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'bank_sim_registration_missing')
                     module_writer.write(encode(reference.authenticated_packet(
                         ID, 50, wire.MODULE, ID, PASSWORD.encode(), b'',
@@ -1023,6 +1021,67 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertTrue(any(item['reason'] == 'bank_startup_data_observed'
                                         and item['native_command'] == 0 and item['transport'] == mode
                                         for item in observations))
+
+    def test_bank_assignment_requires_online_slot_and_current_card_identity(self):
+        with self.client() as client:
+            headers = self.login(client)
+            self.provision(client, headers, self.bank, 'tcp', base_id=1)
+            slot = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items'][0]['id']
+            line = client.get('/api/v1/lines', params={'device_id': self.gateway}).json()['items'][0]['id']
+
+            def post(path, body, status):
+                result = client.post('/api/v1/'+path, json=body, headers={**headers, 'Idempotency-Key': uuid4().hex})
+                self.assertEqual(result.status_code, status, result.text)
+                return result.json()
+
+            imsi = '250020123456789'
+            sim = post('sims', {'label': 'Bank SIM', 'slot_id': slot, 'imsi': imsi}, 200)['id']
+            requested = {'sim_id': sim, 'line_id': line}
+            sim_path = f'/api/v1/sims/{sim}'
+
+            def unavailable():
+                self.assertFalse(client.get(sim_path).json()['assignment_available'])
+                self.assertIn('slot must be online', post('bindings', requested, 409)['error'])
+
+            async def exercise():
+                connections = remote_sim_listener.SimConnections(
+                    self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'),
+                )
+                async with await asyncio.start_server(
+                    lambda reader, writer: connections.handle(reader, writer, 'tcp'), '127.0.0.1', 0,
+                ) as server:
+                    reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                    try:
+                        keepalive = self.packet(101, 1, wire.BANK, 'tcp')
+
+                        async def send_and_check_in(data=b''):
+                            writer.write(data + keepalive)
+                            self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 3), keepalive)
+
+                        unavailable()
+                        await send_and_check_in()
+                        unavailable()
+                        await send_and_check_in(self.packet(101, 76, wire.BANK, 'tcp', payload=b'250019999999999'))
+                        unavailable()
+                        report = wire.SignedFrame.build(101, 76, wire.BANK, 102, PASSWORD.encode(), imsi.encode()).encode()
+                        await send_and_check_in(report)
+                        self.assertTrue(client.get(sim_path).json()['assignment_available'])
+                        binding = post('bindings', requested, 202)['id']
+                    finally:
+                        writer.close()
+                        await writer.wait_closed()
+                    async with asyncio.timeout(3):
+                        while client.get(sim_path).json()['assignment_available']:
+                            await asyncio.sleep(0.02)
+                    for action in ('retry', 'replace'):
+                        post(f'bindings/{binding}/actions',
+                             {**requested, 'action': action, 'expected_generation': 1}, 409)
+                    current = client.get(f'/api/v1/bindings/{binding}').json()
+                    self.assertEqual((current['generation'], current['desired_state']), (1, 'bound'))
+                    post(f'bindings/{binding}/actions', {'action': 'discard', 'expected_generation': 1}, 200)
+                    unavailable()
+
+            asyncio.run(exercise())
 
     def test_idle_bank_remains_online_until_tcp_disconnect(self):
         with self.client() as client:

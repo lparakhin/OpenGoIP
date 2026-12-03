@@ -139,13 +139,17 @@ def create(db,user,kind,body):
             inventory.sim_assignment(db,ident,body)
     elif kind=='bindings':
         sim=foreign(db,body,'sim_id','sims',user=user);line=foreign(db,body,'line_id','lines',user=user)
-        if not row(db,'sims',sim)['enabled']:raise APIError(409,'SIM disabled')
+        card=row(db,'sims',sim,user)
         if scoped:
+            from goipcontrol.binding_management import require_available_sim
+            require_available_sim(db,card)
             occupied=db.execute("SELECT sim_id,line_id FROM bindings WHERE desired_state<>'released' "
                                 'AND (sim_id=? OR line_id=?) LIMIT 1',(sim,line)).fetchone()
             if occupied:
                 raise APIError(409,'The selected SIM or line already has an assignment. Open SIM bindings to manage it.')
             created=db.execute('SELECT clock_timestamp() AS created_at').fetchone()['created_at'].isoformat()
+        elif not card['enabled']:
+            raise APIError(409,'SIM disabled')
         db.execute('INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES(?,?,?,?)',(ident,sim,line,created))
         extra['job_id']=job(db,user,'sim.bind',ident,{'sim_id':sim,'line_id':line})
     elif kind=='messages':
@@ -245,8 +249,7 @@ def action(db,user,kind,ident,body):
         from goipcontrol import binding_management
         binding_management.prepare_change(db,target,body.get('expected_generation'))
         if operation=='retry':
-            if not row(db,'sims',target['sim_id'],user)['enabled']:
-                raise APIError(409,'SIM disabled')
+            binding_management.require_available_sim(db,row(db,'sims',target['sim_id'],user))
             generation=binding_management.retry(db,target)
             payload={'sim_id':target['sim_id'],'line_id':target['line_id'],'generation':generation}
             result={'id':ident,'job_id':job(db,user,'sim.bind',ident,payload)}
