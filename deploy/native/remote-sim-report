@@ -49,13 +49,16 @@ SET LOCAL TIME ZONE 'Europe/Moscow';
 SET LOCAL statement_timeout = '5s';
 SELECT max(version) AS schema_version, max(version) >= 41 AS has_card_diagnostics FROM schema_version \gset
 \echo Database schema :schema_version
+SELECT transaction_timestamp() AS snapshot_at;
 
 \echo 'Selected endpoints (Moscow time)'
 SELECT c.role, c.wire_id, c.transport, c.last_seen AS last_registration, c.last_command,
        COALESCE(c.tcp_connection_id, n.connection_id) IS NOT NULL AS tcp_connected,
-       n.peer_port AS bank_port, n.presence, n.power, n.observed_at AS last_slot_report
+       n.peer_port AS bank_port, o.presence, o.power, o.observed_at AS last_card_update
 FROM remote_sim_credentials c
 LEFT JOIN simbank_native_slots n USING (generation)
+LEFT JOIN slots s ON c.role=1 AND s.device_id=c.device_id AND s.ordinal=c.ordinal
+LEFT JOIN simbank_card_observations o ON o.slot_id=s.id
 WHERE (c.role=2 AND c.wire_id=:'line_wire'::bigint) OR (c.role=1 AND c.wire_id=:'slot_wire'::bigint)
 ORDER BY c.role DESC;
 
@@ -131,7 +134,7 @@ JOIN device_connections e
 WHERE r.binding_id=:'exchange_binding' AND e.service='sim'
   AND ((e.native_role=1 AND e.wire_id=:'slot_wire'::bigint)
     OR (e.native_role=2 AND e.wire_id=:'line_wire'::bigint
-        AND (e.native_command IN (0,50,90,91,200,201) OR e.result IN ('closed','rejected'))))
+        AND (e.native_command IN (0,40,50,90,91,200,201) OR e.result IN ('closed','rejected'))))
 ORDER BY e.last_at DESC, e.id DESC LIMIT 50;
 
 \echo 'APDU trace for the exchange above'

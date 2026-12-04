@@ -114,3 +114,5 @@ The native relay forwards A11 and reports loss of the bank socket to the assigne
 The native relay can forward a bounded repeat sent by the GoIP during physical SIM startup. The VPS report shows the current exchange and the job status before dispatch. [Stage 15 report](stage_reports/15_RESULT_EN.md#gateway-repeats-during-physical-sim-startup)
 
 The APDU table shows the complete recorded response inside the dialog. Connection events distinguish a repeat held for TCP acknowledgment, and the VPS report shows other slot closures near the selected exchange. [Stage 15 report](stage_reports/15_RESULT_EN.md#tcp-delivery-during-the-december-4-physical-sim-exchange)
+
+The Remote SIM listener accepts both observed ICCID report lengths. The slot, SIM card, binding, and assigned line show consistent card update and slot check-in times. The connection log includes modem restart controls. [Stage 15 report](stage_reports/15_RESULT_EN.md#slot-timestamps-and-smbt32-iccid-frames)

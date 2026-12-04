@@ -12,6 +12,22 @@ LIVE_SLOT_JOINS = (
 )
 
 
+def slot_connection_status(credential, native):
+    return (
+        f"CASE WHEN {credential}.generation IS NULL THEN 'not_configured' "
+        f"WHEN {credential}.last_seen IS NULL THEN 'waiting_registration' "
+        f"WHEN {credential}.transport IN ('udp','udp_rc4') "
+        f"AND {credential}.last_seen>clock_timestamp()-interval '120 seconds' THEN 'recent_udp' "
+        f"WHEN {native}.generation={credential}.generation AND {native}.connection_id IS NOT NULL THEN 'online' "
+        "ELSE 'offline' END"
+    )
+
+
+def slot_report_source(observation, native):
+    return (f"CASE WHEN {observation}.observed_at={native}.observed_at THEN 'remote_sim' "
+            f"WHEN {observation}.observed_at IS NOT NULL THEN 'radmin' END")
+
+
 ASSIGNMENT_AVAILABILITY = (
     'SELECT s.id,p.id AS slot_id,'
     "COALESCE(p.id IS NOT NULL AND o.presence IS DISTINCT FROM 'absent' AND s.enabled=1 "

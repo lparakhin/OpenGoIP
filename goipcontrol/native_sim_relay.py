@@ -486,6 +486,9 @@ class NativeRelay:
                 if not line.send(wire.ControlFrame(line.wire_id, 91, 1).encode(),
                                  wire.ControlFrame(line.wire_id, 40).encode()):
                     await self.close_route(line)
+                else:
+                    await asyncio.to_thread(self.control_event, line, 91, 'binding_ready_sent')
+                    await asyncio.to_thread(self.control_event, line, 40, 'modem_restart_for_binding')
                 return True
             if command == 50:
                 # GHSFVT plain TCP does not recognize 201 as a split point.
@@ -496,6 +499,10 @@ class NativeRelay:
                 controls.append(wire.ControlFrame(line.wire_id, 40).encode())
             if not line.send(*controls):
                 await self.close_route(line)
+            else:
+                await asyncio.to_thread(self.control_event, line, 91, 'binding_ready_sent')
+                if plan:
+                    await asyncio.to_thread(self.control_event, line, 40, 'modem_restart_for_binding')
         return False
 
     def expects_bank_atr(self, session):
@@ -751,7 +758,7 @@ class NativeRelay:
         reason = 'softsim_peer_type' if route.local else 'peer_type_relay'
         await asyncio.to_thread(self.event, session, peer, frame, 'observed', reason)
         if len(controls) > 1:
-            await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'modem_restart_after_peer_type')
+            await asyncio.to_thread(self.control_event, route.line, 40, 'modem_restart_after_peer_type')
 
     def validate(self, route):
         with Connection(self.settings) as db:

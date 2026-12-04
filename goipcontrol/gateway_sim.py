@@ -3,6 +3,7 @@ import re
 
 from .simbank_observations import matches_card
 from .native_sim_relay import INTERRUPTED_STARTUP, observe_gateway
+from .native_simbank import slot_connection_status, slot_report_source
 from .device_identity import save_imei
 from . import jobs, sms_profiles
 
@@ -96,6 +97,9 @@ def binding_reports(db, line_ids):
         "COALESCE(module_sim.last_seen>clock_timestamp()-interval '120 seconds',FALSE) AS gateway_sim_recent, "
         "(bank_native.connection_id IS NOT NULL) AS bank_slot_connected, bank_native.presence AS bank_slot_presence, "
         'bank_native.iccid AS bank_slot_iccid,bank_native.imsi AS bank_slot_imsi,bank_native.observed_at AS bank_slot_observed_at,'
+        'bank_inventory.observed_at AS bank_card_updated_at,'
+        f'{slot_report_source("bank_inventory", "physical_native")} AS bank_card_source,'
+        f'{slot_connection_status("bank_sim", "bank_native")} AS bank_sim_status,'
         "EXISTS (SELECT 1 FROM remote_sim_credentials other "
         "JOIN simbank_native_slots live ON live.generation=other.generation AND live.connection_id IS NOT NULL "
         "WHERE other.device_id=bank_sim.device_id AND other.ordinal<>bank_sim.ordinal) AS other_bank_slot_connected, "
@@ -121,6 +125,8 @@ def binding_reports(db, line_ids):
         'LEFT JOIN remote_sim_credentials module_sim ON module_sim.device_id=d.id AND module_sim.ordinal=l.ordinal '
         'LEFT JOIN remote_sim_credentials bank_sim ON bank_sim.device_id=physical.device_id AND bank_sim.ordinal=physical.ordinal '
         'LEFT JOIN simbank_native_slots bank_native ON bank_native.slot_id=physical.id AND bank_native.generation=bank_sim.generation '
+        'LEFT JOIN simbank_native_slots physical_native ON physical_native.slot_id=physical.id '
+        'LEFT JOIN simbank_card_observations bank_inventory ON bank_inventory.slot_id=physical.id '
         'LEFT JOIN gateway_sim_observations g ON g.line_id=l.id '
         "LEFT JOIN gateway_credentials c ON c.generation=g.generation AND c.protocol='sms' "
         'AND c.device_id=l.device_id AND c.line=l.ordinal WHERE l.id=ANY(?)',
@@ -163,9 +169,11 @@ def binding_reports(db, line_ids):
             'remote_sim_path': remote_sim_path(report, matched),
             'gateway_sim_wire_id': report['gateway_sim_wire_id'],
             'gateway_sim_state': gateway_sim_state(report),
-            'bank_sim_wire_id': report['bank_sim_wire_id'],
+            'bank_sim_wire_id': report['bank_sim_wire_id'], 'bank_slot_id': report['slot_id'],
             'gateway_sim_seen_at': report['gateway_sim_seen_at'].isoformat() if report['gateway_sim_seen_at'] else None,
             'bank_sim_seen_at': report['bank_sim_seen_at'].isoformat() if report['bank_sim_seen_at'] else None,
+            'bank_sim_status': report['bank_sim_status'], 'bank_card_source': report['bank_card_source'],
+            'bank_card_updated_at': report['bank_card_updated_at'].isoformat() if report['bank_card_updated_at'] else None,
             'bank_iccid': report['bank_slot_iccid'] if bank_identity_current else None,
             'bank_imsi': report['bank_slot_imsi'] if bank_identity_current else None,
             'bank_card_reported_at': report['bank_slot_observed_at'].isoformat() if bank_identity_current and

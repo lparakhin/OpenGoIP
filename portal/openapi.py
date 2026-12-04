@@ -586,6 +586,12 @@ for path in ('/api/v1/sims', '/api/v1/sims/{id}'):
         'An eligible SIM Bank card can be selected while its slot is offline.'
     )
 paths['/api/v1/sims']['get']['description'] += ' The list includes the home network and visible gateway assignment.'
+for path in ('/api/v1/sims', '/api/v1/bindings', '/api/v1/lines'):
+    for endpoint in (path, path + '/{id}'):
+        paths[endpoint]['get']['description'] += (
+            ' Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and '
+            'bank_card_source. These values come from the same observation as the slots view.'
+        )
 paths['/api/v1/bindings']['post']['description'] = (
     'Save a SIM assignment. An eligible SIM Bank card can be assigned while its slot is offline. '
     'Card exchange waits for both Remote SIM sessions and a matching card report from the slot session.'

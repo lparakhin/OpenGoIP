@@ -35,7 +35,9 @@ const specs={
 };
 const captions={gateway_report_phase:'Gateway report timing',bank_iccid:'ICCID reported by SIM Bank',bank_imsi:'IMSI reported by SIM Bank',bank_card_reported_at:'Last SIM Bank card report',transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Card presence',power:'Power',observed_at:'Last read',identified:'Card identifiers read',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',binding_state:'Binding status',registration_state:'Cellular registration',gateway_observed_at:'Last gateway report',registration:'Service registrations',last_seen:'Last seen',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
 Object.assign(captions,{observed_at:'Card data updated',remote_sim_status:'Remote SIM connection',remote_sim_seen_at:'Last Remote SIM check-in',observation_source:'Report source'});
-captions.assignment_available='Available for assignment';
+Object.assign(captions,{assignment_available:'Can queue assignment',bank_sim_status:'SIM Bank slot connection',
+  bank_sim_seen_at:'Last SIM Bank slot check-in',bank_card_updated_at:'Card data updated',bank_card_source:'Card report source',
+  bank_card_reported_at:'Identity reported on the current slot connection'});
 Object.assign(captions,{signal:'RSSI',cell_info:'Cell ID and LAC',packet_attached:'GPRS attached',ussd_ready:'USSD ready',
   gateway_sim_state:'Remote SIM'});
 Object.assign(statusNames,{not_configured:'Not configured',waiting_registration:'Awaiting registration',
@@ -48,6 +50,7 @@ const dialBenchProfile='ghsfvt-68-2-dial-bench';
 const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','sim_alias','binding_state','gateway_sim_state','last_seen'];
 const lineFields=['device_id','ordinal','gsm_state','signal','serving_operator','last_seen','cell_info','packet_attached',
   'sim_id','binding_state','remote_sim_path','gateway_sim_state','gateway_sim_wire_id','gateway_sim_seen_at',
+  'bank_sim_status','bank_sim_seen_at','bank_card_updated_at','bank_card_source',
   'reported_imei','imei_report_source','imei_reported_at','ussd_ready','wire_id','id'];
 const lineLabels={gsm_state:'Cellular registration',last_seen:'Last GSM report',sim_alias:'Assigned SIM',sim_id:'Assigned SIM'};
 const fields={
@@ -127,8 +130,8 @@ function cell(key,value){
   if(key==='desired_state'&&value==='bound')return 'Assign SIM';
   if(key==='gateway_report_phase')return ({before_exchange:'Before the current card exchange',current_exchange:'After the current card exchange'})[value]||'—';
   if(key==='remote_sim_path')return esc(simPaths[value]||'—');
-  if(key==='remote_sim_status')return esc(slotConnectionNames[value]||'—');
-  if(key==='observation_source')return esc(slotReportSources[value]||'—');
+  if(key==='remote_sim_status'||key==='bank_sim_status')return esc(slotConnectionNames[value]||'—');
+  if(key==='observation_source'||key==='bank_card_source')return esc(slotReportSources[value]||'—');
   if(['packet_attached','ussd_ready','assignment_available'].includes(key))return value==null?'—':value?'Yes':'No';
 if(key.endsWith('_at')||key==='last_seen')return date(value);if(key==='enabled')return `<span class="badge ${value?'good':''}">${value?'Yes':'No'}</span>`;if(['status','transport_state','gsm_state','gateway_sim_state','presence','desired_state','observed_state','binding_state','registration_state','delivery_state','direction'].includes(key))return badge(value);const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[key];if(ref)return esc(entityName(ref,value));return esc(value==null||value===''?'—':value);}
 const notice=()=>summaryEnabled?'':`<div class="notice"><span>◉</span><div><strong>Development mode.</strong> Inventory and jobs are stored on this server. Device adapters are not connected. No commands are sent to gateways. Device status is not simulated.</div></div>`;
@@ -218,6 +221,8 @@ async function connectionPage(spec,ticket){
     card_get_response_tcp_pending:'Repeat held while TCP delivery of the first GET RESPONSE is pending',
     card_get_response_repeat_relay:'Repeated file GET RESPONSE from GoIP forwarded to SIM Bank',
     softsim_peer_type:'SoftSIM answered the peer type request',
+    binding_ready_sent:'Sent binding state to GoIP',
+    modem_restart_for_binding:'Modem restart sent for the assignment',
     modem_restart_after_peer_type:'Modem restart sent after the peer type reply',
     gateway_sim_disconnected:'GoIP line TCP session closed',
     gateway_sim_idle_timeout:'GoIP line stopped sending Remote SIM traffic',

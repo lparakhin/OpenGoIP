@@ -318,7 +318,7 @@ try {
   await page.getByRole('columnheader',{name:'ICCID',exact:true}).waitFor();
   await page.getByRole('columnheader',{name:'IMSI',exact:true}).waitFor();
   await page.getByRole('columnheader',{name:'Card data updated',exact:true}).waitFor();
-  await page.getByRole('columnheader',{name:'Available for assignment',exact:true}).waitFor();
+  await page.getByRole('columnheader',{name:'Can queue assignment',exact:true}).waitFor();
   await page.getByRole('columnheader',{name:'Last Remote SIM check-in',exact:true}).waitFor();
   await page.getByText('Waiting for registration',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();

@@ -10,7 +10,7 @@ from .sim import DEVICE_MAGIC, MANAGER_MAGIC, binding_command, signature
 BANK = 1
 MODULE = 2
 REGISTER = (1, 3, 101)
-BANK_TEXT_LENGTHS = {76: 15, 77: 20}
+BANK_TEXT_LENGTHS = {76: (15,), 77: (19, 20)}
 BANK_REPORTS = (10, 11, 93, *BANK_TEXT_LENGTHS)
 MODULE_LOG = 71
 MODULE_IMEI = 72
@@ -58,7 +58,7 @@ class SignedFrame:
         if command == 100 and len(body) != 8:
             raise ValueError('The signed probe requires two timestamp words')
         if expected := BANK_TEXT_LENGTHS.get(command):
-            if len(body) != expected or any(byte not in HEX_DIGITS for byte in body):
+            if len(body) not in expected or any(byte not in HEX_DIGITS for byte in body):
                 raise ValueError('Invalid SMBT32 inventory report')
         elif command in MODULE_TEXT_REPORTS:
             if len(body) > MAX_MODULE_LOG or b'\0' in body:

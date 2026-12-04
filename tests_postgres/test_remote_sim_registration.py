@@ -473,6 +473,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             gateway_events = admin.get('/api/v1/device-connections', params={'device_id': self.gateway}).json()['items']
             self.assertEqual(sum(event['count'] for event in gateway_events
                                  if event['reason'] == 'card_reset_repeat_relay'), 1)
+            self.assertTrue(any(event['reason'] == 'modem_restart_after_peer_type' and event['native_command'] == 40
+                                for event in gateway_events))
             if sys.platform == 'linux':
                 self.assertTrue(any(event['kind'] == 'bank_reset_tcp_acked' for event in offline['events']))
             self.assertTrue(any(incident['title'] == 'SIM Bank slot has no TCP connection' for incident in offline['incidents']))
@@ -1169,6 +1171,15 @@ class RemoteSimRegistrationTests(PostgresCase):
                         while client.get(f'/api/v1/slots/{slot}').json()['remote_sim_status'] != 'offline':
                             await asyncio.sleep(0.02)
                     check_availability(True, 'offline')
+                    saved_slot = client.get(f'/api/v1/slots/{slot}').json()
+                    records = (client.get(sim_path).json(), client.get(f'/api/v1/bindings/{binding}').json(),
+                               client.get(f'/api/v1/lines/{line}').json())
+                    for record in records:
+                        self.assertEqual((record['bank_sim_status'], record['bank_sim_seen_at'],
+                                          record['bank_card_updated_at'], record['bank_card_source']),
+                                         ('offline', saved_slot['remote_sim_seen_at'], saved_slot['observed_at'],
+                                          saved_slot['observation_source']))
+                    self.assertIsNone(records[1]['bank_card_reported_at'])
                     post(f'bindings/{binding}/actions', {'action': 'retry', 'expected_generation': 1}, 202)
                     current = client.get(f'/api/v1/bindings/{binding}').json()
                     self.assertEqual((current['generation'], current['desired_state']), (2, 'bound'))
@@ -1396,10 +1407,14 @@ class RemoteSimRegistrationTests(PostgresCase):
                     await asyncio.wait_for(reader.read(1), 0.15)
                 invalidated = packet(11 if mode == 'tcp' else 93)
                 imsi = packet(76, sequence=102, body=b'250020123456789')
-                iccid = packet(77, sequence=103, body=b'8912345678901234567F')
+                iccid = packet(77, sequence=103, body=b'8912345678901234567')
                 writer.write(invalidated + imsi + iccid[:13])
                 await writer.drain()
-                writer.write(iccid[13:] + packet(76, sequence=101, body=b'250020987654321') +
+                older_imsi = packet(76, sequence=101, body=b'250020987654321')
+                writer.write(iccid[13:] + older_imsi[:1])
+                await writer.drain()
+                await asyncio.sleep(0.06)
+                writer.write(older_imsi[1:] +
                              packet(0, sequence=104, body=b'\x3b\x00'))
                 await writer.drain()
                 # The bank can wait longer than the initial frame timeout before A1.
@@ -1433,7 +1448,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
                 self.assertEqual(client.get(f"/api/v1/sims/{card['id']}/atr").json()['atr'], '3B0101')
                 writer.write(packet(11) + packet(1) + packet(76, sequence=503, body=b'250020987654321')
-                             + packet(77, sequence=504, body=b'8912345678901234568F'))
+                             + packet(77, sequence=504, body=b'8912345678901234568'))
                 await writer.drain()
                 self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
                 async with asyncio.timeout(3):

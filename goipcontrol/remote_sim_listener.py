@@ -331,7 +331,7 @@ class PlainTcpPackets:
                 raise
             _, _, command, role, _ = wire.HEADER.unpack_from(header)
             if not session and ((role == wire.MODULE and command in wire.MODULE_TEXT_REPORTS)
-                                or (role == wire.BANK and command == 0)):
+                                or (role == wire.BANK and command in (0, 77))):
                 session = await startup_identity(header)
                 if session is None:
                     # The normal registration path records the authentication rejection from this header.
@@ -341,16 +341,41 @@ class PlainTcpPackets:
                     return header
                 self.command = command
             try:
+                if self.command == 77:
+                    return header + await self.iccid_body(session)
                 if self.command in (0, *wire.MODULE_TEXT_REPORTS):
                     bank_atr = command == 0 and role == wire.BANK and (not established or expecting_bank_atr())
                     read_size = get_response_size() if command == 0 and role == wire.BANK and get_response_size else None
                     return header + await self.variable_body(session, command, bank_atr=bank_atr, read_size=read_size)
-                size = wire.BANK_TEXT_LENGTHS.get(command, 0) if role == wire.BANK else 0
+                size = wire.BANK_TEXT_LENGTHS.get(command, (0,))[0] if role == wire.BANK else 0
                 return header + await self.exact(size)
             except asyncio.IncompleteReadError as error:
                 # EOF after the header still leaves an incomplete frame.
                 expected = len(header) + error.expected if error.expected is not None else None
                 raise asyncio.IncompleteReadError(header + error.partial, expected) from error
+
+    async def iccid_body(self, session):
+        body = await self.exact(wire.BANK_TEXT_LENGTHS[77][0])
+        gap = asyncio.timeout(PLAIN_TCP_PARTIAL_HEADER_GAP)
+        try:
+            async with gap:
+                next_byte = await self.exact(1)
+        except TimeoutError:
+            if gap.expired():
+                return body
+            raise
+        except asyncio.IncompleteReadError:
+            return body
+        if next_byte[0] in wire.HEX_DIGITS:
+            return body + next_byte
+        if next_byte != struct.pack('<I', wire.DEVICE_MAGIC)[:1]:
+            raise ValueError('Invalid plain TCP ICCID boundary')
+        # A following header can begin immediately after the nineteenth byte.
+        following = next_byte + await self.exact(records.SIGNED_LENGTH - 1)
+        if not authenticated_header(following, session):
+            raise ValueError('Invalid header following a plain TCP ICCID')
+        self.pending[:0] = following
+        return body
 
     async def variable_body(self, session, command, *, bank_atr, read_size=None):
         marker = struct.pack('<II', wire.DEVICE_MAGIC, session.wire_id)

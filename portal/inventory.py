@@ -201,22 +201,18 @@ def bank_slot_observations(db, user, slot_ids):
     """Return card observations and Remote SIM registration for scoped slot IDs."""
     if not slot_ids:
         return {}
-    from goipcontrol.native_simbank import ASSIGNMENT_AVAILABILITY
+    from goipcontrol.native_simbank import ASSIGNMENT_AVAILABILITY, slot_connection_status, slot_report_source
 
     rows = db.execute(
         "SELECT s.id AS slot_id,COALESCE(o.presence,'unknown') AS presence,COALESCE(o.power,'unknown') AS power,"
         "COALESCE(o.iccid,NULLIF(c.iccid,'')) AS iccid,COALESCE(o.imsi,NULLIF(c.imsi,'')) AS imsi,"
         "COALESCE(NULLIF(c.phone,''),o.msisdn) AS phone,o.observed_at,"
-        "CASE WHEN o.observed_at=ns.observed_at THEN 'remote_sim' "
-        "WHEN o.observed_at IS NOT NULL THEN 'radmin' END AS observation_source,"
+        f'{slot_report_source("o", "ns")} AS observation_source,'
         "ARRAY_REMOVE(ARRAY[CASE WHEN o.iccid IS NULL AND c.iccid<>'' THEN 'iccid' END,"
         "CASE WHEN o.imsi IS NULL AND c.imsi<>'' THEN 'imsi' END,"
         "CASE WHEN c.phone<>'' AND c.phone IS DISTINCT FROM o.msisdn THEN 'phone' END],NULL) AS saved_identifiers,"
         "r.last_seen AS remote_sim_seen_at,"
-        "CASE WHEN r.generation IS NULL THEN 'not_configured' WHEN r.last_seen IS NULL THEN 'waiting_registration' "
-        "WHEN r.transport IN ('udp','udp_rc4') AND r.last_seen>clock_timestamp()-interval '120 seconds' THEN 'recent_udp' "
-        "WHEN ns.generation=r.generation AND ns.connection_id IS NOT NULL THEN 'online' "
-        "ELSE 'offline' END AS remote_sim_status,"
+        f'{slot_connection_status("r", "ns")} AS remote_sim_status,'
         "CASE WHEN a.slot_id IS NOT NULL OR o.presence='present' THEN COALESCE(a.assignment_available,FALSE) "
         "END AS assignment_available "
         'FROM slots s JOIN devices d ON d.id=s.device_id '
@@ -276,10 +272,12 @@ def inventory_status(db, user, collection, items):
         return
 
     scope, params = visibility(db, user, 'bindings')
+    slot_fields = ('bank_sim_status', 'bank_sim_seen_at', 'bank_card_updated_at', 'bank_card_source')
     if collection == 'sims':
         from goipcontrol.native_simbank import bank_assignment_states
 
         bank_cards = bank_assignment_states(db, [item['id'] for item in items])
+        bank_slots = bank_slot_observations(db, user, [item['slot_id'] for item in items if item.get('slot_id')])
         profiles = {profile['sim_id'] for profile in db.execute(
             'SELECT sim_id FROM softsim_profiles WHERE sim_id=ANY(?)', ([item['id'] for item in items],),
         )}
@@ -291,6 +289,9 @@ def inventory_status(db, user, collection, items):
         by_sim = {item['sim_id']: item for item in assignments}
         reports = binding_reports(db, [item['line_id'] for item in by_sim.values()])
         for item in items:
+            if slot := bank_slots.get(item.get('slot_id')):
+                item.update(bank_sim_status=slot['remote_sim_status'], bank_sim_seen_at=slot['remote_sim_seen_at'],
+                            bank_card_updated_at=slot['observed_at'], bank_card_source=slot['observation_source'])
             assignment = by_sim.get(item['id'])
             report = reports.get(assignment['line_id'], {}) if assignment else {}
             item.update(softsim=item['id'] in profiles, line_id=assignment['line_id'] if assignment else None,
@@ -304,6 +305,8 @@ def inventory_status(db, user, collection, items):
         for item in items:
             report = reports.get(item['line_id'], {})
             if report.get('binding_id') == item['id']:
+                if report['bank_slot_id']:
+                    item.update({key: report[key] for key in slot_fields})
                 for key in ('binding_state', 'observed_state', 'registration_state', 'gateway_observed_at',
                             'serving_operator', 'remote_sim_path', 'gateway_sim_wire_id', 'bank_sim_wire_id',
                             'gateway_sim_seen_at', 'bank_sim_seen_at'):
@@ -356,6 +359,8 @@ def inventory_status(db, user, collection, items):
             item['dial_ready'] = report['binding_id'] in allowed and report['dial_ready']
             item['ussd_menu_supported'] = report['dial_admitted']
             if report['binding_id'] in allowed:
+                if report['bank_slot_id']:
+                    item.update({key: report[key] for key in slot_fields})
                 item['sim_id'] = report['sim_id']
                 item['sim_alias'] = report['sim_alias']
                 item['binding_state'] = report['binding_state']

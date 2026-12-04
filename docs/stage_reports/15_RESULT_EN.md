@@ -586,3 +586,16 @@ The report includes closures on the other slots of the same bank. The event log 
 | SIM-06, SIM-07, SIM-08 | The PostgreSQL socket test identifies a held repeat before TCP acknowledgment and checks that a later gateway repeat can proceed after acknowledgment. |
 | UI-02 | The Chromium test checks that a 37-byte response wraps in the APDU table at desktop and mobile widths. |
 | OPS-04 | The report SQL ran against a migrated PostgreSQL fixture with a second slot closure near the failed exchange. |
+
+## Slot timestamps and SMBT32 ICCID frames
+
+In the December 4 VPS report from commit `6114e856`, slot 103 sent A76 at 11:20:53 Moscow time and last sent A1 at 11:24:33. The operating system closed that socket at 11:26:04. The operator saved the new assignment at 11:28:56. At 11:30, the SIM Bank slots export shows other slots online and slot 103 offline. The connections export shows the other slots timing out at 11:31. The 11:32 report shows the new assignment waiting for the adapter and the ATR from the 11:03 exchange. The available data does not identify a dropped A77 in this incident.
+
+The original fixed scheduler sends C91 and C40 to the assigned gateway. The current relay logs these controls, including C40 after A201. The SMBT32 firmware sends A77 with `strlen` bytes. The previous OpenGoIP parser expected 20 bytes and could consume one byte of the next frame after a 19-byte ICCID. The listener now accepts both lengths and preserves the verified header of the following frame. [Scheduler fixed assignment](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/08056d4f_scheduler_fixed2.c) · [SMBT32 ICCID builder](../../research/firmware_analysis/results/smb_sim/annotated/0000a500_FUN_0000a500.c)
+
+The slot, SIM card, binding, and GoIP line display the same slot check-in and last card update. A saved card update remains visible when its slot socket closes. The binding shows current connection identity only while it has live evidence. The VPS report prints its database snapshot time.
+
+| Requirement | Verification |
+|---|---|
+| SIM-04, SIM-07, SIM-09 | The PostgreSQL socket test covers a 19-byte A77 before an authenticated frame with a split header, an isolated 19-byte A77, and the 20-byte form. |
+| SIM-06, UI-02 | The PostgreSQL test checks consistent timestamps across the SIM, slot, line, and binding after a disconnect. The registration test checks the C40 event. |
