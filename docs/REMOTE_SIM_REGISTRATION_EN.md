@@ -53,6 +53,8 @@ New trace entries can show the complete ATR, PPS, procedure bytes, a SELECT by f
 
 Open an active assignment in **SIM bindings** to see its ATR and APDU sections together. The ATR can show a saved value while the SIM Bank slot is offline. The APDU section checks that the SIM in the assignment is still the assigned SIM on the line. Reopen the assignment if the SIM changes.
 
+The APDU table wraps the full recorded hex to fit the dialog. **Operation** shows the standard command or status and its meaning. For a GSM SELECT by file ID, it shows the known file name. A successful SELECT in the trace supplies the file context for a later READ BINARY or UPDATE BINARY. The trace also shows T=0 procedure bytes, PPS, and ATR when they are available. [Source and browser checks](stage_reports/15_RESULT_EN.md#readable-apdu-diagnostics)
+
 Open **Device connections** and select **Remote SIM** and **All devices** to inspect rejections. A password or signature mismatch means the wire ID matches an enabled endpoint and the signature check failed. A reported wire ID on a rejection is an unverified value from the packet. No passwords or signatures appear in the log.
 
 After a slot registers, the bank's IMSI and ICCID reports add or update the card in **SIM cards**. The bank can report the identifiers separately. OpenGoIP removes trailing F filler from reported ICCIDs and keeps the decimal digits, including leading zeroes. The slot view shows the card's presence as soon as it registers.

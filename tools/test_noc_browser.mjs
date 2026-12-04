@@ -176,24 +176,38 @@ try {
   await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();
   const fileResponse=['C0',...Array(34).fill('35'),'90','00'].join(' ');
   await page.route(/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/,request=>request.fulfill({json:{connected:false,previous_assignment:true,items:[
-    {at:'2026-01-17T10:00:00.000Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 7F 20'},
-    {at:'2026-01-17T10:00:00.024Z',direction:'from_card',kind:'status',code:'9F 17',bytes:2},
+    {at:'2026-01-17T10:00:00.000Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 6F 20'},
+    {at:'2026-01-17T10:00:00.024Z',direction:'from_card',kind:'status',code:'9F 22',bytes:2},
+    {at:'2026-01-17T10:00:00.036Z',direction:'to_card',kind:'command',code:'A0 C0 00 00 22',bytes:5},
     {at:'2026-01-17T10:00:00.048Z',direction:'from_card',kind:'status',code:'90 00',bytes:37,wire_hex:fileResponse},
+    {at:'2026-01-17T10:00:00.056Z',direction:'to_card',kind:'command',code:'A0 D6 00 00 09',bytes:14},
+    {at:'2026-01-17T10:00:00.060Z',direction:'from_card',kind:'status',code:'90 00',bytes:2},
   ]}}));
   await apdu.getByRole('button',{name:'Refresh APDU',exact:true}).click();
   await apdu.getByText('Previous assignment · Newest first',{exact:true}).waitFor();
-  await apdu.getByText('A0 A4 00 00 02 7F 20',{exact:true}).waitFor();
-  await apdu.getByText('9F 17',{exact:true}).waitFor();
+  await apdu.getByText('A0 A4 00 00 02 6F 20',{exact:true}).waitFor();
+  await apdu.getByText('Selects EF.Kc (6F20).',{exact:true}).waitFor();
+  await apdu.getByText('9F 22',{exact:true}).waitFor();
+  await apdu.getByText('34 response bytes are available for GET RESPONSE.',{exact:true}).waitFor();
+  await apdu.getByText('Requests up to 34 bytes from the preceding command.',{exact:true}).waitFor();
+  const updateRow=apdu.getByRole('row').filter({hasText:'UPDATE BINARY'});
+  await updateRow.getByText('Writes 9 bytes at offset 0 in EF.Kc (6F20).',{exact:true}).waitFor();
+  assert.equal(await updateRow.locator('code').textContent(),'A0 D6 00 00 09');
   const responseRow=apdu.getByRole('row').filter({hasText:'APDU response'});
   await responseRow.getByText(fileResponse,{exact:true}).waitFor();
-  for(const viewport of [{width:1366,height:768},{width:390,height:844}]){
+  await responseRow.getByText('Command completed successfully.',{exact:true}).waitFor();
+  for(const viewport of [{width:1366,height:768},{width:390,height:844},{width:320,height:680}]){
     await page.setViewportSize(viewport);
     assert.ok(await responseRow.locator('code').evaluate(code=>{
       const cell=code.closest('td');
       const bounds=cell.getBoundingClientRect();
-      const dialog=code.closest('dialog').getBoundingClientRect();
-      return bounds.right<=dialog.right&&cell.scrollWidth<=cell.clientWidth&&code.getClientRects().length>1;
+      const dialog=code.closest('dialog');
+      const body=code.closest('.modal-body');
+      return bounds.right<=dialog.getBoundingClientRect().right&&cell.scrollWidth<=cell.clientWidth&&
+        dialog.scrollWidth<=dialog.clientWidth&&body.scrollWidth<=body.clientWidth&&code.getClientRects().length>1;
     }), 'The complete APDU response must wrap inside the dialog');
+    if(viewport.width===1366)assert.ok((await lineDetails.boundingBox()).width>=900,'The APDU dialog must be wider');
+    await capture('apdu-'+viewport.width);
   }
   await page.setViewportSize({width:1366,height:768});
   await page.unroute(/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/);
@@ -399,6 +413,7 @@ try {
   await physicalBinding.getByRole('button',{name:'Open',exact:true}).click();
   const bindingDetails=page.locator('#modal');
   await bindingDetails.getByRole('heading',{name:'APDU exchange',exact:true}).waitFor();
+  assert.ok((await bindingDetails.boundingBox()).width>=900,'The SIM binding also uses the wider APDU dialog');
   await bindingDetails.getByText('3B 00',{exact:true}).waitFor();
   await apduRequest;
   await bindingDetails.getByRole('button',{name:'Close',exact:true}).click();

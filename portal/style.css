@@ -6,11 +6,22 @@
 .network-stale{opacity:.62;border-style:dashed}
 .network-detail,.card-diagnostics{margin-top:18px}
 .card-diagnostics code{overflow-wrap:anywhere}
+#modal:has(.apdu-diagnostics){width:min(920px,94vw)}
 .card-exchange{table-layout:fixed}
-.card-exchange :is(th,td){padding:8px;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.card-exchange :is(th,td){padding:8px;max-width:none;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
 .card-exchange th{background:transparent;color:var(--muted)}
-.card-exchange th:nth-child(4){width:34%}
-.card-exchange th:last-child{width:12%}
+.card-exchange th:first-child{width:140px}
+.card-exchange th:nth-child(2){width:34%}
+.card-exchange small,.card-exchange-meaning{display:block;margin-top:3px;color:var(--muted)}
+.card-exchange code{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:620px){
+    #modal:has(.apdu-diagnostics) .modal-body{padding-inline:16px}
+    .card-exchange,.card-exchange tbody{display:block}
+    .card-exchange thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .card-exchange tbody tr{display:grid;grid-template-columns:minmax(0,108px) minmax(0,1fr);border-bottom:1px solid var(--line);padding:8px 0}
+    .card-exchange td{border:0;padding:4px 8px}
+    .card-exchange td:last-child{grid-column:1/-1}
+}
 .welcome-sms-text{white-space:pre-wrap;overflow-wrap:anywhere}
 
 #modal-content:has(#entity-form) {

@@ -641,3 +641,13 @@ OpenGoIP closes the slot TCP socket after 35 seconds without a valid frame. The 
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, COMP-P0-03 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks that A1 renews the slot timer, the listener sends EOF after silence, and the same slot registers on a new socket. It covers plain TCP and TCP with RC4. Recovery on the VPS and physical SIM registration remain open. |
+
+## Readable APDU diagnostics
+
+The GoIP line PDF of December 4 shows a GSM SELECT of EF.Kc (`6F20`), GET RESPONSE, and UPDATE BINARY with nine data bytes. It also shows status `94 04` after selections of `6F43`, `6FB5`, and `6F74`. The APDU dialog now shows the name and meaning of each recognized operation. It uses the command definitions and status meanings in 3GPP TS 51.011 and ETSI TS 102 221, with the ISO/IEC 7816-4 command and status layouts. The GSM file names and status words were checked against the pySim reference. [3GPP TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [ETSI TS 102 221](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/) · [pySim GSM file and status definitions](https://github.com/osmocom/pysim/blob/master/pySim/ts_51_011.py)
+
+The portal follows the recorded order to find a successful SELECT before it describes a later binary read or update. If the trace has no confirmed selection, it shows the operation without a named file. It displays the latest event first. At narrow viewports the hex uses the full row width.
+
+| Requirement | Verification |
+|---|---|
+| SIM-07, UI-02 | The Chromium test checks SELECT EF.Kc, the GET RESPONSE length, UPDATE BINARY and its file context, and the success status. It checks full recorded hex and dialog bounds at widths of 1366, 390, and 320 pixels. It also checks the wider SIM binding dialog. |

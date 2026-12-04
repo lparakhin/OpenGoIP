@@ -340,8 +340,110 @@ function networkRadio(report){
 
 const cardExchangeTime=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',
     minute:'2-digit',second:'2-digit',fractionalSecondDigits:3,timeZone:'Europe/Moscow'});
-const cardExchangeLabels={command:'APDU command',status:'Status word',fragment:'Data fragment',
-    procedure:'Procedure byte',reset:'Reset',atr:'ATR',pps:'PPS'};
+const cardExchangeNotes={
+    fragment:['Data fragment','Unclassified bytes in the card exchange.'],
+    procedure:['Procedure byte','Controls the T=0 transfer of command or response data.'],
+    reset:['Reset','Restarts communication with the card and requests its Answer to Reset.'],
+    atr:['ATR','Answer to Reset. Reports the card convention and supported protocols.'],
+    pps:['PPS','Negotiates or confirms the protocol and transmission parameters after reset.'],
+};
+const gsmFileNames={
+    '3F00':'MF','7F10':'DF.TELECOM','7F20':'DF.GSM','2FE2':'EF.ICCID','6F07':'EF.IMSI',
+    '6F20':'EF.Kc','6F30':'EF.PLMNsel','6F31':'EF.HPPLMN','6F38':'EF.SST','6F3C':'EF.SMS',
+    '6F40':'EF.MSISDN','6F43':'EF.SMSS','6F46':'EF.SPN','6F52':'EF.KcGPRS','6F53':'EF.LOCIGPRS',
+    '6F74':'EF.BCCH','6F78':'EF.ACC','6F7B':'EF.FPLMN','6F7E':'EF.LOCI','6FAD':'EF.AD',
+    '6FB5':'EF.eMLPP',
+};
+const cardStatusNotes={
+    '90 00':'Command completed successfully.',
+    '62 82':'The end of the file or record was reached before the requested length.',
+    '67 00':'Wrong command length.',
+    '69 82':'Security status does not satisfy the command requirements.',
+    '69 85':'Conditions of use are not satisfied.',
+    '6A 82':'File or application not found.',
+    '6A 83':'Record not found.',
+    '6A 86':'Incorrect command parameters P1 or P2.',
+    '6B 00':'Wrong parameters P1 or P2.',
+    '6D 00':'Instruction code is not supported.',
+    '6E 00':'Command class is not supported.',
+    '93 00':'The SIM Toolkit is busy. The card did not execute this command.',
+    '94 00':'No elementary file is selected.',
+    '94 02':'Address is out of range.',
+    '94 04':'File or search pattern not found.',
+    '94 08':'The selected file is incompatible with the command.',
+    '98 04':'An access condition was not met, or verification or authentication failed.',
+};
+
+function cardStatusMeaning(code){
+    if(Object.hasOwn(cardStatusNotes,code))return cardStatusNotes[code];
+    const [sw1,sw2]=String(code).split(' ');
+    if(!/^[0-9A-F]{2}$/.test(sw2))return '';
+    if(sw1==='9F'||sw1==='61'){
+        const remaining=parseInt(sw2,16);
+        return remaining?`${remaining} response bytes are available for GET RESPONSE.`:
+            'Response data is available for GET RESPONSE.';
+    }
+    if(sw1==='6C')return `Wrong response length. The card requests Le ${sw2}.`;
+    if(sw1==='91')return 'Command completed successfully. A proactive SIM command is available for FETCH.';
+    if(sw1==='62'||sw1==='63')return 'The card completed the command with a warning.';
+    return '';
+}
+
+function cardSelectFile(item,cla,header){
+    if(!/^(?:A0|00|80) A4 00 00 02 [0-9A-F]{2} [0-9A-F]{2}$/.test(item.wire_hex||'')||
+        !item.wire_hex.startsWith(header+' '))return '';
+    const fid=item.wire_hex.slice(-5).replace(' ','');
+    // The GSM names apply to the legacy A0 class. A UICC can reuse a file ID.
+    const known=Object.hasOwn(gsmFileNames,fid)&&(cla==='A0'||fid==='3F00'||fid==='2FE2');
+    return known?`${gsmFileNames[fid]} (${fid})`:`file ${fid}`;
+}
+
+function describeCardExchange(items){
+    let selected='',pendingSelection=null;
+    return items.map(item=>{
+        if(item.kind==='status'){
+            if(pendingSelection!==null){
+                selected=/^(?:90 00|(?:61|91|9F) [0-9A-F]{2})$/.test(item.code)?pendingSelection:'';
+                pendingSelection=null;
+            }
+            return [item.wire_hex&&item.bytes>2?'APDU response':'Status word',cardStatusMeaning(item.code)];
+        }
+        if(item.kind==='reset'||item.kind==='atr'||item.kind==='fragment'){
+            selected='';
+            pendingSelection=null;
+        }
+        if(item.kind==='procedure'&&item.wire_hex==='60')return ['Procedure byte','The card requests more processing time.'];
+        if(item.kind!=='command')return Object.hasOwn(cardExchangeNotes,item.kind)?cardExchangeNotes[item.kind]:['Card exchange',''];
+
+        pendingSelection=null;
+        const header=item.code;
+        if(!/^(?:A0|00|80)(?: [0-9A-F]{2}){4}$/.test(header||''))return ['APDU command',''];
+        const [cla,ins,p1,p2,p3]=header.split(' ');
+        const length=parseInt(p3,16);
+        const file=selected||'the selected file';
+        switch(ins){
+        case 'A4':
+            pendingSelection=cardSelectFile(item,cla,header);
+            return ['SELECT',pendingSelection?`Selects ${pendingSelection}.`:'Selects a file, directory, or application.'];
+        case 'C0': return ['GET RESPONSE',`Requests up to ${length||256} bytes from the preceding command.`];
+        case 'B0':
+        case 'D6': {
+            const high=parseInt(p1,16),low=parseInt(p2,16);
+            const shortId=cla!=='A0'&&(high&0x80);
+            const offset=shortId?low:(high<<8)+low;
+            const target=shortId?`short file ID ${high&0x1f}`:file;
+            return ins==='B0'?['READ BINARY',`Reads up to ${length||256} bytes at offset ${offset} in ${target}.`]:
+                ['UPDATE BINARY',`Writes ${length} bytes at offset ${offset} in ${target}.`];
+        }
+        case 'B2': return ['READ RECORD',`Reads up to ${length||256} bytes from a record in the file.`];
+        case 'DC': return ['UPDATE RECORD',`Writes ${length} bytes to a record in the file.`];
+        case 'F2': return ['STATUS','Requests status information for the current card application or directory.'];
+        case '88': return cla==='A0'?['RUN GSM ALGORITHM','Processes a network challenge for GSM authentication.']:
+            ['AUTHENTICATE','Passes a network challenge to the selected card application.'];
+        default: return ['APDU command',`Instruction ${ins}. Its action depends on the card application.`];
+        }
+    });
+}
 
 function atrDetails(atr,source,observedAt){
     if(!atr)return '<p class="muted">No ATR has been observed for this card.</p>';
@@ -351,7 +453,7 @@ function atrDetails(atr,source,observedAt){
 }
 
 function cardDiagnosticsSection(id,{apdu=false,simId=''}={}){
-    return `<section class="card-diagnostics" data-card-diagnostics="${esc(id)}" data-assigned-sim="${esc(simId)}">
+    return `<section class="card-diagnostics${apdu?' apdu-diagnostics':''}" data-card-diagnostics="${esc(id)}" data-assigned-sim="${esc(simId)}">
       <h3>${apdu?'APDU exchange':'ATR'}</h3>
       ${apdu?'<button type="button" class="small" data-card-diagnostics-refresh>Refresh APDU</button>':''}
       <div data-diagnostics-output aria-live="polite"><p class="muted">Loading…</p></div></section>`;
@@ -371,16 +473,20 @@ async function showCardDiagnostics(pane){
             output.innerHTML=atrDetails(result.atr,result.source,result.observed_at);
             return;
         }
-        const rows=[...result.items].reverse().map(item=>'<tr><td>'+esc(cardExchangeTime.format(new Date(item.at)))+
-            '</td><td>'+(item.direction==='to_card'?'GoIP → SIM':'SIM → GoIP')+'</td><td>'+
-            esc(item.kind==='status'&&item.wire_hex&&item.bytes>2?'APDU response':cardExchangeLabels[item.kind])+
-            '</td><td>'+(item.wire_hex||item.code?
-                '<code>'+esc(item.wire_hex||item.code)+'</code>':'—')+
-            '</td><td>'+esc(item.bytes)+'</td></tr>').join('');
+        const descriptions=describeCardExchange(result.items);
+        const rows=result.items.map((item,index)=>{
+            const [label,meaning]=descriptions[index];
+            const hex=item.wire_hex||item.code;
+            return `<tr role="row"><td role="cell"><time datetime="${esc(item.at)}">${esc(cardExchangeTime.format(new Date(item.at)))}</time>
+                <small>${item.direction==='to_card'?'GoIP → SIM':'SIM → GoIP'}</small></td>
+                <td role="cell"><strong>${esc(label)}</strong>${meaning?`<span class="card-exchange-meaning">${esc(meaning)}</span>`:''}</td>
+                <td role="cell">${hex?`<code>${esc(hex)}</code>`:'—'}<small>${esc(item.bytes)} ${item.bytes===1?'byte':'bytes'}</small></td></tr>`;
+        }).reverse().join('');
         const pathState=result.previous_assignment?'Previous assignment':result.connected?'Current SIM path':'Closed SIM path';
         output.innerHTML=rows?'<p class="muted">'+pathState+
-            ' · Newest first</p><table class="card-exchange"><thead><tr><th>Time</th><th>Direction</th>'+
-            '<th>Event</th><th>Hex</th><th>Bytes</th></tr></thead><tbody>'+rows+
+            ' · Newest first</p><table class="card-exchange" role="table"><thead role="rowgroup"><tr role="row">'+
+            '<th scope="col" role="columnheader">Time / Direction</th><th scope="col" role="columnheader">Operation</th>'+
+            '<th scope="col" role="columnheader">Hex</th></tr></thead><tbody role="rowgroup">'+rows+
             '</tbody></table>':'<p class="muted">No APDU exchange has been recorded for this assignment.</p>';
     }catch(error){
         if(pane.isConnected)output.textContent=error.status===404?

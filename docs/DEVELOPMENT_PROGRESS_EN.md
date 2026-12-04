@@ -124,3 +124,5 @@ The inventory normalizes ICCIDs with up to two trailing F characters. The native
 The physical SIM relay waits for fresh authenticated bank traffic before it starts a new exchange on a quiet TCP connection. The socket test verifies startup after the next A1 on that connection. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-sim-startup-after-slot-silence)
 
 The listener closes a silent SIM Bank slot TCP connection after 35 seconds as the Scheduler does. The socket test checks expiry and a new connection with A1 for TCP and TCP with RC4. [Stage 15 report](stage_reports/15_RESULT_EN.md#silent-smbt32-tcp-session-expiry)
+
+The wider SIM binding and GoIP line dialogs wrap the recorded APDU hex and explain standard SIM commands, file selections, and status words. [Stage 15 report](stage_reports/15_RESULT_EN.md#readable-apdu-diagnostics)
