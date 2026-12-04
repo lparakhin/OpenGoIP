@@ -260,8 +260,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 19834,
-      "sha256": "e5a1b428712d79cbc684ae50df5c272448bb9b912d43863872ac69714d760f2b"
+      "bytes": 20112,
+      "sha256": "69a9a72ba056bc189a58f46025f53118d0757784c97e01b581b8547f8712a15c"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -340,8 +340,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 20297,
-      "sha256": "e169d7d0a5a485075bdd560d3c97a5b2ecf91bd0ca57b950fea1d36c709a28e1"
+      "bytes": 20579,
+      "sha256": "b119af5ce637005f7231d37c484142e6ee659ae4bf1d366a52630fb764750661"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -365,8 +365,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 29014,
-      "sha256": "d280e81c4d04e47443f0ddda9230f7601c3fc485300fc4620747daac632805c5"
+      "bytes": 29042,
+      "sha256": "f706a376a1e9f1b224ec47215349966df3c603fa52bf9018a02ee115591403b4"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -440,8 +440,8 @@
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
-      "bytes": 16646,
-      "sha256": "2bc35d1ab1d0e305855653ad65289e5f2a842100c034ca4854ff85fa70db4169"
+      "bytes": 16927,
+      "sha256": "4282d36788790d66378348e01e1950b06f9badacf1c46e2cccb5cd2c209f4013"
     },
     {
       "path": "docs/REPOSITORY_DELIVERY_EN.md",
@@ -570,8 +570,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 881453,
-      "sha256": "5ccb2f16ade3fac1a4d589b6cc9fa24d276743148c72b8f46fd689a96794e555"
+      "bytes": 881595,
+      "sha256": "73c62a41145bc9a330f3fee6dd75ca3dbdaf29c3e386d1a5107e7a9a5f68a46a"
     },
     {
       "path": "docs/php_inventory.json",
@@ -695,8 +695,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 95473,
-      "sha256": "156c013ec67a368e2be6d2a8c65e0dea3baa7d52ec34e71e967acc1457f83336"
+      "bytes": 96847,
+      "sha256": "03c66a601dc0e9cb4ec0ebedc0cb9018524a62f05c51645ecd391d64c2b33ed3"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -745,8 +745,8 @@
     },
     {
       "path": "goipcontrol/binding_management.py",
-      "bytes": 3707,
-      "sha256": "97774de379f2879f3f9e972725e802173698f03d4c7eb738df01f331c5f87700"
+      "bytes": 5085,
+      "sha256": "3665d6226d6f02ebba00584ee82ca14ec42af58c176b1155d19e6128c52b6e84"
     },
     {
       "path": "goipcontrol/card_diagnostics.py",
@@ -1355,13 +1355,13 @@
     },
     {
       "path": "portal/api.py",
-      "bytes": 28208,
-      "sha256": "dd51ecd0bfa98879e11d1d209a591c922bb8c0dde498ed8a80861b083913cd6e"
+      "bytes": 28423,
+      "sha256": "75ccf65a06a861a66a0b31bccd3e0773bfcc50917fa2c892e2c66725d6a5faff"
     },
     {
       "path": "portal/app.js",
-      "bytes": 142228,
-      "sha256": "4cc21a448ddf98cb8f3f41551264c6359286305485ac8f25f4b2800a51c28e76"
+      "bytes": 142459,
+      "sha256": "dc29018b45aa9d880c0558d11c6ccce6877bf5a7502368fd3402c121acef646e"
     },
     {
       "path": "portal/auth.py",
@@ -1385,13 +1385,13 @@
     },
     {
       "path": "portal/inventory.py",
-      "bytes": 20057,
-      "sha256": "a12e8591b662a3022556840ae5a812380cf170830826dc1b1993525cab54b0e5"
+      "bytes": 20219,
+      "sha256": "fa6b452256a4582a07b971e71dc4652b715c17afbb3e1623aac1f796ecf8a75b"
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 68631,
-      "sha256": "eb23a26732a829cab26d1c0388b7a48d3a5ee04372e554bbb86da36ba80f4ea0"
+      "bytes": 68728,
+      "sha256": "7998c3206b98385170adf15cfc5431626315eb9711268f90ae87d0c75e0824a3"
     },
     {
       "path": "portal/permissions.py",
@@ -131140,8 +131140,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 100019,
-      "sha256": "221f319bd99b2a7773f491e52bcf665a1d7a89ed6de9bd1f04d0e5a01b67ca64"
+      "bytes": 101565,
+      "sha256": "ac7034f8972480546060a98cea4ee81df7e4a99d1a905032056261b0292fdb3f"
     },
     {
       "path": "tests_postgres/test_sim_control.py",

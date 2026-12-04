@@ -247,8 +247,11 @@ def action(db,user,kind,ident,body):
         return queue_action(db,user,target,body)
     if kind=='bindings' and operation in ('discard','retry','replace') and getattr(db,'group_scopes',False):
         from goipcontrol import binding_management
-        binding_management.prepare_change(db,target,body.get('expected_generation'))
-        if operation=='retry':
+        restart = binding_management.prepare_change(db,target,body.get('expected_generation'),retry_closed=operation=='retry')
+        if restart:
+            binding_management.retire(db,target)
+            result=create(db,user,'bindings',{'sim_id':target['sim_id'],'line_id':target['line_id']})
+        elif operation=='retry':
             binding_management.require_available_sim(db,row(db,'sims',target['sim_id'],user))
             generation=binding_management.retry(db,target)
             payload={'sim_id':target['sim_id'],'line_id':target['line_id'],'generation':generation}

@@ -599,3 +599,13 @@ The slot, SIM card, binding, and GoIP line display the same slot check-in and la
 |---|---|
 | SIM-04, SIM-07, SIM-09 | The PostgreSQL socket test covers a 19-byte A77 before an authenticated frame with a split header, an isolated 19-byte A77, and the 20-byte form. |
 | SIM-06, UI-02 | The PostgreSQL test checks consistent timestamps across the SIM, slot, line, and binding after a disconnect. The registration test checks the C40 event. |
+
+## Manual restart after a closed physical exchange
+
+The December 4 VPS report from commit `6a029686` shows C91, C40, A200/A201, two 23-byte ATRs, PPS, and complete responses to two file reads. The gateway next sent SELECT 2FE2 at 12:23:09 Moscow time. At 12:23:45 the server closed the slot connection with `bank_slot_response_timeout` and recorded `bank_card_tcp_unacked`. The later slot check-ins used new connections. At 15:09 both endpoints were online and the assignment still had an unknown outcome from 12:23. The 14:10, 14:31, and 14:52 transport timeouts were about 91 seconds after the last A1 for each connection.
+
+After the physical exchange closes with an unknown outcome, an explicit **Retry** archives the old assignment and creates a new assignment of the same SIM and line. The server retains the prior job and trace. The new assignment waits for the current authenticated endpoints and matching slot identity. Its exchange starts with a new gateway reset. The cause of the bank-side TCP interruptions remains open.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL socket test rejects retry during a live exchange. It checks that a reconnected slot receives no automatic card command. It then verifies an explicit retry, the archived trace, rejection of a stale retry, and a new C91, C40, A50, and ATR sequence. |

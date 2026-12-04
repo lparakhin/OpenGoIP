@@ -98,10 +98,10 @@ On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send 
 Keep the settings of devices already registered over TCP. You can save the assignment while the SIM Bank slot is offline. Card exchange starts when the server has both authenticated sessions and the selected slot reports the matching card.
 
 1. For a new device, enter its base ID and SIM password in **Device setup → Remote SIM**. The default is TCP 56012 and **Long Command** for the gateway. The firmware must already point to the VPS. Use **Remote SIM options** if the device already uses different settings.
-2. In **SIM Bank slots**, check that **Available for assignment** shows **Yes** for the selected slot.
+2. In **SIM Bank slots**, check that **Can queue assignment** shows **Yes** for the selected slot.
 3. If the line already has a card assignment, open the assignment in **SIM bindings**. Select **Release** and wait for **Released**.
 4. Select **SIM bindings → Assign SIM**. Select the card and the gateway line. Check **Remote SIM path** for the reset, the first card data, and confirmation from a gateway report. Check **Cellular registration** for the modem's registration result.
-5. If the path closes during the initial exchange, check the gateway and slot state before you use **Release** and assign the card again. After a confirmed assignment reconnects, the server waits for a new reset request.
+5. If the initial exchange closes with an unknown outcome and **Retry** is available, use it to start a new exchange with the same SIM and line. After a confirmed assignment reconnects, the server waits for a new reset request.
 
 On a GHSFVT-1.1-68-2 GoIP-1 line with **Long Command**, a new assignment restarts the modem with C40. If the gateway has started the peer type exchange, the server forwards A200 and the selected slot's A201, then sends C40. Otherwise, it sends C91 followed by C40. After the restart, the gateway can send A50 without repeating A200. The server selects this sequence from the firmware in inventory or from a successful GHSFVT SoftSIM bench test on the same line if the firmware field is empty.
 
@@ -221,7 +221,7 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
 
-   A pending assignment can start when both devices reconnect and the slot reports the assigned card. If the path closes before the first card command, a physical assignment can start again when either device opens a new authenticated session. For SoftSIM, this recovery applies before the first A50. The server allows up to three startup attempts for the assignment. If a card command has an unknown outcome, release the assignment and assign the card again. **Show history** includes removed assignments.
+   A pending assignment can start when both devices reconnect and the slot reports the assigned card. If the path closes before the first card command, a physical assignment can start again when either device opens a new authenticated session. For SoftSIM, this recovery applies before the first A50. The server allows up to three startup attempts for the assignment. For a closed physical exchange with an unknown outcome, **Retry** saves a new assignment of the same SIM and line. **Show history** includes the closed assignment.
 
 If an upgrade fails, record the installer error and check the services and `/ready` before you make another change. For recovery from a migration that already committed, use the verified backup and matching application release with a separate empty database. [Recovery procedure](RUNBOOK_EN.md#restore-and-recover-a-migration)
 

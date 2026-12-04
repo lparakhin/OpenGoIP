@@ -898,6 +898,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                     while client.get(binding_path).json()['remote_sim_path'] != 'relay_confirming':
                         await asyncio.sleep(0.02)
                 if lost_response:
+                    active = client.post(binding_path + '/actions', json={'action': 'retry', 'expected_generation': 1},
+                                         headers={**headers, 'Idempotency-Key': uuid4().hex})
+                    self.assertEqual(active.status_code, 409)
                     # The bank responds to the first card command and then stops responding.
                     with patch('goipcontrol.native_sim_relay.BANK_RESPONSE_SILENCE_SECONDS', 0.6):
                         await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 18,
@@ -918,7 +921,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                     await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 22)
                     await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 23)
                     self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 90))
-                    self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'relay_closed')
+                    closed = client.get(binding_path).json()
+                    self.assertEqual(closed['remote_sim_path'], 'relay_closed')
+                    self.assertTrue(closed['can_restart_assignment'])
+                    self.assertFalse(closed['can_manage_assignment'])
                     self.assertEqual(client.get('/api/v1/jobs/' + assignment['job_id']).json()['status'], 'unknown')
                     apdu_path = f"/api/v1/lines/{line['id']}/apdu"
                     previous_trace = client.get(apdu_path).json()
@@ -926,11 +932,23 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertFalse(previous_trace['connected'])
                     with self.assertRaises(TimeoutError):
                         await asyncio.wait_for(bank_reader.read(1), 0.1)
-                    post(binding_path + '/actions', {'action': 'release', 'expected_generation': 1})
-                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 90))
+                    recovered = post(binding_path + '/actions', {'action': 'retry', 'expected_generation': 1})
+                    self.assertNotEqual(recovered['id'], assignment['id'])
+                    self.assertNotEqual(recovered['job_id'], assignment['job_id'])
                     self.assertEqual(client.get(binding_path).json()['desired_state'], 'released')
-                    post('/api/v1/bindings', {'sim_id': sim['id'], 'line_id': line['id']})
                     self.assertEqual(client.get(apdu_path).json(), {**previous_trace, 'previous_assignment': True})
+                    stale = client.post(binding_path + '/actions', json={'action': 'retry', 'expected_generation': 1},
+                                        headers={**headers, 'Idempotency-Key': uuid4().hex})
+                    self.assertEqual(stale.status_code, 409)
+                    await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 24)
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
+                    with self.assertRaises(TimeoutError):
+                        await asyncio.wait_for(bank_reader.read(1), 0.1)
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                    await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 25, b'\x3b\x00', destination=ID)
+                    self.assertEqual(client.get('/api/v1/bindings/' + recovered['id']).json()['remote_sim_path'],
+                                     'relay_atr_received')
                     return
                 with Connection(self.settings) as db, db.write_transaction():
                     lease = db.execute("SELECT lease_until>clock_timestamp()+interval '90 seconds' AS extended "

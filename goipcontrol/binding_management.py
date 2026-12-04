@@ -1,9 +1,17 @@
-"""Change a local SIM assignment before any adapter dispatch."""
+"""Manage local assignments and restart an interrupted physical SIM assignment."""
 
 from portal.resources import APIError
 
 from .gateway_sim import binding_reports
 from .native_simbank import bank_assignment_states
+
+
+NO_ACTIVE_LINE_WORK = (
+    "AND NOT EXISTS (SELECT 1 FROM job_plans p JOIN jobs j ON j.id=p.job_id WHERE p.binding_id=b.id "
+    "AND j.kind NOT IN ('sim.bind','sim.unbind') AND j.status IN ('queued','claimed','dispatching')) "
+    'AND NOT EXISTS (SELECT 1 FROM activity_attachments t WHERE t.binding_id=b.id AND t.ended_at IS NULL) '
+    'AND NOT EXISTS (SELECT 1 FROM activity_calls c WHERE c.line_id=b.line_id AND c.closed_at IS NULL) '
+)
 
 
 def require_available_sim(db, sim):
@@ -34,19 +42,38 @@ def manageable(db, items):
         "SELECT b.id FROM bindings b WHERE b.id=ANY(?) AND b.observed_state='unknown' AND NOT EXISTS ("
         "SELECT 1 FROM jobs j JOIN job_attempts a ON a.job_id=j.id WHERE j.target_id=b.id "
         "AND j.kind IN ('sim.bind','sim.unbind') AND a.dispatch_started_at IS NOT NULL) "
-        "AND NOT EXISTS (SELECT 1 FROM job_plans p JOIN jobs j ON j.id=p.job_id WHERE p.binding_id=b.id "
-        "AND j.kind NOT IN ('sim.bind','sim.unbind') AND j.status IN ('queued','claimed','dispatching')) "
-        'AND NOT EXISTS (SELECT 1 FROM activity_attachments t WHERE t.binding_id=b.id AND t.ended_at IS NULL) '
-        'AND NOT EXISTS (SELECT 1 FROM activity_calls c WHERE c.line_id=b.line_id AND c.closed_at IS NULL)',
+        + NO_ACTIVE_LINE_WORK,
         ([item['id'] for item in eligible],),
     )}
 
 
-def prepare_change(db, binding, expected):
+def restartable(db, items):
+    eligible = [item['id'] for item in items if item['desired_state'] == 'bound' and item['observed_state'] == 'unknown']
+    if not eligible:
+        return set()
+    return {row['id'] for row in db.execute(
+        'SELECT b.id FROM bindings b JOIN sims s ON s.id=b.sim_id '
+        'JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation AND r.slot_id=s.slot_id '
+        'JOIN jobs j ON j.id=r.job_id AND j.target_id=b.id '
+        'JOIN job_attempts a ON a.id=r.attempt_id AND a.job_id=j.id '
+        "WHERE b.id=ANY(?) AND b.desired_state='bound' AND b.observed_state='unknown' "
+        "AND r.closed_at IS NOT NULL AND r.card_started_at IS NOT NULL "
+        "AND j.kind='sim.bind' AND j.status='unknown' AND a.phase='unknown' "
+        "AND NOT EXISTS (SELECT 1 FROM jobs active WHERE active.target_id=b.id "
+        "AND active.kind IN ('sim.bind','sim.unbind') "
+        "AND active.status IN ('waiting_adapter','queued','claimed','dispatching')) "
+        'AND NOT EXISTS (SELECT 1 FROM calls c WHERE c.line_id=b.line_id AND c.reserve_until>clock_timestamp()) '
+        + NO_ACTIVE_LINE_WORK,
+        (eligible,),
+    )}
+
+
+def prepare_change(db, binding, expected, *, retry_closed=False):
     if type(expected) is not int or expected != binding['generation']:
         raise APIError(409, 'The binding version has changed. Refresh the list.')
     require_unowned(db, binding)
-    if binding['id'] not in manageable(db, [binding]):
+    restart = retry_closed and binding['id'] in restartable(db, [binding])
+    if not restart and binding['id'] not in manageable(db, [binding]):
         raise APIError(409, 'This assignment has device activity. Use Release and check the device status.')
     report = binding_reports(db, [binding['line_id']]).get(binding['line_id'])
     if report and report['binding_id'] == binding['id'] and report['observed_state'] == 'bound':
@@ -61,6 +88,7 @@ def prepare_change(db, binding, expected):
             "UPDATE job_attempts SET phase='abandoned',finished_at=clock_timestamp() "
             "WHERE job_id=ANY(?) AND phase='claimed'", ([job['id'] for job in cancelled],),
         )
+    return restart
 
 
 def retire(db, binding):

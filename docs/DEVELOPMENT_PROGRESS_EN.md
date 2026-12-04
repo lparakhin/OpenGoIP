@@ -116,3 +116,5 @@ The native relay can forward a bounded repeat sent by the GoIP during physical S
 The APDU table shows the complete recorded response inside the dialog. Connection events distinguish a repeat held for TCP acknowledgment, and the VPS report shows other slot closures near the selected exchange. [Stage 15 report](stage_reports/15_RESULT_EN.md#tcp-delivery-during-the-december-4-physical-sim-exchange)
 
 The Remote SIM listener accepts both observed ICCID report lengths. The slot, SIM card, binding, and assigned line show consistent card update and slot check-in times. The connection log includes modem restart controls. [Stage 15 report](stage_reports/15_RESULT_EN.md#slot-timestamps-and-smbt32-iccid-frames)
+
+An operator can retry a closed physical exchange with an unknown assignment outcome. The new assignment waits for a fresh gateway reset and keeps the previous exchange in history. [Stage 15 report](stage_reports/15_RESULT_EN.md#manual-restart-after-a-closed-physical-exchange)

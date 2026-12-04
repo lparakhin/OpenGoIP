@@ -319,10 +319,12 @@ def inventory_status(db, user, collection, items):
                                 gateway_report_phase=report['gateway_report_phase'])
             elif item['desired_state'] == 'released':
                 item['binding_state'] = 'released'
-        from goipcontrol.binding_management import manageable
+        from goipcontrol.binding_management import manageable, restartable
         controls = manageable(db, items) if user['role'] != 'viewer' else set()
+        restarts = restartable(db, items) if user['role'] != 'viewer' else set()
         for item in items:
             item['can_manage_assignment'] = item['id'] in controls
+            item['can_restart_assignment'] = item['id'] in restarts
     elif collection == 'lines':
         permitted = db.execute(
             f"SELECT id FROM bindings WHERE ({scope}) AND desired_state='bound' AND line_id=ANY(?)",

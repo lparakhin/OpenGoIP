@@ -9688,7 +9688,7 @@
     "/api/v1/bindings/{id}/actions": {
       "post": {
         "summary": "Action on bindings",
-        "description": "Release requests device reconciliation. Edit, retry, and remove apply before adapter dispatch. Edit and retry require the physical SIM Bank slot to be online and report the matching card. The SoftSIM bench test requires an administrator and a compatible GHSFVT Long Command endpoint.",
+        "description": "Release requests device reconciliation. Edit and remove apply before adapter dispatch. Retry can also start a new assignment of the same physical SIM after an interrupted exchange with an unknown outcome. It keeps the closed assignment and its trace in history. Card exchange waits for an authenticated slot with a matching card. The SoftSIM bench test requires an administrator and a compatible GHSFVT Long Command endpoint.",
         "responses": {
           "200": {
             "description": "Local assignment removed. The previous record remains in history."

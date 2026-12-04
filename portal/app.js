@@ -121,7 +121,7 @@ const simPaths={assigned_card_reported:'Gateway reported the assigned SIM',
     relay_atr_received:'Reset response forwarded to GoIP. Waiting for the card exchange.',
     relay_confirming:'SIM data passed. Waiting for the gateway to report the assigned card.',
     relay_reconnecting:'Waiting to reopen the SIM path after reconnection.',
-    relay_closed:'SIM path closed. Release the assignment before assigning again.'};
+    relay_closed:'SIM path closed before gateway confirmation.'};
 const slotConnectionNames={not_configured:'Not configured',waiting_registration:'Waiting for registration',online:'Online',recent_udp:'Recent UDP registration',offline:'Offline'};
 const slotReportSources={remote_sim:'Remote SIM',radmin:'RADMIN status read'};
 function cell(key,value){
@@ -637,6 +637,7 @@ function recordActions(s,r){
       add('retry','Retry');
       add('discard','Remove');
     }else if(r.desired_state==='bound'){
+      if(r.can_restart_assignment)add('retry','Retry');
       add('release','Release');
     }
   }
@@ -1479,8 +1480,11 @@ function bindingDialog(record,operation){
       <label>GoIP line<select name="line_id" required>${selectOptions('lines',record.line_id)}</select></label>`:
     `<p><strong>${esc(name)}</strong> · ${esc(line)}</p>`;
   const unavailable=operation==='retry'&&cache.sims[record.sim_id]?.assignment_available===false;
+  const retryHint=record.can_restart_assignment?
+    'This starts a new exchange with the same SIM and GoIP line. The closed exchange stays in history.':
+    'A new assignment request replaces the previous pending request.';
   const hint={replace:'The current assignment moves to history. The selected SIM and line receive a new assignment.',
-    retry:unavailable?'The selected SIM is unavailable for assignment.':'A new assignment request replaces the previous pending request.',
+    retry:unavailable?'The selected SIM is unavailable for assignment.':retryHint,
     discard:'This frees the SIM and line on the server and keeps the assignment in history.'}[operation];
   modal(labels[operation],`<form id="binding-form" data-id="${esc(record.id)}" data-op="${operation}" data-generation="${record.generation}">
     ${fields}<p class="field-hint">${hint}</p><p id="form-error" class="error" role="alert"></p>
@@ -1506,7 +1510,7 @@ function detail(id){
   if(!r)return;
   const line=s.table==='lines'&&summaryEnabled;
   const fields=line?lineFields.filter(key=>Object.hasOwn(r,key)&&(r[key]!=null||key==='last_seen')):
-    Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','saved_identifiers'].includes(key));
+    Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment','saved_identifiers'].includes(key));
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
   let diagnostics='';
   if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
