@@ -1407,6 +1407,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.provision(client, headers, self.bank, mode, base_id=1)
                     asyncio.run(self.exercise_idle_bank(client, mode))
 
+    def test_bank_tcp_idle_expiry_sends_reset_when_tcp_writes_are_unacknowledged(self):
+        if sys.platform != 'linux':
+            self.skipTest('The SIM Bank TCP send-queue check uses Linux socket information')
+        with self.client() as client:
+            self.provision(client, self.login(client), self.bank, 'tcp', base_id=1)
+            asyncio.run(self.exercise_idle_bank(client, 'tcp', unacknowledged=True))
+
     def test_fragmented_bank_atr_and_truncated_identity_after_registration(self):
         with self.client() as client:
             self.provision(client, self.login(client), self.bank, 'tcp', base_id=1)
@@ -1540,7 +1547,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                 writer.close()
                 await writer.wait_closed()
 
-    async def exercise_idle_bank(self, client, mode):
+    async def exercise_idle_bank(self, client, mode, *, unacknowledged=False):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
         finished = asyncio.Event()
 
@@ -1567,11 +1574,20 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertEqual(await reader.readexactly(len(keepalive)), keepalive)
                     await asyncio.sleep(0.9)
                     self.assertEqual(slot_status()['remote_sim_status'], 'online')
-                    self.assertEqual(await reader.read(1), b'')
+                    if unacknowledged:
+                        with patch('goipcontrol.native_sim_relay.Session.tcp_acknowledged', return_value=False):
+                            with self.assertRaises(ConnectionResetError):
+                                await reader.read(1)
+                    else:
+                        self.assertEqual(await reader.read(1), b'')
                     await finished.wait()
                 finally:
                     writer.close()
-                    await writer.wait_closed()
+                    try:
+                        await writer.wait_closed()
+                    except ConnectionResetError:
+                        if not unacknowledged:
+                            raise
 
                 offline = slot_status()
                 self.assertEqual(offline['remote_sim_status'], 'offline')

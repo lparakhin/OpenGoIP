@@ -687,3 +687,13 @@ In that build the repeated send replaced the offset of the initial send in the T
 | Requirement | Verification |
 |---|---|
 | SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh --browser` checks a forwarded repeat in the APDU trace and a TCP acknowledgment for the first request with the repeat still outstanding. It also checks the repeat label in Chromium. |
+
+## Pending SIM Bank TCP data after a timeout
+
+The December 4 VPS TCP header capture matches the `999aeccd` report for bank slot 103 on peer port 15782. At 20:46:24.386 Moscow time the bank receives GET RESPONSE for DF.GSM and returns a complete response. At 20:46:25.241 the relay sends SELECT MF (`A0 A4 00 00 02 3F 00`) in TCP range `1207617263:1207617302`. At 20:46:25.357 the bank acknowledges byte `1207617302`. The capture shows no subsequent payload from that connection. GoIP sends another SELECT at 20:46:31.189 in range `1207617302:1207617341`. Its ACK never reaches the VPS in the capture. Other sockets from the same bank continue to exchange data.
+
+OpenGoIP records the slot idle timeout at 20:46:59.921. The Linux TCP stack still retransmits the second range at 20:47:14.311 and 20:47:58.855. Closing the application socket let the kernel continue transmitting pending bytes from the expired exchange. The listener now sets zero linger on an expired bank socket with pending output and discards the transport write buffer. A socket with delivered output closes normally. The existing timeouts, APDU forwarding rules, and binding outcome checks apply. The SMBT32 receive callback schedules a reconnect when the receive operation returns EOF or an error. The VPS capture does not establish why the bank application failed to answer the first SELECT. [SMBT32 receive callback](../../research/firmware_analysis/results/smb_sim/annotated/0000a7d8_FUN_0000a7d8.c#L24-L35)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks the reset and orderly close paths and a new registration for the same slot. A separate Linux loopback check with a small receive buffer observed RST after the peer received 1,152 of 262,144 queued bytes. The native relay tests also cover the card response timeout. |
