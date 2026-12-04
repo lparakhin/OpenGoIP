@@ -110,3 +110,5 @@ The plain TCP relay retains a partial Long Command GET RESPONSE block. The GoIP 
 The server saves manual SIM Bank assignments while an eligible slot is offline. The native relay starts the exchange after the slot registers and reports the matching card. [Stage 15 report](stage_reports/15_RESULT_EN.md#offline-physical-sim-assignment)
 
 The native relay forwards A11 and reports loss of the bank socket to the assigned GoIP session. The VPS report includes the gateway control events near the closed exchange. [Stage 15 report](stage_reports/15_RESULT_EN.md#sim-bank-card-loss-and-gateway-notification)
+
+The native relay can forward a bounded repeat sent by the GoIP during physical SIM startup. The VPS report shows the current exchange and the job status before dispatch. [Stage 15 report](stage_reports/15_RESULT_EN.md#gateway-repeats-during-physical-sim-startup)

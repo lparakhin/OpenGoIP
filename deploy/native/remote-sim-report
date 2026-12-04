@@ -91,12 +91,15 @@ JOIN sims i ON i.id=b.sim_id
 LEFT JOIN native_sim_routes r ON r.binding_id=b.id
 JOIN slots s ON s.id=COALESCE(r.slot_id, i.slot_id)
 LEFT JOIN remote_sim_credentials c ON c.role=1 AND c.device_id=s.device_id AND c.ordinal=s.ordinal
-LEFT JOIN jobs j ON j.id=r.job_id
+LEFT JOIN LATERAL (
+    SELECT status FROM jobs WHERE target_id=b.id AND kind='sim.bind' ORDER BY _row_order DESC LIMIT 1
+) j ON TRUE
 WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint
 ORDER BY (b.desired_state='bound') DESC, (j.status='succeeded') DESC NULLS LAST, b._row_order DESC LIMIT 12;
 
 WITH latest AS (
-    SELECT r.binding_id
+    SELECT r.binding_id, b.desired_state='bound' AND b.generation=r.generation AS current_assignment,
+           CASE WHEN r.closed_at IS NULL THEN 'open' ELSE 'closed' END AS state
     FROM remote_sim_credentials g
     JOIN lines l ON l.device_id=g.device_id AND l.ordinal=g.ordinal
     JOIN bindings b ON b.line_id=l.id
@@ -104,32 +107,39 @@ WITH latest AS (
     JOIN slots s ON s.id=r.slot_id
     JOIN remote_sim_credentials c ON c.role=1 AND c.device_id=s.device_id AND c.ordinal=s.ordinal
     WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint AND c.wire_id=:'slot_wire'::bigint
-      AND r.closed_at IS NOT NULL
-    ORDER BY r.closed_at DESC, r.binding_id LIMIT 1
+    ORDER BY current_assignment DESC,
+             COALESCE(r.closed_at,r.observed_at) DESC, r.binding_id LIMIT 1
 )
-SELECT count(*)>0 AS has_closed_exchange, COALESCE(max(binding_id),'') AS closed_binding
+SELECT count(*)>0 AS has_exchange, COALESCE(max(binding_id),'') AS exchange_binding,
+       COALESCE(bool_or(current_assignment),FALSE) AS current_assignment,
+       COALESCE(max(state),'') AS exchange_state
 FROM latest \gset
 
-\if :has_closed_exchange
-\echo 'Remote SIM events near the most recent closed exchange'
+\if :has_exchange
+\if :current_assignment
+\echo 'Remote SIM events for the current assignment. Exchange state' :exchange_state
+\else
+\echo 'Remote SIM events for a historical assignment. Exchange state' :exchange_state
+\endif
 SELECT e.last_at, e.wire_id, e.peer_port, e.result, e.native_command AS cmd, e.reason, e.count
 FROM native_sim_routes r
 JOIN device_connections e
-  ON e.last_at >= COALESCE(LEAST(r.reset_at,r.card_started_at),r.observed_at)-interval '5 seconds'
- AND e.last_at <= r.closed_at+interval '30 seconds'
-WHERE r.binding_id=:'closed_binding' AND e.service='sim'
+  ON e.last_at >= COALESCE(LEAST(r.reset_at,r.card_started_at,(r.apdu_trace->0->>'at')::timestamptz),
+                           r.observed_at)-interval '5 seconds'
+ AND e.last_at <= COALESCE(r.closed_at+interval '30 seconds',now())
+WHERE r.binding_id=:'exchange_binding' AND e.service='sim'
   AND ((e.native_role=1 AND e.wire_id=:'slot_wire'::bigint)
     OR (e.native_role=2 AND e.wire_id=:'line_wire'::bigint
         AND (e.native_command IN (0,50,90,91,200,201) OR e.result IN ('closed','rejected'))))
 ORDER BY e.last_at DESC, e.id DESC LIMIT 50;
 
-\echo 'APDU trace for the most recent closed exchange'
+\echo 'APDU trace for the exchange above'
 SELECT (e.item->>'at')::timestamptz AS at, e.item->>'direction' AS direction,
        e.item->>'kind' AS kind, e.item->>'bytes' AS bytes,
        COALESCE(e.item->>'wire_hex',e.item->>'code') AS hex
 FROM native_sim_routes r
 CROSS JOIN LATERAL jsonb_array_elements(r.apdu_trace) WITH ORDINALITY AS e(item,pos)
-WHERE r.binding_id=:'closed_binding'
+WHERE r.binding_id=:'exchange_binding'
 ORDER BY e.pos;
 \endif
 

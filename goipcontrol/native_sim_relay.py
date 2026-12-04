@@ -25,6 +25,8 @@ TCP_TRANSPORT_TIMEOUT = 'tcp_transport_timeout'
 TCP_PEER_RESET = 'tcp_peer_reset'
 TCP_ESTABLISHED = b'\x01'
 BANK_RESPONSE_SILENCE_SECONDS = 35
+BANK_RESET_REPEAT_GAP_SECONDS = 5
+GET_RESPONSE_REPEAT_GAP_SECONDS = 2
 ATTEMPT_SECONDS = 90
 CARD_REPORT_SECONDS = 180
 MAX_ASSIGNMENT_SECONDS = 300
@@ -143,8 +145,11 @@ class Route:
     card_response: bool = False
     bank_card_pending: bool = False
     pending_get_response: bytes | None = field(default=None, repr=False)
+    get_response_sequence: int | None = None
+    get_response_repeat_after: float | None = None
     bank_wait_since: float | None = None
     bank_reset_since: float | None = None
+    bank_reset_repeated: bool = False
     bank_reset_end: int | None = None
     bank_card_end: int | None = None
     peer_pending: bool = False
@@ -579,6 +584,7 @@ class NativeRelay:
                 return
             if route.restart_after_peer and frame.command not in (200, 201):
                 return
+            reset_reason = 'card_reset_relay'
             if frame.command == 200:
                 route.peer_pending = True
             elif frame.command == 201:
@@ -592,22 +598,30 @@ class NativeRelay:
             elif frame.command == 50:
                 tracked_reset = route.ghsfvt_long and frame.sequence == session.wire_id
                 if tracked_reset and route.bank_reset_since is not None:
-                    await asyncio.to_thread(self.event, session, peer, frame, 'pending', 'card_reset_in_progress')
-                    return
-                route.bank_reset_since = monotonic() if tracked_reset else None
+                    elapsed = monotonic() - route.bank_reset_since
+                    if (route.bank_reset_repeated or elapsed < BANK_RESET_REPEAT_GAP_SECONDS
+                            or elapsed >= BANK_RESPONSE_SILENCE_SECONDS
+                            or route.bank.tcp_acknowledged(route.bank_reset_end) is False):
+                        await asyncio.to_thread(self.event, session, peer, frame, 'pending', 'card_reset_in_progress')
+                        return
+                    route.bank_reset_repeated = True
+                    reset_reason = 'card_reset_repeat_relay'
+                else:
+                    route.bank_reset_since = monotonic() if tracked_reset else None
+                    route.bank_reset_repeated = False
                 route.reset_sent, route.bank_data = True, False
                 route.card_request = route.card_response = False
                 route.bank_card_pending = False
                 route.bank_card_end = None
                 route.pending_get_response = None
+                route.get_response_repeat_after = None
             elif not route.reset_sent or (frame.source_role == wire.MODULE and not route.bank_data):
                 return
             elif session is route.bank and not route.bank_data:
                 await self.forward_bank_atr(route, frame, peer)
                 return
             elif session is route.line and frame.payload == route.pending_get_response:
-                # The T=0 read is still in flight, even if GoIP uses a new sequence.
-                await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'card_get_response_pending')
+                await self.repeat_get_response(route, session, frame, peer)
                 return
             elif session is route.line and not route.card_started and frame.payload != native_softsim.DEFAULT_T0_PPS:
                 # The default T=0 PPS exchange precedes card commands.
@@ -627,9 +641,14 @@ class NativeRelay:
                 if session is route.line:
                     route.trace.command(frame.payload)
                     route.pending_get_response = None
+                    route.get_response_repeat_after = None
                     if route.trace.phase == 'read' and frame.payload[:4] == b'\xa0\xc0\x00\x00':
                         route.pending_get_response = frame.payload
+                        route.get_response_sequence = frame.sequence
+                        if route.trace.show_response:
+                            route.get_response_repeat_after = monotonic() + GET_RESPONSE_REPEAT_GAP_SECONDS
                 else:
+                    route.get_response_repeat_after = None
                     route.trace.response(frame.payload)
                     if route.trace.phase != 'read':
                         route.pending_get_response = None
@@ -648,7 +667,7 @@ class NativeRelay:
                     if not route.peer_pending:
                         route.bank_wait_since = None
             if frame.command == 50:
-                await asyncio.to_thread(self.checkpoint, route, session, peer, frame, 'reset', 'card_reset_relay')
+                await asyncio.to_thread(self.checkpoint, route, session, peer, frame, 'reset', reset_reason)
             elif frame.command == 200:
                 await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'peer_type_relay')
             elif session is route.line and not route.card_request and frame.payload != native_softsim.DEFAULT_T0_PPS:
@@ -657,6 +676,19 @@ class NativeRelay:
             elif session is route.bank and route.card_request and not route.card_response:
                 route.card_response = True
                 await asyncio.to_thread(self.checkpoint, route, session, peer, frame, 'card', 'card_response_relay')
+
+    async def repeat_get_response(self, route, session, frame, peer):
+        repeat_after = route.get_response_repeat_after
+        if (repeat_after is None or monotonic() < repeat_after or frame.sequence == route.get_response_sequence
+                or route.bank.tcp_acknowledged(route.bank_card_end) is False):
+            await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'card_get_response_pending')
+            return
+        if not route.bank.send(frame.relay(route.bank.wire_id)):
+            await self.close_route(session)
+            return
+        route.get_response_repeat_after = None
+        route.bank_card_end = route.bank.bytes_written
+        await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'card_get_response_repeat_relay')
 
     async def forward_bank_atr(self, route, frame, peer):
         if not route.line.send(frame.relay(route.line.wire_id)):

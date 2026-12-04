@@ -561,3 +561,16 @@ The relay forwards a valid A11 to the current authorized GoIP session. It sends 
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL socket tests check A11 forwarding, C91 with flag 0, C90 after the next keepalive, and TCP acknowledgment at a card response timeout. A test reconnects the bank after an APDU timeout and verifies that the relay does not replay the unknown exchange. Live recovery on the operator's slot remains open. |
+
+## Gateway repeats during physical SIM startup
+
+The December 4 VPS report is from commit `94cc41b2`. Slot 103 last used port 11607 before the operating system reported a TCP timeout at 10:25 Moscow time. The new assignment was saved at 10:31. The later export shows A1 and A201 on port 19672 and an A50 sent to the bank at 10:41. The supplied export ends before the result of that reset. The December 3 trace at 23:37 includes a complete GET RESPONSE after SELECT 7F20. A GET RESPONSE after SELECT 3F00 had no reply. OpenGoIP held the repeats from the gateway.
+
+The original Scheduler forwards signed card and reset messages to the assigned peer. The SMBT32 retains a sequence in its card-message duplicate list for two seconds. The recorded GoIP reset interval is about 5.9 seconds. OpenGoIP permits one explicit gateway repeat of A50 after five seconds and one explicit file GET RESPONSE with a new sequence after two seconds. The relay holds a repeat if the earlier TCP frame is still outstanding. It does not generate retries. [Scheduler forwarding](../../research/implementation_spec/evidence/server/0805af3e_handle_msg.c) · [SMBT32 sequence timer](../../research/firmware_analysis/results/smb_sim/annotated/0000bf38_FUN_0000bf38.c)
+
+The VPS report shows the current exchange when it exists. An assignment waiting to start shows its job status. The cause of the bank-side TCP timeouts is still open.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks the allowed repeats, suppression of an early or additional repeat, the 35-second reset deadline, and response forwarding. Verification on slot 103 remains open. |
+| UI-02 | The `remote-sim-report` SQL ran in `psql` against the migrated PostgreSQL fixture. It reported the current open exchange, the historical closed exchange, and job status before a route exists. |

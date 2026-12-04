@@ -440,6 +440,12 @@ class RemoteSimRegistrationTests(PostgresCase):
             await send(50, ID)
             with self.assertRaises(TimeoutError):
                 await asyncio.wait_for(bank_reader.read(1), 0.1)
+            with patch('goipcontrol.native_sim_relay.BANK_RESET_REPEAT_GAP_SECONDS', 0):
+                repeated = wire.SignedFrame.decode(await send(50, ID))
+                self.assertEqual(await bank_packet(), repeated.relay(bank_id))
+                await send(50, ID)
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(bank_reader.read(1), 0.1)
             self.assertEqual(admin.get(path).json()['remote_sim_path'], 'relay_reset')
             # A1 can continue while the reader is silent. It does not answer A50.
             with patch('goipcontrol.native_sim_relay.BANK_RESPONSE_SILENCE_SECONDS', 0.6):
@@ -464,6 +470,9 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual((bank['ready'], bank['connected_slots']), (0, 0))
             self.assertEqual(offline['lines'][0]['remote_sim_path'], 'bank_sim_registration_missing')
             self.assertTrue(any(event['kind'] == 'bank_slot_reset_timeout' for event in offline['events']))
+            gateway_events = admin.get('/api/v1/device-connections', params={'device_id': self.gateway}).json()['items']
+            self.assertEqual(sum(event['count'] for event in gateway_events
+                                 if event['reason'] == 'card_reset_repeat_relay'), 1)
             if sys.platform == 'linux':
                 self.assertTrue(any(event['kind'] == 'bank_reset_tcp_acked' for event in offline['events']))
             self.assertTrue(any(incident['title'] == 'SIM Bank slot has no TCP connection' for incident in offline['incidents']))
@@ -594,15 +603,26 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(await bank_packet(39), select.relay(bank_id))
             response = await send_bank(0, 11, bytes.fromhex('9f22'))
             self.assertEqual(await receive(34), response.relay(ID))
-            get_response = wire.SignedFrame.decode(await send(0, 13, read_header))
-            self.assertEqual(await bank_packet(37), get_response.relay(bank_id))
+            with patch('goipcontrol.native_sim_relay.GET_RESPONSE_REPEAT_GAP_SECONDS', 0):
+                get_response = wire.SignedFrame.decode(await send(0, 13, read_header))
+                self.assertEqual(await bank_packet(37), get_response.relay(bank_id))
+                await send(0, 13, read_header)
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(bank_reader.read(1), 0.1)
+                repeat = wire.SignedFrame.decode(await send(0, 14, read_header))
+                self.assertEqual(await bank_packet(37), repeat.relay(bank_id))
+                await send(0, 15, read_header)
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(bank_reader.read(1), 0.1)
             card_data = await send_bank(0, 12, card_payload)
             self.assertEqual(await receive(69), card_data.relay(ID))
             events = admin.get('/api/v1/device-connections', params={
                 'device_id': self.gateway, 'service': 'sim',
             }).json()['items']
             self.assertEqual(sum(event['count'] for event in events
-                                 if event['reason'] == 'card_get_response_pending'), 2)
+                                 if event['reason'] == 'card_get_response_pending'), 4)
+            self.assertEqual(sum(event['count'] for event in events
+                                 if event['reason'] == 'card_get_response_repeat_relay'), 1)
             async with asyncio.timeout(4):
                 while True:
                     trace = admin.get(line_path + '/apdu').json()
@@ -683,7 +703,11 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(admin.get(f"/api/v1/sims/{card['id']}/atr").json()['atr'], physical_atr.hex().upper())
         finally:
             bank_writer.close()
-            await bank_writer.wait_closed()
+            try:
+                await bank_writer.wait_closed()
+            except ConnectionResetError:
+                # The test bank can receive TCP RST during teardown after release.
+                pass
 
     def test_framed_binding_exchange_confirmation_and_release(self):
         with self.client() as client:

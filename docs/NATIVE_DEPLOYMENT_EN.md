@@ -143,7 +143,7 @@ git fetch origin main &&
 git show FETCH_HEAD:deploy/native/remote-sim-report | bash -s -- 9011101 103
 ```
 
-The report compares the checkout with the script referenced by the portal entry page. It checks the selected TCP endpoints and shows a separate event history for each endpoint. The slot history covers up to one day. With schema 41 or later, the report also shows the saved ATR, the APDU trace, and the connection events near the most recent closed exchange for the selected line and slot. The message and USSD counts use the SIM currently recorded in the selected slot. The report excludes message text, authentication data, and credential data. [Trace fields](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
+The report compares the checkout with the script referenced by the portal entry page. It checks the selected TCP endpoints and shows a separate event history for each endpoint. The slot history covers up to one day. With schema 41 or later, the report also shows job status before dispatch, the saved ATR, and the APDU trace. It shows the events for the current exchange, if available, or for the latest recorded exchange. The message and USSD counts use the SIM currently recorded in the selected slot. The report excludes message text, authentication data, and credential data. [Trace fields](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
 
 Use this query to see events in chronological order. Each row gives the last event time and the count in a one-minute group.
 
