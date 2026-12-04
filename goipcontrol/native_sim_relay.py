@@ -36,8 +36,7 @@ CARD_REPORT_SECONDS = 180
 MAX_ASSIGNMENT_SECONDS = 300
 MAX_STARTUP_ATTEMPTS = 3
 INTERRUPTED_STARTUP = (
-    'route.closed_at IS NOT NULL AND CASE WHEN route.slot_id IS NULL '
-    'THEN route.reset_at IS NULL ELSE route.card_started_at IS NULL END '
+    'route.closed_at IS NOT NULL AND route.card_started_at IS NULL '
     "AND job.kind='sim.bind' AND job.status='unknown' AND attempt.phase='unknown' "
     'AND (SELECT COUNT(*) FROM job_attempts prior WHERE prior.job_id=job.id '
     f'AND prior.dispatch_started_at IS NOT NULL)<{MAX_STARTUP_ATTEMPTS}'
@@ -212,8 +211,8 @@ def end_route(db, binding_id, *, reason='The authenticated SIM path closed'):
 
 
 def interrupted_startup(db, pair):
-    # A new authenticated session can restart negotiation before card dispatch.
-    # Local cards use the reset as the end of the safe startup retry period.
+    # A new authenticated session can restart negotiation before bank APDU dispatch
+    # or before the local card returns an identity, authenticates, or writes data.
     prior = db.execute(
         'SELECT job.id FROM native_sim_routes route JOIN jobs job ON job.id=route.job_id '
         'JOIN job_attempts attempt ON attempt.id=route.attempt_id '

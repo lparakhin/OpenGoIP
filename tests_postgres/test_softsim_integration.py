@@ -375,8 +375,9 @@ class SoftSimTests(SimFixture):
 
 
 class SoftSimMigrationTests(PostgresCase):
-    def test_schema_42_adds_an_unset_smsc_to_an_existing_profile(self):
+    def test_existing_profile_keeps_its_settings_and_previous_reset_fences_recovery(self):
         migrate(self.settings, target=41)
+        actor = self.seed_user()
         with Connection(self.settings) as db, db.write_transaction():
             db.execute("INSERT INTO sim_sources (id,name,kind,created_at) VALUES('source','Old','software_sim','old')")
             db.execute("INSERT INTO sims (id,label,source_id,created_at) VALUES('sim','Old','source','old')")
@@ -384,10 +385,29 @@ class SoftSimMigrationTests(PostgresCase):
                        "VALUES('sim','source','gsm-milenage-v1',?,true,3)", (bytes(32),))
             db.execute("INSERT INTO softsim_credentials (sim_id,version,nonce,ciphertext) VALUES('sim',1,?,?)",
                        (bytes(12), bytes(24)))
+            db.execute("INSERT INTO devices (id,name,kind,capacity,created_at) VALUES('gateway','Gateway','gateway',1,'old')")
+            db.execute("INSERT INTO lines (id,device_id,ordinal,wire_id) VALUES('line','gateway',1,'old:1')")
+            db.execute("INSERT INTO bindings (id,sim_id,line_id,created_at) VALUES('binding','sim','line','old')")
+            db.execute("INSERT INTO jobs (id,kind,target_id,status,reason,payload,actor_id,created_at) "
+                       "VALUES('job','sim.bind','binding','unknown','','{}',?,'old')", (actor,))
+            db.execute("INSERT INTO job_plans (job_id,device_id,profile_id,execution_mode) "
+                       "VALUES('job','gateway','ghsfvt-68-2-softsim-bench','sim_native')")
+            db.execute("INSERT INTO job_attempts (id,job_id,device_id,fence,worker_id,phase,claimed_at,lease_until,"
+                       "dispatch_started_at,finished_at) VALUES('attempt','job','gateway',1,'old','unknown',"
+                       "clock_timestamp(),clock_timestamp(),clock_timestamp(),clock_timestamp())")
+            grant = db.execute("INSERT INTO softsim_sessions (job_id,binding_id,binding_generation,line_id,sim_id,"
+                               "profile_revision,credential_version,expires_at,ended_at) "
+                               "VALUES('job','binding',1,'line','sim',3,1,clock_timestamp(),clock_timestamp()) "
+                               "RETURNING fence").fetchone()
+            db.execute("INSERT INTO native_sim_routes (binding_id,generation,job_id,attempt_id,line_session,"
+                       "softsim_fence,reset_at,closed_at) VALUES('binding',1,'job','attempt','old',?,"
+                       "clock_timestamp(),clock_timestamp())", (grant['fence'],))
         migrate(self.settings)
         with Connection(self.settings) as db:
             profile = db.execute("SELECT smsc,enabled,revision FROM softsim_profiles WHERE sim_id='sim'").fetchone()
             self.assertEqual(profile, {'smsc': '', 'enabled': True, 'revision': 3})
+            route = db.execute("SELECT card_started_at,reset_at FROM native_sim_routes WHERE binding_id='binding'").fetchone()
+            self.assertEqual(route['card_started_at'], route['reset_at'])
 
     def test_migration_from_pcsc_preserves_reader_and_bank_records(self):
         migrate(self.settings, target=9)

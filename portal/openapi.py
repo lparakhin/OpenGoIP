@@ -612,8 +612,8 @@ paths['/api/v1/bindings']['get']['parameters'] = [
 binding_action = paths['/api/v1/bindings/{id}/actions']['post']
 binding_action['description'] = (
     'Release requests device reconciliation. Edit and remove apply before adapter dispatch. '
-    'Retry can also start a new assignment of the same physical SIM after an interrupted exchange with an unknown outcome. '
-    'It keeps the closed assignment and its trace in history. Card exchange waits for an authenticated slot with a matching card. '
+    'Retry can start a new assignment of the same SIM after an interrupted physical SIM or SoftSIM exchange with an unknown outcome. '
+    'It keeps the closed assignment and its trace in history. Physical SIM exchange waits for an authenticated slot with a matching card. '
     'The SoftSIM bench test requires an administrator and a compatible GHSFVT Long Command endpoint.'
 )
 binding_properties = binding_action['requestBody']['content']['application/json']['schema']['properties']

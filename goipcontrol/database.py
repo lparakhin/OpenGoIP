@@ -61,6 +61,7 @@ MIGRATIONS = (
     Migration(40, '040_gateway_messaging.sql'),
     Migration(41, '041_card_diagnostics.sql'),
     Migration(42, '042_softsim_smsc.sql'),
+    Migration(43, '043_softsim_startup_recovery.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

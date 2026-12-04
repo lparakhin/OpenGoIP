@@ -125,7 +125,10 @@ class RemoteSimRegistrationTests(PostgresCase):
     def test_ghsfvt_switch_from_softsim_to_a_physical_slot(self):
         self.exercise_native_softsim('tcp', 1, bench=True)
 
-    def exercise_native_softsim(self, mode, revision, *, bench=False):
+    def test_softsim_restarts_after_a_read_only_startup_and_fences_writes(self):
+        self.exercise_native_softsim('tcp', 1, bench=True, startup_recovery=True)
+
+    def exercise_native_softsim(self, mode, revision, *, bench=False, startup_recovery=False):
         self.settings.softsim_wrapping_key = SecretStr('fa' * 32)
         with self.client() as admin:
             csrf = self.login(admin)
@@ -208,6 +211,18 @@ class RemoteSimRegistrationTests(PostgresCase):
                         self.assertEqual((frame.wire_id, frame.command, frame.source_role, frame.payload),
                                          (ID, 0, wire.BANK, expected))
 
+                    async def wait_for_closed_exchange(job_id):
+                        async with asyncio.timeout(3):
+                            while admin.get('/api/v1/jobs/' + job_id).json()['status'] != 'unknown':
+                                await asyncio.sleep(0.02)
+
+                    async def new_session(sequence):
+                        nonlocal reader, writer
+                        writer.close()
+                        await writer.wait_closed()
+                        reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                        self.assertEqual(await send(3, sequence), await receive(32))
+
                     try:
                         job_id, generation = binding['job_id'], 1
                         self.assertEqual(await send(3, 10), await receive(32))
@@ -253,6 +268,63 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await send(0, 100, bytes.fromhex('ff00ff'))
                             await data(bytes.fromhex('00ff'))
                             self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_atr_sent')
+                        if startup_recovery:
+                            await send(0, 131, bytes.fromhex('a0a40000023f00'))
+                            await data(bytes.fromhex('9f16'))
+                            await send(0, 132, bytes.fromhex('a0c0000016'))
+                            await data(bytes.fromhex('c0000000003f00010000000000098002010000000000009000'))
+                            with patch('goipcontrol.remote_sim_listener.GATEWAY_TCP_IDLE_SECONDS', 0.3):
+                                self.assertEqual(await send(1, 133), await receive(32))
+                                self.assertEqual(await asyncio.wait_for(reader.read(1), 3), b'')
+                            await wait_for_closed_exchange(job_id)
+                            controls = wire.ControlFrame(ID, 91, 1).encode() + wire.ControlFrame(ID, 40).encode()
+                            await new_session(134)
+                            self.assertEqual(await receive(24), controls)
+                            await send(50, ID)
+                            await data(b'\x3b\x00')
+                            self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'dispatching')
+
+                            for sequence, command, status in (
+                                (135, 'a0a40000027f20', '9f16'),
+                                (136, 'a0a40000026f20', '9f0f'),
+                                (137, 'a0d6000009010203040506070809', '9000'),
+                            ):
+                                await send(0, sequence, bytes.fromhex(command))
+                                await data(bytes.fromhex(status))
+                            writer.close()
+                            await writer.wait_closed()
+                            await wait_for_closed_exchange(job_id)
+                            await new_session(138)
+                            with self.assertRaises(TimeoutError):
+                                await asyncio.wait_for(reader.read(1), 0.15)
+                            self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'unknown')
+                            self.assertTrue(admin.get(path).json()['can_restart_assignment'])
+
+                            retry = write('POST', path.removeprefix('/api/v1/') + '/actions',
+                                          {'action': 'retry', 'expected_generation': 1})
+                            self.assertNotEqual(retry['id'], binding['id'])
+                            self.assertEqual(admin.get(path).json()['desired_state'], 'released')
+                            self.assertEqual(await send(1, 139), await receive(32))
+                            self.assertEqual(await receive(24), controls)
+                            await send(50, ID)
+                            await data(b'\x3b\x00')
+                            for sequence, command, response in (
+                                (140, 'a0a40000027f20', '9f16'),
+                                (141, 'a0a40000026f20', '9f0f'),
+                                (142, 'a0b0000009', 'b00102030405060708099000'),
+                                (143, 'a0a40000023f00', '9f16'),
+                                (144, 'a0a40000022fe2', '9f0f'),
+                                (145, 'a0b000000a', 'b0981000000000000000109000'),
+                            ):
+                                await send(0, sequence, bytes.fromhex(command))
+                                await data(bytes.fromhex(response))
+                            new_path = '/api/v1/bindings/' + retry['id']
+                            async with asyncio.timeout(3):
+                                while admin.get(new_path).json()['remote_sim_path'] != 'relay_confirming':
+                                    await asyncio.sleep(0.02)
+                            gateway_report(146, imsi, 'LOGIN')
+                            self.assertEqual(admin.get(new_path).json()['registration_state'], 'registered')
+                            return
                         await send(0, 12, bytes.fromhex('a0a4000002'))
                         await data(b'\xa4')
                         await send(0, 13, bytes.fromhex('2fe2'))
@@ -378,9 +450,14 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 # GoIP can suppress a duplicate A200 on the fresh TCP session.
                                 await send(50, ID)
                                 await data(b'\x3b\x00')
+                                await send(0, 23, bytes.fromhex('a0a40000022fe2'))
+                                await data(bytes.fromhex('9f0f'))
+                                await send(0, 24, bytes.fromhex('a0b000000a'))
+                                await data(bytes.fromhex('b0981000000000000000109000'))
                                 async with asyncio.timeout(3):
-                                    while admin.get(reassigned_path).json()['remote_sim_path'] != 'softsim_atr_sent':
+                                    while admin.get(reassigned_path).json()['remote_sim_path'] != 'relay_confirming':
                                         await asyncio.sleep(0.02)
+                                # After the gateway reads the card identity, require explicit reconciliation.
                                 writer.close()
                                 await writer.wait_closed()
                                 async with asyncio.timeout(3):

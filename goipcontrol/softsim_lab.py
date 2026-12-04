@@ -15,6 +15,9 @@ from .jobs import JobQueue, QueueError, change_status, close_attempt, snapshot_m
 from .softsim_secrets import SoftSimVault, VaultError
 
 
+READ_ONLY_STARTUP_INSTRUCTIONS = frozenset((0xA4, 0xB0, 0xB2, 0xC0, 0xF2))
+
+
 class SoftSimError(CardSessionError):
     pass
 
@@ -176,6 +179,12 @@ class SoftSimCard:
                 record = current_card(db, self.grant)
                 state = CardState(db, self.vault, self.grant, record['mnc_length'], record['smsc'])
                 response = engine.transmit(updated, state, apdu)
+                identity_read = state.identity_read and len(response) > 2 and response[-2:] == b'\x90\x00'
+                if identity_read or len(apdu) < 2 or apdu[1] not in READ_ONLY_STARTUP_INSTRUCTIONS:
+                    # Fence recovery in the transaction that can change card state.
+                    db.execute('UPDATE native_sim_routes SET card_started_at=clock_timestamp() '
+                               'WHERE softsim_fence=? AND card_started_at IS NULL AND closed_at IS NULL',
+                               (self.grant.fence,))
                 current_card(db, self.grant)
         except (psycopg.Error, VaultError) as error:
             self._selection = None
@@ -185,7 +194,7 @@ class SoftSimCard:
             self._gsm_selection = updated
         else:
             self._selection = updated
-        self.identity_read = state.identity_read and len(response) > 2 and response[-2:] == b'\x90\x00'
+        self.identity_read = identity_read
         self._cache[request] = digest, response
         if len(self._cache) > 32:
             self._cache.popitem(last=False)

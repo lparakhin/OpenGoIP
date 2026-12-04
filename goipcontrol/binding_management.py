@@ -1,4 +1,4 @@
-"""Manage local assignments and restart an interrupted physical SIM assignment."""
+"""Manage local assignments and retry interrupted SIM assignments."""
 
 from portal.resources import APIError
 
@@ -53,11 +53,13 @@ def restartable(db, items):
         return set()
     return {row['id'] for row in db.execute(
         'SELECT b.id FROM bindings b JOIN sims s ON s.id=b.sim_id '
-        'JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation AND r.slot_id=s.slot_id '
+        'JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation '
+        'AND r.slot_id IS NOT DISTINCT FROM s.slot_id '
         'JOIN jobs j ON j.id=r.job_id AND j.target_id=b.id '
         'JOIN job_attempts a ON a.id=r.attempt_id AND a.job_id=j.id '
         "WHERE b.id=ANY(?) AND b.desired_state='bound' AND b.observed_state='unknown' "
-        "AND r.closed_at IS NOT NULL AND r.card_started_at IS NOT NULL "
+        "AND r.closed_at IS NOT NULL AND (r.softsim_fence IS NOT NULL "
+        "OR (r.slot_id IS NOT NULL AND r.card_started_at IS NOT NULL)) "
         "AND j.kind='sim.bind' AND j.status='unknown' AND a.phase='unknown' "
         "AND NOT EXISTS (SELECT 1 FROM jobs active WHERE active.target_id=b.id "
         "AND active.kind IN ('sim.bind','sim.unbind') "

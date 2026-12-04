@@ -697,3 +697,14 @@ OpenGoIP records the slot idle timeout at 20:46:59.921. The Linux TCP stack stil
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks the reset and orderly close paths and a new registration for the same slot. A separate Linux loopback check with a small receive buffer observed RST after the peer received 1,152 of 262,144 queued bytes. The native relay tests also cover the card response timeout. |
+
+## SoftSIM recovery after a read-only startup
+
+The December 4 GoIP line and binding exports show a 20:52 Moscow time SoftSIM assignment. The gateway requests three resets. SoftSIM supplies ATR `3B 00`, answers PPS, and processes SELECT and GET RESPONSE for DF.GSM and MF. The last response at 20:54:11.624 has status `90 00`. The trace has no ICCID or IMSI read after those selections. Device connections records a gateway TCP idle timeout on source port 1536 at 20:55. An SMS Server check-in and an IMSI sample from before the card exchange do not establish cellular registration for this assignment.
+
+The previous startup rule allowed a new SoftSIM session only when the interrupted exchange had yet to record a reset. The relay now allows a fresh authenticated GoIP connection to start a new card session after read-only startup, within the existing limit of three attempts. The card provider records the end of startup recovery in the same transaction as an identity read or a command that can authenticate or modify card data. The new session uses a fresh reset and existing card state. Schema 43 fences legacy SoftSIM routes that already reached A50. The operator can use **Retry** to archive a closed assignment with an unknown outcome and start a fresh exchange for the same card and line.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SSIM-12 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks gateway TCP expiry after read-only MF selection, fresh session startup, a stored card update that stops automatic startup recovery, and explicit Retry. The fixture confirms the new binding after an ICCID read. |
+| SSIM-10, SSIM-14 | `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` checks upgrade fencing of a previous SoftSIM reset and preserves the existing profile settings. Recovery on the VPS remains open. |
