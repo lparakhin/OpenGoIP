@@ -99,6 +99,7 @@ class Session:
     response_timeout: str | None = None
     reset_tcp_acknowledged: bool | None = None
     card_tcp_acknowledged: bool | None = None
+    card_repeat_tcp_acknowledged: bool | None = None
     bytes_written: int = 0
     bank_reset_dispatched: bool = False
     notify_unbound: bool = False
@@ -160,6 +161,7 @@ class Route:
     bank_reset_repeated: bool = False
     bank_reset_end: int | None = None
     bank_card_end: int | None = None
+    bank_card_repeat_end: int | None = None
     peer_pending: bool = False
     restart_after_peer: bool = False
     bank_identity_fields: tuple[str, ...] = ()
@@ -312,6 +314,12 @@ class NativeRelay:
                                              wire_id=session.wire_id, role=wire.BANK)
                 if session.card_tcp_acknowledged is not None:
                     delivery = 'bank_card_tcp_acked' if session.card_tcp_acknowledged else 'bank_card_tcp_unacked'
+                    device_connections.write(db, 'sim', session.mode, 'observed', peer,
+                                             session.device_id, session.ordinal, reason=delivery,
+                                             wire_id=session.wire_id, role=wire.BANK, command=0)
+                if session.card_repeat_tcp_acknowledged is not None:
+                    delivery = ('bank_card_repeat_tcp_acked' if session.card_repeat_tcp_acknowledged
+                                else 'bank_card_repeat_tcp_unacked')
                     device_connections.write(db, 'sim', session.mode, 'observed', peer,
                                              session.device_id, session.ordinal, reason=delivery,
                                              wire_id=session.wire_id, role=wire.BANK, command=0)
@@ -649,6 +657,7 @@ class NativeRelay:
                 route.card_request = route.card_response = False
                 route.bank_card_pending = False
                 route.bank_card_end = None
+                route.bank_card_repeat_end = None
                 route.pending_get_response = None
                 route.get_response_repeat_after = None
             elif not route.reset_sent or (frame.source_role == wire.MODULE and not route.bank_data):
@@ -692,6 +701,7 @@ class NativeRelay:
                 if frame.command == 0:
                     route.bank_card_pending = True
                     route.bank_card_end = other.bytes_written
+                    route.bank_card_repeat_end = None
                 if route.bank_wait_since is None:
                     route.bank_wait_since = monotonic()
             if frame.command == 0 and session is route.bank:
@@ -700,6 +710,7 @@ class NativeRelay:
                 if route.pending_get_response is None:
                     route.bank_card_pending = False
                     route.bank_card_end = None
+                    route.bank_card_repeat_end = None
                     if not route.peer_pending:
                         route.bank_wait_since = None
             if frame.command == 50:
@@ -725,7 +736,8 @@ class NativeRelay:
             await self.close_route(session)
             return
         route.get_response_repeat_after = None
-        route.bank_card_end = route.bank.bytes_written
+        route.bank_card_repeat_end = route.bank.bytes_written
+        route.trace.add('to_card', 'repeat', len(frame.payload), card_diagnostics.hex_bytes(frame.payload))
         await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'card_get_response_repeat_relay')
 
     async def forward_bank_atr(self, route, frame, peer):
@@ -880,6 +892,8 @@ class NativeRelay:
             session.reset_tcp_acknowledged = session.tcp_acknowledged(route.bank_reset_end)
         elif route.bank_card_end is not None:
             session.card_tcp_acknowledged = session.tcp_acknowledged(route.bank_card_end)
+            if route.bank_card_repeat_end is not None:
+                session.card_repeat_tcp_acknowledged = session.tcp_acknowledged(route.bank_card_repeat_end)
 
     async def maintenance(self):
         while True:

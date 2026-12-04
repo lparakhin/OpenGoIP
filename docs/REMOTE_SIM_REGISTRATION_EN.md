@@ -81,6 +81,8 @@ On the GHSFVT-1.1-68-2 Long Command profile, the server forwards one explicit A5
 
 On Linux, the connection log also records whether TCP acknowledged all bytes of the A50 request before the timeout. The listener checks the send queue while the bank socket is still open. `bank_reset_tcp_acked` confirms receipt by the remote TCP endpoint. `bank_reset_tcp_unacked` means that some bytes of the request still awaited acknowledgment or transmission. The application still requires the bank's ATR to complete the reset.
 
+The APDU trace shows a **GET RESPONSE repeated** entry when the listener forwards a repeat sent by the GoIP. On Linux, a timeout can produce a `bank_card_tcp_*` event for the initial send and a separate `bank_card_repeat_tcp_*` event for the repeat. A TCP acknowledgment establishes delivery to the peer TCP stack. The APDU response establishes the result of the command. [VPS exchange](stage_reports/15_RESULT_EN.md#tcp-acknowledgment-of-the-first-and-repeated-get-response)
+
 The server closes the route when its authorization or endpoints change. A confirmed assignment can use new sessions for the same endpoints. On the GHSFVT-1.1-68-2 Long Command profile, the server sends C40 to start a new modem exchange. The server waits for a new A50 before it forwards card data. It sends no stored card data.
 
 If the initial physical SIM exchange closed after a card command and the assignment outcome is unknown, open **SIM bindings** and select **Retry**. This creates a new assignment of the same SIM and GoIP line. The closed assignment and its trace remain in history. The new exchange starts with a new gateway reset when both authenticated sessions and the matching card are available.

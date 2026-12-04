@@ -808,7 +808,7 @@ operation('get', '/api/v1/lines/{id}/apdu', 'Read recent GoIP card exchanges',
 apdu_fields = {
     'at': {'type': 'string', 'format': 'date-time'},
     'direction': {'enum': ['to_card', 'from_card']},
-    'kind': {'enum': ['reset', 'atr', 'pps', 'command', 'status', 'procedure', 'fragment']},
+    'kind': {'enum': ['reset', 'atr', 'pps', 'command', 'status', 'procedure', 'fragment', 'repeat']},
     'bytes': {'type': 'integer', 'minimum': 0},
     'code': {'type': ['string', 'null'], 'maxLength': 14},
 }

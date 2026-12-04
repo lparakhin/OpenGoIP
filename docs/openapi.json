@@ -29897,7 +29897,8 @@
                               "command",
                               "status",
                               "procedure",
-                              "fragment"
+                              "fragment",
+                              "repeat"
                             ]
                           },
                           "bytes": {

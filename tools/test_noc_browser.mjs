@@ -179,6 +179,7 @@ try {
     {at:'2026-01-17T10:00:00.000Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 6F 20'},
     {at:'2026-01-17T10:00:00.024Z',direction:'from_card',kind:'status',code:'9F 22',bytes:2},
     {at:'2026-01-17T10:00:00.036Z',direction:'to_card',kind:'command',code:'A0 C0 00 00 22',bytes:5},
+    {at:'2026-01-17T10:00:00.045Z',direction:'to_card',kind:'repeat',code:'A0 C0 00 00 22',bytes:5},
     {at:'2026-01-17T10:00:00.048Z',direction:'from_card',kind:'status',code:'90 00',bytes:37,wire_hex:fileResponse},
     {at:'2026-01-17T10:00:00.056Z',direction:'to_card',kind:'command',code:'A0 D6 00 00 09',bytes:14},
     {at:'2026-01-17T10:00:00.060Z',direction:'from_card',kind:'status',code:'90 00',bytes:2},
@@ -196,6 +197,7 @@ try {
   await apdu.getByText('9F 22',{exact:true}).waitFor();
   await apdu.getByText('34 response bytes are available for GET RESPONSE.',{exact:true}).waitFor();
   await apdu.getByText('Requests up to 34 bytes from the preceding command.',{exact:true}).waitFor();
+  await apdu.getByText('GET RESPONSE repeated',{exact:true}).waitFor();
   const updateRow=apdu.getByRole('row').filter({hasText:'UPDATE BINARY'});
   await updateRow.getByText('Writes 9 bytes at offset 0 in EF.Kc (6F20).',{exact:true}).waitFor();
   assert.equal(await updateRow.locator('code').textContent(),'A0 D6 00 00 09');

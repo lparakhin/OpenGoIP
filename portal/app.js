@@ -202,8 +202,10 @@ async function connectionPage(spec,ticket){
     bank_registration_timeout:'SIM Bank sent startup reports and the slot registration timed out',
     bank_reset_tcp_acked:'SIM Bank TCP acknowledged the complete reset request',
     bank_reset_tcp_unacked:'TCP acknowledgment of the complete reset was pending at timeout',
-    bank_card_tcp_acked:'SIM Bank TCP acknowledged the complete card request',
-    bank_card_tcp_unacked:'TCP acknowledgment of the complete card request was pending at timeout',
+    bank_card_tcp_acked:'SIM Bank TCP acknowledged the card request',
+    bank_card_tcp_unacked:'TCP acknowledgment of the card request was pending at timeout',
+    bank_card_repeat_tcp_acked:'SIM Bank TCP acknowledged the repeated GET RESPONSE',
+    bank_card_repeat_tcp_unacked:'TCP acknowledgment of the repeated GET RESPONSE was pending at timeout',
     bank_sim_change_report:'SIM Bank reported a card change',
     bank_sim_unavailable_report:'SIM Bank reported the card unavailable',
     bank_enable_report:'SIM Bank reported its slot enabled',
@@ -348,6 +350,7 @@ const cardExchangeNotes={
     reset:['Reset','Restarts communication with the card and requests its Answer to Reset.'],
     atr:['ATR','Answer to Reset. Reports the card convention and supported protocols.'],
     pps:['PPS','Negotiates or confirms the protocol and transmission parameters after reset.'],
+    repeat:['GET RESPONSE repeated','The server forwarded a repeat received from GoIP.'],
 };
 const gsmFileNames={
     '3F00':'MF','7F10':'DF.TELECOM','7F20':'DF.GSM','2FE2':'EF.ICCID','6F07':'EF.IMSI',

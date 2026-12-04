@@ -356,7 +356,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                                     self.assertEqual(card_diagnostics.line_trace(db, operator, line),
                                                      {'items': [], 'connected': False})
                                     db.execute('ROLLBACK')
-                                await self.switch_to_bank(admin, csrf, server, send, receive, write, line, gateway_report)
+                                await self.switch_to_bank(admin, csrf, server, listener.relay, send, receive,
+                                                          write, line, gateway_report)
                                 reassigned = write('POST', 'bindings', {'sim_id': card, 'line_id': line})
                                 status = admin.get(f"/api/v1/bindings/{reassigned['id']}").json()
                                 self.assertEqual(status['remote_sim_path'], 'softsim_route_wait')
@@ -405,7 +406,7 @@ class RemoteSimRegistrationTests(PostgresCase):
 
             asyncio.run(exercise())
 
-    async def switch_to_bank(self, admin, csrf, server, send, receive, write, line, gateway_report):
+    async def switch_to_bank(self, admin, csrf, server, relay, send, receive, write, line, gateway_report):
         self.provision(admin, csrf, self.bank, 'tcp', source=None, base_id=1)
         bank_id = 101
         imsi = '250011234567890'
@@ -615,6 +616,9 @@ class RemoteSimRegistrationTests(PostgresCase):
             with patch('goipcontrol.native_sim_relay.GET_RESPONSE_REPEAT_GAP_SECONDS', 0):
                 get_response = wire.SignedFrame.decode(await send(0, 13, read_header))
                 self.assertEqual(await bank_packet(37), get_response.relay(bank_id))
+                bank_session = relay.sessions[(wire.BANK, bank_id)]
+                route = relay.routes[bank_session.connection_id]
+                first_end = route.bank_card_end
                 await send(0, 13, read_header)
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(bank_reader.read(1), 0.1)
@@ -632,6 +636,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await asyncio.sleep(0.02)
                 repeat = wire.SignedFrame.decode(await send(0, 15, read_header))
                 self.assertEqual(await bank_packet(37), repeat.relay(bank_id))
+                self.assertEqual(route.bank_card_end, first_end)
+                self.assertGreater(route.bank_card_repeat_end, first_end)
+                with patch.multiple(bank_session, card_tcp_acknowledged=None, card_repeat_tcp_acknowledged=None):
+                    with patch.object(bank_session, 'tcp_acknowledged', side_effect=lambda end: end == first_end):
+                        relay.observe_pending_delivery(bank_session)
+                    self.assertTrue(bank_session.card_tcp_acknowledged)
+                    self.assertFalse(bank_session.card_repeat_tcp_acknowledged)
                 await send(0, 16, read_header)
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(bank_reader.read(1), 0.1)
@@ -647,7 +658,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             async with asyncio.timeout(4):
                 while True:
                     trace = admin.get(line_path + '/apdu').json()
-                    if len(trace['items']) >= 11:
+                    if len(trace['items']) >= 12:
                         break
                     await asyncio.sleep(0.05)
             self.assertTrue(trace['connected'])
@@ -659,7 +670,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                               ('command', 'A0 C0 00 00 22', 5), ('procedure', None, 1),
                               ('status', '90 00', 37),
                               ('command', 'A0 A4 00 00 02', 7), ('status', '9F 22', 2),
-                              ('command', 'A0 C0 00 00 22', 5), ('status', '90 00', 37)])
+                              ('command', 'A0 C0 00 00 22', 5), ('repeat', 'A0 C0 00 00 22', 5),
+                              ('status', '90 00', 37)])
             self.assertEqual(trace['items'][1]['wire_hex'], physical_atr.hex(' ').upper())
             self.assertEqual(trace['items'][2]['wire_hex'], 'A0 A4 00 00 02 7F 20')
             self.assertEqual(trace['items'][6]['wire_hex'], card_payload.hex(' ').upper())

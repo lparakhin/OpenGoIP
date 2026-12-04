@@ -677,3 +677,13 @@ The GSM DF_TELECOM and ADF_USIM now provide EF_SMSP and EF_SMSS with the matchin
 |---|---|
 | SSIM-12, SSIM-13 | `python3 tools/check_dev.py` checks the GSM file layout. `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --browser` checks migration from schema 41, a configured USIM SMSP record, preservation of a modem update, and the portal field. |
 | SIM-07, SSIM-12 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks the SMSP record over plain TCP and TCP with RC4, including the GSM view of a USIM profile on the GHSFVT fixture. Hardware MO SMS remains open. |
+
+## TCP acknowledgment of the first and repeated GET RESPONSE
+
+The December 4 VPS report from `bb3b1fb8` shows C92 for slot 103 on port 9021, a fresh GoIP session, C91 and C40, A200/A201, two 23-byte ATRs, and PPS. At 20:28:45.540 Moscow time the bank completes GET RESPONSE for DF.GSM with status `90 00`. It returns `9F 22` for SELECT MF, then gives no recorded APDU response after GET RESPONSE at 20:28:46.913. The next gateway GET RESPONSE is forwarded at 20:28:52.775. The bank connection closes at 20:29:21 with the repeat still pending TCP acknowledgment. Other slots on the same bank also show idle TCP closures. The exchange stops before an ICCID or IMSI read by the gateway.
+
+In that build the repeated send replaced the offset of the initial send in the TCP delivery check. The old timeout event shows the repeat's result. The first request had no separate timeout event. The listener now keeps both offsets and records the two TCP acknowledgment results when available. It also adds a trace entry for the forwarded repeat. A VPS TCP header capture during a new exchange can show whether the peer ACK crossed each byte range and whether the same socket returned data. A capture from the VPS alone cannot locate a loss between the two networks.
+
+| Requirement | Verification |
+|---|---|
+| SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh --browser` checks a forwarded repeat in the APDU trace and a TCP acknowledgment for the first request with the repeat still outstanding. It also checks the repeat label in Chromium. |
