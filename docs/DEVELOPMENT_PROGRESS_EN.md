@@ -120,3 +120,5 @@ The Remote SIM listener accepts both observed ICCID report lengths. The slot, SI
 An operator can retry a closed physical exchange with an unknown assignment outcome. The new assignment waits for a fresh gateway reset and keeps the previous exchange in history. [Stage 15 report](stage_reports/15_RESULT_EN.md#manual-restart-after-a-closed-physical-exchange)
 
 The inventory normalizes ICCIDs with up to two trailing F characters. The native A77 parser accepts the supported text lengths and preserves the following authenticated frame. [Stage 15 report](stage_reports/15_RESULT_EN.md#iccid-card-file-and-text-report)
+
+The physical SIM relay waits for fresh authenticated bank traffic before it starts a new exchange on a quiet TCP connection. The socket test verifies startup after the next A1 on that connection. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-sim-startup-after-slot-silence)

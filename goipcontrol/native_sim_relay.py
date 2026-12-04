@@ -24,6 +24,7 @@ TCP_MODES = ('tcp', 'tcp_rc4')
 TCP_TRANSPORT_TIMEOUT = 'tcp_transport_timeout'
 TCP_PEER_RESET = 'tcp_peer_reset'
 TCP_ESTABLISHED = b'\x01'
+BANK_STARTUP_FRESHNESS_SECONDS = 35
 BANK_RESPONSE_SILENCE_SECONDS = 35
 BANK_RESET_REPEAT_GAP_SECONDS = 5
 GET_RESPONSE_REPEAT_GAP_SECONDS = 2
@@ -88,6 +89,7 @@ class Session:
     mode: str
     cipher: bytes = field(repr=False)
     writer: asyncio.StreamWriter = field(repr=False)
+    last_received_at: float = field(default_factory=monotonic, init=False)
     response_timeout: str | None = None
     reset_tcp_acknowledged: bool | None = None
     card_tcp_acknowledged: bool | None = None
@@ -456,6 +458,10 @@ class NativeRelay:
             bank = self.sessions.get((wire.BANK, pair['bank_wire'])) if 'bank_wire' in pair else None
             if not line or line.writer.is_closing() or ('bank_wire' in pair and (not bank or bank.writer.is_closing())):
                 continue
+            # A quiet TCP socket can outlive the peer. Use fresh slot traffic
+            # before starting negotiation or restarting the gateway modem.
+            if bank and monotonic() - bank.last_received_at >= BANK_STARTUP_FRESHNESS_SECONDS:
+                continue
             if line.connection_id in self.routes or (bank and bank.connection_id in self.routes):
                 continue
             ghsfvt_long = bank is not None and pair['firmware'] == jobs.GHSFVT_BENCH_FIRMWARE and pair['data_format'] == 'long'
@@ -519,6 +525,7 @@ class NativeRelay:
         async with self.lock:
             if self.sessions.get((session.role, session.wire_id)) is not session:
                 return
+            session.last_received_at = monotonic()
             if session.role == wire.BANK and frame.command == 0 and not session.bank_reset_dispatched:
                 await asyncio.to_thread(self.observe_startup_atr, session, frame.payload)
                 return

@@ -260,8 +260,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 20370,
-      "sha256": "315e39dbcb811e96746e7444725947b46943612fa964dd54f148271ca50cde88"
+      "bytes": 20656,
+      "sha256": "2cb79ee3b9bee2271c4ebb63aa3fa6355c433a35989c08d5356cdeeb5ab6638a"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -340,8 +340,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 20800,
-      "sha256": "e28fbd387227806f257495dcdbf2487e7da5f11b32d61377c4922a91fa7a0e59"
+      "bytes": 21089,
+      "sha256": "adf73d6b2cf5b2f77577969d531347e0f15460c68b406ea6660f992303c7e868"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -440,8 +440,8 @@
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
-      "bytes": 17039,
-      "sha256": "bde6bcfe854b19283eb16264d6afad1a0791a6658fe3a77614911748a1104f49"
+      "bytes": 17409,
+      "sha256": "fadbdd40182a1bb67280c635e39fb5b2282eb8f4b37648fc37a595a1de60e7f7"
     },
     {
       "path": "docs/REPOSITORY_DELIVERY_EN.md",
@@ -695,8 +695,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 98809,
-      "sha256": "454dcd28d3b01609b947e00295ef4c91845a648efe7d2170a792392512300a8b"
+      "bytes": 100298,
+      "sha256": "21a2f4b6859bd778a4724025e0c577970ceeeb436049ef1136aff2d238f61064"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1070,8 +1070,8 @@
     },
     {
       "path": "goipcontrol/native_sim_relay.py",
-      "bytes": 52612,
-      "sha256": "6c4eaeb2d09b1db9bed332b252704a8020efec30209f6e2b6469984fae8e674e"
+      "bytes": 53047,
+      "sha256": "f3db775e2da6aeb0f908e7391266a2d364e95b3e82c78ebaaf970b2148b639cd"
     },
     {
       "path": "goipcontrol/native_simbank.py",
@@ -131140,8 +131140,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 101616,
-      "sha256": "b4547bb8beeb83c5a315ec1f6426513c86240cef03f3f892bb2187a42fc583f0"
+      "bytes": 105569,
+      "sha256": "be444becc5c6b005cdfdaafa30b861b8fd80e86468418fac94b545caa3677bc2"
     },
     {
       "path": "tests_postgres/test_sim_control.py",

@@ -619,3 +619,13 @@ OpenGoIP accepts the inventory range of 18 to 22 decimal digits in reports with 
 | Requirement | Verification |
 |---|---|
 | SIM-04, SIM-07, SIM-09 | Wire tests cover variable report lengths and trailing F. The PostgreSQL socket tests verify a padded 18-digit value, the same value without filler after reconnection, and the boundary before the following signed frame. |
+
+## Physical SIM startup after slot silence
+
+The December 4 VPS report from `cf0b8484` shows that slot 103 sent a 23-byte ATR at 15:32:05 Moscow time. The gateway session then closed. The last A1 from the slot was at 15:34:05. The relay started another exchange on the same slot socket at 15:35:19 and sent A50 at 15:35:31. The VPS recorded unacknowledged A50 bytes at 15:36:09. The new exchange has no ATR or APDU. At 15:38 the server had no registered TCP slot on that SIM Bank. The report does not identify where the TCP traffic stopped. The saved ATR belongs to the earlier exchange.
+
+The original Scheduler starts a 35-second expiry timer for TCP clients and renews it after a keepalive. OpenGoIP uses this interval as an admission check for a new physical exchange. The check uses authenticated traffic on the current slot socket. It lets the socket remain open for the next A1. [Scheduler timer](../../research/implementation_spec/evidence/server/0805d891_client_create.c#L115-L126) · [Scheduler keepalive](../../research/implementation_spec/evidence/server/08059057_handle_keep_alive.c#L169-L175)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks that an open bank socket with 74 seconds of simulated silence holds startup. A new A1 on the same socket starts C91, C40, and reset forwarding. The cause of the bank TCP interruption still requires a capture on the VPS and the bank LAN. |

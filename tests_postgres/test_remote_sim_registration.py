@@ -757,6 +757,65 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.provision(client, headers, self.bank, 'tcp', source=None, base_id=1)
             asyncio.run(self.exercise_relay(client, headers, 'tcp', b'', late_reset=True))
 
+    def test_physical_assignment_waits_for_fresh_traffic_on_a_quiet_bank_socket(self):
+        with self.client() as client:
+            headers = self.login(client)
+            self.provision(client, headers, self.gateway, 'tcp')
+            self.provision(client, headers, self.bank, 'tcp', base_id=1)
+
+            async def exercise():
+                connections = remote_sim_listener.SimConnections(
+                    self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'),
+                )
+                server = await asyncio.start_server(
+                    lambda reader, writer: connections.handle(reader, writer, 'tcp'), '127.0.0.1', 0,
+                )
+                async with server, asyncio.timeout(10):
+                    module_reader, module_writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                    bank_reader, bank_writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                    try:
+                        registration = self.packet(ID, 3, wire.MODULE, 'tcp')
+                        module_writer.write(registration)
+                        self.assertEqual(await module_reader.readexactly(32), registration)
+                        bank_id = 101
+                        keepalive = self.packet(bank_id, 1, wire.BANK, 'tcp')
+                        bank_writer.write(self.packet(bank_id, 76, wire.BANK, 'tcp', payload=b'250020123456789'))
+                        bank_writer.write(self.packet(bank_id, 77, wire.BANK, 'tcp', payload=b'8912345678901234567F'))
+                        bank_writer.write(keepalive)
+                        self.assertEqual(await bank_reader.readexactly(32), keepalive)
+                        # Wait for the relay to finish handling the bank keepalive.
+                        async with connections.relay.lock:
+                            connections.relay.sessions[(wire.BANK, bank_id)].last_received_at -= 74
+
+                        sim, = client.get('/api/v1/sims').json()['items']
+                        line = next(row for row in client.get('/api/v1/lines').json()['items'] if row['ordinal'] == 1)
+                        response = client.post('/api/v1/bindings', json={'sim_id': sim['id'], 'line_id': line['id']},
+                                               headers={**headers, 'Idempotency-Key': uuid4().hex})
+                        self.assertEqual(response.status_code, 202, response.text)
+                        job_path = '/api/v1/jobs/' + response.json()['job_id']
+                        module_writer.write(registration)
+                        peer_request = self.packet(ID, 200, wire.MODULE, 'tcp')
+                        reset = self.packet(ID, 50, wire.MODULE, 'tcp')
+                        module_writer.write(peer_request + reset)
+                        self.assertEqual(await module_reader.readexactly(32), registration)
+                        for reader in (bank_reader, module_reader):
+                            with self.assertRaises(TimeoutError):
+                                await asyncio.wait_for(reader.read(1), 0.15)
+                        self.assertEqual(client.get(job_path).json()['status'], 'waiting_adapter')
+
+                        bank_writer.write(keepalive)
+                        self.assertEqual(await bank_reader.readexactly(32), keepalive)
+                        controls = wire.ControlFrame(ID, 91, 1).encode() + wire.ControlFrame(ID, 40).encode()
+                        self.assertEqual(await module_reader.readexactly(len(controls)), controls)
+                        module_writer.write(reset)
+                        self.assertEqual(await bank_reader.readexactly(32), wire.SignedFrame.decode(reset).relay(bank_id))
+                    finally:
+                        for writer in (module_writer, bank_writer):
+                            writer.close()
+                            await writer.wait_closed()
+
+            asyncio.run(exercise())
+
     def test_lost_bank_response_does_not_restart_the_assignment(self):
         with self.client() as client:
             headers = self.login(client)
