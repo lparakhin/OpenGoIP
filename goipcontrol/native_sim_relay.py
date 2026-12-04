@@ -679,9 +679,11 @@ class NativeRelay:
 
     async def repeat_get_response(self, route, session, frame, peer):
         repeat_after = route.get_response_repeat_after
-        if (repeat_after is None or monotonic() < repeat_after or frame.sequence == route.get_response_sequence
-                or route.bank.tcp_acknowledged(route.bank_card_end) is False):
+        if repeat_after is None or monotonic() < repeat_after or frame.sequence == route.get_response_sequence:
             await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'card_get_response_pending')
+            return
+        if route.bank.tcp_acknowledged(route.bank_card_end) is False:
+            await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'card_get_response_tcp_pending')
             return
         if not route.bank.send(frame.relay(route.bank.wire_id)):
             await self.close_route(session)

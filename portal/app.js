@@ -215,6 +215,7 @@ async function connectionPage(spec,ticket){
     bank_identity_refresh:'SIM Bank is reporting its card identifiers again',
     card_request_relay:'First card command forwarded to SIM Bank',card_response_relay:'First card command response forwarded to gateway',
     card_get_response_pending:'Repeated GET RESPONSE received while the SIM Bank reply is pending',
+    card_get_response_tcp_pending:'Repeat held while TCP delivery of the first GET RESPONSE is pending',
     card_get_response_repeat_relay:'Repeated file GET RESPONSE from GoIP forwarded to SIM Bank',
     softsim_peer_type:'SoftSIM answered the peer type request',
     modem_restart_after_peer_type:'Modem restart sent after the peer type reply',
@@ -333,7 +334,7 @@ function networkRadio(report){
 
 const cardExchangeTime=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',
     minute:'2-digit',second:'2-digit',fractionalSecondDigits:3,timeZone:'Europe/Moscow'});
-const cardExchangeLabels={command:'APDU header',status:'Status word',fragment:'Data fragment',
+const cardExchangeLabels={command:'APDU command',status:'Status word',fragment:'Data fragment',
     procedure:'Procedure byte',reset:'Reset',atr:'ATR',pps:'PPS'};
 
 function atrDetails(atr,source,observedAt){
@@ -366,14 +367,15 @@ async function showCardDiagnostics(pane){
         }
         const rows=[...result.items].reverse().map(item=>'<tr><td>'+esc(cardExchangeTime.format(new Date(item.at)))+
             '</td><td>'+(item.direction==='to_card'?'GoIP → SIM':'SIM → GoIP')+'</td><td>'+
-            esc(cardExchangeLabels[item.kind])+'</td><td>'+(item.wire_hex||item.code?
+            esc(item.kind==='status'&&item.wire_hex&&item.bytes>2?'APDU response':cardExchangeLabels[item.kind])+
+            '</td><td>'+(item.wire_hex||item.code?
                 '<code>'+esc(item.wire_hex||item.code)+'</code>':'—')+
             '</td><td>'+esc(item.bytes)+'</td></tr>').join('');
         const pathState=result.previous_assignment?'Previous assignment':result.connected?'Current SIM path':'Closed SIM path';
         output.innerHTML=rows?'<p class="muted">'+pathState+
-            ' · Newest first</p><div class="table-wrap"><table><thead><tr><th>Time</th><th>Direction</th>'+
+            ' · Newest first</p><table class="card-exchange"><thead><tr><th>Time</th><th>Direction</th>'+
             '<th>Event</th><th>Hex</th><th>Bytes</th></tr></thead><tbody>'+rows+
-            '</tbody></table></div>':'<p class="muted">No APDU exchange has been recorded for this assignment.</p>';
+            '</tbody></table>':'<p class="muted">No APDU exchange has been recorded for this assignment.</p>';
     }catch(error){
         if(pane.isConnected)output.textContent=error.status===404?
             'Card diagnostics are unavailable for this record.':error.message;

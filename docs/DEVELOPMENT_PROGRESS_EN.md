@@ -112,3 +112,5 @@ The server saves manual SIM Bank assignments while an eligible slot is offline. 
 The native relay forwards A11 and reports loss of the bank socket to the assigned GoIP session. The VPS report includes the gateway control events near the closed exchange. [Stage 15 report](stage_reports/15_RESULT_EN.md#sim-bank-card-loss-and-gateway-notification)
 
 The native relay can forward a bounded repeat sent by the GoIP during physical SIM startup. The VPS report shows the current exchange and the job status before dispatch. [Stage 15 report](stage_reports/15_RESULT_EN.md#gateway-repeats-during-physical-sim-startup)
+
+The APDU table shows the complete recorded response inside the dialog. Connection events distinguish a repeat held for TCP acknowledgment, and the VPS report shows other slot closures near the selected exchange. [Stage 15 report](stage_reports/15_RESULT_EN.md#tcp-delivery-during-the-december-4-physical-sim-exchange)

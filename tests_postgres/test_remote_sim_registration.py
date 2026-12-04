@@ -609,9 +609,21 @@ class RemoteSimRegistrationTests(PostgresCase):
                 await send(0, 13, read_header)
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(bank_reader.read(1), 0.1)
-                repeat = wire.SignedFrame.decode(await send(0, 14, read_header))
+                with patch('goipcontrol.native_sim_relay.Session.tcp_acknowledged', return_value=False):
+                    await send(0, 14, read_header)
+                    with self.assertRaises(TimeoutError):
+                        await asyncio.wait_for(bank_reader.read(1), 0.1)
+                    async with asyncio.timeout(3):
+                        while True:
+                            events = admin.get('/api/v1/device-connections', params={
+                                'device_id': self.gateway, 'service': 'sim',
+                            }).json()['items']
+                            if any(event['reason'] == 'card_get_response_tcp_pending' for event in events):
+                                break
+                            await asyncio.sleep(0.02)
+                repeat = wire.SignedFrame.decode(await send(0, 15, read_header))
                 self.assertEqual(await bank_packet(37), repeat.relay(bank_id))
-                await send(0, 15, read_header)
+                await send(0, 16, read_header)
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(bank_reader.read(1), 0.1)
             card_data = await send_bank(0, 12, card_payload)

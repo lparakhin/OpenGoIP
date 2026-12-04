@@ -174,14 +174,28 @@ try {
   assert.equal(await lineDetails.locator('.network-detail').getByText('LTE (EPS)',{exact:true}).count(),0);
   const apdu = lineDetails.locator('.card-diagnostics').filter({has:page.getByRole('heading',{name:'APDU exchange'})});
   await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();
+  const fileResponse=['C0',...Array(34).fill('35'),'90','00'].join(' ');
   await page.route(/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/,request=>request.fulfill({json:{connected:false,previous_assignment:true,items:[
     {at:'2026-01-17T10:00:00.000Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 7F 20'},
     {at:'2026-01-17T10:00:00.024Z',direction:'from_card',kind:'status',code:'9F 17',bytes:2},
+    {at:'2026-01-17T10:00:00.048Z',direction:'from_card',kind:'status',code:'90 00',bytes:37,wire_hex:fileResponse},
   ]}}));
   await apdu.getByRole('button',{name:'Refresh APDU',exact:true}).click();
   await apdu.getByText('Previous assignment · Newest first',{exact:true}).waitFor();
   await apdu.getByText('A0 A4 00 00 02 7F 20',{exact:true}).waitFor();
   await apdu.getByText('9F 17',{exact:true}).waitFor();
+  const responseRow=apdu.getByRole('row').filter({hasText:'APDU response'});
+  await responseRow.getByText(fileResponse,{exact:true}).waitFor();
+  for(const viewport of [{width:1366,height:768},{width:390,height:844}]){
+    await page.setViewportSize(viewport);
+    assert.ok(await responseRow.locator('code').evaluate(code=>{
+      const cell=code.closest('td');
+      const bounds=cell.getBoundingClientRect();
+      const dialog=code.closest('dialog').getBoundingClientRect();
+      return bounds.right<=dialog.right&&cell.scrollWidth<=cell.clientWidth&&code.getClientRects().length>1;
+    }), 'The complete APDU response must wrap inside the dialog');
+  }
+  await page.setViewportSize({width:1366,height:768});
   await page.unroute(/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/);
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
   const assignedLine=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture gateway'}).filter({

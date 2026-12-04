@@ -6,6 +6,11 @@
 .network-stale{opacity:.62;border-style:dashed}
 .network-detail,.card-diagnostics{margin-top:18px}
 .card-diagnostics code{overflow-wrap:anywhere}
+.card-exchange{table-layout:fixed}
+.card-exchange :is(th,td){padding:8px;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.card-exchange th{background:transparent;color:var(--muted)}
+.card-exchange th:nth-child(4){width:34%}
+.card-exchange th:last-child{width:12%}
 .welcome-sms-text{white-space:pre-wrap;overflow-wrap:anywhere}
 
 #modal-content:has(#entity-form) {

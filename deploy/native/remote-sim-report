@@ -112,6 +112,7 @@ WITH latest AS (
 )
 SELECT count(*)>0 AS has_exchange, COALESCE(max(binding_id),'') AS exchange_binding,
        COALESCE(bool_or(current_assignment),FALSE) AS current_assignment,
+       COALESCE(bool_or(state='closed'),FALSE) AS exchange_closed,
        COALESCE(max(state),'') AS exchange_state
 FROM latest \gset
 
@@ -141,6 +142,19 @@ FROM native_sim_routes r
 CROSS JOIN LATERAL jsonb_array_elements(r.apdu_trace) WITH ORDINALITY AS e(item,pos)
 WHERE r.binding_id=:'exchange_binding'
 ORDER BY e.pos;
+
+\if :exchange_closed
+\echo 'TCP closures on other slots from one minute before to ten minutes after this exchange closed'
+SELECT e.last_at, e.wire_id AS slot_wire, e.peer_port, e.reason, e.count
+FROM native_sim_routes r
+JOIN slots s ON s.id=r.slot_id
+JOIN device_connections e ON e.device_id=s.device_id AND e.service='sim'
+ AND e.native_role=1 AND e.transport IN ('tcp','tcp_rc4') AND e.result='closed'
+ AND e.wire_id<>:'slot_wire'::bigint
+WHERE r.binding_id=:'exchange_binding'
+  AND e.last_at BETWEEN r.closed_at-interval '1 minute' AND r.closed_at+interval '10 minutes'
+ORDER BY e.last_at DESC, e.id DESC LIMIT 50;
+\endif
 \endif
 
 \echo 'Saved ATR for the physical SIM in the selected slot'

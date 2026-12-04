@@ -574,3 +574,15 @@ The VPS report shows the current exchange when it exists. An assignment waiting 
 |---|---|
 | SIM-06, SIM-07, SIM-08 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks the allowed repeats, suppression of an early or additional repeat, the 35-second reset deadline, and response forwarding. Verification on slot 103 remains open. |
 | UI-02 | The `remote-sim-report` SQL ran in `psql` against the migrated PostgreSQL fixture. It reported the current open exchange, the historical closed exchange, and job status before a route exists. |
+
+## TCP delivery during the December 4 physical SIM exchange
+
+The December 4 report from commit `1a7382db` shows two ATRs from slot 103 on port 9057. At 11:03:14 Moscow time, the bank returned the complete 37-byte GET RESPONSE after SELECT 7F20. GoIP requested a second reset at 11:03:22. The bank returned the ATR and status `9F 22` after the next SELECT. The VPS still had unacknowledged TCP bytes for the second GET RESPONSE at 11:04:03. OpenGoIP closed the route with `bank_slot_response_timeout`. In the earlier exchange at 10:41, the reset had a TCP acknowledgment and no recorded ATR. The portal export shows TCP transport timeouts on ten other slot connections between 11:06 and 11:09. The report at 11:15 shows no active TCP slot on that bank. The available data does not identify why the transport failed.
+
+The report includes closures on the other slots of the same bank. The event log identifies a held repeat when TCP delivery is still pending. The GoIP line wraps each saved ATR or decoded APDU in the trace and labels a complete response separately from a two-byte status word.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08 | The PostgreSQL socket test identifies a held repeat before TCP acknowledgment and checks that a later gateway repeat can proceed after acknowledgment. |
+| UI-02 | The Chromium test checks that a 37-byte response wraps in the APDU table at desktop and mobile widths. |
+| OPS-04 | The report SQL ran against a migrated PostgreSQL fixture with a second slot closure near the failed exchange. |
