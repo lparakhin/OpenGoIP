@@ -126,3 +126,5 @@ The physical SIM relay waits for fresh authenticated bank traffic before it star
 The listener closes a silent SIM Bank slot TCP connection after 35 seconds as the Scheduler does. The socket test checks expiry and a new connection with A1 for TCP and TCP with RC4. [Stage 15 report](stage_reports/15_RESULT_EN.md#silent-smbt32-tcp-session-expiry)
 
 The wider SIM binding and GoIP line dialogs wrap the recorded APDU hex and explain standard SIM commands, file selections, and status words. [Stage 15 report](stage_reports/15_RESULT_EN.md#readable-apdu-diagnostics)
+
+The SMBT32 relay refreshes the selected endpoints for a new assignment and sends a C92 enable at slot admission. APDU diagnostics show an identical file SELECT received again before the response. [Stage 15 report](stage_reports/15_RESULT_EN.md#smbt32-reconnect-on-a-new-fixed-assignment)

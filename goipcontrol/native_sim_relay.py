@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass, field
+from datetime import datetime
 import logging
 import socket
 import struct
@@ -24,6 +25,7 @@ TCP_MODES = ('tcp', 'tcp_rc4')
 TCP_TRANSPORT_TIMEOUT = 'tcp_transport_timeout'
 TCP_PEER_RESET = 'tcp_peer_reset'
 BANK_SLOT_IDLE_TIMEOUT = 'bank_slot_idle_timeout'
+ASSIGNMENT_RECONNECT = 'sim_assignment_reconnect'
 TCP_ESTABLISHED = b'\x01'
 BANK_TCP_IDLE_SECONDS = 35
 BANK_RESPONSE_SILENCE_SECONDS = 35
@@ -43,7 +45,7 @@ INTERRUPTED_STARTUP = (
 BUFFER_LIMIT = 32 * wire.MAX_FRAME
 ROUTE_DISCOVERY = (*wire.REGISTER, 10, *wire.BANK_TEXT_LENGTHS)
 LIVE_PAIR = (
-    "SELECT b.id,b.generation,b.desired_state,s.id AS sim_id,s.slot_id,s.iccid,s.imsi,"
+    "SELECT b.id,b.generation,b.desired_state,b.created_at::timestamptz AS requested_at,s.id AS sim_id,s.slot_id,s.iccid,s.imsi,"
     "m.wire_id AS line_wire,m.generation AS line_generation,m.tcp_connection_id AS line_session,"
     "n.wire_id AS bank_wire,n.generation AS bank_generation,"
     "ns.connection_id AS bank_session,ns.iccid AS bank_iccid,ns.imsi AS bank_imsi,"
@@ -90,6 +92,9 @@ class Session:
     mode: str
     cipher: bytes = field(repr=False)
     writer: asyncio.StreamWriter = field(repr=False)
+    registered_at: datetime | None = None
+    smbt32: bool = False
+    disconnect_reason: str | None = None
     last_received_at: float = field(default_factory=monotonic, init=False)
     response_timeout: str | None = None
     reset_tcp_acknowledged: bool | None = None
@@ -295,7 +300,7 @@ class NativeRelay:
                     bank_reason = session.response_timeout
                 elif reason == 'gateway_sim_frame_rejected':
                     bank_reason = 'bank_slot_frame_rejected'
-                elif reason in (TCP_TRANSPORT_TIMEOUT, TCP_PEER_RESET, BANK_SLOT_IDLE_TIMEOUT):
+                elif reason in (TCP_TRANSPORT_TIMEOUT, TCP_PEER_RESET, BANK_SLOT_IDLE_TIMEOUT, ASSIGNMENT_RECONNECT):
                     bank_reason = reason
                 else:
                     bank_reason = 'bank_slot_disconnected'
@@ -364,9 +369,14 @@ class NativeRelay:
     def current_pair(db, route):
         return db.execute((LIVE_PAIR if route.bank else LIVE_SOFTSIM) + 'AND b.id=?', (route.binding_id,)).fetchone()
 
-    def plan(self, pair):
+    def plan(self, route):
         with Connection(self.settings) as db, db.write_transaction():
-            job = pending_job(db, pair['id']) or interrupted_startup(db, pair)
+            pair = self.current_pair(db, route)
+            if not self.valid_pair(pair, route):
+                return None
+            job = pending_job(db, pair['id'])
+            new_assignment = job is not None
+            job = job or interrupted_startup(db, pair)
             if not job:
                 return None
             if job['status'] == 'waiting_adapter':
@@ -374,7 +384,13 @@ class NativeRelay:
                     jobs.queue_in_transaction(db, job['id'], 'sim_native')
                 except jobs.QueueError:
                     return None
-            return job['id'], needs_modem_restart(db, pair)
+            if new_assignment and route.bank and route.bank.smbt32:
+                # The original fixed binding expires both previous clients when the pair changes.
+                stale = tuple(session for session in (route.bank, route.line)
+                              if session.registered_at is not None and session.registered_at < pair['requested_at'])
+                if stale and jobs.snapshot_matches(db, job['id']):
+                    return None, False, stale
+            return job['id'], needs_modem_restart(db, pair), ()
 
     def resume(self, route):
         with Connection(self.settings) as db, db.write_transaction():
@@ -469,9 +485,14 @@ class NativeRelay:
             route = Route(pair['id'], pair['generation'], line, bank, ghsfvt_long=ghsfvt_long)
             if not self.valid_pair(pair, route):
                 continue
-            plan = await asyncio.to_thread(self.plan, pair)
+            plan = await asyncio.to_thread(self.plan, route)
             if plan:
-                job_id, restart_modem = plan
+                job_id, restart_modem, stale = plan
+                if stale:
+                    for endpoint in stale:
+                        endpoint.disconnect_reason = ASSIGNMENT_RECONNECT
+                        endpoint.writer.close()
+                    return True
                 lease = await asyncio.to_thread(
                     self.queue.claim, self.worker, ATTEMPT_SECONDS, job_id=job_id, mode='sim_native',
                 )

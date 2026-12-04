@@ -65,6 +65,8 @@ Enroll each device with its base ID and SIM password. New Remote SIM endpoints u
 
 In **SIM Bank slots**, **Can queue assignment** shows which cards appear in **Assign SIM** and **Edit assignment**. A physical SIM option starts with the bank name and the physical slot number when the user can see that slot. Physical slot 3 uses Remote SIM ID 103 on a bank with base ID 1.
 
+For a new SMBT32 assignment, the server closes the selected slot and line connections if they registered before the assignment. The next authenticated TCP session for that slot receives C92 with flag 0 before its first A1 acknowledgment. Use **Device connections** to see the connection refresh and C92 events. The GoIP sends A50 when it requests the card reset. [Original Scheduler and firmware](stage_reports/15_RESULT_EN.md#smbt32-reconnect-on-a-new-fixed-assignment)
+
 If A200 opens the route, the server completes that peer type exchange on the same connection. For a physical card, it relays A200 and the selected slot's A201. For a SoftSIM, it replies with C201. For a new assignment on GHSFVT-1.1-68-2 GoIP-1 with **Long Command**, the server sends C40 after the peer type reply to restart the modem. If the route opens outside this exchange, it sends C91 followed by C40. The gateway can send A50 after the restart without a second A200. [VPS procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32)
 
 **SIM Bank slots**, **SIM cards**, **SIM bindings**, and the assigned GoIP line show the same card update time and slot check-in time. **Can queue assignment** describes eligibility to save the assignment. The slot connection indicates if the Remote SIM path can start. The binding shows an additional identity report when it comes from the current slot connection.

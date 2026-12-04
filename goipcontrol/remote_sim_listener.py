@@ -3,6 +3,7 @@
 import asyncio
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
+from datetime import datetime
 from errno import ETIMEDOUT
 from ipaddress import IPv4Address
 import hmac
@@ -60,6 +61,8 @@ class Admitted:
     frame: wire.SignedFrame = field(repr=False)
     device_id: str
     ordinal: int
+    registered_at: datetime | None = None
+    smbt32: bool = False
 
 
 @dataclass(frozen=True)
@@ -123,6 +126,8 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     if early_card_data:
         observation = 'bank_startup_data_observed'
     early_module_report = frame.source_role == wire.MODULE and observation is not None
+    registered_at = None
+    smbt32 = False
     with db.write_transaction():
         current = db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone()
         if not current:
@@ -157,8 +162,20 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
                                      reason=bank_report, wire_id=frame.wire_id, role=frame.source_role,
                                      command=frame.command, payload_bytes=len(frame.payload))
         if registration:
-            db.execute('UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=?,tcp_connection_id=? '
-                       'WHERE generation=?', (frame.command, connection_id if tcp_line else None, entry['generation']))
+            seen = db.execute(
+                'UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=?,tcp_connection_id=? '
+                'WHERE generation=? RETURNING last_seen', (frame.command, connection_id if tcp_line else None,
+                                                           entry['generation']),
+            ).fetchone()['last_seen']
+            if connection_id is not None and not established:
+                registered_at = seen
+                if frame.source_role == wire.BANK:
+                    smbt32 = db.execute(
+                        'SELECT 1 FROM devices d LEFT JOIN device_setup s ON s.device_id=d.id WHERE d.id=? AND ('
+                        "s.profile='smbt32' OR upper(d.model) IN ('SMBT32','SMB32TVS') "
+                        "OR starts_with(upper(d.firmware),'SMBT32-') "
+                        "OR upper(COALESCE(NULLIF(d.serial,''),d.name)) ~ '^SMB32TVS[0-9]+$')", (entry['device_id'],),
+                    ).fetchone() is not None
             device_connections.write(db, 'sim', transport, 'accepted', peer, entry['device_id'], entry['ordinal'],
                                      wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
                                      payload_bytes=len(frame.payload))
@@ -167,7 +184,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
         reply = (wire.encode_transport(frame.encode(), transport, cipher)
                  if transport.endswith('_rc4') else frame.encode())
     return Admitted(reply, entry['generation'], cipher, frame.wire_id, frame.source_role, password,
-                    frame, entry['device_id'], entry['ordinal'])
+                    frame, entry['device_id'], entry['ordinal'], registered_at, smbt32)
 
 
 def register(settings, key, packet, source, transport, generation=None, *, port=None,
@@ -590,15 +607,24 @@ class SimConnections:
                 if admitted.reply is not None:
                     established = True
                     startup_identities.clear()
+                    initializing_bank = False
                     if relay_session is None:
                         relay_session = native_sim_relay.Session(
                             connection_id, admitted.generation, admitted.wire_id, admitted.role,
                             admitted.device_id, admitted.ordinal, mode, admitted.cipher, writer,
+                            registered_at=admitted.registered_at, smbt32=admitted.smbt32,
                         )
                         keep_socket_alive(writer)
                         await self.relay.register(relay_session)
+                        if admitted.smbt32:
+                            # Scheduler enables a newly admitted bank slot before it echoes A1.
+                            if not relay_session.send(wire.ControlFrame(admitted.wire_id, 92).encode()):
+                                return
+                            initializing_bank = True
                     relay_session.write(admitted.reply)
                     await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
+                    if initializing_bank:
+                        await asyncio.to_thread(self.relay.control_event, relay_session, 92, 'bank_slot_enable_sent')
                 elif not established and admitted.role == wire.BANK:
                     if bank_registration_until is None:
                         bank_registration_until = loop.time() + BANK_STARTUP_REGISTRATION_SECONDS
@@ -620,7 +646,7 @@ class SimConnections:
             self.clients -= 1
             writer.close()
             if relay_session is not None:
-                await self.relay.disconnect(relay_session, peer, close_reason)
+                await self.relay.disconnect(relay_session, peer, relay_session.disconnect_reason or close_reason)
 
     def record_tcp_rejection(self, session, peer, result, command):
         with Connection(self.settings) as db:

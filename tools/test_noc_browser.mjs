@@ -182,6 +182,8 @@ try {
     {at:'2026-01-17T10:00:00.048Z',direction:'from_card',kind:'status',code:'90 00',bytes:37,wire_hex:fileResponse},
     {at:'2026-01-17T10:00:00.056Z',direction:'to_card',kind:'command',code:'A0 D6 00 00 09',bytes:14},
     {at:'2026-01-17T10:00:00.060Z',direction:'from_card',kind:'status',code:'90 00',bytes:2},
+    {at:'2026-01-17T10:00:00.072Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 2F E2'},
+    {at:'2026-01-17T10:00:06.072Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 2F E2'},
   ]}}));
   await apdu.getByRole('button',{name:'Refresh APDU',exact:true}).click();
   await apdu.getByText('Previous assignment · Newest first',{exact:true}).waitFor();
@@ -196,6 +198,8 @@ try {
   const responseRow=apdu.getByRole('row').filter({hasText:'APDU response'});
   await responseRow.getByText(fileResponse,{exact:true}).waitFor();
   await responseRow.getByText('Command completed successfully.',{exact:true}).waitFor();
+  await apdu.getByText('Selects EF.ICCID (2FE2), the file that stores the card serial number.',{exact:true}).waitFor();
+  await apdu.getByText('Repeats selection of EF.ICCID (2FE2) before a status word was observed.',{exact:true}).waitFor();
   for(const viewport of [{width:1366,height:768},{width:390,height:844},{width:320,height:680}]){
     await page.setViewportSize(viewport);
     assert.ok(await responseRow.locator('code').evaluate(code=>{

@@ -120,6 +120,7 @@ class Trace:
         self.phase = 'opaque'
         self.instruction = None
         self.width = 0
+        self.pending_select = None
         self.select_result_pending = False
         self.show_response = False
 
@@ -133,6 +134,7 @@ class Trace:
 
     def reset(self):
         self.phase = 'opaque'
+        self.pending_select = None
         self.select_result_pending = self.show_response = False
         self.add('to_card', 'reset', 0)
 
@@ -154,11 +156,16 @@ class Trace:
             self.phase = 'response'
             self.add('to_card', 'fragment', len(data))
             return
+        if self.phase == 'response' and data == self.pending_select:
+            self.add('to_card', 'command', len(data), hex_bytes(data[:5]), wire_data=data)
+            return
         if self.phase in ('startup', 'ready') and self.read_header(data):
             safe_select = self.instruction == 0xA4 and data[2:5] == b'\x00\x00\x02' and len(data) == 7
-            self.add('to_card', 'command', len(data), hex_bytes(data[:5]), wire_data=data if safe_select else None)
+            self.pending_select = data if safe_select else None
+            self.add('to_card', 'command', len(data), hex_bytes(data[:5]), wire_data=self.pending_select)
             return
         self.phase = 'opaque'
+        self.pending_select = None
         self.select_result_pending = self.show_response = False
         self.add('to_card', 'fragment', len(data))
 
@@ -194,11 +201,13 @@ class Trace:
                                       and data[0] == self.instruction)
             if exact and data[-2] != 0x60 and data[-2] >> 4 in (6, 9):
                 self.phase = 'ready'
+                self.pending_select = None
                 self.select_result_pending = self.instruction == 0xA4 and data[-2] in (0x61, 0x9F)
                 self.add('from_card', 'status', len(data), hex_bytes(data[-2:]),
                          wire_data=data if self.show_response else None)
                 return
         self.phase = 'opaque'
+        self.pending_select = None
         self.select_result_pending = self.show_response = False
         self.add('from_card', 'fragment', len(data))
 

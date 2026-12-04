@@ -29,7 +29,7 @@ SIGNED_ROLES = {0:(BANK,MODULE), 1:(BANK,MODULE), 3:(MODULE,), 10:(BANK,), 11:(B
                 50:(MODULE,), **dict.fromkeys((*MODULE_STATE, *MODULE_TEXT_REPORTS), (MODULE,)),
                 76:(BANK,), 77:(BANK,), 93:(BANK,), 100:(MODULE,),
                 101:(MODULE,), 200:(MODULE,), 201:(BANK,)}
-CONTROLS = (10, 11, 40, 90, 91, 201)
+CONTROLS = (10, 11, 40, 90, 91, 92, 201)
 
 
 def identifier(value, *, zero=False):

@@ -207,6 +207,7 @@ async function connectionPage(spec,ticket){
     bank_sim_change_report:'SIM Bank reported a card change',
     bank_sim_unavailable_report:'SIM Bank reported the card unavailable',
     bank_enable_report:'SIM Bank reported its slot enabled',
+    bank_slot_enable_sent:'Sent C92 to enable the registered SIM Bank slot',
     bank_imsi_report:'SIM Bank sent an IMSI report',
     bank_iccid_report:'SIM Bank sent an ICCID report',
     bank_card_unavailable_relay:'Card unavailable report forwarded to GoIP',
@@ -226,6 +227,7 @@ async function connectionPage(spec,ticket){
     modem_restart_for_binding:'Modem restart sent for the assignment',
     modem_restart_after_peer_type:'Modem restart sent after the peer type reply',
     gateway_sim_disconnected:'GoIP line TCP session closed',
+    sim_assignment_reconnect:'The server closed this TCP session to start the new SIM assignment',
     gateway_sim_idle_timeout:'GoIP line stopped sending Remote SIM traffic',
     gateway_sim_frame_rejected:'GoIP line TCP session closed after a rejected frame',
     softsim_atr:'SoftSIM answered the reset request',softsim_data:'SoftSIM sent a SIM identifier',
@@ -383,7 +385,7 @@ function cardStatusMeaning(code){
         return remaining?`${remaining} response bytes are available for GET RESPONSE.`:
             'Response data is available for GET RESPONSE.';
     }
-    if(sw1==='6C')return `Wrong response length. The card requests Le ${sw2}.`;
+    if(sw1==='6C')return `Wrong response length. The card requests ${parseInt(sw2,16)||256} bytes.`;
     if(sw1==='91')return 'Command completed successfully. A proactive SIM command is available for FETCH.';
     if(sw1==='62'||sw1==='63')return 'The card completed the command with a warning.';
     return '';
@@ -415,6 +417,7 @@ function describeCardExchange(items){
         if(item.kind==='procedure'&&item.wire_hex==='60')return ['Procedure byte','The card requests more processing time.'];
         if(item.kind!=='command')return Object.hasOwn(cardExchangeNotes,item.kind)?cardExchangeNotes[item.kind]:['Card exchange',''];
 
+        const previousSelection=pendingSelection;
         pendingSelection=null;
         const header=item.code;
         if(!/^(?:A0|00|80)(?: [0-9A-F]{2}){4}$/.test(header||''))return ['APDU command',''];
@@ -424,7 +427,10 @@ function describeCardExchange(items){
         switch(ins){
         case 'A4':
             pendingSelection=cardSelectFile(item,cla,header);
-            return ['SELECT',pendingSelection?`Selects ${pendingSelection}.`:'Selects a file, directory, or application.'];
+            if(!pendingSelection)return ['SELECT','Selects a file, directory, or application.'];
+            if(previousSelection===pendingSelection)return ['SELECT',`Repeats selection of ${pendingSelection} before a status word was observed.`];
+            if(pendingSelection==='EF.ICCID (2FE2)')return ['SELECT','Selects EF.ICCID (2FE2), the file that stores the card serial number.'];
+            return ['SELECT',`Selects ${pendingSelection}.`];
         case 'C0': return ['GET RESPONSE',`Requests up to ${length||256} bytes from the preceding command.`];
         case 'B0':
         case 'D6': {

@@ -816,6 +816,115 @@ class RemoteSimRegistrationTests(PostgresCase):
 
             asyncio.run(exercise())
 
+    def test_smbt32_assignment_refreshes_only_the_selected_endpoints(self):
+        with self.client() as client:
+            headers = self.login(client)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE devices SET model='SMBT32' WHERE id=?", (self.bank,))
+
+            async def exercise(mode):
+                connections = remote_sim_listener.SimConnections(
+                    self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'),
+                )
+                server = await asyncio.start_server(
+                    lambda reader, writer: connections.handle(reader, writer, mode), '127.0.0.1', 0,
+                )
+                address = server.sockets[0].getsockname()
+                writers = []
+                cipher = CIPHER.encode() if mode == 'tcp_rc4' else b''
+
+                def packet(endpoint, command, role, payload=b''):
+                    return self.packet(endpoint, command, role, mode, payload=payload)
+
+                def encode(raw):
+                    return wire.encode_transport(raw, mode, cipher) if cipher else raw
+
+                def control(endpoint, command, aux=0):
+                    return encode(wire.ControlFrame(endpoint, command, aux).encode())
+
+                async def connect(endpoint, role, startup=b''):
+                    reader, writer = await asyncio.open_connection(*address)
+                    writers.append(writer)
+                    registration = packet(endpoint, 1, role)
+                    writer.write(startup + registration)
+                    reply = (control(endpoint, 92) if role == wire.BANK else b'') + registration
+                    self.assertEqual(await reader.readexactly(len(reply)), reply)
+                    return reader, writer
+
+                async with server, asyncio.timeout(10):
+                    try:
+                        bank_id = 101
+                        imsi = packet(bank_id, 76, wire.BANK, b'250020123456789')
+                        module_reader, module_writer = await connect(ID, wire.MODULE)
+                        bank_reader, bank_writer = await connect(bank_id, wire.BANK, imsi)
+                        other_reader, other_writer = await connect(102, wire.BANK)
+                        sim, = client.get('/api/v1/sims').json()['items']
+                        line = next(row for row in client.get('/api/v1/lines').json()['items'] if row['ordinal'] == 1)
+                        response = client.post('/api/v1/bindings', json={'sim_id': sim['id'], 'line_id': line['id']},
+                                               headers={**headers, 'Idempotency-Key': uuid4().hex})
+                        self.assertEqual(response.status_code, 202, response.text)
+                        assignment = response.json()
+                        heartbeat = packet(bank_id, 1, wire.BANK)
+                        bank_writer.write(heartbeat)
+                        self.assertEqual(await bank_reader.readexactly(len(heartbeat)), heartbeat)
+                        self.assertEqual(await bank_reader.read(), b'')
+                        self.assertEqual(await module_reader.read(), b'')
+
+                        other_heartbeat = packet(102, 1, wire.BANK)
+                        other_writer.write(other_heartbeat)
+                        self.assertEqual(await other_reader.readexactly(len(other_heartbeat)), other_heartbeat)
+
+                        module_reader, module_writer = await connect(ID, wire.MODULE)
+                        bank_reader, bank_writer = await connect(bank_id, wire.BANK, imsi)
+                        controls = control(ID, 91, 1) + control(ID, 40)
+                        self.assertEqual(await module_reader.readexactly(len(controls)), controls)
+                        reset = wire.SignedFrame.build(ID, 50, wire.MODULE, ID, PASSWORD.encode())
+                        module_writer.write(encode(reset.encode()))
+                        forwarded = encode(reset.relay(bank_id))
+                        self.assertEqual(await bank_reader.readexactly(len(forwarded)), forwarded)
+                        atr = wire.SignedFrame.build(bank_id, 0, wire.BANK, bank_id, PASSWORD.encode(), b'\x3b\x00')
+                        bank_writer.write(encode(atr.encode()))
+                        forwarded = encode(atr.relay(ID))
+                        self.assertEqual(await module_reader.readexactly(len(forwarded)), forwarded)
+                        events = client.get('/api/v1/device-connections').json()['items']
+                        self.assertEqual({row['wire_id'] for row in events
+                                          if row['reason'] == 'sim_assignment_reconnect'}, {ID, bank_id})
+                        self.assertTrue(any(row['wire_id'] == bank_id and row['native_command'] == 92
+                                            and row['reason'] == 'bank_slot_enable_sent' for row in events))
+                        bank_writer.close()
+                        job_path = '/api/v1/jobs/' + assignment['job_id']
+                        while client.get(job_path).json()['status'] == 'dispatching':
+                            await asyncio.sleep(0.02)
+                        self.assertEqual(client.get(job_path).json()['status'], 'unknown')
+                        return assignment
+                    finally:
+                        for writer in writers:
+                            writer.close()
+                            await writer.wait_closed()
+
+            for mode in ('tcp', 'tcp_rc4'):
+                with self.subTest(mode=mode):
+                    self.provision(client, headers, self.gateway, mode)
+                    self.provision(client, headers, self.bank, mode, base_id=1)
+                    assignment = asyncio.run(exercise(mode))
+                    with Connection(self.settings) as db:
+                        db.execute("UPDATE bindings SET desired_state='released' WHERE id=?", (assignment['id'],))
+
+    def test_repeated_complete_select_remains_visible_without_exposing_authentication_data(self):
+        trace = card_diagnostics.Trace()
+        trace.atr(b'\x3b\x00', decode_t0=True)
+        select = bytes.fromhex('a0 a4 00 00 02 2f e2')
+        trace.command(select)
+        trace.command(select)
+        trace.response(bytes.fromhex('9f 0f'))
+        self.assertEqual([(item['kind'], item['wire_hex']) for item in list(trace.items)[1:3]],
+                         [('command', 'A0 A4 00 00 02 2F E2')] * 2)
+        authentication = bytes.fromhex('a0 88 00 00 10') + bytes(16)
+        trace.command(authentication)
+        trace.command(authentication)
+        self.assertEqual([item['kind'] for item in list(trace.items)[-2:]], ['command', 'fragment'])
+        self.assertTrue(all('wire_hex' not in item for item in list(trace.items)[-2:]))
+
     def test_lost_bank_response_does_not_restart_the_assignment(self):
         with self.client() as client:
             headers = self.login(client)
