@@ -55,7 +55,7 @@ Open an active assignment in **SIM bindings** to see its ATR and APDU sections t
 
 Open **Device connections** and select **Remote SIM** and **All devices** to inspect rejections. A password or signature mismatch means the wire ID matches an enabled endpoint and the signature check failed. A reported wire ID on a rejection is an unverified value from the packet. No passwords or signatures appear in the log.
 
-After a slot registers, the bank's IMSI and ICCID reports add or update the card in **SIM cards**. The bank can report the identifiers separately. The slot view shows the card's presence as soon as it registers.
+After a slot registers, the bank's IMSI and ICCID reports add or update the card in **SIM cards**. The bank can report the identifiers separately. OpenGoIP removes trailing F filler from reported ICCIDs and keeps the decimal digits, including leading zeroes. The slot view shows the card's presence as soon as it registers.
 
 ## Bind a card through TCP
 

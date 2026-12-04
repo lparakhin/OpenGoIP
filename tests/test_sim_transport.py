@@ -3,6 +3,7 @@ import struct
 import unittest
 
 from goipcore import sim_transport as wire
+from goipcore.sim_identity import ICCID, identity
 from tools.protocol_reference_v0_13 import sim_wire_reference as reference
 
 
@@ -14,6 +15,18 @@ OPAQUE = b'\x00\x78\x56\x21\x43\x90\x00'
 
 
 class SimWireTests(unittest.TestCase):
+    def test_iccid_reports_keep_digits_and_remove_only_trailing_filler(self):
+        digits = '8912345678901234567890'
+        for size in range(18, 23):
+            for filler in ('', 'F', 'Ff'):
+                value = digits[:size] + filler
+                with self.subTest(value=value):
+                    frame = wire.SignedFrame.build(SOURCE_ID, 77, wire.BANK, 1, SIGNING_KEY, value.encode())
+                    self.assertEqual(frame.payload, value.encode())
+                    self.assertEqual(identity(value, ICCID), digits[:size])
+        for value in (digits + '0', digits[:18] + 'FFF', digits[:18] + 'F1'):
+            self.assertIsNone(identity(value, ICCID))
+
     def test_signed_vectors_and_id_only_relay(self):
         for command, role, sequence, payload in (
             (0, wire.MODULE, -2**31, OPAQUE), (1, wire.BANK, -1, b''),

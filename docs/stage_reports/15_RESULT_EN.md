@@ -609,3 +609,13 @@ After the physical exchange closes with an unknown outcome, an explicit **Retry*
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL socket test rejects retry during a live exchange. It checks that a reconnected slot receives no automatic card command. It then verifies an explicit retry, the archived trace, rejection of a stale retry, and a new C91, C40, A50, and ATR sequence. |
+
+## ICCID card file and text report
+
+ETSI TS 102 221 section 13.2 specifies EF.ICCID at `2FE2`. The file is 10 bytes. Each byte contains two digits in low-nibble-first order. An ICCID can occupy fewer than 20 digit positions. The unused positions contain F. The reviewed SMBT32 card reader formats all ten bytes as 20 characters. The A77 builder uses the text length, and the original Scheduler reports the text after signature validation. The GoIP firmware sends the modem's ICCID as an `iccid` text field in its SMS Server report. [EF.ICCID reference implementation](https://github.com/osmocom/pysim/blob/master/pySim/ts_51_011.py#L1086-L1098) · [SMBT32 card reader](../../research/firmware_analysis/results/smb_sim/annotated/0000d420_FUN_0000d420.c#L66-L83) · [Scheduler ICCID handler](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805ae9a_handle_sim_iccid.c#L11-L19) · [GoIP SMS Server report](../../research/firmware_analysis/results/g1_ata/annotated/00039e7c_FUN_00039e7c.c#L57-L64)
+
+OpenGoIP accepts the inventory range of 18 to 22 decimal digits in reports with up to two trailing F characters. It removes the filler when it records card identity. The physical A0 relay forwards card data unchanged. The December 4 report from `f03aec00` shows no active TCP session for slot 103 at 15:22 Moscow time. The 15:17 assignment is waiting for the adapter. The APDU trace shows the 12:23 historical exchange. That exchange stopped at SELECT 2FE2, before a response with the file contents. The report cannot establish an ICCID format failure for this slot.
+
+| Requirement | Verification |
+|---|---|
+| SIM-04, SIM-07, SIM-09 | Wire tests cover variable report lengths and trailing F. The PostgreSQL socket tests verify a padded 18-digit value, the same value without filler after reconnection, and the boundary before the following signed frame. |

@@ -1099,7 +1099,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                     inventory = admin.get('/api/v1/sims').json()
                     self.assertEqual(inventory['total'], 2)
                     current, = [item for item in inventory['items'] if item['slot_id']]
-                    self.assertEqual(current['iccid'], '8912345678901234568')
+                    self.assertEqual(current['iccid'], '891234567890123468')
                     self.assertEqual(current['imsi'], '250020987654321')
                     self.assertTrue(current['auto_discovered'])
                     observations = admin.get('/api/v1/device-connections', params={
@@ -1386,6 +1386,7 @@ class RemoteSimRegistrationTests(PostgresCase):
 
     async def exercise_bank_tcp(self, mode, client):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
+        replacement_iccid = b'891234567890123468'
 
         def packet(opcode, *, wire_id=101, sequence=101, body=b'', password=PASSWORD):
             frame = reference.authenticated_packet(wire_id, opcode, 1, sequence, password.encode(), body)
@@ -1466,13 +1467,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
                 self.assertEqual(client.get(f"/api/v1/sims/{card['id']}/atr").json()['atr'], '3B0101')
                 writer.write(packet(11) + packet(1) + packet(76, sequence=503, body=b'250020987654321')
-                             + packet(77, sequence=504, body=b'8912345678901234568'))
+                             + packet(77, sequence=504, body=replacement_iccid + b'FF'))
                 await writer.drain()
                 self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
                 async with asyncio.timeout(3):
                     while True:
                         cards = client.get('/api/v1/sims').json()['items']
-                        replacement = next((item for item in cards if item['iccid'] == '8912345678901234568'
+                        replacement = next((item for item in cards if item['iccid'] == replacement_iccid.decode()
                                             and item['slot_id'] == slots[0]['id']), None)
                         if replacement:
                             break
@@ -1492,7 +1493,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             try:
                 # The initial socket can report a known card and close before A1.
                 writer.write(packet(76, sequence=510, body=b'250020987654321')
-                             + packet(77, sequence=511, body=b'8912345678901234568F')
+                             + packet(77, sequence=511, body=replacement_iccid)
                              + packet(0, sequence=512, body=startup_atr))
                 await writer.drain()
                 async with asyncio.timeout(3):

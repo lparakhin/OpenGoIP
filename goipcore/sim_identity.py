@@ -5,7 +5,10 @@ from importlib.resources import files
 import re
 
 
-ICCID = re.compile(r'([0-9]{18,22})[Ff]?')
+ICCID_MIN_DIGITS = 18
+ICCID_MAX_DIGITS = 22
+ICCID_MAX_FILLER = 2
+ICCID = re.compile(rf'([0-9]{{{ICCID_MIN_DIGITS},{ICCID_MAX_DIGITS}}})[Ff]{{0,{ICCID_MAX_FILLER}}}')
 IMSI = re.compile(r'([0-9]{6,15})')
 IMEI = re.compile(r'([0-9]{15})')
 MSISDN = re.compile(r'(\+?[0-9]{3,20})')

@@ -5,12 +5,13 @@ import struct
 
 from .remote import RC4
 from .sim import DEVICE_MAGIC, MANAGER_MAGIC, binding_command, signature
+from .sim_identity import ICCID_MAX_DIGITS, ICCID_MAX_FILLER, ICCID_MIN_DIGITS
 
 
 BANK = 1
 MODULE = 2
 REGISTER = (1, 3, 101)
-BANK_TEXT_LENGTHS = {76: (15,), 77: (19, 20)}
+BANK_TEXT_LENGTHS = {76: (15,), 77: range(ICCID_MIN_DIGITS, ICCID_MAX_DIGITS + ICCID_MAX_FILLER + 1)}
 BANK_REPORTS = (10, 11, 93, *BANK_TEXT_LENGTHS)
 MODULE_LOG = 71
 MODULE_IMEI = 72
