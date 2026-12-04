@@ -213,6 +213,7 @@ async function connectionPage(spec,ticket){
     bank_binding_lost_sent:'Sent binding loss to GoIP',
     bank_unbound_sent:'Sent unbound state to GoIP after SIM Bank path loss',
     bank_slot_disconnected:'SIM Bank slot TCP session closed',
+    bank_slot_idle_timeout:'SIM Bank slot stopped sending Remote SIM traffic',
     bank_slot_frame_rejected:'SIM Bank slot TCP session closed after a rejected frame',
     bank_reset_response_relay:'SIM Bank reset response forwarded to gateway',
     bank_identity_refresh:'SIM Bank is reporting its card identifiers again',

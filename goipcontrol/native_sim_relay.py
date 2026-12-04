@@ -23,8 +23,9 @@ LOG = logging.getLogger(__name__)
 TCP_MODES = ('tcp', 'tcp_rc4')
 TCP_TRANSPORT_TIMEOUT = 'tcp_transport_timeout'
 TCP_PEER_RESET = 'tcp_peer_reset'
+BANK_SLOT_IDLE_TIMEOUT = 'bank_slot_idle_timeout'
 TCP_ESTABLISHED = b'\x01'
-BANK_STARTUP_FRESHNESS_SECONDS = 35
+BANK_TCP_IDLE_SECONDS = 35
 BANK_RESPONSE_SILENCE_SECONDS = 35
 BANK_RESET_REPEAT_GAP_SECONDS = 5
 GET_RESPONSE_REPEAT_GAP_SECONDS = 2
@@ -294,7 +295,7 @@ class NativeRelay:
                     bank_reason = session.response_timeout
                 elif reason == 'gateway_sim_frame_rejected':
                     bank_reason = 'bank_slot_frame_rejected'
-                elif reason in (TCP_TRANSPORT_TIMEOUT, TCP_PEER_RESET):
+                elif reason in (TCP_TRANSPORT_TIMEOUT, TCP_PEER_RESET, BANK_SLOT_IDLE_TIMEOUT):
                     bank_reason = reason
                 else:
                     bank_reason = 'bank_slot_disconnected'
@@ -460,7 +461,7 @@ class NativeRelay:
                 continue
             # A quiet TCP socket can outlive the peer. Use fresh slot traffic
             # before starting negotiation or restarting the gateway modem.
-            if bank and monotonic() - bank.last_received_at >= BANK_STARTUP_FRESHNESS_SECONDS:
+            if bank and monotonic() - bank.last_received_at >= BANK_TCP_IDLE_SECONDS:
                 continue
             if line.connection_id in self.routes or (bank and bank.connection_id in self.routes):
                 continue
@@ -850,6 +851,15 @@ class NativeRelay:
                 remote_sim_registration.ENABLED_ENDPOINTS + 'AND c.generation=ANY(?)', (generations,),
             )}
 
+    def observe_pending_delivery(self, session):
+        route = self.routes.get(session.connection_id)
+        if not route or route.bank is not session:
+            return
+        if route.bank_reset_end is not None:
+            session.reset_tcp_acknowledged = session.tcp_acknowledged(route.bank_reset_end)
+        elif route.bank_card_end is not None:
+            session.card_tcp_acknowledged = session.tcp_acknowledged(route.bank_card_end)
+
     async def maintenance(self):
         while True:
             await asyncio.sleep(2)
@@ -865,10 +875,7 @@ class NativeRelay:
                         if wait_since is not None and monotonic() - wait_since >= BANK_RESPONSE_SILENCE_SECONDS:
                             session.response_timeout = ('bank_slot_reset_timeout' if reset_since is not None
                                                         else 'bank_slot_response_timeout')
-                            if reset_since is not None and route.bank_reset_end is not None:
-                                session.reset_tcp_acknowledged = session.tcp_acknowledged(route.bank_reset_end)
-                            elif route.bank_card_end is not None:
-                                session.card_tcp_acknowledged = session.tcp_acknowledged(route.bank_card_end)
+                            self.observe_pending_delivery(session)
                             session.writer.transport.abort()
                     if sessions:
                         enrolled = await asyncio.to_thread(self.enrolled_endpoints, list(sessions))

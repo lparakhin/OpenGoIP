@@ -162,6 +162,8 @@ Look for a reset from the gateway (`card_reset_relay`), a reset response from th
 
 If the GoIP line sends no Remote SIM frame for 60 seconds, the listener closes its TCP session and records `gateway_sim_idle_timeout`. Look for a new **Accepted** Remote SIM event for that line. SMS Server events use a separate connection.
 
+After 35 seconds without a valid frame from a live SIM Bank slot, the listener closes its TCP session and records `bank_slot_idle_timeout`. Look for a new **Accepted** A1 for that slot. The report can still show the last card observation during this interval. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+
 On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in full. `tcp_frame_timeout` with a native command identifies the frame that the listener read when the deadline expired. Use the affected slot's wire ID in the query and compare it with the slot in **SIM bindings**. [Remote SIM framing](NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp)
 
 `tcp_transport_timeout` records a timeout reported by the operating system for the TCP connection. TCP keepalive probes can cause this event when the device stops replying. Check the selected slot for a new A1 registration. A VPS capture can show whether that slot starts a new TCP session. [Capture procedure](#read-equipment-details-and-inspect-traffic)

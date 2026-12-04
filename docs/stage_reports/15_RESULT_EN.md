@@ -629,3 +629,15 @@ The original Scheduler starts a 35-second expiry timer for TCP clients and renew
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks that an open bank socket with 74 seconds of simulated silence holds startup. A new A1 on the same socket starts C91, C40, and reset forwarding. The cause of the bank TCP interruption still requires a capture on the VPS and the bank LAN. |
+
+## Silent SMBT32 TCP session expiry
+
+The VPS report shows a successful exchange from slot 103 on December 2 at 19:02 Moscow time and records incoming SMS for the selected SIM on that line. In the December 4 capture, the other ten slots last sent A1 between 15:49:24 and 15:49:30. OpenGoIP kept their TCP sockets open until the operating system timed out between 15:50:56 and 15:51:01. The capture shows three unanswered TCP keepalive probes on each socket. Slot 103 was already offline. The November 30 capture shows all six A1 frames from slot 103 with byte-for-byte server echoes.
+
+The original Scheduler starts the TCP client expiry timer at 35 seconds. It renews the timer after a keepalive or a forwarded card message. On expiry it closes the TCP socket when the socket belongs to that client alone. The SMBT32 opens one TCP socket per slot and schedules reconnect when its receive callback sees EOF. For a fixed assignment the original Scheduler sends C91 with flag 1 and C40 to the GoIP. In the card relay it changes the destination ID and retains the signed source data. [Scheduler timer](../../research/implementation_spec/evidence/server/0805d891_client_create.c#L115-L126) · [Client expiry](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805bd95_cli_expiry.c#L193-L209) · [SMBT32 receive callback](../../research/firmware_analysis/results/smb_sim/annotated/0000a7d8_FUN_0000a7d8.c#L24-L35) · [Fixed assignment](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/08056d4f_scheduler_fixed2.c#L26-L79) · [Signed relay](../../research/implementation_spec/evidence/server/0805af3e_handle_msg.c#L17-L30)
+
+OpenGoIP closes the slot TCP socket after 35 seconds without a valid frame. The timeout preserves pending TCP delivery diagnostics and removes the old session from the live route. The bank can open a new socket and register with A1. Normal assignment and card identity checks apply to that new session.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, COMP-P0-03 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks that A1 renews the slot timer, the listener sends EOF after silence, and the same slot registers on a new socket. It covers plain TCP and TCP with RC4. Recovery on the VPS and physical SIM registration remain open. |

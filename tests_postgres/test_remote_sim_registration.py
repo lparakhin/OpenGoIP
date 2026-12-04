@@ -1269,19 +1269,13 @@ class RemoteSimRegistrationTests(PostgresCase):
 
             asyncio.run(exercise())
 
-    def test_idle_bank_remains_online_until_tcp_disconnect(self):
+    def test_bank_tcp_idle_expiry_renews_on_keepalive_and_accepts_reconnection(self):
         with self.client() as client:
-            self.provision(client, self.login(client), self.bank, 'tcp', base_id=1)
-            asyncio.run(self.exercise_idle_bank(client))
-            events = client.get('/api/v1/device-connections', params={
-                'service': 'sim', 'device_id': self.bank, 'result': 'closed',
-            }).json()['items']
-            self.assertEqual(len(events), 1)
-            self.assertEqual((events[0]['reason'], events[0]['wire_id'], events[0]['native_command']),
-                             ('bank_slot_disconnected', 101, None))
-            slot = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items'][0]
-            self.assertEqual(slot['remote_sim_status'], 'offline')
-            self.assertTrue(slot['remote_sim_seen_at'])
+            headers = self.login(client)
+            for mode in ('tcp', 'tcp_rc4'):
+                with self.subTest(mode=mode):
+                    self.provision(client, headers, self.bank, mode, base_id=1)
+                    asyncio.run(self.exercise_idle_bank(client, mode))
 
     def test_fragmented_bank_atr_and_truncated_identity_after_registration(self):
         with self.client() as client:
@@ -1416,32 +1410,60 @@ class RemoteSimRegistrationTests(PostgresCase):
                 writer.close()
                 await writer.wait_closed()
 
-    async def exercise_idle_bank(self, client):
+    async def exercise_idle_bank(self, client, mode):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
         finished = asyncio.Event()
 
         async def handle(reader, writer):
             try:
-                await connections.handle(reader, writer, 'tcp')
+                await connections.handle(reader, writer, mode)
             finally:
                 finished.set()
 
-        async with await asyncio.start_server(handle, '127.0.0.1', 0) as server:
-            reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
-            try:
-                keepalive = self.packet(101, 1, wire.BANK, 'tcp')
-                writer.write(keepalive)
-                await writer.drain()
-                self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
-                with Connection(self.settings) as db:
-                    db.execute("UPDATE remote_sim_credentials SET last_seen=clock_timestamp()-interval '10 minutes' "
-                               'WHERE role=1 AND wire_id=101')
-                slot = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items'][0]
-                self.assertEqual(slot['remote_sim_status'], 'online')
-            finally:
-                writer.close()
-                await writer.wait_closed()
-            await asyncio.wait_for(finished.wait(), 5)
+        def slot_status():
+            return client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items'][0]
+
+        with patch('goipcontrol.native_sim_relay.BANK_TCP_IDLE_SECONDS', 1.5):
+            server = await asyncio.start_server(handle, '127.0.0.1', 0)
+            async with server, asyncio.timeout(10):
+                address = server.sockets[0].getsockname()
+                keepalive = self.packet(101, 1, wire.BANK, mode)
+                reader, writer = await asyncio.open_connection(*address)
+                try:
+                    writer.write(keepalive)
+                    self.assertEqual(await reader.readexactly(len(keepalive)), keepalive)
+                    await asyncio.sleep(0.9)
+                    writer.write(keepalive)
+                    self.assertEqual(await reader.readexactly(len(keepalive)), keepalive)
+                    await asyncio.sleep(0.9)
+                    self.assertEqual(slot_status()['remote_sim_status'], 'online')
+                    self.assertEqual(await reader.read(1), b'')
+                    await finished.wait()
+                finally:
+                    writer.close()
+                    await writer.wait_closed()
+
+                offline = slot_status()
+                self.assertEqual(offline['remote_sim_status'], 'offline')
+                events = client.get('/api/v1/device-connections', params={
+                    'service': 'sim', 'device_id': self.bank, 'result': 'closed',
+                }).json()['items']
+                event, = (event for event in events if event['transport'] == mode)
+                self.assertEqual((event['reason'], event['wire_id'], event['native_command']),
+                                 ('bank_slot_idle_timeout', 101, None))
+
+                finished.clear()
+                reader, writer = await asyncio.open_connection(*address)
+                try:
+                    writer.write(keepalive)
+                    self.assertEqual(await reader.readexactly(len(keepalive)), keepalive)
+                    reconnected = slot_status()
+                    self.assertEqual(reconnected['remote_sim_status'], 'online')
+                    self.assertGreater(reconnected['remote_sim_seen_at'], offline['remote_sim_seen_at'])
+                finally:
+                    writer.close()
+                    await writer.wait_closed()
+                await finished.wait()
 
     async def exercise_bank_tcp(self, mode, client):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))

@@ -44,7 +44,7 @@ NATIVE_LINE_EVENTS = ('module_login', 'module_logout', 'card_reset_relay', 'soft
                       'tcp_transport_timeout', 'tcp_peer_reset')
 BANK_SLOT_EVENTS = ('bank_slot_response_timeout', 'bank_slot_disconnected', 'bank_slot_frame_rejected',
                     'bank_identity_refresh', 'bank_reset_response_relay', 'card_response_relay',
-                    'bank_slot_reset_timeout', 'bank_reset_tcp_acked', 'bank_reset_tcp_unacked',
+                    'bank_slot_idle_timeout', 'bank_slot_reset_timeout', 'bank_reset_tcp_acked', 'bank_reset_tcp_unacked',
                     'tcp_transport_timeout', 'tcp_peer_reset')
 
 

@@ -52,7 +52,7 @@ The SMBT32 listener accepts 19-byte and 20-byte ICCID reports. The operator can 
 
 ICCID reports can contain 18 to 22 decimal digits and up to two trailing F characters. The physical EF.ICCID retains its 10-byte card format. [Stage report](stage_reports/15_RESULT_EN.md#iccid-card-file-and-text-report)
 
-New physical SIM exchanges require recent authenticated traffic from the selected slot on its current TCP connection. An open socket can wait for the next A1 without starting the gateway modem restart. [Stage report](stage_reports/15_RESULT_EN.md#physical-sim-startup-after-slot-silence)
+New physical SIM exchanges require recent authenticated traffic from the selected slot. The listener closes a silent SIM Bank slot socket after 35 seconds. The next authenticated TCP session can start a new physical exchange under the existing assignment rules. [Stage report](stage_reports/15_RESULT_EN.md#silent-smbt32-tcp-session-expiry)
 
 The listener can close a silent physical slot during a card exchange and wait for a new connection. The USSD form shows the current line and the reason it cannot send. The TCP and UDP checks use simulated equipment. [Stage report](stage_reports/15_RESULT_EN.md#silent-sim-bank-slot-and-ussd-line-selection)
 

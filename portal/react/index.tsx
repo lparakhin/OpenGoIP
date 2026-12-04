@@ -40,6 +40,7 @@ const nativeEvents:Record<string,string>={
   gateway_sim_idle_timeout:'GoIP line stopped sending Remote SIM traffic',
   bank_slot_response_timeout:'Selected SIM Bank slot stopped responding',
   bank_slot_reset_timeout:'SIM Bank reset response timed out',
+  bank_slot_idle_timeout:'SIM Bank slot stopped sending Remote SIM traffic',
   bank_reset_tcp_acked:'SIM Bank TCP acknowledged the complete reset request',
   bank_reset_tcp_unacked:'TCP acknowledgment of the complete reset was pending at timeout',
   bank_slot_disconnected:'SIM Bank slot disconnected', bank_slot_frame_rejected:'SIM Bank slot frame rejected',
