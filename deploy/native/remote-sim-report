@@ -83,6 +83,47 @@ WHERE service='sim' AND native_role=2 AND wire_id=:'line_wire'::bigint AND last_
 ORDER BY last_at DESC, id DESC LIMIT 25;
 
 \if :has_card_diagnostics
+\echo 'Recent SoftSIM assignments on this GoIP line'
+SELECT b.created_at::timestamptz AS assigned_at, b.desired_state, b.observed_state,
+       j.status AS job, r.reset_at, r.atr_at, r.card_started_at, r.card_at, r.closed_at,
+       jsonb_array_length(r.apdu_trace) AS apdu_events
+FROM remote_sim_credentials g
+JOIN lines l ON l.device_id=g.device_id AND l.ordinal=g.ordinal
+JOIN bindings b ON b.line_id=l.id
+LEFT JOIN softsim_profiles p ON p.sim_id=b.sim_id
+LEFT JOIN native_sim_routes r ON r.binding_id=b.id
+LEFT JOIN LATERAL (
+    SELECT status FROM jobs WHERE target_id=b.id AND kind='sim.bind' ORDER BY _row_order DESC LIMIT 1
+) j ON TRUE
+WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint AND (p.sim_id IS NOT NULL OR r.softsim_fence IS NOT NULL)
+ORDER BY (b.desired_state='bound') DESC, b._row_order DESC LIMIT 5;
+
+\echo 'Most recent SoftSIM APDU trace on this GoIP line'
+WITH latest AS (
+    SELECT b.desired_state='bound' AND b.generation=r.generation AS current_assignment,
+           r.closed_at, r.apdu_trace
+    FROM remote_sim_credentials g
+    JOIN lines l ON l.device_id=g.device_id AND l.ordinal=g.ordinal
+    JOIN bindings b ON b.line_id=l.id
+    JOIN native_sim_routes r ON r.binding_id=b.id
+    WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint AND r.softsim_fence IS NOT NULL
+    ORDER BY current_assignment DESC, COALESCE(r.closed_at,r.observed_at) DESC, r.binding_id LIMIT 1
+)
+SELECT r.current_assignment, r.closed_at IS NOT NULL AS exchange_closed,
+       (e.item->>'at')::timestamptz AS at, e.item->>'direction' AS direction,
+       e.item->>'kind' AS kind, e.item->>'bytes' AS bytes,
+       COALESCE(e.item->>'wire_hex',e.item->>'code') AS hex
+FROM latest r
+CROSS JOIN LATERAL jsonb_array_elements(r.apdu_trace) WITH ORDINALITY AS e(item,pos)
+ORDER BY e.pos;
+
+\echo 'Last cellular report received from the gateway (may be from an earlier exchange)'
+SELECT o.observed_at, o.registration AS reported_registration
+FROM remote_sim_credentials g
+JOIN lines l ON l.device_id=g.device_id AND l.ordinal=g.ordinal
+JOIN gateway_sim_observations o ON o.line_id=l.id
+WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint;
+
 \echo 'Physical SIM assignment history on this GoIP line'
 SELECT b.created_at::timestamptz AS assigned_at, c.wire_id AS slot_wire, b.desired_state, b.observed_state,
        j.status AS job, r.reset_at, r.atr_at, r.card_started_at, r.card_at, r.closed_at,

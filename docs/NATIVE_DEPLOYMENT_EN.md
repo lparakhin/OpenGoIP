@@ -133,7 +133,7 @@ For balance queries, configure a versioned operator profile with the verified on
 
 The gateway controls call setup and duration. The portal records the dial reply. Use the SIM Bank or SoftSIM through the same procedure after the gateway confirms its identity and registration.
 
-## Check a physical SIM switch
+## Check a Remote SIM assignment
 
 Run the report as root on the VPS. Set the two wire IDs to the values in **SIM bindings**. This command uses the report from GitHub without upgrading the running software.
 
@@ -143,7 +143,9 @@ git fetch origin main &&
 git show FETCH_HEAD:deploy/native/remote-sim-report | bash -s -- 9011101 103
 ```
 
-The report compares the checkout with the script referenced by the portal entry page. It checks the selected TCP endpoints and shows a separate event history for each endpoint. The slot history covers up to one day. With schema 41 or later, the report also shows job status before dispatch, the saved ATR, and the APDU trace. It shows the events for the current exchange, if available, or for the latest recorded exchange. For a closed exchange, the report also shows TCP closures on other slots of the same bank around that time. The message and USSD counts use the SIM currently recorded in the selected slot. The report excludes message text, authentication data, and credential data. [Trace fields](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
+The report compares the checkout with the script referenced by the portal entry page. It checks the selected TCP endpoints and shows a separate event history for each endpoint. The slot history covers up to one day. With schema 41 or later, the report also shows recent SoftSIM assignments on the line, the latest SoftSIM APDU trace, and the time and status of the last cellular report. That report can refer to an earlier exchange.
+
+For the selected physical slot, the report shows assignment history, the saved ATR, and the current or most recent exchange. For a closed exchange, it shows TCP closures on other slots of the same bank around that time. The message and USSD counts use the SIM currently recorded in the selected slot. The report excludes message text, authentication data, and credential data. [Trace fields](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
 
 Use this query to see events in chronological order. Each row gives the last event time and the count in a one-minute group.
 

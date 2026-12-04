@@ -136,3 +136,5 @@ The physical SIM trace shows a GET RESPONSE repeat when the relay forwards it. L
 The Linux listener discards pending writes and resets the bank TCP connection when an expired slot socket still has unacknowledged output. A loopback test checks the reset and a fresh A1 for the same slot. [Stage 15 report](stage_reports/15_RESULT_EN.md#pending-sim-bank-tcp-data-after-a-timeout)
 
 Schema 43 fences previous SoftSIM sessions that reached reset. New SoftSIM sessions can recover from a gateway TCP interruption during read-only startup. A closed assignment can also use the existing **Retry** action. [Stage 15 report](stage_reports/15_RESULT_EN.md#softsim-recovery-after-a-read-only-startup)
+
+The Remote SIM report now shows SoftSIM assignment history and the latest SoftSIM APDU trace for the selected line. It prints the last cellular report time to help identify reports from an earlier exchange. [Report command](NATIVE_DEPLOYMENT_EN.md#check-a-remote-sim-assignment)

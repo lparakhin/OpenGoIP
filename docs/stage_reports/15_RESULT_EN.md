@@ -429,7 +429,7 @@ The operator's VPS capture `opengoip-both.UJuM1D.pcap` has 10 GoIP A1 packets on
 
 The December 3 binding screen shows that slot 103 last registered at 01:27. At 01:41, slot 128 still registered and GoIP sent A50 and A200 while it waited for a SIM path. A separate export from 01:01 includes a valid ATR and a card response for slot 103. The exchange closed while it waited for a later GET RESPONSE result. The December 2 screenshots show a confirmed physical MTS assignment at 18:19, an incoming SMS at 18:34, and USSD replies later that evening. The exact deployed commit at those times is unknown. The latest evidence identifies a missing slot 103 TCP connection, with the cause still open.
 
-The read-only VPS report checks the portal asset hashes, the selected slot's registration, active slots on the same bank, and the line's physical assignment history. It shows a saved ATR and APDU event counts, with SMS and USSD totals scoped to the selected card and line. [Report procedure](../NATIVE_DEPLOYMENT_EN.md#check-a-physical-sim-switch)
+The read-only VPS report checks the portal asset hashes, the selected slot's registration, active slots on the same bank, and the line's physical assignment history. It shows a saved ATR and APDU event counts, with SMS and USSD totals scoped to the selected card and line. [Report procedure](../NATIVE_DEPLOYMENT_EN.md#check-a-remote-sim-assignment)
 
 | Requirement | Verification |
 |---|---|
@@ -510,7 +510,7 @@ The listener extends the A1 deadline after an authenticated bank startup report.
 
 The December 3 VPS report confirms the served portal script from commit `1e3aa4cb`. It shows a reset, a saved ATR, and 22 APDU trace records for slot 103 in the 18:01 Moscow time exchange. The assignment did not receive confirmation before the route closed. At 22:52, the bank and the gateway had TCP sessions again, and the gateway still reported pending resets. Four later slot sessions in the report closed with `tcp_transport_timeout`. The report does not include the closure event from 18:01.
 
-The VPS report now shows connection events near the most recent closed exchange for the selected line and slot. It also shows the stored APDU headers, status words, and fragment sizes. This output is available without an application upgrade. [Report procedure](../NATIVE_DEPLOYMENT_EN.md#check-a-physical-sim-switch)
+The VPS report now shows connection events near the most recent closed exchange for the selected line and slot. It also shows the stored APDU headers, status words, and fragment sizes. This output is available without an application upgrade. [Report procedure](../NATIVE_DEPLOYMENT_EN.md#check-a-remote-sim-assignment)
 
 | Requirement | Verification |
 |---|---|
@@ -708,3 +708,11 @@ The previous startup rule allowed a new SoftSIM session only when the interrupte
 |---|---|
 | SIM-06, SIM-07, SSIM-12 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks gateway TCP expiry after read-only MF selection, fresh session startup, a stored card update that stops automatic startup recovery, and explicit Retry. The fixture confirms the new binding after an ICCID read. |
 | SSIM-10, SSIM-14 | `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` checks upgrade fencing of a previous SoftSIM reset and preserves the existing profile settings. Recovery on the VPS remains open. |
+
+The next VPS report, at 21:04 Moscow time, shows checkout `f509ed66` and schema 42. A physical assignment to slot 103 was saved at 20:59. The last TCP session for that slot had already closed at 20:46:59. The job was `waiting_adapter`. GoIP continued to send A1, A200, and A50 on a different TCP connection. The report shows the APDU trace of the earlier physical assignment. That trace belongs to the exchange that ended at 20:46. The earlier SoftSIM exchange ended at 20:55 and predates the new physical assignment.
+
+The read-only VPS report now includes SoftSIM assignment history and the latest SoftSIM trace for the selected GoIP line. It prints the last cellular report separately with its timestamp so the operator can compare it with the card exchange. The existing report command accepts the same line and slot IDs. [Report command](../NATIVE_DEPLOYMENT_EN.md#check-a-remote-sim-assignment)
+
+| Requirement | Verification |
+|---|---|
+| OPS-04, SIM-07 | `bash -n deploy/native/remote-sim-report` checks shell syntax. A PostgreSQL fixture runs the report on schema 42 and after the schema 43 SoftSIM recovery and physical switching tests. The VPS report precedes the schema 43 rollout. |
