@@ -352,9 +352,16 @@ const cardExchangeNotes={
 const gsmFileNames={
     '3F00':'MF','7F10':'DF.TELECOM','7F20':'DF.GSM','2FE2':'EF.ICCID','6F07':'EF.IMSI',
     '6F20':'EF.Kc','6F30':'EF.PLMNsel','6F31':'EF.HPPLMN','6F38':'EF.SST','6F3C':'EF.SMS',
-    '6F40':'EF.MSISDN','6F43':'EF.SMSS','6F46':'EF.SPN','6F52':'EF.KcGPRS','6F53':'EF.LOCIGPRS',
+    '6F40':'EF.MSISDN','6F42':'EF.SMSP','6F43':'EF.SMSS','6F46':'EF.SPN','6F52':'EF.KcGPRS','6F53':'EF.LOCIGPRS',
     '6F74':'EF.BCCH','6F78':'EF.ACC','6F7B':'EF.FPLMN','6F7E':'EF.LOCI','6FAD':'EF.AD',
     '6FB5':'EF.eMLPP',
+};
+const cardFilePurposes={
+    'EF.ICCID (2FE2)':'the file that stores the card serial number',
+    'EF.SMSP (6F42)':'SMS parameters including the service centre address',
+    'EF.SMSS (6F43)':'the SMS message reference and memory capacity status',
+    'EF.BCCH (6F74)':'the stored GSM broadcast channel list',
+    'EF.eMLPP (6FB5)':'the provisioned call priority and fast setup levels',
 };
 const cardStatusNotes={
     '90 00':'Command completed successfully.',
@@ -396,7 +403,7 @@ function cardSelectFile(item,cla,header){
         !item.wire_hex.startsWith(header+' '))return '';
     const fid=item.wire_hex.slice(-5).replace(' ','');
     // The GSM names apply to the legacy A0 class. A UICC can reuse a file ID.
-    const known=Object.hasOwn(gsmFileNames,fid)&&(cla==='A0'||fid==='3F00'||fid==='2FE2');
+    const known=Object.hasOwn(gsmFileNames,fid)&&(cla==='A0'||['3F00','2FE2','6F3C','6F42','6F43'].includes(fid));
     return known?`${gsmFileNames[fid]} (${fid})`:`file ${fid}`;
 }
 
@@ -429,8 +436,8 @@ function describeCardExchange(items){
             pendingSelection=cardSelectFile(item,cla,header);
             if(!pendingSelection)return ['SELECT','Selects a file, directory, or application.'];
             if(previousSelection===pendingSelection)return ['SELECT',`Repeats selection of ${pendingSelection} before a status word was observed.`];
-            if(pendingSelection==='EF.ICCID (2FE2)')return ['SELECT','Selects EF.ICCID (2FE2), the file that stores the card serial number.'];
-            return ['SELECT',`Selects ${pendingSelection}.`];
+            const purpose=Object.hasOwn(cardFilePurposes,pendingSelection)?`, ${cardFilePurposes[pendingSelection]}`:'';
+            return ['SELECT',`Selects ${pendingSelection}${purpose}.`];
         case 'C0': return ['GET RESPONSE',`Requests up to ${length||256} bytes from the preceding command.`];
         case 'B0':
         case 'D6': {
@@ -441,8 +448,12 @@ function describeCardExchange(items){
             return ins==='B0'?['READ BINARY',`Reads up to ${length||256} bytes at offset ${offset} in ${target}.`]:
                 ['UPDATE BINARY',`Writes ${length} bytes at offset ${offset} in ${target}.`];
         }
-        case 'B2': return ['READ RECORD',`Reads up to ${length||256} bytes from a record in the file.`];
-        case 'DC': return ['UPDATE RECORD',`Writes ${length} bytes to a record in the file.`];
+        case 'B2':
+        case 'DC': {
+            const record=(parseInt(p2,16)&7)===4&&p1!=='00'?`record ${parseInt(p1,16)}`:'a record';
+            return ins==='B2'?['READ RECORD',`Reads up to ${length||256} bytes from ${record} in ${file}.`]:
+                ['UPDATE RECORD',`Writes ${length} bytes to ${record} in ${file}.`];
+        }
         case 'F2': return ['STATUS','Requests status information for the current card application or directory.'];
         case '88': return cla==='A0'?['RUN GSM ALGORITHM','Processes a network challenge for GSM authentication.']:
             ['AUTHENTICATE','Passes a network challenge to the selected card application.'];
@@ -1150,6 +1161,9 @@ function softsimForm(action,card){
       <option value="">Automatic from IMSI</option><option value="2" ${card?.mnc_length===2?'selected':''}>2 digits</option><option value="3" ${card?.mnc_length===3?'selected':''}>3 digits</option>
     </select></label>
     <div class="field-hint">Optional. The modem can use this value from EF_AD to read the home network code.</div>
+    <label>SMS service centre (SMSC)<input type="tel" name="smsc" pattern="[+][1-9][0-9]{2,14}" maxlength="16"
+      value="${esc(card?.smsc||'')}"></label>
+    <div class="field-hint">Use the international number supplied by the card provider. This sets the default in EF.SMSP.</div>
     ${action==='create'?`<div data-softsim-sqn>${credentialInput('initial_sqn','Initial SQN',12,{pattern:hex+'{12}'})}
       <div class="field-hint">The default for a new USIM is 0. Enter 12 hexadecimal digits to set a different value.</div>
     </div>`:''}</details>`:'';
@@ -1214,7 +1228,8 @@ document.addEventListener('click',event=>{
   const card=softsimRows.find(row=>row.id===button.dataset.id);
   if(button.dataset.softsim==='detail'&&card){
     modal(card.label,`<div class="detail-grid"><div><small>Template</small><p>${esc(card.template)}</p></div>
-      <div><small>IMSI</small><p>${esc(card.imsi||'—')}</p></div></div>
+      <div><small>IMSI</small><p>${esc(card.imsi||'—')}</p></div>
+      <div><small>Default SMS service centre</small><p>${esc(card.smsc||'—')}</p></div></div>
       <section class="card-diagnostics"><h3>ATR</h3>${atrDetails(card.atr,'softsim')}</section>`);
     return;
   }

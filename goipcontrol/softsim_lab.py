@@ -7,7 +7,7 @@ from threading import Lock
 import psycopg
 
 from goipcore.card_transport import CardSessionError
-from goipcore.softsim import ATR, TEMPLATES, CardEngine, Selection, bcd, imsi_file
+from goipcore.softsim import ATR, TEMPLATES, CardEngine, Selection, bcd, imsi_file, smsp_record
 from portal.resources import row
 
 from .database import Connection
@@ -35,7 +35,7 @@ def card_grant(record):
 
 def current_card(db, grant):
     record = db.execute(
-        'SELECT l.*,p.template,p.mnc_length FROM softsim_sessions l JOIN softsim_profiles p ON p.sim_id=l.sim_id '
+        'SELECT l.*,p.template,p.mnc_length,p.smsc FROM softsim_sessions l JOIN softsim_profiles p ON p.sim_id=l.sim_id '
         'AND p.credential_version=l.credential_version AND p.revision=l.profile_revision '
         'JOIN bindings b ON b.id=l.binding_id AND b.generation=l.binding_generation AND b.sim_id=l.sim_id '
         "WHERE l.fence=? AND l.ended_at IS NULL AND l.expires_at>clock_timestamp() AND p.enabled "
@@ -51,9 +51,10 @@ def current_card(db, grant):
 
 
 class CardState:
-    def __init__(self, db, vault, grant, mnc_length):
+    def __init__(self, db, vault, grant, mnc_length, smsc=''):
         self.db, self.vault, self.grant = db, vault, grant
         self.mnc_length = mnc_length
+        self.smsc = smsc
         self._credentials = None
         self.identity_read = False
 
@@ -79,6 +80,8 @@ class CardState:
                 if len(data) != len(entry.data):
                     raise VaultError('The SoftSIM file has an invalid size')
                 return data
+        if entry.identity == 'smsc':
+            return smsp_record(self.smsc)
         return entry.data
 
     def write(self, entry, data):
@@ -171,7 +174,7 @@ class SoftSimCard:
         try:
             with Connection(self.settings) as db, db.write_transaction():
                 record = current_card(db, self.grant)
-                state = CardState(db, self.vault, self.grant, record['mnc_length'])
+                state = CardState(db, self.vault, self.grant, record['mnc_length'], record['smsc'])
                 response = engine.transmit(updated, state, apdu)
                 current_card(db, self.grant)
         except (psycopg.Error, VaultError) as error:

@@ -128,3 +128,5 @@ The listener closes a silent SIM Bank slot TCP connection after 35 seconds as th
 The wider SIM binding and GoIP line dialogs wrap the recorded APDU hex and explain standard SIM commands, file selections, and status words. [Stage 15 report](stage_reports/15_RESULT_EN.md#readable-apdu-diagnostics)
 
 The SMBT32 relay refreshes the selected endpoints for a new assignment and sends a C92 enable at slot admission. APDU diagnostics show an identical file SELECT received again before the response. [Stage 15 report](stage_reports/15_RESULT_EN.md#smbt32-reconnect-on-a-new-fixed-assignment)
+
+Schema 42 adds a default SMS service centre to SoftSIM profiles. The GSM and USIM templates return it through EF_SMSP. The files include EF_SMSS and the GSM EF_BCCH requested in the registered GoIP-1 trace. [Stage 15 report](stage_reports/15_RESULT_EN.md#softsim-sms-parameters-and-gsm-startup-files)

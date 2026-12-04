@@ -284,6 +284,44 @@ class SoftSimTests(SimFixture):
         self.assertEqual(transferred.transmit(READ_FPLMN), bytes.fromhex('0302019000'))
         self.assertEqual(self.auth_row(sim)['last_sqn'], WATERMARK)
 
+    def test_sms_parameters_use_the_profile_and_preserve_modem_writes(self):
+        payload = self.payload()
+        self.post('software-sims', {**payload, 'smsc': '12025550123'}, status=422)
+        sim = self.post('software-sims', {**payload, 'smsc': '+12025550123', 'enabled': True})['id']
+        path = f'/api/v1/software-sims/{sim}'
+        expected = b'\xfd' + b'\xff' * 12 + bytes.fromhex('07912120550521f3') + b'\xff' * 7
+        read_smsp = bytes.fromhex('00b201041c')
+
+        def bind_sms():
+            binding, attempt = self.bind(sim)
+            card = self.lab.open(binding['job_id'], attempt=attempt)
+            card.reset()
+            self.assertEqual(card.transmit(SELECT_USIM), b'\x90\x00')
+            self.assertEqual(card.transmit(bytes.fromhex('00a4000c026f42')), b'\x90\x00')
+            return binding, card
+
+        def release(binding):
+            job = self.post(f"bindings/{binding['id']}/actions",
+                            {'action': 'release', 'expected_generation': 1}, status=202)['job_id']
+            self.lab.queue_job(job)
+            self.lab.release(self.lab.claim(job))
+
+        binding, card = bind_sms()
+        self.assertEqual(card.transmit(read_smsp), expected + b'\x90\x00')
+        modem_record = expected[:-1] + b'\x01'
+        self.assertEqual(card.transmit(bytes.fromhex('00dc01041c') + modem_record), b'\x90\x00')
+        release(binding)
+        headers = {**self.csrf, 'Idempotency-Key': uuid4().hex}
+        self.assertEqual(self.http.patch(path, json={'expected_revision': 1, 'label': 'Renamed'}, headers=headers).status_code, 200)
+        binding, card = bind_sms()
+        self.assertEqual(card.transmit(read_smsp), modem_record + b'\x90\x00')
+        release(binding)
+        headers = {**self.csrf, 'Idempotency-Key': uuid4().hex}
+        self.assertEqual(self.http.patch(path, json={'expected_revision': 2, 'smsc': ''}, headers=headers).status_code, 200)
+        self.assertEqual(self.http.get(path).json()['smsc'], '')
+        _, card = bind_sms()
+        self.assertEqual(card.transmit(read_smsp), b'\xff' * 28 + b'\x90\x00')
+
     def test_interrupted_auth_transaction_then_rotation_fences_old_session(self):
         sim = self.post('software-sims', self.payload())['id']
         self.activate(sim)
@@ -337,6 +375,20 @@ class SoftSimTests(SimFixture):
 
 
 class SoftSimMigrationTests(PostgresCase):
+    def test_schema_42_adds_an_unset_smsc_to_an_existing_profile(self):
+        migrate(self.settings, target=41)
+        with Connection(self.settings) as db, db.write_transaction():
+            db.execute("INSERT INTO sim_sources (id,name,kind,created_at) VALUES('source','Old','software_sim','old')")
+            db.execute("INSERT INTO sims (id,label,source_id,created_at) VALUES('sim','Old','source','old')")
+            db.execute("INSERT INTO softsim_profiles (sim_id,source_id,template,imsi_tag,enabled,revision) "
+                       "VALUES('sim','source','gsm-milenage-v1',?,true,3)", (bytes(32),))
+            db.execute("INSERT INTO softsim_credentials (sim_id,version,nonce,ciphertext) VALUES('sim',1,?,?)",
+                       (bytes(12), bytes(24)))
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            profile = db.execute("SELECT smsc,enabled,revision FROM softsim_profiles WHERE sim_id='sim'").fetchone()
+            self.assertEqual(profile, {'smsc': '', 'enabled': True, 'revision': 3})
+
     def test_migration_from_pcsc_preserves_reader_and_bank_records(self):
         migrate(self.settings, target=9)
         with Connection(self.settings) as db:

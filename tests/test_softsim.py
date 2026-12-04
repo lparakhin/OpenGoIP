@@ -77,6 +77,23 @@ class CardEngineTests(unittest.TestCase):
         engine, selection, storage = CardEngine(template), Selection(), MemoryCard()
         return (lambda command: engine.transmit(selection, storage, bytes.fromhex(command) if isinstance(command, str) else command)), storage
 
+    def test_gsm_sms_status_and_bcch_files(self):
+        tx, _ = self.run_card(GSM_TEMPLATE)
+        self.assertEqual(tx('a0a40000027f10'), b'\x9f\x16')
+        self.assertEqual(tx('a0a40000026f43'), b'\x9f\x0f')
+        self.assertEqual(tx('a0b0000002'), bytes.fromhex('00ff9000'))
+        self.assertEqual(tx('a0d600000201fe'), b'\x90\x00')
+        self.assertEqual(tx('a0b0000002'), bytes.fromhex('01fe9000'))
+        self.assertEqual(tx('a0a40000026f42'), b'\x9f\x0f')
+        self.assertEqual(tx('a0c000000f')[-4:], bytes.fromhex('011c9000'))
+        self.assertEqual(tx('a0b201041c'), b'\xff' * 28 + b'\x90\x00')
+        self.assertEqual(tx('a0a40000027f20'), b'\x9f\x16')
+        self.assertEqual(tx('a0a40000026f74'), b'\x9f\x0f')
+        self.assertEqual(tx('a0b0000010'), bytes(16) + b'\x90\x00')
+        self.assertEqual(tx('a0a40000026fb5'), b'\x94\x04')
+        self.assertEqual(tx('a0a40000026f38'), b'\x9f\x0f')
+        self.assertEqual(tx('a0b0000008'), b'\xc0\x00\xc0' + bytes(5) + b'\x90\x00')
+
     def test_gsm_directory_read_update_records_and_auth(self):
         tx, state = self.run_card(GSM_TEMPLATE)
         self.assertEqual(tx('a0b0000009'), b'\x94\x00')

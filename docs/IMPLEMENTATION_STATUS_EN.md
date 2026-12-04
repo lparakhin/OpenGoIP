@@ -58,6 +58,8 @@ The portal displays the full recorded hex in wrapped APDU rows and interprets kn
 
 New SMBT32 assignments refresh the selected slot and line TCP sessions. The listener sends a C92 enable to each newly authenticated SMBT32 slot. The APDU dialog identifies repeated complete SELECT requests. The physical SIM registration observed on the VPS still requires hardware verification with this sequence. [Stage report](stage_reports/15_RESULT_EN.md#smbt32-reconnect-on-a-new-fixed-assignment)
 
+SoftSIM supports a configured default SMS service centre in EF_SMSP, writable EF_SMSS, and an empty writable GSM EF_BCCH. The native SoftSIM tests cover reading the configured record through Remote SIM. Actual outgoing SMS with this card configuration requires hardware verification. [Stage report](stage_reports/15_RESULT_EN.md#softsim-sms-parameters-and-gsm-startup-files)
+
 The listener can close a silent physical slot during a card exchange and wait for a new connection. The USSD form shows the current line and the reason it cannot send. The TCP and UDP checks use simulated equipment. [Stage report](stage_reports/15_RESULT_EN.md#silent-sim-bank-slot-and-ussd-line-selection)
 
 The listener waits 60 seconds for activity on an authenticated GoIP TCP session. A VPS report shows active slots, physical assignment history, and the served portal asset versions. Live recovery of the affected slot remains open. [Stage report](stage_reports/15_RESULT_EN.md#goip-idle-timeout-and-vps-report)

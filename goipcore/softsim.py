@@ -26,6 +26,15 @@ def imsi_file(imsi):
     return (bytes([len(body)]) + body).ljust(9, b'\xff')
 
 
+def smsp_record(smsc):
+    if not smsc:
+        return b'\xff' * 28
+    address = bcd(smsc[1:])
+    # Only TP-Service Centre Address is present. Its length includes TON/NPI.
+    sc_address = bytes([len(address) + 1, 0x91]) + address.ljust(10, b'\xff')
+    return b'\xfd' + b'\xff' * 12 + sc_address + b'\xff' * 3
+
+
 def tlv(tag, value):
     return bytes([tag, len(value)]) + value
 
@@ -73,23 +82,35 @@ def identity_files(parent):
     )
 
 
+def sms_files(parent):
+    return (
+        File(parent + (0x6F3C,), 'EF_SMS', (b'\x00' + b'\xff' * 175) * 2, writable=True, record=176),
+        File(parent + (0x6F42,), 'EF_SMSP', smsp_record(''), identity='smsc', writable=True, record=28),
+        File(parent + (0x6F43,), 'EF_SMSS', b'\x00\xff', writable=True),
+    )
+
+
 COMMON = (File(MF, 'MF'), File(MF + (0x2FE2,), 'EF_ICCID', bytes(10), identity='iccid'))
 GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
     File(GSM, 'DF_GSM'), File(TELECOM, 'DF_TELECOM'), *identity_files(GSM),
     File(GSM + (0x6F20,), 'EF_Kc', b'\xff' * 8 + b'\x07', writable=True),
     File(GSM + (0x6F30,), 'EF_PLMNsel', b'\xff' * 24, writable=True),
-    File(GSM + (0x6F38,), 'EF_SST', b'\xc0' + bytes(7)),
-    File(TELECOM + (0x6F3C,), 'EF_SMS', (b'\x00' + b'\xff' * 175) * 2, writable=True, record=176),
+    File(GSM + (0x6F38,), 'EF_SST', b'\xc0\x00\xc0' + bytes(5)),
+    File(GSM + (0x6F74,), 'EF_BCCH', bytes(16), writable=True),
+    *sms_files(TELECOM),
 ))
 USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
     File(MF + (0x2F00,), 'EF_DIR', tlv(0x61, tlv(0x4F, USIM_AID)).ljust(32, b'\xff'), record=32),
     File(USIM, 'ADF_USIM'), *identity_files(USIM),
     File(USIM + (0x6F08,), 'EF_Keys', b'\x07' + b'\xff' * 32, writable=True),
-    File(USIM + (0x6F38,), 'EF_UST', bytes(16)),
+    File(USIM + (0x6F38,), 'EF_UST', b'\x00\x0a' + bytes(14)),
     File(USIM + (0x6F60,), 'EF_PLMNwAcT', b'\xff\xff\xff\x00\x00' * 8, writable=True),
     File(USIM + (0x6F73,), 'EF_PSLOCI', b'\xff' * 13 + b'\x01', writable=True),
+    *sms_files(USIM),
 ))
 TEMPLATES = {template.id: template for template in (GSM_TEMPLATE, USIM_TEMPLATE)}
+SMSP_FILE_KEYS = tuple(entry.key for template in TEMPLATES.values() for entry in template.files
+                       if entry.identity == 'smsc')
 
 
 @dataclass(frozen=True, repr=False)

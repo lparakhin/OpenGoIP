@@ -4,7 +4,7 @@ import json
 import re
 
 from goipcore.sim_identity import reference, single
-from goipcore.softsim import TEMPLATES
+from goipcore.softsim import SMSP_FILE_KEYS, TEMPLATES
 from portal.db import now, uid
 from portal.inventory import inventory_status
 from portal.permissions import visibility
@@ -19,7 +19,7 @@ DETAIL = re.compile(r'/api/v1/software-sims/([^/]+)(?:/(credentials|actions))?')
 REVEAL = re.compile(r'/api/v1/software-sims/([^/]+)/credentials/reveal')
 ROOT = '/api/v1/software-sims'
 TEMPLATE_PATH = '/api/v1/virtual-card-templates'
-PROFILE_SELECT = ('SELECT p.sim_id AS id,p.source_id,p.template,p.mnc_length,p.revision,p.credential_version, '
+PROFILE_SELECT = ('SELECT p.sim_id AS id,p.source_id,p.template,p.mnc_length,p.smsc,p.revision,p.credential_version, '
                   '(p.enabled AND sims.enabled=1 AND s.enabled=1) AS enabled,sims.label,sims.group_id,sims.created_at, '
                   'sims.imsi,sims.iccid,sims.operator,sims.phone AS msisdn '
                   'FROM softsim_profiles p JOIN sims ON sims.id=p.sim_id JOIN sim_sources s ON s.id=p.source_id')
@@ -101,7 +101,7 @@ def resolve_mnc_length(db, body, imsi):
 
 def create(db, user, vault, body):
     exact_fields(body, ('label', 'template', 'imsi', 'iccid', 'ki', 'opc'),
-                 ('group_id', 'mcc', 'mnc', 'mnc_length', 'initial_sqn', 'msisdn', 'enabled'))
+                 ('group_id', 'mcc', 'mnc', 'mnc_length', 'initial_sqn', 'msisdn', 'smsc', 'enabled'))
     enabled = body.get('enabled', False)
     if type(enabled) is not bool:
         raise APIError(422, 'Invalid SoftSIM enabled state')
@@ -113,6 +113,7 @@ def create(db, user, vault, body):
     imsi = digits(body, 'imsi', '[0-9]{5,15}')
     iccid = digits(body, 'iccid', '[0-9]{18,20}')
     msisdn = phone(body)
+    smsc = service_centre(body)
     mnc_length = resolve_mnc_length(db, body, imsi)
     credentials = Credentials(imsi, iccid, secret(body, 'ki'), secret(body, 'opc'))
     imsi_tag = vault.tag(imsi)
@@ -130,8 +131,8 @@ def create(db, user, vault, body):
                (source, label, group, created))
     db.execute('INSERT INTO sims (id,label,group_id,source_id,imsi,iccid,phone,enabled,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
                (sim, label, group, source, imsi, iccid, msisdn, int(enabled), created))
-    db.execute('INSERT INTO softsim_profiles (sim_id,source_id,template,mnc_length,imsi_tag,enabled) VALUES(?,?,?,?,?,?)',
-               (sim, source, template.id, mnc_length, imsi_tag, enabled))
+    db.execute('INSERT INTO softsim_profiles (sim_id,source_id,template,mnc_length,imsi_tag,enabled,smsc) VALUES(?,?,?,?,?,?,?)',
+               (sim, source, template.id, mnc_length, imsi_tag, enabled, smsc))
     vault.save_credentials(db, sim, 1, credentials)
     if initial is not None:
         db.execute('INSERT INTO softsim_auth_state (sim_id,last_sqn) VALUES(?,?)', (sim, initial))
@@ -154,18 +155,26 @@ def phone(body):
     return number
 
 
+def service_centre(body):
+    number = text(body, 'smsc', limit=16)
+    if number and not re.fullmatch(r'\+[1-9][0-9]{2,14}', number):
+        raise APIError(422, 'Enter the SMS service centre number in international format')
+    return number
+
+
 def active_binding(db, sim):
     return db.execute("SELECT * FROM bindings WHERE sim_id=? AND desired_state<>'released'", (sim,)).fetchone()
 
 
 def edit(db, user, vault, profile, body):
-    exact_fields(body, ('expected_revision',), ('label', 'imsi', 'iccid', 'msisdn', 'group_id', 'mnc_length', 'ki', 'opc'))
+    exact_fields(body, ('expected_revision',), ('label', 'imsi', 'iccid', 'msisdn', 'smsc', 'group_id', 'mnc_length', 'ki', 'opc'))
     sim = profile['sim_id']
     inventory = row(db, 'sims', sim, user)
     imsi = digits(body, 'imsi', '[0-9]{5,15}') if 'imsi' in body else inventory['imsi']
     iccid = digits(body, 'iccid', '[0-9]{18,20}') if 'iccid' in body else inventory['iccid']
     label = text(body, 'label', required=True) if 'label' in body else inventory['label']
     msisdn = phone(body) if 'msisdn' in body else inventory['phone']
+    smsc = service_centre(body) if 'smsc' in body else profile['smsc']
     group = (foreign(db, body, 'group_id', 'groups', optional=True, user=user)
              if 'group_id' in body else inventory['group_id'])
     new_identity = (imsi, iccid) != (inventory['imsi'], inventory['iccid'])
@@ -184,11 +193,13 @@ def edit(db, user, vault, profile, body):
         vault.save_credentials(db, sim, version, Credentials(*identity, ki, opc))
     if new_identity:
         db.execute('DELETE FROM softsim_files WHERE sim_id=?', (sim,))
+    elif smsc != profile['smsc']:
+        db.execute('DELETE FROM softsim_files WHERE sim_id=? AND path=ANY(?)', (sim, list(SMSP_FILE_KEYS)))
     db.execute('UPDATE sims SET label=?,imsi=?,iccid=?,phone=?,group_id=? WHERE id=?',
                (label, imsi, iccid, msisdn, group, sim))
     db.execute('UPDATE sim_sources SET name=?,group_id=? WHERE id=?', (label, group, profile['source_id']))
-    db.execute('UPDATE softsim_profiles SET imsi_tag=?,mnc_length=?,credential_version=?,revision=revision+1 '
-               'WHERE sim_id=?', (vault.tag(imsi), length, version, sim))
+    db.execute('UPDATE softsim_profiles SET imsi_tag=?,mnc_length=?,smsc=?,credential_version=?,revision=revision+1 '
+               'WHERE sim_id=?', (vault.tag(imsi), length, smsc, version, sim))
     db.execute('UPDATE softsim_sessions SET ended_at=clock_timestamp() WHERE sim_id=? AND ended_at IS NULL', (sim,))
     audit(db, user, 'softsim.edited', sim)
     if new_keys:

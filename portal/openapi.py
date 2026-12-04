@@ -248,11 +248,13 @@ softsim_credential = {'type': 'string', 'pattern': '^[0-9a-fA-F]{32}$', 'writeOn
 softsim_access = 'Administrator only. Use HTTPS.'
 softsim_imsi = {'type': 'string', 'pattern': '^[0-9]{5,15}$'}
 softsim_iccid = {'type': 'string', 'pattern': '^[0-9]{18,20}$'}
+softsim_smsc = {'type': 'string', 'pattern': '^([+][1-9][0-9]{2,14})?$',
+                'description': 'Default SMS service centre in international format. An empty string leaves it unset.'}
 softsim_mnc_length = {'type': ['integer', 'null'], 'enum': [2, 3, None],
                       'description': 'Optional. Null uses a unique catalog match, if available.'}
 schemas['SoftSIMCreate'] = request({
     'label': string(), 'group_id': refid(), 'template': softsim_template,
-    'imsi': softsim_imsi, 'iccid': softsim_iccid, 'msisdn': string(),
+    'imsi': softsim_imsi, 'iccid': softsim_iccid, 'msisdn': string(), 'smsc': softsim_smsc,
     'mnc_length': softsim_mnc_length,
     'mcc': {'type': 'string', 'pattern': '^[0-9]{3}$', 'deprecated': True},
     'mnc': {'type': 'string', 'pattern': '^[0-9]{2,3}$', 'deprecated': True},
@@ -270,7 +272,7 @@ schemas['SoftSIMCredentials'] = request({'expected_revision': softsim_version, '
                                          'opc': softsim_credential}, ('expected_revision', 'ki', 'opc'))
 schemas['SoftSIMWriteResult'] = request({'id': string(), 'revision': softsim_version}, ('id', 'revision'))
 schemas['SoftSIMEdit'] = request({'expected_revision': softsim_version, 'label': string(), 'group_id': refid(),
-                                 'imsi': softsim_imsi, 'iccid': softsim_iccid, 'msisdn': string(),
+                                 'imsi': softsim_imsi, 'iccid': softsim_iccid, 'msisdn': string(), 'smsc': softsim_smsc,
                                  'mnc_length': softsim_mnc_length, 'ki': softsim_credential,
                                  'opc': softsim_credential}, ('expected_revision',))
 schemas['SoftSIMRemove'] = request({'expected_revision': softsim_version}, ('expected_revision',))
@@ -279,7 +281,7 @@ schemas['SoftSIMAction'] = request({'expected_revision': softsim_version,
                                    ('expected_revision', 'action'))
 softsim_card_fields = {
     'id': string(), 'source_id': string(), 'label': string(), 'group_id': refid(), 'template': softsim_template,
-    'imsi': {'type': 'string'}, 'iccid': {'type': 'string'}, 'msisdn': {'type': 'string'},
+    'imsi': {'type': 'string'}, 'iccid': {'type': 'string'}, 'msisdn': {'type': 'string'}, 'smsc': softsim_smsc,
     'home_country': {'type': ['string', 'null']}, 'home_operator': {'type': ['string', 'null']},
     'line_id': refid(), 'serving_operator': {'type': ['string', 'null']},
     'binding_state': string(), 'registration_state': string(),

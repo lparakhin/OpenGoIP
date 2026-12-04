@@ -31531,6 +31531,11 @@
             "maxLength": 256,
             "description": ""
           },
+          "smsc": {
+            "type": "string",
+            "pattern": "^([+][1-9][0-9]{2,14})?$",
+            "description": "Default SMS service centre in international format. An empty string leaves it unset."
+          },
           "mnc_length": {
             "type": [
               "integer",
@@ -31690,6 +31695,11 @@
             "maxLength": 256,
             "description": ""
           },
+          "smsc": {
+            "type": "string",
+            "pattern": "^([+][1-9][0-9]{2,14})?$",
+            "description": "Default SMS service centre in international format. An empty string leaves it unset."
+          },
           "mnc_length": {
             "type": [
               "integer",
@@ -31794,6 +31804,11 @@
           "msisdn": {
             "type": "string"
           },
+          "smsc": {
+            "type": "string",
+            "pattern": "^([+][1-9][0-9]{2,14})?$",
+            "description": "Default SMS service centre in international format. An empty string leaves it unset."
+          },
           "home_country": {
             "type": [
               "string",
@@ -31884,6 +31899,7 @@
           "imsi",
           "iccid",
           "msisdn",
+          "smsc",
           "home_country",
           "home_operator",
           "line_id",

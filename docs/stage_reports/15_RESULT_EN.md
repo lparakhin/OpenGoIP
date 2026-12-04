@@ -664,3 +664,16 @@ OpenGoIP closes the selected SMBT32 slot and GoIP line sessions if they predate 
 |---|---|
 | SIM-06, SIM-07 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh --browser` checks C92 before the first A1 echo, targeted session refresh, C91/C40, and relayed A50 and ATR for plain TCP and TCP with RC4. The socket fixtures also check that another slot stays connected. |
 | SIM-07, UI-02 | Trace and Chromium checks cover repeated SELECT EF.ICCID and the GSM file name. The trace test confirms authentication data stays masked. |
+
+## SoftSIM SMS parameters and GSM startup files
+
+The attached APDU report of December 4 shows a registered SoftSIM. The GoIP-1 uses GSM class A0 and successfully updates the nine-byte EF.Kc at 16:47:00 and 16:47:21. SELECT EF.SMSS (`6F43`), SELECT EF.eMLPP (`6FB5`), and two SELECT EF.BCCH requests (`6F74`) return `94 04`. The displayed interval has no SELECT EF.SMSP or outgoing SMS.
+
+The GoIP-1 firmware requests `AT+CSCA?` and saves the modem's `+CSCA` reply. The outbound PDU builder checks the fixed line SMSC first. It can use the modem value when the line is configured for the SIM SMSC. This is separate from the remote card transport. [Modem query](../../research/firmware_analysis/results/g1_ata/annotated/00027a90_FUN_00027a90.c#L57-L59) · [Reply handling](../../research/firmware_analysis/results/g1_ata/annotated/000176e8_FUN_000176e8.c#L736-L750) · [PDU builder](../../research/firmware_analysis/results/g1_ata/annotated/000324c8_FUN_000324c8.c#L145-L160)
+
+The GSM DF_TELECOM and ADF_USIM now provide EF_SMSP and EF_SMSS with the matching service table bits. EF_SMSP encodes the configured international SMS service centre as a BCD address with TON/NPI `91`. The parameter indicator marks only that address present. EF_SMSS starts with message reference 0 and available memory. GSM EF_BCCH starts with an empty bitmap and accepts modem updates. It supplies no network observation or cell ID. EF.eMLPP remains an unallocated optional service. [3GPP TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [3GPP TS 31.102](https://www.3gpp.org/dynareport/31102.htm) · [3GPP TS 24.011](https://www.3gpp.org/dynareport/24011.htm)
+
+| Requirement | Verification |
+|---|---|
+| SSIM-12, SSIM-13 | `python3 tools/check_dev.py` checks the GSM file layout. `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --browser` checks migration from schema 41, a configured USIM SMSP record, preservation of a modem update, and the portal field. |
+| SIM-07, SSIM-12 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks the SMSP record over plain TCP and TCP with RC4, including the GSM view of a USIM profile on the GHSFVT fixture. Hardware MO SMS remains open. |

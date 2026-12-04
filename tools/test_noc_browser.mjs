@@ -184,6 +184,10 @@ try {
     {at:'2026-01-17T10:00:00.060Z',direction:'from_card',kind:'status',code:'90 00',bytes:2},
     {at:'2026-01-17T10:00:00.072Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 2F E2'},
     {at:'2026-01-17T10:00:06.072Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 2F E2'},
+    {at:'2026-01-17T10:01:00.000Z',direction:'to_card',kind:'reset',code:null,bytes:0},
+    {at:'2026-01-17T10:01:01.000Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 6F 42'},
+    {at:'2026-01-17T10:01:01.012Z',direction:'from_card',kind:'status',code:'9F 0F',bytes:2},
+    {at:'2026-01-17T10:01:01.023Z',direction:'to_card',kind:'command',code:'A0 B2 01 04 1C',bytes:5},
   ]}}));
   await apdu.getByRole('button',{name:'Refresh APDU',exact:true}).click();
   await apdu.getByText('Previous assignment · Newest first',{exact:true}).waitFor();
@@ -200,6 +204,8 @@ try {
   await responseRow.getByText('Command completed successfully.',{exact:true}).waitFor();
   await apdu.getByText('Selects EF.ICCID (2FE2), the file that stores the card serial number.',{exact:true}).waitFor();
   await apdu.getByText('Repeats selection of EF.ICCID (2FE2) before a status word was observed.',{exact:true}).waitFor();
+  await apdu.getByText('Selects EF.SMSP (6F42), SMS parameters including the service centre address.',{exact:true}).waitFor();
+  await apdu.getByText('Reads up to 28 bytes from record 1 in EF.SMSP (6F42).',{exact:true}).waitFor();
   for(const viewport of [{width:1366,height:768},{width:390,height:844},{width:320,height:680}]){
     await page.setViewportSize(viewport);
     assert.ok(await responseRow.locator('code').evaluate(code=>{
@@ -347,6 +353,8 @@ try {
   await softsimForm.getByLabel('Label',{exact:true}).fill('Browser SoftSIM');
   await softsimForm.getByLabel('IMSI',{exact:true}).fill('001010000000452');
   await softsimForm.getByLabel('ICCID',{exact:true}).fill('89010000000000000452');
+  await softsimForm.getByText('Advanced options',{exact:true}).click();
+  await softsimForm.getByLabel('SMS service centre (SMSC)',{exact:true}).fill('+12025550123');
   const ki='01'.repeat(16), opc='02'.repeat(16), updatedKi='03'.repeat(16);
   await softsimForm.locator('[name=ki]').fill(ki);
   await softsimForm.locator('[name=opc]').fill(opc);
@@ -355,6 +363,7 @@ try {
   await softsimRow.getByRole('button',{name:'Disable',exact:true}).waitFor();
   await softsimRow.getByRole('button',{name:'Browser SoftSIM',exact:true}).click();
   await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
+  await page.locator('#modal').getByText('+12025550123',{exact:true}).waitFor();
   await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
   await softsimRow.getByRole('button',{name:'Edit',exact:true}).click();
   const kiInput=softsimForm.locator('[name=ki]');

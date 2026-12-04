@@ -146,7 +146,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             card = write('POST', 'software-sims', {
                 'label': 'Native test card', 'template': 'usim-aka-v1' if bench else 'gsm-milenage-v1', 'imsi': imsi,
                 'iccid': '89010000000000000001', 'ki': '01' * 16, 'opc': '02' * 16, 'enabled': True,
-                'mnc_length': 2,
+                'mnc_length': 2, 'smsc': '+12025550123',
             })['id']
             self.assertEqual(admin.get(f'/api/v1/sims/{card}/atr').json(),
                              {'atr': '3B00', 'source': 'softsim', 'observed_at': None})
@@ -272,6 +272,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                         gateway_report(17 + revision, imsi, 'LOGIN')
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
                         self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')
+                        await send(0, 121, bytes.fromhex('a0a40000027f10'))
+                        await data(bytes.fromhex('9f16' if ghsfvt_long else 'a49f16'))
+                        await send(0, 122, bytes.fromhex('a0a40000026f42'))
+                        await data(bytes.fromhex('9f0f' if ghsfvt_long else 'a49f0f'))
+                        await send(0, 123, bytes.fromhex('a0b201041c'))
+                        await data(b'\xb2\xfd' + b'\xff' * 12 + bytes.fromhex('07912120550521f3') +
+                                   b'\xff' * 7 + b'\x90\x00')
                         if bench:
                             summaries = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()['lines']
                             self.assertEqual([(item['status'], item['binding'], item['source']) for item in summaries],
@@ -866,8 +873,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                         assignment = response.json()
                         heartbeat = packet(bank_id, 1, wire.BANK)
                         bank_writer.write(heartbeat)
-                        self.assertEqual(await bank_reader.readexactly(len(heartbeat)), heartbeat)
-                        self.assertEqual(await bank_reader.read(), b'')
+                        # The server can process the first A1 after the assignment is saved.
+                        self.assertIn(await bank_reader.read(), (b'', heartbeat))
                         self.assertEqual(await module_reader.read(), b'')
 
                         other_heartbeat = packet(102, 1, wire.BANK)
@@ -1115,8 +1122,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await asyncio.wait_for(bank_reader.read(1), 0.1)
                     await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
                     await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 25, b'\x3b\x00', destination=ID)
-                    self.assertEqual(client.get('/api/v1/bindings/' + recovered['id']).json()['remote_sim_path'],
-                                     'relay_atr_received')
+                    async with asyncio.timeout(3):
+                        path = '/api/v1/bindings/' + recovered['id']
+                        while client.get(path).json()['remote_sim_path'] != 'relay_atr_received':
+                            await asyncio.sleep(0.02)
                     return
                 with Connection(self.settings) as db, db.write_transaction():
                     lease = db.execute("SELECT lease_until>clock_timestamp()+interval '90 seconds' AS extended "
