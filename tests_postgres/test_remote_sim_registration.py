@@ -442,13 +442,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                 await asyncio.wait_for(bank_reader.read(1), 0.1)
             self.assertEqual(admin.get(path).json()['remote_sim_path'], 'relay_reset')
             # A1 can continue while the reader is silent. It does not answer A50.
-            gateway_keepalive = 200
             with patch('goipcontrol.native_sim_relay.BANK_RESPONSE_SILENCE_SECONDS', 0.6):
                 async with asyncio.timeout(5):
                     while True:
                         await send(50, ID)
-                        gateway_keepalive += 1
-                        self.assertEqual(await send(3, gateway_keepalive), await receive(32))
                         try:
                             keepalive = await send_bank(1, bank_id)
                             self.assertEqual(await bank_reader.readexactly(32), keepalive.encode())
@@ -459,6 +456,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await asyncio.sleep(0.02)
             bank_writer.close()
             await bank_writer.wait_closed()
+            self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 0).encode())
+            self.assertEqual(await send(3, 201), await receive(32))
+            self.assertEqual(await receive(12), wire.ControlFrame(ID, 90).encode())
             offline = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()
             bank = next(source for source in offline['source_summary'] if source['type'] == 'dbl_sim_bank')
             self.assertEqual((bank['ready'], bank['connected_slots']), (0, 0))
@@ -548,6 +548,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertIsNone(route['card_started_at'])
             bank_writer.close()
             await bank_writer.wait_closed()
+            self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 0).encode())
             async with asyncio.timeout(3):
                 while admin.get(path).json()['remote_sim_path'] != 'bank_sim_registration_missing':
                     await asyncio.sleep(0.02)
@@ -656,6 +657,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                               ['lines'][0]['observed_source'])
             bank_writer.close()
             await bank_writer.wait_closed()
+            self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 0).encode())
             async with asyncio.timeout(3):
                 while admin.get(path).json()['remote_sim_path'] == 'assigned_card_reported':
                     await asyncio.sleep(0.02)
@@ -868,12 +870,16 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 await asyncio.sleep(0.02)
                     bank_writer.close()
                     await bank_writer.wait_closed()
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 0))
                     events = client.get('/api/v1/device-connections', params={'device_id': self.bank}).json()['items']
                     self.assertTrue(any(event['reason'] == 'bank_slot_response_timeout' for event in events))
+                    if sys.platform == 'linux':
+                        self.assertTrue(any(event['reason'] == 'bank_card_tcp_acked' for event in events))
                     bank_reader, bank_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
                     bank_writer.write(bank_report(76, 20, imsi.encode()) + bank_report(77, 21, (iccid + 'F').encode()))
                     await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 22)
                     await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 23)
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 90))
                     self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'relay_closed')
                     self.assertEqual(client.get('/api/v1/jobs/' + assignment['job_id']).json()['status'], 'unknown')
                     apdu_path = f"/api/v1/lines/{line['id']}/apdu"
@@ -912,6 +918,15 @@ class RemoteSimRegistrationTests(PostgresCase):
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(module_reader.read(1), 0.15)
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                await exchange(bank_writer, module_reader, bank_id, wire.BANK, 11, bank_id, destination=ID)
+                async with asyncio.timeout(3):
+                    while True:
+                        events = client.get('/api/v1/device-connections', params={'device_id': self.bank}).json()['items']
+                        reasons = {item['reason'] for item in events}
+                        if 'bank_card_unavailable_relay' in reasons:
+                            break
+                        await asyncio.sleep(0.02)
+                self.assertIn('bank_sim_unavailable_report', reasons)
                 post('/api/v1/bindings/' + assignment['id'] + '/actions', {'action': 'release', 'expected_generation': 1})
                 self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 90))
                 with Connection(self.settings) as db:

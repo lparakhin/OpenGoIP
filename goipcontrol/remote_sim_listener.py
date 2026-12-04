@@ -34,6 +34,10 @@ PLAIN_TCP_REPORT_GAP = 0.100
 PLAIN_TCP_PARTIAL_HEADER_GAP = 0.250
 MODULE_PATH_REQUESTS = {50: 'card_reset_pending', 200: 'peer_type_pending'}
 MODULE_REPORTS = {**dict.fromkeys(wire.MODULE_TEXT_REPORTS, 'gateway_diagnostic'), wire.MODULE_SMS_ID: 'gateway_sms_id'}
+BANK_STATE_REPORTS = {
+    10: 'bank_sim_change_report', 11: 'bank_sim_unavailable_report', 93: 'bank_enable_report',
+    76: 'bank_imsi_report', 77: 'bank_iccid_report',
+}
 ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *wire.MODULE_STATE, *MODULE_PATH_REQUESTS, *wire.MODULE_TEXT_REPORTS)
 MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND (c.source_ip=? OR c.source_ip IS NULL) AND c.transport=?'
 
@@ -148,6 +152,10 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
             db, entry, frame, peer, connection_id, established, startup_identities,
         ):
             return failure('stale_connection')
+        if frame.source_role == wire.BANK and (bank_report := BANK_STATE_REPORTS.get(frame.command)):
+            device_connections.write(db, 'sim', transport, 'observed', peer, entry['device_id'], entry['ordinal'],
+                                     reason=bank_report, wire_id=frame.wire_id, role=frame.source_role,
+                                     command=frame.command, payload_bytes=len(frame.payload))
         if registration:
             db.execute('UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=?,tcp_connection_id=? '
                        'WHERE generation=?', (frame.command, connection_id if tcp_line else None, entry['generation']))

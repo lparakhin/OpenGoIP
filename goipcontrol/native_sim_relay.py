@@ -88,8 +88,10 @@ class Session:
     writer: asyncio.StreamWriter = field(repr=False)
     response_timeout: str | None = None
     reset_tcp_acknowledged: bool | None = None
+    card_tcp_acknowledged: bool | None = None
     bytes_written: int = 0
     bank_reset_dispatched: bool = False
+    notify_unbound: bool = False
 
     def write(self, data):
         self.writer.write(data)
@@ -111,8 +113,8 @@ class Session:
                 return None
         except OSError:
             return None
-        # TCP acknowledges a contiguous prefix. Writes after the reset can
-        # still be outstanding after the complete reset has been acknowledged.
+        # TCP acknowledges a contiguous prefix. Later writes can remain
+        # outstanding after the frame at end_offset has been acknowledged.
         return self.bytes_written - buffered - queued >= end_offset
 
     def send(self, *frames):
@@ -144,6 +146,7 @@ class Route:
     bank_wait_since: float | None = None
     bank_reset_since: float | None = None
     bank_reset_end: int | None = None
+    bank_card_end: int | None = None
     peer_pending: bool = False
     restart_after_peer: bool = False
     bank_identity_fields: tuple[str, ...] = ()
@@ -256,7 +259,7 @@ class NativeRelay:
                 del self.sessions[key]
             # Save the final exchange before the endpoint is reported offline.
             try:
-                await self.close_route(session)
+                await self.close_route(session, notify_bank_loss=session.role == wire.BANK)
             finally:
                 if session.role == wire.BANK:
                     await asyncio.to_thread(self.close_bank_slot, session, reason)
@@ -294,28 +297,52 @@ class NativeRelay:
                     device_connections.write(db, 'sim', session.mode, 'observed', peer,
                                              session.device_id, session.ordinal, reason=delivery,
                                              wire_id=session.wire_id, role=wire.BANK)
+                if session.card_tcp_acknowledged is not None:
+                    delivery = 'bank_card_tcp_acked' if session.card_tcp_acknowledged else 'bank_card_tcp_unacked'
+                    device_connections.write(db, 'sim', session.mode, 'observed', peer,
+                                             session.device_id, session.ordinal, reason=delivery,
+                                             wire_id=session.wire_id, role=wire.BANK, command=0)
                 device_connections.write(db, 'sim', session.mode, 'closed', peer,
                                          session.device_id, session.ordinal, reason=bank_reason,
                                          wire_id=session.wire_id, role=wire.BANK)
 
-    async def close_route(self, session):
+    async def close_route(self, session, *, notify_bank_loss=False, removal=None):
         route = self.routes.get(session.connection_id)
         if route:
             self.forget(route)
-            await asyncio.to_thread(self.close_db_route, route)
+            notify = await asyncio.to_thread(self.close_db_route, route,
+                                             notify_bank_loss=notify_bank_loss or removal is not None)
             if route.local and not route.line.writer.is_closing():
                 route.line.send(wire.ControlFrame(route.line.wire_id, 90).encode())
+            elif notify and self.sessions.get((wire.MODULE, route.line.wire_id)) is route.line:
+                if removal is not None:
+                    if route.line.send(removal.relay(route.line.wire_id)):
+                        peer = session.writer.get_extra_info('peername')[:2]
+                        await asyncio.to_thread(self.event, session, peer, removal, 'observed', 'bank_card_unavailable_relay')
+                elif route.line.send(wire.ControlFrame(route.line.wire_id, 91, 0).encode()):
+                    route.line.notify_unbound = True
+                    await asyncio.to_thread(self.control_event, route.line, 91, 'bank_binding_lost_sent')
 
     def forget(self, route):
         self.routes.pop(route.line.connection_id, None)
         if route.bank:
             self.routes.pop(route.bank.connection_id, None)
 
-    def close_db_route(self, route):
+    def close_db_route(self, route, *, notify_bank_loss=False):
         with Connection(self.settings) as db, db.write_transaction():
+            notify = notify_bank_loss and db.execute(
+                'SELECT 1 FROM native_sim_routes r JOIN bindings b ON b.id=r.binding_id '
+                'JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1 '
+                'JOIN remote_sim_credentials c ON c.device_id=d.id AND c.ordinal=l.ordinal AND c.role=2 '
+                "WHERE b.desired_state='bound' AND b.generation=r.generation AND r.closed_at IS NULL "
+                'AND r.binding_id=? AND r.generation=? AND r.line_session=? AND r.bank_session=? '
+                'AND c.generation=? AND c.tcp_connection_id=r.line_session',
+                (route.binding_id, route.generation, route.line.connection_id, route.bank.connection_id, route.line.generation),
+            ).fetchone()
             if route.trace.dirty:
                 route.trace.persist(db, route)
             end_route(db, route.binding_id)
+            return bool(notify)
 
     def candidates(self, session):
         column = 'm' if session.role == wire.MODULE else 'n'
@@ -442,6 +469,7 @@ class NativeRelay:
             elif not await asyncio.to_thread(self.resume, route):
                 continue
             self.routes[line.connection_id] = route
+            line.notify_unbound = False
             if bank:
                 self.routes[bank.connection_id] = route
             if command == 200:
@@ -484,6 +512,10 @@ class NativeRelay:
                 return
             route = self.routes.get(session.connection_id)
             if route:
+                if session is route.bank and frame.command == 11:
+                    # The listener has already marked the slot unavailable.
+                    await self.close_route(session, removal=frame)
+                    return
                 if session is route.bank and route.bank_wait_since is not None:
                     route.bank_wait_since = monotonic()
                 if session is route.bank and frame.command == 93 and not route.card_started:
@@ -513,6 +545,11 @@ class NativeRelay:
                         return
                     route = self.routes.get(session.connection_id)
                 if not route:
+                    if session.notify_unbound and frame.command in (1, 3):
+                        # The normal keepalive reply has already been sent.
+                        session.notify_unbound = False
+                        if session.send(wire.ControlFrame(session.wire_id, 90).encode()):
+                            await asyncio.to_thread(self.control_event, session, 90, 'bank_unbound_sent')
                     if handshake_started:
                         await asyncio.to_thread(self.event, session, peer, frame, 'pending', {
                             50: 'card_reset_pending', 200: 'peer_type_pending',
@@ -561,6 +598,7 @@ class NativeRelay:
                 route.reset_sent, route.bank_data = True, False
                 route.card_request = route.card_response = False
                 route.bank_card_pending = False
+                route.bank_card_end = None
                 route.pending_get_response = None
             elif not route.reset_sent or (frame.source_role == wire.MODULE and not route.bank_data):
                 return
@@ -598,6 +636,7 @@ class NativeRelay:
             if session is route.line:
                 if frame.command == 0:
                     route.bank_card_pending = True
+                    route.bank_card_end = other.bytes_written
                 if route.bank_wait_since is None:
                     route.bank_wait_since = monotonic()
             if frame.command == 0 and session is route.bank:
@@ -605,6 +644,7 @@ class NativeRelay:
                 route.bank_refreshing = False
                 if route.pending_get_response is None:
                     route.bank_card_pending = False
+                    route.bank_card_end = None
                     if not route.peer_pending:
                         route.bank_wait_since = None
             if frame.command == 50:
@@ -779,6 +819,8 @@ class NativeRelay:
                                                         else 'bank_slot_response_timeout')
                             if reset_since is not None and route.bank_reset_end is not None:
                                 session.reset_tcp_acknowledged = session.tcp_acknowledged(route.bank_reset_end)
+                            elif route.bank_card_end is not None:
+                                session.card_tcp_acknowledged = session.tcp_acknowledged(route.bank_card_end)
                             session.writer.transport.abort()
                     if sessions:
                         enrolled = await asyncio.to_thread(self.enrolled_endpoints, list(sessions))
@@ -848,6 +890,12 @@ class NativeRelay:
     def event(self, session, peer, frame, result, reason):
         with Connection(self.settings) as db, db.write_transaction():
             self.write_event(db, session, peer, frame, result, reason)
+
+    def control_event(self, session, command, reason):
+        peer = session.writer.get_extra_info('peername')[:2]
+        with Connection(self.settings) as db, db.write_transaction():
+            device_connections.write(db, 'sim', session.mode, 'observed', peer, session.device_id, session.ordinal,
+                                     reason=reason, wire_id=session.wire_id, role=session.role, command=command)
 
     @staticmethod
     def write_event(db, session, peer, frame, result, reason):

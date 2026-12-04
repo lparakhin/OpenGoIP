@@ -549,3 +549,15 @@ The server saves manual assignments before the slot connects. The slot table and
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL tests save, edit, and retry a manual assignment while the slot is offline. The socket test starts card exchange when the slot reconnects and reports the matching card. The browser test selects an offline bank SIM by slot number. The reason for the VPS slot disconnects remains open. |
+
+## SIM Bank card loss and gateway notification
+
+The December 3 VPS export shows that slot 103 returned a 23-byte reset response and a two-byte card reply at 23:37 Moscow time. A five-byte GoIP card message and the closure of the slot socket appear at 23:38. The export does not identify the closure reason. The assignment saved at 23:41 waits for slot 103 while other slots on the same bank register.
+
+The original Scheduler forwards the bank's A11 when it has an assigned gateway on its normal forwarding path. It sends C91 with flag 0 to the gateway on bank client expiry. It sends C90 after a normal keepalive if the gateway has no live partner. C92 is the device disable control. The original fixed binding path sends C91 with flag 1 to the gateway. [Control contracts](../SIM_COMMAND_CONTRACTS_EN.md#4-ack-and-burst-retransmission)
+
+The relay forwards a valid A11 to the current authorized GoIP session. It sends C91 with flag 0 when the active bank socket closes. It sends C90 once after the next GoIP A1 or A3 if the route is still unavailable. The connection log includes A10, A11, A76, A77, and A93 without their payloads. On Linux, a bank response timeout records TCP acknowledgment status for the last complete card request when it is available.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SIM-08, UI-02 | The PostgreSQL socket tests check A11 forwarding, C91 with flag 0, C90 after the next keepalive, and TCP acknowledgment at a card response timeout. A test reconnects the bank after an APDU timeout and verifies that the relay does not replay the unknown exchange. Live recovery on the operator's slot remains open. |

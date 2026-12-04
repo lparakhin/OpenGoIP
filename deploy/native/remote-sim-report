@@ -120,7 +120,7 @@ JOIN device_connections e
 WHERE r.binding_id=:'closed_binding' AND e.service='sim'
   AND ((e.native_role=1 AND e.wire_id=:'slot_wire'::bigint)
     OR (e.native_role=2 AND e.wire_id=:'line_wire'::bigint
-        AND (e.native_command IN (0,50,200,201) OR e.result IN ('closed','rejected'))))
+        AND (e.native_command IN (0,50,90,91,200,201) OR e.result IN ('closed','rejected'))))
 ORDER BY e.last_at DESC, e.id DESC LIMIT 50;
 
 \echo 'APDU trace for the most recent closed exchange'

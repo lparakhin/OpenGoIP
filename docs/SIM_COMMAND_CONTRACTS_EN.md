@@ -89,6 +89,8 @@ In Scheduler rsmsg_create08057536 retains a copy of the finished bytes, socket/a
 
 send_binding_state90 in the server builder considered is sent directly. For control40..46 device handler, it is local; blanket echo is absent. job status after send - dispatched; the end is determined by the appropriate report/read-back/reconnect. TCP send success is not remote execution ACK. For restart, the result after communication loss can be unknown..
 
+On SIM Bank client expiry, the original Scheduler sends C91 with flag 0 to its assigned gateway. The normal keepalive handler sends C90 when the gateway has no active partner. The GHSFVT callback uses C90 for `MNOBND`. C92 changes the SIM Bank power policy through the device disable path. The fixed binding path uses C91 with flag 1 on the gateway. [Scheduler client expiry](../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805bd95_cli_expiry.c#L64) · [Scheduler keepalive](../research/implementation_spec/evidence/server/08059057_handle_keep_alive.c) · [GHSFVT callback](../research/firmware_analysis/results/g1_smb_module/annotated/0000c8b4_FUN_0000c8b4.c#L189)
+
 GS device rsmsg_create - Other implementation with different parameters, it cannot be replaced server struct. Repeats startup/keepalive/data differ by callsite. Retained extracts support retry-budget verification.20ms is not an APDU timeout. SMS UDP at its intervals, RADMIN at its continuous TCP stream.
 
 ## 5. Reset, stream and provider contract

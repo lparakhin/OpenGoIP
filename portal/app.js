@@ -198,6 +198,16 @@ async function connectionPage(spec,ticket){
     bank_registration_timeout:'SIM Bank sent startup reports and the slot registration timed out',
     bank_reset_tcp_acked:'SIM Bank TCP acknowledged the complete reset request',
     bank_reset_tcp_unacked:'TCP acknowledgment of the complete reset was pending at timeout',
+    bank_card_tcp_acked:'SIM Bank TCP acknowledged the complete card request',
+    bank_card_tcp_unacked:'TCP acknowledgment of the complete card request was pending at timeout',
+    bank_sim_change_report:'SIM Bank reported a card change',
+    bank_sim_unavailable_report:'SIM Bank reported the card unavailable',
+    bank_enable_report:'SIM Bank reported its slot enabled',
+    bank_imsi_report:'SIM Bank sent an IMSI report',
+    bank_iccid_report:'SIM Bank sent an ICCID report',
+    bank_card_unavailable_relay:'Card unavailable report forwarded to GoIP',
+    bank_binding_lost_sent:'Sent binding loss to GoIP',
+    bank_unbound_sent:'Sent unbound state to GoIP after SIM Bank path loss',
     bank_slot_disconnected:'SIM Bank slot TCP session closed',
     bank_slot_frame_rejected:'SIM Bank slot TCP session closed after a rejected frame',
     bank_reset_response_relay:'SIM Bank reset response forwarded to gateway',
@@ -235,7 +245,7 @@ async function connectionPage(spec,ticket){
         <td>${date(item.last_at)}</td><td>${esc(item.device_name||'Unknown device')}${item.endpoint?' · '+item.endpoint:''}</td>
         <td>${services[item.service]}<small>${esc(item.transport.toUpperCase().replace('_',' + '))}</small></td>
         <td><span class="badge ${item.result==='accepted'?'good':item.result==='rejected'?'bad':item.result==='pending'?'warn':''}">${results[item.result]}</span></td>
-        <td>${esc(reasons[item.reason]||'—')}${Number.isInteger(item.wire_id)?
+        <td>${esc(reasons[item.reason]||item.reason||'—')}${Number.isInteger(item.wire_id)?
           `<small>Reported ${reportedRoles[item.native_role]||'endpoint'} ${item.wire_id}${Number.isInteger(item.native_command)?' · Message '+item.native_command:''}${item.native_payload_bytes>0?' · '+item.native_payload_bytes+' bytes':''}</small>`:''}</td>
         <td><code>${esc(item.peer_ip)}</code></td><td>${esc(item.peer_port??'—')}</td><td>${item.count}</td>
       </tr>`).join('')}</tbody></table></div>`:'<div class="empty"><h3>No connection events</h3><p>Events appear after a listener receives a registration.</p></div>'}

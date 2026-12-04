@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository_version": "0.18-en",
-  "generated_on": "2026-12-03",
+  "generated_on": "2026-12-04",
   "files": [
     {
       "path": ".github/workflows/postgres-release.yml",
@@ -175,8 +175,8 @@
     },
     {
       "path": "deploy/native/remote-sim-report",
-      "bytes": 8175,
-      "sha256": "3671411767b1e67aea058f2a06b00d445a5d49c1a2fd48b85eddeed2d0434317"
+      "bytes": 8181,
+      "sha256": "56eb91094940f5bd702abcb05c18f432aab29284b9aafcbe318f9aadda63397e"
     },
     {
       "path": "deploy/native/server-ipv4",
@@ -260,8 +260,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 18674,
-      "sha256": "32585db64b0c496bc26fdb324296b2ac9447b93c05322d103566f021deb9f72a"
+      "bytes": 18941,
+      "sha256": "251ec63bc77d06bf82fd42f5f42b2dc2da750dc406ceff6c9de0bfc0a0c9bef2"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -340,8 +340,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 19095,
-      "sha256": "9fb8ef5cace34b1c28d0377ef50498185744ae2786615afa7dfadb8b59c555b3"
+      "bytes": 19362,
+      "sha256": "2af96ebe2cac3f9823acb3d9ee237f0136b87594e0c50461c6bbfcc4a7bb0582"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -365,8 +365,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 28701,
-      "sha256": "16a68812800e9537a467874e63b16e022160982eace3ef90c305ff8a66a0c715"
+      "bytes": 28872,
+      "sha256": "7e18205726bd1307ca3b7f4460833516bef9d37154b863897c23f6094891115e"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -440,8 +440,8 @@
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
-      "bytes": 15808,
-      "sha256": "4ddd153be1bf62f755afa5f373c1308c9809cf9b1ddc902cb00f460f5232e88a"
+      "bytes": 16214,
+      "sha256": "9a16d58ebdc1ae137802398b342c86355514864453b784d6d337271d79565595"
     },
     {
       "path": "docs/REPOSITORY_DELIVERY_EN.md",
@@ -470,8 +470,8 @@
     },
     {
       "path": "docs/SIM_COMMAND_CONTRACTS_EN.md",
-      "bytes": 14520,
-      "sha256": "424086a86e14dae520fc8674e6639c1bd86dc40783c1e90dcf1a040ba4cbc56d"
+      "bytes": 15294,
+      "sha256": "5e43a2d988b7b6e3e22c15ad938fa34edbf18c69992b56e4e90bd895c581c2bb"
     },
     {
       "path": "docs/SIM_CONTROL_LAB_EN.md",
@@ -695,8 +695,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 88343,
-      "sha256": "05517a4117dde4216154b3095c4639867ec6efcb2df16df0615a40b96a50f940"
+      "bytes": 89993,
+      "sha256": "a235bca574ae771e5cb0b51c7e22ea9c002bdacb9b6db81dbd2b49c628f2ec53"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1070,8 +1070,8 @@
     },
     {
       "path": "goipcontrol/native_sim_relay.py",
-      "bytes": 46501,
-      "sha256": "f8359e0b3c4591ee373b1f2adafb75eee920ec6943e061236b2afa251cbae0a0"
+      "bytes": 50199,
+      "sha256": "ac4df4b1a9f768edbf187eeada67624d7a5791e6c9e7cd8e8392123a5ed95446"
     },
     {
       "path": "goipcontrol/native_simbank.py",
@@ -1135,8 +1135,8 @@
     },
     {
       "path": "goipcontrol/remote_sim_listener.py",
-      "bytes": 31276,
-      "sha256": "f29b012f5238e5d65f3a66117b51b62b52ffa30ab6d5cd524ddf6c8540ba0d80"
+      "bytes": 31864,
+      "sha256": "2a2f3805bc2d9c90b8cda3ac5986aaffc29566e3bd9cd0d92eedcef2ef06b919"
     },
     {
       "path": "goipcontrol/remote_sim_registration.py",
@@ -1360,8 +1360,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 140651,
-      "sha256": "180f7a8af315c0e62d28c698f34d0f78999cfe40ee82e47394a3195f506f9838"
+      "bytes": 141358,
+      "sha256": "7878654dd697637ee0f33a4eaad38a9b0d8399610c7cebb75b25013167912a0d"
     },
     {
       "path": "portal/auth.py",
@@ -131140,8 +131140,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 95277,
-      "sha256": "4a88954228d1dc9b7cdd85c7d48e128d1ecf9214cd3e97ab5cf0c7c3c393528a"
+      "bytes": 96514,
+      "sha256": "a13e23a290c34a23c94ddb464d24884bb053e532f3c7acdf223fad65214326ce"
     },
     {
       "path": "tests_postgres/test_sim_control.py",

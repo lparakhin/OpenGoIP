@@ -158,7 +158,7 @@ ORDER BY last_at;
 SQL
 ```
 
-Look for a reset from the gateway (`card_reset_relay`), a reset response from the bank (`bank_reset_response_relay`), and a card response (`card_response_relay`). Check the reported SIM identity and cellular registration in **SIM bindings**. If the selected bank session sends no authenticated frame for 35 seconds while a request is pending, **Device connections** records `bank_slot_response_timeout`. Check for a new A1 from the selected slot. To check a slot with no new A1, read **SIM Bank slots** through the bank's RADMIN connection when it is available. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+Look for a reset from the gateway (`card_reset_relay`), a reset response from the bank (`bank_reset_response_relay`), and a card response (`card_response_relay`). Check the reported SIM identity and cellular registration in **SIM bindings**. If the selected bank session sends no authenticated frame for 35 seconds while a request is pending, **Device connections** records `bank_slot_response_timeout`. On Linux, `bank_card_tcp_acked` or `bank_card_tcp_unacked` shows if the bank TCP peer acknowledged the last complete card request at timeout. A card response is separate. Check for a new A1 from the selected slot. To check a slot with no new A1, read **SIM Bank slots** through the bank's RADMIN connection when it is available. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
 
 If the GoIP line sends no Remote SIM frame for 60 seconds, the listener closes its TCP session and records `gateway_sim_idle_timeout`. Look for a new **Accepted** Remote SIM event for that line. SMS Server events use a separate connection.
 
