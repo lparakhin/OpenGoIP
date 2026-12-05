@@ -212,6 +212,10 @@ class CryptoTests(unittest.TestCase):
         state = pptp_crypto.StatelessMppe(TRANSMIT_KEY)
         self.assertEqual(state.key.hex(), '405cb2247a7956e6e211007ae27b22d4')
         self.assertEqual(state.encrypt(b'test message').hex(), '9000041c255fc0023dc9a007ee40')
+        legacy = pptp_crypto.StatelessMppe(TRANSMIT_KEY[:8])
+        self.assertEqual(legacy.key.hex(), 'd1269ec49fa62e3e')
+        self.assertEqual(legacy.encrypt(b'test message').hex(), '9000ea98a212b48325fc443fba20')
+        self.assertEqual(legacy.encrypt(b'next message').hex(), '90019c4726186d94f489c83f5896')
 
     def test_stateless_mppe_skips_dropped_packets_and_rejects_replays(self):
         tx, rx = (pptp_crypto.StatelessMppe(RECEIVE_KEY) for _ in range(2))
@@ -302,6 +306,42 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         output = ipv4('10.243.84.1', '10.243.84.10')
         link.receive(output)
         decoder = pptp_crypto.StatelessMppe(TRANSMIT_KEY)
+        self.assertEqual(decoder.decrypt(sent[-1][4:]), b'\x00\x21' + output)
+
+    async def test_goip_negotiates_stateless_mppe_40_after_nak(self):
+        session, sent, response = self.session()
+        session.deliver(response)
+        ccp, ipcp = sent[-2:]
+        self.assertEqual(ccp[8:], bytes.fromhex('12 06 01 00 00 40'))
+        mppe_40 = bytes.fromhex('12 06 01 00 00 20')
+        ip_request = bytes.fromhex('03 06 00 00 00 00')
+        dns_request = bytes.fromhex('81 06 00 00 00 00 83 06 00 00 00 00')
+        session.deliver(ppp_control(0x8021, 1, 1, ip_request + dns_request))
+        self.assertEqual(sent[-1], ppp_control(0x8021, 4, 1, dns_request))
+        session.deliver(ppp_control(0x80fd, 1, 1, mppe_40))
+        self.assertEqual(sent[-1], ppp_control(0x80fd, 2, 1, mppe_40))
+        session.deliver(ppp_control(0x80fd, 3, ccp[5], mppe_40))
+        retry = sent[-1]
+        self.assertEqual(retry, ppp_control(0x80fd, 1, retry[5], mppe_40))
+        self.assertNotEqual(retry[5], ccp[5])
+        session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
+        session.deliver(ppp_control(0x8021, 1, 2, ip_request))
+        assigned_ip = bytes.fromhex('03 06 0a f3 54 0a')
+        self.assertEqual(sent[-1], ppp_control(0x8021, 3, 2, assigned_ip))
+        session.deliver(ppp_control(0x8021, 1, 3, assigned_ip))
+        self.assertIsNone(session.link)
+        session.deliver(ppp_control(0x80fd, 2, ccp[5], ccp[8:]))
+        self.assertIsNone(session.link)
+        session.deliver(ppp_control(0x80fd, 2, retry[5], mppe_40))
+        self.assertIsNotNone(session.link)
+
+        packet = ipv4('10.243.84.10', '10.243.84.1')
+        peer = pptp_crypto.StatelessMppe(RECEIVE_KEY[:8])
+        session.deliver(b'\xff\x03\x00\xfd' + peer.encrypt(b'\x00\x21' + packet))
+        self.assertEqual(session.link.packets, [packet])
+        output = ipv4('10.243.84.1', '10.243.84.10')
+        session.link.receive(output)
+        decoder = pptp_crypto.StatelessMppe(TRANSMIT_KEY[:8])
         self.assertEqual(decoder.decrypt(sent[-1][4:]), b'\x00\x21' + output)
 
     async def test_wrong_password_duplicate_session_and_revocation(self):

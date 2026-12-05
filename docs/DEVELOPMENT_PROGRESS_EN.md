@@ -170,3 +170,5 @@ The native Device VPN uses OpenGoIP modules for PPTP control, enhanced GRE, PPP,
 Device VPN refreshes the PPTP listener state and reports startup failures. It shows the SIM Server settings by device after Remote SIM starts listening. The PostgreSQL and portal DOM checks passed. [Stage 15 report](stage_reports/15_RESULT_EN.md#live-device-vpn-status-and-sim-server-settings)
 
 The Device VPN account timer uses each device's own RADMIN password. It can enroll devices with an empty inventory serial when the accepted RADMIN registration identifies them by serial number. The portal displays accounts as they become available. [Stage 15 report](stage_reports/15_RESULT_EN.md#provision-pptp-accounts-from-radmin)
+
+The GoIP gateway reached CHAP Success on the VPS and requested 40-bit stateless MPPE. The PPP session now negotiates this mode from the device's CCP messages. [Stage 15 report](stage_reports/15_RESULT_EN.md#negotiate-40-bit-mppe-for-goip)

@@ -25,7 +25,9 @@ IPV4 = 0x0021
 MPPE = 0x00fd
 CONFIGURE, ACK, NAK, REJECT = 1, 2, 3, 4
 TERMINATE, TERMINATE_ACK = 5, 6
-MPPE_OPTION = bytes.fromhex('12 06 01 00 00 40')
+MPPE_128 = bytes.fromhex('12 06 01 00 00 40')
+MPPE_40 = bytes.fromhex('12 06 01 00 00 20')
+MPPE_KEY_LENGTHS = {MPPE_128: 16, MPPE_40: 8}
 MS_CHAP_V2 = bytes.fromhex('03 05 c2 23 81')
 POOL = ipaddress.IPv4Network('10.243.84.0/24')
 LOCAL = POOL[1]
@@ -178,6 +180,7 @@ class PppSession:
         self.our_mru = MTU
         self.challenge = None
         self.chap_success = None
+        self.receive_mppe_option = MPPE_128
         self.transmit_mppe = None
         self.receive_mppe = None
 
@@ -255,12 +258,19 @@ class PppSession:
                 del self.pending[protocol]
             elif protocol == LCP and code in (NAK, REJECT):
                 self.adjust_lcp(code, body, request)
+            elif protocol == CCP and code == NAK and request == MPPE_128 and body == MPPE_40:
+                self.receive_mppe_option = MPPE_40
+                self.request(CCP, CONFIGURE, MPPE_40)
             elif code in (NAK, REJECT):
                 self.done.set()
         if self.challenge is None and LCP in self.our_acks and LCP in self.peer_options:
             self.challenge = secrets.token_bytes(16)
             self.request(CHAP, 1, b'\x10' + self.challenge + b'OpenGoIP')
         if self.account and self.link is None and {CCP, IPCP} <= self.our_acks and {CCP, IPCP} <= self.peer_options.keys():
+            # A Configure-Request selects the decompressor at its sender.
+            transmit_key, receive_key = self.mppe_keys
+            self.transmit_mppe = pptp_crypto.StatelessMppe(transmit_key[:MPPE_KEY_LENGTHS[self.peer_options[CCP]]])
+            self.receive_mppe = pptp_crypto.StatelessMppe(receive_key[:MPPE_KEY_LENGTHS[self.receive_mppe_option]])
             self.link = self.make_link(self.account.address, self.peer_mru, self.send_ip)
             self.timer.cancel()
             self.timer = None
@@ -280,8 +290,8 @@ class PppSession:
             rejected = b''.join(item for item in offered if item[0] != 18 or len(item) != 6)
             if rejected:
                 return REJECT, rejected
-            if offered != [MPPE_OPTION]:
-                return NAK, MPPE_OPTION
+            if body not in MPPE_KEY_LENGTHS:
+                return NAK, self.receive_mppe_option
         else:
             rejected = b''.join(item for item in offered if item[0] != 3 or len(item) != 6)
             if rejected:
@@ -341,12 +351,11 @@ class PppSession:
             return
         self.account = account
         hash_hash = pptp_crypto.md4(password_hash)
-        tx, rx = pptp_crypto.mppe_server_keys(hash_hash, expected)
-        self.transmit_mppe, self.receive_mppe = pptp_crypto.StatelessMppe(tx), pptp_crypto.StatelessMppe(rx)
+        self.mppe_keys = pptp_crypto.mppe_server_keys(hash_hash, expected)
         success = pptp_crypto.authenticator_response(hash_hash, expected, challenge) + b' M=Access granted'
         self.chap_success = ident, body, success
         self.send(CHAP, 3, ident, success)
-        self.request(CCP, CONFIGURE, MPPE_OPTION)
+        self.request(CCP, CONFIGURE, self.receive_mppe_option)
         self.request(IPCP, CONFIGURE, b'\x03\x06' + LOCAL.packed)
 
     def send_ip(self, packet):

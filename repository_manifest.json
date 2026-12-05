@@ -285,8 +285,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 27836,
-      "sha256": "2304b305741ae5611b50e74e8c53dbf584fb4220e3a5e997fa5346866ba4a64d"
+      "bytes": 28076,
+      "sha256": "d5688c6ff83dd31c50e594e97d4fee724069d221f681aa5b39f68e1c35b4d7f1"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -365,8 +365,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 25710,
-      "sha256": "8cf65bc2835387fa6544dca93a743860a4401ccb2c74e59cd240ba0664ac6f8f"
+      "bytes": 25793,
+      "sha256": "f514f264662c067bf84d7efe7f44b7e5280cd9c30b826d575f0cc98fa7661632"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -390,8 +390,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 35517,
-      "sha256": "e73ed825137cf35d45728faf6ad7abc9f48c4734606832f926f5320871409b4c"
+      "bytes": 35611,
+      "sha256": "e657ed1cf97e2a0b65b62e44164bf0686cc9b0364197c14968cc8deef1603e99"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -720,8 +720,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 147014,
-      "sha256": "8a8d167c07b4d6b3a28bfcbd37129351b53d5a80a007079e10f6d3dab57ef063"
+      "bytes": 148427,
+      "sha256": "adf1b9ff78df28fb144e7fc71f779d777be62325ffaa4f9bcba719272db31b4a"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1160,8 +1160,8 @@
     },
     {
       "path": "goipcontrol/pptp_ppp.py",
-      "bytes": 14564,
-      "sha256": "6b5cd45fbc2b133ff8506b4268734f1bd8740c45407ea856cbd96b6c5e8139a2"
+      "bytes": 15185,
+      "sha256": "b71665292d16ab4fe30aa9afe9030ddc3774f5ec997a6b0b7031d87a8905458f"
     },
     {
       "path": "goipcontrol/pptp_server.py",
@@ -1340,8 +1340,8 @@
     },
     {
       "path": "goipcore/pptp_crypto.py",
-      "bytes": 4183,
-      "sha256": "3f8cbcc4a3f0ac317f5555f7e96d10527f9e69a36b9c9602ab919792516ff80e"
+      "bytes": 4548,
+      "sha256": "a1c6b2b56e2c3415df98f115edefe209e7080da3772ec8f4676943259870aab7"
     },
     {
       "path": "goipcore/remote.py",
@@ -131100,8 +131100,8 @@
     },
     {
       "path": "tests/test_native_pptp.py",
-      "bytes": 14959,
-      "sha256": "0afa87fb3af5ae268efab2a052fcd00f10b8752d1ee1e40e396207cf9f4fe817"
+      "bytes": 17269,
+      "sha256": "80c223a07d02ecee1ec397351f39f443160961683673e85445fe30981e0acf3b"
     },
     {
       "path": "tests/test_network.py",
