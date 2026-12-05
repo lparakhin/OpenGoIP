@@ -176,7 +176,7 @@ if [[ $with_pptp == true ]]; then
     install -m 0700 "$native/opengoip-pptp-ppp-down" /var/lib/opengoip-pptp/ppp/ip-down
     install -m 0755 "$native/opengoip-pptp" "$native/opengoip-pptp-pppd" /usr/local/libexec/
     install -m 0644 "$native/opengoip-pptp.service" "$native/opengoip-pptp-control.socket" \
-        "$native/opengoip-pptp-control@.service" /etc/systemd/system/
+        "$native/opengoip-pptp-control@.service" "$native/opengoip-pptp-sync.timer" /etc/systemd/system/
 fi
 systemctl daemon-reload
 
@@ -313,7 +313,7 @@ server {
 NGINX
 install_nginx "$scratch/https.conf" /etc/nginx/conf.d/opengoip-ip-https.conf
 if [[ $with_pptp == true ]]; then
-    systemctl enable opengoip-pptp.service opengoip-pptp-control.socket
+    systemctl enable opengoip-pptp.service opengoip-pptp-control.socket opengoip-pptp-sync.timer
 fi
 systemctl enable --now opengoip.target
 

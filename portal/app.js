@@ -181,19 +181,28 @@ async function pptpPage(spec,ticket){
     content.innerHTML=pageHead(spec)+'<div class="notice">PPTP is unavailable. Run the native installer with <code>--with-pptp</code> on this VPS to add the service.</div>';
     return;
   }
-  const peers=new Map(state.peers.map(peer=>[peer.device_id,peer]));
   const rules=state.firewall||{};
   const firewallBackend=({nftables:'nftables',ufw:'UFW',firewalld:'firewalld'})[rules.backend]||'Unavailable';
   const ruleLabel=value=>({
     present:'Rule present',missing:'Rule missing',not_required:'No separate input chain',unknown:'Unavailable',
   })[value]||'Unavailable';
-  const availableDevices=Object.values(cache.devices||{}).filter(device=>device.enabled&&
-    ['gateway','simbank'].includes(device.kind)&&!peers.has(device.id));
+  const passwordSources=state.password_sources||[];
+  const passwordSource=state.password_source??null;
+  const sourceNotice=({
+    ready:'Accounts update automatically from device serial numbers. Use Refresh to check the latest account list.',
+    missing:'Save a RADMIN password for an enabled gateway or SIM Bank to create PPTP accounts.',
+    choose_source:'RADMIN passwords differ. Select the device whose password all PPTP accounts will use.',
+    source_unavailable:'The selected device no longer has an available RADMIN password. Select a password source.',
+    unsupported:'The RADMIN password contains characters that the device PPTP clients may not accept. Select a compatible source.',
+  })[state.password_status]||'';
+  const waitingLabels={serial_missing:'Waiting for serial number',serial_invalid:'Unsupported serial number',
+    serial_duplicate:'Duplicate serial number',pending:'Waiting for account synchronization'};
+  const revoked=new Set(state.revoked||[]);
+  const waiting=(state.waiting||[]).filter(peer=>!revoked.has(peer.device_id));
   const rows=state.peers.map(peer=>`<tr>
     <td>${esc(entityName('devices',peer.device_id))}</td><td><code>${esc(peer.username)}</code></td>
     <td>${esc(peer.address)}</td><td>${badge(peer.connected?'online':'offline')}</td>
     <td class="row-actions">
-      <button type="button" data-pptp-edit="${esc(peer.device_id)}" ${cache.devices?.[peer.device_id]?.enabled?'':'disabled'}>Change password</button>
       <button type="button" data-pptp-revoke="${esc(peer.device_id)}">Revoke</button>
     </td></tr>`).join('');
   content.innerHTML=pageHead(spec)+notice()+`
@@ -216,11 +225,26 @@ async function pptpPage(spec,ticket){
       <p class="notice" id="pptp-firewall-result" role="status" hidden></p>
     </section>
     <section class="panel">
-      <div class="panel-title"><h2>Device accounts</h2>
-        <button id="pptp-add" type="button" ${availableDevices.length?'':'disabled'}>Add device account</button></div>
+      <div class="panel-title"><h2>Shared PPTP password</h2></div>
+      <form class="module-row" id="pptp-password-source">
+        <label>RADMIN password source<select name="source">
+          <option value="">Automatic (matching RADMIN passwords)</option>
+          ${passwordSource&&!passwordSources.includes(passwordSource)?`<option value="${esc(passwordSource)}" selected disabled>Selected device unavailable</option>`:''}
+          ${passwordSources.map(id=>`<option value="${esc(id)}" ${passwordSource===id?'selected':''}>${esc(entityName('devices',id))}</option>`).join('')}
+        </select></label>
+        <button type="submit" ${passwordSource||passwordSources.length?'':'disabled'}>Save password source</button>
+      </form>
+      <div class="module-row">${esc(sourceNotice)}</div>
+      <p class="notice" id="pptp-accounts-result" role="status" hidden></p>
+    </section>
+    <section class="panel">
+      <div class="panel-title"><h2>Device accounts</h2></div>
       ${rows?`<div class="table-wrap"><table><thead><tr><th>Device</th><th>PPTP username</th><th>Tunnel IP</th>
         <th>Connection</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:
-        '<div class="module-row">No device accounts configured.</div>'}
+        '<div class="module-row">No active device accounts.</div>'}
+      ${waiting.map(peer=>`<div class="module-row"><span>${esc(entityName('devices',peer.device_id))}</span><span>${esc(waitingLabels[peer.reason])}</span></div>`).join('')}
+      ${[...revoked].map(id=>`<div class="module-row"><span>${esc(entityName('devices',id))} · Revoked</span>
+        <button type="button" data-pptp-restore="${esc(id)}">Restore access</button></div>`).join('')}
     </section>`;
   const result=$('#pptp-result');
   const change=async(button,path,method,body,feedback=result)=>{
@@ -242,57 +266,25 @@ async function pptpPage(spec,ticket){
   $('#pptp-firewall-apply').onclick=event=>{
     void change(event.currentTarget,'server/pptp/firewall','POST',{},$('#pptp-firewall-result'));
   };
-  $('#pptp-add').onclick=()=>pptpAccountDialog(availableDevices);
-  for(const button of content.querySelectorAll('[data-pptp-edit]')){
-    button.onclick=()=>pptpAccountDialog([cache.devices[button.dataset.pptpEdit]],true);
+  const accountsResult=$('#pptp-accounts-result');
+  $('#pptp-password-source').onsubmit=event=>{
+    event.preventDefault();
+    const form=event.currentTarget;
+    const source=form.elements.source.value||null;
+    if(source===passwordSource||!state.active||confirm('Changing the shared password can disconnect all active PPTP tunnels. Continue?')){
+      void change(form.querySelector('button'), 'server/pptp', 'PATCH', {password_source:source}, accountsResult);
+    }
+  };
+  for(const button of content.querySelectorAll('[data-pptp-restore]')){
+    button.onclick=()=>void change(button,`server/pptp/peers/${encodeURIComponent(button.dataset.pptpRestore)}`,'POST',{},accountsResult);
   }
   for(const button of content.querySelectorAll('[data-pptp-revoke]')){
     button.onclick=()=>{
       if(confirm('Revoke this PPTP account? This disconnects active PPTP tunnels.')){
-        void change(button,`server/pptp/peers/${encodeURIComponent(button.dataset.pptpRevoke)}`,'DELETE',{});
+        void change(button,`server/pptp/peers/${encodeURIComponent(button.dataset.pptpRevoke)}`,'DELETE',{},accountsResult);
       }
     };
   }
-}
-
-function pptpAccountDialog(devices,edit=false){
-  modal(edit?'Change PPTP password':'Add PPTP device account',`
-    <form id="pptp-account-form" class="settings-form">
-      <label>Device<select name="device_id" required>${devices.map(device=>`<option value="${esc(device.id)}">${esc(device.name)}</option>`).join('')}</select></label>
-      <label>PPTP username<input name="username" readonly></label>
-      <label>Password<input name="password" type="password" required minlength="16" maxlength="64"
-        pattern="[A-Za-z0-9][A-Za-z0-9_.\\-]{15,63}" autocomplete="new-password"></label>
-      <button id="pptp-generate" type="button">Generate password</button>
-      <p class="field-hint">Copy the password before saving. Saving while the server is enabled disconnects active PPTP tunnels.</p>
-      <p id="pptp-account-error" class="error" role="alert"></p>
-      <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save account</button></div>
-    </form>`);
-  const form=$('#pptp-account-form');
-  const {device_id:device,username,password}=form.elements;
-  const setUsername=()=>{username.value='goip-'+device.value;};
-  device.onchange=setUsername;
-  setUsername();
-  $('#pptp-generate').onclick=()=>{
-    password.value=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
-    password.type='text';
-    password.select();
-  };
-  form.onsubmit=async event=>{
-    event.preventDefault();
-    const button=form.querySelector('button[type="submit"]');
-    button.disabled=true;
-    try{
-      await api(`server/pptp/peers/${encodeURIComponent(device.value)}`,{method:'POST',
-        body:JSON.stringify({password:password.value})});
-      password.value='';
-      $('#modal').close();
-      await load();
-    }catch(error){
-      $('#pptp-account-error').textContent=error.message;
-      button.disabled=false;
-    }
-  };
-  $('#modal').addEventListener('close',()=>{password.value='';},{once:true});
 }
 
 const networkFilters={domain:'CS',roaming:'',site_id:'',home_plmn:'',serving_plmn:''};
@@ -1448,7 +1440,7 @@ function setupSmsRows(count,previous=[]){
   }).join('');
 }
 function setupSections(data={}){
-  const {items=[],sim:simItems=[],setup,capacity=0,primary,serial='',name=''}=data;
+  const {items=[],sim:simItems=[],setup,capacity=0,primary,name=''}=data;
   const remote=items.find(item=>item.protocol==='radmin'), sim=simItems[0];
   const smsEntries=Array.from({length:capacity},(_,i)=>{
     const entry=items.find(item=>item.protocol==='sms'&&item.line===i+1);
@@ -1473,10 +1465,9 @@ function setupSections(data={}){
       </details>`);
   return `${primary==='sim'?simSection+radminSection+smsSection:radminSection+smsSection+simSection}
     ${setupService('provision','Auto-provision · HTTP 3977',Boolean(setup?.provision_url),`
-      <label>Device serial number<input name="setup_serial" maxlength="64" value="${esc(serial)}"></label>
       <label>Firmware profile<select name="setup_profile" data-profile="${esc(setup?.profile||'')}" required></select></label>
       <label>Refresh interval, seconds<input name="setup_refresh" type="number" min="0" max="86400" required value="${setup?.profile?setup.refresh_seconds:600}"></label>
-      <p class="field-hint">Leave the serial number empty to learn it from the first authorized profile download.</p>
+      <p class="field-hint">Leave the device serial number empty to learn it from the first authorized profile download.</p>
       ${setup?.provision_url?`
         <label>Provision Server URL<input data-provision-url type="password" readonly value="${esc(setup.provision_url)}"></label>
         <div class="modal-actions"><button type="button" data-copy-provision>Copy Provision Server URL</button></div>
@@ -1531,12 +1522,13 @@ function deviceSetupRequest(form,data){
   const count=Number(data.capacity||form.dataset.capacity);
   return {
     source_ip:data.setup_source?.trim()||null,
+    serial:data.setup_serial?.trim(),
     radmin:selected('radmin')?{wire_id:data.setup_radmin_id,secret:data.setup_radmin_secret}:null,
     sms:selected('sms')?Array.from({length:count},(_,i)=>({line:i+1,wire_id:data[`setup_sms_id_${i+1}`],
       secret:data[`setup_sms_secret_${i+1}`]})):null,
     sim:selected('sim')?{base_id:Number(data.setup_base_id),transport:data.setup_transport,
       secret:data.setup_sim_secret,encryption_key:data.setup_cipher||'',data_format:kind==='simbank'?'':data.setup_format}:null,
-    provision:selected('provision')?{profile:data.setup_profile,refresh_seconds:Number(data.setup_refresh),serial:data.setup_serial.trim()}:null,
+    provision:selected('provision')?{profile:data.setup_profile,refresh_seconds:Number(data.setup_refresh)}:null,
   };
 }
 async function showDeviceSetup(id){
@@ -1553,7 +1545,8 @@ async function showDeviceSetup(id){
     <div class="entity-form-fields">
       ${data.server_address?`<p class="field-hint">Server address for the device <code>${esc(data.server_address)}</code></p>`:''}
       ${status?`<ul class="device-registration-status">${status}</ul>`:'<p class="field-hint">No device credentials saved.</p>'}
-      ${data.credential_store_ready?`<fieldset data-setup-fields-all>${setupSections({...data,name,primary})}</fieldset>`:
+      ${data.credential_store_ready?`<label>Serial number<input name="setup_serial" maxlength="64" value="${esc(data.serial)}"></label>
+        <fieldset data-setup-fields-all>${setupSections({...data,name,primary})}</fieldset>`:
         '<p>Configure the gateway credential store on the server first.</p>'}
     </div>
     <p id="form-error" class="error" role="alert"></p>
@@ -1611,6 +1604,8 @@ function createForm(){
   const bank=route()==='banks';
   const inventory=managed?`
     <input type="hidden" name="kind" value="${bank?'simbank':'gateway'}">
+    <label>Serial number<input name="serial" maxlength="64"></label>
+    <p class="field-hint">OpenGoIP uses this serial number as the PPTP username.</p>
     <fieldset data-setup-fields-all>${setupSections({capacity:bank?32:1,primary:bank?'sim':'radmin'})}</fieldset>
     <details data-inventory-details><summary>Inventory options</summary>
       <label><input type="checkbox" data-enable-setup checked> Set up device connections</label>
@@ -1856,7 +1851,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     await Promise.all([showNetworkDetail(button.dataset.detail),
       ...Array.from(document.querySelectorAll('#modal-content [data-card-diagnostics]'),showCardDiagnostics)]);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
-document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id==='pptp-account-form'||form.id.startsWith('subscription-'))return;
+document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id==='pptp-password-source'||form.id.startsWith('subscription-'))return;
 if(form.id==='ussd-menu-form'){
   const action=e.submitter?.value||'reply';
   const body={action,step_id:Number(form.dataset.step)};

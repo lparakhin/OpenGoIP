@@ -33,8 +33,11 @@ try {
   const console = new VirtualConsole();
   const failures = [];
   let softsimWrites = 0;
+  const pptpDevice = 'a'.repeat(32);
+  const pptpSerial = 'GOIP1E1BT160110648';
   const pptp = {available: true, active: true, enabled: true, server: '192.0.2.10',
-    sim_server: '10.243.84.1', peers: [],
+    sim_server: '10.243.84.1', peers: [], revoked: [], waiting: [],
+    password_sources: [pptpDevice], password_source: null, password_status: 'choose_source',
     firewall: {backend: 'nftables', tcp_1723: 'missing', gre: 'present'}};
   console.on('jsdomError', error => {
     if (!String(error.message).includes('Could not parse CSS')) failures.push(String(error.message));
@@ -57,10 +60,11 @@ try {
             pptp.firewall.tcp_1723 = 'present';
             return Response.json({ok: true});
           }
-          if (options.method === 'POST') {
-            const id = String(path).split('/').at(-1);
-            assert.ok(JSON.parse(options.body).password.length >= 16);
-            pptp.peers = [{device_id: id, username: 'goip-' + id, address: '10.243.84.10', connected: false}];
+          if (options.method === 'PATCH') {
+            assert.deepEqual(JSON.parse(options.body), {password_source: pptpDevice});
+            pptp.password_source = pptpDevice;
+            pptp.password_status = 'ready';
+            pptp.peers = [{device_id: pptpDevice, username: pptpSerial, address: '10.243.84.10', connected: false}];
             return Response.json({ok: true});
           }
           return Response.json(pptp);
@@ -110,14 +114,15 @@ try {
       assert.equal(document.querySelector('#pptp-firewall-gre').textContent, 'Rule present');
       document.querySelector('#pptp-firewall-apply').click();
       await waitFor(() => document.querySelector('#pptp-firewall-tcp')?.textContent === 'Rule present', 'PPTP firewall repair');
-      document.querySelector('#pptp-add').click();
-      const account = document.querySelector('#pptp-account-form');
-      assert.match(account.elements.username.value, /^goip-[0-9a-f]{32}$/);
-      account.elements.password.value = 'Pptp-Browser-Fixture';
-      account.dispatchEvent(new window.Event('submit', {bubbles: true, cancelable: true}));
+      assert.match(document.querySelector('#content').textContent, /RADMIN passwords differ/);
+      const source = document.querySelector('#pptp-password-source');
+      window.confirm = () => true;
+      source.elements.source.value = pptpDevice;
+      source.dispatchEvent(new window.Event('submit', {bubbles: true, cancelable: true}));
       await waitFor(() => document.querySelector('[data-pptp-revoke]'), 'PPTP device account');
       assert.match(document.querySelector('#content').textContent, /10\.243\.84\.10/);
-      assert.doesNotMatch(document.querySelector('#content').textContent, /Pptp-Browser-Fixture/);
+      assert.match(document.querySelector('#content').textContent, new RegExp(pptpSerial));
+      assert.equal(document.querySelector('#pptp-password-source input[type=password]'), null);
     }
     if (hash === '#webhooks' && backend === 'postgres') {
       assert.match(document.querySelector('#content').textContent, /Open the portal over HTTPS to use integrations/);

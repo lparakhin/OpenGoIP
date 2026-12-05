@@ -1,0 +1,12 @@
+[Unit]
+Description=Update OpenGoIP PPTP accounts from device inventory
+PartOf=opengoip.target
+
+[Timer]
+OnActiveSec=1s
+OnUnitInactiveSec=15s
+AccuracySec=1s
+Unit=opengoip@sync-pptp-accounts.service
+
+[Install]
+WantedBy=opengoip.target

@@ -851,3 +851,12 @@ The administrator can apply the firewall rules while PPTP is active. The host se
 |---|---|
 | DIST-05, SEC-03, SIM-06 | `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh --ui` passed seven tests for the host service and management API and the 25-section portal DOM check. [Host and API tests](../../tests_postgres/test_pptp.py) · [Portal check](../../tools/smoke_english_ui.mjs) |
 | DIST-05, SEC-03 | Linux network namespace checks verified nftables and UFW rule detection and repair. An established Remote SIM TCP connection stayed open during an atomic rebuild of the tunnel rules. The firewalld check used the installed rich rule parser and simulated runtime responses. Device and provider firewall tests on the VPS remain pending. [Ingress rules](../../deploy/native/opengoip-ports) · [Tunnel rules](../../deploy/native/opengoip-pptp) |
+
+## Automatic PPTP accounts
+
+The native account timer reads committed inventory and RADMIN settings. It uses unique serial numbers for enabled gateways and SIM Banks. If saved RADMIN passwords differ, the administrator selects the source device. Disabled, deleted, revoked, or ambiguous inventory entries cannot authenticate. The service retains the tunnel address when it updates an existing username. The first synchronization also restores the recorded revocations from the previous release. The portal and audit records omit the shared secret. [Synchronization timer](../../deploy/native/opengoip-pptp-sync.timer) · [Deployment procedure](../NATIVE_DEPLOYMENT_EN.md#add-the-optional-pptp-device-vpn)
+
+| Requirements | Verification |
+|---|---|
+| DIST-05, SEC-03, SIM-06 | `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh --ui` passed eight tests and the 25-section portal DOM check. They cover automatic enrollment, mixed RADMIN passwords, duplicate serial numbers, address preservation, revocation migration, CHAP output, and authorized password source selection. [Host and API tests](../../tests_postgres/test_pptp.py) · [Portal check](../../tools/smoke_english_ui.mjs) |
+| DIST-05, COMP-P0-03 | The device setup and gateway registration modules passed 20 tests. `systemctl --root` verified that the timer enables under `opengoip.target`. Live PPTP authentication on the gateway, SIM Bank, and VPS remains pending. [Installer](../../deploy/install-native.sh) |
