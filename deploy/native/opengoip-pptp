@@ -16,8 +16,7 @@ import time
 
 
 STATE = Path('/var/lib/opengoip-pptp')
-RUN = Path('/run/opengoip-pptp')
-PPP_DEVICE = Path('/dev/ppp')
+TUN_DEVICE = Path('/dev/net/tun')
 POOL = ipaddress.IPv4Network('10.243.84.0/24')
 LOCAL = str(POOL[1])
 SERVICE = 'opengoip-pptp.service'
@@ -28,12 +27,12 @@ USERNAME = re.compile('[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
 PASSWORD = re.compile(r'[A-Za-z0-9_.@+!%:,=/\-]{1,128}')
 MAX_REQUEST = 256 * 1024
 STARTUP_ERRORS = {
-    'ppp_missing': 'The VPS does not expose /dev/ppp. Enable PPP support on the VPS.',
-    'ppp_unavailable': 'The PPTP service cannot open /dev/ppp. Check PPP permissions on the VPS.',
+    'tun_missing': 'The VPS does not expose /dev/net/tun. Enable TUN support on the VPS.',
+    'tun_unavailable': 'The PPTP service cannot open /dev/net/tun. Check TUN permissions on the VPS.',
     'route_overlap': f'The PPTP subnet {POOL} overlaps a route on the VPS.',
     'isolation_failed': 'PPTP could not load its tunnel firewall rules. Check the service journal.',
     'readiness_check': 'PPTP could not check TCP 1723. Check iproute2 and the service journal.',
-    'listener_timeout': 'The PPTP daemon did not listen on TCP 1723. Check the service journal.',
+    'listener_timeout': 'The OpenGoIP PPTP listener did not open TCP 1723. Check the service journal.',
 }
 
 
@@ -200,8 +199,6 @@ def apply(state, updated, public):
                 command('/usr/bin/systemctl', 'start', SERVICE, timeout=16)
             elif restart:
                 command('/usr/bin/systemctl', 'restart', SERVICE, timeout=16)
-            elif previous != current:
-                write_chap(updated)
         elif state['enabled'] or was_active:
             command('/usr/bin/systemctl', 'stop', SERVICE, timeout=20)
             if was_active:
@@ -312,36 +309,23 @@ table inet {TABLE} {{
 '''
 
 
-def write_chap(state):
-    write_file(STATE / 'ppp' / 'chap-secrets', ''.join(
-        f"{peer['username']} opengoip \"{state['password']}\" {peer['address']}\n"
-        for peer in active_accounts(state).values()
-    ))
-
-
 def prepare(public):
     (STATE / 'startup-error').unlink(missing_ok=True)
-    if not PPP_DEVICE.is_char_device():
-        command('/usr/sbin/modprobe', 'ppp_generic', check=False)
-    if not PPP_DEVICE.is_char_device():
-        fail_startup('ppp_missing')
+    if not TUN_DEVICE.is_char_device():
+        command('/usr/sbin/modprobe', 'tun', check=False)
+    if not TUN_DEVICE.is_char_device():
+        fail_startup('tun_missing')
     try:
-        with PPP_DEVICE.open('r+b', buffering=0):
+        with TUN_DEVICE.open('r+b', buffering=0):
             pass
     except OSError:
-        fail_startup('ppp_unavailable')
-    command('/usr/sbin/modprobe', 'ppp_mppe', check=False)
+        fail_startup('tun_unavailable')
     routes = json.loads(command('/usr/sbin/ip', '-j', '-4', 'route', 'show', 'table', 'all').stdout)
     for route in routes:
         destination = route.get('dst', 'default')
         if (destination != 'default' and not route.get('dev', '').startswith('ogpptp')
                 and POOL.overlaps(ipaddress.IPv4Network(destination, strict=False))):
             fail_startup('route_overlap')
-    write_chap(read_state())
-    write_file(RUN / 'pptpd.conf',
-               f'listen {public}\n'
-               'delegate\nconnections 240\nnoipparam\n'
-               'option /etc/ppp/opengoip-options\nppp /usr/local/libexec/opengoip-pptp-pppd\n')
     with firewall_lock():
         try:
             command('/usr/sbin/nft', '-f', '-', data=firewall(public))
@@ -386,7 +370,6 @@ def main():
                 subprocess.run([PORTS, 'pptp-close'], check=True, timeout=6)
             finally:
                 command('/usr/sbin/nft', 'delete', 'table', 'inet', TABLE, check=False)
-                (STATE / 'ppp' / 'chap-secrets').unlink(missing_ok=True)
         return 0
     if action in ('peer-up', 'peer-down'):
         peer_link(action, *sys.argv[2:])

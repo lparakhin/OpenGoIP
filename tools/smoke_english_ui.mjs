@@ -37,7 +37,7 @@ try {
   const pptpSerial = 'GOIP1E1BT160110648';
   const pptp = {available: true, active: false, enabled: true, server: '192.0.2.10',
     sim_server: '10.243.84.1', peers: [], revoked: [], waiting: [],
-    startup_error: 'The VPS does not expose /dev/ppp.',
+    startup_error: 'The VPS does not expose /dev/net/tun.',
     password_sources: [pptpDevice], password_source: null, password_status: 'choose_source',
     firewall: {backend: 'nftables', tcp_1723: 'missing', gre: 'present'}};
   console.on('jsdomError', error => {
@@ -117,7 +117,7 @@ try {
       !document.querySelector('#content .loading'), hash);
     english(document.querySelector('#content').textContent, hash);
     if (hash === '#pptp') {
-      assert.match(document.querySelector('#pptp-result').textContent, /\/dev\/ppp/);
+      assert.match(document.querySelector('#pptp-result').textContent, /\/dev\/net\/tun/);
       document.querySelector('#pptp-start').click();
       await waitFor(() => document.querySelector('#pptp-result')?.hidden && !document.querySelector('#pptp-start'),
         'PPTP startup retry');

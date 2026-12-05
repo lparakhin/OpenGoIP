@@ -1,2 +1,0 @@
-#!/bin/sh
-exec /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp peer-up "$1" "$4" "$5"

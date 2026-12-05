@@ -69,7 +69,10 @@ apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl iproute2 nftables nginx openssl postgresql python3-venv
 if [[ -f /etc/systemd/system/opengoip-pptp-control.socket ]]; then with_pptp=true; fi
 if [[ $with_pptp == true ]]; then
-    bash "$native/install-pptp-runtime"
+    if systemctl is-active --quiet pptpd.service || systemctl is-enabled --quiet pptpd.service; then
+        fail 'An independent pptpd service is configured. Disable it before installing OpenGoIP PPTP.'
+    fi
+    apt-get install -y --no-install-recommends kmod
 fi
 python3 -c 'import sys; assert sys.version_info >= (3, 12)' || fail 'Use a distribution with Python 3.12 or later.'
 server_ip=$(bash "$native/server-ipv4")
@@ -169,12 +172,8 @@ install -m 0755 "$native/opengoip-admin" /usr/local/sbin/opengoip-admin
 install -m 0644 "$native/"opengoip@.service "$native/"opengoip-{migrate,ports}.service \
     "$native/opengoip.target" "$native/opengoip-prune.timer" /etc/systemd/system/
 if [[ $with_pptp == true ]]; then
-    install -d -m 0700 /var/lib/opengoip-pptp/ppp
-    install -m 0600 /dev/null /var/lib/opengoip-pptp/ppp/options
-    install -m 0600 "$native/pptp-ppp-options" /var/lib/opengoip-pptp/ppp/opengoip-options
-    install -m 0700 "$native/opengoip-pptp-ppp-up" /var/lib/opengoip-pptp/ppp/ip-up
-    install -m 0700 "$native/opengoip-pptp-ppp-down" /var/lib/opengoip-pptp/ppp/ip-down
-    install -m 0755 "$native/opengoip-pptp" "$native/opengoip-pptp-pppd" /usr/local/libexec/
+    install -d -m 0700 /var/lib/opengoip-pptp
+    install -m 0755 "$native/opengoip-pptp" /usr/local/libexec/
     install -m 0644 "$native/opengoip-pptp.service" "$native/opengoip-pptp-control.socket" \
         "$native/opengoip-pptp-control@.service" "$native/opengoip-pptp-sync.timer" /etc/systemd/system/
 fi
@@ -185,6 +184,10 @@ if systemctl is-active --quiet opengoip.target; then
     opengoip-admin postgres-backup create "$state/backups/$stamp"
     opengoip-admin postgres-backup verify "$state/backups/$stamp"
     systemctl stop opengoip.target
+fi
+if [[ $with_pptp == true ]]; then
+    # Remove the obsolete copy of the account secrets from earlier versions.
+    rm -f /var/lib/opengoip-pptp/ppp/chap-secrets
 fi
 ln -sfnT "$release" "$prefix/current.new"
 mv -Tf "$prefix/current.new" "$prefix/current"
