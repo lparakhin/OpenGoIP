@@ -33,8 +33,9 @@ try {
   const console = new VirtualConsole();
   const failures = [];
   let softsimWrites = 0;
-  const pptp = {available: true, active: false, enabled: false, server: '192.0.2.10',
-    sim_server: '10.243.84.1', peers: []};
+  const pptp = {available: true, active: true, enabled: true, server: '192.0.2.10',
+    sim_server: '10.243.84.1', peers: [],
+    firewall: {backend: 'nftables', tcp_1723: 'missing', gre: 'present'}};
   console.on('jsdomError', error => {
     if (!String(error.message).includes('Could not parse CSS')) failures.push(String(error.message));
   });
@@ -51,6 +52,11 @@ try {
       window.fetch = async (path, options = {}) => {
         // The UI fixture uses HTTP and has no privileged socket service.
         if (backend === 'postgres' && String(path).startsWith('/api/v1/server/pptp')) {
+          if (path === '/api/v1/server/pptp/firewall' && options.method === 'POST') {
+            assert.deepEqual(JSON.parse(options.body), {});
+            pptp.firewall.tcp_1723 = 'present';
+            return Response.json({ok: true});
+          }
           if (options.method === 'POST') {
             const id = String(path).split('/').at(-1);
             assert.ok(JSON.parse(options.body).password.length >= 16);
@@ -100,6 +106,10 @@ try {
     english(document.querySelector('#content').textContent, hash);
     if (hash === '#pptp') {
       assert.match(document.querySelector('#content').textContent, /10\.243\.84\.1:56012/);
+      assert.equal(document.querySelector('#pptp-firewall-tcp').textContent, 'Rule missing');
+      assert.equal(document.querySelector('#pptp-firewall-gre').textContent, 'Rule present');
+      document.querySelector('#pptp-firewall-apply').click();
+      await waitFor(() => document.querySelector('#pptp-firewall-tcp')?.textContent === 'Rule present', 'PPTP firewall repair');
       document.querySelector('#pptp-add').click();
       const account = document.querySelector('#pptp-account-form');
       assert.match(account.elements.username.value, /^goip-[0-9a-f]{32}$/);

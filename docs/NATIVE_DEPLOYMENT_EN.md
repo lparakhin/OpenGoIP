@@ -73,7 +73,9 @@ OpenGoIP uses `10.243.84.0/24` with `10.243.84.1` on the VPS. The listener stops
 
 Saving or revoking a PPTP account while the service is enabled rebuilds its settings and disconnects its tunnels. Use **Revoke** to remove a device's VPN access. PPTP account state is stored in the root-owned `/var/lib/opengoip-pptp/state.json`. Keep a private copy if recovery requires the same passwords and addresses. The database backup does not contain this file. To inspect listener errors, use `journalctl -u opengoip-pptp.service --no-pager -n 50`.
 
-If you reload the host firewall rules directly while PPTP is running, restart `opengoip-pptp.service` to apply its current firewall allowances and reconnect the devices. On an upgrade from `7b3b87f2`, the native installer replaces its earlier tagged nftables entry. Check for legacy permanent permissions for TCP 1723 and GRE in UFW or firewalld before relying on the PPTP switch to close ingress. Those rules have the same form as administrator rules.
+The **VPS firewall** panel shows the host firewall backend and the current OpenGoIP rules for TCP 1723 and GRE. Use **Refresh** to check them again. If the firewall was reloaded with PPTP running, use **Apply firewall rules** to restore the allowances and tunnel isolation while keeping authenticated PPP sessions. The panel checks the VPS rules. The provider firewall has its own policy.
+
+On an upgrade from `7b3b87f2`, the native installer replaces its earlier tagged nftables entry. Check for legacy permanent permissions for TCP 1723 and GRE in UFW or firewalld before relying on the PPTP switch to close ingress. Those rules have the same form as administrator rules.
 
 ## Add equipment and check its connection
 

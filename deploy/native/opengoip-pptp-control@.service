@@ -13,6 +13,7 @@ StandardOutput=socket
 StandardError=journal
 RuntimeMaxSec=40
 ProtectSystem=strict
+ReadWritePaths=-/run/xtables.lock
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes

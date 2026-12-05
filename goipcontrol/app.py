@@ -176,7 +176,7 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             cookie = auth.session_cookie('', settings.secure_cookie, expire=True)
             return response({'ok': True}, headers={'Set-Cookie': cookie})
         body = parse_body(request, data) if method in ('POST', 'PATCH', 'DELETE') else None
-        if path == pptp_api.ROOT or pptp_api.PEER.fullmatch(path):
+        if path in (pptp_api.ROOT, pptp_api.FIREWALL) or pptp_api.PEER.fullmatch(path):
             if wallboard is not None or request.scope['scheme'] != 'https':
                 raise APIError(403, 'PPTP management requires an HTTPS administrator session')
             return response(pptp_api.dispatch(db, settings, user, method, path, body,

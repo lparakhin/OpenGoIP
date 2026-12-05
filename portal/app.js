@@ -182,6 +182,11 @@ async function pptpPage(spec,ticket){
     return;
   }
   const peers=new Map(state.peers.map(peer=>[peer.device_id,peer]));
+  const rules=state.firewall||{};
+  const firewallBackend=({nftables:'nftables',ufw:'UFW',firewalld:'firewalld'})[rules.backend]||'Unavailable';
+  const ruleLabel=value=>({
+    present:'Rule present',missing:'Rule missing',not_required:'No separate input chain',unknown:'Unavailable',
+  })[value]||'Unavailable';
   const availableDevices=Object.values(cache.devices||{}).filter(device=>device.enabled&&
     ['gateway','simbank'].includes(device.kind)&&!peers.has(device.id));
   const rows=state.peers.map(peer=>`<tr>
@@ -200,6 +205,16 @@ async function pptpPage(spec,ticket){
       <div class="module-row">Traffic is limited to Remote SIM, SMS Server and RADMIN on this VPS.</div>
       <p class="notice" id="pptp-result" role="status" hidden></p>
     </section>
+    <section class="panel" id="pptp-firewall">
+      <div class="panel-title"><h2>VPS firewall</h2>
+        <button id="pptp-firewall-apply" type="button" ${state.enabled&&state.active?'':'disabled'}>Apply firewall rules</button>
+      </div>
+      <div class="module-row"><span>Firewall backend</span><span>${firewallBackend}</span></div>
+      <div class="module-row"><span>TCP 1723</span><span id="pptp-firewall-tcp">${ruleLabel(rules.tcp_1723)}</span></div>
+      <div class="module-row"><span>GRE (IP protocol 47)</span><span id="pptp-firewall-gre">${ruleLabel(rules.gre)}</span></div>
+      <div class="module-row"><small>These are the rules managed on this VPS. Configure the provider firewall separately.${state.enabled&&state.active?'':' Start PPTP to apply its rules.'}</small></div>
+      <p class="notice" id="pptp-firewall-result" role="status" hidden></p>
+    </section>
     <section class="panel">
       <div class="panel-title"><h2>Device accounts</h2>
         <button id="pptp-add" type="button" ${availableDevices.length?'':'disabled'}>Add device account</button></div>
@@ -208,20 +223,24 @@ async function pptpPage(spec,ticket){
         '<div class="module-row">No device accounts configured.</div>'}
     </section>`;
   const result=$('#pptp-result');
-  const change=async(button,path,method,body)=>{
+  const change=async(button,path,method,body,feedback=result)=>{
     button.disabled=true;
+    feedback.hidden=true;
     try{
       await api(path,{method,body:JSON.stringify(body)});
       if(ticket===requestSerial)await load();
     }catch(error){
-      result.hidden=false;
-      result.textContent=error.message;
+      feedback.hidden=false;
+      feedback.textContent=error.message;
       button.disabled=false;
     }
   };
   $('#pptp-toggle').onclick=event=>{
     if(state.enabled&&!confirm('Disable PPTP and disconnect its devices?'))return;
     void change(event.currentTarget,'server/pptp','PATCH',{enabled:!state.enabled});
+  };
+  $('#pptp-firewall-apply').onclick=event=>{
+    void change(event.currentTarget,'server/pptp/firewall','POST',{},$('#pptp-firewall-result'));
   };
   $('#pptp-add').onclick=()=>pptpAccountDialog(availableDevices);
   for(const button of content.querySelectorAll('[data-pptp-edit]')){

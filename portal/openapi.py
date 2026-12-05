@@ -540,9 +540,13 @@ schemas['PptpPeerUpdate'] = request({
                        limit=64, minLength=16, pattern='^[A-Za-z0-9][A-Za-z0-9_.-]{15,63}$', writeOnly=True),
 }, ['password'])
 operation('get', '/api/v1/server/pptp', 'Read native PPTP service and device status',
-          description='HTTPS administrator session only. Returns availability, listener state, addresses, and device usernames.')
+          description='HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, '
+                      'and managed TCP 1723 and GRE rule status on the VPS.')
 operation('patch', '/api/v1/server/pptp', 'Enable or disable the native PPTP listener', 'PptpServerUpdate',
           description='HTTPS administrator session only. A listener restart disconnects its tunnels.')
+operation('post', '/api/v1/server/pptp/firewall', 'Apply the firewall rules for the running PPTP server',
+          description='HTTPS administrator session only. An empty JSON object is required. '
+                      'Applies host firewall rules and preserves existing authenticated tunnels.')
 operation('post', '/api/v1/server/pptp/peers/{id}', 'Set the PPTP password for a GoIP gateway or SIM Bank',
           'PptpPeerUpdate', description='HTTPS administrator session only. The ID identifies an enabled inventory device.')
 operation('delete', '/api/v1/server/pptp/peers/{id}', 'Revoke the PPTP account for a device',

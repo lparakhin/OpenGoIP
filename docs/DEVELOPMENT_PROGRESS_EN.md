@@ -158,3 +158,5 @@ Remote SIM socket fixtures cover failed PostgreSQL enrollment checks, recovery a
 Administrators can manage the optional native PPTP listener and per-device credentials. The portal uses a local Unix socket to manage the host service. The listener requires MS-CHAPv2 and MPPE. The VPS firewall blocks forwarding from the device tunnels. [Stage 15 report](stage_reports/15_RESULT_EN.md#optional-pptp-device-vpn)
 
 The PPTP service opens TCP 1723 and GRE on the VPS IPv4 address at startup and removes the managed host firewall rules at shutdown. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-firewall-lifecycle)
+
+The Device VPN page checks the managed TCP 1723 and GRE rules. Administrators can restore host firewall rules and tunnel isolation while the PPTP listener stays active. The PostgreSQL, portal DOM, and Linux network namespace checks passed. Device testing on the VPS remains pending. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-firewall-check-and-repair)

@@ -86,6 +86,32 @@ class PptpTests(PostgresCase):
                 self.assertEqual(client.get(pptp_api.ROOT).json(), {'available': False})
                 self.assertEqual(client.patch(pptp_api.ROOT, headers=headers, json={'enabled': True}).status_code, 503)
 
+    def test_firewall_apply_requires_admin_and_records_the_action(self):
+        firewall = {'backend': 'nftables', 'tcp_1723': 'present', 'gre': 'missing'}
+        current = {'status': 200, 'data': {
+            'available': True, 'active': True, 'enabled': True, 'peers': [],
+            'server': '192.0.2.10', 'sim_server': '10.243.84.1',
+            'firewall': {**firewall, 'restricted': 'Private host metadata'},
+        }}
+        with self.client() as client, patch.object(
+            pptp_api, 'service', return_value=pptp_api.decode_reply(current),
+        ) as service:
+            viewer = {**self.login(client, 'viewer'), 'Idempotency-Key': uuid4().hex}
+            self.assertEqual(client.post(pptp_api.FIREWALL, headers=viewer, json={}).status_code, 403)
+            service.assert_not_called()
+            headers = {**self.login(client), 'Idempotency-Key': uuid4().hex}
+            self.assertEqual(client.get(pptp_api.ROOT).json()['firewall'], firewall)
+            self.assertEqual(client.post(pptp_api.FIREWALL, json={}).status_code, 403)
+            self.assertEqual(client.post(pptp_api.FIREWALL, headers=headers, json={'port': 22}).status_code, 422)
+            self.assertEqual(client.post(pptp_api.FIREWALL, headers=headers, json={}).status_code, 200)
+            service.assert_called_with({'action': 'apply_firewall'})
+            calls = service.call_count
+            self.assertEqual(client.post(pptp_api.FIREWALL, headers=headers, json={}).status_code, 200)
+            self.assertEqual(service.call_count, calls)
+        with Connection(self.settings) as db:
+            event = db.execute("SELECT action,entity_id FROM audit WHERE action='pptp.apply_firewall'").fetchone()
+            self.assertEqual(event['entity_id'], 'server')
+
 
 class PptpHostTests(unittest.TestCase):
     def test_peers_are_persistent_and_secret_free_in_status(self):
@@ -108,6 +134,49 @@ class PptpHostTests(unittest.TestCase):
         self.assertFalse(status['peers'][1]['connected'])
         self.assertNotIn(PASSWORD, json.dumps(status))
         self.assertNotIn(first, update(state, {'action': 'remove_peer', 'device_id': first})['peers'])
+
+    def test_reapplying_firewall_preserves_only_configured_live_tunnels(self):
+        host = runpy.run_path(str(HOST_SCRIPT))
+        namespace = host['apply_firewall'].__globals__
+        state = {'enabled': True, 'peers': {'bank': {'address': '10.243.84.10'}}}
+        links = [
+            {'ifname': 'ogpptp123', 'ifindex': 6,
+             'addr_info': [{'local': host['LOCAL'], 'address': '10.243.84.10'}]},
+            {'ifname': 'ogpptp456', 'ifindex': 7,
+             'addr_info': [{'local': host['LOCAL'], 'address': '10.243.84.11'}]},
+            {'ifname': 'eth0', 'ifindex': 8,
+             'addr_info': [{'local': host['LOCAL'], 'address': '10.243.84.10'}]},
+        ]
+        current = {'active': True, 'firewall': {'backend': 'nftables', 'tcp_1723': 'present', 'gre': 'present'}}
+        with TemporaryDirectory() as temporary, patch.dict(namespace, {
+            'STATE': Path(temporary), 'service_active': lambda: True, 'addresses': lambda: links,
+            'status': lambda *_: current,
+        }):
+            with patch.dict(namespace) as patched:
+                calls = []
+
+                def command(*args, **kwargs):
+                    calls.append((args, kwargs))
+
+                patched['command'] = command
+                with self.assertRaises(host['RequestError']) as disabled:
+                    host['apply_firewall']({**state, 'enabled': False}, '192.0.2.10')
+                self.assertEqual(disabled.exception.status, 409)
+                self.assertEqual(calls, [])
+
+                self.assertEqual(host['apply_firewall'](state, '192.0.2.10'), current)
+                self.assertEqual([args for args, _ in calls], [
+                    ('/usr/sbin/nft', '-f', '-'), (host['PORTS'], 'pptp-open'),
+                ])
+                ruleset = calls[0][1]['data']
+                self.assertIn('elements = { 6 . 10.243.84.10 }', ruleset)
+                self.assertNotIn('10.243.84.11', ruleset)
+                self.assertNotIn('8 . 10.243.84.10', ruleset)
+
+                current['firewall']['gre'] = 'missing'
+                with self.assertRaises(host['RequestError']) as unverified:
+                    host['apply_firewall'](state, '192.0.2.10')
+                self.assertEqual(unverified.exception.status, 503)
 
     def test_failed_listener_restart_restores_last_saved_state(self):
         host = runpy.run_path(str(HOST_SCRIPT))

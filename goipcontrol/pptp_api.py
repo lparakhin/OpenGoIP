@@ -11,6 +11,7 @@ from .gateway_registration import wrapping_key
 
 
 ROOT = '/api/v1/server/pptp'
+FIREWALL = ROOT + '/firewall'
 PEER = re.compile(ROOT + r'/peers/([0-9a-f]{32})')
 SOCKET_PATH = '/run/opengoip-pptp-control.sock'
 MAX_RESPONSE = 128 * 1024
@@ -39,9 +40,11 @@ def decode_reply(reply):
     result = reply['data']
     if result.get('available'):
         # Return only public state from the host service.
+        firewall = result.get('firewall', {})
         return {
             'available': True, 'enabled': result['enabled'], 'active': result['active'],
             'server': result['server'], 'sim_server': result['sim_server'],
+            'firewall': {key: firewall.get(key, 'unknown') for key in ('backend', 'tcp_1723', 'gre')},
             'peers': [{key: peer[key] for key in ('device_id', 'username', 'address', 'connected')}
                       for peer in result['peers']],
         }
@@ -56,6 +59,9 @@ def dispatch(db, settings, user, method, path, body, idem):
             return service({'action': 'status'})
         if method == 'PATCH' and path == ROOT and body.keys() == {'enabled'} and type(body['enabled']) is bool:
             request = {'action': 'enable', 'enabled': body['enabled']}
+            target = 'server'
+        elif method == 'POST' and path == FIREWALL and body == {}:
+            request = {'action': 'apply_firewall'}
             target = 'server'
         elif match := PEER.fullmatch(path):
             target = match[1]

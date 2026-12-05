@@ -6,8 +6,8 @@ tcp=(80 443 1920 3977 8443 56012 56212)
 udp=(44444 56011 56211)
 mode=${1:-native}
 case "$mode" in
-    native|pptp-open|pptp-close) ;;
-    *) printf 'Usage: opengoip-ports [native|pptp-open|pptp-close]\n' >&2; exit 2 ;;
+    native|pptp-open|pptp-close|pptp-status) ;;
+    *) printf 'Usage: opengoip-ports [native|pptp-open|pptp-close|pptp-status]\n' >&2; exit 2 ;;
 esac
 
 uplink_zone() {
@@ -47,7 +47,14 @@ manage_pptp_firewalld() {
         "$prefix port port=\"1723\" protocol=\"tcp\" accept"
         "$prefix protocol value=\"gre\" accept"
     )
-    if [[ $mode == pptp-open ]]; then
+    if [[ $mode == pptp-status ]]; then
+        zone=$(uplink_zone)
+        local -a states=()
+        for rule in "${rules[@]}"; do
+            states+=("$(rule_status firewall-cmd --zone="$zone" --query-rich-rule="$rule")")
+        done
+        print_pptp_status firewalld "${states[@]}"
+    elif [[ $mode == pptp-open ]]; then
         zone=$(uplink_zone)
         for rule in "${rules[@]}"; do firewall-cmd --zone="$zone" --add-rich-rule="$rule"; done
     else
@@ -67,18 +74,35 @@ manage_pptp_firewalld() {
 
 manage_pptp_ufw() {
     local proto
-    local -a rule
+    local -a rule states=()
     iptables -w 5 -S ufw-before-input >/dev/null
     for proto in tcp gre; do
         rule=(-d "$address" -p "$proto")
         if [[ $proto == tcp ]]; then rule+=(--dport 1723); fi
         rule+=(-m comment --comment "opengoip-pptp-$proto" -j ACCEPT)
-        if iptables -w 5 -C ufw-before-input "${rule[@]}" 2>/dev/null; then
+        if [[ $mode == pptp-status ]]; then
+            states+=("$(rule_status iptables -w 5 -C ufw-before-input "${rule[@]}")")
+        elif iptables -w 5 -C ufw-before-input "${rule[@]}" 2>/dev/null; then
             if [[ $mode == pptp-close ]]; then iptables -w 5 -D ufw-before-input "${rule[@]}"; fi
         elif [[ $mode == pptp-open ]]; then
             iptables -w 5 -I ufw-before-input "${rule[@]}"
         fi
     done
+    if [[ $mode == pptp-status ]]; then print_pptp_status ufw "${states[@]}"; fi
+}
+
+rule_status() {
+    local code
+    if "$@" >/dev/null 2>&1; then
+        printf '%s\n' present
+    else
+        code=$?
+        if [[ $code == 1 ]]; then printf '%s\n' missing; else printf '%s\n' unknown; fi
+    fi
+}
+
+print_pptp_status() {
+    printf '{"backend":"%s","tcp_1723":"%s","gre":"%s"}\n' "$1" "$2" "$3"
 }
 
 allow_nft() {
@@ -96,6 +120,26 @@ objects = json.loads(subprocess.check_output(['nft', '-j', '-a', 'list', 'rulese
 def match(protocol, field, value):
     return {'match': {'left': {'payload': {'protocol': protocol, 'field': field}}, 'op': '==', 'right': value}}
 
+pptp_rules = {
+    'opengoip-vpn-pptp-tcp': match('tcp', 'dport', 1723),
+    'opengoip-vpn-pptp-gre': match('ip', 'protocol', 47),
+}
+
+
+def ingress_expression(condition):
+    return [match('ip', 'daddr', address), condition, {'accept': None}]
+
+
+def managed_ingress(rule, tag, condition):
+    if rule.get('comment') != tag:
+        return False
+    expected = ingress_expression(condition)
+    observed = [item for item in rule.get('expr', ()) if 'counter' not in item]
+    if tag == 'opengoip-vpn-pptp-gre':
+        name = ingress_expression(match('ip', 'protocol', 'gre'))
+        return observed in (expected, name)
+    return observed == expected
+
 
 if mode == 'native':
     # Earlier installations included TCP 1723 in the application rule and used a separate GRE rule.
@@ -105,17 +149,24 @@ if mode == 'native':
         'opengoip-udp': match('udp', 'dport', {'set': [int(port) for port in udp.split()]}),
     }
 else:
-    remove = {'opengoip-vpn-pptp-tcp', 'opengoip-vpn-pptp-gre'}
-    add = {
-        'opengoip-vpn-pptp-tcp': match('tcp', 'dport', 1723),
-        'opengoip-vpn-pptp-gre': match('ip', 'protocol', 'gre'),
-    } if mode == 'pptp-open' else {}
+    remove = pptp_rules.keys()
+    add = pptp_rules if mode == 'pptp-open' else {}
 
 chains = {
     (chain['family'], chain['table'], chain['name'])
     for item in objects if (chain := item.get('chain', {})).get('hook') == 'input'
     and chain['family'] in ('ip', 'inet') and chain['table'] != 'opengoip_pptp'
 }
+if mode == 'pptp-status':
+    result = {'backend': 'nftables'}
+    for label, (tag, condition) in zip(('tcp_1723', 'gre'), pptp_rules.items()):
+        covered = {
+            (rule['family'], rule['table'], rule['chain'])
+            for item in objects if (rule := item.get('rule')) and managed_ingress(rule, tag, condition)
+        }
+        result[label] = 'not_required' if not chains else 'present' if chains <= covered else 'missing'
+    print(json.dumps(result))
+    sys.exit(0)
 changes = []
 for item in objects:
     if (rule := item.get('rule', {})).get('comment') in remove:
@@ -126,7 +177,7 @@ for family, table, chain in sorted(chains):
     for tag, condition in add.items():
         changes.append({'insert': {'rule': {
             'family': family, 'table': table, 'chain': chain, 'comment': tag,
-            'expr': [match('ip', 'daddr', address), condition, {'accept': None}],
+            'expr': ingress_expression(condition),
         }}})
 # Apply both protocol rules in a single transaction.
 if changes:

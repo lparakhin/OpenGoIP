@@ -2,6 +2,7 @@
 """Local control for the OpenGoIP PPTP service."""
 
 import copy
+from contextlib import contextmanager
 import fcntl
 import ipaddress
 import json
@@ -20,6 +21,7 @@ POOL = ipaddress.IPv4Network('10.243.84.0/24')
 LOCAL = str(POOL[1])
 SERVICE = 'opengoip-pptp.service'
 TABLE = 'opengoip_pptp'
+PORTS = '/usr/local/libexec/opengoip-ports'
 ID = re.compile('[0-9a-f]{32}')
 PASSWORD = re.compile('[A-Za-z0-9][A-Za-z0-9_.-]{15,63}')
 MAX_REQUEST = 4096
@@ -65,6 +67,13 @@ def addresses():
     return json.loads(command('/usr/sbin/ip', '-j', '-4', 'address', 'show').stdout)
 
 
+def firewall_status():
+    try:
+        return json.loads(command(PORTS, 'pptp-status').stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {'backend': 'unknown', 'tcp_1723': 'unknown', 'gre': 'unknown'}
+
+
 def status(state, public):
     active = service_active()
     connected = {
@@ -74,6 +83,7 @@ def status(state, public):
     return {
         'available': True, 'enabled': state['enabled'], 'active': active,
         'server': public, 'sim_server': LOCAL,
+        'firewall': firewall_status(),
         'peers': [
             {'device_id': ident, 'username': 'goip-' + ident, 'address': peer['address'],
              'connected': peer['address'] in connected}
@@ -86,7 +96,7 @@ def desired_state(state, request):
     if not isinstance(request, dict):
         raise RequestError(422, 'Invalid PPTP request.')
     action = request.get('action')
-    if action == 'status' and request.keys() == {'action'}:
+    if action in ('status', 'apply_firewall') and request.keys() == {'action'}:
         return state
     result = copy.deepcopy(state)
     if action == 'enable' and request.keys() == {'action', 'enabled'} and type(request['enabled']) is bool:
@@ -137,6 +147,39 @@ def apply(state, updated, public):
     return status(updated, public)
 
 
+@contextmanager
+def firewall_lock():
+    with (STATE / 'firewall.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def apply_firewall(state, public):
+    with firewall_lock():
+        if not state['enabled'] or not service_active():
+            raise RequestError(409, 'Start the PPTP server before applying its firewall rules.')
+        assigned = {peer['address'] for peer in state['peers'].values()}
+        # PPP negotiates the interface addresses after authenticating the peer.
+        # Keep authorized peers if a host firewall reload removed our table.
+        peers = {
+            (link['ifindex'], entry['address'])
+            for link in addresses() if re.fullmatch(r'ogpptp[0-9]+', link['ifname'])
+            for entry in link.get('addr_info', ())
+            if entry.get('local') == LOCAL and entry.get('address') in assigned
+        }
+        try:
+            command('/usr/sbin/nft', '-f', '-', data=firewall(public, sorted(peers)))
+            command(PORTS, 'pptp-open')
+        except (OSError, subprocess.SubprocessError):
+            raise RequestError(503, 'PPTP firewall rules could not be applied.') from None
+    current = status(state, public)
+    if not current['active']:
+        raise RequestError(409, 'PPTP stopped while the firewall rules were being applied.')
+    if any(current['firewall'][key] not in ('present', 'not_required') for key in ('tcp_1723', 'gre')):
+        raise RequestError(503, 'PPTP ingress rules could not be verified.')
+    return current
+
+
 def control(public):
     try:
         raw = sys.stdin.buffer.readline(MAX_REQUEST + 1)
@@ -147,7 +190,12 @@ def control(public):
             fcntl.flock(lock, fcntl.LOCK_EX)
             state = read_state()
             updated = desired_state(state, request)
-            value = status(state, public) if request['action'] == 'status' else apply(state, updated, public)
+            if request['action'] == 'status':
+                value = status(state, public)
+            elif request['action'] == 'apply_firewall':
+                value = apply_firewall(state, public)
+            else:
+                value = apply(state, updated, public)
         result = {'status': 200, 'data': value}
     except RequestError as error:
         result = {'status': error.status, 'error': str(error)}
@@ -156,17 +204,19 @@ def control(public):
     print(json.dumps(result), flush=True)
 
 
-def firewall(public):
+def firewall(public, peers=()):
     # The native listeners are bound to the VPS address. Translate only device
     # traffic addressed to the local PPP endpoint. Keep each authenticated
     # peer's source IP so the listeners can apply their per-device restrictions.
+    elements = ', '.join(f'{index} . {address}' for index, address in peers)
+    peer_elements = f'        elements = {{ {elements} }};\n' if elements else ''
     return f'''
 add table inet {TABLE}
-flush table inet {TABLE}
+delete table inet {TABLE}
 table inet {TABLE} {{
     set peers {{
         type iface_index . ipv4_addr;
-    }}
+{peer_elements}    }}
     chain prerouting {{
         type nat hook prerouting priority dstnat; policy accept;
         iif . ip saddr @peers ip daddr {LOCAL} tcp dport {{ 1920, 56012, 56212 }} dnat ip to {public}
@@ -208,17 +258,19 @@ def prepare(public):
                f'listen {public}\n'
                'delegate\nconnections 240\nnoipparam\n'
                'option /etc/ppp/opengoip-options\nppp /usr/local/libexec/opengoip-pptp-pppd\n')
-    command('/usr/sbin/nft', '-f', '-', data=firewall(public))
+    with firewall_lock():
+        command('/usr/sbin/nft', '-f', '-', data=firewall(public))
 
 
 def peer_link(action, interface, local, remote):
     address = ipaddress.IPv4Address(remote)
     if not re.fullmatch(r'ogpptp[0-9]+', interface) or local != LOCAL or address not in POOL:
         sys.exit('Invalid OpenGoIP PPP interface address.')
-    ifindex = int((Path('/sys/class/net') / interface / 'ifindex').read_text())
-    operation = 'add' if action == 'peer-up' else 'delete'
-    command('/usr/sbin/nft', operation, 'element', 'inet', TABLE, 'peers',
-            '{', str(ifindex), '.', str(address), '}', check=action == 'peer-up')
+    with firewall_lock():
+        ifindex = int((Path('/sys/class/net') / interface / 'ifindex').read_text())
+        operation = 'add' if action == 'peer-up' else 'delete'
+        command('/usr/sbin/nft', operation, 'element', 'inet', TABLE, 'peers',
+                '{', str(ifindex), '.', str(address), '}', check=action == 'peer-up')
 
 
 def main():
@@ -227,11 +279,12 @@ def main():
     if action == 'enabled':
         return 0 if read_state()['enabled'] else 1
     if action == 'clear':
-        try:
-            subprocess.run(['/usr/local/libexec/opengoip-ports', 'pptp-close'], check=True, timeout=6)
-        finally:
-            command('/usr/sbin/nft', 'delete', 'table', 'inet', TABLE, check=False)
-            (STATE / 'ppp' / 'chap-secrets').unlink(missing_ok=True)
+        with firewall_lock():
+            try:
+                subprocess.run([PORTS, 'pptp-close'], check=True, timeout=6)
+            finally:
+                command('/usr/sbin/nft', 'delete', 'table', 'inet', TABLE, check=False)
+                (STATE / 'ppp' / 'chap-secrets').unlink(missing_ok=True)
         return 0
     if action in ('peer-up', 'peer-down'):
         peer_link(action, *sys.argv[2:])
