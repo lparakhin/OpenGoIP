@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import suppress
 from errno import ECONNRESET, ETIMEDOUT
 import socket
 import sys
@@ -1490,6 +1491,57 @@ class RemoteSimRegistrationTests(PostgresCase):
         with self.client() as client:
             self.provision(client, self.login(client), self.bank, 'tcp', base_id=1)
             asyncio.run(self.exercise_idle_bank(client, 'tcp', unacknowledged=True))
+
+    def test_gateway_tcp_idle_expiry_resets_only_with_pending_output(self):
+        if sys.platform != 'linux':
+            self.skipTest('The GoIP TCP send-queue check uses Linux socket information')
+        with self.client() as client:
+            self.provision(client, self.login(client), self.gateway, 'tcp')
+
+            async def exercise():
+                connections = remote_sim_listener.SimConnections(
+                    self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'),
+                )
+                finished = asyncio.Event()
+
+                async def handle(reader, writer):
+                    try:
+                        await connections.handle(reader, writer, 'tcp')
+                    finally:
+                        finished.set()
+
+                async with await asyncio.start_server(handle, '127.0.0.1', 0) as server:
+                    address = server.sockets[0].getsockname()
+                    startup = self.packet(ID, 3, wire.MODULE, 'tcp')
+                    for acknowledged in (False, True):
+                        finished.clear()
+                        with patch.object(remote_sim_listener, 'GATEWAY_TCP_IDLE_SECONDS', 0.3):
+                            async with asyncio.timeout(3):
+                                reader, writer = await asyncio.open_connection(*address)
+                                try:
+                                    writer.write(startup)
+                                    self.assertEqual(await reader.readexactly(len(startup)), startup)
+                                    with patch('goipcontrol.native_sim_relay.Session.tcp_acknowledged',
+                                               return_value=acknowledged) as delivery:
+                                        if acknowledged:
+                                            self.assertEqual(await reader.read(1), b'')
+                                        else:
+                                            with self.assertRaises(ConnectionResetError):
+                                                await reader.read(1)
+                                        delivery.assert_called_once_with(len(startup))
+                                    await finished.wait()
+                                finally:
+                                    writer.close()
+                                    with suppress(ConnectionResetError):
+                                        await writer.wait_closed()
+
+            asyncio.run(exercise())
+            events = client.get('/api/v1/device-connections', params={
+                'service': 'sim', 'device_id': self.gateway, 'result': 'closed',
+            }).json()['items']
+            self.assertEqual({(item['wire_id'], item['reason']) for item in events},
+                             {(ID, 'gateway_sim_idle_timeout')})
+            self.assertEqual(sum(item['count'] for item in events), 2)
 
     def test_fragmented_bank_atr_and_truncated_identity_after_registration(self):
         with self.client() as client:

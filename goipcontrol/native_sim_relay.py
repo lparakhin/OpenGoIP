@@ -894,7 +894,7 @@ class NativeRelay:
             if route.bank_card_repeat_end is not None:
                 session.card_repeat_tcp_acknowledged = session.tcp_acknowledged(route.bank_card_repeat_end)
 
-    def expire_bank_socket(self, session):
+    def expire_tcp_socket(self, session):
         if session.writer.is_closing():
             return
         self.observe_pending_delivery(session)
@@ -922,7 +922,7 @@ class NativeRelay:
                         if wait_since is not None and monotonic() - wait_since >= BANK_RESPONSE_SILENCE_SECONDS:
                             session.response_timeout = ('bank_slot_reset_timeout' if reset_since is not None
                                                         else 'bank_slot_response_timeout')
-                            self.expire_bank_socket(session)
+                            self.expire_tcp_socket(session)
                     if sessions:
                         enrolled = await asyncio.to_thread(self.enrolled_endpoints, list(sessions))
                         for generation in sessions.keys() - enrolled:

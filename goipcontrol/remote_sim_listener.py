@@ -580,7 +580,7 @@ class SimConnections:
                             close_reason = 'gateway_sim_idle_timeout'
                         else:
                             close_reason = native_sim_relay.BANK_SLOT_IDLE_TIMEOUT
-                            self.relay.expire_bank_socket(relay_session)
+                        self.relay.expire_tcp_socket(relay_session)
                         return
                     if not established and bank_registration_until is not None and deadline.expired():
                         await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer,

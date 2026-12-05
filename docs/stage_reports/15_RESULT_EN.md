@@ -716,3 +716,13 @@ The read-only VPS report now includes SoftSIM assignment history and the latest 
 | Requirement | Verification |
 |---|---|
 | OPS-04, SIM-07 | `bash -n deploy/native/remote-sim-report` checks shell syntax. A PostgreSQL fixture runs the report on schema 42 and after the schema 43 SoftSIM recovery and physical switching tests. The VPS report precedes the schema 43 rollout. |
+
+## Pending GoIP TCP data after a timeout
+
+The December 4 VPS capture `opengoip-softsim-tcp.txt` shows four sends of the same 12 bytes on GoIP peer port 1120. They span 21:14:22 to 21:15:37 Moscow time and use TCP sequence range `2934358290:2934358302`. The capture contains no packet from the GoIP and does not identify the Remote SIM command in that segment. The earlier SoftSIM report shows a different connection. It cannot confirm delivery of the ATR on port 1120.
+
+On Linux the listener now uses the same expiry procedure for GoIP and SIM Bank TCP sockets. If the kernel still has unacknowledged output when the GoIP idle timeout expires, it discards those bytes and sends a TCP reset. A GoIP session with acknowledged output closes normally. The GoIP receive callback schedules a reconnect when the receive operation returns EOF or an error. The usual binding and card exchange rules apply to the next authenticated connection. Delivery of the reset and cellular registration on the VPS remain open. [GoIP receive callback](../../research/firmware_analysis/results/g1_smb_module/annotated/0000c0c8_FUN_0000c0c8.c#L24-L37)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks a GoIP TCP reset with pending output, fresh GoIP registration, and normal close after acknowledgment. It also checks SIM Bank expiry and SoftSIM recovery after a read-only startup. In a separate Linux loopback check, the peer received a TCP reset after 1,152 of 262,144 queued bytes. |

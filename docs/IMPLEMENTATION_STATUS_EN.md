@@ -68,7 +68,7 @@ SoftSIM can start a new card session after the gateway reconnects during read-on
 
 The listener can close a silent physical slot during a card exchange and wait for a new connection. The USSD form shows the current line and the reason it cannot send. The TCP and UDP checks use simulated equipment. [Stage report](stage_reports/15_RESULT_EN.md#silent-sim-bank-slot-and-ussd-line-selection)
 
-The listener waits 60 seconds for activity on an authenticated GoIP TCP session. A VPS report shows active slots, physical assignment history, and the served portal asset versions. Live recovery of the affected slot remains open. [Stage report](stage_reports/15_RESULT_EN.md#goip-idle-timeout-and-vps-report)
+The listener waits 60 seconds for activity on an authenticated GoIP TCP session. On Linux it resets the expired connection if the socket still has unacknowledged output. The VPS report shows active slots, SoftSIM and physical assignment history, and the served portal asset versions. Live SIM registration remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-goip-tcp-data-after-a-timeout)
 
 The PostgreSQL portal saves device inventory and connection credentials in one operation. The native installer finds the VPS public IPv4 address and configures systemd, Nginx, PostgreSQL, and the host firewall. The device form uses that address for Auto-provision. Schema 25 adds automatic SIM inventory from bank reports and Remote SIM rejection details. [VPS installation](NATIVE_DEPLOYMENT_EN.md) · [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
 
