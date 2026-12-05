@@ -65,6 +65,7 @@ MIGRATIONS = (
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571
+CONNECTION_OPTIONS = {'autocommit': True, 'connect_timeout': 3, 'row_factory': dict_row}
 
 
 class Connection:
@@ -73,19 +74,19 @@ class Connection:
     list_order = '_row_order'
     integrity_error = psycopg.IntegrityError
 
-    def __init__(self, settings: Settings):
-        self.raw = psycopg.connect(
-            settings.database_url.get_secret_value(),
-            autocommit=True,
-            connect_timeout=3,
-            row_factory=dict_row,
-        )
+    def __init__(self, settings: Settings, *, pool=None):
+        self.pool = pool
+        self.raw = (pool.getconn(timeout=3) if pool is not None else
+                    psycopg.connect(settings.database_url.get_secret_value(), **CONNECTION_OPTIONS))
 
     def __enter__(self):
         return self
 
     def __exit__(self, *exc):
-        self.raw.close()
+        if self.pool is None:
+            self.raw.close()
+        else:
+            self.pool.putconn(self.raw)
 
     def execute(self, statement, parameters=()):
         # Shared portal statements use qmark placeholders. Values stay bound.

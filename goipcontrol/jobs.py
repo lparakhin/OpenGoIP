@@ -294,13 +294,14 @@ def queue_in_transaction(db, job_id, mode):
 
 
 class JobQueue:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, *, connect=Connection):
         self.settings = settings
+        self.connect = connect
 
     def queue_simulation(self, job_id: str, *, mode='simulation'):
         if mode in NATIVE_MODES:
             raise QueueError('Native admission must use the portal request')
-        with Connection(self.settings) as db, db.write_transaction():
+        with self.connect(self.settings) as db, db.write_transaction():
             require_current_schema(db)
             queue_in_transaction(db, job_id, mode)
 
@@ -309,7 +310,7 @@ class JobQueue:
         check_seconds(seconds)
         if not worker_id or len(worker_id) > 64:
             raise QueueError('Enter a worker identifier of at most 64 characters')
-        with Connection(self.settings) as db, db.write_transaction():
+        with self.connect(self.settings) as db, db.write_transaction():
             restriction = 'AND jobs.id=?' if job_id is not None else ''
             if mode == 'sms_native':
                 restriction += (' AND EXISTS (SELECT 1 FROM sms_lab_sessions s JOIN lines l ON l.id=s.line_id '
@@ -350,13 +351,13 @@ class JobQueue:
             return Lease(attempt_id, job_id, worker_id, attempt['fence'])
 
     def start(self, lease: Lease) -> bool:
-        with Connection(self.settings) as db, db.write_transaction():
+        with self.connect(self.settings) as db, db.write_transaction():
             require_generic_simulation(db, lease.job_id)
             return start_attempt(db, lease)
 
     def renew(self, lease: Lease, seconds: int = 30):
         check_seconds(seconds)
-        with Connection(self.settings) as db, db.write_transaction():
+        with self.connect(self.settings) as db, db.write_transaction():
             active_attempt(db, lease, ('claimed', 'dispatching'))
             updated = db.execute(
                 "UPDATE job_attempts SET lease_until=GREATEST(lease_until,clock_timestamp() + (? * INTERVAL '1 second')) "
@@ -370,7 +371,7 @@ class JobQueue:
                    'unknown': 'The synthetic result is unknown'}
         if outcome not in reasons:
             raise QueueError('Select a valid synthetic outcome')
-        with Connection(self.settings) as db, db.write_transaction():
+        with self.connect(self.settings) as db, db.write_transaction():
             require_generic_simulation(db, lease.job_id)
             active_attempt(db, lease, ('dispatching',))
             if not snapshot_matches(db, lease.job_id):
@@ -380,7 +381,7 @@ class JobQueue:
         return outcome
 
     def recover(self) -> int:
-        with Connection(self.settings) as db, db.write_transaction():
+        with self.connect(self.settings) as db, db.write_transaction():
             attempts = db.execute(
                 "SELECT id,job_id,phase FROM job_attempts WHERE phase IN ('claimed','dispatching') "
                 'AND lease_until <= clock_timestamp() ORDER BY lease_until LIMIT 100',

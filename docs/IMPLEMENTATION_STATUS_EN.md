@@ -64,6 +64,8 @@ The physical APDU trace identifies forwarded GET RESPONSE and default T=0 PPS re
 
 A T=0 procedure byte keeps a recognized physical card exchange pending. The relay uses the later response to set the earliest time for a matching gateway report. [Stage report](stage_reports/15_RESULT_EN.md#split-select-and-the-gap-after-the-card-response)
 
+The physical Remote SIM relay forwards authenticated A0 traffic with a periodically checked route in memory. It uses a bounded PostgreSQL connection pool for registration and route maintenance. Physical SIM registration on the VPS remains open. [Stage report](stage_reports/15_RESULT_EN.md#physical-apdu-forwarding-during-postgresql-writes)
+
 The Linux Remote SIM listener resets an expired bank TCP socket when output is pending. This discards the old data and lets the bank open a fresh session if the reset reaches it. The hardware result of the original selection remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-sim-bank-tcp-data-after-a-timeout)
 
 SoftSIM can start a new card session after the gateway reconnects during read-only startup. An identity read, authentication, or update ends automatic startup recovery. **Retry** creates a fresh assignment for a closed SoftSIM exchange with an unknown outcome. [Stage report](stage_reports/15_RESULT_EN.md#softsim-recovery-after-a-read-only-startup)

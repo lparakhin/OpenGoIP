@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import suppress
 from errno import ECONNRESET, ETIMEDOUT
+from functools import partial
 import socket
 import sys
 from types import SimpleNamespace
@@ -8,11 +9,12 @@ from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from pydantic import SecretStr
+from psycopg_pool import ConnectionPool
 
 from goipcontrol import (
     card_diagnostics, gateway_registration, gateway_sim, native_softsim, remote_sim_listener, simbank_observations,
 )
-from goipcontrol.database import Connection, migrate
+from goipcontrol.database import CONNECTION_OPTIONS, Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH
 from goipcore import sim_transport as wire
@@ -769,6 +771,12 @@ class RemoteSimRegistrationTests(PostgresCase):
                     await asyncio.wait_for(bank_reader.read(1), 0.1)
             card_data = await send_bank(0, 12, card_payload)
             self.assertEqual(await receive(69), card_data.relay(ID))
+            async with asyncio.timeout(4):
+                while True:
+                    trace = admin.get(line_path + '/apdu').json()
+                    if len(trace['items']) >= 14:
+                        break
+                    await asyncio.sleep(0.05)
             events = admin.get('/api/v1/device-connections', params={
                 'device_id': self.gateway, 'service': 'sim',
             }).json()['items']
@@ -776,12 +784,6 @@ class RemoteSimRegistrationTests(PostgresCase):
                                  if event['reason'] == 'card_get_response_pending'), 4)
             self.assertEqual(sum(event['count'] for event in events
                                  if event['reason'] == 'card_get_response_repeat_relay'), 1)
-            async with asyncio.timeout(4):
-                while True:
-                    trace = admin.get(line_path + '/apdu').json()
-                    if len(trace['items']) >= 14:
-                        break
-                    await asyncio.sleep(0.05)
             self.assertTrue(trace['connected'])
             self.assertEqual(admin.get(line_path + '/apdu', params={'sim_id': card['id']}).json(), trace)
             self.assertEqual(admin.get(line_path + '/apdu', params={'sim_id': 'previous-card'}).status_code, 409)
@@ -871,7 +873,11 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.provision(client, headers, self.gateway, 'tcp_rc4', source=None)
             bank_cipher = 'fixture-distinct-bank-key'
             self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1, cipher=bank_cipher)
-            asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', bank_cipher.encode()))
+            with ConnectionPool(self.settings.database_url.get_secret_value(), kwargs=CONNECTION_OPTIONS,
+                                min_size=1, max_size=2, open=True) as pool:
+                asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', bank_cipher.encode(),
+                                                connect=partial(Connection, pool=pool)))
+                self.assertLessEqual(pool.get_stats()['connections_num'], 2)
 
     def test_framed_bank_can_feed_a_plain_tcp_gateway(self):
         with self.client() as client:
@@ -1074,8 +1080,10 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1)
             asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', CIPHER.encode(), lost_response=True))
 
-    async def exercise_relay(self, client, headers, mode, bank_cipher, *, late_reset=False, lost_response=False):
-        connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.0/8'))
+    async def exercise_relay(self, client, headers, mode, bank_cipher, *, late_reset=False, lost_response=False,
+                             connect=Connection):
+        connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY,
+                                                         DeviceNetworks('127.0.0.0/8'), connect=connect)
         cipher = CIPHER.encode() if mode == 'tcp_rc4' else b''
         bank_mode = 'tcp_rc4' if bank_cipher else 'tcp'
         imsi, iccid = '250020123456789', '8912345678901234567'
@@ -1203,7 +1211,16 @@ class RemoteSimRegistrationTests(PostgresCase):
                 with Connection(self.settings) as db:
                     db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '30 seconds' WHERE job_id=?",
                                (assignment['job_id'],))
-                await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 17, b'\xa4', destination=ID)
+                # The first response and the next command must pass while the
+                # database writer and relay control plane both hold their locks.
+                with Connection(self.settings) as db, db.write_transaction():
+                    async with connections.relay.lock:
+                        await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 17, b'\xa4', destination=ID)
+                        await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 18,
+                                       b'\xa0\xb0\x00\x00\x0a', destination=bank_id)
+                        await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 18, b'\x90\x00', destination=ID)
+                    self.assertIsNone(db.execute('SELECT card_at FROM native_sim_routes WHERE binding_id=?',
+                                                 (assignment['id'],)).fetchone()['card_at'])
                 async with asyncio.timeout(3):
                     while client.get(binding_path).json()['remote_sim_path'] != 'relay_confirming':
                         await asyncio.sleep(0.02)

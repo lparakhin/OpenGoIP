@@ -146,3 +146,5 @@ The December 5 GoIP-1 report confirms SoftSIM registration after the operator cr
 The physical Remote SIM trace identifies repeated default T=0 PPS requests. Linux TCP timeout events record separate delivery results for the first PPS request and its latest repeat. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-pps-delivery-after-reset)
 
 The physical relay keeps the card exchange pending after a recognized T=0 procedure byte. The TCP fixture checks a split SELECT and a matching GoIP report received before the final status word. [Stage 15 report](stage_reports/15_RESULT_EN.md#split-select-and-the-gap-after-the-card-response)
+
+The physical Remote SIM relay forwards APDU traffic from memory while database writes wait. Registration, route checks, and diagnostics share a bounded PostgreSQL connection pool in the listener. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-apdu-forwarding-during-postgresql-writes)

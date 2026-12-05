@@ -229,10 +229,11 @@ class Trace:
             if reply:
                 self.add('from_card', 'fragment', len(reply))
 
-    def persist(self, db, route):
+    def persist(self, db, route, *, items=None):
         db.execute(
             'UPDATE native_sim_routes SET apdu_trace=?::jsonb WHERE binding_id=? AND generation=? '
             'AND line_session=? AND bank_session IS NOT DISTINCT FROM ? AND closed_at IS NULL',
-            (json.dumps(list(self.items)), route.binding_id, route.generation, route.line.connection_id,
+            (json.dumps(list(self.items) if items is None else items), route.binding_id, route.generation,
+             route.line.connection_id,
              route.bank.connection_id if route.bank else None),
         )

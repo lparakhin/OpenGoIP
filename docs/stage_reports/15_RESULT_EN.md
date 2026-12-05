@@ -772,3 +772,15 @@ Device connections marked the first `A4` procedure byte as the first card respon
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks the split SELECT, keeps a matching gateway report pending after `A4`, and checks confirmation after the card status and a fresh gateway report. Registration on the VPS remains open. |
+
+## Physical APDU forwarding during PostgreSQL writes
+
+The December 5 LINE4 export and the VPS report for `3984c290` show ATR, PPS, and a complete DF_GSM selection. The SIM Bank returns `9F 22` for `SELECT MF`. GoIP sends the next GET RESPONSE at 11:28:40.452 Moscow time and the relay sends one repeat at 11:28:46.310. The report records a TCP acknowledgment for the first send and no acknowledgment for the repeat. Slot 103 closes at 11:29:15.148 with `bank_slot_idle_timeout`. This evidence gives the last card exchange and the TCP closure reason. It contains no PostgreSQL wait measurements.
+
+The original Scheduler verifies the sender and forwards A0 through the current peer socket. Previously, OpenGoIP re-read the credential and route for each A0, and frame admission took the PostgreSQL advisory write lock. The listener now verifies the signature against the authenticated session and forwards physical A0 from the active route in memory. The first card command still records a durable dispatch before it reaches the bank. This record supplies the existing recovery fence. [Scheduler forwarding](../../research/implementation_spec/evidence/server/0805af3e_handle_msg.c#L17-L38)
+
+The listener uses a PostgreSQL connection pool with at most eight connections. A background read checks the physical route every two seconds. A successful check permits forwarding for up to ten seconds. An authenticated slot identity change suspends forwarding while the listener checks the new state. Connection event and card response times come from the relay and are saved with the trace in the background. A matching gateway report received during that write can still confirm the assignment. The existing job lease, reconnect, repeat, and frame rejection rules apply. Test equipment is still required to confirm cellular registration.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks a physical card response and the following APDU with the relay control lock and PostgreSQL advisory write lock held. It covers plain TCP, TCP with RC4, a bounded connection pool, delayed diagnostics, and card removal. |
