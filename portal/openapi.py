@@ -534,21 +534,22 @@ for method, supported in (('get',bearer_reads|bearer_only),('post',bearer_writes
         for parameter in op['parameters']:
             if parameter['name']=='X-CSRF-Token':
                 parameter.update(required=False,description='Required for cookie authentication.')
-schemas['PptpServerUpdate'] = request({'enabled': {'type': 'boolean'}}, ['enabled'])
-schemas['PptpPeerUpdate'] = request({
-    'password': string('PPTP password. Saved on the native host and excluded from read responses.',
-                       limit=64, minLength=16, pattern='^[A-Za-z0-9][A-Za-z0-9_.-]{15,63}$', writeOnly=True),
-}, ['password'])
+schemas['PptpServerUpdate'] = {'oneOf': [
+    {**request({'enabled': {'type': 'boolean'}}, ['enabled']), 'additionalProperties': False},
+    {**request({'password_source': {'type': ['string', 'null'], 'pattern': '^[0-9a-f]{32}$',
+                                   'description': 'RADMIN source device ID or null for automatic selection.'}}),
+     'required': ['password_source'], 'additionalProperties': False},
+]}
 operation('get', '/api/v1/server/pptp', 'Read native PPTP service and device status',
           description='HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, '
-                      'and managed TCP 1723 and GRE rule status on the VPS.')
-operation('patch', '/api/v1/server/pptp', 'Enable or disable the native PPTP listener', 'PptpServerUpdate',
-          description='HTTPS administrator session only. A listener restart disconnects its tunnels.')
+                      'shared password source status, and managed TCP 1723 and GRE rule status on the VPS.')
+operation('patch', '/api/v1/server/pptp', 'Change the native PPTP listener or its RADMIN password source', 'PptpServerUpdate',
+          description='HTTPS administrator session only. When the shared password changes, the listener restarts.')
 operation('post', '/api/v1/server/pptp/firewall', 'Apply the firewall rules for the running PPTP server',
           description='HTTPS administrator session only. An empty JSON object is required. '
                       'Applies host firewall rules and preserves existing authenticated tunnels.')
-operation('post', '/api/v1/server/pptp/peers/{id}', 'Set the PPTP password for a GoIP gateway or SIM Bank',
-          'PptpPeerUpdate', description='HTTPS administrator session only. The ID identifies an enabled inventory device.')
+operation('post', '/api/v1/server/pptp/peers/{id}', 'Restore automatic PPTP access for a GoIP gateway or SIM Bank',
+          description='HTTPS administrator session only. An empty JSON object is required.')
 operation('delete', '/api/v1/server/pptp/peers/{id}', 'Revoke the PPTP account for a device',
           description='HTTPS administrator session only. An empty JSON object is required.')
 operation('get','/api/v1/server/metrics','Read aggregate runtime measurements',
@@ -778,6 +779,7 @@ setup_fields = {
     'server_ip': {'type': ['string', 'null'], 'format': 'ipv4',
                   'deprecated': True, 'description': 'Deprecated input. The platform selects its provision address.'},
     'source_ip': source_field,
+    'serial': string('The serial number is the device PPTP username. Omit or leave empty to keep the saved serial.', limit=64),
     'radmin': {'anyOf': [request(setup_legacy, tuple(setup_legacy)), {'type': 'null'}]},
     'sms': {'type': ['array', 'null'], 'items': request({
         'wire_id': string(limit=64), 'secret': {**setup_secret, 'maxLength': 64},
@@ -788,7 +790,7 @@ setup_fields = {
                                    'serial': string('Omit or leave empty to keep the saved serial. If there is no saved serial, the first authorized download supplies it.', limit=64)},
                                    ('profile', 'refresh_seconds')), {'type': 'null'}]},
 }
-schemas['DeviceSetup'] = request(setup_fields, tuple(name for name in setup_fields if name not in ('source_ip', 'server_ip')))
+schemas['DeviceSetup'] = request(setup_fields, ('radmin', 'sms', 'sim', 'provision'))
 schemas['DeviceCreate']['properties']['setup'] = {'$ref': '#/components/schemas/DeviceSetup'}
 operation('get', setup_route, 'Read device setup', description='Administrator access over HTTPS. Treat the Provision Server URL as a credential.')
 paths[setup_route]['get']['responses']['200']['content']['application/json']['schema'] = {

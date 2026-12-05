@@ -89,10 +89,13 @@ def save_sim(db, device, key, body, source):
 
 def configure(db, user, device, key, body, portal_host):
     if isinstance(body, dict):
-        body = {'source_ip': None, 'server_ip': None, **body}
-    fields(body, {'server_ip', 'source_ip', 'radmin', 'sms', 'sim', 'provision'})
+        body = {'source_ip': None, 'server_ip': None, 'serial': '', **body}
+    fields(body, {'server_ip', 'source_ip', 'serial', 'radmin', 'sms', 'sim', 'provision'})
     ident, kind = device['id'], device['kind']
     server = None
+    serial = body['serial']
+    if not isinstance(serial, str) or serial and not SERIAL.fullmatch(serial):
+        raise APIError(422, 'Enter the device serial number using letters, digits, hyphens or underscores')
     try:
         source = parse_ipv4(body['source_ip'], optional=True)
     except ValueError:
@@ -117,20 +120,19 @@ def configure(db, user, device, key, body, portal_host):
             'profile', 'refresh_seconds', 'serial',
         }:
             raise APIError(422, 'Complete the Auto-provision settings')
-        serial = provision.get('serial', '')
-        if serial == '':
-            serial = device['serial']
+        serial = serial or provision.get('serial', '')
         profile = provision['profile']
         limits = PROFILES.get(profile) if isinstance(profile, str) else None
         if (limits is None or kind != limits[0] or not limits[1] <= device['capacity'] <= limits[2]
                 or not isinstance(serial, str) or (serial and not SERIAL.fullmatch(serial))):
             raise APIError(422, 'Select a firmware profile that matches the device, line count, and serial number')
+        serial = serial or device['serial']
         refresh = integer(provision, 'refresh_seconds', None, 0, 86400)
-        if serial != device['serial']:
-            db.execute('UPDATE devices SET serial=? WHERE id=?', (serial, ident))
         if previous and (previous['profile'], previous['server_ip'], device['serial']) == (profile, server, serial):
             token_id = previous['token_id']
         token_id = token_id or uid()
+    if serial and serial != device['serial']:
+        db.execute('UPDATE devices SET serial=? WHERE id=?', (serial, ident))
 
     entries = {(entry['protocol'], entry['line']): entry for entry in db.execute(
         'SELECT * FROM gateway_credentials WHERE device_id=?', (ident,),

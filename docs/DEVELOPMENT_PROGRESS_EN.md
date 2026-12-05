@@ -160,3 +160,5 @@ Administrators can manage the optional native PPTP listener and per-device crede
 The PPTP service opens TCP 1723 and GRE on the VPS IPv4 address at startup and removes the managed host firewall rules at shutdown. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-firewall-lifecycle)
 
 The Device VPN page checks the managed TCP 1723 and GRE rules. Administrators can restore host firewall rules and tunnel isolation while the PPTP listener stays active. The PostgreSQL, portal DOM, and Linux network namespace checks passed. Device testing on the VPS remains pending. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-firewall-check-and-repair)
+
+The Device VPN synchronizes enabled gateway and SIM Bank accounts from inventory. Each account uses the saved serial number and a common RADMIN password. A new account preserves existing sessions and the migration preserves assigned tunnel addresses. The PostgreSQL and portal DOM checks passed. Live device tests remain pending. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-pptp-accounts)

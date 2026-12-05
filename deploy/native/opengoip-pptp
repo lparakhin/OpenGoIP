@@ -23,8 +23,9 @@ SERVICE = 'opengoip-pptp.service'
 TABLE = 'opengoip_pptp'
 PORTS = '/usr/local/libexec/opengoip-ports'
 ID = re.compile('[0-9a-f]{32}')
-PASSWORD = re.compile('[A-Za-z0-9][A-Za-z0-9_.-]{15,63}')
-MAX_REQUEST = 4096
+USERNAME = re.compile('[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
+PASSWORD = re.compile(r'[A-Za-z0-9_.@+!%:,=/\-]{1,128}')
+MAX_REQUEST = 256 * 1024
 
 
 class RequestError(Exception):
@@ -74,6 +75,12 @@ def firewall_status():
         return {'backend': 'unknown', 'tcp_1723': 'unknown', 'gre': 'unknown'}
 
 
+def active_accounts(state):
+    revoked = set(state.get('revoked', ()))
+    return {ident: peer for ident, peer in state['peers'].items()
+            if state.get('password') and peer.get('username') and ident not in revoked}
+
+
 def status(state, public):
     active = service_active()
     connected = {
@@ -85,10 +92,11 @@ def status(state, public):
         'server': public, 'sim_server': LOCAL,
         'firewall': firewall_status(),
         'peers': [
-            {'device_id': ident, 'username': 'goip-' + ident, 'address': peer['address'],
+            {'device_id': ident, 'username': peer['username'], 'address': peer['address'],
              'connected': peer['address'] in connected}
-            for ident, peer in state['peers'].items()
+            for ident, peer in active_accounts(state).items()
         ],
+        'revoked': state.get('revoked', []),
     }
 
 
@@ -102,27 +110,47 @@ def desired_state(state, request):
     if action == 'enable' and request.keys() == {'action', 'enabled'} and type(request['enabled']) is bool:
         result['enabled'] = request['enabled']
         return result
-    expected = {'set_peer': {'action', 'device_id', 'password'}, 'remove_peer': {'action', 'device_id'}}
-    if not isinstance(action, str) or action not in expected or request.keys() != expected[action]:
-        raise RequestError(422, 'Invalid PPTP request.')
-    ident = request['device_id']
-    if not isinstance(ident, str) or not ID.fullmatch(ident):
-        raise RequestError(422, 'Select a GoIP gateway or SIM Bank.')
-    if action == 'remove_peer':
-        result['peers'].pop(ident, None)
-    else:
+    if action == 'sync' and request.keys() == {'action', 'usernames', 'password', 'legacy_revoked'}:
+        usernames = request['usernames']
         password = request['password']
-        if not isinstance(password, str) or not PASSWORD.fullmatch(password):
-            raise RequestError(422, 'Enter 16 to 64 letters, digits, dots, underscores or hyphens, starting with a letter or digit.')
-        peer = result['peers'].get(ident)
-        if peer is None:
-            used = {peer['address'] for peer in result['peers'].values()}
-            free = next((str(POOL[n]) for n in range(10, 250) if str(POOL[n]) not in used), None)
-            if free is None:
-                raise RequestError(409, 'The PPTP address pool is full.')
-            peer = result['peers'][ident] = {'address': free}
-        peer['password'] = password
-    return result
+        if (password is not None and (not isinstance(password, str) or not PASSWORD.fullmatch(password)
+                                      or password.startswith('@/'))):
+            raise RequestError(422, 'Unsupported PPTP password format.')
+        if not isinstance(usernames, dict) or any(
+            not ID.fullmatch(ident) or serial is not None and
+            (not isinstance(serial, str) or not USERNAME.fullmatch(serial))
+            for ident, serial in usernames.items()
+        ):
+            raise RequestError(422, 'Invalid PPTP device data.')
+        serials = [serial for serial in usernames.values() if serial is not None]
+        if len(set(serials)) != len(serials):
+            raise RequestError(422, 'PPTP serial numbers must be unique.')
+        legacy = request['legacy_revoked']
+        if not isinstance(legacy, list) or any(not isinstance(ident, str) or ident not in usernames for ident in legacy):
+            raise RequestError(422, 'Invalid PPTP account revocation data.')
+        peers = {ident: {'address': peer['address'], 'username': usernames[ident]}
+                 for ident, peer in state['peers'].items() if ident in usernames}
+        used = {peer['address'] for peer in peers.values()}
+        free = iter(str(POOL[n]) for n in range(10, 250) if str(POOL[n]) not in used)
+        for ident, serial in usernames.items():
+            if serial and ident not in peers and (address := next(free, None)):
+                peers[ident] = {'address': address, 'username': serial}
+        revoked = set(state.get('revoked', ()))
+        if not state.get('revocations_migrated'):
+            revoked.update(legacy)
+        return {**result, 'peers': peers, 'password': password, 'revocations_migrated': True,
+                'revoked': sorted(revoked & usernames.keys())}
+    if action in ('revoke_peer', 'restore_peer') and request.keys() == {'action', 'device_id'}:
+        ident = request['device_id']
+        if not isinstance(ident, str) or not ID.fullmatch(ident):
+            raise RequestError(422, 'Select a GoIP gateway or SIM Bank.')
+        revoked = set(state.get('revoked', ()))
+        if action == 'revoke_peer':
+            revoked.add(ident)
+        else:
+            revoked.discard(ident)
+        return {**result, 'revoked': sorted(revoked)}
+    raise RequestError(422, 'Invalid PPTP request.')
 
 
 def apply(state, updated, public):
@@ -130,14 +158,23 @@ def apply(state, updated, public):
     if changed:
         save_state(updated)
     try:
-        if updated['enabled'] and (changed or not service_active()):
-            command('/usr/bin/systemctl', 'restart' if changed else 'start', SERVICE, timeout=16)
+        if updated['enabled']:
+            previous = active_accounts(state)
+            current = active_accounts(updated)
+            restart = (state.get('password') != updated.get('password') and previous
+                       or any(current.get(ident) != peer for ident, peer in previous.items()))
+            if not service_active():
+                command('/usr/bin/systemctl', 'start', SERVICE, timeout=16)
+            elif restart:
+                command('/usr/bin/systemctl', 'restart', SERVICE, timeout=16)
+            elif previous != current:
+                write_chap(updated)
         elif not updated['enabled'] and (state['enabled'] or service_active()):
             command('/usr/bin/systemctl', 'stop', SERVICE, timeout=20)
             result = command('/usr/bin/systemctl', 'show', '-p', 'Result', '--value', SERVICE)
             if result.stdout.strip() != 'success':
                 raise RequestError(503, 'PPTP shutdown did not finish. Check the opengoip-pptp service journal.')
-    except subprocess.SubprocessError:
+    except (OSError, subprocess.SubprocessError):
         if not updated['enabled']:
             raise RequestError(503, 'PPTP shutdown did not finish. Check the opengoip-pptp service journal.') from None
         if changed:
@@ -158,7 +195,7 @@ def apply_firewall(state, public):
     with firewall_lock():
         if not state['enabled'] or not service_active():
             raise RequestError(409, 'Start the PPTP server before applying its firewall rules.')
-        assigned = {peer['address'] for peer in state['peers'].values()}
+        assigned = {peer['address'] for peer in active_accounts(state).values()}
         # PPP negotiates the interface addresses after authenticating the peer.
         # Keep authorized peers if a host firewall reload removed our table.
         peers = {
@@ -194,6 +231,8 @@ def control(public):
                 value = status(state, public)
             elif request['action'] == 'apply_firewall':
                 value = apply_firewall(state, public)
+            elif request['action'] == 'sync' and updated == state:
+                value = {'available': True, 'synchronized': True}
             else:
                 value = apply(state, updated, public)
         result = {'status': 200, 'data': value}
@@ -237,6 +276,13 @@ table inet {TABLE} {{
 '''
 
 
+def write_chap(state):
+    write_file(STATE / 'ppp' / 'chap-secrets', ''.join(
+        f"{peer['username']} opengoip \"{state['password']}\" {peer['address']}\n"
+        for peer in active_accounts(state).values()
+    ))
+
+
 def prepare(public):
     if not Path('/dev/ppp').is_char_device():
         command('/usr/sbin/modprobe', 'ppp_generic', check=False)
@@ -249,11 +295,7 @@ def prepare(public):
         if (destination != 'default' and not route.get('dev', '').startswith('ogpptp')
                 and POOL.overlaps(ipaddress.IPv4Network(destination, strict=False))):
             sys.exit(f'PPTP subnet {POOL} overlaps a VPS route.')
-    state = read_state()
-    write_file(STATE / 'ppp' / 'chap-secrets', ''.join(
-        f"goip-{ident} opengoip {peer['password']} {peer['address']}\n"
-        for ident, peer in state['peers'].items()
-    ))
+    write_chap(read_state())
     write_file(RUN / 'pptpd.conf',
                f'listen {public}\n'
                'delegate\nconnections 240\nnoipparam\n'
