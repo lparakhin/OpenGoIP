@@ -123,8 +123,13 @@ def apply(state, updated, public):
         if updated['enabled'] and (changed or not service_active()):
             command('/usr/bin/systemctl', 'restart' if changed else 'start', SERVICE, timeout=16)
         elif not updated['enabled'] and (state['enabled'] or service_active()):
-            command('/usr/bin/systemctl', 'stop', SERVICE, timeout=16)
+            command('/usr/bin/systemctl', 'stop', SERVICE, timeout=20)
+            result = command('/usr/bin/systemctl', 'show', '-p', 'Result', '--value', SERVICE)
+            if result.stdout.strip() != 'success':
+                raise RequestError(503, 'PPTP shutdown did not finish. Check the opengoip-pptp service journal.')
     except subprocess.SubprocessError:
+        if not updated['enabled']:
+            raise RequestError(503, 'PPTP shutdown did not finish. Check the opengoip-pptp service journal.') from None
         if changed:
             save_state(state)
         command('/usr/bin/systemctl', 'restart' if state['enabled'] else 'stop', SERVICE, check=False, timeout=16)
@@ -222,8 +227,11 @@ def main():
     if action == 'enabled':
         return 0 if read_state()['enabled'] else 1
     if action == 'clear':
-        command('/usr/sbin/nft', 'delete', 'table', 'inet', TABLE, check=False)
-        (STATE / 'ppp' / 'chap-secrets').unlink(missing_ok=True)
+        try:
+            subprocess.run(['/usr/local/libexec/opengoip-ports', 'pptp-close'], check=True, timeout=6)
+        finally:
+            command('/usr/sbin/nft', 'delete', 'table', 'inet', TABLE, check=False)
+            (STATE / 'ppp' / 'chap-secrets').unlink(missing_ok=True)
         return 0
     if action in ('peer-up', 'peer-down'):
         peer_link(action, *sys.argv[2:])

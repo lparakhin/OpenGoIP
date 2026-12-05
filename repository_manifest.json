@@ -155,8 +155,8 @@
     },
     {
       "path": "deploy/native/opengoip-ports",
-      "bytes": 3432,
-      "sha256": "fb9723163a313891b41f4c853e9c77f9033bf6f60ac2fa8a11246a1a5c4250ac"
+      "bytes": 5204,
+      "sha256": "9fc751e200f77bf536170b9638aca0955aef49dd8ef9fb601851283d377d438b"
     },
     {
       "path": "deploy/native/opengoip-ports.service",
@@ -165,8 +165,8 @@
     },
     {
       "path": "deploy/native/opengoip-pptp",
-      "bytes": 9675,
-      "sha256": "10116745109e2c795d6f2b371f3f0de7268e6767217e16cffdd6fbe009ff9419"
+      "bytes": 10231,
+      "sha256": "b43cbeea0e129976a4871a606452113efb05d956df8637ebb9dbd199bba86e25"
     },
     {
       "path": "deploy/native/opengoip-pptp-control.socket",
@@ -195,8 +195,8 @@
     },
     {
       "path": "deploy/native/opengoip-pptp.service",
-      "bytes": 956,
-      "sha256": "77f465e699467fe2ca1c16aa16c8a1b2bcead14f405990b3056b2854d42a3dbf"
+      "bytes": 1037,
+      "sha256": "4bbc9941933cd2b5a3e93c2e2dad21496731948bae9f532e0b7cc93e014d79b8"
     },
     {
       "path": "deploy/native/opengoip-prune.timer",
@@ -305,8 +305,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 25539,
-      "sha256": "d7395cda4e7f6595beb7cb7bf5ce879101807331ecd617342f6840f39ff102c8"
+      "bytes": 25745,
+      "sha256": "76f6b8a794096214fb5d18319de175625f5408086dfed6f8fb9ba0820f9e46dc"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -410,8 +410,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 32498,
-      "sha256": "a5027ae2a6bd639988d03b0cf1d2a1218689b198b5ce28bf2cab4d5ac7fafc6d"
+      "bytes": 33110,
+      "sha256": "13d764430ca43d761e41198c08194db327a57080cba8671bd0171ea4a98553b4"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -740,8 +740,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 136720,
-      "sha256": "86973727641d1c68e384e3e0e50894ee533a6add82262e77b8a2acd0f31bf9e7"
+      "bytes": 137948,
+      "sha256": "7a57d046a76e1dbad8d29653f73afc11e141c88ccbe2a0b6033d0bdbdf562e58"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -131195,8 +131195,8 @@
     },
     {
       "path": "tests_postgres/test_pptp.py",
-      "bytes": 7214,
-      "sha256": "8fda99803835cb5e27c397eec500a90d43893583fad58df76d31306cf9e3dbfc"
+      "bytes": 8144,
+      "sha256": "8df600c40acfbb7ee0f22aa3221ea2fd33cd587ea7343e46ad2bd9839325b884"
     },
     {
       "path": "tests_postgres/test_remote_lab.py",

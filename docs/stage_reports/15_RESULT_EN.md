@@ -834,3 +834,9 @@ The Debian network namespace check loads the production nftables rules on a test
 | Requirement | Verification |
 |---|---|
 | DIST-05, SEC-03, SIM-06 | `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh --ui` checks the optional service state, administrator permission and CSRF, account configuration and revocation, redaction, and rollback on a listener failure. The firmware-to-VPS PPTP handshake and registration of a physical SIM still require a hardware test. |
+
+## PPTP firewall lifecycle
+
+The native ports service configures the OpenGoIP application ports during installation and boot. It replaces the earlier tagged nftables PPTP allowance on upgrade. The PPTP unit adds runtime allowances for TCP 1723 and GRE on the configured VPS address after PPP prerequisites pass. The stop hook removes the managed rules, including after a start failure. A failed cleanup leaves the desired state disabled and reports a service error. Allowances use scoped firewalld rich rules, tagged iptables rules in the UFW input chain, or tagged nftables rules in the applicable IPv4 input chains. [PPTP installation](../NATIVE_DEPLOYMENT_EN.md#add-the-optional-pptp-device-vpn)
+
+The Debian network namespace checks exercise repeated open and close operations in nftables and the UFW iptables chain. They verify the nftables upgrade and confirm that unrelated rules remain present. The firewalld check uses its installed rich rule parser and simulated runtime responses to verify zone selection and rule ownership. The container kernel did not load firewalld's stock rules. `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` covers the failed stop result and confirms that the listener stays disabled.

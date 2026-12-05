@@ -127,3 +127,22 @@ class PptpHostTests(unittest.TestCase):
                     host['apply'](original, desired, '192.0.2.10')
                 self.assertEqual(host['read_state'](), original)
                 self.assertEqual(calls, ['restart', 'stop'])
+
+    def test_failed_firewall_cleanup_does_not_restart_the_disabled_listener(self):
+        host = runpy.run_path(str(HOST_SCRIPT))
+        original = {'enabled': True, 'peers': {}}
+        disabled = {'enabled': False, 'peers': {}}
+        namespace = host['apply'].__globals__
+        with TemporaryDirectory() as temporary, patch.dict(namespace, {'STATE': Path(temporary)}):
+            with patch.dict(namespace) as patched:
+                calls = []
+
+                def command(*args, **kwargs):
+                    calls.append(args[1])
+                    return subprocess.CompletedProcess(args, 0, stdout='exit-code\n')
+
+                patched['command'] = command
+                with self.assertRaises(host['RequestError']):
+                    host['apply'](original, disabled, '192.0.2.10')
+                self.assertEqual(host['read_state'](), disabled)
+                self.assertEqual(calls, ['stop', 'show'])
