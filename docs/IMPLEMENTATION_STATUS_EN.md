@@ -62,6 +62,8 @@ SoftSIM supports a configured default SMS service centre in EF_SMSP, writable EF
 
 The physical APDU trace identifies forwarded GET RESPONSE and default T=0 PPS repeats. At timeout the listener can show TCP acknowledgment results for the first send and the latest repeat. The cause of the bank-side interruptions remains open. [Stage report](stage_reports/15_RESULT_EN.md#physical-pps-delivery-after-reset)
 
+A T=0 procedure byte keeps a recognized physical card exchange pending. The relay uses the later response to set the earliest time for a matching gateway report. [Stage report](stage_reports/15_RESULT_EN.md#split-select-and-the-gap-after-the-card-response)
+
 The Linux Remote SIM listener resets an expired bank TCP socket when output is pending. This discards the old data and lets the bank open a fresh session if the reset reaches it. The hardware result of the original selection remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-sim-bank-tcp-data-after-a-timeout)
 
 SoftSIM can start a new card session after the gateway reconnects during read-only startup. An identity read, authentication, or update ends automatic startup recovery. **Retry** creates a fresh assignment for a closed SoftSIM exchange with an unknown outcome. [Stage report](stage_reports/15_RESULT_EN.md#softsim-recovery-after-a-read-only-startup)

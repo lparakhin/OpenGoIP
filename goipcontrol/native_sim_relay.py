@@ -677,6 +677,7 @@ class NativeRelay:
             if not other.send(frame.relay(other.wire_id)):
                 await self.close_route(session)
                 return
+            response_kind = None
             if frame.command == 50:
                 other.bank_reset_dispatched = True
                 route.bank_reset_end = other.bytes_written if route.bank_reset_since is not None else None
@@ -700,7 +701,7 @@ class NativeRelay:
                             route.get_response_repeat_after = monotonic() + GET_RESPONSE_REPEAT_GAP_SECONDS
                 else:
                     route.get_response_repeat_after = None
-                    route.trace.response(frame.payload)
+                    response_kind = route.trace.response(frame.payload)
                     if route.trace.phase != 'read':
                         route.pending_get_response = None
             if session is route.line and route.bank_wait_since is None:
@@ -708,7 +709,7 @@ class NativeRelay:
             if frame.command == 0 and session is route.bank:
                 # The inventory A10 follows the identifiers on this same TCP stream.
                 route.bank_refreshing = False
-                if route.pending_get_response is None:
+                if route.pending_get_response is None and response_kind != 'procedure':
                     route.bank_card_pending = False
                     route.bank_card_end = None
                     route.bank_card_repeat_end = None
@@ -721,7 +722,7 @@ class NativeRelay:
             elif session is route.line and not route.card_request and frame.payload != native_softsim.DEFAULT_T0_PPS:
                 route.card_request = True
                 await asyncio.to_thread(self.event, session, peer, frame, 'observed', 'card_request_relay')
-            elif session is route.bank and route.card_request and not route.card_response:
+            elif (response_kind in ('status', 'fragment') and route.card_request and not route.card_response):
                 route.card_response = True
                 await asyncio.to_thread(self.checkpoint, route, session, peer, frame, 'card', 'card_response_relay')
 

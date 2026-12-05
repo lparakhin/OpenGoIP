@@ -695,8 +695,17 @@ class RemoteSimRegistrationTests(PostgresCase):
             fresh_atr = await send_bank(0, 22, physical_atr)
             self.assertEqual(await receive(32 + len(physical_atr)), fresh_atr.relay(ID))
 
-            select = wire.SignedFrame.decode(await send(0, 7, bytes.fromhex('a0a40000027f20')))
-            self.assertEqual(await bank_packet(39), select.relay(bank_id))
+            select = wire.SignedFrame.decode(await send(0, 7, bytes.fromhex('a0a4000002')))
+            self.assertEqual(await bank_packet(37), select.relay(bank_id))
+            procedure = await send_bank(0, 28, b'\xa4')
+            self.assertEqual(await receive(33), procedure.relay(ID))
+            self.assertFalse(relay.routes[relay.sessions[wire.BANK, bank_id].connection_id].card_response)
+            gateway_report(21, imsi, 'LOGIN')
+            binding = admin.get(path).json()
+            self.assertEqual((binding['observed_state'], binding['remote_sim_path']), ('unknown', 'relay_atr_received'))
+            self.assertEqual(admin.get('/api/v1/jobs/' + assignment['job_id']).json()['status'], 'dispatching')
+            file_id = wire.SignedFrame.decode(await send(0, 28, b'\x7f\x20'))
+            self.assertEqual(await bank_packet(34), file_id.relay(bank_id))
             response = await send_bank(0, 8, bytes.fromhex('9f22'))
             self.assertEqual(await receive(34), response.relay(ID))
             read_header = bytes.fromhex('a0c0000022')
@@ -721,7 +730,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             await bank_writer.drain()
             self.assertEqual(await receive(69), card_data.relay(ID))
             # A completed read does not block the same header in a later exchange.
-            select = wire.SignedFrame.decode(await send(0, 12, select.payload))
+            select = wire.SignedFrame.decode(await send(0, 12, select.payload + file_id.payload))
             self.assertEqual(await bank_packet(39), select.relay(bank_id))
             response = await send_bank(0, 11, bytes.fromhex('9f22'))
             self.assertEqual(await receive(34), response.relay(ID))
@@ -770,7 +779,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             async with asyncio.timeout(4):
                 while True:
                     trace = admin.get(line_path + '/apdu').json()
-                    if len(trace['items']) >= 12:
+                    if len(trace['items']) >= 14:
                         break
                     await asyncio.sleep(0.05)
             self.assertTrue(trace['connected'])
@@ -778,23 +787,25 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(admin.get(line_path + '/apdu', params={'sim_id': 'previous-card'}).status_code, 409)
             self.assertEqual([(event['kind'], event['code'], event['bytes']) for event in trace['items']],
                              [('reset', None, 0), ('atr', None, 23),
-                              ('command', 'A0 A4 00 00 02', 7), ('status', '9F 22', 2),
+                              ('command', 'A0 A4 00 00 02', 5), ('procedure', None, 1),
+                              ('fragment', None, 2), ('status', '9F 22', 2),
                               ('command', 'A0 C0 00 00 22', 5), ('procedure', None, 1),
                               ('status', '90 00', 37),
                               ('command', 'A0 A4 00 00 02', 7), ('status', '9F 22', 2),
                               ('command', 'A0 C0 00 00 22', 5), ('repeat', 'A0 C0 00 00 22', 5),
                               ('status', '90 00', 37)])
             self.assertEqual(trace['items'][1]['wire_hex'], physical_atr.hex(' ').upper())
-            self.assertEqual(trace['items'][2]['wire_hex'], 'A0 A4 00 00 02 7F 20')
-            self.assertEqual(trace['items'][6]['wire_hex'], card_payload.hex(' ').upper())
+            self.assertEqual(trace['items'][3]['wire_hex'], 'A4')
+            self.assertEqual(trace['items'][8]['wire_hex'], card_payload.hex(' ').upper())
+            self.assertEqual(trace['items'][9]['wire_hex'], 'A0 A4 00 00 02 7F 20')
             async with asyncio.timeout(3):
                 while admin.get(path).json()['remote_sim_path'] != 'relay_confirming':
                     await asyncio.sleep(0.02)
-            gateway_report(21, '270020000000001', 'LOGIN')
+            gateway_report(22, '270020000000001', 'LOGIN')
             self.assertEqual(admin.get(path).json()['observed_state'], 'different_sim')
             self.assertEqual(admin.get(line_path + '/network').json()['gateway_report'],
                              {'gsm_state': 'awaiting_sim_report', 'observed_at': None})
-            gateway_report(22, imsi, 'LOGIN')
+            gateway_report(23, imsi, 'LOGIN')
             binding = admin.get(path).json()
             self.assertEqual((binding['observed_state'], binding['registration_state'], binding['bank_sim_wire_id']),
                              ('bound', 'registered', 101))

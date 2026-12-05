@@ -144,3 +144,5 @@ The Linux listener also discards unacknowledged TCP output when a GoIP session e
 The December 5 GoIP-1 report confirms SoftSIM registration after the operator created a new assignment. The gateway reads EF_SMSP and updates EF_BCCH. The native fixture checks both operations with the nine-file DF_GSM response. [Stage 15 report](stage_reports/15_RESULT_EN.md#softsim-registration-after-a-new-assignment)
 
 The physical Remote SIM trace identifies repeated default T=0 PPS requests. Linux TCP timeout events record separate delivery results for the first PPS request and its latest repeat. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-pps-delivery-after-reset)
+
+The physical relay keeps the card exchange pending after a recognized T=0 procedure byte. The TCP fixture checks a split SELECT and a matching GoIP report received before the final status word. [Stage 15 report](stage_reports/15_RESULT_EN.md#split-select-and-the-gap-after-the-card-response)

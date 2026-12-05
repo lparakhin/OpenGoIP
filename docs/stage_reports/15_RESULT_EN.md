@@ -760,3 +760,15 @@ The trace now retains the default PPS phase while GoIP repeats the same request.
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks the same three PPS frames at the bank, independent TCP delivery results, and decoding a later PPS response. `npm run test:ui` checks the portal with the updated delivery labels. |
+
+## Split SELECT and the gap after the card response
+
+The December 5 LINE3 export shows that slot 103 completes ATR and PPS. The first SELECT uses a five-byte header, procedure byte `A4`, and two data bytes. The bank returns `9F 22`, then returns the complete DF_GSM GET RESPONSE at 11:10:41.550 Moscow time. The second SELECT follows the same split sequence. The VPS sends its `9F 22` response to GoIP port 1124 at 11:10:43.144. The TCP capture shows the gateway acknowledgment of byte `2929719255` at 11:10:43.268. The capture has no later gateway payload on this socket until 11:12:12.637. That 37-byte segment arrives about 89 seconds after the last card response. Its contents cannot be determined from the TCP headers.
+
+Slot 103 sends one more 32-byte packet at 11:10:56.838. The VPS sends a 32-byte reply and receives no acknowledgment for the reply before it resets bank port 8780 at 11:11:32.176. Device connections reports the bank idle timeout and the binding loss command to GoIP. The GoIP connection also expires before the late gateway packet arrives. The capture therefore locates the last successful data transfer and the delay before the next gateway payload. The cause of the delay and the missing bank acknowledgment remains open.
+
+Device connections marked the first `A4` procedure byte as the first card response. That byte requests the remaining SELECT data. The physical relay now keeps the exchange pending after a recognized T=0 procedure byte. The later status word ends the pending exchange. The assignment can use a matching gateway identity report received after that status. The relay still forwards the procedure byte, command data, and status through the authenticated peer connections. [Scheduler forwarding](../../research/implementation_spec/evidence/server/0805af3e_handle_msg.c#L17-L38)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks the split SELECT, keeps a matching gateway report pending after `A4`, and checks confirmation after the card status and a fresh gateway report. Registration on the VPS remains open. |

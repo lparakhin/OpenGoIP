@@ -188,14 +188,14 @@ class Trace:
         if self.phase == 'pps' and data == DEFAULT_PPS[1:]:
             self.phase = 'ready'
             self.add('from_card', 'pps', len(data), wire_data=data)
-            return
+            return 'pps'
         if self.phase in ('read', 'response', 'write_header') and data == b'\x60':
             self.add('from_card', 'procedure', 1, wire_data=data)
-            return
+            return 'procedure'
         if self.phase == 'write_header' and data == bytes([self.instruction]):
             self.phase = 'write_data'
             self.add('from_card', 'procedure', 1, wire_data=data)
-            return
+            return 'procedure'
         if self.phase in ('read', 'response', 'write_header'):
             exact = len(data) == 2 or (self.phase == 'read' and len(data) == self.width + 3
                                       and data[0] == self.instruction)
@@ -205,11 +205,12 @@ class Trace:
                 self.select_result_pending = self.instruction == 0xA4 and data[-2] in (0x61, 0x9F)
                 self.add('from_card', 'status', len(data), hex_bytes(data[-2:]),
                          wire_data=data if self.show_response else None)
-                return
+                return 'status'
         self.phase = 'opaque'
         self.pending_select = None
         self.select_result_pending = self.show_response = False
         self.add('from_card', 'fragment', len(data))
+        return 'fragment'
 
     def local_exchange(self, data, reply, exchange):
         if exchange is not None:
