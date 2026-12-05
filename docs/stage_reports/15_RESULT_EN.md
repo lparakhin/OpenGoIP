@@ -808,3 +808,17 @@ When a physical A50 follows a card response, a background task clears previous c
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks A50 after a card response and A1 from both peers while the relay and database advisory locks are held. The loss fixture reconnects the bank through a fourth attempt on the same assignment and checks for a new reset. Hardware registration remains pending. |
+
+## Remote SIM keepalive and reconnect recovery
+
+The December 5 LINE5 export and the `52bf157b` VPS report show that slot 103 returns a 23-byte ATR at 15:50:19.930 Moscow time. The gateway completes directory selection for DF.GSM and MF. At 15:50:24.860 the bank responds to SELECT EF.ICCID with `9F 0F`. The trace contains no subsequent GET RESPONSE or ICCID read. Slot 103 closes at 15:50:59.930 with `bank_slot_idle_timeout`. The gateway session closes at 15:51:24.531 with `gateway_sim_idle_timeout` and sends A3 on a new connection at 15:52:32.766. The selected slot is still offline in the report. The capture leaves the cause of the last missing command and the subsequent silence open.
+
+The listener echoes A1 from the current authenticated TCP session during failed database checks. It queues check-ins for PostgreSQL and closes a session when a successful check shows that the endpoint or connection was revoked. Initial registration and readmission after A11 still use the enrollment transaction. Physical APDU authorization uses the current assignment and its own database checks. [Scheduler keepalive](../../research/implementation_spec/evidence/server/08059057_handle_keep_alive.c)
+
+The plain TCP receiver can skip a corrupt frame when it finds a complete supported header signed for the current endpoint within one legacy frame and the frame read deadline. It also preserves the next signed frame after an empty A0. The receiver records recoverable rejections in the background. A frame identifying another endpoint still closes the connection.
+
+After a gateway-only disconnect, a completed and decoded T=0 exchange can reuse the current bank socket for the same binding and slot identity. The relay starts a new exchange and admits only a valid ATR after the new A50. An unfinished APDU or a disconnected slot still needs a fresh authenticated bank session. The relay does not replay the old APDU.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` covers A1 under failed enrollment checks, a split authentic header after corrupt plain TCP data, rejection of empty A0, and a gateway reconnect with the same bank socket after a completed APDU. A late status word is discarded before the fresh ATR. VPS hardware verification remains pending. |

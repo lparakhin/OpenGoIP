@@ -903,6 +903,88 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1, cipher=bank_cipher)
             asyncio.run(self.exercise_relay(client, headers, 'tcp', bank_cipher.encode()))
 
+    def test_gateway_reconnect_reuses_idle_bank_after_complete_apdu(self):
+        with self.client() as client:
+            headers = self.login(client)
+            self.provision(client, headers, self.gateway, 'tcp_rc4', source=None)
+            self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1)
+            with Connection(self.settings) as db:
+                db.execute('UPDATE devices SET firmware=? WHERE id=?', (jobs.GHSFVT_BENCH_FIRMWARE, self.gateway))
+            asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', CIPHER.encode(), reuse_idle_bank=True))
+
+    def test_plain_tcp_keepalive_recovers_after_corrupt_frames_and_failed_enrollment_checks(self):
+        with self.client() as client:
+            headers = self.login(client)
+            self.provision(client, headers, self.gateway, 'tcp')
+            self.provision(client, headers, self.bank, 'tcp', base_id=1)
+
+        async def exercise():
+            connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
+            relay = connections.relay
+            handlers = []
+
+            def handle(reader, writer):
+                handlers.append(asyncio.create_task(connections.handle(reader, writer, 'tcp')))
+
+            server = await asyncio.start_server(handle, '127.0.0.1', 0)
+            writers = []
+            with (patch('goipcontrol.native_sim_relay.ROUTE_AUTHORIZATION_SECONDS', 0.05),
+                  patch('goipcontrol.native_sim_relay.ROUTE_CHECK_INTERVAL', 0.03),
+                  patch.object(relay, 'enrolled_endpoints', side_effect=OperationalError('Fixture outage')) as check,
+                  patch.object(relay, 'save_keepalives', side_effect=OperationalError('Fixture outage')) as save):
+                maintenance = asyncio.create_task(relay.maintain_keepalives())
+                try:
+                    async with asyncio.timeout(4):
+                        address = server.sockets[0].getsockname()
+                        module_reader, module_writer = await asyncio.open_connection(*address)
+                        writers.append(module_writer)
+                        bank_reader, bank_writer = await asyncio.open_connection(*address)
+                        writers.append(bank_writer)
+                        module_ping = self.packet(ID, 1, wire.MODULE, 'tcp')
+                        bank_ping = self.packet(101, 1, wire.BANK, 'tcp')
+                        module_writer.write(module_ping)
+                        bank_writer.write(bank_ping)
+                        self.assertEqual(await module_reader.readexactly(32), module_ping)
+                        self.assertEqual(await bank_reader.readexactly(32), bank_ping)
+                        await asyncio.sleep(0.10)
+                        self.assertGreater(check.call_count, 0)
+                        invalid = self.packet(ID, 1, wire.MODULE, 'tcp', password='wrong-fixture-password')
+                        module_writer.write(invalid + b'garbage' + invalid + module_ping[:7])
+                        await module_writer.drain()
+                        await asyncio.sleep(0.02)
+                        module_writer.write(module_ping[7:])
+                        empty_a0 = self.packet(101, 0, wire.BANK, 'tcp', payload=b'\x90\x00')[:32]
+                        bank_writer.write(empty_a0 + bank_ping)
+                        self.assertEqual(await module_reader.readexactly(32), module_ping)
+                        self.assertEqual(await bank_reader.readexactly(32), bank_ping)
+                        module_writer.write(module_ping)
+                        self.assertEqual(await module_reader.readexactly(32), module_ping)
+                        while not save.called:
+                            await asyncio.sleep(0.02)
+                        await relay.flush_card_diagnostics([])
+                        with Connection(self.settings) as db:
+                            rejected = db.execute("SELECT reason FROM device_connections WHERE result='rejected' "
+                                                  "AND transport='tcp'").fetchall()
+                        self.assertEqual({row['reason'] for row in rejected}, {'signature_mismatch', 'invalid_frame'})
+                        bank = relay.sessions[wire.BANK, 101]
+                        check.return_value = {bank.generation: bank.connection_id}
+                        check.side_effect = None
+                        self.assertEqual(await module_reader.read(1), b'')
+                        bank_writer.write(bank_ping)
+                        self.assertEqual(await bank_reader.readexactly(32), bank_ping)
+                finally:
+                    server.close()
+                    maintenance.cancel()
+                    await asyncio.gather(maintenance, return_exceptions=True)
+                    for writer in writers:
+                        writer.close()
+                        await writer.wait_closed()
+                    async with asyncio.timeout(3):
+                        await asyncio.gather(*handlers)
+                        await server.wait_closed()
+
+        asyncio.run(exercise())
+
     def test_legacy_binding_uses_only_enrolled_base_id_and_password(self):
         with self.client() as client:
             headers = self.login(client)
@@ -1097,7 +1179,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', CIPHER.encode(), lost_response=True))
 
     async def exercise_relay(self, client, headers, mode, bank_cipher, *, late_reset=False, lost_response=False,
-                             connect=Connection):
+                             reuse_idle_bank=False, connect=Connection):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY,
                                                          DeviceNetworks('127.0.0.0/8'), connect=connect)
         cipher = CIPHER.encode() if mode == 'tcp_rc4' else b''
@@ -1314,6 +1396,34 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await bank_writer.wait_closed()
                             self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)),
                                              wire.ControlFrame(ID, 91, 0))
+                    async with asyncio.timeout(3):
+                        while client.get(binding_path).json()['remote_sim_path'] != 'relay_atr_received':
+                            await asyncio.sleep(0.02)
+                    return
+                if reuse_idle_bank:
+                    relay = connections.relay
+                    bank_session = relay.sessions[wire.BANK, bank_id]
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                    await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 29, b'\x3b\x00', destination=ID)
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 29,
+                                   b'\xa0\xb0\x00\x00\x0a', destination=bank_id)
+                    await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 30, b'\x6a\x82', destination=ID)
+                    self.assertEqual(relay.physical_route(bank_session).trace.phase, 'ready')
+                    module_writer.close()
+                    await module_writer.wait_closed()
+                    async with asyncio.timeout(3):
+                        while client.get('/api/v1/lines/' + line['id']).json()['gateway_sim_state'] != 'offline':
+                            await asyncio.sleep(0.02)
+                    module_reader, module_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.4', 0))
+                    await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 31)
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
+                    self.assertIs(relay.sessions[wire.BANK, bank_id], bank_session)
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                    bank_writer.write(bank_report(0, 31, b'\x90\x00'))
+                    with self.assertRaises(TimeoutError):
+                        await asyncio.wait_for(module_reader.read(1), 0.1)
+                    await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 32, b'\x3b\x00', destination=ID)
                     async with asyncio.timeout(3):
                         while client.get(binding_path).json()['remote_sim_path'] != 'relay_atr_received':
                             await asyncio.sleep(0.02)

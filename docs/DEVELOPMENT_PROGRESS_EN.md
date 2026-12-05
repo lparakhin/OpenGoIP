@@ -152,3 +152,5 @@ The physical Remote SIM relay forwards APDU traffic from memory while database w
 Physical route lifetime follows the current authorized sessions and card identity. A fresh bank session can recover an interrupted assignment without replaying the interrupted card command. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-sim-recovery-and-control-frame-forwarding)
 
 Physical routes can recover on later authenticated slot sessions after the third attempt. An established TCP peer receives its A1 reply while PostgreSQL writes wait. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-reset-and-tcp-keepalive)
+
+Remote SIM socket fixtures cover failed PostgreSQL enrollment checks, recovery at an authenticated plain TCP frame boundary, and a fresh reset on the same bank session after a completed T=0 exchange and GoIP reconnect. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-keepalive-and-reconnect-recovery)

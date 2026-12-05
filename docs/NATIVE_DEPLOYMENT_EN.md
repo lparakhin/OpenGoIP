@@ -101,7 +101,7 @@ Keep the settings of devices already registered over TCP. You can save the assig
 2. In **SIM Bank slots**, check that **Can queue assignment** shows **Yes** for the selected slot.
 3. If the line already has a card assignment, open the assignment in **SIM bindings**. Select **Release** and wait for **Released**.
 4. Select **SIM bindings → Assign SIM**. Select the card and the gateway line. Check **Remote SIM path** for the reset, the first card data, and confirmation from a gateway report. Check **Cellular registration** for the modem's registration result.
-5. If the exchange closes, check for a new slot registration and card report. The relay can start a new exchange for the saved assignment with a fresh bank session and a new gateway reset. **Retry** remains available for an eligible closed exchange.
+5. If the exchange closes, check the last APDU result, slot registration, and card report. A GoIP reconnect after a completed T=0 exchange can reuse the authenticated bank session. An interrupted or uncertain APDU requires a fresh bank session. Check for a new gateway reset and ATR. **Retry** remains available for an eligible closed exchange.
 
 On a GHSFVT-1.1-68-2 GoIP-1 line with **Long Command**, a new assignment restarts the modem with C40. If the gateway has started the peer type exchange, the server forwards A200 and the selected slot's A201, then sends C40. Otherwise, it sends C91 followed by C40. After the restart, the gateway can send A50 without repeating A200. The server selects this sequence from the firmware in inventory or from a successful GHSFVT SoftSIM bench test on the same line if the firmware field is empty.
 
@@ -225,7 +225,7 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
 
-   A pending physical assignment can start when both devices reconnect and the slot reports the assigned card. After a card command and path loss, the relay waits for a fresh bank session and the gateway's new A50. Each eligible reconnect can start another exchange on the same assignment. For a closed physical exchange with an unknown outcome, **Retry** can save a new assignment of the same SIM and line. **Show history** includes the closed assignment.
+   A pending physical assignment can start when the devices are connected and the slot reports the assigned card. After a GoIP reconnect following a completed T=0 exchange, the relay can reuse the current bank session and waits for a new A50 and valid ATR. If the APDU outcome is uncertain, the relay waits for a fresh bank session. Each eligible reconnect can start another exchange on the same assignment. For a closed physical exchange with an unknown outcome, **Retry** can save a new assignment of the same SIM and line. **Show history** includes the closed assignment.
 
 If an upgrade fails, record the installer error and check the services and `/ready` before you make another change. For recovery from a migration that already committed, use the verified backup and matching application release with a separate empty database. [Recovery procedure](RUNBOOK_EN.md#restore-and-recover-a-migration)
 

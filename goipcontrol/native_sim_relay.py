@@ -115,8 +115,8 @@ class Session:
     bank_reset_dispatched: bool = False
     notify_unbound: bool = False
     bank_update: asyncio.Event | None = field(default=None, repr=False)
-    enrolled_until: float = 0
     bank_requires_registration: bool = False
+    idle_binding: tuple[str, int] | None = None
     discovery_task: asyncio.Task | None = field(default=None, repr=False)
 
     def write(self, data):
@@ -196,6 +196,7 @@ class Route:
     revoked: bool = False
     startup: PhysicalStartup | None = field(default=None, repr=False)
     reset_task: asyncio.Task | None = field(default=None, repr=False)
+    require_bank_atr: bool = False
     card_report: tuple[tuple[str, int], int, datetime] | None = field(default=None, repr=False)
     trace: card_diagnostics.Trace = field(default_factory=card_diagnostics.Trace, repr=False)
 
@@ -241,7 +242,7 @@ def end_route(db, binding_id, *, reason='The authenticated SIM path closed'):
         jobs.change_status(db, route['job_id'], 'unknown', reason)
 
 
-def interrupted_exchange(db, pair):
+def interrupted_exchange(db, pair, *, reuse_bank=False):
     prior = db.execute(
         'SELECT job.id,(route.slot_id IS NOT NULL AND route.card_started_at IS NOT NULL '
         'AND route.bank_session=?) AS refresh_bank FROM native_sim_routes route JOIN jobs job ON job.id=route.job_id '
@@ -253,10 +254,10 @@ def interrupted_exchange(db, pair):
          pair.get('bank_session')),
     ).fetchone()
     if prior and jobs.snapshot_matches(db, prior['id']):
-        if prior['refresh_bank']:
+        if prior['refresh_bank'] and not reuse_bank:
             return prior
         jobs.change_status(db, prior['id'], 'queued', 'Starting SIM negotiation on a new authenticated TCP session')
-        return {**prior, 'status': 'queued'}
+        return {'id': prior['id'], 'status': 'queued', 'reuse_bank': prior['refresh_bank']}
 
 
 def observe_gateway(db, line_id, iccid, imsi):
@@ -307,14 +308,12 @@ class NativeRelay:
                 previous.writer.close()
                 await self.close_route(previous)
             self.sessions[key] = session
-            session.enrolled_until = monotonic() + ROUTE_AUTHORIZATION_SECONDS
 
     def keepalive(self, session, frame, peer):
         if session.bank_requires_registration:
             return False
         now = monotonic()
-        if (self.sessions.get((session.role, session.wire_id)) is not session
-                or session.enrolled_until <= now or session.writer.is_closing()):
+        if self.sessions.get((session.role, session.wire_id)) is not session or session.writer.is_closing():
             return True
         if session.send(frame.encode()):
             session.last_received_at = now
@@ -416,6 +415,13 @@ class NativeRelay:
     async def close_route(self, session, *, notify_bank_loss=False, removal=None):
         route = self.routes.get(session.connection_id)
         if route:
+            if (session is route.line and session.writer.is_closing() and route.bank is not None
+                    and route.card_started and route.bank_data and route.trace.phase == 'ready'
+                    and not route.bank_card_pending and not route.peer_pending and route.pending_atr is None
+                    and route.reset_task is None and route.bank.bank_update is None and not route.revoked):
+                # The last APDU ended before GoIP disconnected. A fresh reset can
+                # reuse this bank socket without mixing responses from two exchanges.
+                route.bank.idle_binding = (route.binding_id, route.generation)
             self.forget(route)
             notify = await asyncio.to_thread(self.close_db_route, route,
                                              notify_bank_loss=notify_bank_loss or removal is not None)
@@ -483,12 +489,22 @@ class NativeRelay:
                 return None
             job = pending_job(db, pair['id'])
             new_assignment = job and job['first_dispatch']
-            job = job or interrupted_exchange(db, pair)
+            reuse_bank = route.bank is not None and route.bank.idle_binding == (route.binding_id, route.generation)
+            if job and not new_assignment and route.bank and db.execute(
+                'SELECT 1 FROM native_sim_routes WHERE binding_id=? AND generation=? AND bank_session=? '
+                'AND closed_at IS NOT NULL AND card_started_at IS NOT NULL',
+                (route.binding_id, route.generation, route.bank.connection_id),
+            ).fetchone():
+                if not reuse_bank:
+                    return None, False, (route.bank,)
+                route.require_bank_atr = True
+            job = job or interrupted_exchange(db, pair, reuse_bank=reuse_bank)
             if not job:
                 return None
             if job.get('refresh_bank'):
                 # Discard the old bank stream before starting a new card reset.
                 return None, False, (route.bank,)
+            route.require_bank_atr = route.require_bank_atr or bool(job.get('reuse_bank'))
             if job['status'] == 'waiting_adapter':
                 try:
                     jobs.queue_in_transaction(db, job['id'], 'sim_native')
@@ -618,6 +634,7 @@ class NativeRelay:
             self.routes[line.connection_id] = route
             line.notify_unbound = False
             if bank:
+                bank.idle_binding = None
                 self.routes[bank.connection_id] = route
                 route.authorized_until = checked_at + ROUTE_AUTHORIZATION_SECONDS
             if command == 200:
@@ -979,14 +996,18 @@ class NativeRelay:
         self.note_card_event(session, peer, frame, 'card_get_response_repeat_relay')
 
     def forward_bank_atr(self, route, frame, peer):
+        atr = frame.payload if card_diagnostics.valid_atr(frame.payload) else None
+        if route.require_bank_atr and atr is None:
+            self.note_event(route.bank, peer, 0, len(frame.payload), 'bank_reset_atr_pending', result='pending')
+            return True
         if not route.line.send(frame.relay(route.line.wire_id)):
             return False
+        route.require_bank_atr = False
         route.bank_data = True
         route.bank_reset_since = None
         route.bank_reset_end = None
         route.trace.atr(frame.payload, decode_t0=route.ghsfvt_long)
         at = datetime.now(timezone.utc)
-        atr = frame.payload if card_diagnostics.valid_atr(frame.payload) else None
         route.startup = PhysicalStartup(route.startup.reset_at, at, atr)
         if not route.peer_pending:
             route.bank_wait_since = None
@@ -1170,22 +1191,25 @@ class NativeRelay:
             tasks.create_task(self.maintain_keepalives())
 
     async def maintain_keepalives(self):
+        enrollment_available = persistence_available = True
         while True:
             await asyncio.sleep(ROUTE_CHECK_INTERVAL)
             sessions = {s.generation: s for s in self.sessions.values()}
             if sessions:
-                checked_at = monotonic()
                 try:
                     enrolled = await asyncio.to_thread(self.enrolled_endpoints, list(sessions))
                 except DatabaseError:
-                    LOG.warning('Remote SIM TCP enrollment check failed')
+                    if enrollment_available:
+                        LOG.warning('Remote SIM TCP enrollment check failed; authenticated A1 replies continue')
+                    enrollment_available = False
                 else:
+                    if not enrollment_available:
+                        LOG.info('Remote SIM TCP enrollment checks resumed')
+                    enrollment_available = True
                     for generation, session in sessions.items():
                         if self.sessions.get((session.role, session.wire_id)) is not session:
                             continue
-                        if enrolled.get(generation) == session.connection_id:
-                            session.enrolled_until = checked_at + ROUTE_AUTHORIZATION_SECONDS
-                        else:
+                        if enrolled.get(generation) != session.connection_id:
                             session.writer.close()
             if self.keepalives:
                 events = tuple(self.keepalives)
@@ -1194,7 +1218,11 @@ class NativeRelay:
                     await asyncio.to_thread(self.save_keepalives, events)
                 except DatabaseError:
                     self.keepalives.extendleft(reversed(events))
-                    LOG.warning('Remote SIM keepalive persistence failed')
+                    if persistence_available:
+                        LOG.warning('Remote SIM keepalive persistence failed')
+                    persistence_available = False
+                else:
+                    persistence_available = True
 
     def save_keepalives(self, events):
         with self.connect(self.settings) as db, db.raw.transaction():
@@ -1409,8 +1437,8 @@ class NativeRelay:
             self.write_event(db, session, peer, frame, 'observed', reason)
 
     def mark_card_started(self, route):
-        # Record dispatch before writing. Recovery after this point requires a
-        # fresh bank socket and a new reset, with no replay of the old command.
+        # Record dispatch before writing. An uncertain exchange needs a fresh
+        # bank socket and a new reset, with no replay of the old command.
         with self.connect(self.settings) as db, db.write_transaction():
             return db.execute(
                 'UPDATE native_sim_routes r SET card_started_at=clock_timestamp() FROM bindings b '

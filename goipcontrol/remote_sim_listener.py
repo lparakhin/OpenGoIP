@@ -13,6 +13,7 @@ import socket
 import struct
 
 from cryptography.exceptions import InvalidTag
+from psycopg import Error as DatabaseError
 from psycopg_pool import ConnectionPool
 from goipcore.card_transport import ATR
 from goipcore import sim_transport as wire
@@ -342,6 +343,7 @@ class PlainTcpPackets:
         self.reader = reader
         self.pending = bytearray()
         self.command = None
+        self.bad_header = None
 
     def take(self, size):
         value = bytes(self.pending[:size])
@@ -357,6 +359,7 @@ class PlainTcpPackets:
 
     async def read(self, session, startup_identity, *, established=False, expecting_bank_atr, get_response_size=None):
         self.command = None
+        self.bad_header = None
         first = await self.exact(1) if established or session is not None else b''
         async with asyncio.timeout(FIRST_REGISTRATION_SECONDS if first else None):
             try:
@@ -374,6 +377,8 @@ class PlainTcpPackets:
                     return header
             if session:
                 if not authenticated_header(header, session):
+                    if established:
+                        self.bad_header = header
                     return header
                 self.command = command
             try:
@@ -389,6 +394,32 @@ class PlainTcpPackets:
                 # EOF after the header still leaves an incomplete frame.
                 expected = len(header) + error.expected if error.expected is not None else None
                 raise asyncio.IncompleteReadError(header + error.partial, expected) from error
+
+    async def recover_header(self, session, deadline):
+        # A corrupt header cannot supply the payload length. Discard its bytes
+        # only when the next complete header authenticates on this same socket.
+        width = records.SIGNED_LENGTH
+        limit = wire.LEGACY_TCP_MAX_FRAME - 1
+        marker = struct.pack('<II', wire.DEVICE_MAGIC, session.wire_id)
+        self.pending[:0] = self.bad_header[1:]
+        frame_deadline = min(deadline, asyncio.get_running_loop().time() + FIRST_REGISTRATION_SECONDS)
+        try:
+            async with asyncio.timeout_at(frame_deadline):
+                while True:
+                    index = self.pending.find(marker)
+                    while 0 <= index < limit and index + width <= len(self.pending):
+                        if authenticated_header(bytes(self.pending[index:index + width]), session):
+                            del self.pending[:index]
+                            return True
+                        index = self.pending.find(marker, index + 1)
+                    remaining = limit + width - 1 - len(self.pending)
+                    if remaining <= 0 or not (chunk := await self.reader.read(remaining)):
+                        return False
+                    self.pending.extend(chunk)
+        except TimeoutError as error:
+            if error.errno == ETIMEDOUT:
+                raise
+            return False
 
     async def iccid_body(self, session):
         lengths = wire.BANK_TEXT_LENGTHS[77]
@@ -432,8 +463,7 @@ class PlainTcpPackets:
                     incomplete_header = True
                     break
                 if authenticated_header(candidate, session):
-                    if card and index == 0:
-                        raise ValueError('Missing plain TCP card payload')
+                    # Preserve the next header even if this A0 had no payload.
                     return self.take(index)
                 index = self.pending.find(marker, index + 1)
             room = limit + width - len(self.pending)
@@ -591,6 +621,9 @@ class SimConnections:
                     frame = None
                     if packet is not None and relay_session is not None:
                         frame = established_frame(packet, mode, admitted)
+                        if (isinstance(frame, wire.SignedFrame) and frame.source_role == wire.BANK
+                                and frame.command not in wire.REGISTER):
+                            relay_session.idle_binding = None
                     if packet is None:
                         result = reject('encrypted_frame')
                     elif isinstance(frame, Rejected):
@@ -638,13 +671,22 @@ class SimConnections:
                     result = reject('invalid_frame')
                 if isinstance(result, Rejected):
                     if established:
-                        await asyncio.to_thread(self.record_tcp_rejection, relay_session, peer, result,
-                                                plaintext.command if plaintext else None)
                         rejections += 1
-                        # Continue only when the parser consumed a whole frame.
-                        if (packet is not None and (plaintext is None or plaintext.command is not None)
-                                and result.reason in ('invalid_frame', 'signature_mismatch', 'unsupported_message')
-                                and rejections < FRAME_REJECTION_LIMIT):
+                        command = plaintext.command if plaintext else None
+                        if plaintext is not None and rejections < FRAME_REJECTION_LIMIT:
+                            complete = packet is not None and command is not None
+                            if plaintext.bad_header is not None and result.reason != 'endpoint_mismatch':
+                                complete = await plaintext.recover_header(admitted, deadline.when())
+                            if complete and result.reason in ('invalid_frame', 'signature_mismatch', 'unsupported_message'):
+                                self.relay.note_event(relay_session, peer, command, None, result.reason, result='rejected')
+                                continue
+                        try:
+                            await asyncio.to_thread(self.record_tcp_rejection, relay_session, peer, result, command)
+                        except DatabaseError:
+                            LOG.warning('Remote SIM rejected frame observation failed for endpoint %s',
+                                        relay_session.wire_id)
+                        if (plaintext is None and packet is not None and rejections < FRAME_REJECTION_LIMIT
+                                and result.reason in ('invalid_frame', 'signature_mismatch', 'unsupported_message')):
                             continue
                     else:
                         await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer,
