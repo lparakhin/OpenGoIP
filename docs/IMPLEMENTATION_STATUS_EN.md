@@ -58,7 +58,7 @@ The portal displays the full recorded hex in wrapped APDU rows and interprets kn
 
 New SMBT32 assignments refresh the selected slot and line TCP sessions. The listener sends a C92 enable to each newly authenticated SMBT32 slot. The APDU dialog identifies repeated complete SELECT requests. The physical SIM registration observed on the VPS still requires hardware verification with this sequence. [Stage report](stage_reports/15_RESULT_EN.md#smbt32-reconnect-on-a-new-fixed-assignment)
 
-SoftSIM supports a configured default SMS service centre in EF_SMSP, writable EF_SMSS, and an empty writable GSM EF_BCCH. The GHSFVT GoIP-1 Long profile leaves EF_BCCH absent to restore its earlier DF_GSM response. The native tests cover reading the configured EF_SMSP record through Remote SIM. Actual outgoing SMS requires hardware verification. [Stage report](stage_reports/15_RESULT_EN.md#ghsfvt-softsim-df-gsm-startup-response)
+SoftSIM supports a configured default SMS service centre in EF_SMSP, writable EF_SMSS, and an empty writable GSM EF_BCCH. The native SoftSIM tests cover reading the configured record through Remote SIM. Actual outgoing SMS with this card configuration requires hardware verification. [Stage report](stage_reports/15_RESULT_EN.md#softsim-sms-parameters-and-gsm-startup-files)
 
 The physical APDU trace identifies forwarded GET RESPONSE repeats. At timeout the listener can show independent TCP acknowledgment results for the first send and the repeat. The cause of the bank-side interruption after the last recorded SELECT remains open. [Stage report](stage_reports/15_RESULT_EN.md#tcp-acknowledgment-of-the-first-and-repeated-get-response)
 

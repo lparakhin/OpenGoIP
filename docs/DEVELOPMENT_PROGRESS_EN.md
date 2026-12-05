@@ -141,4 +141,4 @@ The Remote SIM report now shows SoftSIM assignment history and the latest SoftSI
 
 The Linux listener also discards unacknowledged TCP output when a GoIP session expires. The socket test checks the reset and a fresh GoIP registration. [Stage 15 report](stage_reports/15_RESULT_EN.md#pending-goip-tcp-data-after-a-timeout)
 
-The GHSFVT GoIP-1 Long profile restores the eight-file DF_GSM response from before the SoftSIM SMS file update. The Remote SIM fixture checks the response bytes and the configured SMS service centre. [Stage 15 report](stage_reports/15_RESULT_EN.md#ghsfvt-softsim-df-gsm-startup-response)
+The December 5 GoIP-1 report confirms SoftSIM registration after the operator created a new assignment. The gateway reads EF_SMSP and updates EF_BCCH. The native fixture checks both operations with the nine-file DF_GSM response. [Stage 15 report](stage_reports/15_RESULT_EN.md#softsim-registration-after-a-new-assignment)

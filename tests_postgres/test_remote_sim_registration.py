@@ -273,9 +273,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await send(0, 125, bytes.fromhex('a0a40000027f20'))
                             await data(bytes.fromhex('9f16'))
                             await send(0, 126, bytes.fromhex('a0c0000016'))
-                            await data(bytes.fromhex('c0000000007f20020000000000098000080000000000009000'))
-                            await send(0, 127, bytes.fromhex('a0a40000026f74'))
-                            await data(bytes.fromhex('9404'))
+                            await data(bytes.fromhex('c0000000007f20020000000000098000090000000000009000'))
                             await send(0, 128, bytes.fromhex('a0a40000023f00'))
                             await data(bytes.fromhex('9f16'))
                         if startup_recovery:
@@ -362,6 +360,17 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await data(b'\xb2\xfd' + b'\xff' * 12 + bytes.fromhex('07912120550521f3') +
                                    b'\xff' * 7 + b'\x90\x00')
                         if bench:
+                            await send(0, 151, bytes.fromhex('a0a40000027f20'))
+                            await data(bytes.fromhex('9f16'))
+                            await send(0, 152, bytes.fromhex('a0a40000026f74'))
+                            await data(bytes.fromhex('9f0f'))
+                            await send(0, 153, bytes.fromhex('a0c000000f'))
+                            await data(bytes.fromhex('c0000000106f74040000ffff010200009000'))
+                            bcch = bytes(range(16))
+                            await send(0, 154, bytes.fromhex('a0d6000010') + bcch)
+                            await data(bytes.fromhex('9000'))
+                            await send(0, 155, bytes.fromhex('a0b0000010'))
+                            await data(b'\xb0' + bcch + b'\x90\x00')
                             summaries = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()['lines']
                             self.assertEqual([(item['status'], item['binding'], item['source']) for item in summaries],
                                              [('registered', 'matching', 'software_sim')])

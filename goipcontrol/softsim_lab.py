@@ -7,7 +7,7 @@ from threading import Lock
 import psycopg
 
 from goipcore.card_transport import CardSessionError
-from goipcore.softsim import ATR, GSM, TEMPLATES, CardEngine, Selection, bcd, imsi_file, smsp_record
+from goipcore.softsim import ATR, TEMPLATES, CardEngine, Selection, bcd, imsi_file, smsp_record
 from portal.resources import row
 
 from .database import Connection
@@ -111,9 +111,7 @@ class CardState:
             raise SoftSimError('The SoftSIM authentication state changed')
 
 
-def engine_for(template, mnc_length, *, include_gsm_bcch):
-    if not include_gsm_bcch and template.application == GSM:
-        template = replace(template, files=tuple(entry for entry in template.files if entry.path != GSM + (0x6F74,)))
+def engine_for(template, mnc_length):
     if mnc_length is None:
         template = replace(template, files=tuple(
             replace(entry, data=bytes(3)) if entry.identity == 'mnc' else entry for entry in template.files
@@ -122,10 +120,10 @@ def engine_for(template, mnc_length, *, include_gsm_bcch):
 
 
 class SoftSimCard:
-    def __init__(self, settings, vault, grant, template, mnc_length, *, legacy_gsm=False, include_gsm_bcch=True):
+    def __init__(self, settings, vault, grant, template, mnc_length, *, legacy_gsm=False):
         self.settings, self.vault, self.grant = settings, vault, grant
-        self.engine = engine_for(template, mnc_length, include_gsm_bcch=include_gsm_bcch)
-        self.gsm_engine = (engine_for(TEMPLATES['gsm-milenage-v1'], mnc_length, include_gsm_bcch=include_gsm_bcch)
+        self.engine = engine_for(template, mnc_length)
+        self.gsm_engine = (engine_for(TEMPLATES['gsm-milenage-v1'], mnc_length)
                            if legacy_gsm and not self.engine.gsm else None)
         self._selection = None
         self._gsm_selection = None

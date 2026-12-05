@@ -61,8 +61,6 @@ Use **Assign SIM** on a one-line GoIP-1 with GHSFVT-1.1-68-2 and G610_V0C.58.0D_
 
 The built-in profile supports the legacy GSM selection sequence for a USIM profile. It uses the provisioned identity and keys with the GSM-MILENAGE engine for CLA `A0`. The USIM application uses its own file selection and durable SQN. The server opens a new card session when the line reconnects after confirmation. An interrupted read-only startup can start a fresh card session on a new authenticated connection. The server allows up to three startup attempts. A successful identity read or a command that can authenticate or change data ends automatic startup recovery. An operator can select **Retry** on a closed assignment with an unknown outcome to start a new assignment of the same card and line. The new session uses the saved card files and authentication state. [Interrupted startup and tests](stage_reports/15_RESULT_EN.md#softsim-recovery-after-a-read-only-startup)
 
-In GHSFVT-1.1-68-2 Long mode, the GoIP-1 uses a GSM view with eight elementary files in DF_GSM. SELECT EF_BCCH returns `94 04`. This restores the DF_GSM response from before the SMS file update. DF_TELECOM still contains EF_SMSP and EF_SMSS. [Startup comparison](stage_reports/15_RESULT_EN.md#ghsfvt-softsim-df-gsm-startup-response)
-
 ## Recovery and anti-replay
 
 The lab grants one active session per card and line. Each session fixes the binding generation, profile revision, and credential version. Reset clears file selection, pending response, and the duplicate exchange cache. A duplicate request ID with the same APDU can use a cached response only in the current card epoch and active lease. The cache has a fixed size. An evicted ID is stale.

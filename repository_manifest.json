@@ -260,8 +260,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 23467,
-      "sha256": "15c1d6fc0faa3ca119b4fb339be555ec364f524d2fdbbdec080c21cb1afcb3a1"
+      "bytes": 23501,
+      "sha256": "16f9b97c603bd2e02142e96919b0c56a5c1c6c46ac84c47d585fd2ac106f3847"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -340,8 +340,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 23376,
-      "sha256": "b480bec4bb50b7ab8d2afdd5caf13b313b7d2bed1124b046677da7884e651c3f"
+      "bytes": 23318,
+      "sha256": "e59f084b45f6b4d2760f02b36161b2ce9ab93200260df1d727c538a9434df41c"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/SOFTSIM_LAB_EN.md",
-      "bytes": 12890,
-      "sha256": "82911fd407404461119bb2c2c1a3644c3fb99481f541332ad531cbf606a7c744"
+      "bytes": 12556,
+      "sha256": "a56c6a08d72167d8be0c63bc3ab04eeb680ad7844c52635cd5f5594b33e1c21e"
     },
     {
       "path": "docs/SOFTSIM_REQUIREMENTS_EN.md",
@@ -695,8 +695,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 119969,
-      "sha256": "a7c9e4e737c3b3bc5c57631591ca126d056d1ec309de9d3cf29c2ec693f55e76"
+      "bytes": 121402,
+      "sha256": "442c60df7c137ddd831343299db05e2a700ae978b36231bc47c20b3c5e1c3e55"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1095,8 +1095,8 @@
     },
     {
       "path": "goipcontrol/native_softsim.py",
-      "bytes": 4858,
-      "sha256": "eaff8a0ddcd65cf026016f9b815b4d499d31d61f6042623faad4acae0ebea09a"
+      "bytes": 4746,
+      "sha256": "3e1dda3cf841e2501503ce8a2d74d82cf3be01908b32af4270d2c694033abb34"
     },
     {
       "path": "goipcontrol/network_api.py",
@@ -1205,8 +1205,8 @@
     },
     {
       "path": "goipcontrol/softsim_lab.py",
-      "bytes": 13827,
-      "sha256": "82189a4045d44f44e818922b1a56338d1da99a30d5f64e3718591b2bd80b29f0"
+      "bytes": 13529,
+      "sha256": "72ceae67a46c297911d0240f5bc8eb29489668ae0c537301981f447788b8a9f7"
     },
     {
       "path": "goipcontrol/softsim_secrets.py",
@@ -131150,8 +131150,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 124639,
-      "sha256": "f0c1e8635bde22a34b67e81ac031f1960dcc65aec77351c488145df640f80ac4"
+      "bytes": 125293,
+      "sha256": "1ad64306d184879acc6554f0f6f1338b9118600a54e2bb7068341737d6176771"
     },
     {
       "path": "tests_postgres/test_sim_control.py",

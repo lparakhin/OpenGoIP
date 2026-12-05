@@ -32,9 +32,8 @@ def open_card(db, settings, pair, job_id):
     ).fetchone()
     if not grant:
         raise SoftSimError('The SoftSIM already has a card or line owner')
-    # Keep the DF.GSM descriptor tested on the GoIP-1 GHSFVT Long profile.
     card = SoftSimCard(settings, vault, card_grant(grant), TEMPLATES[pair['template']], pair['mnc_length'],
-                       legacy_gsm=pair['bench'], include_gsm_bcch=not pair['ghsfvt'])
+                       legacy_gsm=pair['bench'])
     ghsfvt = pair['bench'] or pair['firmware'].startswith('GHSFVT-')
     return LocalCard(card, ghsfvt_long=ghsfvt and pair['data_format'] == 'long')
 
