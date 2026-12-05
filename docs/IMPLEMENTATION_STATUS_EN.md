@@ -66,6 +66,8 @@ A T=0 procedure byte keeps a recognized physical card exchange pending. The rela
 
 The physical Remote SIM relay forwards authenticated A0 traffic with a periodically checked route in memory. It uses a bounded PostgreSQL connection pool for registration and route maintenance. Physical SIM registration on the VPS remains open. [Stage report](stage_reports/15_RESULT_EN.md#physical-apdu-forwarding-during-postgresql-writes)
 
+An expired job lease no longer expires a live physical route. After a TCP interruption, a fresh bank session can start a new exchange on the same assignment. The physical relay uses the current route for A50 and peer type frames. [Stage report](stage_reports/15_RESULT_EN.md#physical-sim-recovery-and-control-frame-forwarding)
+
 The Linux Remote SIM listener resets an expired bank TCP socket when output is pending. This discards the old data and lets the bank open a fresh session if the reset reaches it. The hardware result of the original selection remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-sim-bank-tcp-data-after-a-timeout)
 
 SoftSIM can start a new card session after the gateway reconnects during read-only startup. An identity read, authentication, or update ends automatic startup recovery. **Retry** creates a fresh assignment for a closed SoftSIM exchange with an unknown outcome. [Stage report](stage_reports/15_RESULT_EN.md#softsim-recovery-after-a-read-only-startup)

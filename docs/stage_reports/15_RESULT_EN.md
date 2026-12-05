@@ -784,3 +784,15 @@ The listener uses a PostgreSQL connection pool with at most eight connections. A
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks a physical card response and the following APDU with the relay control lock and PostgreSQL advisory write lock held. It covers plain TCP, TCP with RC4, a bounded connection pool, delayed diagnostics, and card removal. |
+
+## Physical SIM recovery and control frame forwarding
+
+The December 5 SIM7 export and VPS report for `d17fd25e` show two resets, a complete ATR, PPS, and a complete DF_GSM selection. The GoIP sends the second GET RESPONSE, for MF, at 11:46:08.228 Moscow time. The bank TCP endpoint acknowledges the request. The trace ends before the card reply. Slot 103 closes at 11:46:42.914 with `bank_slot_idle_timeout`. GoIP registers again and sends more A50 requests. The slot does not register again before the report snapshot. This attempt therefore stopped before the job lease could expire.
+
+The relay authorizes the physical route using the current binding, slot identity, and authenticated connection IDs. The job worker can mark an expired attempt unknown while the relay continues the live exchange. The relay can confirm the same attempt from a fresh matching GoIP report. A closed physical assignment can start a new attempt on a fresh bank connection. The relay keeps the same binding and preserves its recent trace. It waits for the gateway to reset the card and sends none of the previous APDUs.
+
+An admitted physical route forwards A50, ATR, A200, and A201 from memory. It saves reset and ATR evidence with the trace. When it cannot check a stale route, it holds the incoming frame and retries the check. A timeout produces `relay_database_unavailable`. A reset after a card response clears the previous exchange evidence before dispatch. The relay can send a saved file GET RESPONSE result again for the identical request. A rejected frame with a known boundary does not close an established connection until three consecutive rejections. An ambiguous boundary closes the connection.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks a fresher bank session after a lost response, an expired and recovered job lease on a live route, a database failure during ATR admission, reset and peer type forwarding with both locks held, a GET RESPONSE repeat with no second bank request, and one rejected encrypted frame followed by a valid frame. VPS registration remains open. |

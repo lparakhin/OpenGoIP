@@ -148,3 +148,5 @@ The physical Remote SIM trace identifies repeated default T=0 PPS requests. Linu
 The physical relay keeps the card exchange pending after a recognized T=0 procedure byte. The TCP fixture checks a split SELECT and a matching GoIP report received before the final status word. [Stage 15 report](stage_reports/15_RESULT_EN.md#split-select-and-the-gap-after-the-card-response)
 
 The physical Remote SIM relay forwards APDU traffic from memory while database writes wait. Registration, route checks, and diagnostics share a bounded PostgreSQL connection pool in the listener. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-apdu-forwarding-during-postgresql-writes)
+
+Physical route lifetime follows the current authorized sessions and card identity. A fresh bank session can recover an interrupted assignment without replaying the interrupted card command. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-sim-recovery-and-control-frame-forwarding)

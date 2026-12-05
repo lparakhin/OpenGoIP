@@ -224,6 +224,8 @@ async function connectionPage(spec,ticket){
     card_get_response_pending:'Repeated GET RESPONSE received while the SIM Bank reply is pending',
     card_get_response_tcp_pending:'Repeat held while TCP delivery of the first GET RESPONSE is pending',
     card_get_response_repeat_relay:'Repeated file GET RESPONSE from GoIP forwarded to SIM Bank',
+    card_get_response_cached_relay:'Saved file GET RESPONSE reply sent again to GoIP',
+    relay_database_unavailable:'Database check timed out for a Remote SIM frame',
     softsim_peer_type:'SoftSIM answered the peer type request',
     binding_ready_sent:'Sent binding state to GoIP',
     modem_restart_for_binding:'Modem restart sent for the assignment',

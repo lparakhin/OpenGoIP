@@ -119,6 +119,8 @@ SMBT32 sets the size of A77 to the signed header plus the length of the ICCID te
 
 On the physical GHSFVT-1.1-68-2 Long Command route, a recognized T=0 GSM GET RESPONSE occupies one card exchange. For a file selection response, the relay can forward one explicit repeat from the gateway after two seconds. The repeat must use a different sequence and the bank must have sent no part of the card reply. A T=0 NULL procedure byte prevents this repeat. If TCP acknowledgment of the first frame is still pending, the relay holds the repeat. It accepts the same header in a new exchange after completion or reset.
 
+For two seconds after receiving a complete file GET RESPONSE result, the relay can send that result again for the same request sequence and bytes on the same route. A different card command or a reset clears this saved result. The repeat uses the same bank frame and sends no new request to the card.
+
 When a bank response starts with the GET RESPONSE instruction byte and at least one data byte, the plain TCP listener can use the expected data length from the recognized command header. It waits for the rest of the response data and the status word within the frame deadline. A complete authenticated next header can still give the boundary. An independent status word or procedure byte uses the receive-gap rule. [Bank UART reader](../research/firmware_analysis/results/smb_sim/annotated/0000a570_FUN_0000a570.c) · [Physical GET RESPONSE evidence](stage_reports/15_RESULT_EN.md#physical-get-response-exchange)
 
 ## 5. Teams and directions

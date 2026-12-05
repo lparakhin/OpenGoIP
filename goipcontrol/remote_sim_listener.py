@@ -26,6 +26,7 @@ from . import device_connections, device_identity, native_sim_relay, native_simb
 
 LOG = logging.getLogger(__name__)
 CONNECTION_LIMIT = 256
+FRAME_REJECTION_LIMIT = 3
 FIRST_REGISTRATION_SECONDS = 5
 # Startup reports can precede the SMBT32's next 20-second A1.
 BANK_STARTUP_REGISTRATION_SECONDS = 25
@@ -312,12 +313,18 @@ def plain_startup_identity(settings, key, source, header, connect=Connection):
 
 def established_frame(packet, mode, admitted):
     try:
-        frame = wire.SignedFrame.decode(normalize(packet, mode, admitted.cipher))
+        raw = normalize(packet, mode, admitted.cipher)
     except (ValueError, InvalidTag):
-        return None
-    if (frame.wire_id, frame.source_role) == (admitted.wire_id, admitted.role) and frame.authentic(admitted.password):
-        return frame
-    return None
+        return reject('invalid_frame')
+    try:
+        frame = wire.SignedFrame.decode(raw)
+    except ValueError:
+        return reject('invalid_frame', raw)
+    if (frame.wire_id, frame.source_role) != (admitted.wire_id, admitted.role):
+        return reject('endpoint_mismatch', raw)
+    if not frame.authentic(admitted.password):
+        return reject('signature_mismatch', raw)
+    return frame
 
 
 def keep_socket_alive(writer):
@@ -544,6 +551,7 @@ class SimConnections:
         loop = asyncio.get_running_loop()
         relay_session = None
         bank_update = None
+        rejections = 0
         close_reason = 'gateway_sim_disconnected'
         plaintext = PlainTcpPackets(reader) if mode == 'tcp' else None
 
@@ -568,6 +576,7 @@ class SimConnections:
                 elif bank_registration_until is not None:
                     idle_seconds = max(0, bank_registration_until - loop.time())
                 deadline = asyncio.timeout(idle_seconds)
+                packet = None
                 try:
                     async with deadline:
                         if plaintext:
@@ -584,7 +593,10 @@ class SimConnections:
                         frame = established_frame(packet, mode, admitted)
                     if packet is None:
                         result = reject('encrypted_frame')
-                    elif frame is not None and frame.command == 0 and self.relay.physical_route(relay_session):
+                    elif isinstance(frame, Rejected):
+                        result = frame
+                    elif (frame is not None and frame.command in wire.RELAY_COMMANDS
+                          and self.relay.physical_route(relay_session)):
                         result = replace(admitted, reply=None, frame=frame)
                     else:
                         if frame is not None and frame.command in (11, 93, *wire.BANK_TEXT_LENGTHS):
@@ -622,15 +634,22 @@ class SimConnections:
                 except (ValueError, InvalidTag):
                     result = reject('invalid_frame')
                 if isinstance(result, Rejected):
-                    close_reason = 'gateway_sim_frame_rejected'
                     if established:
                         await asyncio.to_thread(self.record_tcp_rejection, relay_session, peer, result,
                                                 plaintext.command if plaintext else None)
+                        rejections += 1
+                        # Continue only when the parser consumed a whole frame.
+                        if (packet is not None and (plaintext is None or plaintext.command is not None)
+                                and result.reason in ('invalid_frame', 'signature_mismatch', 'unsupported_message')
+                                and rejections < FRAME_REJECTION_LIMIT):
+                            continue
                     else:
                         await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer,
                                                 reason=result.reason, wire_id=result.wire_id,
                                                 role=result.role, command=result.command)
+                    close_reason = 'gateway_sim_frame_rejected'
                     return
+                rejections = 0
                 admitted = result
                 if admitted.reply is not None:
                     established = True
