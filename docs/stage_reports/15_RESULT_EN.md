@@ -822,3 +822,15 @@ After a gateway-only disconnect, a completed and decoded T=0 exchange can reuse 
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` covers A1 under failed enrollment checks, a split authentic header after corrupt plain TCP data, rejection of empty A0, and a gateway reconnect with the same bank socket after a completed APDU. A late status word is discarded before the fresh ATR. VPS hardware verification remains pending. |
+
+## Optional PPTP device VPN
+
+The December 5 VPS capture for line 9011101 and SIM Bank slot 103 shows the relay sending SELECT EF.ICCID to the bank. The VPS retransmits the same TCP byte range six times. The bank's TCP acknowledgment never covers that range during the capture. The GoIP-1 and SMBT32 firmware include a PPTP client. Its connection script changes default route priorities and adds a route to the public PPTP server. Use the private VPN address for Remote SIM when testing this alternate path. [GoIP-1 client](../../research/firmware_analysis/extracted/goip1_root/usr/bin/start_pptp) · [SMBT32 client](../../research/firmware_analysis/extracted/smb_base_lzma/bin/start_pptp)
+
+The native `--with-pptp` option installs the systemd socket and a dedicated daemon instance. Administrators can enable the listener and manage separate PPP accounts for enabled inventory devices. The service uses its own CHAP secrets directory. The portal excludes passwords from reads, the audit record, and stored idempotency results. The firewall restricts device traffic to the native Remote SIM, SMS Server, and RADMIN endpoints. [Deployment procedure](../NATIVE_DEPLOYMENT_EN.md#add-the-optional-pptp-device-vpn)
+
+The Debian network namespace check loads the production nftables rules on a test interface. It reaches the simulated native listener through the Remote SIM destination rule. It rejects the HTTPS port, an alternate source IP, traffic from a revoked interface, and forwarding to a second namespace even when Linux IP forwarding is enabled. The optional runtime installation also builds and installs Poptop 1.5.0 on Ubuntu 26.04, where the package repository does not provide `pptpd`.
+
+| Requirement | Verification |
+|---|---|
+| DIST-05, SEC-03, SIM-06 | `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh --ui` checks the optional service state, administrator permission and CSRF, account configuration and revocation, redaction, and rollback on a listener failure. The firmware-to-VPS PPTP handshake and registration of a physical SIM still require a hardware test. |

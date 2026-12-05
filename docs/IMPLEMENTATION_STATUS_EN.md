@@ -72,6 +72,8 @@ Established Remote SIM TCP sessions echo A1 before writing check-ins to PostgreS
 
 Established Remote SIM TCP sessions can echo A1 during a PostgreSQL outage. The plain TCP listener can continue at a verified frame boundary. A reconnecting gateway can use the current authorized bank session after a completed T=0 exchange and a fresh reset and ATR. [Stage report](stage_reports/15_RESULT_EN.md#remote-sim-keepalive-and-reconnect-recovery)
 
+The optional native Device VPN page manages PPTP accounts for gateways and SIM Banks. It shows the listener and PPP connection status. The VPS restricts traffic to the device listeners. Hardware compatibility remains pending. [Installation procedure](NATIVE_DEPLOYMENT_EN.md#add-the-optional-pptp-device-vpn)
+
 The Linux Remote SIM listener resets an expired bank TCP socket when output is pending. This discards the old data and lets the bank open a fresh session if the reset reaches it. The hardware result of the original selection remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-sim-bank-tcp-data-after-a-timeout)
 
 SoftSIM can start a new card session after the gateway reconnects during read-only startup. An identity read, authentication, or update ends automatic startup recovery. **Retry** creates a fresh assignment for a closed SoftSIM exchange with an unknown outcome. [Stage report](stage_reports/15_RESULT_EN.md#softsim-recovery-after-a-read-only-startup)

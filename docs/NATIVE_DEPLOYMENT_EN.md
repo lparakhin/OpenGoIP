@@ -59,6 +59,20 @@ The default installation requests and renews a short-lived Let's Encrypt IPv4 ce
 
 The native firmware protocols have their own security properties. The legacy SMS password and the Auto-provision response travel in plaintext. The portal passwords, setup, and connection log use HTTPS.
 
+## Add the optional PPTP device VPN
+
+The native installer can add a PPTP server for the legacy clients in GoIP and SIM Bank firmware. It installs `ppp` from the distribution and uses the packaged `pptpd` when available. On a distribution without `pptpd`, the installer verifies and builds the pinned Poptop 1.5.0 source. The VPS must support PPP and MPPE. The listener stays disabled until an administrator enables it. Use this legacy protocol for device compatibility tests. [Site VPN procedure](RUNBOOK_EN.md#check-a-site-vpn-and-admit-a-remote-sim-path)
+
+1. Follow [Upgrade a native installation](#upgrade-a-native-installation) and add `--with-pptp` to the installer command. Keep the existing certificate option if the VPS uses `--local-cert`.
+2. Allow TCP 1723 and GRE, IP protocol 47, to the VPS in the provider firewall. A host firewall with custom rules must allow PPTP on the uplink and the listed native service ports from the `ogpptp*` interfaces after destination translation.
+3. Open **Platform → Device VPN** as an administrator. Add one account for each selected gateway or bank. Copy the generated or entered password before you save it. The portal shows the username and the assigned tunnel address. Enable the server.
+4. On each device, open **Network → PPTP VPN**. Use **PPTP server address** for the public server and enter the device's assigned username and password. Make sure that you can restore the settings if the device changes its default route and loses remote access.
+5. In the device's **SIM Server** settings, enter the **Remote SIM address in the tunnel** and TCP port 56012. Use the same private address for SMS Server or RADMIN to carry those connections through the VPN. If an OpenGoIP transport registration requires a source IPv4 address, set it to the device's tunnel IP. Check **Device connections** for a new registration from that address. Keep the same binding and check the ATR, APDU exchange, and cellular registration.
+
+OpenGoIP uses `10.243.84.0/24` with `10.243.84.1` on the VPS. The listener stops on startup if this subnet overlaps an existing VPS route. The firewall permits connections from the tunnel to Remote SIM on TCP 56012 and 56212 and UDP 56011 and 56211, SMS Server on UDP 44444, and RADMIN on TCP 1920. It drops tunnel forwarding, client-to-client traffic, and access to the portal and other VPS ports.
+
+Saving or revoking a PPTP account while the service is enabled rebuilds its settings and disconnects its tunnels. Use **Revoke** to remove a device's VPN access. PPTP account state is stored in the root-owned `/var/lib/opengoip-pptp/state.json`. Keep a private copy if recovery requires the same passwords and addresses. The database backup does not contain this file. To inspect listener errors, use `journalctl -u opengoip-pptp.service --no-pager -n 50`.
+
 ## Add equipment and check its connection
 
 1. Open **GoIP gateways** or **SIM Bank** and select **Add gateway** or **Add SIM Bank**.

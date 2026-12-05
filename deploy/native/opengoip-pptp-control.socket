@@ -1,0 +1,14 @@
+[Unit]
+Description=OpenGoIP local PPTP management socket
+PartOf=opengoip.target
+
+[Socket]
+ListenStream=/run/opengoip-pptp-control.sock
+SocketGroup=opengoip
+SocketMode=0660
+Accept=yes
+MaxConnections=8
+RemoveOnStop=yes
+
+[Install]
+WantedBy=opengoip.target

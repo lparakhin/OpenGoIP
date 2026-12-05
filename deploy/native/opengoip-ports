@@ -4,6 +4,11 @@ set -euo pipefail
 address=${GOIP_SERVER_IPV4:?No server address was detected}
 tcp=(80 443 1920 3977 8443 56012 56212)
 udp=(44444 56011 56211)
+pptp=false
+if [[ -f /etc/systemd/system/opengoip-pptp-control.socket ]]; then
+    pptp=true
+    tcp+=(1723)
+fi
 
 allow_firewalld() {
     local interface zone proto port
@@ -16,6 +21,10 @@ allow_firewalld() {
             firewall-cmd --zone="$zone" --add-port="$port/$proto"
         done
     done
+    if [[ $pptp == true ]]; then
+        firewall-cmd --zone="$zone" --permanent --add-protocol=gre
+        firewall-cmd --zone="$zone" --add-protocol=gre
+    fi
 }
 
 allow_ufw() {
@@ -24,6 +33,7 @@ allow_ufw() {
         local -n ports=$proto
         for port in "${ports[@]}"; do ufw allow to "$address" port "$port" proto "$proto"; done
     done
+    if [[ $pptp == true ]]; then ufw allow to "$address" proto gre; fi
 }
 
 allow_nft() {
@@ -33,7 +43,7 @@ import json
 import sys
 for entry in json.load(sys.stdin)["nftables"]:
     chain = entry.get("chain", {})
-    if chain.get("hook") == "input" and chain["family"] in ("ip", "inet"):
+    if chain.get("hook") == "input" and chain["family"] in ("ip", "inet") and chain["table"] != "opengoip_pptp":
         print(chain["family"], chain["table"], chain["name"], sep="\t")
 ')
     while IFS=$'\t' read -r family table chain; do
@@ -50,6 +60,13 @@ for entry in json.load(sys.stdin)["nftables"]:
             printf 'insert rule %s "%s" "%s" ip daddr %s %s dport { %s } accept comment "%s"\n' \
                 "$family" "$table" "$chain" "$address" "$proto" "$port_set" "$tag" >> "$transaction"
         done
+        while read -r handle; do
+            printf 'delete rule %s "%s" "%s" handle %s\n' "$family" "$table" "$chain" "$handle"
+        done < <(awk 'index($0,"comment \"opengoip-pptp-gre\"") && $NF ~ /^[0-9]+$/ { print $NF }' <<< "$existing") >> "$transaction"
+        if [[ $pptp == true ]]; then
+            printf 'insert rule %s "%s" "%s" ip daddr %s ip protocol gre accept comment "opengoip-pptp-gre"\n' \
+                "$family" "$table" "$chain" "$address" >> "$transaction"
+        fi
         if ! nft -f "$transaction"; then
             rm -f "$transaction"
             return 1

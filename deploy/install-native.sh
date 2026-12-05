@@ -13,6 +13,7 @@ certbot=/opt/opengoip-certbot/bin/certbot
 cert_name=opengoip-ip
 webroot=/var/www/opengoip-acme
 tls_mode=acme
+with_pptp=false
 backup=
 keys=
 
@@ -42,9 +43,10 @@ install_nginx() {
 while (( $# )); do
     case "$1" in
         --local-cert) tls_mode=local; shift ;;
+        --with-pptp) with_pptp=true; shift ;;
         --restore) [[ $# -ge 2 ]] || fail 'Specify a backup directory.'; backup=$2; shift 2 ;;
         --keys-from) [[ $# -ge 2 ]] || fail 'Specify the previous portal environment file.'; keys=$2; shift 2 ;;
-        --help) printf '%s\n' 'Usage: install-native.sh [--local-cert] [--restore BACKUP --keys-from PORTAL_ENV]'; exit ;;
+        --help) printf '%s\n' 'Usage: install-native.sh [--local-cert] [--with-pptp] [--restore BACKUP --keys-from PORTAL_ENV]'; exit ;;
         *) fail "Unknown option: $1" ;;
     esac
 done
@@ -65,6 +67,10 @@ printf '%s\n' 'Install PostgreSQL, Nginx, and system tools.'
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl iproute2 nftables nginx openssl postgresql python3-venv
+if [[ -f /etc/systemd/system/opengoip-pptp-control.socket ]]; then with_pptp=true; fi
+if [[ $with_pptp == true ]]; then
+    bash "$native/install-pptp-runtime"
+fi
 python3 -c 'import sys; assert sys.version_info >= (3, 12)' || fail 'Use a distribution with Python 3.12 or later.'
 server_ip=$(bash "$native/server-ipv4")
 printf 'Detected public IPv4 %s\n' "$server_ip"
@@ -162,6 +168,16 @@ install -m 0755 "$native/opengoip-ports" /usr/local/libexec/opengoip-ports
 install -m 0755 "$native/opengoip-admin" /usr/local/sbin/opengoip-admin
 install -m 0644 "$native/"opengoip@.service "$native/"opengoip-{migrate,ports}.service \
     "$native/opengoip.target" "$native/opengoip-prune.timer" /etc/systemd/system/
+if [[ $with_pptp == true ]]; then
+    install -d -m 0700 /var/lib/opengoip-pptp/ppp
+    install -m 0600 /dev/null /var/lib/opengoip-pptp/ppp/options
+    install -m 0600 "$native/pptp-ppp-options" /var/lib/opengoip-pptp/ppp/opengoip-options
+    install -m 0700 "$native/opengoip-pptp-ppp-up" /var/lib/opengoip-pptp/ppp/ip-up
+    install -m 0700 "$native/opengoip-pptp-ppp-down" /var/lib/opengoip-pptp/ppp/ip-down
+    install -m 0755 "$native/opengoip-pptp" "$native/opengoip-pptp-pppd" /usr/local/libexec/
+    install -m 0644 "$native/opengoip-pptp.service" "$native/opengoip-pptp-control.socket" \
+        "$native/opengoip-pptp-control@.service" /etc/systemd/system/
+fi
 systemctl daemon-reload
 
 if systemctl is-active --quiet opengoip.target; then
@@ -296,6 +312,9 @@ server {
 }
 NGINX
 install_nginx "$scratch/https.conf" /etc/nginx/conf.d/opengoip-ip-https.conf
+if [[ $with_pptp == true ]]; then
+    systemctl enable opengoip-pptp.service opengoip-pptp-control.socket
+fi
 systemctl enable --now opengoip.target
 
 for service in serve gateway-listen remote-sim-listen provision-listen; do

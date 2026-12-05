@@ -21,7 +21,7 @@ from portal.openapi import contract
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
 from . import channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
 from . import device_connections, device_setup, gateway_registration, network_api, remote_lease, softsim_api, subscription_api
-from . import operations
+from . import operations, pptp_api
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
@@ -176,6 +176,11 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             cookie = auth.session_cookie('', settings.secure_cookie, expire=True)
             return response({'ok': True}, headers={'Set-Cookie': cookie})
         body = parse_body(request, data) if method in ('POST', 'PATCH', 'DELETE') else None
+        if path == pptp_api.ROOT or pptp_api.PEER.fullmatch(path):
+            if wallboard is not None or request.scope['scheme'] != 'https':
+                raise APIError(403, 'PPTP management requires an HTTPS administrator session')
+            return response(pptp_api.dispatch(db, settings, user, method, path, body,
+                                              request.headers.get('idempotency-key')))
         if integration_api.handles(path):
             tls(request)
             auth.current_user(user)

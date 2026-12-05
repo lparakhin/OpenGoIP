@@ -154,3 +154,5 @@ Physical route lifetime follows the current authorized sessions and card identit
 Physical routes can recover on later authenticated slot sessions after the third attempt. An established TCP peer receives its A1 reply while PostgreSQL writes wait. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-reset-and-tcp-keepalive)
 
 Remote SIM socket fixtures cover failed PostgreSQL enrollment checks, recovery at an authenticated plain TCP frame boundary, and a fresh reset on the same bank session after a completed T=0 exchange and GoIP reconnect. [Stage 15 report](stage_reports/15_RESULT_EN.md#remote-sim-keepalive-and-reconnect-recovery)
+
+Administrators can manage the optional native PPTP listener and per-device credentials. The portal uses a local Unix socket to manage the host service. The listener requires MS-CHAPv2 and MPPE. The VPS firewall blocks forwarding from the device tunnels. [Stage 15 report](stage_reports/15_RESULT_EN.md#optional-pptp-device-vpn)

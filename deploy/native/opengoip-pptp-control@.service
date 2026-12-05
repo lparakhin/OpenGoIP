@@ -1,0 +1,19 @@
+[Unit]
+Description=OpenGoIP PPTP management request
+PartOf=opengoip.target
+
+[Service]
+Type=exec
+EnvironmentFile=/etc/opengoip/platform.env
+StateDirectory=opengoip-pptp
+StateDirectoryMode=0700
+UMask=0077
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=40
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/opengoip-pptp control

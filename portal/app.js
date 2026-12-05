@@ -30,6 +30,7 @@ const specs={
  jobs:{title:'Jobs',desc:'Each action has a separate result and a reason if it is pending.',table:'jobs',icon:'clock',cols:['kind','status','reason','created_at']},
  webhooks:{title:'Integrations',desc:'Event recipients. Outgoing delivery is not implemented yet.',table:'webhooks',create:'Add webhook',icon:'link',cols:['name','url','enabled']},
  server:{title:'Platform server',desc:'Settings, components, and inventory export.',icon:'server'},
+ pptp:{title:'Device VPN',desc:'Manage PPTP connections for GoIP gateways and SIM Banks.',icon:'link'},
  users:{title:'Users',desc:'User accounts and access roles.',table:'users',create:'Add user',icon:'user',cols:['username','role','enabled','created_at']},
  audit:{title:'Audit log',desc:'User operation history that cannot be changed through the API.',table:'audit',icon:'file',cols:['created_at','actor','action','entity_id']}
 };
@@ -84,7 +85,7 @@ function loadSummaryAssets(){
   });
   return summaryAssets;
 }
-function navigation(){const groups=[['',['dashboard']],['DEVICES',['gateways','banks','lines','slots','sims','sim-summary','softsim','bindings','groups','connections']],['OPERATIONS',['messages','ussd','calls','remotes','configs','schedules','contacts','templates','jobs']],['PLATFORM',['server','webhooks','users','audit']]];$('#nav').innerHTML=groups.map(([label,items])=>(label?`<div class="nav-section">${label}</div>`:'')+items.filter(k=>(k!=='users'||me.role==='admin')&&(k!=='connections'||(summaryEnabled&&me.role==='admin'))&&(k!=='calls'||summaryEnabled)&&(!['softsim','sim-summary'].includes(k)||softsimTemplates.length)).map(k=>`<a href="#${k}" class="${route()===k?'active':''}">${icon(specs[k].icon)}${specs[k].title}</a>`).join('')).join('');$('#current-user').textContent=me.username+' · '+({admin:'Administrator',operator:'Operator',viewer:'Viewer'}[me.role]);}
+function navigation(){const groups=[['',['dashboard']],['DEVICES',['gateways','banks','lines','slots','sims','sim-summary','softsim','bindings','groups','connections']],['OPERATIONS',['messages','ussd','calls','remotes','configs','schedules','contacts','templates','jobs']],['PLATFORM',['server','pptp','webhooks','users','audit']]];$('#nav').innerHTML=groups.map(([label,items])=>(label?`<div class="nav-section">${label}</div>`:'')+items.filter(k=>(!['users','pptp'].includes(k)||me.role==='admin')&&(k!=='pptp'||summaryEnabled)&&(k!=='connections'||(summaryEnabled&&me.role==='admin'))&&(k!=='calls'||summaryEnabled)&&(!['softsim','sim-summary'].includes(k)||softsimTemplates.length)).map(k=>`<a href="#${k}" class="${route()===k?'active':''}">${icon(specs[k].icon)}${specs[k].title}</a>`).join('')).join('');$('#current-user').textContent=me.username+' · '+({admin:'Administrator',operator:'Operator',viewer:'Viewer'}[me.role]);}
 async function loadFeatures(){
   try { softsimTemplates=(await api('virtual-card-templates')).items;summaryEnabled=true;specs.dashboard.title='Summary'; }
   catch(error){ if(error.status===401)throw error; softsimTemplates=[];summaryEnabled=false; }
@@ -161,6 +162,7 @@ async function load(){
     if(ticket!==requestSerial)return;
     if(key==='dashboard')await dashboard(s);
     else if(key==='server')await serverPage(s);
+    else if(key==='pptp')await pptpPage(s,ticket);
     else if(key==='connections')await connectionPage(s,ticket);
     else if(key==='calls')await callsPage(s,ticket);
     else if(key==='softsim')await softsimPage(s,ticket);
@@ -171,6 +173,109 @@ async function load(){
   }catch(e){if(ticket===requestSerial)$('#content').innerHTML=pageHead(s)+`<div class="notice">${esc(e.message)}</div>`;}
 }
 async function dashboard(s){const d=await api('dashboard');const cards=[['Devices',d.counts.devices,'Online: '+d.counts.online,'device'],['GoIP lines',d.counts.lines,'Physical lines in the inventory','lines'],['SIM cards',d.counts.sims,'SIM cards are counted separately from slots','sim'],['Jobs',d.counts.jobs,'Operations with a complete history','clock']];$('#content').innerHTML=pageHead(s)+notice()+`<div class="kpis">${cards.map(([label,value,note,i])=>`<div class="kpi"><span class="kpi-label">${label}</span><div class="kpi-icon">${icon(i)}</div><div class="kpi-value">${value}</div><span class="kpi-note">${note}</span></div>`).join('')}</div><div class="grid-two"><section class="panel"><div class="panel-title"><h2>Recent activity</h2><a href="#audit">View all activity →</a></div>${d.recent_audit.length?`<div class="timeline">${d.recent_audit.map(e=>`<div class="event"><span class="dot"></span><div><p>${esc(e.action)} <span class="muted">· ${esc(e.actor)}</span></p><small>${date(e.created_at)} · ${esc(e.entity_id.slice(0,12))}</small></div></div>`).join('')}</div>`:'<div class="empty"><h3>Activity will appear here</h3><p>Add devices to start platform setup.</p></div>'}</section><section class="panel"><div class="panel-title"><h2>Platform components</h2></div><div class="module-row"><div>Portal and API<small>Accounts, inventory, and audit log</small></div>${badge('running')}</div>${['SIM / Remote SIM','SMS / USSD','Remote web-access'].map(x=>`<div class="module-row"><div>${x}<small>Waiting for adapter connection</small></div>${badge('waiting_adapter')}</div>`).join('')}<div class="module-row"><div>Voice / Relay<small>Next phase</small></div><span class="badge">Phase 2</span></div></section></div><section class="panel"><div class="panel-title"><h2>Getting started</h2><small>Recommended order</small></div><div class="module-row"><div>01 · Add gateways and SIM Bank<small>Physical lines and slots are created automatically.</small></div><a href="#gateways">Devices →</a></div><div class="module-row"><div>02 · Specify cards and Wire ID lines<small>Use actual identifiers from a verified profile.</small></div><a href="#sims">SIM cards →</a></div><div class="module-row"><div>03 · Connect verified adapters<small>Jobs remain queued until a device worker is available.</small></div><a href="#jobs">Job queue →</a></div></section>`;}
+async function pptpPage(spec,ticket){
+  const state=await api('server/pptp');
+  if(ticket!==requestSerial)return;
+  const content=$('#content');
+  if(!state.available){
+    content.innerHTML=pageHead(spec)+'<div class="notice">PPTP is unavailable. Run the native installer with <code>--with-pptp</code> on this VPS to add the service.</div>';
+    return;
+  }
+  const peers=new Map(state.peers.map(peer=>[peer.device_id,peer]));
+  const availableDevices=Object.values(cache.devices||{}).filter(device=>device.enabled&&
+    ['gateway','simbank'].includes(device.kind)&&!peers.has(device.id));
+  const rows=state.peers.map(peer=>`<tr>
+    <td>${esc(entityName('devices',peer.device_id))}</td><td><code>${esc(peer.username)}</code></td>
+    <td>${esc(peer.address)}</td><td>${badge(peer.connected?'online':'offline')}</td>
+    <td class="row-actions">
+      <button type="button" data-pptp-edit="${esc(peer.device_id)}" ${cache.devices?.[peer.device_id]?.enabled?'':'disabled'}>Change password</button>
+      <button type="button" data-pptp-revoke="${esc(peer.device_id)}">Revoke</button>
+    </td></tr>`).join('');
+  content.innerHTML=pageHead(spec)+notice()+`
+    <section class="panel">
+      <div class="panel-title"><h2>PPTP server</h2><button id="pptp-toggle" type="button">${state.enabled?'Disable':'Enable'}</button></div>
+      <div class="module-row"><span>Listener</span>${badge(state.active?'running':state.enabled?'offline':'disabled')}</div>
+      <div class="module-row"><span>PPTP server address</span><code>${esc(state.server)}</code></div>
+      <div class="module-row"><span>Remote SIM address in the tunnel</span><code>${esc(state.sim_server)}:56012</code></div>
+      <div class="module-row">Traffic is limited to Remote SIM, SMS Server and RADMIN on this VPS.</div>
+      <p class="notice" id="pptp-result" role="status" hidden></p>
+    </section>
+    <section class="panel">
+      <div class="panel-title"><h2>Device accounts</h2>
+        <button id="pptp-add" type="button" ${availableDevices.length?'':'disabled'}>Add device account</button></div>
+      ${rows?`<div class="table-wrap"><table><thead><tr><th>Device</th><th>PPTP username</th><th>Tunnel IP</th>
+        <th>Connection</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:
+        '<div class="module-row">No device accounts configured.</div>'}
+    </section>`;
+  const result=$('#pptp-result');
+  const change=async(button,path,method,body)=>{
+    button.disabled=true;
+    try{
+      await api(path,{method,body:JSON.stringify(body)});
+      if(ticket===requestSerial)await load();
+    }catch(error){
+      result.hidden=false;
+      result.textContent=error.message;
+      button.disabled=false;
+    }
+  };
+  $('#pptp-toggle').onclick=event=>{
+    if(state.enabled&&!confirm('Disable PPTP and disconnect its devices?'))return;
+    void change(event.currentTarget,'server/pptp','PATCH',{enabled:!state.enabled});
+  };
+  $('#pptp-add').onclick=()=>pptpAccountDialog(availableDevices);
+  for(const button of content.querySelectorAll('[data-pptp-edit]')){
+    button.onclick=()=>pptpAccountDialog([cache.devices[button.dataset.pptpEdit]],true);
+  }
+  for(const button of content.querySelectorAll('[data-pptp-revoke]')){
+    button.onclick=()=>{
+      if(confirm('Revoke this PPTP account? This disconnects active PPTP tunnels.')){
+        void change(button,`server/pptp/peers/${encodeURIComponent(button.dataset.pptpRevoke)}`,'DELETE',{});
+      }
+    };
+  }
+}
+
+function pptpAccountDialog(devices,edit=false){
+  modal(edit?'Change PPTP password':'Add PPTP device account',`
+    <form id="pptp-account-form" class="settings-form">
+      <label>Device<select name="device_id" required>${devices.map(device=>`<option value="${esc(device.id)}">${esc(device.name)}</option>`).join('')}</select></label>
+      <label>PPTP username<input name="username" readonly></label>
+      <label>Password<input name="password" type="password" required minlength="16" maxlength="64"
+        pattern="[A-Za-z0-9][A-Za-z0-9_.\\-]{15,63}" autocomplete="new-password"></label>
+      <button id="pptp-generate" type="button">Generate password</button>
+      <p class="field-hint">Copy the password before saving. Saving while the server is enabled disconnects active PPTP tunnels.</p>
+      <p id="pptp-account-error" class="error" role="alert"></p>
+      <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save account</button></div>
+    </form>`);
+  const form=$('#pptp-account-form');
+  const {device_id:device,username,password}=form.elements;
+  const setUsername=()=>{username.value='goip-'+device.value;};
+  device.onchange=setUsername;
+  setUsername();
+  $('#pptp-generate').onclick=()=>{
+    password.value=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
+    password.type='text';
+    password.select();
+  };
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const button=form.querySelector('button[type="submit"]');
+    button.disabled=true;
+    try{
+      await api(`server/pptp/peers/${encodeURIComponent(device.value)}`,{method:'POST',
+        body:JSON.stringify({password:password.value})});
+      password.value='';
+      $('#modal').close();
+      await load();
+    }catch(error){
+      $('#pptp-account-error').textContent=error.message;
+      button.disabled=false;
+    }
+  };
+  $('#modal').addEventListener('close',()=>{password.value='';},{once:true});
+}
+
 const networkFilters={domain:'CS',roaming:'',site_id:'',home_plmn:'',serving_plmn:''};
 async function connectionPage(spec,ticket){
   const query=new URLSearchParams(location.hash.split('?')[1]||'');
@@ -1732,7 +1837,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     await Promise.all([showNetworkDetail(button.dataset.detail),
       ...Array.from(document.querySelectorAll('#modal-content [data-card-diagnostics]'),showCardDiagnostics)]);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
-document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id.startsWith('subscription-'))return;
+document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id==='pptp-account-form'||form.id.startsWith('subscription-'))return;
 if(form.id==='ussd-menu-form'){
   const action=e.submitter?.value||'reply';
   const body={action,step_id:Number(form.dataset.step)};

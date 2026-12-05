@@ -534,6 +534,19 @@ for method, supported in (('get',bearer_reads|bearer_only),('post',bearer_writes
         for parameter in op['parameters']:
             if parameter['name']=='X-CSRF-Token':
                 parameter.update(required=False,description='Required for cookie authentication.')
+schemas['PptpServerUpdate'] = request({'enabled': {'type': 'boolean'}}, ['enabled'])
+schemas['PptpPeerUpdate'] = request({
+    'password': string('PPTP password. Saved on the native host and excluded from read responses.',
+                       limit=64, minLength=16, pattern='^[A-Za-z0-9][A-Za-z0-9_.-]{15,63}$', writeOnly=True),
+}, ['password'])
+operation('get', '/api/v1/server/pptp', 'Read native PPTP service and device status',
+          description='HTTPS administrator session only. Returns availability, listener state, addresses, and device usernames.')
+operation('patch', '/api/v1/server/pptp', 'Enable or disable the native PPTP listener', 'PptpServerUpdate',
+          description='HTTPS administrator session only. A listener restart disconnects its tunnels.')
+operation('post', '/api/v1/server/pptp/peers/{id}', 'Set the PPTP password for a GoIP gateway or SIM Bank',
+          'PptpPeerUpdate', description='HTTPS administrator session only. The ID identifies an enabled inventory device.')
+operation('delete', '/api/v1/server/pptp/peers/{id}', 'Revoke the PPTP account for a device',
+          description='HTTPS administrator session only. An empty JSON object is required.')
 operation('get','/api/v1/server/metrics','Read aggregate runtime measurements',
           description='Requires a portal administrator or an HTTPS service token with ops.metrics.read. Measurements are global.')
 paths['/api/v1/server/metrics']['get']['security']=[{'SessionCookie':[]},{'BearerToken':[]}]

@@ -33,6 +33,8 @@ try {
   const console = new VirtualConsole();
   const failures = [];
   let softsimWrites = 0;
+  const pptp = {available: true, active: false, enabled: false, server: '192.0.2.10',
+    sim_server: '10.243.84.1', peers: []};
   console.on('jsdomError', error => {
     if (!String(error.message).includes('Could not parse CSS')) failures.push(String(error.message));
   });
@@ -47,6 +49,16 @@ try {
       window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
       window.HTMLDialogElement.prototype.close = function () { this.open = false; };
       window.fetch = async (path, options = {}) => {
+        // The UI fixture uses HTTP and has no privileged socket service.
+        if (backend === 'postgres' && String(path).startsWith('/api/v1/server/pptp')) {
+          if (options.method === 'POST') {
+            const id = String(path).split('/').at(-1);
+            assert.ok(JSON.parse(options.body).password.length >= 16);
+            pptp.peers = [{device_id: id, username: 'goip-' + id, address: '10.243.84.10', connected: false}];
+            return Response.json({ok: true});
+          }
+          return Response.json(pptp);
+        }
         if (options.method === 'POST' && String(path).startsWith('/api/v1/software-sims')) softsimWrites++;
         const headers = new Headers(options.headers || {});
         headers.set('Cookie', jar.getCookieStringSync(fixture.url));
@@ -75,7 +87,7 @@ try {
   assert.equal(document.querySelector('#login-error').textContent, 'Invalid username or password');
   form.elements.password.value = fixture.password;
   form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 24 : 20), 'navigation');
+  await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 25 : 20), 'navigation');
   const routes = [...document.querySelectorAll('#nav a')].map(a => [a.getAttribute('href'), a.textContent]);
   let dialogs = 0;
   let network = false;
@@ -86,6 +98,17 @@ try {
     await waitFor(() => document.querySelector('#content h1')?.textContent === title &&
       !document.querySelector('#content .loading'), hash);
     english(document.querySelector('#content').textContent, hash);
+    if (hash === '#pptp') {
+      assert.match(document.querySelector('#content').textContent, /10\.243\.84\.1:56012/);
+      document.querySelector('#pptp-add').click();
+      const account = document.querySelector('#pptp-account-form');
+      assert.match(account.elements.username.value, /^goip-[0-9a-f]{32}$/);
+      account.elements.password.value = 'Pptp-Browser-Fixture';
+      account.dispatchEvent(new window.Event('submit', {bubbles: true, cancelable: true}));
+      await waitFor(() => document.querySelector('[data-pptp-revoke]'), 'PPTP device account');
+      assert.match(document.querySelector('#content').textContent, /10\.243\.84\.10/);
+      assert.doesNotMatch(document.querySelector('#content').textContent, /Pptp-Browser-Fixture/);
+    }
     if (hash === '#webhooks' && backend === 'postgres') {
       assert.match(document.querySelector('#content').textContent, /Open the portal over HTTPS to use integrations/);
       assert.equal(document.querySelector('[data-integration]'), null);
