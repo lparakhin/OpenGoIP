@@ -748,3 +748,15 @@ The new assignment starts its own binding job and card session. The successful r
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, SSIM-12, SSIM-13 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks DF_GSM, the configured EF_SMSP record, and the EF_BCCH select, response, write, and read-back on the GHSFVT TCP fixture. The suite also checks a fresh binding after an interrupted exchange and a switch to a physical slot. |
+
+## Physical PPS delivery after reset
+
+The December 5 VPS report from `40ebf16d` and the LINE2 and control17 exports show a physical assignment to slot 103. The server sends C92 to the bank and later C91 and C40 to the gateway. The trace shows A200/A201 and A50. The bank returns the 23-byte ATR at 10:55:49.902 Moscow time. GoIP then sends `FF 00 FF` at 10:55:51.285 and two three-byte frames with no decoded payload in the report. The route has no first APDU timestamp. In this build, the relay records that timestamp before forwarding any GoIP card data other than `FF 00 FF`. It follows that the two forwarded frames are repeats of the same PPS request. No PPS response occurs before the slot closes at 10:56:25. The final TCP delivery event refers to the last repeat. Nine other slots on this bank reach the idle timeout near the exchange.
+
+The reviewed Scheduler validates the sender, sets the recipient ID, and forwards A0 through the current peer socket. The SIM Bank firmware checks the sequence and writes the payload to the card UART. The bank generates A201 in its peer type handler and handles A50 in its reset handler. There is no separate Scheduler control between the ATR and this PPS request. In a working physical exchange the bank returns `00 FF` before the gateway sends its first SELECT. These logs do not establish whether the bank received the first PPS request. [Scheduler forwarding](../../research/implementation_spec/evidence/server/0805af3e_handle_msg.c#L17-L38) · [SIM Bank handlers](../../research/firmware_analysis/results/smb_sim/annotated/0000ac74_FUN_0000ac74.c#L37-L84)
+
+The trace now retains the default PPS phase while GoIP repeats the same request. The relay records TCP offsets for the first send and the latest repeat independently. It preserves the gateway's frame bytes and forwards the gateway's repeats through the existing path. The current report also contains the earlier successful SoftSIM trace at 10:22 and a different exchange on the same binding that stops after GET RESPONSE for DF_GSM at 10:52:10.687. That exchange closes at 10:52:12.870 and the SoftSIM binding is released in the snapshot. Its succeeded job is the earlier result. The cause of the failed physical exchange and the latest SoftSIM renewal remains open.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks the same three PPS frames at the bank, independent TCP delivery results, and decoding a later PPS response. `npm run test:ui` checks the portal with the updated delivery labels. |

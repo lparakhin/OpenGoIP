@@ -60,7 +60,7 @@ New SMBT32 assignments refresh the selected slot and line TCP sessions. The list
 
 SoftSIM supports a configured default SMS service centre in EF_SMSP, writable EF_SMSS, and an empty writable GSM EF_BCCH. The native SoftSIM tests cover reading the configured record through Remote SIM. Actual outgoing SMS with this card configuration requires hardware verification. [Stage report](stage_reports/15_RESULT_EN.md#softsim-sms-parameters-and-gsm-startup-files)
 
-The physical APDU trace identifies forwarded GET RESPONSE repeats. At timeout the listener can show independent TCP acknowledgment results for the first send and the repeat. The cause of the bank-side interruption after the last recorded SELECT remains open. [Stage report](stage_reports/15_RESULT_EN.md#tcp-acknowledgment-of-the-first-and-repeated-get-response)
+The physical APDU trace identifies forwarded GET RESPONSE and default T=0 PPS repeats. At timeout the listener can show TCP acknowledgment results for the first send and the latest repeat. The cause of the bank-side interruptions remains open. [Stage report](stage_reports/15_RESULT_EN.md#physical-pps-delivery-after-reset)
 
 The Linux Remote SIM listener resets an expired bank TCP socket when output is pending. This discards the old data and lets the bank open a fresh session if the reset reaches it. The hardware result of the original selection remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-sim-bank-tcp-data-after-a-timeout)
 

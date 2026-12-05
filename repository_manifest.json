@@ -260,8 +260,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 23501,
-      "sha256": "16f9b97c603bd2e02142e96919b0c56a5c1c6c46ac84c47d585fd2ac106f3847"
+      "bytes": 23768,
+      "sha256": "525c31211de808ce6ff2f8c1b781863b8589a2a9827c6f0cadbaa9947f9b255a"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -340,8 +340,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 23318,
-      "sha256": "e59f084b45f6b4d2760f02b36161b2ce9ab93200260df1d727c538a9434df41c"
+      "bytes": 23279,
+      "sha256": "2a854bc272a975ce59c6e6d22b8701191b679d60cd9965aecde74349ddcb74f0"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -695,8 +695,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 121402,
-      "sha256": "442c60df7c137ddd831343299db05e2a700ae978b36231bc47c20b3c5e1c3e55"
+      "bytes": 124009,
+      "sha256": "c89df625a2d7f4a477aef7115f0762b8ce1c7a59fea8de6db5b461cc033ed63e"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -750,8 +750,8 @@
     },
     {
       "path": "goipcontrol/card_diagnostics.py",
-      "bytes": 10797,
-      "sha256": "c73759b8509ad2a8a6611e4c2b5a9f54e4ee79f4edb190050709185d536fb8be"
+      "bytes": 10806,
+      "sha256": "51b0b9027f8bc2a81f57f5ab2cdf889d311b47614ca65ac4dcc8ca3dd1e39e10"
     },
     {
       "path": "goipcontrol/channel_ingress.py",
@@ -1080,8 +1080,8 @@
     },
     {
       "path": "goipcontrol/native_sim_relay.py",
-      "bytes": 55906,
-      "sha256": "f13341ac5198b546be8a7ff99499f594e76e2e21fe32130abf451909b74b2327"
+      "bytes": 56104,
+      "sha256": "05ef070234f243de1f9d950c121d8db1d83b45fd5b5f097a023ad49051dd47cc"
     },
     {
       "path": "goipcontrol/native_simbank.py",
@@ -1370,8 +1370,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 150286,
-      "sha256": "ac919420d70e98cf4b4426a752494c570984dd7097834dfaf0616724dc36db82"
+      "bytes": 150300,
+      "sha256": "389179012c9dcd4500d91416e84469288d9bc61a3f31386d8259f8affa13b1bf"
     },
     {
       "path": "portal/auth.py",
@@ -131150,8 +131150,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 125293,
-      "sha256": "1ad64306d184879acc6554f0f6f1338b9118600a54e2bb7068341737d6176771"
+      "bytes": 126551,
+      "sha256": "e90a64ef38c278ba32c828d2ff3e6dabf6641ec72e1b5ce4a9383c6e09ced695"
     },
     {
       "path": "tests_postgres/test_sim_control.py",

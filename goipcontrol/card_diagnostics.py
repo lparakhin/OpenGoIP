@@ -148,7 +148,7 @@ class Trace:
             self.phase = 'startup'
 
     def command(self, data):
-        if self.phase == 'startup' and data == DEFAULT_PPS:
+        if self.phase in ('startup', 'pps') and data == DEFAULT_PPS:
             self.phase = 'pps'
             self.add('to_card', 'pps', len(data), wire_data=data)
             return

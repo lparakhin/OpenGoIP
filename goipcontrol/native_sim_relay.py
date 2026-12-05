@@ -683,7 +683,14 @@ class NativeRelay:
                 route.trace.reset()
             elif frame.command == 0:
                 if session is route.line:
+                    repeated_pps = route.trace.phase == 'pps' and frame.payload == native_softsim.DEFAULT_T0_PPS
                     route.trace.command(frame.payload)
+                    route.bank_card_pending = True
+                    if repeated_pps:
+                        route.bank_card_repeat_end = other.bytes_written
+                    else:
+                        route.bank_card_end = other.bytes_written
+                        route.bank_card_repeat_end = None
                     route.pending_get_response = None
                     route.get_response_repeat_after = None
                     if route.trace.phase == 'read' and frame.payload[:4] == b'\xa0\xc0\x00\x00':
@@ -696,13 +703,8 @@ class NativeRelay:
                     route.trace.response(frame.payload)
                     if route.trace.phase != 'read':
                         route.pending_get_response = None
-            if session is route.line:
-                if frame.command == 0:
-                    route.bank_card_pending = True
-                    route.bank_card_end = other.bytes_written
-                    route.bank_card_repeat_end = None
-                if route.bank_wait_since is None:
-                    route.bank_wait_since = monotonic()
+            if session is route.line and route.bank_wait_since is None:
+                route.bank_wait_since = monotonic()
             if frame.command == 0 and session is route.bank:
                 # The inventory A10 follows the identifiers on this same TCP stream.
                 route.bank_refreshing = False

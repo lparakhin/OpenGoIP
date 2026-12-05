@@ -631,6 +631,21 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertTrue(stored['observed_at'])
             pps = wire.SignedFrame.decode(await send(0, 5, bytes.fromhex('ff00ff')))
             self.assertEqual(await bank_packet(35), pps.relay(bank_id))
+            bank_session = relay.sessions[wire.BANK, bank_id]
+            route = relay.routes[bank_session.connection_id]
+            first_pps_end = route.bank_card_end
+            for sequence in (30, 31):
+                repeat = wire.SignedFrame.decode(await send(0, sequence, pps.payload))
+                self.assertEqual(await bank_packet(35), repeat.relay(bank_id))
+            self.assertEqual(route.bank_card_end, first_pps_end)
+            self.assertEqual(route.bank_card_repeat_end, first_pps_end + 2 * len(pps.encode()))
+            self.assertEqual([(event['kind'], event.get('wire_hex')) for event in list(route.trace.items)[-3:]],
+                             [('pps', 'FF 00 FF')] * 3)
+            with patch.multiple(bank_session, card_tcp_acknowledged=None, card_repeat_tcp_acknowledged=None):
+                with patch.object(bank_session, 'tcp_acknowledged', side_effect=lambda end: end == first_pps_end):
+                    relay.observe_pending_delivery(bank_session)
+                self.assertTrue(bank_session.card_tcp_acknowledged)
+                self.assertFalse(bank_session.card_repeat_tcp_acknowledged)
             answer = wire.SignedFrame.build(bank_id, 0, wire.BANK, 6, PASSWORD.encode(), bytes.fromhex('00ff'))
             keepalive = wire.SignedFrame.build(bank_id, 1, wire.BANK, 13, PASSWORD.encode()).encode()
             # The next signed header can split inside its wire ID. Keep the
@@ -642,6 +657,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             await bank_writer.drain()
             self.assertEqual(await receive(34), answer.relay(ID))
             self.assertEqual(await bank_packet(), keepalive)
+            self.assertEqual((route.trace.items[-1]['kind'], route.trace.items[-1].get('wire_hex')), ('pps', '00 FF'))
             gateway_report(20, '270020000000001', 'LOGIN')
             status = admin.get(path).json()
             self.assertEqual((status['remote_sim_path'], status['observed_state']), ('relay_atr_received', 'unknown'))
