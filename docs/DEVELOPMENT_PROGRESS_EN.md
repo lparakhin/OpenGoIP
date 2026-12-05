@@ -166,3 +166,5 @@ The Device VPN synchronizes enabled gateway and SIM Bank accounts from inventory
 The optional Device VPN installation starts PPTP automatically. The native readiness check verifies the Poptop process with the `ss` binary from iproute2. An explicit disable setting survives upgrades. The portal shows startup errors and lets an administrator retry the listener. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-startup-by-default)
 
 The native Device VPN uses OpenGoIP modules for PPTP control, enhanced GRE, PPP, MS-CHAPv2, and 128-bit stateless MPPE. Linux TUN carries IPv4 traffic to the existing tunnel firewall. The service uses the existing accounts. Device acceptance remains pending. [Stage 15 report](stage_reports/15_RESULT_EN.md#native-opengoip-pptp-listener)
+
+Device VPN refreshes the PPTP listener state and reports startup failures. It shows the SIM Server settings by device after Remote SIM starts listening. The PostgreSQL and portal DOM checks passed. [Stage 15 report](stage_reports/15_RESULT_EN.md#live-device-vpn-status-and-sim-server-settings)

@@ -138,6 +138,37 @@ class PptpTests(PostgresCase):
             event = db.execute("SELECT action,entity_id FROM audit WHERE action='pptp.apply_firewall'").fetchone()
             self.assertEqual(event['entity_id'], 'server')
 
+    def test_live_status_and_device_sim_settings_hide_secrets(self):
+        current = pptp_api.decode_reply({'status': 200, 'data': {
+            'available': True, 'active': False, 'enabled': True, 'listener_state': 'starting', 'peers': [],
+            'server': '192.0.2.10', 'sim_server': '10.243.84.1',
+            'sim_listener': {'listening': ['tcp_rc4', 'unrelated'], 'error': None, 'private': PASSWORD},
+        }})
+        with self.client() as client, patch.object(pptp_api, 'service', return_value=current):
+            self.login(client, 'viewer')
+            self.assertEqual(client.get(pptp_api.STATUS).status_code, 403)
+            csrf = self.login(client)
+            configured = client.post(f'/api/v1/devices/{self.gateway}/setup',
+                                     headers={**csrf, 'Idempotency-Key': uuid4().hex}, json={
+                'radmin': None, 'sms': None, 'provision': None, 'source_ip': '192.0.2.20',
+                'sim': {'base_id': 90111, 'secret': PASSWORD, 'transport': 'tcp_rc4', 'encryption_key': 'Fixture-Key'},
+            })
+            self.assertEqual(configured.status_code, 200, configured.text)
+            status = client.get(pptp_api.STATUS)
+            self.assertEqual(status.json()['listener_state'], 'starting')
+            self.assertEqual(status.json()['sim_listener'], {'listening': ['tcp_rc4'], 'error': None})
+            self.assertNotIn('sim_settings', status.json())
+            self.assertNotIn(PASSWORD, status.text)
+            root = client.get(pptp_api.ROOT)
+            sim = root.json()['sim_settings']
+            self.assertEqual(sim['ports']['tcp_rc4'], {'port': 56212, 'base_port': 56012})
+            self.assertEqual(sim['devices'][self.gateway], {
+                'device_id': self.gateway, 'kind': 'gateway', 'base_id': 90111,
+                'source_ip': '192.0.2.20', 'transport': 'tcp_rc4', 'data_format': 'long',
+            })
+            self.assertNotIn(PASSWORD, root.text)
+            self.assertNotIn('Fixture-Key', root.text)
+
 
 class PptpHostTests(unittest.TestCase):
     def test_installer_enables_fresh_and_legacy_default_off_state_once(self):
@@ -191,6 +222,29 @@ class PptpHostTests(unittest.TestCase):
                 host['prepare']('192.0.2.10')
             self.assertIn('/dev/net/tun', host['startup_error']())
 
+    def test_listener_states_and_sim_sockets(self):
+        host = runpy.run_path(str(HOST_SCRIPT))
+        state = {'enabled': True}
+        starting = {'ActiveState': 'activating'}
+        failed = {'ActiveState': 'failed', 'Result': 'exit-code', 'ExecMainStatus': '1'}
+        active = {'ActiveState': 'active', 'Result': 'success'}
+        sockets = '''tcp LISTEN 0 64 192.0.2.10:56212 0.0.0.0:*
+udp UNCONN 0 0 192.0.2.10:56011 0.0.0.0:*
+tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
+'''
+        with TemporaryDirectory() as temporary, patch.dict(host['listener_status'].__globals__, {
+                'STATE': Path(temporary), 'command': lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, stdout=sockets),
+        }):
+            self.assertEqual(host['listener_status'](state, starting), ('starting', None))
+            self.assertEqual(host['listener_status'](state, {'ActiveState': 'deactivating'}), ('stopping', None))
+            self.assertIn('status 1', host['listener_status'](state, failed)[1])
+            (Path(temporary) / 'startup-error').write_text('tcp_in_use\n')
+            self.assertEqual(host['listener_status'](state, failed), ('failed', 'TCP 1723 is already in use on the VPS.'))
+            self.assertEqual(host['listener_status'](state, active), ('running', None))
+            self.assertEqual(host['sim_listener_status']('192.0.2.10', active),
+                             {'listening': ['tcp_rc4', 'udp'], 'error': None})
+            self.assertEqual(host['sim_listener_status']('192.0.2.10', failed)['listening'], [])
+
     def test_upgrade_preserves_address_and_provisions_shared_password_by_serial(self):
         host = runpy.run_path(str(HOST_SCRIPT))
         update = host['desired_state']
@@ -215,7 +269,7 @@ class PptpHostTests(unittest.TestCase):
             update(state, {**sync, 'usernames': {first: BANK_SERIAL, second: BANK_SERIAL}})
         namespace = host['status'].__globals__
         with TemporaryDirectory() as temporary, patch.dict(namespace, {
-                'STATE': Path(temporary), 'service_active': lambda: True, 'addresses': lambda: [
+                'STATE': Path(temporary), 'unit_status': lambda *_: ({'ActiveState': 'active'}, {}), 'addresses': lambda: [
                 {'ifname': 'ogpptp123', 'addr_info': [{'local': host['LOCAL'], 'address': original_address}]},
         ]}):
             status = host['status'](state, '192.0.2.10')
@@ -308,11 +362,14 @@ class PptpHostTests(unittest.TestCase):
                     calls.append(args[1])
                     if args[1] == 'start':
                         raise subprocess.CalledProcessError(1, args)
+                    if args[1] == 'show':
+                        return subprocess.CompletedProcess(args, 0, stdout=(
+                            'Id=opengoip-pptp.service\nActiveState=failed\nResult=exit-code\nExecMainStatus=1\n'))
                 patched['command'] = command
                 with self.assertRaises(host['RequestError']):
                     host['apply'](original, desired, '192.0.2.10')
                 self.assertEqual(host['read_state'](), original)
-                self.assertEqual(calls, ['start', 'stop'])
+                self.assertEqual(calls, ['start', 'show', 'stop'])
 
     def test_failed_firewall_cleanup_does_not_restart_the_disabled_listener(self):
         host = runpy.run_path(str(HOST_SCRIPT))

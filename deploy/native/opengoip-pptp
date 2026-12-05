@@ -20,6 +20,9 @@ TUN_DEVICE = Path('/dev/net/tun')
 POOL = ipaddress.IPv4Network('10.243.84.0/24')
 LOCAL = str(POOL[1])
 SERVICE = 'opengoip-pptp.service'
+SIM_SERVICE = 'opengoip@remote-sim-listen.service'
+SIM_PORTS = {('udp', '56011'): 'udp', ('tcp', '56012'): 'tcp',
+             ('udp', '56211'): 'udp_rc4', ('tcp', '56212'): 'tcp_rc4'}
 TABLE = 'opengoip_pptp'
 PORTS = '/usr/local/libexec/opengoip-ports'
 ID = re.compile('[0-9a-f]{32}')
@@ -29,10 +32,28 @@ MAX_REQUEST = 256 * 1024
 STARTUP_ERRORS = {
     'tun_missing': 'The VPS does not expose /dev/net/tun. Enable TUN support on the VPS.',
     'tun_unavailable': 'The PPTP service cannot open /dev/net/tun. Check TUN permissions on the VPS.',
+    'route_check': 'PPTP could not read the IPv4 routes on the VPS.',
     'route_overlap': f'The PPTP subnet {POOL} overlaps a route on the VPS.',
     'isolation_failed': 'PPTP could not load its tunnel firewall rules. Check the service journal.',
+    'ingress_failed': 'The VPS firewall could not allow TCP 1723 and GRE. Check the service journal.',
+    'address_invalid': 'The PPTP server IPv4 address is missing or invalid.',
+    'address_unavailable': 'The configured PPTP IPv4 address is not assigned to a VPS interface.',
+    'gre_permission': 'The VPS denied access to raw GRE sockets. Check the VPN permissions on the VPS.',
+    'gre_unavailable': 'PPTP could not open a GRE socket for the configured IPv4 address.',
+    'tcp_in_use': 'TCP 1723 is already in use on the VPS.',
+    'tcp_permission': 'The VPS denied permission to open TCP 1723.',
+    'tcp_unavailable': 'PPTP could not bind TCP 1723 to the configured IPv4 address.',
     'readiness_check': 'PPTP could not check TCP 1723. Check iproute2 and the service journal.',
     'listener_timeout': 'The OpenGoIP PPTP listener did not open TCP 1723. Check the service journal.',
+}
+UNIT_ERRORS = {
+    'timeout': 'The PPTP service timed out during startup or shutdown.',
+    'resources': 'Systemd could not allocate the resources required to start PPTP.',
+    'start-limit-hit': 'Systemd stopped automatic starts after repeated PPTP failures.',
+    'signal': 'The PPTP process stopped after receiving a signal.',
+    'core-dump': 'The PPTP process crashed.',
+    'oom-kill': 'The VPS ran out of memory while PPTP was running.',
+    'dependency': 'A service required by PPTP failed to start.',
 }
 
 
@@ -94,13 +115,67 @@ def service_active():
     return command('/usr/bin/systemctl', 'is-active', '--quiet', SERVICE, check=False).returncode == 0
 
 
+def unit_status(*units):
+    output = command('/usr/bin/systemctl', 'show', '-p', 'Id,ActiveState,Result,ExecMainStatus', *units,
+                     check=False, timeout=2).stdout
+    result = {}
+    for section in output.strip().split('\n\n'):
+        fields = dict(line.split('=', 1) for line in section.splitlines() if '=' in line)
+        if 'Id' in fields:
+            result[fields['Id']] = fields
+    return tuple(result.get(unit, {}) for unit in units)
+
+
+def listener_status(state, unit):
+    active = unit.get('ActiveState')
+    if active == 'active':
+        return 'running', None
+    if active in ('activating', 'reloading'):
+        return 'starting', None
+    if active == 'deactivating':
+        return 'stopping', None
+    failure = startup_error()
+    if failure:
+        return 'failed', failure
+    result = unit.get('Result')
+    if active == 'failed' or state['enabled'] and result in UNIT_ERRORS:
+        if result == 'exit-code':
+            code = unit.get('ExecMainStatus')
+            if code == '203':
+                return 'failed', 'Systemd could not execute the OpenGoIP PPTP program. Check the installation.'
+            if code and code.isdecimal() and int(code):
+                return 'failed', f'The OpenGoIP PPTP process exited with status {code}. Check the service journal.'
+        return 'failed', UNIT_ERRORS.get(result, 'The PPTP service failed. Check the service journal for the failing step.')
+    if active == 'inactive':
+        return ('offline', 'The PPTP listener is stopped. Select Start to run it.') if state['enabled'] else ('disabled', None)
+    return 'unknown', 'Systemd did not report the PPTP service state.'
+
+
+def sim_listener_status(public, unit):
+    if not public:
+        return {'listening': [], 'error': STARTUP_ERRORS['address_invalid']}
+    if unit.get('ActiveState') != 'active':
+        return {'listening': [], 'error': 'The Remote SIM listener service is not running.'}
+    try:
+        output = command('/usr/bin/ss', '-H', '-4', '-lntu', f'src {public}', timeout=2).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {'listening': [], 'error': 'OpenGoIP could not check the Remote SIM sockets on the VPS.'}
+    listening = set()
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) >= 5 and (mode := SIM_PORTS.get((fields[0], fields[4].rpartition(':')[2]))):
+            listening.add(mode)
+    return {'listening': sorted(listening),
+            'error': None if listening else 'The Remote SIM service has no listening socket on the VPS IPv4 address.'}
+
+
 def addresses():
     return json.loads(command('/usr/sbin/ip', '-j', '-4', 'address', 'show').stdout)
 
 
-def firewall_status():
+def firewall_status(timeout=2):
     try:
-        return json.loads(command(PORTS, 'pptp-status').stdout)
+        return json.loads(command(PORTS, 'pptp-status', timeout=timeout).stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
         return {'backend': 'unknown', 'tcp_1723': 'unknown', 'gre': 'unknown'}
 
@@ -111,20 +186,28 @@ def active_accounts(state):
             if state.get('password') and peer.get('username') and ident not in revoked}
 
 
-def status(state, public):
-    active = service_active()
-    connected = {
-        entry['address'] for link in addresses() if active and link['ifname'].startswith('ogpptp')
-        for entry in link.get('addr_info', ()) if entry.get('local') == LOCAL and 'address' in entry
-    }
+def status(state, public, firewall_timeout=2):
+    try:
+        unit, sim_unit = unit_status(SERVICE, SIM_SERVICE)
+    except (OSError, subprocess.SubprocessError):
+        unit, sim_unit = {}, {}
+    listener, failure = listener_status(state, unit)
+    active = listener == 'running'
+    try:
+        connected = {entry['address'] for link in (addresses() if active else [])
+                     if link['ifname'].startswith('ogpptp') for entry in link.get('addr_info', ())
+                     if entry.get('local') == LOCAL and 'address' in entry}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        connected = None
     return {
         'available': True, 'enabled': state['enabled'], 'active': active,
         'server': public, 'sim_server': LOCAL,
-        'startup_error': None if active else startup_error(),
-        'firewall': firewall_status(),
+        'listener_state': listener, 'startup_error': failure,
+        'sim_listener': sim_listener_status(public, sim_unit),
+        'firewall': firewall_status(firewall_timeout),
         'peers': [
             {'device_id': ident, 'username': peer['username'], 'address': peer['address'],
-             'connected': peer['address'] in connected}
+             'connected': None if connected is None else peer['address'] in connected}
             for ident, peer in active_accounts(state).items()
         ],
         'revoked': state.get('revoked', []),
@@ -211,7 +294,11 @@ def apply(state, updated, public):
             raise RequestError(503, 'PPTP shutdown did not finish. Check the opengoip-pptp service journal.') from None
         if changed:
             save_state(state)
-        failure = startup_error()
+        try:
+            unit, = unit_status(SERVICE)
+        except (OSError, subprocess.SubprocessError):
+            unit = {}
+        _, failure = listener_status(updated, unit)
         command('/usr/bin/systemctl', 'restart' if state['enabled'] else 'stop', SERVICE, check=False, timeout=16)
         raise RequestError(503, failure or 'PPTP could not apply the change. Check the opengoip-pptp service journal.') from None
     return status(updated, public)
@@ -242,7 +329,7 @@ def apply_firewall(state, public):
             command(PORTS, 'pptp-open')
         except (OSError, subprocess.SubprocessError):
             raise RequestError(503, 'PPTP firewall rules could not be applied.') from None
-    current = status(state, public)
+    current = status(state, public, 10)
     if not current['active']:
         raise RequestError(409, 'PPTP stopped while the firewall rules were being applied.')
     if any(current['firewall'][key] not in ('present', 'not_required') for key in ('tcp_1723', 'gre')):
@@ -256,13 +343,16 @@ def control(public):
         if len(raw) > MAX_REQUEST:
             raise RequestError(422, 'Invalid PPTP request.')
         request = json.loads(raw)
+        if request == {'action': 'status'}:
+            print(json.dumps({'status': 200, 'data': status(read_state(), public)}), flush=True)
+            return
+        if not public:
+            raise RequestError(503, STARTUP_ERRORS['address_invalid'])
         with (STATE / 'control.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             state = read_state()
             updated = desired_state(state, request)
-            if request['action'] == 'status':
-                value = status(state, public)
-            elif request['action'] == 'apply_firewall':
+            if request['action'] == 'apply_firewall':
                 value = apply_firewall(state, public)
             elif request['action'] == 'sync' and updated == state:
                 value = {'available': True, 'synchronized': True}
@@ -320,7 +410,10 @@ def prepare(public):
             pass
     except OSError:
         fail_startup('tun_unavailable')
-    routes = json.loads(command('/usr/sbin/ip', '-j', '-4', 'route', 'show', 'table', 'all').stdout)
+    try:
+        routes = json.loads(command('/usr/sbin/ip', '-j', '-4', 'route', 'show', 'table', 'all').stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        fail_startup('route_check')
     for route in routes:
         destination = route.get('dst', 'default')
         if (destination != 'default' and not route.get('dev', '').startswith('ogpptp')
@@ -345,6 +438,34 @@ def wait_for_listener(public, pid):
     fail_startup('listener_timeout')
 
 
+def open_ingress():
+    try:
+        subprocess.run([PORTS, 'pptp-open'], check=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        fail_startup('ingress_failed')
+
+
+def report(public, section):
+    current = status(read_state(), public)
+    if section == 'listener':
+        endpoint = f' ({public}:1723)' if public else ''
+        print(f"PPTP listener: {current['listener_state']}{endpoint}", flush=True)
+        if current['startup_error']:
+            print(current['startup_error'], file=sys.stderr, flush=True)
+        return
+    if section != 'sim' or not current['active']:
+        return
+    sim = current['sim_listener']
+    if sim['error']:
+        print(sim['error'], file=sys.stderr, flush=True)
+    for (protocol, port), transport in SIM_PORTS.items():
+        if transport in sim['listening']:
+            mode = protocol.upper()
+            if transport.endswith('_rc4'):
+                mode += f' with RC4, firmware base port {int(port) - 200}'
+            print(f"Remote SIM over PPTP: {current['sim_server']}:{port} ({mode})")
+
+
 def peer_link(action, interface, local, remote):
     address = ipaddress.IPv4Address(remote)
     if not re.fullmatch(r'ogpptp[0-9]+', interface) or local != LOCAL or address not in POOL:
@@ -364,6 +485,9 @@ def main():
     if action == 'initialize-startup' and len(sys.argv) == 3 and sys.argv[2] in ('enabled', 'disabled'):
         initialize_startup(sys.argv[2] == 'disabled')
         return 0
+    if action == 'open-ingress':
+        open_ingress()
+        return 0
     if action == 'clear':
         with firewall_lock():
             try:
@@ -374,13 +498,20 @@ def main():
     if action in ('peer-up', 'peer-down'):
         peer_link(action, *sys.argv[2:])
         return 0
-    public = str(ipaddress.IPv4Address(os.environ['GOIP_SERVER_IPV4']))
+    try:
+        public = str(ipaddress.IPv4Address(os.environ['GOIP_SERVER_IPV4']))
+    except (KeyError, ValueError):
+        if action not in ('report', 'control'):
+            fail_startup('address_invalid')
+        public = None
     if action == 'prepare':
         prepare(public)
     elif action == 'ready':
         wait_for_listener(public, int(sys.argv[2]))
     elif action == 'control':
         control(public)
+    elif action == 'report':
+        report(public, sys.argv[2])
     else:
         return 1
     return 0
