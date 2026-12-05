@@ -1,4 +1,4 @@
-"""MS-CHAPv2 and 128-bit stateless MPPE for legacy PPTP devices."""
+"""MS-CHAPv2 and stateless MPPE for legacy PPTP devices."""
 
 from hashlib import sha1
 from struct import pack, unpack, unpack_from
@@ -12,6 +12,7 @@ from .remote import RC4
 MASK32 = 0xffffffff
 MPPE_COUNTER_MASK = 0xfff
 MPPE_MAX_GAP = 256
+MPPE_40_SALT = bytes.fromhex('d1 26 9e')
 SHA_PAD = 40 * b'\x00'
 SHA_PAD2 = 40 * b'\xf2'
 CLIENT_SEND = b'On the client side, this is the send key; on the server side, it is the receive key.'
@@ -74,17 +75,23 @@ def mppe_server_keys(hash_hash, response):
 
 class StatelessMppe:
     def __init__(self, start_key):
+        if len(start_key) not in (8, 16):
+            raise ValueError('Invalid MPPE start key length')
         self.start_key = start_key
-        self.key = self.interim(start_key)
+        self.key = self.session_key(self.interim(start_key))
         self.count = MPPE_COUNTER_MASK
 
     def interim(self, key):
-        return sha1(self.start_key + SHA_PAD + key + SHA_PAD2).digest()[:16]
+        return sha1(self.start_key + SHA_PAD + key + SHA_PAD2).digest()[:len(self.start_key)]
+
+    def session_key(self, key):
+        # RFC 3078 reduces the initial key and each rekey result for MPPE-40.
+        return MPPE_40_SALT + key[3:] if len(key) == 8 else key
 
     def advance(self, count):
         while self.count != count:
             interim = self.interim(self.key)
-            self.key = RC4(interim).update(interim)
+            self.key = self.session_key(RC4(interim).update(interim))
             self.count = (self.count + 1) & MPPE_COUNTER_MASK
 
     def encrypt(self, packet):

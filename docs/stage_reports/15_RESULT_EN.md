@@ -893,3 +893,11 @@ The account timer reads each device's RADMIN credential. If inventory has no ser
 | Requirements | Verification |
 |---|---|
 | DIST-05, SEC-03, SIM-06 | The PostgreSQL checks cover an accepted RADMIN registration with an empty serial field, independent device passwords, duplicate serials, preserved addresses, and revocations. The PPP tests use the resulting hash format and the portal DOM check verifies that an account appears without a page reload. Live device verification remains pending. [PostgreSQL and host tests](../../tests_postgres/test_pptp.py) · [PPP tests](../../tests/test_native_pptp.py) · [Portal check](../../tools/smoke_english_ui.mjs) |
+
+## Negotiate 40-bit MPPE for GoIP
+
+The VPS GRE capture for the GHSFVT-1.1-68-2 gateway shows CHAP Success, a stateless MPPE-128 request from OpenGoIP (`01000040`), and a matching CCP Configure-Nak with stateless MPPE-40 (`01000020`) from the gateway. The gateway also requests MPPE-40 in its own Configure-Request. OpenGoIP now handles both messages and uses the mode agreed for each direction when IPCP and CCP complete. The MPPE-40 cipher uses the first eight bytes of the derived start key and applies the RFC 3078 salt to the initial session key and each rekey result. The SIM Bank capture ends before the first PPTP control message. [PPP negotiation](../../goipcontrol/pptp_ppp.py) · [MPPE implementation](../../goipcore/pptp_crypto.py) · [RFC 3078](https://www.rfc-editor.org/rfc/rfc3078) · [RFC 3079](https://www.rfc-editor.org/rfc/rfc3079)
+
+| Requirements | Verification |
+|---|---|
+| DIST-05, SEC-03, SIM-06 | `PYTHONPATH=tests python3 -m unittest -v test_native_pptp` exercises the observed CCP and IPCP sequence, agreement before IPv4, and transfer in both directions. The MPPE-40 checks use the RFC initial key and packet vectors calculated independently with the Linux MPPE key schedule and OpenSSL RC4. Live device verification remains pending. [Linux MPPE reference](https://github.com/torvalds/linux/blob/master/drivers/net/ppp/ppp_mppe.c) · [Native tests](../../tests/test_native_pptp.py) |
