@@ -7,16 +7,13 @@ PartOf=opengoip.target nftables.service firewalld.service ufw.service
 [Service]
 Type=exec
 EnvironmentFile=/etc/opengoip/platform.env
-RuntimeDirectory=opengoip-pptp
-RuntimeDirectoryMode=0700
 StateDirectory=opengoip-pptp
 StateDirectoryMode=0700
 UMask=0077
-BindReadOnlyPaths=/var/lib/opengoip-pptp/ppp:/etc/ppp
 ExecCondition=/usr/bin/python3 -I /usr/local/libexec/opengoip-pptp enabled
 ExecStartPre=/usr/bin/python3 -I /usr/local/libexec/opengoip-pptp prepare
 ExecStartPre=/usr/local/libexec/opengoip-ports pptp-open
-ExecStart=/usr/local/libexec/opengoip-pptp-runtime/pptpd --fg --conf /run/opengoip-pptp/pptpd.conf --pidfile /run/opengoip-pptp/pptpd.pid
+ExecStart=/opt/opengoip/current/bin/python -I -m goipcontrol.pptp_server
 ExecStartPost=/usr/bin/python3 -I /usr/local/libexec/opengoip-pptp ready $MAINPID
 ExecStopPost=/usr/bin/python3 -I /usr/local/libexec/opengoip-pptp clear
 TimeoutStopSec=8

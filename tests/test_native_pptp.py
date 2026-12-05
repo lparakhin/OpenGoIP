@@ -1,0 +1,308 @@
+import asyncio
+import json
+from pathlib import Path
+import socket
+import struct
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from goipcontrol import pptp_ppp, pptp_server
+from goipcore import pptp, pptp_crypto
+
+
+def message(kind, body):
+    return struct.pack('!HHIHH', 12 + len(body), 1, 0x1a2b3c4d, kind, 0) + body
+
+
+START = message(1, struct.pack('!HHIIHH64s64s', 0x100, 0, 3, 3, 1, 0, b'fixture', b'test'))
+CALL = message(7, struct.pack('!HHIIIIHHHH64s64s', 0x1234, 1, 300, 100000000, 3, 3, 4, 0, 0, 0, b'', b''))
+LCP = bytes.fromhex('ff 03 c0 21 01 07 00 04')
+
+
+class WireTests(unittest.TestCase):
+    def test_control_length_is_checked_before_reading_the_body(self):
+        self.assertEqual(pptp.control_header(START[:12]), (pptp.Control.START_REQUEST, 144))
+        for header in (bytes.fromhex('00 9b') + START[2:12], START[:4] + bytes(8),
+                       START[:8] + bytes.fromhex('ff 00 00 00')):
+            with self.assertRaises(pptp.ProtocolError):
+                pptp.control_header(header)
+
+    def test_gre_with_data_and_ack_and_ack_only(self):
+        both = bytes.fromhex('30 81 88 0b 00 08 12 34 00 00 00 19 00 00 00 01') + LCP
+        ack_only = bytes.fromhex('20 81 88 0b 00 00 12 34 00 00 00 19')
+        self.assertEqual(pptp.GrePacket.decode(both), pptp.GrePacket(0x1234, 25, 1, LCP))
+        self.assertEqual(pptp.GrePacket.decode(ack_only), pptp.GrePacket(0x1234, ack=25))
+        self.assertEqual(pptp.GrePacket(0x1234, 25, 1, LCP).encode(), both)
+        self.assertEqual(pptp.GrePacket(0x1234, ack=25).encode(), ack_only)
+        for packet in (both[:-1], ack_only + b'\x00', b'\x70' + both[1:], both[:6] + b'\x00\x00' + both[8:]):
+            with self.assertRaises(pptp.ProtocolError):
+                pptp.GrePacket.decode(packet)
+
+    def test_ipv4_demultiplexing_with_header_options(self):
+        payload = pptp.GrePacket(1, 0, payload=LCP).encode()
+        source, destination = socket.inet_aton('192.0.2.2'), socket.inet_aton('192.0.2.1')
+        header = struct.pack('!BBHHHBBH4s4sI', 0x46, 0, 24 + len(payload), 1, 0, 64, 47, 0, source, destination, 0)
+        peer, packet = pptp_server.ipv4_gre(header + payload, destination)
+        self.assertEqual(peer, '192.0.2.2')
+        self.assertEqual(packet.payload, LCP)
+        with self.assertRaises(pptp.ProtocolError):
+            pptp_server.ipv4_gre(header + payload, source)
+
+    def test_ppp_accepts_address_and_protocol_compression(self):
+        self.assertEqual(pptp_ppp.ppp_protocol(b'\xff\x03\x00\x21\x45'), (0x21, b'\x45'))
+        self.assertEqual(pptp_ppp.ppp_protocol(b'\x21\x45'), (0x21, b'\x45'))
+        with self.assertRaises(pptp.ProtocolError):
+            pptp_ppp.ppp_protocol(b'\xff\x03\x80')
+
+
+class MemoryChannel:
+    def __init__(self, send):
+        self.send = send
+        self.frames = []
+        self.started = False
+        self.closed = asyncio.Event()
+
+    def start(self):
+        self.started = True
+
+    def deliver(self, frame):
+        self.frames.append(frame)
+
+    async def close(self):
+        self.closed.set()
+
+    async def wait(self):
+        await self.closed.wait()
+
+
+class ListenerTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.channels = []
+        self.transmitted = []
+
+        def make_channel(_, send):
+            channel = MemoryChannel(send)
+            self.channels.append(channel)
+            return channel
+
+        def send(peer, packet):
+            self.transmitted.append((peer, packet))
+            return True
+
+        self.daemon = pptp_server.PptpServer(send, make_channel=make_channel)
+        self.listener = await asyncio.start_server(self.daemon.connect, '127.0.0.1', 0)
+        self.port = self.listener.sockets[0].getsockname()[1]
+
+    async def asyncTearDown(self):
+        self.listener.close()
+        await self.daemon.stop()
+        await self.listener.wait_closed()
+        self.assertTrue(all(channel.closed.is_set() for channel in self.channels))
+
+    async def read_message(self, reader):
+        header = await asyncio.wait_for(reader.readexactly(12), 1)
+        size, _, _, kind, _ = struct.unpack('!HHIHH', header)
+        return kind, await asyncio.wait_for(reader.readexactly(size - 12), 1)
+
+    async def connect(self):
+        reader, writer = await asyncio.open_connection('127.0.0.1', self.port)
+
+        async def finish():
+            writer.close()
+            await writer.wait_closed()
+
+        self.addAsyncCleanup(finish)
+        return reader, writer
+
+    async def open_call(self, reader, writer):
+        writer.write(START[:7])
+        await writer.drain()
+        writer.write(START[7:] + CALL)
+        await writer.drain()
+        kind, data = await self.read_message(reader)
+        self.assertEqual((kind, data[:4]), (2, bytes.fromhex('01 00 01 00')))
+        kind, data = await self.read_message(reader)
+        call_id, peer_id, result = struct.unpack_from('!HHB', data)
+        self.assertEqual((kind, peer_id, result), (8, 0x1234, 1))
+        return call_id
+
+    async def test_real_tcp_fragmentation_gre_isolation_and_call_cleanup(self):
+        reader, writer = await self.connect()
+        call_id = await self.open_call(reader, writer)
+        channel = self.channels[0]
+        self.assertTrue(channel.started)
+        other_reader, other_writer = await self.connect()
+        other_id = await self.open_call(other_reader, other_writer)
+        self.assertNotEqual(call_id, other_id)
+        self.daemon.receive('192.0.2.7', pptp.GrePacket(call_id, 0, payload=LCP))
+        self.assertFalse(channel.frames)
+        self.daemon.receive('127.0.0.1', pptp.GrePacket(call_id, 0, payload=LCP))
+        self.assertEqual(channel.frames, [LCP])
+        self.assertFalse(self.channels[1].frames)
+        self.assertEqual(self.transmitted[-1][1].encode(), bytes.fromhex('20 81 88 0b 00 00 12 34 00 00 00 00'))
+        channel.send(LCP)
+        self.assertEqual(self.transmitted[-1][1], pptp.GrePacket(0x1234, 0, 0, LCP))
+        writer.write(message(5, b'\x12\x34\x56\x78') + message(12, struct.pack('!HH', 0x1234, 0)))
+        self.assertEqual(await self.read_message(reader), (6, b'\x12\x34\x56\x78\x01\x00\x00\x00'))
+        kind, body = await self.read_message(reader)
+        self.assertEqual((kind, struct.unpack_from('!HB', body)), (13, (call_id, 4)))
+        await asyncio.wait_for(channel.closed.wait(), 1)
+        self.assertNotIn(('127.0.0.1', call_id), self.daemon.calls)
+        writer.write(message(3, b'\x01\x00\x00\x00'))
+        self.assertEqual(await self.read_message(reader), (4, b'\x01\x00\x00\x00'))
+        self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
+        self.assertFalse(self.channels[1].closed.is_set())
+
+    async def test_gre_ordering_wrap_and_window_credit(self):
+        received, sent = [], []
+
+        def send(packet):
+            sent.append(packet)
+            return True
+
+        call = pptp_server.GreCall(10, 1, send, received.append)
+        self.addCleanup(call.close)
+        for sequence in (0xfffffffe, 0, 0, 0xffffffff):
+            call.receive(pptp.GrePacket(11, sequence, payload=struct.pack('!I', sequence)))
+        self.assertEqual(received, [bytes.fromhex(value) for value in ('fffffffe', 'ffffffff', '00000000')])
+        call.receive(pptp.GrePacket(11, 40, payload=b'recovered'))
+        self.assertEqual(received[-1], b'recovered')
+        sent.clear()
+        call.send_frame(LCP)
+        call.send_frame(LCP)
+        self.assertEqual([packet.sequence for packet in sent], [0])
+        call.receive(pptp.GrePacket(11, ack=31))
+        self.assertEqual([packet.sequence for packet in sent], [0])
+        call.receive(pptp.GrePacket(11, ack=0))
+        self.assertEqual([packet.sequence for packet in sent], [0, 1])
+
+
+SERVER_CHALLENGE = bytes.fromhex('5B5D7C7D7B3F2F3E3C2C602132262628')
+PEER_CHALLENGE = bytes.fromhex('21402324255E262A28295F2B3A337C7E')
+NT_RESPONSE = bytes.fromhex('82309ECD8D708B5EA08FAA3981CD83544233114A3D85D6DF')
+TRANSMIT_KEY = bytes.fromhex('8b7cdc149b993a1ba118cb153f56dccb')
+RECEIVE_KEY = bytes.fromhex('d5f0e9521e3ea9589645e86051c82226')
+
+
+class CryptoTests(unittest.TestCase):
+    def test_rfc_2759_and_rfc_3079_vectors(self):
+        md4 = pptp_crypto.md4('clientPass'.encode('utf-16le'))
+        self.assertEqual(md4.hex(), '44ebba8d5312b8d611474411f56989ae')
+        self.assertEqual(pptp_crypto.md4(b'a' * 1000000).hex(), 'bbce80cc6bb65e5c6745e30d4eeca9a4')
+        challenge = pptp_crypto.challenge_hash(PEER_CHALLENGE, SERVER_CHALLENGE, b'User')
+        self.assertEqual(challenge.hex(), 'd02e4386bce91226')
+        self.assertEqual(pptp_crypto.nt_response(md4, challenge), NT_RESPONSE)
+        self.assertEqual(pptp_crypto.authenticator_response(pptp_crypto.md4(md4), NT_RESPONSE, challenge),
+                         b'S=407A5589115FD0D6209F510FE9C04566932CDA56')
+        self.assertEqual(pptp_crypto.mppe_server_keys(pptp_crypto.md4(md4), NT_RESPONSE), (TRANSMIT_KEY, RECEIVE_KEY))
+        state = pptp_crypto.StatelessMppe(TRANSMIT_KEY)
+        self.assertEqual(state.key.hex(), '405cb2247a7956e6e211007ae27b22d4')
+        self.assertEqual(state.encrypt(b'test message').hex(), '9000041c255fc0023dc9a007ee40')
+
+    def test_stateless_mppe_skips_dropped_packets_and_rejects_replays(self):
+        tx, rx = (pptp_crypto.StatelessMppe(RECEIVE_KEY) for _ in range(2))
+        tx.encrypt(b'dropped')
+        second = tx.encrypt(b'second')
+        self.assertIsNone(rx.decrypt(b'\x90\x00'))
+        self.assertIsNone(rx.decrypt(b'\x10' + second[1:]))
+        self.assertEqual(rx.decrypt(second), b'second')
+        self.assertIsNone(rx.decrypt(second))
+        self.assertEqual(rx.decrypt(tx.encrypt(b'third')), b'third')
+
+
+class MemoryTun:
+    def __init__(self, address, mru, receive):
+        self.address, self.mru, self.receive = address, mru, receive
+        self.packets = []
+        self.closed = False
+
+    def send(self, packet):
+        self.packets.append(packet)
+
+    def close(self):
+        self.closed = True
+
+
+def ipv4(source, destination):
+    return struct.pack('!BBHHHBBH4s4s', 0x45, 0, 20, 1, 0, 64, 17, 0,
+                       socket.inet_aton(source), socket.inet_aton(destination))
+
+
+def ppp_control(protocol, code, ident, data):
+    return struct.pack('!HHBBH', 0xff03, protocol, code, ident, 4 + len(data)) + data
+
+
+class PppTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.path = Path(temporary.name) / 'state.json'
+        self.state = {'enabled': True, 'password': 'clientPass', 'revoked': [],
+                      'peers': {'id': {'username': 'User', 'address': '10.243.84.10'}}}
+        self.path.write_text(json.dumps(self.state))
+        self.accounts = pptp_ppp.Accounts(self.path)
+
+    def session(self):
+        sent = []
+        session = pptp_ppp.PppSession(self.accounts, sent.append, MemoryTun)
+        self.addAsyncCleanup(session.close)
+        with patch.object(pptp_ppp.secrets, 'token_bytes', return_value=SERVER_CHALLENGE):
+            session.start()
+            lcp = sent[0]
+            session.deliver(ppp_control(0xc021, 1, 93, bytes.fromhex('01 04 05 78 07 02 08 02')))
+            session.deliver(ppp_control(0xc021, 2, lcp[5], lcp[8:]))
+        self.assertEqual(sent[-1][8:25], b'\x10' + SERVER_CHALLENGE)
+        response = bytes([49]) + PEER_CHALLENGE + bytes(8) + NT_RESPONSE + b'\x00User'
+        return session, sent, ppp_control(0xc223, 2, sent[-1][5], response)
+
+    async def test_password_only_allows_ipv4_after_mppe_and_ipcp(self):
+        session, sent, response = self.session()
+        session.deliver(response)
+        self.assertIn(b'S=407A5589115FD0D6209F510FE9C04566932CDA56', sent[-3])
+        ccp, ipcp = sent[-2:]
+        session.deliver(response)
+        self.assertEqual(sent[-1][4], 3)
+        peer = pptp_crypto.StatelessMppe(RECEIVE_KEY)
+        packet = ipv4('10.243.84.10', '10.243.84.1')
+        encrypted = b'\xff\x03\x00\xfd' + peer.encrypt(b'\x00\x21' + packet)
+        session.deliver(encrypted)
+        self.assertIsNone(session.link)
+        session.deliver(ppp_control(0x80fd, 1, 81, bytes.fromhex('12 06 00 00 00 40')))
+        self.assertEqual(sent[-1][4], 3)
+        session.deliver(ppp_control(0x80fd, 1, 82, ccp[8:]))
+        session.deliver(ppp_control(0x80fd, 2, ccp[5], ccp[8:]))
+        session.deliver(ppp_control(0x8021, 1, 83, bytes.fromhex('03 06 00 00 00 00')))
+        self.assertEqual(sent[-1][8:], bytes.fromhex('03 06 0a f3 54 0a'))
+        session.deliver(ppp_control(0x8021, 1, 84, sent[-1][8:]))
+        session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
+        link = session.link
+        self.assertEqual(str(link.address), '10.243.84.10')
+        session.deliver(b'\xff\x03\x00\x21' + packet)
+        self.assertFalse(link.packets)
+        session.deliver(encrypted)
+        session.deliver(encrypted)
+        spoofed = ipv4('10.243.84.11', '10.243.84.1')
+        session.deliver(b'\xff\x03\x00\xfd' + peer.encrypt(b'\x00\x21' + spoofed))
+        self.assertEqual(link.packets, [packet])
+        output = ipv4('10.243.84.1', '10.243.84.10')
+        link.receive(output)
+        decoder = pptp_crypto.StatelessMppe(TRANSMIT_KEY)
+        self.assertEqual(decoder.decrypt(sent[-1][4:]), b'\x00\x21' + output)
+
+    async def test_wrong_password_duplicate_session_and_revocation(self):
+        wrong, sent, response = self.session()
+        wrong.deliver(response[:-7] + bytes(7))
+        self.assertTrue(wrong.done.is_set())
+        self.assertEqual(sent[-1][4], 4)
+        owner, _, response = self.session()
+        owner.deliver(response)
+        duplicate, _, response = self.session()
+        duplicate.deliver(response)
+        self.assertTrue(duplicate.done.is_set())
+        self.assertIsNone(duplicate.account)
+        self.state['revoked'] = ['id']
+        self.path.write_text(json.dumps(self.state))
+        revoked, _, response = self.session()
+        revoked.deliver(response)
+        self.assertTrue(revoked.done.is_set())

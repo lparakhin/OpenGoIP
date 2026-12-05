@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import pptp_api
+from goipcontrol import pptp_api, pptp_ppp
 from goipcontrol.database import Connection, migrate
 from portal.api import dispatch
 from portal.resources import audit
@@ -181,15 +181,15 @@ class PptpHostTests(unittest.TestCase):
                 host['wait_for_listener']('192.0.2.10', 42)
             self.assertIn('iproute2', host['startup_error']())
 
-    def test_missing_ppp_device_reports_the_vps_prerequisite(self):
+    def test_missing_tun_device_reports_the_vps_prerequisite(self):
         host = runpy.run_path(str(HOST_SCRIPT))
         with TemporaryDirectory() as temporary, patch.dict(host['prepare'].__globals__, {
-            'STATE': Path(temporary), 'PPP_DEVICE': Path(temporary) / 'ppp',
+            'STATE': Path(temporary), 'TUN_DEVICE': Path(temporary) / 'tun',
             'command': lambda *args, **kwargs: None,
         }):
-            with self.assertRaisesRegex(SystemExit, '/dev/ppp'):
+            with self.assertRaisesRegex(SystemExit, '/dev/net/tun'):
                 host['prepare']('192.0.2.10')
-            self.assertIn('/dev/ppp', host['startup_error']())
+            self.assertIn('/dev/net/tun', host['startup_error']())
 
     def test_upgrade_preserves_address_and_provisions_shared_password_by_serial(self):
         host = runpy.run_path(str(HOST_SCRIPT))
@@ -222,17 +222,16 @@ class PptpHostTests(unittest.TestCase):
             self.assertEqual({row['username']: row['connected'] for row in status['peers']},
                              {BANK_SERIAL: True, GATEWAY_SERIAL: False})
             self.assertNotIn(PASSWORD, json.dumps(status))
-            chap = Path(temporary) / 'ppp' / 'chap-secrets'
-            chap.parent.mkdir()
-            host['write_chap'](state)
-            self.assertIn(f'{BANK_SERIAL} opengoip "{PASSWORD}x" {original_address}', chap.read_text())
-            self.assertIn(f'{GATEWAY_SERIAL} opengoip "{PASSWORD}x"', chap.read_text())
+            host['save_state'](state)
+            accounts = pptp_ppp.Accounts(Path(temporary) / 'state.json')
+            self.assertEqual(str(accounts.get(BANK_SERIAL).address), original_address)
+            self.assertEqual(accounts.get(GATEWAY_SERIAL).password, PASSWORD + 'x')
             revoked = update(state, {'action': 'revoke_peer', 'device_id': first})
             self.assertNotIn(first, host['active_accounts'](update(revoked, sync)))
             restored = update(revoked, {'action': 'restore_peer', 'device_id': first})
             self.assertIn(first, host['active_accounts'](restored))
 
-    def test_new_account_updates_chap_without_a_listener_restart(self):
+    def test_new_account_is_available_without_a_listener_restart(self):
         host = runpy.run_path(str(HOST_SCRIPT))
         first, second = uuid4().hex, uuid4().hex
         request = {'action': 'sync', 'password': PASSWORD, 'legacy_revoked': [], 'usernames': {first: BANK_SERIAL}}
@@ -245,10 +244,9 @@ class PptpHostTests(unittest.TestCase):
         }) as namespace:
             commands = []
             namespace['command'] = lambda *args, **kwargs: commands.append(args)
-            chap = Path(temporary) / 'ppp' / 'chap-secrets'
-            chap.parent.mkdir()
             host['apply'](state, expanded, '192.0.2.10')
-            self.assertIn(GATEWAY_SERIAL, chap.read_text())
+            accounts = pptp_ppp.Accounts(Path(temporary) / 'state.json')
+            self.assertEqual(accounts.get(GATEWAY_SERIAL).password, PASSWORD)
             self.assertEqual(commands, [])
             host['apply'](expanded, rotated, '192.0.2.10')
             self.assertEqual(commands, [('/usr/bin/systemctl', 'restart', host['SERVICE'])])
@@ -343,7 +341,7 @@ class PptpHostTests(unittest.TestCase):
             calls = []
             namespace['command'] = lambda *args, **kwargs: calls.append(args[1])
             error_file = Path(temporary) / 'startup-error'
-            error_file.write_text('ppp_missing\n')
+            error_file.write_text('tun_missing\n')
             original = {'enabled': True, 'peers': {}, 'startup_default_applied': True}
             disabled = {**original, 'enabled': False}
             host['apply'](original, disabled, '192.0.2.10')
