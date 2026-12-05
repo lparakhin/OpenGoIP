@@ -27,7 +27,7 @@ TABLE = 'opengoip_pptp'
 PORTS = '/usr/local/libexec/opengoip-ports'
 ID = re.compile('[0-9a-f]{32}')
 USERNAME = re.compile('[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
-PASSWORD = re.compile(r'[A-Za-z0-9_.@+!%:,=/\-]{1,128}')
+NT_HASH = re.compile('[0-9a-f]{32}')
 MAX_REQUEST = 256 * 1024
 STARTUP_ERRORS = {
     'tun_missing': 'The VPS does not expose /dev/net/tun. Enable TUN support on the VPS.',
@@ -183,7 +183,7 @@ def firewall_status(timeout=2):
 def active_accounts(state):
     revoked = set(state.get('revoked', ()))
     return {ident: peer for ident, peer in state['peers'].items()
-            if state.get('password') and peer.get('username') and ident not in revoked}
+            if peer.get('nt_hash') and peer.get('username') and ident not in revoked}
 
 
 def status(state, public, firewall_timeout=2):
@@ -224,36 +224,35 @@ def desired_state(state, request):
     if action == 'enable' and request.keys() == {'action', 'enabled'} and type(request['enabled']) is bool:
         result['enabled'] = request['enabled']
         return result
-    if action == 'sync' and request.keys() == {'action', 'usernames', 'password', 'legacy_revoked'}:
-        usernames = request['usernames']
-        password = request['password']
-        if (password is not None and (not isinstance(password, str) or not PASSWORD.fullmatch(password)
-                                      or password.startswith('@/'))):
-            raise RequestError(422, 'Unsupported PPTP password format.')
-        if not isinstance(usernames, dict) or any(
-            not ID.fullmatch(ident) or serial is not None and
-            (not isinstance(serial, str) or not USERNAME.fullmatch(serial))
-            for ident, serial in usernames.items()
+    if action == 'sync' and request.keys() == {'action', 'accounts', 'legacy_revoked'}:
+        accounts = request['accounts']
+        if not isinstance(accounts, dict) or any(
+            not ID.fullmatch(ident) or account is not None and
+            (not isinstance(account, dict) or account.keys() != {'username', 'nt_hash'}
+             or not isinstance(account['username'], str) or not USERNAME.fullmatch(account['username'])
+             or not isinstance(account['nt_hash'], str) or not NT_HASH.fullmatch(account['nt_hash']))
+            for ident, account in accounts.items()
         ):
             raise RequestError(422, 'Invalid PPTP device data.')
-        serials = [serial for serial in usernames.values() if serial is not None]
+        serials = [account['username'] for account in accounts.values() if account is not None]
         if len(set(serials)) != len(serials):
             raise RequestError(422, 'PPTP serial numbers must be unique.')
         legacy = request['legacy_revoked']
-        if not isinstance(legacy, list) or any(not isinstance(ident, str) or ident not in usernames for ident in legacy):
+        if not isinstance(legacy, list) or any(not isinstance(ident, str) or ident not in accounts for ident in legacy):
             raise RequestError(422, 'Invalid PPTP account revocation data.')
-        peers = {ident: {'address': peer['address'], 'username': usernames[ident]}
-                 for ident, peer in state['peers'].items() if ident in usernames}
+        peers = {ident: {'address': peer['address'], **(accounts[ident] or {})}
+                 for ident, peer in state['peers'].items() if ident in accounts}
         used = {peer['address'] for peer in peers.values()}
         free = iter(str(POOL[n]) for n in range(10, 250) if str(POOL[n]) not in used)
-        for ident, serial in usernames.items():
-            if serial and ident not in peers and (address := next(free, None)):
-                peers[ident] = {'address': address, 'username': serial}
+        for ident, account in accounts.items():
+            if account and ident not in peers and (address := next(free, None)):
+                peers[ident] = {'address': address, **account}
         revoked = set(state.get('revoked', ()))
         if not state.get('revocations_migrated'):
             revoked.update(legacy)
-        return {**result, 'peers': peers, 'password': password, 'revocations_migrated': True,
-                'revoked': sorted(revoked & usernames.keys())}
+        result.pop('password', None)
+        return {**result, 'peers': peers, 'revocations_migrated': True,
+                'revoked': sorted(revoked & accounts.keys())}
     if action in ('revoke_peer', 'restore_peer') and request.keys() == {'action', 'device_id'}:
         ident = request['device_id']
         if not isinstance(ident, str) or not ID.fullmatch(ident):
@@ -276,8 +275,7 @@ def apply(state, updated, public):
         if updated['enabled']:
             previous = active_accounts(state)
             current = active_accounts(updated)
-            restart = (state.get('password') != updated.get('password') and previous
-                       or any(current.get(ident) != peer for ident, peer in previous.items()))
+            restart = any(current.get(ident) != peer for ident, peer in previous.items())
             if not was_active:
                 command('/usr/bin/systemctl', 'start', SERVICE, timeout=16)
             elif restart:
