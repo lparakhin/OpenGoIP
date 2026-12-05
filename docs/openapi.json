@@ -27055,7 +27055,7 @@
     "/api/v1/server/pptp": {
       "get": {
         "summary": "Read native PPTP service and device status",
-        "description": "HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, shared password source status, and managed TCP 1723 and GRE rule status on the VPS.",
+        "description": "HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, shared password source status, startup diagnostics, and managed TCP 1723 and GRE rule status on the VPS.",
         "responses": {
           "200": {
             "description": "Success",

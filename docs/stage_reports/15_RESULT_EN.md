@@ -860,3 +860,11 @@ The native account timer reads committed inventory and RADMIN settings. It uses 
 |---|---|
 | DIST-05, SEC-03, SIM-06 | `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh --ui` passed eight tests and the 25-section portal DOM check. They cover automatic enrollment, mixed RADMIN passwords, duplicate serial numbers, address preservation, revocation migration, CHAP output, and authorized password source selection. [Host and API tests](../../tests_postgres/test_pptp.py) · [Portal check](../../tools/smoke_english_ui.mjs) |
 | DIST-05, COMP-P0-03 | The device setup and gateway registration modules passed 20 tests. `systemctl --root` verified that the timer enables under `opengoip.target`. Live PPTP authentication on the gateway, SIM Bank, and VPS remains pending. [Installer](../../deploy/install-native.sh) |
+
+## PPTP startup by default
+
+The native readiness check used `/usr/sbin/ss`. The installed iproute2 package supplies `/usr/bin/ss`, so the old post-start check failed even when the daemon had a listening socket. The updated check verifies TCP 1723 and the Poptop process ID. The installer initializes the enabled state of an optional PPTP installation and of upgrades from the previous default. It keeps an explicit disable setting. **Device VPN** shows host startup diagnostics and can retry a listener that is enabled and offline. [Startup helper](../../deploy/native/opengoip-pptp) · [Installer](../../deploy/install-native.sh)
+
+| Requirements | Verification |
+|---|---|
+| DIST-05, SEC-03, SIM-06 | The pinned Poptop build listened on loopback TCP 1723 and passed the updated readiness check. The previous binary path failed on the same host. `systemctl --root` verified that the listener enables under `opengoip.target`. `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh --ui` passed 12 tests and the portal DOM check. They cover installer state, the PPP prerequisite, and the startup retry. VPS startup and device authentication remain pending. [Host and API tests](../../tests_postgres/test_pptp.py) · [Portal check](../../tools/smoke_english_ui.mjs) |

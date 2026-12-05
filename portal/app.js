@@ -207,12 +207,15 @@ async function pptpPage(spec,ticket){
     </td></tr>`).join('');
   content.innerHTML=pageHead(spec)+notice()+`
     <section class="panel">
-      <div class="panel-title"><h2>PPTP server</h2><button id="pptp-toggle" type="button">${state.enabled?'Disable':'Enable'}</button></div>
+      <div class="panel-title"><h2>PPTP server</h2><div class="row-actions">
+        ${state.enabled&&!state.active?'<button id="pptp-start" type="button">Start</button>':''}
+        <button id="pptp-toggle" type="button">${state.enabled?'Disable':'Enable'}</button>
+      </div></div>
       <div class="module-row"><span>Listener</span>${badge(state.active?'running':state.enabled?'offline':'disabled')}</div>
       <div class="module-row"><span>PPTP server address</span><code>${esc(state.server)}</code></div>
       <div class="module-row"><span>Remote SIM address in the tunnel</span><code>${esc(state.sim_server)}:56012</code></div>
       <div class="module-row">Traffic is limited to Remote SIM, SMS Server and RADMIN on this VPS.</div>
-      <p class="notice" id="pptp-result" role="status" hidden></p>
+      <p class="notice" id="pptp-result" role="status" ${state.startup_error?'':'hidden'}>${esc(state.startup_error||'')}</p>
     </section>
     <section class="panel" id="pptp-firewall">
       <div class="panel-title"><h2>VPS firewall</h2>
@@ -262,6 +265,9 @@ async function pptpPage(spec,ticket){
   $('#pptp-toggle').onclick=event=>{
     if(state.enabled&&!confirm('Disable PPTP and disconnect its devices?'))return;
     void change(event.currentTarget,'server/pptp','PATCH',{enabled:!state.enabled});
+  };
+  if($('#pptp-start'))$('#pptp-start').onclick=event=>{
+    void change(event.currentTarget,'server/pptp','PATCH',{enabled:true});
   };
   $('#pptp-firewall-apply').onclick=event=>{
     void change(event.currentTarget,'server/pptp/firewall','POST',{},$('#pptp-firewall-result'));
