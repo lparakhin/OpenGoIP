@@ -1,4 +1,5 @@
 import asyncio
+import errno
 import json
 from pathlib import Path
 import socket
@@ -21,6 +22,18 @@ LCP = bytes.fromhex('ff 03 c0 21 01 07 00 04')
 
 
 class WireTests(unittest.TestCase):
+    def test_listener_startup_errors_use_only_known_codes(self):
+        failures = {(errno.EPERM, 'gre'): 'gre_permission',
+                    (errno.EADDRINUSE, 'tcp'): 'tcp_in_use',
+                    (errno.EADDRNOTAVAIL, 'tcp'): 'address_unavailable'}
+        with TemporaryDirectory() as temporary, patch.object(pptp_server, 'STATE', Path(temporary) / 'state.json'):
+            for arguments, reason in failures.items():
+                number, transport = arguments
+                error = pptp_server.socket_startup_error(OSError(number, 'Native socket error'), transport)
+                self.assertEqual(error.reason, reason)
+                pptp_server.write_startup_error(error.reason)
+                self.assertEqual((Path(temporary) / 'startup-error').read_text(), reason + '\n')
+
     def test_control_length_is_checked_before_reading_the_body(self):
         self.assertEqual(pptp.control_header(START[:12]), (pptp.Control.START_REQUEST, 144))
         for header in (bytes.fromhex('00 9b') + START[2:12], START[:4] + bytes(8),

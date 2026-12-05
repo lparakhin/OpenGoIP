@@ -542,7 +542,11 @@ schemas['PptpServerUpdate'] = {'oneOf': [
 ]}
 operation('get', '/api/v1/server/pptp', 'Read native PPTP service and device status',
           description='HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, '
-                      'shared password source status, startup diagnostics, and managed TCP 1723 and GRE rule status on the VPS.')
+                      'shared password source status, startup diagnostics, and managed TCP 1723 and GRE rule status on the VPS. '
+                      'SIM settings include per-device base IDs and transports, firmware base ports, and listener ports.')
+operation('get', '/api/v1/server/pptp/status', 'Read live PPTP and Remote SIM listener status',
+          description='HTTPS administrator session only. Returns starting, running, stopping, failed, offline, disabled, or unknown '
+                      'PPTP state, the startup reason, live Remote SIM sockets, firewall state, and current tunnel connections.')
 operation('patch', '/api/v1/server/pptp', 'Change the native PPTP listener or its RADMIN password source', 'PptpServerUpdate',
           description='HTTPS administrator session only. When the shared password changes, the listener restarts.')
 operation('post', '/api/v1/server/pptp/firewall', 'Apply the firewall rules for the running PPTP server',

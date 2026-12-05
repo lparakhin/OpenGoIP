@@ -877,3 +877,11 @@ The OpenGoIP service starts `goipcontrol.pptp_server` on TCP 1723 and opens a ra
 |---|---|
 | DIST-05, SEC-03, SIM-06 | `python3 tools/check_dev.py` passed the offline suites. Ten native PPTP tests cover control framing, GRE ordering and call isolation, MS-CHAPv2 and MPPE vectors, PPP configuration, and authenticated IPv4. A Linux network namespace test exchanged encrypted IPv4 in both directions over real TCP 1723 and raw GRE with a test TUN sink. The Cloud container could not create `/dev/net/tun`, so kernel TUN and physical device acceptance on the VPS remain pending. [Native PPTP tests](../../tests/test_native_pptp.py) · [RFC 2637](https://www.rfc-editor.org/rfc/rfc2637) · [RFC 2759](https://www.rfc-editor.org/rfc/rfc2759) · [RFC 3078](https://www.rfc-editor.org/rfc/rfc3078) · [RFC 3079](https://www.rfc-editor.org/rfc/rfc3079) |
 | DIST-05, SEC-03 | `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh --ui` passed 12 tests and the portal DOM check. A wheel build included the PPTP, PPP, and crypto modules. [Host and API tests](../../tests_postgres/test_pptp.py) · [Portal check](../../tools/smoke_english_ui.mjs) |
+
+## Live Device VPN status and SIM Server settings
+
+Device VPN displays the systemd listener state and the startup failure cause. The page updates the listener state when an administrator starts or stops the service and checks for later changes every three seconds. The host checks Remote SIM sockets on the VPS IPv4 address. Once a socket is ready, the page displays the private server address, available transports, and the saved firmware settings for the selected equipment. It links to the existing device setup dialog for credentials. The installer prints the service state and the listening endpoints. [Host helper](../../deploy/native/opengoip-pptp) · [Deployment procedure](../NATIVE_DEPLOYMENT_EN.md#add-the-optional-pptp-device-vpn)
+
+| Requirements | Verification |
+|---|---|
+| DIST-05, SEC-03, SIM-06 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh --ui` passed. The PostgreSQL and portal DOM checks exercise startup diagnostics, administrator permissions, a delayed listener, and the displayed firmware port for RC4. Live VPS and device verification remains pending. [Host and API tests](../../tests_postgres/test_pptp.py) · [Portal check](../../tools/smoke_english_ui.mjs) |

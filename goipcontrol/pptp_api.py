@@ -13,10 +13,12 @@ from portal.resources import APIError, audit
 from .database import Connection, require_current_schema
 from .device_setup import SERIAL
 from .gateway_registration import decrypt, wrapping_key
+from .remote_sim_registration import TRANSPORTS
 
 
 ROOT = '/api/v1/server/pptp'
 FIREWALL = ROOT + '/firewall'
+STATUS = ROOT + '/status'
 PEER = re.compile(ROOT + r'/peers/([0-9a-f]{32})')
 SOCKET_PATH = '/run/opengoip-pptp-control.sock'
 MAX_RESPONSE = 128 * 1024
@@ -52,10 +54,16 @@ def decode_reply(reply):
     if result.get('available'):
         # Return only public state from the host service.
         firewall = result.get('firewall', {})
+        sim = result.get('sim_listener', {})
         return {
             'available': True, 'enabled': result['enabled'], 'active': result['active'],
             'server': result['server'], 'sim_server': result['sim_server'],
+            'listener_state': result.get('listener_state') or (
+                'running' if result['active'] else 'failed' if result.get('startup_error')
+                else 'offline' if result['enabled'] else 'disabled'),
             'startup_error': result.get('startup_error'),
+            'sim_listener': {'listening': [mode for mode in sim.get('listening', []) if mode in TRANSPORTS],
+                             'error': sim.get('error', 'The Remote SIM listener status is unavailable.')},
             'firewall': {key: firewall.get(key, 'unknown') for key in ('backend', 'tcp_1723', 'gre')},
             'revoked': result.get('revoked', []),
             'peers': [{key: peer[key] for key in ('device_id', 'username', 'address', 'connected')}
@@ -130,20 +138,38 @@ def sync_accounts(db, key):
     service(request)
 
 
+def sim_settings(db):
+    # All endpoints of a configured gateway or bank share these settings.
+    rows = db.execute(
+        'SELECT DISTINCT ON (c.device_id) c.device_id,d.kind,c.base_id,c.source_ip,c.transport,c.data_format '
+        "FROM remote_sim_credentials c JOIN devices d ON d.id=c.device_id WHERE d.enabled=1 "
+        "AND d.kind IN ('gateway','simbank') ORDER BY c.device_id,c.ordinal",
+    ).fetchall()
+    ports = {mode: {'port': port, 'base_port': TRANSPORTS[mode.split('_')[0]]}
+             for mode, port in TRANSPORTS.items()}
+    return {'ports': ports, 'devices': {entry['device_id']: entry for entry in rows}}
+
+
 def dispatch(db, settings, user, method, path, body, idem):
     if user['role'] != 'admin':
         raise APIError(403, 'Administrator permissions are required')
     try:
-        if method == 'GET' and path == ROOT:
+        if method == 'GET' and path in (ROOT, STATUS):
             current = service({'action': 'status'})
-            if current['available']:
-                public, plan = account_settings(db, wrapping_key(settings))
+            if path == ROOT and current['available']:
+                try:
+                    public, plan = account_settings(db, wrapping_key(settings))
+                except APIError as error:
+                    if error.status != 503:
+                        raise
+                    public = {'password_source': None, 'password_sources': [], 'waiting': [],
+                              'password_status': 'unavailable'}
                 online_accounts = {peer['device_id'] for peer in current['peers']} | set(current['revoked'])
                 if public['password_status'] == 'ready':
                     public['waiting'].extend({'device_id': ident, 'reason': 'pending'}
                                              for ident, serial in plan['usernames'].items()
                                              if serial and ident not in online_accounts)
-                current = {**current, **public}
+                current = {**current, **public, 'sim_settings': sim_settings(db)}
             return current
         if method == 'PATCH' and path == ROOT and body.keys() == {'enabled'} and type(body['enabled']) is bool:
             request = {'action': 'enable', 'enabled': body['enabled']}

@@ -2,6 +2,7 @@
 
 import asyncio
 from collections import deque
+import errno
 import ipaddress
 import logging
 import os
@@ -9,10 +10,11 @@ import secrets
 import signal
 import socket
 from struct import pack, unpack, unpack_from
+from tempfile import NamedTemporaryFile
 
 from goipcore import pptp
 
-from .pptp_ppp import Accounts, PppSession
+from .pptp_ppp import Accounts, PppSession, STATE
 
 
 LOG = logging.getLogger('opengoip.pptp')
@@ -22,6 +24,34 @@ IDLE_TIMEOUT = 60
 ECHO_TIMEOUT = 30
 REORDER_TIMEOUT = 0.20
 ACK_TIMEOUT = 1.0
+
+
+class StartupError(Exception):
+    def __init__(self, reason, error):
+        super().__init__(str(error))
+        self.reason = reason
+
+
+def socket_startup_error(error, transport):
+    if error.errno == errno.EADDRNOTAVAIL:
+        reason = 'address_unavailable'
+    elif error.errno in (errno.EACCES, errno.EPERM):
+        reason = f'{transport}_permission'
+    elif transport == 'tcp' and error.errno == errno.EADDRINUSE:
+        reason = 'tcp_in_use'
+    else:
+        reason = f'{transport}_unavailable'
+    return StartupError(reason, error)
+
+
+def write_startup_error(reason):
+    with NamedTemporaryFile(mode='w', dir=STATE.parent, delete=False) as pending:
+        pending.write(reason + '\n')
+    try:
+        os.replace(pending.name, STATE.with_name('startup-error'))
+    finally:
+        if os.path.exists(pending.name):
+            os.unlink(pending.name)
 
 
 def ipv4_gre(datagram, public):
@@ -301,9 +331,16 @@ class ControlConnection:
 async def listen(public):
     local = socket.inet_aton(public)
     loop = asyncio.get_running_loop()
-    with socket.socket(socket.AF_INET, socket.SOCK_RAW, pptp.IP_PROTOCOL) as gre:
-        gre.bind((public, 0))
-        gre.setblocking(False)
+    try:
+        gre = socket.socket(socket.AF_INET, socket.SOCK_RAW, pptp.IP_PROTOCOL)
+    except OSError as error:
+        raise socket_startup_error(error, 'gre') from None
+    with gre:
+        try:
+            gre.bind((public, 0))
+            gre.setblocking(False)
+        except OSError as error:
+            raise socket_startup_error(error, 'gre') from None
 
         def send(peer, packet):
             try:
@@ -324,7 +361,10 @@ async def listen(public):
         stop = asyncio.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):
             loop.add_signal_handler(sig, stop.set)
-        listener = await asyncio.start_server(server.connect, public, pptp.PORT, limit=1024)
+        try:
+            listener = await asyncio.start_server(server.connect, public, pptp.PORT, limit=1024)
+        except OSError as error:
+            raise socket_startup_error(error, 'tcp') from None
         loop.add_reader(gre.fileno(), receive)
         try:
             LOG.info('OpenGoIP PPTP listening on %s:%d and GRE.', public, pptp.PORT)
@@ -339,8 +379,16 @@ async def listen(public):
 def main():
     logging.basicConfig(level=logging.INFO, format='%(message)s')
     try:
-        asyncio.run(listen(str(ipaddress.IPv4Address(os.environ['GOIP_SERVER_IPV4']))))
-    except (OSError, KeyError, ValueError) as error:
+        try:
+            public = str(ipaddress.IPv4Address(os.environ['GOIP_SERVER_IPV4']))
+        except (KeyError, ValueError) as error:
+            raise StartupError('address_invalid', error) from None
+        asyncio.run(listen(public))
+    except StartupError as error:
+        try:
+            write_startup_error(error.reason)
+        except OSError:
+            LOG.error('The PPTP startup reason could not be saved.')
         LOG.error('OpenGoIP PPTP listener could not start: %s', error)
         raise SystemExit(1) from None
 

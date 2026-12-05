@@ -27055,7 +27055,7 @@
     "/api/v1/server/pptp": {
       "get": {
         "summary": "Read native PPTP service and device status",
-        "description": "HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, shared password source status, startup diagnostics, and managed TCP 1723 and GRE rule status on the VPS.",
+        "description": "HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, shared password source status, startup diagnostics, and managed TCP 1723 and GRE rule status on the VPS. SIM settings include per-device base IDs and transports, firmware base ports, and listener ports.",
         "responses": {
           "200": {
             "description": "Success",
@@ -27305,6 +27305,120 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/server/pptp/status": {
+      "get": {
+        "summary": "Read live PPTP and Remote SIM listener status",
+        "description": "HTTPS administrator session only. Returns starting, running, stopping, failed, offline, disabled, or unknown PPTP state, the startup reason, live Remote SIM sockets, firewall state, and current tunnel connections.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": []
       }
     },
     "/api/v1/server/pptp/firewall": {

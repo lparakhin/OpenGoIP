@@ -37,7 +37,10 @@ try {
   const pptpSerial = 'GOIP1E1BT160110648';
   const pptp = {available: true, active: false, enabled: true, server: '192.0.2.10',
     sim_server: '10.243.84.1', peers: [], revoked: [], waiting: [],
-    startup_error: 'The VPS does not expose /dev/net/tun.',
+    listener_state: 'failed', startup_error: 'The VPS does not expose /dev/net/tun.',
+    sim_listener: {listening: [], error: 'The Remote SIM listener service is not running.'},
+    sim_settings: {ports: {tcp: {port: 56012, base_port: 56012}, tcp_rc4: {port: 56212, base_port: 56012}},
+      devices: {[pptpDevice]: {kind: 'gateway', base_id: 90111, transport: 'tcp_rc4', data_format: 'long'}}},
     password_sources: [pptpDevice], password_source: null, password_status: 'choose_source',
     firewall: {backend: 'nftables', tcp_1723: 'missing', gre: 'present'}};
   console.on('jsdomError', error => {
@@ -55,6 +58,9 @@ try {
       window.HTMLDialogElement.prototype.close = function () { this.open = false; };
       window.fetch = async (path, options = {}) => {
         // The UI fixture uses HTTP and has no privileged socket service.
+        if (backend === 'postgres' && window.location.hash === '#pptp' && path === '/api/v1/devices?limit=500') {
+          return Response.json({items: [{id: pptpDevice, kind: 'gateway', enabled: 1, name: 'PPTP test gateway'}]});
+        }
         if (backend === 'postgres' && String(path).startsWith('/api/v1/server/pptp')) {
           if (path === '/api/v1/server/pptp/firewall' && options.method === 'POST') {
             assert.deepEqual(JSON.parse(options.body), {});
@@ -66,6 +72,7 @@ try {
             if (body.enabled) {
               assert.deepEqual(body, {enabled: true});
               pptp.active = true;
+              pptp.listener_state = 'running';
               pptp.startup_error = null;
               return Response.json({ok: true});
             }
@@ -117,11 +124,20 @@ try {
       !document.querySelector('#content .loading'), hash);
     english(document.querySelector('#content').textContent, hash);
     if (hash === '#pptp') {
-      assert.match(document.querySelector('#pptp-result').textContent, /\/dev\/net\/tun/);
+      assert.equal(document.querySelector('#pptp-listener').textContent, 'Failed');
+      assert.match(document.querySelector('#pptp-diagnostic').textContent, /\/dev\/net\/tun/);
+      assert.equal(document.querySelector('#pptp-sim-server').hidden, true);
       document.querySelector('#pptp-start').click();
-      await waitFor(() => document.querySelector('#pptp-result')?.hidden && !document.querySelector('#pptp-start'),
-        'PPTP startup retry');
-      assert.match(document.querySelector('#content').textContent, /10\.243\.84\.1:56012/);
+      assert.equal(document.querySelector('#pptp-listener').textContent, 'Starting');
+      await waitFor(() => document.querySelector('#pptp-listener')?.textContent === 'Running', 'PPTP startup retry');
+      assert.equal(document.querySelector('#pptp-sim-settings').hidden, true);
+      assert.match(document.querySelector('#pptp-sim-diagnostic').textContent, /Remote SIM listener service is not running/);
+      pptp.sim_listener = {listening: ['tcp', 'tcp_rc4'], error: null};
+      await waitFor(() => document.querySelector('#pptp-sim-settings')?.hidden === false, 'SIM settings auto refresh');
+      assert.equal(document.querySelector('#pptp-sim-address').textContent, '10.243.84.1');
+      assert.match(document.querySelector('#pptp-sim-details').textContent, /Firmware base port56012/);
+      assert.match(document.querySelector('#pptp-sim-details').textContent, /Listener port56212/);
+      assert.match(document.querySelector('#pptp-sim-details').textContent, /90111/);
       assert.equal(document.querySelector('#pptp-firewall-tcp').textContent, 'Rule missing');
       assert.equal(document.querySelector('#pptp-firewall-gre').textContent, 'Rule present');
       document.querySelector('#pptp-firewall-apply').click();

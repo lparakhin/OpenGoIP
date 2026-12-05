@@ -335,12 +335,9 @@ PY
 fi
 systemctl enable --now opengoip.target
 
-if [[ $with_pptp == true ]] && /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp enabled; then
-    if systemctl is-active --quiet opengoip-pptp.service; then
-        printf 'PPTP is listening on %s:1723.\n' "$server_ip"
-    else
-        printf '%s\n' 'PPTP did not start. Check Device VPN in the portal or run journalctl -u opengoip-pptp.service -b.' >&2
-    fi
+if [[ $with_pptp == true ]]; then
+    GOIP_SERVER_IPV4="$server_ip" /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp report listener ||
+        printf '%s\n' 'Could not read the PPTP status. Run journalctl -u opengoip-pptp.service -b.' >&2
 fi
 
 for service in serve gateway-listen remote-sim-listen provision-listen; do
@@ -362,6 +359,10 @@ for port in 44444 56011 56211; do
     ss -H -lun "src $server_ip sport = :$port" | grep . >/dev/null ||
         fail "No OpenGoIP listener is bound to UDP port $port."
 done
+if [[ $with_pptp == true ]]; then
+    GOIP_SERVER_IPV4="$server_ip" /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp report sim ||
+        printf '%s\n' 'Could not read the SIM Server settings. Check Device VPN in the portal.' >&2
+fi
 systemctl restart nginx.service
 readiness_tls=()
 if [[ $tls_mode == local ]]; then readiness_tls=(--cacert "$cert_dir/fullchain.pem"); fi
