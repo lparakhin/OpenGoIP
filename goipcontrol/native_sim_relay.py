@@ -16,7 +16,7 @@ from goipcore import sim_transport as wire
 from portal.db import uid
 
 from . import card_diagnostics, device_connections, jobs, native_simbank, native_softsim, remote_sim_registration
-from .database import Connection, WRITE_LOCK
+from .database import Connection
 from .simbank_observations import matches_card
 from .softsim_lab import SoftSimError
 from .softsim_secrets import VaultError
@@ -37,21 +37,23 @@ GET_RESPONSE_CACHE_SECONDS = 2
 ATTEMPT_SECONDS = 90
 CARD_REPORT_SECONDS = 180
 MAX_ASSIGNMENT_SECONDS = 300
-MAX_STARTUP_ATTEMPTS = 3
+MAX_SOFTSIM_STARTUP_ATTEMPTS = 3
 ROUTE_CHECK_INTERVAL = 2
 ROUTE_AUTHORIZATION_SECONDS = 10
 ROUTE_HANDSHAKE_WAIT_SECONDS = 10
 INTERRUPTED_EXCHANGE = (
-    'route.closed_at IS NOT NULL AND (route.slot_id IS NOT NULL OR route.card_started_at IS NULL) '
+    'route.closed_at IS NOT NULL '
     "AND job.kind='sim.bind' AND job.status='unknown' AND attempt.phase='unknown' "
+    'AND (route.slot_id IS NOT NULL OR (route.card_started_at IS NULL '
     'AND (SELECT COUNT(*) FROM job_attempts prior WHERE prior.job_id=job.id '
-    f'AND prior.dispatch_started_at IS NOT NULL)<{MAX_STARTUP_ATTEMPTS}'
+    f'AND prior.dispatch_started_at IS NOT NULL)<{MAX_SOFTSIM_STARTUP_ATTEMPTS}))'
 )
 ACTIVE_ASSIGNMENT = (
     "(a.phase='dispatching' AND a.lease_until>clock_timestamp() "
     "OR (r.bank_session IS NOT NULL AND a.phase IN ('dispatching','unknown')))"
 )
 BUFFER_LIMIT = 32 * wire.MAX_FRAME
+KEEPALIVE_QUEUE_LIMIT = 512
 ROUTE_DISCOVERY = (*wire.REGISTER, 10, *wire.BANK_TEXT_LENGTHS)
 LIVE_PAIR = (
     "SELECT b.id,b.generation,b.desired_state,b.created_at::timestamptz AS requested_at,s.id AS sim_id,s.slot_id,s.iccid,s.imsi,"
@@ -113,6 +115,9 @@ class Session:
     bank_reset_dispatched: bool = False
     notify_unbound: bool = False
     bank_update: asyncio.Event | None = field(default=None, repr=False)
+    enrolled_until: float = 0
+    bank_requires_registration: bool = False
+    discovery_task: asyncio.Task | None = field(default=None, repr=False)
 
     def write(self, data):
         self.writer.write(data)
@@ -190,6 +195,7 @@ class Route:
     authorized_until: float = 0
     revoked: bool = False
     startup: PhysicalStartup | None = field(default=None, repr=False)
+    reset_task: asyncio.Task | None = field(default=None, repr=False)
     card_report: tuple[tuple[str, int], int, datetime] | None = field(default=None, repr=False)
     trace: card_diagnostics.Trace = field(default_factory=card_diagnostics.Trace, repr=False)
 
@@ -269,7 +275,7 @@ def observe_gateway(db, line_id, iccid, imsi):
         "WHERE b.line_id=? AND b.desired_state='bound' AND r.closed_at IS NULL AND g.observed_at>=r.card_at "
         'AND (r.bank_session IS NULL OR EXISTS (SELECT 1 FROM simbank_native_slots n '
         'WHERE n.slot_id=r.slot_id AND n.connection_id=r.bank_session)) '
-        f'AND {ACTIVE_ASSIGNMENT}', (line_id,),
+        f'AND {ACTIVE_ASSIGNMENT} FOR UPDATE OF r', (line_id,),
     ).fetchone()
     if link and matches_card(link, iccid, imsi) and (iccid == link['iccid'] or link['unique_imsi']):
         if link['bank_session'] is not None:
@@ -291,6 +297,7 @@ class NativeRelay:
         self.routes = {}
         self.lock = asyncio.Lock()
         self.card_events = deque(maxlen=256)
+        self.keepalives = deque(maxlen=KEEPALIVE_QUEUE_LIMIT)
 
     async def register(self, session):
         key = session.role, session.wire_id
@@ -300,6 +307,38 @@ class NativeRelay:
                 previous.writer.close()
                 await self.close_route(previous)
             self.sessions[key] = session
+            session.enrolled_until = monotonic() + ROUTE_AUTHORIZATION_SECONDS
+
+    def keepalive(self, session, frame, peer):
+        if session.bank_requires_registration:
+            return False
+        now = monotonic()
+        if (self.sessions.get((session.role, session.wire_id)) is not session
+                or session.enrolled_until <= now or session.writer.is_closing()):
+            return True
+        if session.send(frame.encode()):
+            session.last_received_at = now
+            route = self.routes.get(session.connection_id)
+            if route is None:
+                if session.discovery_task is None:
+                    session.discovery_task = asyncio.create_task(self.discover_after_keepalive(session))
+            elif session is route.bank and route.bank_wait_since is not None:
+                route.bank_wait_since = now
+            self.keepalives.append((session, peer, datetime.now(timezone.utc)))
+        return True
+
+    async def discover_after_keepalive(self, session):
+        try:
+            async with self.lock:
+                if (self.sessions.get((session.role, session.wire_id)) is not session
+                        or session.writer.is_closing() or session.connection_id in self.routes):
+                    return
+                if not await self.attach(session, 1) and session.connection_id not in self.routes:
+                    self.report_unbound(session)
+        except DatabaseError:
+            LOG.warning('Remote SIM discovery after A1 failed for endpoint %s', session.wire_id)
+        finally:
+            session.discovery_task = None
 
     async def disconnect(self, session, peer, reason):
         async with self.lock:
@@ -311,9 +350,18 @@ class NativeRelay:
                 await self.close_route(session, notify_bank_loss=session.role == wire.BANK)
             finally:
                 if session.role == wire.BANK:
-                    await asyncio.to_thread(self.close_bank_slot, session, reason)
+                    await asyncio.to_thread(self.close_bank_slot, session, peer, reason)
                 else:
                     await asyncio.to_thread(self.close_line_session, session, peer, reason)
+
+    @staticmethod
+    def record_assignment_reconnect(db, session, peer, reason):
+        # A fresh registration can replace the socket before its close is saved.
+        if reason == ASSIGNMENT_RECONNECT and db.execute(
+            'SELECT 1 FROM remote_sim_credentials WHERE generation=?', (session.generation,),
+        ).fetchone():
+            device_connections.write(db, 'sim', session.mode, 'closed', peer, session.device_id, session.ordinal,
+                                     reason=reason, wire_id=session.wire_id, role=session.role)
 
     def close_line_session(self, session, peer, reason):
         with self.connect(self.settings) as db, db.write_transaction():
@@ -323,8 +371,10 @@ class NativeRelay:
             if closed:
                 device_connections.write(db, 'sim', session.mode, 'closed', peer, session.device_id, session.ordinal,
                                          reason=reason, wire_id=session.wire_id, role=wire.MODULE)
+            else:
+                self.record_assignment_reconnect(db, session, peer, reason)
 
-    def close_bank_slot(self, session, reason):
+    def close_bank_slot(self, session, peer, reason):
         with self.connect(self.settings) as db, db.write_transaction():
             slot = db.execute(
                 'UPDATE simbank_native_slots SET connection_id=NULL WHERE generation=? AND connection_id=? '
@@ -360,6 +410,8 @@ class NativeRelay:
                 device_connections.write(db, 'sim', session.mode, 'closed', peer,
                                          session.device_id, session.ordinal, reason=bank_reason,
                                          wire_id=session.wire_id, role=wire.BANK)
+            else:
+                self.record_assignment_reconnect(db, session, peer, reason)
 
     async def close_route(self, session, *, notify_bank_loss=False, removal=None):
         route = self.routes.get(session.connection_id)
@@ -379,6 +431,8 @@ class NativeRelay:
                     await asyncio.to_thread(self.control_event, route.line, 91, 'bank_binding_lost_sent')
 
     def forget(self, route):
+        if route.reset_task is not None:
+            route.reset_task.cancel()
         for endpoint in (route.line, route.bank):
             if endpoint is not None and self.routes.get(endpoint.connection_id) is route:
                 del self.routes[endpoint.connection_id]
@@ -668,11 +722,8 @@ class NativeRelay:
                         return
                     route = self.routes.get(session.connection_id)
                 if not route:
-                    if session.notify_unbound and frame.command in (1, 3):
-                        # The normal keepalive reply has already been sent.
-                        session.notify_unbound = False
-                        if session.send(wire.ControlFrame(session.wire_id, 90).encode()):
-                            await asyncio.to_thread(self.control_event, session, 90, 'bank_unbound_sent')
+                    if frame.command in (1, 3):
+                        self.report_unbound(session)
                     if handshake_started:
                         await asyncio.to_thread(self.event, session, peer, frame, 'pending', {
                             50: 'card_reset_pending', 200: 'peer_type_pending',
@@ -702,6 +753,13 @@ class NativeRelay:
                 return
             await self.handle_physical(route, session, frame, peer)
 
+    def report_unbound(self, session):
+        if session.notify_unbound:
+            session.notify_unbound = False
+            if session.send(wire.ControlFrame(session.wire_id, 90).encode()):
+                peer = session.writer.get_extra_info('peername')[:2]
+                self.note_event(session, peer, 90, None, 'bank_unbound_sent')
+
     @staticmethod
     def hold_bank_atr(route, session, frame, peer):
         if (session is route.bank and frame.command == 0 and route.reset_sent and not route.bank_data
@@ -716,6 +774,10 @@ class NativeRelay:
         if not self.live_physical_route(route, session):
             return
         session.last_received_at = monotonic()
+        if route.reset_task is not None and frame.command in (0, 50):
+            if frame.command == 50:
+                self.note_event(session, peer, 50, 0, 'card_reset_in_progress', result='pending')
+            return
         if session is route.bank and frame.command == 0 and not session.bank_reset_dispatched:
             await asyncio.to_thread(self.observe_startup_atr, session, frame.payload)
             return
@@ -762,7 +824,6 @@ class NativeRelay:
             return
         if session is route.bank and route.bank_wait_since is not None:
             route.bank_wait_since = monotonic()
-        reset_reason = 'card_reset_relay'
         if frame.command == 200:
             route.peer_pending = True
         elif frame.command == 201:
@@ -774,31 +835,8 @@ class NativeRelay:
             await self.answer_peer_type(route, session, peer, frame, frame.relay(route.line.wire_id))
             return
         elif frame.command == 50:
-            tracked_reset = route.ghsfvt_long and frame.sequence == session.wire_id
-            repeated_reset = tracked_reset and route.bank_reset_since is not None
-            if repeated_reset:
-                elapsed = monotonic() - route.bank_reset_since
-                if (route.bank_reset_repeated or elapsed < BANK_RESET_REPEAT_GAP_SECONDS
-                        or elapsed >= BANK_RESPONSE_SILENCE_SECONDS
-                        or route.bank.tcp_acknowledged(route.bank_reset_end) is False):
-                    self.note_event(session, peer, 50, 0, 'card_reset_in_progress', result='pending')
-                    return
-                reset_reason = 'card_reset_repeat_relay'
-            startup = PhysicalStartup(datetime.now(timezone.utc))
-            if route.card_response and not await self.prepare_reset(route, session, peer, startup):
-                return
-            if not repeated_reset:
-                route.bank_reset_since = monotonic() if tracked_reset else None
-            route.bank_reset_repeated = repeated_reset
-            route.reset_sent, route.bank_data = True, False
-            route.card_request = route.card_response = False
-            route.card_report = None
-            route.bank_card_pending = False
-            route.bank_card_end = None
-            route.bank_card_repeat_end = None
-            route.pending_get_response = None
-            route.get_response_repeat_after = None
-            route.completed_get_response = None
+            self.handle_reset(route, session, frame, peer)
+            return
         elif not route.reset_sent or (frame.source_role == wire.MODULE and not route.bank_data):
             return
         elif session is route.bank and not route.bank_data:
@@ -835,12 +873,7 @@ class NativeRelay:
             await self.close_route(session)
             return
         response_kind = None
-        if frame.command == 50:
-            route.startup = startup
-            other.bank_reset_dispatched = True
-            route.bank_reset_end = other.bytes_written if route.bank_reset_since is not None else None
-            route.trace.reset()
-        elif frame.command == 0:
+        if frame.command == 0:
             if session is route.line:
                 repeated_pps = route.trace.phase == 'pps' and frame.payload == native_softsim.DEFAULT_T0_PPS
                 route.trace.command(frame.payload)
@@ -878,9 +911,7 @@ class NativeRelay:
                 route.bank_card_repeat_end = None
                 if not route.peer_pending:
                     route.bank_wait_since = None
-        if frame.command == 50:
-            self.note_event(session, peer, 50, 0, reset_reason, at=startup.reset_at)
-        elif frame.command == 200:
+        if frame.command == 200:
             self.note_event(session, peer, 200, 0, 'peer_type_relay')
         elif session is route.line and not route.card_request and frame.payload != native_softsim.DEFAULT_T0_PPS:
             route.card_request = True
@@ -888,6 +919,48 @@ class NativeRelay:
         elif (response_kind in ('status', 'fragment') and route.card_request and not route.card_response):
             route.card_response = True
             route.card_report = (peer, len(frame.payload), datetime.now(timezone.utc))
+
+    def handle_reset(self, route, session, frame, peer):
+        tracked = route.ghsfvt_long and frame.sequence == session.wire_id
+        repeated = tracked and route.bank_reset_since is not None
+        if repeated:
+            elapsed = monotonic() - route.bank_reset_since
+            if (route.bank_reset_repeated or elapsed < BANK_RESET_REPEAT_GAP_SECONDS
+                    or elapsed >= BANK_RESPONSE_SILENCE_SECONDS
+                    or route.bank.tcp_acknowledged(route.bank_reset_end) is False):
+                self.note_event(session, peer, 50, 0, 'card_reset_in_progress', result='pending')
+                return
+        startup = PhysicalStartup(datetime.now(timezone.utc))
+        if route.card_response:
+            route.reset_task = asyncio.create_task(self.reset_after_reply(route, session, frame, peer, startup, tracked,
+                                                                         repeated))
+        else:
+            self.send_reset(route, session, frame, peer, startup, tracked, repeated)
+
+    def send_reset(self, route, session, frame, peer, startup, tracked, repeated):
+        bank = route.bank
+        if not bank.send(frame.relay(bank.wire_id)):
+            return
+        if not repeated:
+            route.bank_reset_since = monotonic() if tracked else None
+        route.bank_reset_repeated = repeated
+        route.reset_sent, route.bank_data = True, False
+        route.card_request = route.card_response = False
+        route.card_report = None
+        route.bank_card_pending = False
+        route.bank_card_end = None
+        route.bank_card_repeat_end = None
+        route.pending_get_response = None
+        route.get_response_repeat_after = None
+        route.completed_get_response = None
+        route.startup = startup
+        bank.bank_reset_dispatched = True
+        route.bank_reset_end = bank.bytes_written if tracked else None
+        if route.bank_wait_since is None:
+            route.bank_wait_since = monotonic()
+        route.trace.reset()
+        reason = 'card_reset_repeat_relay' if repeated else 'card_reset_relay'
+        self.note_event(session, peer, 50, 0, reason)
 
     async def repeat_get_response(self, route, session, frame, peer):
         repeat_after = route.get_response_repeat_after
@@ -1058,9 +1131,12 @@ class NativeRelay:
                 end_route(db, item['binding_id'], reason='The SIM listener restarted before confirmation')
 
     def enrolled_endpoints(self, generations):
-        with self.connect(self.settings) as db:
-            return {row['generation'] for row in db.execute(
-                remote_sim_registration.ENABLED_ENDPOINTS + 'AND c.generation=ANY(?)', (generations,),
+        with self.connect(self.settings) as db, db.raw.transaction():
+            db.execute("SET LOCAL statement_timeout='2s'")
+            return {row['generation']: row['connection_id'] for row in db.execute(
+                'SELECT c.generation,COALESCE(c.tcp_connection_id,n.connection_id) AS connection_id FROM ('
+                + remote_sim_registration.ENABLED_ENDPOINTS + 'AND c.generation=ANY(?)'
+                ') c LEFT JOIN simbank_native_slots n USING (generation)', (generations,),
             )}
 
     def observe_pending_delivery(self, session):
@@ -1091,6 +1167,49 @@ class NativeRelay:
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(self.maintain_routes())
             tasks.create_task(self.refresh_authorizations())
+            tasks.create_task(self.maintain_keepalives())
+
+    async def maintain_keepalives(self):
+        while True:
+            await asyncio.sleep(ROUTE_CHECK_INTERVAL)
+            sessions = {s.generation: s for s in self.sessions.values()}
+            if sessions:
+                checked_at = monotonic()
+                try:
+                    enrolled = await asyncio.to_thread(self.enrolled_endpoints, list(sessions))
+                except DatabaseError:
+                    LOG.warning('Remote SIM TCP enrollment check failed')
+                else:
+                    for generation, session in sessions.items():
+                        if self.sessions.get((session.role, session.wire_id)) is not session:
+                            continue
+                        if enrolled.get(generation) == session.connection_id:
+                            session.enrolled_until = checked_at + ROUTE_AUTHORIZATION_SECONDS
+                        else:
+                            session.writer.close()
+            if self.keepalives:
+                events = tuple(self.keepalives)
+                self.keepalives.clear()
+                try:
+                    await asyncio.to_thread(self.save_keepalives, events)
+                except DatabaseError:
+                    self.keepalives.extendleft(reversed(events))
+                    LOG.warning('Remote SIM keepalive persistence failed')
+
+    def save_keepalives(self, events):
+        with self.connect(self.settings) as db, db.raw.transaction():
+            db.execute("SET LOCAL statement_timeout='2s'")
+            db.execute("SET LOCAL lock_timeout='100ms'")
+            for session, peer, at in events:
+                updated = db.execute(
+                    'UPDATE remote_sim_credentials c SET last_seen=GREATEST(last_seen,?),'
+                    'last_command=CASE WHEN last_seen IS NULL OR last_seen<=? THEN 1 ELSE last_command END '
+                    'WHERE c.generation=? AND (c.tcp_connection_id=? OR EXISTS (SELECT 1 FROM simbank_native_slots n '
+                    'WHERE n.generation=c.generation AND n.connection_id=?)) RETURNING generation',
+                    (at, at, session.generation, session.connection_id, session.connection_id),
+                ).fetchone()
+                if updated:
+                    self.write_relay_event(db, session, peer, 1, 0, '', at, 'accepted')
 
     async def refresh_authorizations(self):
         while True:
@@ -1142,10 +1261,6 @@ class NativeRelay:
                             session.response_timeout = ('bank_slot_reset_timeout' if reset_since is not None
                                                         else 'bank_slot_response_timeout')
                             self.expire_tcp_socket(session)
-                    if sessions:
-                        enrolled = await asyncio.to_thread(self.enrolled_endpoints, list(sessions))
-                        for generation in sessions.keys() - enrolled:
-                            sessions[generation].writer.close()
                     routes = [self.routes[s.connection_id] for s in sessions.values()
                               if s.role == wire.MODULE and s.connection_id in self.routes]
                     await self.flush_card_diagnostics(routes)
@@ -1193,28 +1308,37 @@ class NativeRelay:
                 if report is not None:
                     self.write_physical_card_report(db, route, report)
 
-    async def prepare_reset(self, route, session, peer, startup):
+    async def reset_after_reply(self, route, session, frame, peer, startup, tracked, repeated):
         # Fence previous gateway evidence before resetting a card that replied.
         until = monotonic() + ROUTE_HANDSHAKE_WAIT_SECONDS
-        while self.live_physical_route(route, session) and not route.revoked:
-            try:
-                saved = await asyncio.to_thread(self.try_save_reset, route, startup)
-                if saved is not None:
-                    return saved and self.live_physical_route(route, session) and not route.revoked
-            except DatabaseError:
-                pass
-            if monotonic() >= until:
-                LOG.warning('Remote SIM reset fence timed out on endpoint %s', session.wire_id)
-                self.note_event(session, peer, 50, 0, 'relay_database_unavailable', result='pending')
-                return False
-            await asyncio.sleep(0.25)
-        return False
+        try:
+            while self.live_physical_route(route, session) and not route.revoked:
+                checked_at = monotonic()
+                expires = route.authorized_until
+                if route.bank.bank_update is None:
+                    try:
+                        saved = await asyncio.to_thread(self.try_save_reset, route, startup)
+                    except DatabaseError:
+                        saved = None
+                    if saved is False:
+                        return
+                    if (saved and self.live_physical_route(route, session) and not route.revoked
+                            and route.bank.bank_update is None and route.authorized_until == expires):
+                        route.authorized_until = checked_at + ROUTE_AUTHORIZATION_SECONDS
+                        self.send_reset(route, session, frame, peer, startup, tracked, repeated)
+                        return
+                if monotonic() >= until:
+                    LOG.warning('Remote SIM reset fence timed out on endpoint %s', session.wire_id)
+                    self.note_event(session, peer, 50, 0, 'relay_database_unavailable', result='pending')
+                    return
+                await asyncio.sleep(0.25)
+        finally:
+            route.reset_task = None
 
     def try_save_reset(self, route, startup):
         with self.connect(self.settings) as db, db.raw.transaction():
             db.execute("SET LOCAL statement_timeout='2s'")
-            if not db.execute('SELECT pg_try_advisory_xact_lock(?) AS locked', (WRITE_LOCK,)).fetchone()['locked']:
-                return None
+            db.execute("SET LOCAL lock_timeout='100ms'")
             if not self.valid_pair(self.current_pair(db, route), route):
                 return False
             if self.write_physical_startup(db, route, startup):

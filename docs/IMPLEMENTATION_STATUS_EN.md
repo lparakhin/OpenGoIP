@@ -68,6 +68,8 @@ The physical Remote SIM relay forwards authenticated A0 traffic with a periodica
 
 An expired job lease no longer expires a live physical route. After a TCP interruption, a fresh bank session can start a new exchange on the same assignment. The physical relay uses the current route for A50 and peer type frames. [Stage report](stage_reports/15_RESULT_EN.md#physical-sim-recovery-and-control-frame-forwarding)
 
+Established Remote SIM TCP sessions echo A1 before writing check-ins to PostgreSQL. A50 after a card response waits only for its route row. Physical recovery remains eligible after the third attempt. [Stage report](stage_reports/15_RESULT_EN.md#physical-reset-and-tcp-keepalive)
+
 The Linux Remote SIM listener resets an expired bank TCP socket when output is pending. This discards the old data and lets the bank open a fresh session if the reset reaches it. The hardware result of the original selection remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-sim-bank-tcp-data-after-a-timeout)
 
 SoftSIM can start a new card session after the gateway reconnects during read-only startup. An identity read, authentication, or update ends automatic startup recovery. **Retry** creates a fresh assignment for a closed SoftSIM exchange with an unknown outcome. [Stage report](stage_reports/15_RESULT_EN.md#softsim-recovery-after-a-read-only-startup)

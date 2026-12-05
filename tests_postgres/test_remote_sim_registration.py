@@ -1290,26 +1290,62 @@ class RemoteSimRegistrationTests(PostgresCase):
                     previous_trace = client.get(apdu_path).json()
                     self.assertTrue(previous_trace['items'])
                     self.assertFalse(previous_trace['connected'])
-                    bank_reader, bank_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
-                    bank_writer.write(bank_report(76, 20, imsi.encode()) + bank_report(77, 21, (iccid + 'F').encode()))
-                    await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 22)
-                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
-                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
-                    self.assertEqual(client.get(binding_path).json()['desired_state'], 'bound')
-                    with Connection(self.settings) as db:
-                        attempts = db.execute('SELECT phase FROM job_attempts WHERE job_id=? ORDER BY fence',
-                                              (assignment['job_id'],)).fetchall()
-                        self.assertEqual([attempt['phase'] for attempt in attempts], ['unknown', 'dispatching'])
-                    with self.assertRaises(TimeoutError):
-                        await asyncio.wait_for(bank_reader.read(1), 0.1)
-                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
-                    await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 25, b'\x3b\x00', destination=ID)
+                    for recoveries in range(1, 4):
+                        bank_reader, bank_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
+                        bank_writer.write(bank_report(76, 20, imsi.encode()) +
+                                          bank_report(77, 21, (iccid + 'F').encode()))
+                        await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 22)
+                        self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                        self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
+                        self.assertEqual(client.get(binding_path).json()['desired_state'], 'bound')
+                        with Connection(self.settings) as db:
+                            attempts = db.execute('SELECT phase FROM job_attempts WHERE job_id=? ORDER BY fence',
+                                                  (assignment['job_id'],)).fetchall()
+                            self.assertEqual([attempt['phase'] for attempt in attempts],
+                                             ['unknown'] * recoveries + ['dispatching'])
+                        with self.assertRaises(TimeoutError):
+                            await asyncio.wait_for(bank_reader.read(1), 0.1)
+                        await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                        await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 25, b'\x3b\x00', destination=ID)
+                        if recoveries < 3:
+                            await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 30 + recoveries,
+                                           b'\xa0\xb0\x00\x00\x0a', destination=bank_id)
+                            bank_writer.close()
+                            await bank_writer.wait_closed()
+                            self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)),
+                                             wire.ControlFrame(ID, 91, 0))
                     async with asyncio.timeout(3):
                         while client.get(binding_path).json()['remote_sim_path'] != 'relay_atr_received':
                             await asyncio.sleep(0.02)
                     return
                 expired = connect is not Connection
                 if expired:
+                    # A second reset must invalidate the old evidence and still pass
+                    # while the global writer and relay locks are both held.
+                    async with connections.relay.lock:
+                        with Connection(self.settings) as db, db.write_transaction():
+                            reset = wire.SignedFrame.build(ID, 50, wire.MODULE, ID, PASSWORD.encode())
+                            async with asyncio.timeout(2):
+                                with Connection(self.settings) as row_lock, row_lock.raw.transaction():
+                                    row_lock.execute('SELECT 1 FROM native_sim_routes WHERE binding_id=? FOR UPDATE',
+                                                     (assignment['id'],))
+                                    module_writer.write(encode(reset.encode(), wire.MODULE))
+                                    await exchange(module_writer, module_reader, ID, wire.MODULE, 1, ID)
+                                    await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, bank_id)
+                                    with self.assertRaises(TimeoutError):
+                                        await asyncio.wait_for(bank_reader.read(1), 0.1)
+                                self.assertEqual(await receive(bank_reader, key=bank_cipher), reset.relay(bank_id))
+                                await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 29, b'\x3b\x00',
+                                               destination=ID)
+                            reset = db.execute('SELECT card_at FROM native_sim_routes WHERE binding_id=?',
+                                               (assignment['id'],)).fetchone()
+                            self.assertIsNone(reset['card_at'])
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 29,
+                                   b'\xa0\xb0\x00\x00\x0a', destination=bank_id)
+                    await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 30, b'\x90\x00', destination=ID)
+                    async with asyncio.timeout(3):
+                        while client.get(binding_path).json()['remote_sim_path'] != 'relay_confirming':
+                            await asyncio.sleep(0.02)
                     with Connection(self.settings) as db:
                         db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()-interval '1 second' WHERE job_id=?",
                                    (assignment['job_id'],))

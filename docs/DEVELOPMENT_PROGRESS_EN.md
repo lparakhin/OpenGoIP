@@ -150,3 +150,5 @@ The physical relay keeps the card exchange pending after a recognized T=0 proced
 The physical Remote SIM relay forwards APDU traffic from memory while database writes wait. Registration, route checks, and diagnostics share a bounded PostgreSQL connection pool in the listener. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-apdu-forwarding-during-postgresql-writes)
 
 Physical route lifetime follows the current authorized sessions and card identity. A fresh bank session can recover an interrupted assignment without replaying the interrupted card command. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-sim-recovery-and-control-frame-forwarding)
+
+Physical routes can recover on later authenticated slot sessions after the third attempt. An established TCP peer receives its A1 reply while PostgreSQL writes wait. [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-reset-and-tcp-keepalive)

@@ -796,3 +796,15 @@ An admitted physical route forwards A50, ATR, A200, and A201 from memory. It sav
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks a fresher bank session after a lost response, an expired and recovered job lease on a live route, a database failure during ATR admission, reset and peer type forwarding with both locks held, a GET RESPONSE repeat with no second bank request, and one rejected encrypted frame followed by a valid frame. VPS registration remains open. |
+
+## Physical reset and TCP keepalive
+
+The December 5 SIM8 export and the `fc8a98e3` VPS report show that slot 103 finishes GET RESPONSE for EF.ICCID at 15:32:21.033 Moscow time. The reply contains the file attributes. The trace ends before a read of the ICCID data. The slot closes at 15:32:56.098 with `bank_slot_idle_timeout`.
+
+The original Scheduler authenticates an established client's keepalive and echoes it on the current transport. The listener now echoes A1 from the current authenticated TCP session and saves the observed check-in and event in the background. It refreshes endpoint enrollment separately. The initial registration and an A1 that restores slot state after A11 commit that state before the reply. [Scheduler keepalive](../../research/implementation_spec/evidence/server/08059057_handle_keep_alive.c)
+
+When a physical A50 follows a card response, a background task clears previous confirmation evidence on the current route row before it sends the reset. A gateway report uses the same row to verify the evidence. The reset task does not acquire the database-wide advisory lock, and the line can receive A1 while the task waits. Physical recovery is eligible on each new authorized slot session. The first APDU in the new exchange follows a new reset. The SoftSIM startup attempt limit still applies.
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks A50 after a card response and A1 from both peers while the relay and database advisory locks are held. The loss fixture reconnects the bank through a fourth attempt on the same assignment and checks for a new reset. Hardware registration remains pending. |

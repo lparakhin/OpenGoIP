@@ -225,7 +225,7 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
 
-   A pending physical assignment can start when both devices reconnect and the slot reports the assigned card. After a card command and path loss, the relay waits for a fresh bank session and the gateway's new A50. The initial job allows up to three attempts. For a closed physical exchange with an unknown outcome, **Retry** can save a new assignment of the same SIM and line. **Show history** includes the closed assignment.
+   A pending physical assignment can start when both devices reconnect and the slot reports the assigned card. After a card command and path loss, the relay waits for a fresh bank session and the gateway's new A50. Each eligible reconnect can start another exchange on the same assignment. For a closed physical exchange with an unknown outcome, **Retry** can save a new assignment of the same SIM and line. **Show history** includes the closed assignment.
 
 If an upgrade fails, record the installer error and check the services and `/ready` before you make another change. For recovery from a migration that already committed, use the verified backup and matching application release with a separate empty database. [Recovery procedure](RUNBOOK_EN.md#restore-and-recover-a-migration)
 

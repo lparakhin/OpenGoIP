@@ -595,6 +595,9 @@ class SimConnections:
                         result = reject('encrypted_frame')
                     elif isinstance(frame, Rejected):
                         result = frame
+                    elif frame is not None and frame.command == 1 and self.relay.keepalive(relay_session, frame, peer):
+                        rejections = 0
+                        continue
                     elif (frame is not None and frame.command in wire.RELAY_COMMANDS
                           and self.relay.physical_route(relay_session)):
                         result = replace(admitted, reply=None, frame=frame)
@@ -651,6 +654,8 @@ class SimConnections:
                     return
                 rejections = 0
                 admitted = result
+                if relay_session is not None and relay_session.role == wire.BANK and admitted.frame.command in (1, 11):
+                    relay_session.bank_requires_registration = admitted.frame.command == 11
                 if admitted.reply is not None:
                     established = True
                     startup_identities.clear()
