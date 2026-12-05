@@ -140,3 +140,5 @@ Schema 43 fences previous SoftSIM sessions that reached reset. New SoftSIM sessi
 The Remote SIM report now shows SoftSIM assignment history and the latest SoftSIM APDU trace for the selected line. It prints the last cellular report time to help identify reports from an earlier exchange. [Report command](NATIVE_DEPLOYMENT_EN.md#check-a-remote-sim-assignment)
 
 The Linux listener also discards unacknowledged TCP output when a GoIP session expires. The socket test checks the reset and a fresh GoIP registration. [Stage 15 report](stage_reports/15_RESULT_EN.md#pending-goip-tcp-data-after-a-timeout)
+
+The GHSFVT GoIP-1 Long profile restores the eight-file DF_GSM response from before the SoftSIM SMS file update. The Remote SIM fixture checks the response bytes and the configured SMS service centre. [Stage 15 report](stage_reports/15_RESULT_EN.md#ghsfvt-softsim-df-gsm-startup-response)

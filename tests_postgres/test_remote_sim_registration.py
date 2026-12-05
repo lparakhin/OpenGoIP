@@ -269,6 +269,15 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await send(0, 100, bytes.fromhex('ff00ff'))
                             await data(bytes.fromhex('00ff'))
                             self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_atr_sent')
+                        if bench:
+                            await send(0, 125, bytes.fromhex('a0a40000027f20'))
+                            await data(bytes.fromhex('9f16'))
+                            await send(0, 126, bytes.fromhex('a0c0000016'))
+                            await data(bytes.fromhex('c0000000007f20020000000000098000080000000000009000'))
+                            await send(0, 127, bytes.fromhex('a0a40000026f74'))
+                            await data(bytes.fromhex('9404'))
+                            await send(0, 128, bytes.fromhex('a0a40000023f00'))
+                            await data(bytes.fromhex('9f16'))
                         if startup_recovery:
                             await send(0, 131, bytes.fromhex('a0a40000023f00'))
                             await data(bytes.fromhex('9f16'))

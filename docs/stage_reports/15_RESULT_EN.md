@@ -726,3 +726,15 @@ On Linux the listener now uses the same expiry procedure for GoIP and SIM Bank T
 | Requirement | Verification |
 |---|---|
 | SIM-06, SIM-07, OPS-04 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks a GoIP TCP reset with pending output, fresh GoIP registration, and normal close after acknowledgment. It also checks SIM Bank expiry and SoftSIM recovery after a read-only startup. In a separate Linux loopback check, the peer received a TCP reset after 1,152 of 262,144 queued bytes. |
+
+## GHSFVT SoftSIM DF_GSM startup response
+
+The December 5 VPS report from `a71ac864` shows that the SoftSIM returned ATR `3B 00`, PPS, `9F 16` for SELECT DF_GSM, and `90 00` for GET RESPONSE at 10:10:57 Moscow time. The exchange closes at 10:11:57. The trace ends before the gateway requests EF_ICCID, EF_IMSI, or any of the new files. The December 4 report includes a succeeded SoftSIM exchange at 20:20, before the SMS file update, and another failed exchange that progressed through GET RESPONSE for MF.
+
+A byte comparison with the parent of `999aeccd` identifies one difference in the DF_GSM response. EF_BCCH increased the elementary file count from `08` to `09`. The preceding SELECT response and the MF response are identical. In the GHSFVT-1.1-68-2 GoIP-1 Long profile the GSM view now leaves EF_BCCH absent and returns the earlier DF_GSM data. The older registered GoIP trace shows `94 04` for SELECT EF_BCCH. The file remains available on the laboratory GSM template. EF_SMSP, EF_SMSS, and the saved service centre remain available on the GoIP profile. The report does not establish why the gateway stopped after GET RESPONSE. Hardware registration with the restored response remains open.
+
+In the same VPS report slot 103 returns a 23-byte ATR at 10:14:42 and answers PPS. The gateway sends SELECT DF_GSM four times, starting at 10:14:44. The listener records unacknowledged TCP output for the last SELECT when the slot closes at 10:15:19. The report cannot establish delivery of the first SELECT. Ten other slots on the same bank reach the idle timeout near this exchange. Slot 103 had unanswered APDUs before the SoftSIM SMS file update. The Scheduler forwards the bank's APDUs through the authenticated peer connection with the recipient ID changed. The SoftSIM file engine is outside that relay. [Earlier physical exchange](#physical-get-response-exchange) · [Scheduler relay](../../research/implementation_spec/evidence/server/0805af3e_handle_msg.c#L17-L33)
+
+| Requirement | Verification |
+|---|---|
+| SIM-06, SIM-07, SSIM-12, SSIM-13 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` checks the GoIP-1 DF_GSM response bytes, SELECT EF_BCCH, and EF_SMSP with a configured service centre. The suite also exercises the physical slot and switching from SoftSIM to the bank. |
