@@ -885,3 +885,11 @@ Device VPN displays the systemd listener state and the startup failure cause. Th
 | Requirements | Verification |
 |---|---|
 | DIST-05, SEC-03, SIM-06 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh --ui` passed. The PostgreSQL and portal DOM checks exercise startup diagnostics, administrator permissions, a delayed listener, and the displayed firmware port for RC4. Live VPS and device verification remains pending. [Host and API tests](../../tests_postgres/test_pptp.py) · [Portal check](../../tools/smoke_english_ui.mjs) |
+
+## Provision PPTP accounts from RADMIN
+
+The account timer reads each device's RADMIN credential. If inventory has no serial, the timer uses the RADMIN ID when an authenticated connection for the current credential was accepted and the ID has the serial number format for that device kind. An accepted registration remains valid evidence after the RADMIN connection closes. The service keeps assigned addresses and revocations during migration. The root-owned host state contains a per-device MS-CHAPv2 password hash. The portal updates the account list and shows pending registration or synchronization. [RADMIN evidence](../RADMIN_WIRE_PROTOCOL_SPEC_EN.md#2-tcp-registration-and-cryptography) · [Enrollment](../../goipcontrol/pptp_api.py) · [Host state](../../deploy/native/opengoip-pptp)
+
+| Requirements | Verification |
+|---|---|
+| DIST-05, SEC-03, SIM-06 | The PostgreSQL checks cover an accepted RADMIN registration with an empty serial field, independent device passwords, duplicate serials, preserved addresses, and revocations. The PPP tests use the resulting hash format and the portal DOM check verifies that an account appears without a page reload. Live device verification remains pending. [PostgreSQL and host tests](../../tests_postgres/test_pptp.py) · [PPP tests](../../tests/test_native_pptp.py) · [Portal check](../../tools/smoke_english_ui.mjs) |

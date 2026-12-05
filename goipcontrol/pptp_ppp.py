@@ -64,7 +64,7 @@ def options(body):
 
 @dataclass(frozen=True, slots=True)
 class Account:
-    password: str
+    nt_hash: bytes
     address: ipaddress.IPv4Address
 
 
@@ -72,20 +72,21 @@ class Accounts:
     def __init__(self, path=STATE):
         self.path = path
         self.claimed = set()
-        self.dummy_password = secrets.token_hex(16)
+        self.dummy_hash = secrets.token_bytes(16)
 
     def get(self, username):
         try:
             state = json.loads(self.path.read_text())
-            if not state['enabled'] or not state.get('password'):
+            if not state['enabled']:
                 return None
             revoked = set(state.get('revoked', ()))
-            matching = [peer['address'] for ident, peer in state['peers'].items()
-                        if ident not in revoked and peer.get('username') == username]
+            matching = [peer for ident, peer in state['peers'].items()
+                        if ident not in revoked and peer.get('username') == username and peer.get('nt_hash')]
             if len(matching) == 1:
-                address = ipaddress.IPv4Address(matching[0])
-                if 10 <= int(address) - int(POOL.network_address) < 250:
-                    return Account(state['password'], address)
+                address = ipaddress.IPv4Address(matching[0]['address'])
+                nt_hash = bytes.fromhex(matching[0]['nt_hash'])
+                if len(nt_hash) == 16 and 10 <= int(address) - int(POOL.network_address) < 250:
+                    return Account(nt_hash, address)
         except (OSError, ValueError, TypeError, KeyError):
             return None
         return None
@@ -330,8 +331,7 @@ class PppSession:
         except UnicodeError:
             account = None
         challenge = pptp_crypto.challenge_hash(body[1:17], self.challenge, raw_name)
-        password = account.password if account else self.accounts.dummy_password
-        password_hash = pptp_crypto.md4(password.encode('utf-16le'))
+        password_hash = account.nt_hash if account else self.accounts.dummy_hash
         expected = pptp_crypto.nt_response(password_hash, challenge)
         del self.pending[CHAP]
         valid = hmac.compare_digest(expected, body[25:49])

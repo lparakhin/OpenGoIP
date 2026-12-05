@@ -36,12 +36,11 @@ try {
   const pptpDevice = 'a'.repeat(32);
   const pptpSerial = 'GOIP1E1BT160110648';
   const pptp = {available: true, active: false, enabled: true, server: '192.0.2.10',
-    sim_server: '10.243.84.1', peers: [], revoked: [], waiting: [],
+    sim_server: '10.243.84.1', peers: [], revoked: [], waiting: [{device_id: pptpDevice, reason: 'radmin_pending'}],
     listener_state: 'failed', startup_error: 'The VPS does not expose /dev/net/tun.',
     sim_listener: {listening: [], error: 'The Remote SIM listener service is not running.'},
     sim_settings: {ports: {tcp: {port: 56012, base_port: 56012}, tcp_rc4: {port: 56212, base_port: 56012}},
       devices: {[pptpDevice]: {kind: 'gateway', base_id: 90111, transport: 'tcp_rc4', data_format: 'long'}}},
-    password_sources: [pptpDevice], password_source: null, password_status: 'choose_source',
     firewall: {backend: 'nftables', tcp_1723: 'missing', gre: 'present'}};
   console.on('jsdomError', error => {
     if (!String(error.message).includes('Could not parse CSS')) failures.push(String(error.message));
@@ -69,17 +68,10 @@ try {
           }
           if (options.method === 'PATCH') {
             const body = JSON.parse(options.body);
-            if (body.enabled) {
-              assert.deepEqual(body, {enabled: true});
-              pptp.active = true;
-              pptp.listener_state = 'running';
-              pptp.startup_error = null;
-              return Response.json({ok: true});
-            }
-            assert.deepEqual(body, {password_source: pptpDevice});
-            pptp.password_source = pptpDevice;
-            pptp.password_status = 'ready';
-            pptp.peers = [{device_id: pptpDevice, username: pptpSerial, address: '10.243.84.10', connected: false}];
+            assert.deepEqual(body, {enabled: true});
+            pptp.active = true;
+            pptp.listener_state = 'running';
+            pptp.startup_error = null;
             return Response.json({ok: true});
           }
           return Response.json(pptp);
@@ -142,15 +134,13 @@ try {
       assert.equal(document.querySelector('#pptp-firewall-gre').textContent, 'Rule present');
       document.querySelector('#pptp-firewall-apply').click();
       await waitFor(() => document.querySelector('#pptp-firewall-tcp')?.textContent === 'Rule present', 'PPTP firewall repair');
-      assert.match(document.querySelector('#content').textContent, /RADMIN passwords differ/);
-      const source = document.querySelector('#pptp-password-source');
-      window.confirm = () => true;
-      source.elements.source.value = pptpDevice;
-      source.dispatchEvent(new window.Event('submit', {bubbles: true, cancelable: true}));
+      assert.match(document.querySelector('#pptp-accounts').textContent, /Waiting for an accepted RADMIN registration/);
+      pptp.peers = [{device_id: pptpDevice, username: pptpSerial, address: '10.243.84.10', connected: false}];
       await waitFor(() => document.querySelector('[data-pptp-revoke]'), 'PPTP device account');
       assert.match(document.querySelector('#content').textContent, /10\.243\.84\.10/);
       assert.match(document.querySelector('#content').textContent, new RegExp(pptpSerial));
-      assert.equal(document.querySelector('#pptp-password-source input[type=password]'), null);
+      assert.doesNotMatch(document.querySelector('#pptp-accounts').textContent, /Waiting for an accepted RADMIN registration/);
+      assert.equal(document.querySelector('#content input[type=password]'), null);
     }
     if (hash === '#webhooks' && backend === 'postgres') {
       assert.match(document.querySelector('#content').textContent, /Open the portal over HTTPS to use integrations/);

@@ -8,6 +8,7 @@ import socket
 
 from cryptography.exceptions import InvalidTag
 
+from goipcore.pptp_crypto import md4
 from portal.resources import APIError, audit
 
 from .database import Connection, require_current_schema
@@ -22,10 +23,11 @@ STATUS = ROOT + '/status'
 PEER = re.compile(ROOT + r'/peers/([0-9a-f]{32})')
 SOCKET_PATH = '/run/opengoip-pptp-control.sock'
 MAX_RESPONSE = 128 * 1024
-PASSWORD = re.compile(r'[A-Za-z0-9_.@+!%:,=/\-]{1,128}')
-DEVICE_ID = re.compile(r'[0-9a-f]{32}')
+RADMIN_SERIAL = {
+    'gateway': re.compile(r'GOIP[A-Z0-9]*[0-9]{6,}'),
+    'simbank': re.compile(r'SMB[A-Z0-9]*[0-9]{6,}'),
+}
 LOCK = "SELECT pg_advisory_xact_lock(hashtext('opengoip.pptp.management'))"
-SOURCE_SETTING = 'pptp_radmin_source'
 
 
 def service(request):
@@ -74,48 +76,47 @@ def decode_reply(reply):
 
 def account_settings(db, key):
     devices = db.execute(
-        "SELECT id,serial,enabled FROM devices WHERE kind IN ('gateway','simbank') ORDER BY id",
+        "SELECT d.id,d.serial,d.kind,d.enabled,c.wire_id,c.last_seen,c.generation,c.nonce,c.ciphertext "
+        "FROM devices d LEFT JOIN gateway_credentials c ON c.device_id=d.id AND c.protocol='radmin' "
+        "AND c.line=0 WHERE d.kind IN ('gateway','simbank') ORDER BY d.id",
     ).fetchall()
-    sources = db.execute(
-        "SELECT c.device_id,c.generation,c.nonce,c.ciphertext FROM gateway_credentials c "
-        "JOIN devices d ON d.id=c.device_id WHERE c.protocol='radmin' AND d.enabled=1 "
-        "AND d.kind IN ('gateway','simbank') ORDER BY c.device_id",
-    ).fetchall()
-    source = db.execute('SELECT value FROM settings WHERE key=?', (SOURCE_SETTING,)).fetchone()
-    selected = source['value'] if source else None
-    candidates = [entry for entry in sources if selected is None or entry['device_id'] == selected]
-    try:
-        passwords = {decrypt(key, entry).decode('ascii') for entry in candidates}
-    except (InvalidTag, UnicodeError, ValueError):
-        raise APIError(503, 'The RADMIN password store is unavailable') from None
-    password = None
-    if not passwords:
-        password_status = 'source_unavailable' if selected else 'missing'
-    elif len(passwords) > 1:
-        password_status = 'choose_source'
-    else:
-        value = passwords.pop()
-        if PASSWORD.fullmatch(value) and not value.startswith('@/'):
-            password = value
-            password_status = 'ready'
-        else:
-            password_status = 'unsupported'
-    counts = Counter(device['serial'] for device in devices if device['enabled'] and device['serial'])
-    usernames, waiting = {}, []
+    # A configured alias is not serial evidence. Reuse an accepted RADMIN ID
+    # when it has the vendor serial format for this equipment.
+    serials = {
+        device['id']: device['serial'] or (
+            device['wire_id'] if device['last_seen'] and RADMIN_SERIAL[device['kind']].fullmatch(device['wire_id'])
+            else '')
+        for device in devices if device['enabled']
+    }
+    counts = Counter(serials.values())
+    accounts, waiting = {}, []
     for device in devices:
-        ident, serial = device['id'], device['serial']
-        usernames[ident] = None
+        ident = device['id']
+        accounts[ident] = None
         if not device['enabled']:
             continue
-        if not serial or not SERIAL.fullmatch(serial):
-            waiting.append({'device_id': ident, 'reason': 'serial_missing' if not serial else 'serial_invalid'})
+        serial = serials[ident]
+        if not device['generation']:
+            reason = 'radmin_missing'
+        elif not serial:
+            reason = 'serial_missing' if device['last_seen'] else 'radmin_pending'
+        elif not SERIAL.fullmatch(serial):
+            reason = 'serial_invalid'
         elif counts[serial] > 1:
-            waiting.append({'device_id': ident, 'reason': 'serial_duplicate'})
+            reason = 'serial_duplicate'
+        elif key is None:
+            reason = 'radmin_unavailable'
         else:
-            usernames[ident] = serial
-    public = {'password_source': selected, 'password_sources': [entry['device_id'] for entry in sources],
-              'password_status': password_status, 'waiting': waiting}
-    return public, {'action': 'sync', 'usernames': usernames, 'password': password}
+            try:
+                password = decrypt(key, device).decode('ascii')
+                password_hash = md4(password.encode('utf-16le')).hex()
+            except (InvalidTag, ValueError):
+                reason = 'radmin_unavailable'
+            else:
+                accounts[ident] = {'username': serial, 'nt_hash': password_hash}
+                continue
+        waiting.append({'device_id': ident, 'reason': reason})
+    return waiting, accounts
 
 
 def synchronize(settings):
@@ -126,16 +127,16 @@ def synchronize(settings):
 
 
 def sync_accounts(db, key):
-    _, request = account_settings(db, key)
+    _, accounts = account_settings(db, key)
     # Older releases removed a revoked account from the host state. The audit
     # records preserve that explicit decision for the first reconciliation.
     legacy = db.execute(
         "SELECT DISTINCT ON (entity_id) entity_id,action FROM audit "
         "WHERE action IN ('pptp.set_peer','pptp.remove_peer') ORDER BY entity_id,_row_order DESC",
     ).fetchall()
-    request['legacy_revoked'] = [entry['entity_id'] for entry in legacy
-                                 if entry['action'] == 'pptp.remove_peer' and entry['entity_id'] in request['usernames']]
-    service(request)
+    legacy_revoked = [entry['entity_id'] for entry in legacy
+                      if entry['action'] == 'pptp.remove_peer' and entry['entity_id'] in accounts]
+    service({'action': 'sync', 'accounts': accounts, 'legacy_revoked': legacy_revoked})
 
 
 def sim_settings(db):
@@ -157,28 +158,16 @@ def dispatch(db, settings, user, method, path, body, idem):
         if method == 'GET' and path in (ROOT, STATUS):
             current = service({'action': 'status'})
             if path == ROOT and current['available']:
-                try:
-                    public, plan = account_settings(db, wrapping_key(settings))
-                except APIError as error:
-                    if error.status != 503:
-                        raise
-                    public = {'password_source': None, 'password_sources': [], 'waiting': [],
-                              'password_status': 'unavailable'}
+                key = wrapping_key(settings) if settings.gateway_wrapping_key is not None else None
+                waiting, accounts = account_settings(db, key)
                 online_accounts = {peer['device_id'] for peer in current['peers']} | set(current['revoked'])
-                if public['password_status'] == 'ready':
-                    public['waiting'].extend({'device_id': ident, 'reason': 'pending'}
-                                             for ident, serial in plan['usernames'].items()
-                                             if serial and ident not in online_accounts)
-                current = {**current, **public, 'sim_settings': sim_settings(db)}
+                waiting.extend({'device_id': ident, 'reason': 'pending'} for ident, account in accounts.items()
+                               if account and ident not in online_accounts)
+                current = {**current, 'waiting': waiting, 'sim_settings': sim_settings(db)}
             return current
         if method == 'PATCH' and path == ROOT and body.keys() == {'enabled'} and type(body['enabled']) is bool:
             request = {'action': 'enable', 'enabled': body['enabled']}
             target = 'server'
-        elif method == 'PATCH' and path == ROOT and body.keys() == {'password_source'} and (
-                body['password_source'] is None or isinstance(body['password_source'], str)
-                and DEVICE_ID.fullmatch(body['password_source'])):
-            request = {'action': 'set_password_source', 'device_id': body['password_source']}
-            target = body['password_source'] or 'server'
         elif method == 'POST' and path == FIREWALL and body == {}:
             request = {'action': 'apply_firewall'}
             target = 'server'
@@ -218,19 +207,9 @@ def update(db, settings, user, method, path, request, target, idem):
             "SELECT id FROM devices WHERE id=? AND kind IN ('gateway','simbank')", (target,),
         ).fetchone():
             raise APIError(404, 'Select a GoIP gateway or SIM Bank')
-        if action == 'set_password_source':
-            if request['device_id'] is None:
-                db.execute('DELETE FROM settings WHERE key=?', (SOURCE_SETTING,))
-            else:
-                db.execute('INSERT INTO settings (key,value) VALUES (?,?) '
-                           'ON CONFLICT (key) DO UPDATE SET value=excluded.value', (SOURCE_SETTING, target))
-                public, _ = account_settings(db, wrapping)
-                if public['password_status'] != 'ready':
-                    raise APIError(422, 'Select an enabled device with a supported RADMIN password')
-        else:
-            if action == 'enable' and request['enabled']:
-                sync_accounts(db, wrapping)
-            service(request)
+        if action == 'enable' and request['enabled']:
+            sync_accounts(db, wrapping)
+        service(request)
         detail = str(request['enabled']).lower() if action == 'enable' else ''
         audit(db, live, 'pptp.' + action, target, detail)
         db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)',

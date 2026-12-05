@@ -27055,7 +27055,7 @@
     "/api/v1/server/pptp": {
       "get": {
         "summary": "Read native PPTP service and device status",
-        "description": "HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, shared password source status, startup diagnostics, and managed TCP 1723 and GRE rule status on the VPS. SIM settings include per-device base IDs and transports, firmware base ports, and listener ports.",
+        "description": "HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, automatic RADMIN enrollment status, startup diagnostics, and managed TCP 1723 and GRE rule status on the VPS. SIM settings include per-device base IDs and transports, firmware base ports, and listener ports.",
         "responses": {
           "200": {
             "description": "Success",
@@ -27166,8 +27166,8 @@
         "parameters": []
       },
       "patch": {
-        "summary": "Change the native PPTP listener or its RADMIN password source",
-        "description": "HTTPS administrator session only. When the shared password changes, the listener restarts.",
+        "summary": "Enable or disable the native PPTP listener",
+        "description": "HTTPS administrator session only. Accounts use each device's own RADMIN credential.",
         "responses": {
           "200": {
             "description": "Success",
@@ -33100,37 +33100,16 @@
         ]
       },
       "PptpServerUpdate": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "enabled": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "enabled"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "password_source": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "pattern": "^[0-9a-f]{32}$",
-                "description": "RADMIN source device ID or null for automatic selection."
-              }
-            },
-            "required": [
-              "password_source"
-            ],
-            "additionalProperties": false
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
           }
-        ]
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
       },
       "DialTest": {
         "type": "object",

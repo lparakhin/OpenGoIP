@@ -193,26 +193,10 @@ async function pptpPage(spec,ticket){
   const ruleLabel=value=>({
     present:'Rule present',missing:'Rule missing',not_required:'No separate input chain',unknown:'Unavailable',
   })[value]||'Unavailable';
-  const passwordSources=state.password_sources||[];
-  const passwordSource=state.password_source??null;
-  const sourceNotice=({
-    ready:'Accounts update automatically from device serial numbers. Use Refresh to check the latest account list.',
-    missing:'Save a RADMIN password for an enabled gateway or SIM Bank to create PPTP accounts.',
-    choose_source:'RADMIN passwords differ. Select the device whose password all PPTP accounts will use.',
-    source_unavailable:'The selected device no longer has an available RADMIN password. Select a password source.',
-    unsupported:'The RADMIN password contains characters that the device PPTP clients may not accept. Select a compatible source.',
-    unavailable:'The RADMIN password store is unavailable.',
-  })[state.password_status]||'';
-  const waitingLabels={serial_missing:'Waiting for serial number',serial_invalid:'Unsupported serial number',
-    serial_duplicate:'Duplicate serial number',pending:'Waiting for account synchronization'};
-  const revoked=new Set(state.revoked||[]);
-  const waiting=(state.waiting||[]).filter(peer=>!revoked.has(peer.device_id));
-  const rows=state.peers.map(peer=>`<tr>
-    <td>${esc(entityName('devices',peer.device_id))}</td><td><code>${esc(peer.username)}</code></td>
-    <td>${esc(peer.address)}</td><td data-pptp-connection="${esc(peer.device_id)}"></td>
-    <td class="row-actions">
-      <button type="button" data-pptp-revoke="${esc(peer.device_id)}">Revoke</button>
-    </td></tr>`).join('');
+  const waitingLabels={serial_missing:'Use the serial number as the RADMIN ID or set it in Device setup.',
+    serial_invalid:'Unsupported serial number',serial_duplicate:'Duplicate serial number',
+    radmin_missing:'Configure RADMIN in Device setup.',radmin_pending:'Waiting for an accepted RADMIN registration.',
+    radmin_unavailable:'The RADMIN credential is unavailable.',pending:'Waiting for account synchronization'};
   content.innerHTML=pageHead(spec)+notice()+`
     <section class="panel">
       <div class="panel-title"><h2>PPTP server</h2><div class="row-actions">
@@ -250,27 +234,30 @@ async function pptpPage(spec,ticket){
       <p class="notice" id="pptp-firewall-result" role="status" hidden></p>
     </section>
     <section class="panel">
-      <div class="panel-title"><h2>Shared PPTP password</h2></div>
-      <form class="module-row" id="pptp-password-source">
-        <label>RADMIN password source<select name="source">
-          <option value="">Automatic (matching RADMIN passwords)</option>
-          ${passwordSource&&!passwordSources.includes(passwordSource)?`<option value="${esc(passwordSource)}" selected disabled>Selected device unavailable</option>`:''}
-          ${passwordSources.map(id=>`<option value="${esc(id)}" ${passwordSource===id?'selected':''}>${esc(entityName('devices',id))}</option>`).join('')}
-        </select></label>
-        <button type="submit" ${passwordSource||passwordSources.length?'':'disabled'}>Save password source</button>
-      </form>
-      <div class="module-row">${esc(sourceNotice)}</div>
-      <p class="notice" id="pptp-accounts-result" role="status" hidden></p>
-    </section>
-    <section class="panel">
       <div class="panel-title"><h2>Device accounts</h2></div>
-      ${rows?`<div class="table-wrap"><table><thead><tr><th>Device</th><th>PPTP username</th><th>Tunnel IP</th>
-        <th>Connection</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:
-        '<div class="module-row">No active device accounts.</div>'}
-      ${waiting.map(peer=>`<div class="module-row"><span>${esc(entityName('devices',peer.device_id))}</span><span>${esc(waitingLabels[peer.reason])}</span></div>`).join('')}
-      ${[...revoked].map(id=>`<div class="module-row"><span>${esc(entityName('devices',id))} · Revoked</span>
-        <button type="button" data-pptp-restore="${esc(id)}">Restore access</button></div>`).join('')}
+      <div class="module-row"><small>OpenGoIP creates each account from the device serial number and its RADMIN password.</small></div>
+      <div id="pptp-accounts"></div>
+      <p class="notice" id="pptp-accounts-result" role="status" hidden></p>
     </section>`;
+  let renderedAccounts;
+  function renderAccounts(){
+    const peers=live.peers||[];
+    const revoked=new Set(live.revoked||[]);
+    const waiting=(state.waiting||[]).filter(device=>!revoked.has(device.device_id)&&
+      !peers.some(peer=>peer.device_id===device.device_id));
+    const rows=peers.map(peer=>`<tr><td>${esc(entityName('devices',peer.device_id))}</td>
+      <td><code>${esc(peer.username)}</code></td><td>${esc(peer.address)}</td>
+      <td>${badge(peer.connected==null?'unknown':peer.connected?'online':'offline')}</td>
+      <td class="row-actions"><button type="button" data-pptp-revoke="${esc(peer.device_id)}">Revoke</button></td></tr>`).join('');
+    const markup=(rows?`<div class="table-wrap"><table><thead><tr><th>Device</th><th>PPTP username</th><th>Tunnel IP</th>
+      <th>Connection</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:
+      '<div class="module-row">No active device accounts.</div>')+
+      waiting.map(device=>`<div class="module-row"><span>${esc(entityName('devices',device.device_id))}</span>
+        <span>${esc(waitingLabels[device.reason])}</span></div>`).join('')+
+      [...revoked].map(id=>`<div class="module-row"><span>${esc(entityName('devices',id))} · Revoked</span>
+        <button type="button" data-pptp-restore="${esc(id)}">Restore access</button></div>`).join('');
+    if(renderedAccounts!==markup)$('#pptp-accounts').innerHTML=renderedAccounts=markup;
+  }
   const simDevice=$('#pptp-sim-device');
   const inventory=Object.values(cache.devices||{}).filter(device=>device.enabled&&['gateway','simbank'].includes(device.kind));
   for(const device of inventory)simDevice.add(new Option(device.name,device.id));
@@ -338,15 +325,7 @@ async function pptpPage(spec,ticket){
     writeText('#pptp-firewall-backend',({nftables:'nftables',ufw:'UFW',firewalld:'firewalld'})[firewall.backend]||'Unavailable');
     writeText('#pptp-firewall-tcp',ruleLabel(firewall.tcp_1723));
     writeText('#pptp-firewall-gre',ruleLabel(firewall.gre));
-    const peers=new Map((live.peers||[]).map(peer=>[peer.device_id,peer.connected]));
-    for(const node of content.querySelectorAll('[data-pptp-connection]')){
-      const connected=peers.get(node.dataset.pptpConnection);
-      const value=connected==null?'unknown':connected?'online':'offline';
-      if(node.dataset.state!==value){
-        node.dataset.state=value;
-        node.innerHTML=badge(value);
-      }
-    }
+    renderAccounts();
     renderSimSettings();
   }
   let firewallApplying=false;
@@ -356,7 +335,8 @@ async function pptpPage(spec,ticket){
       updated=await api('server/pptp/status');
       if(!updated.available)throw new Error('The PPTP management service is unavailable.');
     }catch(error){
-      updated={...live,active:false,listener_state:'unknown',startup_error:error.message,sim_listener:{},peers:[],firewall:{}};
+      updated={...live,active:false,listener_state:'unknown',startup_error:error.message,sim_listener:{},firewall:{},
+        peers:(live.peers||[]).map(peer=>({...peer,connected:null}))};
     }
     if(ticket!==requestSerial||version!==listenerChange)return;
     live=updated;
@@ -412,25 +392,15 @@ async function pptpPage(spec,ticket){
     firewallApplying=false;
     if(ticket===requestSerial)await refreshLive();
   };
-  const accountsResult=$('#pptp-accounts-result');
-  $('#pptp-password-source').onsubmit=event=>{
-    event.preventDefault();
-    const form=event.currentTarget;
-    const source=form.elements.source.value||null;
-    if(source===passwordSource||!live.active||confirm('Changing the shared password can disconnect all active PPTP tunnels. Continue?')){
-      void change(form.querySelector('button'), 'server/pptp', 'PATCH', {password_source:source}, accountsResult);
+  $('#pptp-accounts').onclick=event=>{
+    const button=event.target.closest('button');
+    const id=button?.dataset.pptpRestore||button?.dataset.pptpRevoke;
+    if(!id)return;
+    const revoke=Boolean(button.dataset.pptpRevoke);
+    if(!revoke||confirm('Revoke this PPTP account? This disconnects active PPTP tunnels.')){
+      void change(button,`server/pptp/peers/${encodeURIComponent(id)}`,revoke?'DELETE':'POST',{},$('#pptp-accounts-result'));
     }
   };
-  for(const button of content.querySelectorAll('[data-pptp-restore]')){
-    button.onclick=()=>void change(button,`server/pptp/peers/${encodeURIComponent(button.dataset.pptpRestore)}`,'POST',{},accountsResult);
-  }
-  for(const button of content.querySelectorAll('[data-pptp-revoke]')){
-    button.onclick=()=>{
-      if(confirm('Revoke this PPTP account? This disconnects active PPTP tunnels.')){
-        void change(button,`server/pptp/peers/${encodeURIComponent(button.dataset.pptpRevoke)}`,'DELETE',{},accountsResult);
-      }
-    };
-  }
 }
 
 const networkFilters={domain:'CS',roaming:'',site_id:'',home_plmn:'',serving_plmn:''};

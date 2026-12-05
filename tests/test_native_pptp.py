@@ -251,8 +251,9 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.path = Path(temporary.name) / 'state.json'
-        self.state = {'enabled': True, 'password': 'clientPass', 'revoked': [],
-                      'peers': {'id': {'username': 'User', 'address': '10.243.84.10'}}}
+        self.state = {'enabled': True, 'revoked': [],
+                      'peers': {'id': {'username': 'User', 'address': '10.243.84.10',
+                                       'nt_hash': pptp_crypto.md4('clientPass'.encode('utf-16le')).hex()}}}
         self.path.write_text(json.dumps(self.state))
         self.accounts = pptp_ppp.Accounts(self.path)
 

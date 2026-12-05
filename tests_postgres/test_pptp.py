@@ -9,8 +9,9 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import pptp_api, pptp_ppp
+from goipcontrol import gateway_listener, pptp_api, pptp_ppp
 from goipcontrol.database import Connection, migrate
+from goipcore.pptp_crypto import md4
 from portal.api import dispatch
 from portal.resources import audit
 
@@ -21,6 +22,10 @@ PASSWORD = 'Radmin-8'
 BANK_SERIAL = 'SMB32TVS21060726'
 GATEWAY_SERIAL = 'GOIP1E1BT160110648'
 HOST_SCRIPT = Path(__file__).resolve().parents[1] / 'deploy/native/opengoip-pptp'
+
+
+def peer(username, password):
+    return {'username': username, 'nt_hash': md4(password.encode('utf-16le')).hex()}
 
 
 class PptpTests(PostgresCase):
@@ -60,28 +65,38 @@ class PptpTests(PostgresCase):
             self.assertEqual(client.patch(root, headers=viewer, json={'enabled': True}).status_code, 403)
             service.assert_not_called()
             csrf = self.login(client)
-            self.save_setup(client, csrf, self.device, 'bank-wire-id', PASSWORD)
-            self.assertEqual(client.get(root).json()['password_status'], 'ready')
-            self.assertIn({'device_id': self.gateway, 'reason': 'serial_missing'}, client.get(root).json()['waiting'])
+            with Connection(self.settings) as db:
+                db.execute("UPDATE devices SET serial='' WHERE id=?", (self.device,))
+            self.save_setup(client, csrf, self.device, BANK_SERIAL, PASSWORD)
+            self.assertIn({'device_id': self.device, 'reason': 'radmin_pending'}, client.get(root).json()['waiting'])
+            self.assertIn({'device_id': self.gateway, 'reason': 'radmin_missing'}, client.get(root).json()['waiting'])
             self.save_setup(client, csrf, self.gateway, 'gateway-wire-id', 'Another-Radmin', GATEWAY_SERIAL)
-            self.assertEqual(client.get(root).json()['password_status'], 'choose_source')
+            pptp_api.synchronize(self.settings)
+            self.assertIsNone(service.call_args.args[0]['accounts'][self.device])
+            with Connection(self.settings) as db:
+                credential = db.execute("SELECT * FROM gateway_credentials WHERE device_id=? AND protocol='radmin'",
+                                        (self.device,)).fetchone()
+            remote_peer = ('192.0.2.50', 1920)
+            self.assertFalse(gateway_listener.accept_radmin(
+                self.settings, {**credential, 'generation': uuid4().hex}, remote_peer, uuid4().hex))
+            connection_id = uuid4().hex
+            self.assertTrue(gateway_listener.accept_radmin(self.settings, credential, remote_peer, connection_id))
+            gateway_listener.close_radmin(self.settings, credential, remote_peer, connection_id)
             self.assertNotIn(PASSWORD, client.get(root).text)
+            self.assertNotIn(peer(BANK_SERIAL, PASSWORD)['nt_hash'], client.get(root).text)
             self.assertEqual(client.get(root).json()['peers'][0]['username'], BANK_SERIAL)
             self.assertEqual(client.patch(root, json={'enabled': True}).status_code, 403)
             self.assertEqual(client.patch(root, headers=csrf, json={'enabled': True}).status_code, 400)
             headers = {**csrf, 'Idempotency-Key': uuid4().hex}
             self.assertEqual(client.post(account, headers=headers, json={'password': PASSWORD}).status_code, 422)
-            selected = {'password_source': self.device}
-            self.assertEqual(client.patch(root, headers=headers, json=selected).status_code, 200)
-            self.assertEqual(client.patch(root, headers=headers, json=selected).status_code, 200)
-            self.assertEqual(client.patch(root, headers=headers, json={'password_source': self.gateway}).status_code, 409)
-            self.assertEqual(client.get(root).json()['password_source'], self.device)
+            self.assertEqual(client.patch(root, headers=headers, json={'password_source': self.device}).status_code, 422)
             # The native timer reads the same inventory and RADMIN source as the API.
             with Connection(self.settings) as db:
                 audit(db, {'username': 'admin'}, 'pptp.remove_peer', self.gateway)
             pptp_api.synchronize(self.settings)
-            service.assert_called_with({'action': 'sync', 'password': PASSWORD, 'legacy_revoked': [self.gateway],
-                                        'usernames': {self.device: BANK_SERIAL, self.gateway: GATEWAY_SERIAL}})
+            service.assert_called_with({'action': 'sync', 'legacy_revoked': [self.gateway],
+                                        'accounts': {self.device: peer(BANK_SERIAL, PASSWORD),
+                                                     self.gateway: peer(GATEWAY_SERIAL, 'Another-Radmin')}})
             absent = client.post(f'{root}/peers/{uuid4().hex}', headers=headers, json={})
             self.assertEqual(absent.status_code, 404)
             headers['Idempotency-Key'] = uuid4().hex
@@ -93,13 +108,12 @@ class PptpTests(PostgresCase):
             service.assert_called_with({'action': 'restore_peer', 'device_id': self.device})
             self.save_setup(client, csrf, self.gateway, 'gateway-wire-id', 'Another-Radmin', BANK_SERIAL)
             pptp_api.synchronize(self.settings)
-            service.assert_called_with({'action': 'sync', 'password': PASSWORD, 'legacy_revoked': [self.gateway],
-                                        'usernames': {self.device: None, self.gateway: None}})
+            service.assert_called_with({'action': 'sync', 'legacy_revoked': [self.gateway],
+                                        'accounts': {self.device: None, self.gateway: None}})
         with Connection(self.settings) as db:
             events = db.execute("SELECT action,detail FROM audit WHERE action LIKE 'pptp.%'").fetchall()
             self.assertEqual({event['action'] for event in events},
-                             {'pptp.set_password_source', 'pptp.enable', 'pptp.revoke_peer', 'pptp.restore_peer',
-                              'pptp.remove_peer'})
+                             {'pptp.enable', 'pptp.revoke_peer', 'pptp.restore_peer', 'pptp.remove_peer'})
             self.assertNotIn(PASSWORD, json.dumps(events))
             stored = db.execute('SELECT response,fingerprint FROM idempotency WHERE scope LIKE ?',
                                 ('%/server/pptp%',)).fetchall()
@@ -111,6 +125,22 @@ class PptpTests(PostgresCase):
             with patch.object(pptp_api, 'SOCKET_PATH', str(Path(temporary) / 'not-installed.sock')):
                 self.assertEqual(client.get(pptp_api.ROOT).json(), {'available': False})
                 self.assertEqual(client.patch(pptp_api.ROOT, headers=headers, json={'enabled': True}).status_code, 503)
+
+    def test_radmin_alias_does_not_become_a_serial(self):
+        with self.client() as client:
+            csrf = self.login(client)
+            self.save_setup(client, csrf, self.gateway, 'Gateway-at-site', PASSWORD)
+        with Connection(self.settings) as db:
+            credential = db.execute(
+                "SELECT device_id,generation FROM gateway_credentials WHERE device_id=? AND protocol='radmin'",
+                (self.gateway,),
+            ).fetchone()
+        self.assertTrue(gateway_listener.accept_radmin(
+            self.settings, credential, ('192.0.2.50', 1920), uuid4().hex))
+        with Connection(self.settings) as db:
+            waiting, accounts = pptp_api.account_settings(db, bytes.fromhex('45' * 32))
+        self.assertIn({'device_id': self.gateway, 'reason': 'serial_missing'}, waiting)
+        self.assertIsNone(accounts[self.gateway])
 
     def test_firewall_apply_requires_admin_and_records_the_action(self):
         firewall = {'backend': 'nftables', 'tcp_1723': 'present', 'gre': 'missing'}
@@ -245,14 +275,15 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
                              {'listening': ['tcp_rc4', 'udp'], 'error': None})
             self.assertEqual(host['sim_listener_status']('192.0.2.10', failed)['listening'], [])
 
-    def test_upgrade_preserves_address_and_provisions_shared_password_by_serial(self):
+    def test_upgrade_preserves_address_and_provisions_device_credentials(self):
         host = runpy.run_path(str(HOST_SCRIPT))
         update = host['desired_state']
         first, second = uuid4().hex, uuid4().hex
         original_address = '10.243.84.19'
-        old = {'enabled': True, 'peers': {first: {'password': 'old', 'address': original_address}}}
-        sync = {'action': 'sync', 'password': PASSWORD, 'legacy_revoked': [],
-                'usernames': {first: BANK_SERIAL, second: GATEWAY_SERIAL}}
+        old = {'enabled': True, 'password': 'old', 'peers': {first: {'address': original_address,
+                                                                   'username': BANK_SERIAL}}}
+        sync = {'action': 'sync', 'legacy_revoked': [],
+                'accounts': {first: peer(BANK_SERIAL, PASSWORD), second: peer(GATEWAY_SERIAL, 'Another-Key')}}
         self.assertEqual(host['active_accounts'](old), {})
         migrated = update(old, {**sync, 'legacy_revoked': [first]})
         self.assertNotIn(first, host['active_accounts'](migrated))
@@ -261,12 +292,12 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
         state = update(old, sync)
         self.assertNotIn('old', json.dumps(state))
         self.assertNotEqual(state['peers'][second]['address'], original_address)
-        state = update(state, {**sync, 'password': PASSWORD + 'x'})
+        state = update(state, {**sync, 'accounts': {**sync['accounts'], first: peer(BANK_SERIAL, PASSWORD + 'x')}})
         self.assertEqual(state['peers'][first]['address'], original_address)
         with self.assertRaises(host['RequestError']):
-            update(state, {**sync, 'password': '@/etc/passwd'})
+            update(state, {**sync, 'accounts': {first: {'username': BANK_SERIAL, 'nt_hash': 'invalid'}}})
         with self.assertRaises(host['RequestError']):
-            update(state, {**sync, 'usernames': {first: BANK_SERIAL, second: BANK_SERIAL}})
+            update(state, {**sync, 'accounts': {first: peer(BANK_SERIAL, PASSWORD), second: peer(BANK_SERIAL, PASSWORD)}})
         namespace = host['status'].__globals__
         with TemporaryDirectory() as temporary, patch.dict(namespace, {
                 'STATE': Path(temporary), 'unit_status': lambda *_: ({'ActiveState': 'active'}, {}), 'addresses': lambda: [
@@ -276,10 +307,12 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             self.assertEqual({row['username']: row['connected'] for row in status['peers']},
                              {BANK_SERIAL: True, GATEWAY_SERIAL: False})
             self.assertNotIn(PASSWORD, json.dumps(status))
+            self.assertNotIn(peer(GATEWAY_SERIAL, 'Another-Key')['nt_hash'], json.dumps(status))
             host['save_state'](state)
             accounts = pptp_ppp.Accounts(Path(temporary) / 'state.json')
             self.assertEqual(str(accounts.get(BANK_SERIAL).address), original_address)
-            self.assertEqual(accounts.get(GATEWAY_SERIAL).password, PASSWORD + 'x')
+            self.assertEqual(accounts.get(GATEWAY_SERIAL).nt_hash.hex(), peer(GATEWAY_SERIAL, 'Another-Key')['nt_hash'])
+            self.assertEqual(accounts.get(BANK_SERIAL).nt_hash.hex(), peer(BANK_SERIAL, PASSWORD + 'x')['nt_hash'])
             revoked = update(state, {'action': 'revoke_peer', 'device_id': first})
             self.assertNotIn(first, host['active_accounts'](update(revoked, sync)))
             restored = update(revoked, {'action': 'restore_peer', 'device_id': first})
@@ -288,11 +321,13 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
     def test_new_account_is_available_without_a_listener_restart(self):
         host = runpy.run_path(str(HOST_SCRIPT))
         first, second = uuid4().hex, uuid4().hex
-        request = {'action': 'sync', 'password': PASSWORD, 'legacy_revoked': [], 'usernames': {first: BANK_SERIAL}}
+        request = {'action': 'sync', 'legacy_revoked': [], 'accounts': {first: peer(BANK_SERIAL, PASSWORD)}}
         state = host['desired_state']({'enabled': True, 'peers': {}}, request)
-        expanded = host['desired_state'](state, {**request, 'usernames': {first: BANK_SERIAL, second: GATEWAY_SERIAL}})
-        rotated = host['desired_state'](expanded, {**request, 'password': 'Updated-Key',
-                                                   'usernames': {first: BANK_SERIAL, second: GATEWAY_SERIAL}})
+        enroll = {**request, 'accounts': {**request['accounts'], second: peer(GATEWAY_SERIAL, PASSWORD)}}
+        expanded = host['desired_state'](state, enroll)
+        rotated = host['desired_state'](expanded, {**enroll, 'accounts': {
+            **enroll['accounts'], first: peer(BANK_SERIAL, 'Updated-Key'),
+        }})
         with TemporaryDirectory() as temporary, patch.dict(host['apply'].__globals__, {
                 'STATE': Path(temporary), 'service_active': lambda: True, 'status': lambda *_: {},
         }) as namespace:
@@ -300,7 +335,7 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             namespace['command'] = lambda *args, **kwargs: commands.append(args)
             host['apply'](state, expanded, '192.0.2.10')
             accounts = pptp_ppp.Accounts(Path(temporary) / 'state.json')
-            self.assertEqual(accounts.get(GATEWAY_SERIAL).password, PASSWORD)
+            self.assertEqual(accounts.get(GATEWAY_SERIAL).nt_hash.hex(), peer(GATEWAY_SERIAL, PASSWORD)['nt_hash'])
             self.assertEqual(commands, [])
             host['apply'](expanded, rotated, '192.0.2.10')
             self.assertEqual(commands, [('/usr/bin/systemctl', 'restart', host['SERVICE'])])
@@ -308,8 +343,7 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
     def test_reapplying_firewall_preserves_only_configured_live_tunnels(self):
         host = runpy.run_path(str(HOST_SCRIPT))
         namespace = host['apply_firewall'].__globals__
-        state = {'enabled': True, 'password': PASSWORD,
-                 'peers': {'bank': {'address': '10.243.84.10', 'username': BANK_SERIAL}}}
+        state = {'enabled': True, 'peers': {'bank': {'address': '10.243.84.10', **peer(BANK_SERIAL, PASSWORD)}}}
         links = [
             {'ifname': 'ogpptp123', 'ifindex': 6,
              'addr_info': [{'local': host['LOCAL'], 'address': '10.243.84.10'}]},
