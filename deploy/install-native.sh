@@ -313,9 +313,32 @@ server {
 NGINX
 install_nginx "$scratch/https.conf" /etc/nginx/conf.d/opengoip-ip-https.conf
 if [[ $with_pptp == true ]]; then
+    pptp_preference=$(
+        set -a
+        source "$env_file"
+        set +a
+        runuser -u opengoip -- "$release/bin/python" -I - <<'PY'
+from goipcontrol.database import Connection
+from goipcontrol.settings import Settings
+
+with Connection(Settings()) as db:
+    last = db.execute("SELECT detail FROM audit WHERE action='pptp.enable' "
+                      "AND detail IN ('true','false') ORDER BY _row_order DESC LIMIT 1").fetchone()
+print('disabled' if last and last['detail'] == 'false' else 'enabled')
+PY
+    )
+    /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp initialize-startup "$pptp_preference"
     systemctl enable opengoip-pptp.service opengoip-pptp-control.socket opengoip-pptp-sync.timer
 fi
 systemctl enable --now opengoip.target
+
+if [[ $with_pptp == true ]] && /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp enabled; then
+    if systemctl is-active --quiet opengoip-pptp.service; then
+        printf 'PPTP is listening on %s:1723.\n' "$server_ip"
+    else
+        printf '%s\n' 'PPTP did not start. Check Device VPN in the portal or run journalctl -u opengoip-pptp.service -b.' >&2
+    fi
+fi
 
 for service in serve gateway-listen remote-sim-listen provision-listen; do
     systemctl is-active --quiet "opengoip@$service.service" || fail "Check journalctl -u opengoip@$service.service."

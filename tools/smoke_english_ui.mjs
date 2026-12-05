@@ -35,8 +35,9 @@ try {
   let softsimWrites = 0;
   const pptpDevice = 'a'.repeat(32);
   const pptpSerial = 'GOIP1E1BT160110648';
-  const pptp = {available: true, active: true, enabled: true, server: '192.0.2.10',
+  const pptp = {available: true, active: false, enabled: true, server: '192.0.2.10',
     sim_server: '10.243.84.1', peers: [], revoked: [], waiting: [],
+    startup_error: 'The VPS does not expose /dev/ppp.',
     password_sources: [pptpDevice], password_source: null, password_status: 'choose_source',
     firewall: {backend: 'nftables', tcp_1723: 'missing', gre: 'present'}};
   console.on('jsdomError', error => {
@@ -61,7 +62,14 @@ try {
             return Response.json({ok: true});
           }
           if (options.method === 'PATCH') {
-            assert.deepEqual(JSON.parse(options.body), {password_source: pptpDevice});
+            const body = JSON.parse(options.body);
+            if (body.enabled) {
+              assert.deepEqual(body, {enabled: true});
+              pptp.active = true;
+              pptp.startup_error = null;
+              return Response.json({ok: true});
+            }
+            assert.deepEqual(body, {password_source: pptpDevice});
             pptp.password_source = pptpDevice;
             pptp.password_status = 'ready';
             pptp.peers = [{device_id: pptpDevice, username: pptpSerial, address: '10.243.84.10', connected: false}];
@@ -109,6 +117,10 @@ try {
       !document.querySelector('#content .loading'), hash);
     english(document.querySelector('#content').textContent, hash);
     if (hash === '#pptp') {
+      assert.match(document.querySelector('#pptp-result').textContent, /\/dev\/ppp/);
+      document.querySelector('#pptp-start').click();
+      await waitFor(() => document.querySelector('#pptp-result')?.hidden && !document.querySelector('#pptp-start'),
+        'PPTP startup retry');
       assert.match(document.querySelector('#content').textContent, /10\.243\.84\.1:56012/);
       assert.equal(document.querySelector('#pptp-firewall-tcp').textContent, 'Rule missing');
       assert.equal(document.querySelector('#pptp-firewall-gre').textContent, 'Rule present');

@@ -140,6 +140,57 @@ class PptpTests(PostgresCase):
 
 
 class PptpHostTests(unittest.TestCase):
+    def test_installer_enables_fresh_and_legacy_default_off_state_once(self):
+        host = runpy.run_path(str(HOST_SCRIPT))
+        with TemporaryDirectory() as temporary, patch.dict(host['read_state'].__globals__, {'STATE': Path(temporary)}):
+            state_path = Path(temporary) / 'state.json'
+            for existing in (None, {'enabled': False, 'peers': {'bank': {'address': '10.243.84.10'}}}):
+                with self.subTest(existing=existing):
+                    state_path.unlink(missing_ok=True)
+                    if existing:
+                        host['save_state'](existing)
+                    host['initialize_startup'](previously_disabled=False)
+                    initialized = host['read_state']()
+                    self.assertTrue(initialized['enabled'])
+                    self.assertEqual(initialized['peers'], existing['peers'] if existing else {})
+                    host['save_state']({**initialized, 'enabled': False})
+                    host['initialize_startup'](previously_disabled=False)
+                    self.assertFalse(host['read_state']()['enabled'])
+            host['save_state']({'enabled': False, 'peers': {}})
+            host['initialize_startup'](previously_disabled=True)
+            self.assertFalse(host['read_state']()['enabled'])
+
+    def test_ready_checks_the_system_iproute2_binary_and_records_failures(self):
+        host = runpy.run_path(str(HOST_SCRIPT))
+        with TemporaryDirectory() as temporary, patch.dict(host['wait_for_listener'].__globals__, {
+            'STATE': Path(temporary),
+        }) as namespace:
+            def listening(*args):
+                self.assertEqual(args, ('/usr/bin/ss', '-H', '-ltnp', 'src 192.0.2.10 sport = :1723'))
+                return subprocess.CompletedProcess(args, 0, stdout='users:(("pptpd",pid=42,fd=3))')
+
+            namespace['command'] = listening
+            host['wait_for_listener']('192.0.2.10', 42)
+            self.assertIsNone(host['startup_error']())
+
+            def missing(*_):
+                raise FileNotFoundError
+
+            namespace['command'] = missing
+            with self.assertRaisesRegex(SystemExit, 'iproute2'):
+                host['wait_for_listener']('192.0.2.10', 42)
+            self.assertIn('iproute2', host['startup_error']())
+
+    def test_missing_ppp_device_reports_the_vps_prerequisite(self):
+        host = runpy.run_path(str(HOST_SCRIPT))
+        with TemporaryDirectory() as temporary, patch.dict(host['prepare'].__globals__, {
+            'STATE': Path(temporary), 'PPP_DEVICE': Path(temporary) / 'ppp',
+            'command': lambda *args, **kwargs: None,
+        }):
+            with self.assertRaisesRegex(SystemExit, '/dev/ppp'):
+                host['prepare']('192.0.2.10')
+            self.assertIn('/dev/ppp', host['startup_error']())
+
     def test_upgrade_preserves_address_and_provisions_shared_password_by_serial(self):
         host = runpy.run_path(str(HOST_SCRIPT))
         update = host['desired_state']
@@ -282,4 +333,20 @@ class PptpHostTests(unittest.TestCase):
                 with self.assertRaises(host['RequestError']):
                     host['apply'](original, disabled, '192.0.2.10')
                 self.assertEqual(host['read_state'](), disabled)
-                self.assertEqual(calls, ['stop', 'show'])
+                self.assertEqual(calls, ['is-active', 'stop', 'show'])
+
+    def test_disabling_after_failed_start_clears_the_startup_diagnostic(self):
+        host = runpy.run_path(str(HOST_SCRIPT))
+        with TemporaryDirectory() as temporary, patch.dict(host['apply'].__globals__, {
+                'STATE': Path(temporary), 'service_active': lambda: False, 'status': lambda state, _: state,
+        }) as namespace:
+            calls = []
+            namespace['command'] = lambda *args, **kwargs: calls.append(args[1])
+            error_file = Path(temporary) / 'startup-error'
+            error_file.write_text('ppp_missing\n')
+            original = {'enabled': True, 'peers': {}, 'startup_default_applied': True}
+            disabled = {**original, 'enabled': False}
+            host['apply'](original, disabled, '192.0.2.10')
+            self.assertEqual(host['read_state'](), disabled)
+            self.assertFalse(error_file.exists())
+            self.assertEqual(calls, ['stop'])

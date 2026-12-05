@@ -55,6 +55,7 @@ def decode_reply(reply):
         return {
             'available': True, 'enabled': result['enabled'], 'active': result['active'],
             'server': result['server'], 'sim_server': result['sim_server'],
+            'startup_error': result.get('startup_error'),
             'firewall': {key: firewall.get(key, 'unknown') for key in ('backend', 'tcp_1723', 'gre')},
             'revoked': result.get('revoked', []),
             'peers': [{key: peer[key] for key in ('device_id', 'username', 'address', 'connected')}

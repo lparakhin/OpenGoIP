@@ -17,6 +17,7 @@ import time
 
 STATE = Path('/var/lib/opengoip-pptp')
 RUN = Path('/run/opengoip-pptp')
+PPP_DEVICE = Path('/dev/ppp')
 POOL = ipaddress.IPv4Network('10.243.84.0/24')
 LOCAL = str(POOL[1])
 SERVICE = 'opengoip-pptp.service'
@@ -26,6 +27,14 @@ ID = re.compile('[0-9a-f]{32}')
 USERNAME = re.compile('[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
 PASSWORD = re.compile(r'[A-Za-z0-9_.@+!%:,=/\-]{1,128}')
 MAX_REQUEST = 256 * 1024
+STARTUP_ERRORS = {
+    'ppp_missing': 'The VPS does not expose /dev/ppp. Enable PPP support on the VPS.',
+    'ppp_unavailable': 'The PPTP service cannot open /dev/ppp. Check PPP permissions on the VPS.',
+    'route_overlap': f'The PPTP subnet {POOL} overlaps a route on the VPS.',
+    'isolation_failed': 'PPTP could not load its tunnel firewall rules. Check the service journal.',
+    'readiness_check': 'PPTP could not check TCP 1723. Check iproute2 and the service journal.',
+    'listener_timeout': 'The PPTP daemon did not listen on TCP 1723. Check the service journal.',
+}
 
 
 class RequestError(Exception):
@@ -60,6 +69,28 @@ def save_state(state):
     write_file(STATE / 'state.json', json.dumps(state) + '\n')
 
 
+def initialize_startup(previously_disabled):
+    with (STATE / 'control.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        state = read_state()
+        if not state.get('startup_default_applied'):
+            state['enabled'] = state['enabled'] or not previously_disabled
+            state['startup_default_applied'] = True
+            save_state(state)
+
+
+def startup_error():
+    try:
+        return STARTUP_ERRORS.get((STATE / 'startup-error').read_text().strip())
+    except FileNotFoundError:
+        return None
+
+
+def fail_startup(reason):
+    write_file(STATE / 'startup-error', reason + '\n')
+    sys.exit(STARTUP_ERRORS[reason])
+
+
 def service_active():
     return command('/usr/bin/systemctl', 'is-active', '--quiet', SERVICE, check=False).returncode == 0
 
@@ -90,6 +121,7 @@ def status(state, public):
     return {
         'available': True, 'enabled': state['enabled'], 'active': active,
         'server': public, 'sim_server': LOCAL,
+        'startup_error': None if active else startup_error(),
         'firewall': firewall_status(),
         'peers': [
             {'device_id': ident, 'username': peer['username'], 'address': peer['address'],
@@ -158,29 +190,33 @@ def apply(state, updated, public):
     if changed:
         save_state(updated)
     try:
+        was_active = service_active()
         if updated['enabled']:
             previous = active_accounts(state)
             current = active_accounts(updated)
             restart = (state.get('password') != updated.get('password') and previous
                        or any(current.get(ident) != peer for ident, peer in previous.items()))
-            if not service_active():
+            if not was_active:
                 command('/usr/bin/systemctl', 'start', SERVICE, timeout=16)
             elif restart:
                 command('/usr/bin/systemctl', 'restart', SERVICE, timeout=16)
             elif previous != current:
                 write_chap(updated)
-        elif not updated['enabled'] and (state['enabled'] or service_active()):
+        elif state['enabled'] or was_active:
             command('/usr/bin/systemctl', 'stop', SERVICE, timeout=20)
-            result = command('/usr/bin/systemctl', 'show', '-p', 'Result', '--value', SERVICE)
-            if result.stdout.strip() != 'success':
-                raise RequestError(503, 'PPTP shutdown did not finish. Check the opengoip-pptp service journal.')
+            if was_active:
+                result = command('/usr/bin/systemctl', 'show', '-p', 'Result', '--value', SERVICE)
+                if result.stdout.strip() != 'success':
+                    raise RequestError(503, 'PPTP shutdown did not finish. Check the opengoip-pptp service journal.')
+            (STATE / 'startup-error').unlink(missing_ok=True)
     except (OSError, subprocess.SubprocessError):
         if not updated['enabled']:
             raise RequestError(503, 'PPTP shutdown did not finish. Check the opengoip-pptp service journal.') from None
         if changed:
             save_state(state)
+        failure = startup_error()
         command('/usr/bin/systemctl', 'restart' if state['enabled'] else 'stop', SERVICE, check=False, timeout=16)
-        raise RequestError(503, 'PPTP could not apply the change. Check the opengoip-pptp service journal.') from None
+        raise RequestError(503, failure or 'PPTP could not apply the change. Check the opengoip-pptp service journal.') from None
     return status(updated, public)
 
 
@@ -284,24 +320,45 @@ def write_chap(state):
 
 
 def prepare(public):
-    if not Path('/dev/ppp').is_char_device():
+    (STATE / 'startup-error').unlink(missing_ok=True)
+    if not PPP_DEVICE.is_char_device():
         command('/usr/sbin/modprobe', 'ppp_generic', check=False)
-    if not Path('/dev/ppp').is_char_device():
-        sys.exit('This VPS does not expose /dev/ppp.')
+    if not PPP_DEVICE.is_char_device():
+        fail_startup('ppp_missing')
+    try:
+        with PPP_DEVICE.open('r+b', buffering=0):
+            pass
+    except OSError:
+        fail_startup('ppp_unavailable')
     command('/usr/sbin/modprobe', 'ppp_mppe', check=False)
     routes = json.loads(command('/usr/sbin/ip', '-j', '-4', 'route', 'show', 'table', 'all').stdout)
     for route in routes:
         destination = route.get('dst', 'default')
         if (destination != 'default' and not route.get('dev', '').startswith('ogpptp')
                 and POOL.overlaps(ipaddress.IPv4Network(destination, strict=False))):
-            sys.exit(f'PPTP subnet {POOL} overlaps a VPS route.')
+            fail_startup('route_overlap')
     write_chap(read_state())
     write_file(RUN / 'pptpd.conf',
                f'listen {public}\n'
                'delegate\nconnections 240\nnoipparam\n'
                'option /etc/ppp/opengoip-options\nppp /usr/local/libexec/opengoip-pptp-pppd\n')
     with firewall_lock():
-        command('/usr/sbin/nft', '-f', '-', data=firewall(public))
+        try:
+            command('/usr/sbin/nft', '-f', '-', data=firewall(public))
+        except (OSError, subprocess.SubprocessError):
+            fail_startup('isolation_failed')
+
+
+def wait_for_listener(public, pid):
+    try:
+        for _ in range(25):
+            sockets = command('/usr/bin/ss', '-H', '-ltnp', f'src {public} sport = :1723').stdout
+            if f'pid={pid},' in sockets:
+                return
+            time.sleep(0.1)
+    except (OSError, subprocess.SubprocessError):
+        fail_startup('readiness_check')
+    fail_startup('listener_timeout')
 
 
 def peer_link(action, interface, local, remote):
@@ -320,6 +377,9 @@ def main():
     action = sys.argv[1]
     if action == 'enabled':
         return 0 if read_state()['enabled'] else 1
+    if action == 'initialize-startup' and len(sys.argv) == 3 and sys.argv[2] in ('enabled', 'disabled'):
+        initialize_startup(sys.argv[2] == 'disabled')
+        return 0
     if action == 'clear':
         with firewall_lock():
             try:
@@ -335,12 +395,7 @@ def main():
     if action == 'prepare':
         prepare(public)
     elif action == 'ready':
-        for _ in range(25):
-            sockets = command('/usr/sbin/ss', '-H', '-ltnp', f'src {public} sport = :1723').stdout
-            if f'pid={int(sys.argv[2])},' in sockets:
-                return 0
-            time.sleep(0.1)
-        sys.exit('PPTP did not listen on TCP 1723.')
+        wait_for_listener(public, int(sys.argv[2]))
     elif action == 'control':
         control(public)
     else:
