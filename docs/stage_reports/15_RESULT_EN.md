@@ -951,3 +951,11 @@ The root account synchronization returns the assigned address of each active acc
 | Requirements | Verification |
 |---|---|
 | SEC-03, OPS-04 | The PostgreSQL fixtures cover account synchronization, source admission on the four native services, and removal of restored address grants. An isolated nftables check verified that direct UDP reached the listeners and packets with a tunnel source on another interface were dropped. In a separate loopback test, 50 clients from one source passed MS-CHAPv2, closed the connections, and passed MS-CHAPv2 again. Each group needed 28 retries. `bash tools/check_pptp_systemd.sh` passed on Ubuntu 24.04 with systemd 255 and no `tmp.mount`. The physical devices, the site NAT, and the firmware display of error 649 require a field check. |
+
+## PPTP source guard status
+
+The VPS firewall panel shows whether both tunnel source rules are active in `opengoip_pptp_source`. The check also runs when the PPTP listener is disabled and when UFW or firewalld manages PPTP ingress. The panel shows the recovery command if the rules are missing and PPTP is stopped. [Firewall](../../deploy/native/opengoip-ports) · [Device VPN](../../portal/app.js)
+
+| Requirements | Verification |
+|---|---|
+| SEC-03, OPS-04 | The PostgreSQL and portal DOM fixtures check the reported status, the recovery instruction while PPTP is disabled, and verification after the firewall rules are applied. An isolated nftables check covers a missing table, a missing rule, and recovery after a full ruleset flush. |

@@ -67,7 +67,7 @@ def decode_reply(reply):
             'startup_error': result.get('startup_error'),
             'sim_listener': {'listening': [mode for mode in sim.get('listening', []) if mode in TRANSPORTS],
                              'error': sim.get('error', 'The Remote SIM listener status is unavailable.')},
-            'firewall': {key: firewall.get(key, 'unknown') for key in ('backend', 'tcp_1723', 'gre')},
+            'firewall': {key: firewall.get(key, 'unknown') for key in ('backend', 'tcp_1723', 'gre', 'source_guard')},
             'session_replacements': [
                 {key: alert[key] for key in ('username', 'previous_ip', 'new_ip', 'throttled', 'observed_at')}
                 for alert in result.get('session_replacements', [])

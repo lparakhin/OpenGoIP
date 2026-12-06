@@ -41,7 +41,7 @@ try {
     sim_listener: {listening: [], error: 'The Remote SIM listener service is not running.'},
     sim_settings: {ports: {tcp: {port: 56012, base_port: 56012}, tcp_rc4: {port: 56212, base_port: 56012}},
       devices: {[pptpDevice]: {kind: 'gateway', base_id: 90111, transport: 'tcp_rc4', data_format: 'long'}}},
-    firewall: {backend: 'nftables', tcp_1723: 'missing', gre: 'present'}};
+    firewall: {backend: 'nftables', tcp_1723: 'missing', gre: 'present', source_guard: 'missing'}};
   console.on('jsdomError', error => {
     if (!String(error.message).includes('Could not parse CSS')) failures.push(String(error.message));
   });
@@ -64,6 +64,7 @@ try {
           if (path === '/api/v1/server/pptp/firewall' && options.method === 'POST') {
             assert.deepEqual(JSON.parse(options.body), {});
             pptp.firewall.tcp_1723 = 'present';
+            pptp.firewall.source_guard = 'present';
             return Response.json({ok: true});
           }
           if (options.method === 'PATCH') {
@@ -119,6 +120,15 @@ try {
       assert.equal(document.querySelector('#pptp-listener').textContent, 'Failed');
       assert.match(document.querySelector('#pptp-diagnostic').textContent, /\/dev\/net\/tun/);
       assert.equal(document.querySelector('#pptp-sim-server').hidden, true);
+      assert.equal(document.querySelector('#pptp-firewall-source-guard').textContent, 'Rules missing or incomplete');
+      pptp.enabled = false;
+      pptp.listener_state = 'disabled';
+      await waitFor(() => document.querySelector('#pptp-listener')?.textContent === 'Disabled', 'PPTP disabled');
+      assert.match(document.querySelector('#pptp-firewall-source-help').textContent, /systemctl restart opengoip-ports\.service/);
+      assert.equal(document.querySelector('#pptp-firewall-apply').disabled, true);
+      pptp.enabled = true;
+      pptp.listener_state = 'failed';
+      await waitFor(() => !document.querySelector('#pptp-start')?.hidden, 'PPTP startup retry available');
       document.querySelector('#pptp-start').click();
       assert.equal(document.querySelector('#pptp-listener').textContent, 'Starting');
       await waitFor(() => document.querySelector('#pptp-listener')?.textContent === 'Running', 'PPTP startup retry');
@@ -138,8 +148,11 @@ try {
       assert.match(document.querySelector('#pptp-sim-details').textContent, /90111/);
       assert.equal(document.querySelector('#pptp-firewall-tcp').textContent, 'Rule missing');
       assert.equal(document.querySelector('#pptp-firewall-gre').textContent, 'Rule present');
+      assert.match(document.querySelector('#pptp-firewall-source-help').textContent, /Apply firewall rules/);
       document.querySelector('#pptp-firewall-apply').click();
       await waitFor(() => document.querySelector('#pptp-firewall-tcp')?.textContent === 'Rule present', 'PPTP firewall repair');
+      assert.equal(document.querySelector('#pptp-firewall-source-guard').textContent, 'Rules present');
+      assert.equal(document.querySelector('#pptp-firewall-source-help').hidden, true);
       assert.match(document.querySelector('#pptp-accounts').textContent, /Waiting for an accepted RADMIN registration/);
       pptp.peers = [{device_id: pptpDevice, username: pptpSerial, address: '10.243.84.10', connected: false}];
       await waitFor(() => document.querySelector('[data-pptp-revoke]'), 'PPTP device account');

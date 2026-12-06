@@ -2,8 +2,13 @@
 set -euo pipefail
 
 address=${GOIP_SERVER_IPV4:?No server address was detected}
-tcp=(80 443 1920 3977 8443 56012 56212)
+device_tcp=(1920 3977 56012 56212)
+tcp=(80 443 8443 "${device_tcp[@]}")
 udp=(44444 56011 56211)
+pptp_source_table=opengoip_pptp_source
+pptp_network=10.243.84.0/24
+pptp_interfaces='ogpptp*'
+pptp_source_priority=-11
 mode=${1:-native}
 case "$mode" in
     native|pptp-open|pptp-close|pptp-status) ;;
@@ -53,7 +58,7 @@ manage_pptp_firewalld() {
         for rule in "${rules[@]}"; do
             states+=("$(rule_status firewall-cmd --zone="$zone" --query-rich-rule="$rule")")
         done
-        print_pptp_status firewalld "${states[@]}"
+        manage_nft firewalld "${states[@]}"
     elif [[ $mode == pptp-open ]]; then
         zone=$(uplink_zone)
         for rule in "${rules[@]}"; do firewall-cmd --zone="$zone" --add-rich-rule="$rule"; done
@@ -88,7 +93,7 @@ manage_pptp_ufw() {
             iptables -w 5 -I ufw-before-input "${rule[@]}"
         fi
     done
-    if [[ $mode == pptp-status ]]; then print_pptp_status ufw "${states[@]}"; fi
+    if [[ $mode == pptp-status ]]; then manage_nft ufw "${states[@]}"; fi
 }
 
 rule_status() {
@@ -101,35 +106,41 @@ rule_status() {
     fi
 }
 
-print_pptp_status() {
-    printf '{"backend":"%s","tcp_1723":"%s","gre":"%s"}\n' "$1" "$2" "$3"
-}
-
 protect_pptp_sources() {
     # Keep the device source policy valid even when the PPTP service is stopped.
-    nft -f - <<'NFT'
-add table inet opengoip_pptp_source
-delete table inet opengoip_pptp_source
-table inet opengoip_pptp_source {
+    local IFS=,
+    nft -f - <<NFT
+add table inet $pptp_source_table
+delete table inet $pptp_source_table
+table inet $pptp_source_table {
     chain input {
-        type filter hook input priority filter - 11; policy accept;
-        ip saddr 10.243.84.0/24 iifname != "ogpptp*" tcp dport { 1920, 3977, 56012, 56212 } counter drop
-        ip saddr 10.243.84.0/24 iifname != "ogpptp*" udp dport { 44444, 56011, 56211 } counter drop
+        type filter hook input priority $pptp_source_priority; policy accept;
+        ip saddr $pptp_network iifname != "$pptp_interfaces" tcp dport { ${device_tcp[*]} } counter drop
+        ip saddr $pptp_network iifname != "$pptp_interfaces" udp dport { ${udp[*]} } counter drop
     }
 }
 NFT
 }
 
-allow_nft() {
-    python3 - "$mode" "$address" "${tcp[*]}" "${udp[*]}" <<'PY'
+manage_nft() {
+    python3 - "$mode" "$address" "${tcp[*]}" "${udp[*]}" "${device_tcp[*]}" \
+        "$pptp_source_table" "$pptp_network" "$pptp_interfaces" "$pptp_source_priority" "$@" <<'PY'
 import ipaddress
 import json
 import subprocess
 import sys
 
-mode, address, tcp, udp = sys.argv[1:]
+mode, address, tcp, udp, device_tcp, guard_table, network, interfaces, priority, *ingress_status = sys.argv[1:]
 address = str(ipaddress.IPv4Address(address))
-objects = json.loads(subprocess.check_output(['nft', '-j', '-a', 'list', 'ruleset']))['nftables']
+reported_ingress = dict(zip(('backend', 'tcp_1723', 'gre'), ingress_status))
+try:
+    objects = json.loads(subprocess.check_output(['nft', '-j', '-a', 'list', 'ruleset']))['nftables']
+except (OSError, ValueError, subprocess.SubprocessError):
+    if not ingress_status:
+        raise
+    # UFW and firewalld ingress checks can succeed when nftables is unavailable.
+    print(json.dumps({**reported_ingress, 'source_guard': 'unknown'}))
+    sys.exit(0)
 
 
 def match(protocol, field, value):
@@ -156,6 +167,32 @@ def managed_ingress(rule, tag, condition):
     return observed == expected
 
 
+def source_guard_status():
+    def in_guard(item):
+        return item.get('family') == 'inet' and item.get('table') == guard_table
+
+    if not any(table.get('family') == 'inet' and table.get('name') == guard_table
+               and 'dormant' not in table.get('flags', ()) for item in objects if (table := item.get('table'))):
+        return 'missing'
+    guard_chain = {'name': 'input', 'type': 'filter', 'hook': 'input', 'prio': int(priority), 'policy': 'accept'}
+    if not any(in_guard(chain) and all(chain.get(key) == value for key, value in guard_chain.items())
+               for item in objects if (chain := item.get('chain'))):
+        return 'missing'
+    subnet = ipaddress.IPv4Network(network)
+    source = match('ip', 'saddr', {'prefix': {'addr': str(subnet.network_address), 'len': subnet.prefixlen}})
+    outside_tunnel = {'match': {'left': {'meta': {'key': 'iifname'}}, 'op': '!=', 'right': interfaces}}
+    expected = [
+        [source, outside_tunnel, match(protocol, 'dport', {'set': sorted(map(int, ports.split()))}), {'drop': None}]
+        for protocol, ports in (('tcp', device_tcp), ('udp', udp))
+    ]
+    rules = [
+        [expr for expr in rule.get('expr', ()) if 'counter' not in expr]
+        for item in objects if (rule := item.get('rule')) and in_guard(rule) and rule.get('chain') == 'input'
+    ]
+    # Check the first two rules so an earlier verdict cannot bypass the guard.
+    return 'present' if len(rules) >= 2 and all(rule in rules[:2] for rule in expected) else 'missing'
+
+
 if mode == 'native':
     # Earlier installations included TCP 1723 in the application rule and used a separate GRE rule.
     remove = {'opengoip-tcp', 'opengoip-udp', 'opengoip-pptp-gre'}
@@ -170,16 +207,20 @@ else:
 chains = {
     (chain['family'], chain['table'], chain['name'])
     for item in objects if (chain := item.get('chain', {})).get('hook') == 'input'
-    and chain['family'] in ('ip', 'inet') and chain['table'] not in ('opengoip_pptp', 'opengoip_pptp_source')
+    and chain['family'] in ('ip', 'inet') and chain['table'] not in ('opengoip_pptp', guard_table)
 }
 if mode == 'pptp-status':
-    result = {'backend': 'nftables'}
-    for label, (tag, condition) in zip(('tcp_1723', 'gre'), pptp_rules.items()):
-        covered = {
-            (rule['family'], rule['table'], rule['chain'])
-            for item in objects if (rule := item.get('rule')) and managed_ingress(rule, tag, condition)
-        }
-        result[label] = 'not_required' if not chains else 'present' if chains <= covered else 'missing'
+    if ingress_status:
+        result = reported_ingress
+    else:
+        result = {'backend': 'nftables'}
+        for label, (tag, condition) in zip(('tcp_1723', 'gre'), pptp_rules.items()):
+            covered = {
+                (rule['family'], rule['table'], rule['chain'])
+                for item in objects if (rule := item.get('rule')) and managed_ingress(rule, tag, condition)
+            }
+            result[label] = 'not_required' if not chains else 'present' if chains <= covered else 'missing'
+    result['source_guard'] = source_guard_status()
     print(json.dumps(result))
     sys.exit(0)
 changes = []
@@ -209,5 +250,5 @@ if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; t
 elif command -v ufw >/dev/null && grep -qx 'Status: active' <<< "$(LC_ALL=C ufw status)"; then
     if [[ $mode == native ]]; then allow_ufw; else manage_pptp_ufw; fi
 else
-    allow_nft
+    manage_nft
 fi

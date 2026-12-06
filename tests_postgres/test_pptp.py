@@ -169,7 +169,7 @@ class PptpTests(PostgresCase):
         self.assertIsNone(accounts[self.gateway])
 
     def test_firewall_apply_requires_admin_and_records_the_action(self):
-        firewall = {'backend': 'nftables', 'tcp_1723': 'present', 'gre': 'missing'}
+        firewall = {'backend': 'nftables', 'tcp_1723': 'present', 'gre': 'missing', 'source_guard': 'missing'}
         current = {'status': 200, 'data': {
             'available': True, 'active': True, 'enabled': True, 'peers': [],
             'server': '192.0.2.10', 'sim_server': '10.243.84.1',
@@ -408,7 +408,8 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             {'ifname': 'eth0', 'ifindex': 8,
              'addr_info': [{'local': host['LOCAL'], 'address': '10.243.84.10'}]},
         ]
-        current = {'active': True, 'firewall': {'backend': 'nftables', 'tcp_1723': 'present', 'gre': 'present'}}
+        current = {'active': True, 'firewall': {'backend': 'nftables', 'tcp_1723': 'present',
+                                                'gre': 'present', 'source_guard': 'present'}}
         with TemporaryDirectory() as temporary, patch.dict(namespace, {
             'STATE': Path(temporary), 'service_active': lambda: True, 'addresses': lambda: links,
             'status': lambda *_: current,
@@ -442,6 +443,9 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
                 with self.assertRaises(host['RequestError']) as unverified:
                     host['apply_firewall'](state, '192.0.2.10')
                 self.assertEqual(unverified.exception.status, 503)
+                current['firewall'].update(gre='present', source_guard='missing')
+                with self.assertRaisesRegex(host['RequestError'], 'tunnel source guard could not be verified'):
+                    host['apply_firewall'](state, '192.0.2.10')
 
     def test_replacement_status_is_recent_and_refuses_symlinks(self):
         host = self.load_host()
