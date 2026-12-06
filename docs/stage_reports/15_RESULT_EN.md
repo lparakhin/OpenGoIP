@@ -909,3 +909,11 @@ The native PPTP listener and local control service keep UID 0 and limit capabili
 | Requirements | Verification |
 |---|---|
 | SEC-03, OPS-04 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` passed. `systemd-analyze verify` checked the units in a test filesystem. `systemd-tmpfiles --create` created the lock with mode `0600`. The missing TUN test checks that the service reports the VPS prerequisite without trying to load a module. A live tunnel on the VPS still requires verification. |
+
+## PPTP connection limits and session recovery
+
+The PPTP nftables table limits new TCP SYN packets by source IPv4 address and across all sources. The listener limits concurrent TCP connections and retains a smaller limit before PPP authentication. It waits up to 3 seconds for the complete first PPTP request and 10 seconds for a call request. A successful MS-CHAPv2 response replaces the previous tunnel for the assigned address. The old session closes its TUN interface before the new one can use the address. Late cleanup of the old session preserves the new owner. An active tunnel sends LCP Echo Requests every 10 seconds and closes after three unanswered probes. Valid incoming tunnel data also confirms liveness. [TCP admission](../../goipcontrol/pptp_server.py) · [PPP](../../goipcontrol/pptp_ppp.py) · [Firewall](../../deploy/native/opengoip-pptp)
+
+| Requirements | Verification |
+|---|---|
+| SEC-03, OPS-04 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` passed. The socket fixtures check the first-message deadline and connection limits. The PPP tests check a failed login, session replacement, late cleanup, and unanswered LCP Echo. `nft --check` accepted the production rules. An isolated Linux network test used lower rates to observe both drops and continued traffic on an established connection and on TCP 56012. Device checks on the VPS remain open. |

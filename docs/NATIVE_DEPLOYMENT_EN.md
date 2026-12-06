@@ -80,6 +80,8 @@ An upgrade from the Poptop runtime switches the listener to `goipcontrol.pptp_se
 
 The **VPS firewall** panel shows the host firewall backend and the current OpenGoIP rules for TCP 1723 and GRE. Use **Refresh** to check them again. If the firewall was reloaded with PPTP running, use **Apply firewall rules** to restore the allowances and tunnel isolation while keeping authenticated PPP sessions. The panel checks the VPS rules. The provider firewall has its own policy.
 
+OpenGoIP limits new SYN packets on TCP 1723 to 4 per second per source IPv4 address and 32 per second in total. The burst limits are 24 and 64 packets. The listener accepts up to 32 simultaneous TCP connections per source and 288 in total. Before authentication, the limits are 8 per source and 48 in total. The client must send the complete PPTP Start-Control-Connection-Request in 3 seconds. A new valid login replaces the previous session for that device. The client keeps its assigned tunnel IPv4 address.
+
 If the listener is enabled and offline, check the startup message in **Device VPN** and select **Start** after you correct the cause. The installer prints the PPTP state and the Remote SIM endpoints when both services are ready. The installation can complete with a PPTP startup error so the portal remains available. Check `journalctl -u opengoip-pptp.service -b --no-pager -n 60` for the daemon and host firewall messages.
 
 On an upgrade from `7b3b87f2`, the native installer replaces its earlier tagged nftables entry. Check for legacy permanent permissions for TCP 1723 and GRE in UFW or firewalld before relying on the PPTP switch to close ingress. Those rules have the same form as administrator rules.

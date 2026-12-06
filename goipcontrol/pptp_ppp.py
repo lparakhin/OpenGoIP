@@ -25,6 +25,7 @@ IPV4 = 0x0021
 MPPE = 0x00fd
 CONFIGURE, ACK, NAK, REJECT = 1, 2, 3, 4
 TERMINATE, TERMINATE_ACK = 5, 6
+ECHO_REQUEST, ECHO_REPLY = 9, 10
 MPPE_128 = bytes.fromhex('12 06 01 00 00 40')
 MPPE_40 = bytes.fromhex('12 06 01 00 00 20')
 MPPE_KEY_LENGTHS = {MPPE_128: 16, MPPE_40: 8}
@@ -36,6 +37,8 @@ STATE = Path('/var/lib/opengoip-pptp/state.json')
 FIREWALL_HOOK = '/usr/local/libexec/opengoip-pptp'
 NEGOTIATION_TIMEOUT = 45
 RETRY_INTERVAL = 3
+LCP_ECHO_INTERVAL = 10
+LCP_ECHO_FAILURES = 3
 TUNSETIFF = 0x400454ca
 IFF_TUN = 0x0001
 IFF_NO_PI = 0x1000
@@ -73,7 +76,7 @@ class Account:
 class Accounts:
     def __init__(self, path=STATE):
         self.path = path
-        self.claimed = set()
+        self.claimed = {}
         self.dummy_hash = secrets.token_bytes(16)
 
     def get(self, username):
@@ -93,14 +96,15 @@ class Accounts:
             return None
         return None
 
-    def claim(self, address):
-        if address in self.claimed:
-            return False
-        self.claimed.add(address)
-        return True
+    def claim(self, address, session):
+        previous = self.claimed.get(address)
+        self.claimed[address] = session
+        if previous is not None and previous is not session:
+            previous.finish()
 
-    def release(self, address):
-        self.claimed.discard(address)
+    def release(self, address, session):
+        if self.claimed.get(address) is session:
+            del self.claimed[address]
 
 
 def run_network(*args):
@@ -183,6 +187,8 @@ class PppSession:
         self.receive_mppe_option = MPPE_128
         self.transmit_mppe = None
         self.receive_mppe = None
+        self.echo_id = None
+        self.missed_echoes = 0
 
     def send(self, protocol, code, ident, body):
         self.transmit(ppp_packet(protocol, pack('!BBH', code, ident, 4 + len(body)) + body))
@@ -207,6 +213,18 @@ class PppSession:
             self.send(protocol, code, ident, body)
         self.timer = self.loop.call_later(RETRY_INTERVAL, self.retry)
 
+    def echo(self):
+        if self.done.is_set():
+            return
+        if self.missed_echoes >= LCP_ECHO_FAILURES:
+            self.finish()
+            return
+        self.identifier = (self.identifier + 1) & 255
+        self.echo_id = self.identifier
+        self.missed_echoes += 1
+        self.send(LCP, ECHO_REQUEST, self.echo_id, self.magic)
+        self.timer = self.loop.call_later(LCP_ECHO_INTERVAL, self.echo)
+
     def deliver(self, frame):
         if self.done.is_set():
             return
@@ -228,8 +246,12 @@ class PppSession:
         if protocol == LCP and code == TERMINATE:
             self.send(LCP, TERMINATE_ACK, ident, body)
             self.done.set()
-        elif protocol == LCP and code == 9 and len(body) >= 4:
-            self.send(LCP, 10, ident, self.magic + body[4:])
+        elif protocol == LCP and code == ECHO_REQUEST and len(body) >= 4:
+            self.missed_echoes = 0
+            self.send(LCP, ECHO_REPLY, ident, self.magic + body[4:])
+        elif protocol == LCP and code == ECHO_REPLY and ident == self.echo_id and len(body) >= 4:
+            self.missed_echoes = 0
+            self.echo_id = None
         elif protocol == CHAP and code == 2:
             self.authenticate(ident, body)
         elif protocol == CCP and code == 14 and self.account:
@@ -273,7 +295,7 @@ class PppSession:
             self.receive_mppe = pptp_crypto.StatelessMppe(receive_key[:MPPE_KEY_LENGTHS[self.receive_mppe_option]])
             self.link = self.make_link(self.account.address, self.peer_mru, self.send_ip)
             self.timer.cancel()
-            self.timer = None
+            self.timer = self.loop.call_later(LCP_ECHO_INTERVAL, self.echo)
 
     def evaluate(self, protocol, body):
         offered = list(options(body))
@@ -345,11 +367,12 @@ class PppSession:
         expected = pptp_crypto.nt_response(password_hash, challenge)
         del self.pending[CHAP]
         valid = hmac.compare_digest(expected, body[25:49])
-        if not valid or account is None or not self.accounts.claim(account.address):
+        if not valid or account is None:
             self.send(CHAP, 4, ident, b'E=691 R=0 C=' + self.challenge.hex().upper().encode() + b' V=3 M=Access denied')
             self.done.set()
             return
         self.account = account
+        self.accounts.claim(account.address, self)
         hash_hash = pptp_crypto.md4(password_hash)
         self.mppe_keys = pptp_crypto.mppe_server_keys(hash_hash, expected)
         success = pptp_crypto.authenticator_response(hash_hash, expected, challenge) + b' M=Access granted'
@@ -370,18 +393,25 @@ class PppSession:
             return
         protocol, body = ppp_protocol(result)
         if protocol == IPV4 and len(body) <= self.our_mru and ipv4_matches(body, self.account.address, 12):
+            self.missed_echoes = 0
             self.link.send(body)
 
     async def wait(self):
         await self.done.wait()
 
-    async def close(self):
+    def finish(self):
+        self.done.set()
         if self.timer is not None:
             self.timer.cancel()
+            self.timer = None
+        link, self.link = self.link, None
+        account, self.account = self.account, None
         try:
-            if self.link is not None:
-                self.link.close()
+            if link is not None:
+                link.close()
         finally:
-            if self.account is not None:
-                self.accounts.release(self.account.address)
-            self.done.set()
+            if account is not None:
+                self.accounts.release(account.address, self)
+
+    async def close(self):
+        self.finish()
