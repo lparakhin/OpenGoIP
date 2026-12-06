@@ -61,12 +61,12 @@ The native firmware protocols have their own security properties. The legacy SMS
 
 ### Native TCP connection limits
 
-| Listener | Pending registration | Pending per source IPv4 address | Registered |
+| Listener | Pending authentication | Pending per source IPv4 address | Authenticated |
 |---|---:|---:|---:|
 | RADMIN | 32 | 8 | 256 |
 | Remote SIM TCP and TCP with RC4 combined | 64 | 32 | 512 |
 
-When a source fills its pending quota, the listener closes its oldest pending connection. When the total pending quota fills, the listener closes the oldest pending connection across sources. The listener then admits the incoming connection for authentication. When the registered quota fills, **Device connections** reports `tcp_registered_limit` for a new registration that reaches this limit. Registered connections use their own quota, including for devices behind one NAT.
+When a source fills its pending quota, the listener closes its oldest pending connection. When the total pending quota fills, the listener closes the oldest pending connection across sources. The listener then admits the incoming connection for authentication. When the authenticated quota fills, **Device connections** reports `tcp_registered_limit`. Authenticated connections use a shared quota across sources. In Remote SIM, the first valid signed startup report can move a slot to that quota before registration. A SIM Bank slot still waits for A1 before it can relay card traffic.
 
 ## Add the optional PPTP device VPN
 

@@ -50,8 +50,9 @@ def operation(method,path,summary,body=None,read='object',public=False,descripti
 
 operation('get','/health','Portal process health',public=True)
 operation('post','/api/v1/login','Sign in','Login',public=True,
-          description='At most five failed attempts per minute per IP. The username has a progressive retry delay after five failures. '
-                      'Returns a cookie and csrf.')
+          description='Sign-in has separate source IP limits for recognized and unrecognized browsers. After five failures, '
+                      'the retry delay applies to the recognized browser or to the username for unrecognized browsers. '
+                      'A successful sign-in returns session and browser cookies and a CSRF token.')
 paths['/api/v1/login']['post']['responses']['429']={
     'description':'Sign-in rate or concurrency limit',
     'headers':{'Retry-After':{'schema':{'type':'integer','minimum':1},

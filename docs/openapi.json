@@ -124,7 +124,7 @@
     "/api/v1/login": {
       "post": {
         "summary": "Sign in",
-        "description": "At most five failed attempts per minute per IP. The username has a progressive retry delay after five failures. Returns a cookie and csrf.",
+        "description": "Sign-in has separate source IP limits for recognized and unrecognized browsers. After five failures, the retry delay applies to the recognized browser or to the username for unrecognized browsers. A successful sign-in returns session and browser cookies and a CSRF token.",
         "responses": {
           "200": {
             "description": "Success",

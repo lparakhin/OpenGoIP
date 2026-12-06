@@ -20,7 +20,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,fmt,*args):
         # Do not log request bodies or URL parameters.
         pass
-    def send(self,status,value,headers=None):
+    def send(self,status,value,headers=None,*,cookies=()):
         raw=json.dumps(value,ensure_ascii=False).encode()
         self.send_response(status)
         self.send_header('Content-Type','application/json; charset=utf-8')
@@ -29,6 +29,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         for key,val in (headers or {}).items():self.send_header(key,val)
+        for cookie in cookies:self.send_header('Set-Cookie',cookie)
         self.end_headers();self.wfile.write(raw)
     def body(self):
         try:size=int(self.headers.get('Content-Length','0'))
@@ -54,8 +55,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.command=='GET' and path=='/health':self.send(200,{'portal':'ok','mode':'development'});return
             if self.command=='POST' and path=='/api/v1/login':
                 auth.check_origin(self.headers.get('Origin'), self.headers.get('Host'))
-                value, token = auth.sign_in(db, self.body(), self.client_address[0])
-                self.send(200, value, {'Set-Cookie': auth.session_cookie(token, self.server.secure_cookie)})
+                cookie = auth.cookie_value(self.headers.get('Cookie', ''), auth.KNOWN_BROWSER_COOKIE)
+                value, token, browser = auth.sign_in(db, self.body(), self.client_address[0], cookie)
+                self.send(200, value, cookies=(auth.session_cookie(token, self.server.secure_cookie),
+                                               auth.known_browser_cookie(browser)))
                 return
             user = auth.session(db, self.headers.get('Cookie', ''))
             if self.command=='GET' and path=='/api/v1/me':

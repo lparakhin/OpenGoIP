@@ -1,4 +1,4 @@
-"""Separate pending TCP handshakes from registered device connections."""
+"""Separate pending TCP handshakes from authenticated device connections."""
 
 import asyncio
 from threading import Lock

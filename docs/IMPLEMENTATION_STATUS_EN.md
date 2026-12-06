@@ -6,6 +6,8 @@ Stage 01 defined the [architecture decisions](ARCHITECTURE_DECISIONS_EN.md) and 
 
 Stage 02 added a FastAPI backend with PostgreSQL, migrations, a SQLite import, and compatible portal routes. See the [development guide](POSTGRESQL_DEVELOPMENT_EN.md) and [stage report](stage_reports/02_RESULT_EN.md). Production deployment and hardware admission are pending. Device requests remain in `waiting_adapter`.
 
+A signed cookie gives a previously recognized browser its own sign-in limits. The audit log records username delays for attempts from unrecognized browsers. [Security guide](SECURITY_AND_REMOTE_ACCESS_EN.md#8-portal-sign-in-limits)
+
 Stage 03 added sites, device profiles, SIM sources, and group permissions to PostgreSQL. A synthetic worker verifies durable attempts, leases, fencing, outbox events, and restart recovery. See the [inventory and jobs guide](INVENTORY_AND_JOBS_EN.md) and [stage report](stage_reports/03_RESULT_EN.md).
 
 Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage 15 connects the ledger to the native UDP listener. Schema 35 adds the GoIP-1 bench profile for gateway-generated multipart SMS and one-shot USSD. The listener saves authenticated incoming SMS and USSD notifications. Hardware acceptance remains pending. [Lab guide](SMS_USSD_LAB_EN.md) · [Stage report](stage_reports/15_RESULT_EN.md#goip-1-sms-and-ussd-bench-profile)
@@ -45,6 +47,8 @@ The **SIM Bank slots** table, assignment form, and API use the same physical SIM
 The GoIP line shows the saved ATR and the recent trace of its authorized card exchanges. The plain TCP listener can retain a partial GET RESPONSE block for the reviewed Long Command profile. [Stage report](stage_reports/15_RESULT_EN.md#physical-get-response-framing-and-trace-retention)
 
 When an active bank slot becomes unavailable, the relay notifies the assigned GoIP session. The connection log includes authenticated SIM Bank state and identity report types. [Stage report](stage_reports/15_RESULT_EN.md#sim-bank-card-loss-and-gateway-notification)
+
+Remote SIM moves an authenticated startup connection out of its pending quota. A bank slot starts relaying after A1. The loopback test covers 32 SMBT32 slots and a GoIP line at the same source address. [Stage report](stage_reports/15_RESULT_EN.md#native-tcp-admission)
 
 The physical Long Command relay supports one eligible gateway repeat of A50 or of a file GET RESPONSE. The server keeps the exchange deadline and checks both authenticated connections. [Stage report](stage_reports/15_RESULT_EN.md#gateway-repeats-during-physical-sim-startup)
 

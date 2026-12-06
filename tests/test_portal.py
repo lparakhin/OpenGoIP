@@ -107,10 +107,15 @@ class HTTPTests(unittest.TestCase):
     def request(self,method,path,body=None,headers=None):
         conn=http.client.HTTPConnection('127.0.0.1',self.server.server_port)
         conn.request(method,path,None if body is None else json.dumps(body),{'Content-Type':'application/json',**(headers or {})})
-        r=conn.getresponse();raw=r.read();result=(r.status,dict(r.getheaders()),raw);conn.close();return result
+        r=conn.getresponse();raw=r.read();response_headers=dict(r.getheaders())
+        response_headers['cookies']=r.headers.get_all('Set-Cookie', [])
+        result=(r.status,response_headers,raw);conn.close();return result
     def login(self):
         status,h,b=self.request('POST','/api/v1/login',{'username':'qa','password':'Portal-Test-2026!'})
-        self.assertEqual(status,200);return {'Cookie':h['Set-Cookie'].split(';')[0],'X-CSRF-Token':json.loads(b)['csrf'],'Idempotency-Key':'test-http'}
+        self.assertEqual(status,200)
+        cookie, = [value.split(';')[0] for value in h['cookies'] if value.startswith('goip_session=')]
+        self.assertTrue(any(value.startswith('goip_known_browser=') for value in h['cookies']))
+        return {'Cookie':cookie,'X-CSRF-Token':json.loads(b)['csrf'],'Idempotency-Key':'test-http'}
     def test_unauthorized(self):self.assertEqual(self.request('GET','/api/v1/devices')[0],401)
     def test_login_and_csrf(self):
         h=self.login();status,_,body=self.request('POST','/api/v1/groups',{'name':'HTTP group'},h);self.assertEqual(status,200)

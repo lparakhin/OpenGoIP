@@ -158,8 +158,11 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
         if path == '/api/v1/login':
             auth.check_origin(origin, host)
             ip = request.client.host if request.client else 'unknown'
-            value, token = auth.sign_in(db, parse_body(request, data), ip)
-            return response(value, headers={'Set-Cookie': auth.session_cookie(token, settings.secure_cookie)})
+            cookie = auth.cookie_value(request.headers.get('cookie', ''), auth.KNOWN_BROWSER_COOKIE)
+            value, token, browser = auth.sign_in(db, parse_body(request, data), ip, cookie)
+            result = response(value, headers={'Set-Cookie': auth.session_cookie(token, settings.secure_cookie)})
+            result.headers.append('Set-Cookie', auth.known_browser_cookie(browser))
+            return result
 
         user = auth.session(db, request.headers.get('cookie', ''))
         request.state.actor_id = user['id']

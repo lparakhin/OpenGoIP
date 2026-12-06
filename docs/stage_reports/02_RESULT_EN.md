@@ -27,7 +27,9 @@ Stage 02 implemented the FastAPI and PostgreSQL foundation. The original stdlib/
 
 IAM-01/03/05, API-A04, and SEC-04 are verified for the updated sign-in path. Migration `047_login_throttles.sql` adds the shared attempt state and preserves active source IP failure records. `portal/auth.py` verifies passwords outside write transactions. The portal uses short transactions to reserve attempts and record the results without the shared PostgreSQL write lock. The OpenAPI sign-in operation documents the `Retry-After` header.
 
-`GOIP_TEST_MODULE=test_login_throttle bash tools/test_postgres.sh` passed four tests. The tests cover sign-in while another transaction holds the shared write lock, concurrent attempts, delays across source IPs, dummy password verification, upgrade from schema 46, and an account disabled during verification. The foundation suite also checks the HTTP response and the legacy SQLite import.
+`GOIP_TEST_MODULE=test_login_throttle bash tools/test_postgres.sh` passed five tests. The tests cover sign-in while another transaction holds the shared write lock, concurrent attempts, delays across source IPs, dummy password verification, upgrade from schema 46, and an account disabled during verification. The foundation suite also checks the HTTP response and the legacy SQLite import.
+
+For IAM-01/03/05 and SEC-04, `portal/auth.py` also issues a signed browser cookie on a successful sign-in. Recognized browsers have separate retry limits and still need the password. The audit log records delays from unrecognized browsers. A sign-in test verifies that an administrator can use a recognized browser while another browser at the same address is delayed. It also checks the audit entry, the cookie flags, rejection of a modified cookie, and invalidation on a password change.
 
 ## Remaining work
 

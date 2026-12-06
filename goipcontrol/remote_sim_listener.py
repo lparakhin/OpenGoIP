@@ -136,6 +136,14 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     if early_card_data:
         observation = 'bank_startup_data_observed'
     early_module_report = frame.source_role == wire.MODULE and observation is not None
+    requires_registration = path_request or observation or frame.command in wire.RELAY_COMMANDS
+    if (requires_registration and transport.startswith('tcp')
+            and not (established or early_card_data or early_module_report)):
+        return failure('registration_required')
+    # Take authenticated capacity before the shared write lock. A signed startup report can
+    # precede A1, which still controls registration and makes the relay session live.
+    if promote is not None and not promote():
+        return failure('tcp_registered_limit')
     registered_at = None
     smbt32 = False
     with db.write_transaction():
@@ -147,15 +155,11 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
         tcp_line = frame.source_role == wire.MODULE and connection_id is not None
         if tcp_line and established and current['tcp_connection_id'] != connection_id:
             return failure('stale_connection')
-        if registration and not established and promote is not None and not promote():
-            return failure('tcp_registered_limit')
-        if path_request or observation or frame.command in wire.RELAY_COMMANDS:
-            if (transport.startswith('tcp') and not (established or early_card_data or early_module_report)) or (
-                transport.startswith('udp') and not db.execute(
+        if requires_registration:
+            if transport.startswith('udp') and not db.execute(
                     "SELECT 1 FROM remote_sim_credentials WHERE generation=? AND last_seen>clock_timestamp()-interval '120 seconds'",
                     (entry['generation'],),
-                ).fetchone()
-            ):
+            ).fetchone():
                 return failure('registration_required')
             if observation or (path_request and transport not in native_sim_relay.TCP_MODES):
                 device_connections.write(
@@ -650,10 +654,11 @@ class SimConnections:
                             bank_update = relay_session.bank_update = asyncio.Event()
                             if route := self.relay.physical_route(relay_session):
                                 route.authorized_until = -loop.time()
+                        promote = partial(self.admission.promote, writer) if admitted is None else None
                         result = await asyncio.to_thread(
                             register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1],
                             connection_id=connection_id, established=established, startup_identities=startup_identities,
-                            connect=self.connect, promote=lambda: self.admission.promote(writer),
+                            connect=self.connect, promote=promote,
                         )
                 except asyncio.IncompleteReadError as error:
                     if established and not error.partial:
