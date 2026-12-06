@@ -110,8 +110,8 @@
     },
     {
       "path": "deploy/auto-provision.compose.yaml",
-      "bytes": 635,
-      "sha256": "a201f24bc96383870b2733766479803a06ee6875b94ea14f08e9517b899212f3"
+      "bytes": 681,
+      "sha256": "9fa2c45bba238d3c1c9bd0735aa115ac4f917c550c45f0b5c4df8109ddde129b"
     },
     {
       "path": "deploy/bootstrap-ip-vps.sh",
@@ -120,13 +120,13 @@
     },
     {
       "path": "deploy/gateway-registration.compose.yaml",
-      "bytes": 740,
-      "sha256": "b758609f060b9cfedb94e60bfa6d5a96c6c213c9e3f722b2dd3fb2e78a0a77ce"
+      "bytes": 786,
+      "sha256": "80636babbfa82d9c97c3b937878134e5d078814152db56b918f9927fee441c72"
     },
     {
       "path": "deploy/install-native.sh",
-      "bytes": 16612,
-      "sha256": "adc1d257a4813858e4c7507d2a3e3e45fd3b7ca94fd7b54539266c04d3e25b60"
+      "bytes": 17802,
+      "sha256": "8662c3e31aafac3e38f7909ff55b1e9eed13846e01a54353538a2e9d04d6e265"
     },
     {
       "path": "deploy/native/opengoip-admin",
@@ -220,8 +220,8 @@
     },
     {
       "path": "deploy/remote-sim-registration.compose.yaml",
-      "bytes": 950,
-      "sha256": "7f4b9f638d03c7c2dd2e3b4fe0b1f046e889a240e7d4d44883828ecf71a925b7"
+      "bytes": 996,
+      "sha256": "d0f877850a07bc28efa57106d0c3056f162ecc1b0fe403dad1c18e14798ebfb7"
     },
     {
       "path": "deploy/rollout-postgres.sh",
@@ -390,8 +390,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 35611,
-      "sha256": "e657ed1cf97e2a0b65b62e44164bf0686cc9b0364197c14968cc8deef1603e99"
+      "bytes": 36697,
+      "sha256": "cda2f726202fa8fdcf4629e31a897c8bc0287a082b9f9029e5fa839fdf879b68"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -745,8 +745,8 @@
     },
     {
       "path": "goipcontrol/__main__.py",
-      "bytes": 8127,
-      "sha256": "a39c779ca56f5a13bf8cac423b00f64adb9054dbaf26a8030838d8664e3e70c1"
+      "bytes": 8260,
+      "sha256": "72abbed7a86f85632209f54814940de3d714e18cd3a3037aa9f395b0104611d9"
     },
     {
       "path": "goipcontrol/activity.py",
@@ -810,8 +810,8 @@
     },
     {
       "path": "goipcontrol/device_networks.py",
-      "bytes": 944,
-      "sha256": "12455fcb89f5be0ae9a04d30baa17c41d61010682bbef41539bff3edfb06c15e"
+      "bytes": 1459,
+      "sha256": "49a736b7642e23a33d638afae44a4bfc36ddc5d1c732ddb646e27faa91a67661"
     },
     {
       "path": "goipcontrol/device_setup.py",
@@ -131087,6 +131087,11 @@
       "path": "tests/test_core.py",
       "bytes": 7379,
       "sha256": "f5e7027d4ee1c9224607a1ed8168025084dc6ab495483bb151d5f6e552c10a4c"
+    },
+    {
+      "path": "tests/test_device_networks.py",
+      "bytes": 1118,
+      "sha256": "37c35cc687795e3dac760a80b9e4203ca6e28745fe1a157a0a3262757ddb7c77"
     },
     {
       "path": "tests/test_english_language.py",

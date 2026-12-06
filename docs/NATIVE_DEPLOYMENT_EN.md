@@ -21,12 +21,14 @@ Run these steps as root on the VPS. Use an unused directory at `/srv/opengoip`.
 
 2. Allow the required ports in the VPS provider firewall if it is enabled. Use the [port table](#ports-and-certificates).
 
-3. Run the installer from the checkout.
+3. Run the installer from the checkout. Replace the example with the public IPv4 addresses or networks that your gateways and SIM Banks connect from. Separate several entries with commas.
 
    ```bash
    cd /srv/opengoip &&
-   bash deploy/install-native.sh
+   bash deploy/install-native.sh --device-network 198.51.100.0/24
    ```
+
+   The native listeners admit only these sources. The installer saves them as `GOIP_DEVICE_NETWORK` in `/etc/opengoip/platform.env`. With `--with-pptp`, it also admits the PPTP tunnel pool `10.243.84.0/24`. For gateways with changing public addresses, use the [PPTP device VPN](#add-the-optional-pptp-device-vpn). Use `--device-network 0.0.0.0/0` only if you accept device connections from every IPv4 source.
 
 4. Create the administrator in the new database. Enter the password at the prompt.
 
@@ -36,7 +38,7 @@ Run these steps as root on the VPS. Use an unused directory at `/srv/opengoip`.
 
 5. Follow [Verify the installation](#verify-the-installation). Open the HTTPS URL from the installer and sign in.
 
-The installer sets up PostgreSQL, systemd services, and Nginx directly on the VPS. The portal listens on loopback. Devices connect to the native sockets on the public IPv4 interface. The installer starts the services at boot.
+The installer sets up PostgreSQL, systemd services, and Nginx directly on the VPS. The portal listens on loopback. Devices connect to the native sockets on the public IPv4 interface from the networks in `GOIP_DEVICE_NETWORK`. The installer starts the services at boot.
 
 ## Ports and certificates
 
@@ -240,6 +242,8 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
    For an installation with a local certificate, use `bash deploy/install-native.sh --local-cert`. The default command uses Let's Encrypt.
 
+   If `/etc/opengoip/platform.env` has no `GOIP_DEVICE_NETWORK` line, add `--device-network` with the device source networks once. Earlier releases admitted every IPv4 source on the native listeners, and the listeners do not start without this setting. Use `--device-network 0.0.0.0/0` to keep the earlier behavior deliberately. Later upgrades keep the saved value. Pass `--device-network` again to replace it.
+
    The installer keeps the existing database and wrapping keys and applies any pending migrations. Use the existing portal account. The installer supports `--restore` for an empty recovery database.
 
    The installer compares the portal assets in the Python package with the checkout before it switches releases. It reads the HTTPS entry page and compares the script at the URL in that page with the checkout. The script file name includes part of its SHA-256 hash. The installer prints the script URL and the full hash. Reload any portal tabs that were open during the upgrade.
@@ -296,6 +300,7 @@ The service checks confirm that the portal and the listeners are ready. Use **De
 
    ```bash
    sudo bash deploy/install-native.sh \
+     --device-network 198.51.100.0/24 \
      --restore /path/to/verified-backup \
      --keys-from /srv/opengoip/data/ops/portal.env
    ```

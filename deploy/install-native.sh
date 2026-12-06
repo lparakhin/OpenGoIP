@@ -16,6 +16,9 @@ tls_mode=acme
 with_pptp=false
 backup=
 keys=
+device_network=
+# Matches POOL in goipcontrol/pptp_ppp.py and deploy/native/opengoip-pptp.
+pptp_pool=10.243.84.0/24
 
 fail() {
     printf '%s\n' "$*" >&2
@@ -46,7 +49,8 @@ while (( $# )); do
         --with-pptp) with_pptp=true; shift ;;
         --restore) [[ $# -ge 2 ]] || fail 'Specify a backup directory.'; backup=$2; shift 2 ;;
         --keys-from) [[ $# -ge 2 ]] || fail 'Specify the previous portal environment file.'; keys=$2; shift 2 ;;
-        --help) printf '%s\n' 'Usage: install-native.sh [--local-cert] [--with-pptp] [--restore BACKUP --keys-from PORTAL_ENV]'; exit ;;
+        --device-network) [[ $# -ge 2 ]] || fail 'Specify the device source networks.'; device_network=${2// /}; shift 2 ;;
+        --help) printf '%s\n' 'Usage: install-native.sh [--device-network NETWORKS] [--local-cert] [--with-pptp] [--restore BACKUP --keys-from PORTAL_ENV]'; exit ;;
         *) fail "Unknown option: $1" ;;
     esac
 done
@@ -56,6 +60,20 @@ done
 [[ ! $keys || -r $keys ]] || fail 'The previous portal environment file is unavailable.'
 [[ ! $backup || -d $backup ]] || fail 'The database backup directory is unavailable.'
 [[ -r $source_dir/uv.lock ]] || fail 'Run the installer from an OpenGoIP source checkout.'
+if [[ $device_network ]]; then
+    python3 -I - "$device_network" <<'PY' || fail 'Use --device-network with IPv4 addresses or networks separated by commas.'
+import ipaddress
+import sys
+
+try:
+    for item in sys.argv[1].split(','):
+        ipaddress.IPv4Network(item)
+except ValueError:
+    sys.exit(1)
+PY
+elif ! grep -qs '^GOIP_DEVICE_NETWORK=.' "$env_file"; then
+    fail 'Specify the device source networks, for example --device-network 198.51.100.0/24. Use --device-network 0.0.0.0/0 only to admit every source deliberately.'
+fi
 
 install -d -m 0700 "$config"
 exec 9>"$config/install.lock"
@@ -133,6 +151,13 @@ else
         printf '\nGOIP_SERVER_IPV4=%s\n' "$server_ip" >> "$env_file"
     fi
 fi
+networks=${device_network:-$(sed -n 's/^GOIP_DEVICE_NETWORK=//p' "$env_file" | tail -n 1)}
+# PPTP peers reach the listeners from their tunnel addresses.
+if [[ $with_pptp == true && ,$networks, != *,0.0.0.0/0,* && ,$networks, != *,$pptp_pool,* ]]; then
+    networks+=",$pptp_pool"
+fi
+sed -i '/^GOIP_DEVICE_NETWORK=/d' "$env_file"
+printf 'GOIP_DEVICE_NETWORK=%s\n' "$networks" >> "$env_file"
 
 if [[ ! -x $prefix/tools/bin/uv ]]; then
     python3 -m venv "$prefix/tools"
