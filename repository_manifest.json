@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository_version": "0.18-en",
-  "generated_on": "2026-12-05",
+  "generated_on": "2026-12-06",
   "files": [
     {
       "path": ".github/workflows/postgres-release.yml",
@@ -125,8 +125,8 @@
     },
     {
       "path": "deploy/install-native.sh",
-      "bytes": 16612,
-      "sha256": "adc1d257a4813858e4c7507d2a3e3e45fd3b7ca94fd7b54539266c04d3e25b60"
+      "bytes": 17089,
+      "sha256": "d6026609f39764331daae466a85f8c40cd76fb8511d1506bc0da4f1c676f3bb6"
     },
     {
       "path": "deploy/native/opengoip-admin",
@@ -160,8 +160,8 @@
     },
     {
       "path": "deploy/native/opengoip-pptp",
-      "bytes": 22378,
-      "sha256": "abdb3ef69430bbd0bddd1e8b0bd744664aac72606a34d477332c8391f5d4bd94"
+      "bytes": 22280,
+      "sha256": "637c6b1ab436143ad24cad79bb6760cdac929e6d65d62de940e5fafcd227322f"
     },
     {
       "path": "deploy/native/opengoip-pptp-control.socket",
@@ -170,8 +170,8 @@
     },
     {
       "path": "deploy/native/opengoip-pptp-control@.service",
-      "bytes": 462,
-      "sha256": "2dc638d96d19b2c4e2b847ba9480533ab975bb1bb7188c9c916932b5580f22c6"
+      "bytes": 672,
+      "sha256": "eb210cd5231e6d253d2657f63cb68083651ac17091a81861379d35593a04f9a8"
     },
     {
       "path": "deploy/native/opengoip-pptp-sync.timer",
@@ -179,9 +179,19 @@
       "sha256": "6f4ee3619b378f491a80ac40c4cbf090673f8e5165f8c735da0207ce51c9ccd0"
     },
     {
+      "path": "deploy/native/opengoip-pptp.modules-load.conf",
+      "bytes": 4,
+      "sha256": "56343424eabf5b3bfed7df07e8ec7703d405c47dc783163158f1e5e985061dd1"
+    },
+    {
       "path": "deploy/native/opengoip-pptp.service",
-      "bytes": 883,
-      "sha256": "31c0dcca504b792321eec007c0b70dce4cedee4e10e62aab2534d62968b43fb2"
+      "bytes": 1301,
+      "sha256": "9133a9470682c905992b82845d9ba0e90d7ae1472b0d2e570b165487b37c6f0e"
+    },
+    {
+      "path": "deploy/native/opengoip-pptp.tmpfiles.conf",
+      "bytes": 90,
+      "sha256": "8575f8e256cc4298c2614acc669bec0952a2f8b262bcb4d40e6e30b4cc812116"
     },
     {
       "path": "deploy/native/opengoip-prune.timer",
@@ -285,8 +295,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 28076,
-      "sha256": "d5688c6ff83dd31c50e594e97d4fee724069d221f681aa5b39f68e1c35b4d7f1"
+      "bytes": 28317,
+      "sha256": "87bd2539c8e98fe263231fd161c35471e8ab36fddd7373bdfbc6d5636e2fd7be"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -365,8 +375,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 25793,
-      "sha256": "f514f264662c067bf84d7efe7f44b7e5280cd9c30b826d575f0cc98fa7661632"
+      "bytes": 26039,
+      "sha256": "36da6e0b8531e4308b2cc2a582e07e4137bd1a857468a6015ee48c9aa6ea64fe"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -720,8 +730,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 148427,
-      "sha256": "adf1b9ff78df28fb144e7fc71f779d777be62325ffaa4f9bcba719272db31b4a"
+      "bytes": 149640,
+      "sha256": "89efc82fa84b445895be853d590e44f681daf62501e2d601d6a7e78a00ba64ea"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -131200,8 +131210,8 @@
     },
     {
       "path": "tests_postgres/test_pptp.py",
-      "bytes": 26990,
-      "sha256": "70449f35c1c213757817ba26f0aaca59a387732007d1bf8de5a0fb80e03b2be3"
+      "bytes": 27013,
+      "sha256": "95524e9f103c1cfd1caf21fdad1df82404127d24ef35149a73f9576f5c7d08bc"
     },
     {
       "path": "tests_postgres/test_remote_lab.py",

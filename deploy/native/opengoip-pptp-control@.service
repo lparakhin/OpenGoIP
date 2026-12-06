@@ -4,7 +4,7 @@ PartOf=opengoip.target
 
 [Service]
 Type=exec
-EnvironmentFile=/etc/opengoip/platform.env
+EnvironmentFile=/etc/opengoip/pptp.env
 StateDirectory=opengoip-pptp
 StateDirectoryMode=0700
 UMask=0077
@@ -12,9 +12,14 @@ StandardInput=socket
 StandardOutput=socket
 StandardError=journal
 RuntimeMaxSec=40
-ProtectSystem=strict
-ReadWritePaths=-/run/xtables.lock
-ProtectHome=yes
-PrivateTmp=yes
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
 NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+InaccessiblePaths=-/etc/opengoip -/var/lib/opengoip -/var/lib/postgresql -/run/postgresql
+ReadWritePaths=-/run/xtables.lock
 ExecStart=/usr/bin/python3 -I /usr/local/libexec/opengoip-pptp control

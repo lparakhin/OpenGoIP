@@ -172,3 +172,5 @@ Device VPN refreshes the PPTP listener state and reports startup failures. It sh
 The Device VPN account timer uses each device's own RADMIN password. It can enroll devices with an empty inventory serial when the accepted RADMIN registration identifies them by serial number. The portal displays accounts as they become available. [Stage 15 report](stage_reports/15_RESULT_EN.md#provision-pptp-accounts-from-radmin)
 
 The GoIP gateway reached CHAP Success on the VPS and requested 40-bit stateless MPPE. The PPP session now negotiates this mode from the device's CCP messages. [Stage 15 report](stage_reports/15_RESULT_EN.md#negotiate-40-bit-mppe-for-goip)
+
+The PPTP listener and its local control service use a systemd capability limit and a read-only system file tree. The installer prepares TUN and the host firewall lock. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-service-hardening)

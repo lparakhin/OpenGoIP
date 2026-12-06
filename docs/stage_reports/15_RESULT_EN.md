@@ -901,3 +901,11 @@ The VPS GRE capture for the GHSFVT-1.1-68-2 gateway shows CHAP Success, a statel
 | Requirements | Verification |
 |---|---|
 | DIST-05, SEC-03, SIM-06 | `PYTHONPATH=tests python3 -m unittest -v test_native_pptp` exercises the observed CCP and IPCP sequence, agreement before IPv4, and transfer in both directions. The MPPE-40 checks use the RFC initial key and packet vectors calculated independently with the Linux MPPE key schedule and OpenSSL RC4. Live device verification remains pending. [Linux MPPE reference](https://github.com/torvalds/linux/blob/master/drivers/net/ppp/ppp_mppe.c) · [Native tests](../../tests/test_native_pptp.py) |
+
+## PPTP service hardening
+
+The native PPTP listener and local control service keep UID 0 and limit capabilities to `CAP_NET_ADMIN` and `CAP_NET_RAW`. The units protect the system file tree and home directories. They block privilege gains and give each unit a private temporary directory. The PPTP state directory and the UFW lock are the writable host paths. The units read the server address from `pptp.env` and block access to the OpenGoIP configuration and database paths. The installer prepares the lock and loads TUN when necessary. The OS loads TUN and creates the lock at boot. [Listener unit](../../deploy/native/opengoip-pptp.service) · [Control unit](../../deploy/native/opengoip-pptp-control@.service) · [Installer](../../deploy/install-native.sh)
+
+| Requirements | Verification |
+|---|---|
+| SEC-03, OPS-04 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` passed. `systemd-analyze verify` checked the units in a test filesystem. `systemd-tmpfiles --create` created the lock with mode `0600`. The missing TUN test checks that the service reports the VPS prerequisite without trying to load a module. A live tunnel on the VPS still requires verification. |

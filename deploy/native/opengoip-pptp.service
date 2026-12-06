@@ -1,15 +1,26 @@
 [Unit]
 Description=OpenGoIP PPTP device server
-After=network-online.target nftables.service firewalld.service ufw.service opengoip-ports.service
+After=network-online.target nftables.service firewalld.service ufw.service opengoip-ports.service opengoip-pptp-control.socket
 Requires=opengoip-ports.service
 PartOf=opengoip.target nftables.service firewalld.service ufw.service
 
 [Service]
 Type=exec
-EnvironmentFile=/etc/opengoip/platform.env
+EnvironmentFile=/etc/opengoip/pptp.env
 StateDirectory=opengoip-pptp
 StateDirectoryMode=0700
 UMask=0077
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+InaccessiblePaths=-/etc/opengoip -/var/lib/opengoip -/var/lib/postgresql -/run/postgresql
+InaccessiblePaths=-/run/systemd/private -/run/opengoip-pptp-control.sock
+ReadWritePaths=-/run/xtables.lock
 ExecCondition=/usr/bin/python3 -I /usr/local/libexec/opengoip-pptp enabled
 ExecStartPre=/usr/bin/python3 -I /usr/local/libexec/opengoip-pptp prepare
 ExecStartPre=/usr/bin/python3 -I /usr/local/libexec/opengoip-pptp open-ingress

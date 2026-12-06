@@ -173,6 +173,14 @@ install -m 0644 "$native/"opengoip@.service "$native/"opengoip-{migrate,ports}.s
     "$native/opengoip.target" "$native/opengoip-prune.timer" /etc/systemd/system/
 if [[ $with_pptp == true ]]; then
     install -d -m 0700 /var/lib/opengoip-pptp
+    printf 'GOIP_SERVER_IPV4=%s\n' "$server_ip" > "$scratch/pptp.env"
+    install -m 0600 "$scratch/pptp.env" "$config/pptp.env"
+    install -D -m 0644 "$native/opengoip-pptp.modules-load.conf" /etc/modules-load.d/opengoip-pptp.conf
+    install -D -m 0644 "$native/opengoip-pptp.tmpfiles.conf" /etc/tmpfiles.d/opengoip-pptp.conf
+    systemd-tmpfiles --create /etc/tmpfiles.d/opengoip-pptp.conf
+    if [[ ! -c /dev/net/tun ]]; then
+        /usr/sbin/modprobe tun || true
+    fi
     install -m 0755 "$native/opengoip-pptp" /usr/local/libexec/
     install -m 0644 "$native/opengoip-pptp.service" "$native/opengoip-pptp-control.socket" \
         "$native/opengoip-pptp-control@.service" "$native/opengoip-pptp-sync.timer" /etc/systemd/system/

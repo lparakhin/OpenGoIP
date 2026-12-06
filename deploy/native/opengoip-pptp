@@ -400,8 +400,6 @@ table inet {TABLE} {{
 def prepare(public):
     (STATE / 'startup-error').unlink(missing_ok=True)
     if not TUN_DEVICE.is_char_device():
-        command('/usr/sbin/modprobe', 'tun', check=False)
-    if not TUN_DEVICE.is_char_device():
         fail_startup('tun_missing')
     try:
         with TUN_DEVICE.open('r+b', buffering=0):
