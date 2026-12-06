@@ -59,6 +59,15 @@ The default installation requests and renews a short-lived Let's Encrypt IPv4 ce
 
 The native firmware protocols have their own security properties. The legacy SMS password and the Auto-provision response travel in plaintext. The portal passwords, setup, and connection log use HTTPS.
 
+### Native TCP connection limits
+
+| Listener | Pending registration | Pending per source IPv4 address | Registered |
+|---|---:|---:|---:|
+| RADMIN | 32 | 8 | 256 |
+| Remote SIM TCP and TCP with RC4 combined | 64 | 32 | 512 |
+
+When a source fills its pending quota, the listener closes its oldest pending connection. When the total pending quota fills, the listener closes the oldest pending connection across sources. The listener then admits the incoming connection for authentication. When the registered quota fills, **Device connections** reports `tcp_registered_limit` for a new registration that reaches this limit. Registered connections use their own quota, including for devices behind one NAT.
+
 ## Add the optional PPTP device VPN
 
 The optional Device VPN uses the OpenGoIP PPTP server for the legacy clients in GoIP and SIM Bank firmware. The OpenGoIP modules handle control, enhanced GRE, PPP, MS-CHAPv2, and stateless MPPE. The service proposes 128-bit MPPE and supports 40-bit MPPE when an authenticated device requests it. The VPS must expose `/dev/net/tun` and let OpenGoIP create TUN interfaces and use raw GRE sockets. Installing the optional component starts PPTP and enables it at boot. An upgrade keeps an explicit **Disable** setting. Use this legacy protocol for device compatibility tests. [Site VPN procedure](RUNBOOK_EN.md#check-a-site-vpn-and-admit-a-remote-sim-path)

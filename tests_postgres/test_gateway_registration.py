@@ -1,5 +1,6 @@
 import asyncio
 import socket
+from unittest.mock import patch
 from uuid import uuid4
 
 from pydantic import SecretStr
@@ -80,6 +81,69 @@ class GatewayRegistrationTests(PostgresCase):
             with self.client() as viewer:
                 self.login(viewer, 'viewer')
                 self.assertEqual(viewer.get('/api/v1/device-connections').status_code, 403)
+
+    def test_radmin_pending_limits_protect_registered_session(self):
+        async def exercise():
+            allowed = DeviceNetworks('127.0.0.0/8')
+            listener = gateway_listener.RadminConnections(self.settings, bytes.fromhex('a1' * 32), allowed)
+            clients = []
+            tasks = set()
+            registered = RC4(b'fixture-radmin-key').update(b'RADMIN: fixture-gateway\n')
+
+            async def handle(reader, writer):
+                task = asyncio.current_task()
+                tasks.add(task)
+                try:
+                    await listener.handle(reader, writer)
+                finally:
+                    tasks.remove(task)
+
+            async with await asyncio.start_server(handle, '127.0.0.1', 0) as server:
+                address = server.sockets[0].getsockname()
+
+                async def connect(source):
+                    reader, writer = await asyncio.open_connection(*address, local_addr=(source, 0))
+                    clients.append(writer)
+                    return reader, writer
+
+                async def wait_for_active(expected):
+                    async with asyncio.timeout(3):
+                        while (self.device in listener.active) != expected:
+                            await asyncio.sleep(0.01)
+
+                try:
+                    active_reader, active_writer = await connect('127.0.0.1')
+                    active_writer.write(registered)
+                    await wait_for_active(True)
+                    original = listener.active[self.device]
+                    oldest_global, _ = await connect('127.0.0.1')
+                    oldest_source, _ = await connect('127.0.0.2')
+                    _, surviving = await connect('127.0.0.2')
+                    self.assertEqual(await asyncio.wait_for(oldest_source.read(1), 2), b'')
+                    self.assertFalse(oldest_global.at_eof())
+                    refusal, overflow = await connect('127.0.0.3')
+                    self.assertEqual(await asyncio.wait_for(oldest_global.read(1), 2), b'')
+                    overflow.write(registered)
+                    self.assertEqual(await asyncio.wait_for(refusal.read(1), 2), b'')
+                    self.assertIs(listener.active[self.device], original)
+                    self.assertFalse(active_reader.at_eof())
+                    active_writer.close()
+                    await wait_for_active(False)
+                    surviving.write(registered)
+                    await wait_for_active(True)
+                finally:
+                    for writer in clients:
+                        writer.close()
+                    await asyncio.gather(*(writer.wait_closed() for writer in clients))
+                    await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), 3)
+
+        with self.client() as admin:
+            headers = self.login(admin)
+            self.configure(admin, headers, 'radmin', 'fixture-radmin-key', source=None)
+            with patch.multiple(gateway_listener, PENDING_LIMIT=2, PENDING_PER_SOURCE=1, REGISTERED_LIMIT=1):
+                asyncio.run(exercise())
+            events = admin.get('/api/v1/device-connections?result=rejected').json()['items']
+            self.assertIn('tcp_registered_limit', {event['reason'] for event in events})
 
     def test_tunnel_sources_for_sms_and_radmin(self):
         key = bytes.fromhex('a1' * 32)

@@ -491,6 +491,7 @@ async function connectionPage(spec,ticket){
     bank_slot_idle_timeout:'The server closed the idle SIM Bank TCP session',
     bank_startup_data_ignored:'SIM Bank sent card data before slot registration',
     bank_startup_data_observed:'SIM Bank sent card data before slot registration',
+    tcp_registered_limit:'The listener is at its registered TCP connection limit',
     radmin_registration_invalid:'RADMIN credentials or registration format did not match',
     sms_registration_invalid:'SMS Server credentials or registration format did not match',
     sms_event_invalid:'SMS Server credentials or inbound event format did not match',

@@ -1,5 +1,5 @@
 import asyncio
-from contextlib import suppress
+from contextlib import AsyncExitStack, suppress
 from errno import ECONNRESET, ETIMEDOUT
 from functools import partial
 import socket
@@ -119,6 +119,70 @@ class RemoteSimRegistrationTests(PostgresCase):
                 line = next(row for row in admin.get('/api/v1/lines', params={'device_id':self.gateway}).json()['items']
                             if row['ordinal'] == 1)
                 self.assertEqual((line['reported_imei'], line['imei_report_source']), ('490154203237518', 'sim'))
+
+    def test_tcp_registration_limit_preserves_live_endpoint_across_transports(self):
+        async def exercise():
+            listener = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.0/8'))
+            clients = []
+            tasks = set()
+
+            async def handle(reader, writer, mode):
+                task = asyncio.current_task()
+                tasks.add(task)
+                try:
+                    await listener.handle(reader, writer, mode)
+                finally:
+                    tasks.remove(task)
+
+            async with AsyncExitStack() as stack:
+                servers = {}
+                for mode in ('tcp', 'tcp_rc4'):
+                    server = await asyncio.start_server(
+                        lambda reader, writer, mode=mode: handle(reader, writer, mode), '127.0.0.1', 0)
+                    servers[mode] = await stack.enter_async_context(server)
+
+                async def connect(mode, source='127.0.0.1'):
+                    reader, writer = await asyncio.open_connection(*servers[mode].sockets[0].getsockname(),
+                                                                  local_addr=(source, 0))
+                    clients.append(writer)
+                    return reader, writer
+
+                try:
+                    line, line_writer = await connect('tcp')
+                    a1 = self.packet(ID, 1, wire.MODULE, 'tcp')
+                    line_writer.write(a1)
+                    self.assertEqual(await asyncio.wait_for(line.readexactly(len(a1)), 3), a1)
+                    original = listener.relay.sessions[(wire.MODULE, ID)]
+                    old_pending, _ = await connect('tcp_rc4')
+                    replacement, replacement_writer = await connect('tcp', '127.0.0.2')
+                    self.assertEqual(await asyncio.wait_for(old_pending.read(1), 3), b'')
+                    replacement_writer.write(a1)
+                    self.assertEqual(await asyncio.wait_for(replacement.read(1), 3), b'')
+                    bank, bank_writer = await connect('tcp_rc4')
+                    bank_writer.write(self.packet(ID, 1, wire.BANK, 'tcp_rc4'))
+                    self.assertEqual(await asyncio.wait_for(bank.read(1), 3), b'')
+                    with Connection(self.settings) as db:
+                        current = db.execute('SELECT tcp_connection_id FROM remote_sim_credentials WHERE generation=?',
+                                             (original.generation,)).fetchone()
+                    self.assertEqual(current['tcp_connection_id'], original.connection_id)
+                    self.assertIs(listener.relay.sessions[(wire.MODULE, ID)], original)
+                    line_writer.write(a1)
+                    self.assertEqual(await asyncio.wait_for(line.readexactly(len(a1)), 3), a1)
+                finally:
+                    for writer in clients:
+                        writer.close()
+                    await asyncio.gather(*(writer.wait_closed() for writer in clients))
+                    await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), 3)
+
+        with self.client() as client:
+            headers = self.login(client)
+            self.provision(client, headers, self.gateway, 'tcp', source='')
+            self.provision(client, headers, self.bank, 'tcp_rc4', source='')
+            with patch.multiple(remote_sim_listener, PENDING_LIMIT=1, PENDING_PER_SOURCE=1, REGISTERED_LIMIT=1):
+                asyncio.run(exercise())
+            events = client.get('/api/v1/device-connections?result=rejected').json()['items']
+            self.assertEqual({event['transport'] for event in events if event['reason'] == 'tcp_registered_limit'},
+                             {'tcp', 'tcp_rc4'})
 
     def test_native_softsim_uses_the_line_without_a_sim_bank(self):
         with patch.object(native_softsim, 'token_bytes', return_value=bytes(16)):
