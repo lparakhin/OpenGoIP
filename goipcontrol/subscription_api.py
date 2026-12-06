@@ -21,7 +21,7 @@ POLICY = re.compile(r'sim-activity-policies/([^/]+)(?:/(preview|enable|pause|run
 RUN = re.compile(r'sim-activity-runs/([^/]+)(?:/(cancel))?')
 CALL_NUMBER = re.compile(r'free-call-destinations/([^/]+)(?:/(approve|retire))?')
 PATHS = ('sims/summary', 'sims/summary/export', 'balance-profiles', 'sim-activity-policies', 'sim-activity-runs',
-         'subscription/events', 'free-call-destinations')
+         'subscription/events', 'free-call-destinations', 'free-call-operators')
 
 
 def handles(path):
@@ -205,13 +205,25 @@ def coverage(db, user, policy):
 def read(db, user, path, query):
     path = path.removeprefix(ROOT)
     now = network_store.clock(db)
+    if path == 'free-call-operators':
+        require_admin(user)
+        search = query.get('q', '').strip()
+        if len(search) > 160 or query.get('view', 'directory') not in ('directory', 'catalog'):
+            raise APIError(422, 'Invalid operator search')
+        return page(free_calls.operator_directory(db, now, search, catalog=query.get('view') == 'catalog'), query)
     if path == 'free-call-destinations':
         require_admin(user)
+        kind = query.get('kind')
+        if kind not in (None, 'home', 'roaming'):
+            raise APIError(422, 'Invalid free call number type')
         records = db.execute('SELECT * FROM free_call_destinations ORDER BY retired_at NULLS FIRST, '
                              'approved_at NULLS FIRST, observed_at DESC,priority,id')
-        items = (free_calls.public(record,now) for record in records)
-        return page([item for item in items if all(key not in query or item[key]==query[key]
-                    for key in ('home_plmn','serving_plmn','state'))],query)
+        items = (record for record in records if all(key not in query or record[key] == query[key]
+                 for key in ('home_plmn', 'brand', 'serving_plmn'))
+                 and (kind is None or (record['serving_plmn'] is None) == (kind == 'home')))
+        labels = free_calls.operator_labels(db)
+        public = (free_calls.directory_number(record, now, labels) for record in items)
+        return page([item for item in public if 'state' not in query or item['state'] == query['state']], query)
     if match := CALL_NUMBER.fullmatch(path):
         require_admin(user)
         return free_calls.details(db,match[1],now)

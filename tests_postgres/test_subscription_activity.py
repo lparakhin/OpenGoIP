@@ -254,6 +254,41 @@ class SubscriptionTests(NetworkFixture):
         return self.post('free-call-destinations',{'home_plmn':'25002','dial':dial,'priority':priority,
                          'source_url':'https://operator.example/home-free-call','source_note':'Synthetic fixture only'})
 
+    def test_free_call_directory_groups_numbers_by_home_operator_and_brand(self):
+        registry_path = '/api/v1/network/operator-registry'
+        catalog = self.read(registry_path)['data']
+        self.post(registry_path.removeprefix('/api/v1/'), {
+            **catalog, 'source': 'Directory fixture',
+            'mvno_rules': [{'plmn': '25002', 'brand': 'Fixture MVNO', 'operator_id': 'fixture-mvno',
+                            'source': 'Directory fixture', 'priority': 10, 'match': {'spn': 'Fixture MVNO'}}],
+        })
+        operators, numbers = '/api/v1/free-call-operators', '/api/v1/free-call-destinations'
+        self.assertEqual(self.read(operators)['total'], 0)
+        mvno, = self.read(operators, view='catalog', q='fixture mvno')['items']
+        self.assertEqual((mvno['home_plmn'], mvno['brand'], mvno['name']),
+                         ('25002', 'fixture-mvno', 'Fixture MVNO'))
+        mts, = self.read(operators, view='catalog', q='MTS 25001')['items']
+        self.assertEqual(mts['name'], 'MTS')
+        manual, = self.read(operators, view='catalog', q='00101')['items']
+        self.assertEqual((manual['home_plmn'], manual['brand']), ('00101', ''))
+
+        home = self.home_free_number('0890')
+        roaming = self.post(numbers.removeprefix('/api/v1/'), {'home_plmn': '25002', 'serving_plmn': '25099',
+                            'dial': '+12025550129', 'source_note': 'Synthetic roaming conditions'})
+        branded = self.post(numbers.removeprefix('/api/v1/'), {'home_plmn': '25002', 'brand': 'fixture-mvno',
+                            'dial': '333', 'source_note': 'Synthetic offer', 'source_url': 'https://operator.example/voice'})
+        by_brand = {item['brand']: item for item in self.read(operators, q='25002')['items']}
+        self.assertEqual((by_brand['']['name'], by_brand['']['home_dial'], by_brand['']['roaming_dial']),
+                         ('Home carrier', '0890', '+12025550129'))
+        self.assertEqual((by_brand['fixture-mvno']['home_count'], by_brand['fixture-mvno']['roaming_count']), (1, 0))
+        ordinary, = self.read(numbers, home_plmn='25002', brand='', kind='home')['items']
+        branded_home, = self.read(numbers, home_plmn='25002', brand='fixture-mvno', kind='home')['items']
+        roaming_number, = self.read(numbers, home_plmn='25002', brand='', kind='roaming')['items']
+        self.assertEqual((ordinary['id'], branded_home['id'], roaming_number['id']),
+                         (home['id'], branded['id'], roaming['id']))
+        self.assertEqual((roaming_number['operator']['name'], roaming_number['serving_operator']),
+                         ('Home carrier', 'Serving carrier'))
+
     def test_call_route_switches_from_home_shortcode_to_reviewed_roaming_number(self):
         async def execute():
             ticket=await self.connect()

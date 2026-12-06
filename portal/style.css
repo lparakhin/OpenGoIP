@@ -23,6 +23,27 @@
     .card-exchange td:last-child{grid-column:1/-1}
 }
 .welcome-sms-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.free-operator-search { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.free-operator-search label { flex: 1; min-width: 130px; margin-bottom: 0; }
+.free-operator-search .error { width: 100%; margin: 0; }
+.free-operator-search .error:empty { display: none; }
+.free-operator-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+}
+.free-operator-row button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.free-operator-row small { display: block; color: var(--muted); }
+.free-operator-numbers + .free-operator-numbers { border-top: 1px solid var(--line); }
+.free-operator-numbers > .module-row { padding-inline: 0; }
+.free-operator-numbers > .module-row h3 { margin: 0; }
+@media(max-width: 460px) {
+    .free-operator-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .free-operator-row > :first-child { grid-column: 1 / -1; }
+}
 
 #modal-content:has(#entity-form,.device-settings) {
     display: flex;

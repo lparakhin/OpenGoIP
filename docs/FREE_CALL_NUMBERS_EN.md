@@ -4,18 +4,20 @@ Scheduled calls use the free call directory. The scheduler reads fresh CS regist
 
 ## Add a home number
 
-1. Open **SIM summary**, then **Free call numbers**. Sign in as an administrator.
-2. Select **Add home number**.
-3. Enter the home PLMN and the dial number. Use the digits of a domestic service code, or an international number with a leading `+`.
-4. Enter the official operator page and the conditions that make the call free for subscribers in that scope. Enter the MVNO operator ID when the conditions apply to a specific brand. Add entries only when the source covers the complete declared scope.
+1. As an administrator, open **Free call numbers** from **Calls** or **SIM summary**.
+2. Select a saved operator or choose **Find an operator**. Search by name or enter its exact home PLMN. Select the MVNO entry when the terms apply to that brand.
+3. In **Home network**, select **Add home number**. Enter a domestic service code or an international number with a leading `+`.
+4. Enter the official operator page and the conditions that make the call free for subscribers in that scope. Add entries only when the source covers the complete declared scope.
 5. Select **Add number**. The directory uses the entry only on its exact home PLMN and brand scope. The API accepts a priority and a validity period of up to 365 days.
+
+The operator directory lists home and roaming numbers under the same home operator. Operator names come from the platform registry or the exact PLMN reference. Select an operator to see all its numbers and their review status.
 
 The short code and international number are separate entries. A lower priority value takes precedence. The optional `destination` in an existing call policy gives preference to a matching approved number in the selected network. The application does not convert a domestic code to an international number.
 
 ## Add a roaming number by hand
 
-1. Open **Free call numbers** and select **Add roaming number**.
-2. Enter the home PLMN, the serving PLMN, and the international number with a leading `+`. Enter the MVNO operator ID when the terms apply to that brand.
+1. Open the home operator in **Free call numbers**. In **From roaming**, select **Add roaming number**.
+2. Enter the visited network PLMN and the international number with a leading `+`.
 3. Select a SIM if the terms apply only to that SIM. Leave the field empty if the terms cover all eligible SIMs on these networks.
 4. Enter the conditions that make the call free. You can also include the source page.
 5. Select **Add number**. The administrator's save approves the entry. The scheduler can use the entry without a welcome SMS.
@@ -26,7 +28,7 @@ The scheduler first checks the optional policy preference among eligible numbers
 
 The worker extracts numbers only from supported English and Russian phrases that describe free voice calls in a welcome SMS. The current gateway session must have fresh roaming registration and a known serving PLMN when the message arrives. The protected inbox retains the original SMS. The catalog candidate keeps the source reference and expires 30 days after receipt.
 
-1. Open **Free call numbers** and select **Review source** for a pending candidate.
+1. Open the home operator in **Free call numbers**. In **From roaming**, select **Review source** for a pending candidate.
 2. Check the sender, call terms, SIM, and serving PLMN.
 3. Select **Approve number** when the evidence confirms that the call is free for that SIM on that network. Otherwise, retire the candidate or leave it pending.
 

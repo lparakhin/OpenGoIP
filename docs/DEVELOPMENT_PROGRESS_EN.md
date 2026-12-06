@@ -188,3 +188,5 @@ The native device listeners verify each PPTP source against the assigned device 
 Device VPN checks the nftables tunnel source rules and shows how to restore them if they are missing. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-source-guard-status)
 
 The device details use one Device setup dialog for Remote SIM, SMS Server, RADMIN, and Auto-provision. Each service keeps its saved source restriction. [Stage 15 report](stage_reports/15_RESULT_EN.md#device-setup-and-registration)
+
+The free call directory lists home and roaming numbers under their home operator and supports lookup by name or PLMN. [Stage 11 report](stage_reports/11_RESULT_EN.md#free-call-directory-by-operator)

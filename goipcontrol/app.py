@@ -127,7 +127,9 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
     host = request.headers.get('host')
     with Connection(settings) as db:
         require_current_schema(db)
-        query = {key: values[-1] for key, values in parse_qs(request.url.query).items()}
+        parameters = parse_qs(request.url.query, keep_blank_values=path == '/api/v1/free-call-destinations')
+        query = {key: values[-1] for key, values in parameters.items()
+                 if values[-1] or key == 'brand'}
         if match := integration_api.INBOUND.fullmatch(path):
             tls(request)
             if 'authorization' in request.headers or 'goip_session' in request.cookies:

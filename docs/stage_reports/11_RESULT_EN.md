@@ -53,3 +53,9 @@ The initial home sources to check are the official support pages for MTS Russia 
 ACT-23 and ACT-T18 add manual roaming entries to the same directory and API. The scheduler matches the home and serving PLMNs and the SIM identity when the entry has a SIM scope. It can select a manual entry with no welcome SMS. The test also retires a selected entry before dial and verifies that the queued call stops. The 012 upgrade preserves home entries and welcome SMS evidence. [Migration](../../goipcontrol/migrations/013_manual_roaming_call_numbers.sql) · [Integration tests](../../tests_postgres/test_subscription_activity.py)
 
 The application and reference suites passed 122 and 60 tests. PostgreSQL passed 65 tests. The DOM checks covered 22 sections and 18 dialogs on FastAPI and 20 sections and 14 dialogs on SQLite. The OpenAPI contract contains 97 paths and 128 operations. [OpenAPI contract](../openapi.json)
+
+## Free call directory by operator
+
+ACT-23 and ACT-T18 show saved numbers under each home PLMN and MVNO brand. Administrators can find operators by name or PLMN. The operator page separates home numbers, roaming numbers, and their source evidence. Roaming entries still have an explicit visited network. The runtime keeps the existing network and SIM scope checks. [Directory](../FREE_CALL_NUMBERS_EN.md) · [API](../API_EN.md)
+
+The PostgreSQL subscription tests cover grouping, separation of the underlying network and MVNO, and the existing call selection rules. The portal fixtures cover operator lookup and saving both types of number. [Integration tests](../../tests_postgres/test_subscription_activity.py) · [Portal checks](../../tools/smoke_english_ui.mjs)
