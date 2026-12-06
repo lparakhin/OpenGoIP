@@ -18,7 +18,12 @@ from .pptp_ppp import Accounts, PppSession, STATE
 
 
 LOG = logging.getLogger('opengoip.pptp')
-MAX_CONNECTIONS = 240
+MAX_CONNECTIONS = 288
+MAX_CONNECTIONS_PER_IP = 32
+MAX_PENDING_CONNECTIONS = 48
+MAX_PENDING_PER_IP = 8
+START_TIMEOUT = 3
+CALL_TIMEOUT = 10
 CONTROL_TIMEOUT = 10
 IDLE_TIMEOUT = 60
 ECHO_TIMEOUT = 30
@@ -171,19 +176,24 @@ class PptpServer:
         self.send_gre = send_gre
         self.accounts = accounts if accounts is not None else Accounts()
         self.make_channel = make_channel
-        self.connections = set()
+        self.connections = {}
         self.calls = {}
 
     async def connect(self, reader, writer):
         task = asyncio.current_task()
-        if len(self.connections) >= MAX_CONNECTIONS:
+        connection = ControlConnection(self, reader, writer)
+        source_connections = [current for current in self.connections.values() if current.peer == connection.peer]
+        pending = [current for current in self.connections.values() if not current.authenticated]
+        if (len(self.connections) >= MAX_CONNECTIONS or len(source_connections) >= MAX_CONNECTIONS_PER_IP
+                or len(pending) >= MAX_PENDING_CONNECTIONS
+                or sum(not current.authenticated for current in source_connections) >= MAX_PENDING_PER_IP):
             writer.close()
             return
-        self.connections.add(task)
+        self.connections[task] = connection
         try:
-            await ControlConnection(self, reader, writer).run()
+            await connection.run()
         finally:
-            self.connections.discard(task)
+            del self.connections[task]
 
     def receive(self, peer, packet):
         call = self.calls.get((peer, packet.call_id))
@@ -207,13 +217,21 @@ class ControlConnection:
         self.channel = None
         self.channel_watch = None
 
+    @property
+    def authenticated(self):
+        return self.channel is not None and self.channel.account is not None
+
     async def read_message(self, timeout):
-        header = await asyncio.wait_for(self.reader.readexactly(pptp.CONTROL_HEADER.size), timeout)
-        kind, length = pptp.control_header(header)
+        header = None
         try:
-            data = await asyncio.wait_for(self.reader.readexactly(length), CONTROL_TIMEOUT)
+            async with asyncio.timeout(timeout):
+                header = await self.reader.readexactly(pptp.CONTROL_HEADER.size)
+                kind, length = pptp.control_header(header)
+                data = await self.reader.readexactly(length)
         except TimeoutError:
-            raise pptp.ProtocolError('Incomplete PPTP control message') from None
+            if header is not None:
+                raise pptp.ProtocolError('Incomplete PPTP control message') from None
+            raise
         return kind, data
 
     async def reply(self, kind, body):
@@ -222,7 +240,7 @@ class ControlConnection:
 
     async def run(self):
         try:
-            kind, data = await self.read_message(CONTROL_TIMEOUT)
+            kind, data = await self.read_message(START_TIMEOUT)
             if kind != pptp.Control.START_REQUEST:
                 return
             version = unpack_from('!H', data)[0]
@@ -240,7 +258,7 @@ class ControlConnection:
     async def run_established(self):
         echo = None
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + IDLE_TIMEOUT
+        deadline = loop.time() + CALL_TIMEOUT
         while True:
             try:
                 kind, data = await self.read_message(max(0.01, deadline - loop.time()))
@@ -267,9 +285,11 @@ class ControlConnection:
                     call_id = self.call_id
                     await self.close_call()
                     await self.reply(pptp.Control.DISCONNECT, pack('!HBBHH128s', call_id, 4, 0, 0, 0, b''))
+                    echo = None
+                    deadline = loop.time() + CALL_TIMEOUT
             elif kind not in (pptp.Control.LINK_INFO, pptp.Control.WAN_ERROR):
                 return
-            if echo is None:
+            if self.call_id is not None and echo is None:
                 deadline = loop.time() + IDLE_TIMEOUT
             elif loop.time() >= deadline:
                 return

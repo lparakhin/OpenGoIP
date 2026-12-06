@@ -374,6 +374,10 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
                     ('/usr/sbin/nft', '-f', '-'), (host['PORTS'], 'pptp-open'),
                 ])
                 ruleset = calls[0][1]['data']
+                syn = 'ip daddr 192.0.2.10 tcp dport 1723 ct state new tcp flags & (fin | syn | rst | ack) == syn'
+                self.assertIn(syn + ' update @pptp_client_rate'
+                              ' { ip saddr limit rate over 4/second burst 24 packets } counter drop', ruleset)
+                self.assertIn(syn + ' limit rate over 32/second burst 64 packets counter drop', ruleset)
                 self.assertIn('elements = { 6 . 10.243.84.10 }', ruleset)
                 self.assertNotIn('10.243.84.11', ruleset)
                 self.assertNotIn('8 . 10.243.84.10', ruleset)

@@ -370,10 +370,17 @@ def firewall(public, peers=()):
     # peer's source IP so the listeners can apply their per-device restrictions.
     elements = ', '.join(f'{index} . {address}' for index, address in peers)
     peer_elements = f'        elements = {{ {elements} }};\n' if elements else ''
+    pptp_syn = f'ip daddr {public} tcp dport 1723 ct state new tcp flags & (fin | syn | rst | ack) == syn'
     return f'''
 add table inet {TABLE}
 delete table inet {TABLE}
 table inet {TABLE} {{
+    set pptp_client_rate {{
+        type ipv4_addr;
+        flags dynamic, timeout;
+        timeout 1m;
+        size 65535;
+    }}
     set peers {{
         type iface_index . ipv4_addr;
 {peer_elements}    }}
@@ -387,6 +394,8 @@ table inet {TABLE} {{
         iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} tcp dport {{ 1920, 56012, 56212 }} accept
         iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} udp dport {{ 44444, 56011, 56211 }} accept
         iifname "ogpptp*" drop
+        {pptp_syn} update @pptp_client_rate {{ ip saddr limit rate over 4/second burst 24 packets }} counter drop
+        {pptp_syn} limit rate over 32/second burst 64 packets counter drop
     }}
     chain forward {{
         type filter hook forward priority filter - 10; policy accept;

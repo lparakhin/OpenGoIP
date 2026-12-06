@@ -72,6 +72,7 @@ class WireTests(unittest.TestCase):
 class MemoryChannel:
     def __init__(self, send):
         self.send = send
+        self.account = None
         self.frames = []
         self.started = False
         self.closed = asyncio.Event()
@@ -118,8 +119,8 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         size, _, _, kind, _ = struct.unpack('!HHIHH', header)
         return kind, await asyncio.wait_for(reader.readexactly(size - 12), 1)
 
-    async def connect(self):
-        reader, writer = await asyncio.open_connection('127.0.0.1', self.port)
+    async def connect(self, source='127.0.0.1'):
+        reader, writer = await asyncio.open_connection('127.0.0.1', self.port, local_addr=(source, 0))
 
         async def finish():
             writer.close()
@@ -166,6 +167,46 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.read_message(reader), (4, b'\x01\x00\x00\x00'))
         self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
         self.assertFalse(self.channels[1].closed.is_set())
+
+    async def test_start_requires_the_complete_message_before_the_deadline(self):
+        with patch.object(pptp_server, 'START_TIMEOUT', 0.1):
+            reader, writer = await self.connect()
+            writer.write(START[:12])
+            await writer.drain()
+            self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
+        reader, writer = await self.connect()
+        await self.open_call(reader, writer)
+
+    async def test_unauthenticated_connections_have_source_and_total_limits(self):
+        with patch.object(pptp_server, 'MAX_PENDING_PER_IP', 1), patch.object(pptp_server, 'MAX_PENDING_CONNECTIONS', 2):
+            reader, writer = await self.connect()
+            await self.open_call(reader, writer)
+            rejected, _ = await self.connect()
+            self.assertEqual(await asyncio.wait_for(rejected.read(), 1), b'')
+
+            other, other_writer = await self.connect('127.0.0.2')
+            await self.open_call(other, other_writer)
+            rejected, _ = await self.connect('127.0.0.3')
+            self.assertEqual(await asyncio.wait_for(rejected.read(), 1), b'')
+
+            self.channels[0].account = object()
+            next_reader, next_writer = await self.connect()
+            await self.open_call(next_reader, next_writer)
+            self.assertFalse(self.channels[0].closed.is_set())
+
+    async def test_authenticated_connections_still_count_toward_the_hard_limits(self):
+        with patch.object(pptp_server, 'MAX_CONNECTIONS_PER_IP', 1), patch.object(pptp_server, 'MAX_CONNECTIONS', 2):
+            reader, writer = await self.connect()
+            await self.open_call(reader, writer)
+            self.channels[0].account = object()
+            rejected, _ = await self.connect()
+            self.assertEqual(await asyncio.wait_for(rejected.read(), 1), b'')
+
+            other, other_writer = await self.connect('127.0.0.2')
+            await self.open_call(other, other_writer)
+            self.channels[1].account = object()
+            rejected, _ = await self.connect('127.0.0.3')
+            self.assertEqual(await asyncio.wait_for(rejected.read(), 1), b'')
 
     async def test_gre_ordering_wrap_and_window_credit(self):
         received, sent = [], []
@@ -274,6 +315,15 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         response = bytes([49]) + PEER_CHALLENGE + bytes(8) + NT_RESPONSE + b'\x00User'
         return session, sent, ppp_control(0xc223, 2, sent[-1][5], response)
 
+    def open_link(self, session, sent):
+        ccp, ipcp = sent[-2:]
+        session.deliver(ppp_control(0x80fd, 1, 81, ccp[8:]))
+        session.deliver(ppp_control(0x80fd, 2, ccp[5], ccp[8:]))
+        session.deliver(ppp_control(0x8021, 1, 82, bytes.fromhex('03 06 0a f3 54 0a')))
+        session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
+        self.assertIsNotNone(session.link)
+        return session.link
+
     async def test_password_only_allows_ipv4_after_mppe_and_ipcp(self):
         session, sent, response = self.session()
         session.deliver(response)
@@ -344,19 +394,53 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         decoder = pptp_crypto.StatelessMppe(TRANSMIT_KEY[:8])
         self.assertEqual(decoder.decrypt(sent[-1][4:]), b'\x00\x21' + output)
 
-    async def test_wrong_password_duplicate_session_and_revocation(self):
+    async def test_only_a_valid_login_replaces_the_old_session(self):
+        owner, owner_sent, response = self.session()
+        owner.deliver(response)
+        old_link = self.open_link(owner, owner_sent)
+        address = owner.account.address
+
         wrong, sent, response = self.session()
-        wrong.deliver(response[:-7] + bytes(7))
+        wrong.deliver(response[:33] + bytes(24) + response[57:])
         self.assertTrue(wrong.done.is_set())
         self.assertEqual(sent[-1][4], 4)
-        owner, _, response = self.session()
-        owner.deliver(response)
-        duplicate, _, response = self.session()
-        duplicate.deliver(response)
-        self.assertTrue(duplicate.done.is_set())
-        self.assertIsNone(duplicate.account)
+        self.assertFalse(old_link.closed)
+
+        replacement, sent, response = self.session()
+        replacement.deliver(response)
+        self.assertIn(b'M=Access granted', sent[-3])
+        self.assertTrue(owner.done.is_set())
+        self.assertTrue(old_link.closed)
+        replacement_link = self.open_link(replacement, sent)
+        await owner.close()
+        self.assertIs(self.accounts.claimed[address], replacement)
+
         self.state['revoked'] = ['id']
         self.path.write_text(json.dumps(self.state))
         revoked, _, response = self.session()
         revoked.deliver(response)
         self.assertTrue(revoked.done.is_set())
+        self.assertFalse(replacement_link.closed)
+
+    async def test_lcp_echo_closes_unresponsive_link(self):
+        session, sent, response = self.session()
+        session.deliver(response)
+        address = session.account.address
+        link = self.open_link(session, sent)
+
+        def tick():
+            session.timer.cancel()
+            session.echo()
+
+        tick()
+        echo = sent[-1]
+        self.assertEqual(echo, ppp_control(0xc021, 9, echo[5], session.magic))
+        session.deliver(ppp_control(0xc021, 10, echo[5], bytes(4)))
+        for _ in range(pptp_ppp.LCP_ECHO_FAILURES):
+            tick()
+            self.assertFalse(link.closed)
+        session.deliver(ppp_control(0xc021, 10, echo[5], bytes(4)))
+        tick()
+        self.assertTrue(link.closed)
+        self.assertTrue(session.done.is_set())
+        self.assertNotIn(address, self.accounts.claimed)
