@@ -246,10 +246,10 @@ class PptpHostTests(unittest.TestCase):
         host = runpy.run_path(str(HOST_SCRIPT))
         with TemporaryDirectory() as temporary, patch.dict(host['prepare'].__globals__, {
             'STATE': Path(temporary), 'TUN_DEVICE': Path(temporary) / 'tun',
-            'command': lambda *args, **kwargs: None,
-        }):
+        }), patch.object(subprocess, 'run') as run:
             with self.assertRaisesRegex(SystemExit, '/dev/net/tun'):
                 host['prepare']('192.0.2.10')
+            run.assert_not_called()
             self.assertIn('/dev/net/tun', host['startup_error']())
 
     def test_listener_states_and_sim_sockets(self):
