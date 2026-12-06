@@ -27,7 +27,24 @@ Install the OpenGoIP wheel on the agent host. For an agent-only installation, us
 
 Create a `pcsc_reader` SIM source in the portal. Give it the same group as the enrolled agent. Assign the test inventory SIM to that source. The source has its own ID and uses no SIMbank slot.
 
-Use a trusted test CA. Issue a server certificate with the host name in its subject alternative name and an agent certificate for TLS client authentication. Keep private keys on their owning hosts. Use the agent's leaf certificate for enrollment. Run these broker commands with the database configuration already set.
+Use a private CA that both the broker and the agent trust. Give each CA certificate in the chain a subject key identifier. Set these two critical X.509 extensions on each CA certificate.
+
+```ini
+basicConstraints=critical,CA:TRUE
+keyUsage=critical,keyCertSign,cRLSign
+```
+
+Give issued certificates an authority key identifier that identifies their issuer. Set the server certificate's extended key usage to `serverAuth` and include the broker host name in its subject alternative name. Set the agent certificate's extended key usage to `clientAuth`. Keep private keys on their owning hosts.
+
+On Python 3.13 and later, the agent and broker use a default TLS context with strict X.509 verification. The following commands check both certificate purposes when the CA signs both certificates directly and the broker uses `localhost`.
+
+```bash
+openssl x509 -in ca.pem -noout -ext basicConstraints,keyUsage,subjectKeyIdentifier
+openssl verify -x509_strict -purpose sslserver -verify_hostname localhost -CAfile ca.pem server.pem
+openssl verify -x509_strict -purpose sslclient -CAfile ca.pem agent.pem
+```
+
+If a CA certificate lacks the required extensions, replace it with a compliant CA certificate, issue new leaf certificates, and update trust on both hosts. Re-enroll the agent if its leaf certificate changes. Use that leaf certificate for enrollment. Run these broker commands with the database configuration already set.
 
 ```bash
 python -m goipcontrol.pcsc_service enroll lab-agent GROUP_ID agent.pem

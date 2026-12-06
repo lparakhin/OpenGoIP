@@ -23,6 +23,12 @@ The PC/SC agent and provider are complete for the offline stage. The loopback la
 | `uv build --out-dir /tmp/opengoip-stage09-dist` | The source archive and wheel built. |
 | `python3 tools/repository_manifest.py`, then `python3 tools/repository_checks.py --verify-manifest` | The repository composition and hashes passed. |
 
+## Strict certificate verification
+
+The mutual TLS fixture uses a CA with critical certificate signing key usage and explicit key identifiers. The loopback tests enable strict X.509 verification on Python 3.12 and later. The agent guide gives the certificate profile and commands to check both TLS purposes before enrollment. [Integration fixture](../../tests_postgres/test_pcsc_integration.py) · [Agent guide](../PCSC_AGENT_LAB_EN.md#enroll-and-connect-the-agent)
+
+`GOIP_TEST_MODULE=test_pcsc_integration bash tools/test_postgres.sh` passed four tests on Python 3.13. The `openssl verify -x509_strict` checks accepted both leaf certificates from the fixture.
+
 ## Remaining work
 
 Physical Windows and Linux contact readers require bench verification. The lab requires an explicit card association by the administrator after an insertion or reconnect. Physical identity matching, OS driver timing and reset behavior, modem-specific ATR/PPS and procedure handling, and end-to-end registration, SMS, and USSD remain open. The lab bridge admits direct-convention T=0 and short APDUs. Live GoIP dispatch, full portal agent management, and remote network latency acceptance remain pending. [Bench procedures](../PCSC_AGENT_LAB_EN.md) · [PC/SC requirements](../PCSC_SIM_SOURCE_REQUIREMENTS_EN.md)

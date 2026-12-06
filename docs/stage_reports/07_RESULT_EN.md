@@ -24,6 +24,12 @@ The stage also updates [development progress](../DEVELOPMENT_PROGRESS_EN.md), [i
 | `uv build --out-dir /tmp/opengoip-stage07-dist` | The source archive and wheel built. |
 | `python3 tools/repository_manifest.py`, then `python3 tools/repository_checks.py --verify-manifest` | The repository composition and hashes passed. |
 
+## Line status after a synthetic exchange
+
+The SIM controller test checks that a successful synthetic exchange can coexist with an unconfirmed binding. The GoIP line reports `awaiting_sim_report` and has no current report time until the gateway reports a matching SIM. [Controller test](../../tests_postgres/test_sim_control.py) · [Line status contract](../openapi.json)
+
+`GOIP_TEST_MODULE=test_sim_control bash tools/test_postgres.sh` passed seven tests on Python 3.12.
+
 ## Remaining work
 
 Plain TCP with opaque card bytes requires a profile with verified frame boundaries. The synthetic time limits and frame sizes are lab settings. The code requires a trusted local fixture association for manager traffic. The legacy MD5 field excludes the body, and the local epochs are absent from the wire packets.

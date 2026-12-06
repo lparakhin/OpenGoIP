@@ -208,7 +208,9 @@ class SimControlTests(SimFixture):
         self.assertTrue(self.controller.finish_exchange(complete, known=True))
         self.assertEqual(self.status(binding_id)['phase'], 'ready')
         self.assertEqual(self.http.get(f'/api/v1/bindings/{binding_id}').json()['observed_state'], 'unknown')
-        self.assertEqual(self.http.get(f'/api/v1/lines/{self.line}').json()['gsm_state'], 'unknown')
+        line = self.http.get(f'/api/v1/lines/{self.line}').json()
+        self.assertEqual(line['gsm_state'], 'awaiting_sim_report')
+        self.assertIsNone(line['last_seen'])
         self.assertNotIn('key', repr(self.module))
 
     def test_reconnect_fences_old_callbacks_and_release_requires_a_report(self):

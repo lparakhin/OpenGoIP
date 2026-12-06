@@ -26,10 +26,21 @@ def certificates(path):
         subprocess.run(['openssl', *args], cwd=path, check=True, capture_output=True, timeout=15)
 
     run('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=PCSC Test CA',
-        '-addext', 'basicConstraints=critical,CA:TRUE', '-keyout', 'ca.key', '-out', 'ca.pem')
+        '-addext', 'basicConstraints=critical,CA:TRUE',
+        '-addext', 'keyUsage=critical,keyCertSign,cRLSign',
+        '-addext', 'subjectKeyIdentifier=hash',
+        '-keyout', 'ca.key', '-out', 'ca.pem')
     for name, purpose in (('server', 'serverAuth'), ('agent', 'clientAuth'), ('other', 'clientAuth')):
         config = path / f'{name}.ext'
-        config.write_text('extendedKeyUsage=' + purpose + '\nsubjectAltName=DNS:localhost\n')
+        config.write_text(
+            'basicConstraints=critical,CA:FALSE\n'
+            'keyUsage=critical,digitalSignature\n'
+            'subjectKeyIdentifier=hash\n'
+            'authorityKeyIdentifier=keyid:always\n'
+            f'extendedKeyUsage={purpose}\n'
+            'subjectAltName=DNS:localhost\n',
+            encoding='utf-8',
+        )
         run('req', '-newkey', 'rsa:2048', '-nodes', '-subj', f'/CN={name}', '-keyout', name + '.key',
             '-out', name + '.csr')
         run('x509', '-req', '-in', name + '.csr', '-CA', 'ca.pem', '-CAkey', 'ca.key', '-CAcreateserial',
@@ -60,8 +71,11 @@ class PcscBrokerTests(SimFixture):
         self.agent = Agent(self.driver, [ReaderRule('one', 'Reader 1')])
 
     def tls(self, name, *, server=False):
-        return context(server=server, ca=str(self.keys / 'ca.pem'), certificate=str(self.keys / f'{name}.pem'),
-                       key=str(self.keys / f'{name}.key'))
+        tls = context(server=server, ca=str(self.keys / 'ca.pem'), certificate=str(self.keys / f'{name}.pem'),
+                      key=str(self.keys / f'{name}.key'))
+        # Exercise the strict certificate profile on Python 3.12 as well.
+        tls.verify_flags |= ssl.VERIFY_X509_STRICT
+        return tls
 
     def attach(self, certificate='agent', agent='lab-agent', system='linux'):
         listener = socket.create_server(('127.0.0.1', 0))
