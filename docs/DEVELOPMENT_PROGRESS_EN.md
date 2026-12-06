@@ -194,3 +194,5 @@ The device details use one Device setup dialog for Remote SIM, SMS Server, RADMI
 RADMIN and Remote SIM TCP use separate quotas for pending and registered connections. The listener can replace the oldest pending socket from one source or across sources. Remote SIM shares its quota across plain TCP and TCP with RC4. [Stage 15 report](stage_reports/15_RESULT_EN.md#native-tcp-admission) · [Native deployment](NATIVE_DEPLOYMENT_EN.md#native-tcp-connection-limits)
 
 The free call directory lists home and roaming numbers under their home operator and supports lookup by name or PLMN. Administrators can set one number for all visited networks from the operator page. [Stage 11 report](stage_reports/11_RESULT_EN.md#free-call-directory-by-operator)
+
+Schema 47 adds shared portal sign-in limits by username and source IP. Password verification uses no database write transaction. The PostgreSQL tests verify sign-in while the shared write lock is held, concurrent attempt limits, and upgrade from schema 46. [Stage 02 report](stage_reports/02_RESULT_EN.md#portal-sign-in-limits-and-write-locking)

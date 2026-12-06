@@ -130,7 +130,9 @@ class PostgresTests(PostgresCase):
             self.assertEqual(admin.get('/api/v1/me', headers={'Cookie': f'goip_session={cookie}'}).status_code, 401)
             for _ in range(5):
                 self.assertEqual(admin.post('/api/v1/login', json={'username': 'admin', 'password': 'wrong'}).status_code, 401)
-            self.assertEqual(admin.post('/api/v1/login', json={'username': 'admin', 'password': 'Local-Test-Password!'}).status_code, 429)
+            limited = admin.post('/api/v1/login', json={'username': 'admin', 'password': 'Local-Test-Password!'})
+            self.assertEqual(limited.status_code, 429)
+            self.assertGreater(int(limited.headers['Retry-After']), 0)
 
     def test_concurrent_idempotency_reservation_and_message_redaction(self):
         migrate(self.settings)
@@ -210,6 +212,7 @@ class PostgresTests(PostgresCase):
             path = Path(directory) / 'legacy.db'
             legacy.initialize(path)
             with closing(legacy.connect(path)) as source:
+                source.execute('DROP TABLE login_throttles')
                 source.execute('UPDATE schema_version SET version=2')
                 with self.assertRaises(LegacyImportError):
                     import_sqlite(path, self.settings)

@@ -4,6 +4,20 @@ INSERT OR IGNORE INTO schema_version VALUES(1);
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','operator','viewer')), enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),csrf TEXT NOT NULL,expires REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS login_failures(ip TEXT NOT NULL,at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS login_failures_at ON login_failures (at);
+CREATE INDEX IF NOT EXISTS login_failures_ip ON login_failures (ip);
+CREATE TABLE IF NOT EXISTS login_throttles (
+    scope TEXT PRIMARY KEY,
+    expires_at REAL NOT NULL,
+    failures INTEGER NOT NULL DEFAULT 0,
+    last_failure REAL NOT NULL DEFAULT 0,
+    retry_at REAL NOT NULL DEFAULT 0,
+    attempt_id TEXT,
+    attempt_ip TEXT,
+    attempt_until REAL NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS login_throttles_expires ON login_throttles (expires_at);
+CREATE INDEX IF NOT EXISTS login_throttles_pending_ip ON login_throttles (attempt_ip, attempt_until);
 CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY,name TEXT UNIQUE NOT NULL,description TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY,name TEXT UNIQUE NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('gateway','simbank')),model TEXT NOT NULL DEFAULT '',firmware TEXT NOT NULL DEFAULT '',host TEXT NOT NULL DEFAULT '',serial TEXT NOT NULL DEFAULT '',capacity INTEGER NOT NULL,group_id TEXT REFERENCES groups(id),secret_ref TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 1,transport_state TEXT NOT NULL DEFAULT 'unknown',last_seen TEXT,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS lines(id TEXT PRIMARY KEY,device_id TEXT NOT NULL REFERENCES devices(id),ordinal INTEGER NOT NULL,wire_id TEXT UNIQUE NOT NULL,gsm_state TEXT NOT NULL DEFAULT 'unknown',signal INTEGER,last_seen TEXT,UNIQUE(device_id,ordinal));

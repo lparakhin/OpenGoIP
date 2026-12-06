@@ -328,7 +328,9 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
         except APIError as error:
             if integration:
                 return integration_error(error, request_id)
-            return response({'error': error.message}, error.status)
+            retry_after = getattr(error, 'retry_after', None)
+            headers = {'Retry-After': str(retry_after)} if retry_after is not None else None
+            return response({'error': error.message}, error.status, headers)
         except (psycopg.OperationalError, psycopg.errors.UndefinedTable, SchemaError):
             if integration:
                 return integration_error(APIError(503, 'Storage is temporarily unavailable'), request_id)

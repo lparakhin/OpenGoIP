@@ -129,6 +129,8 @@ def empty_database(db):
 
 def pause_restored_access(db, version):
     db.execute('DELETE FROM sessions')
+    if version >= 47:
+        db.execute('DELETE FROM login_throttles')
     if version >= 5:
         db.execute("UPDATE remote_lab_leases SET state='revoked' WHERE state IN ('issued','ready','active')")
     if version >= 11:

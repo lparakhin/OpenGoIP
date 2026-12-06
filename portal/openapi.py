@@ -49,7 +49,14 @@ def operation(method,path,summary,body=None,read='object',public=False,descripti
     paths.setdefault(path,{})[method]=op
 
 operation('get','/health','Portal process health',public=True)
-operation('post','/api/v1/login','Sign in','Login',public=True,description='At most five failed attempts per minute per IP. Returns a cookie and csrf.');paths['/api/v1/login']['post']['responses']['429']={'description':'Sign-in rate limit'}
+operation('post','/api/v1/login','Sign in','Login',public=True,
+          description='At most five failed attempts per minute per IP. The username has a progressive retry delay after five failures. '
+                      'Returns a cookie and csrf.')
+paths['/api/v1/login']['post']['responses']['429']={
+    'description':'Sign-in rate or concurrency limit',
+    'headers':{'Retry-After':{'schema':{'type':'integer','minimum':1},
+                              'description':'Wait this many seconds before retrying.'}},
+}
 operation('post','/api/v1/logout','Sign out',description='Deletes the current server session.')
 del paths['/api/v1/logout']['post']['requestBody']
 operation('get','/api/v1/me','Current account and CSRF token')

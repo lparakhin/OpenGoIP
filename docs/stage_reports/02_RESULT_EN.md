@@ -23,6 +23,12 @@ Stage 02 implemented the FastAPI and PostgreSQL foundation. The original stdlib/
 | `uv build --out-dir /tmp/opengoip-dist` | The source archive and wheel built. The installed wheel passed migration, administrator setup, readiness, and sign-in checks outside the checkout. |
 | `python3 tools/repository_checks.py --verify-manifest` | The regenerated checkout manifest passes composition and hash checks. |
 
+## Portal sign-in limits and write locking
+
+IAM-01/03/05, API-A04, and SEC-04 are verified for the updated sign-in path. Migration `047_login_throttles.sql` adds the shared attempt state and preserves active source IP failure records. `portal/auth.py` verifies passwords outside write transactions. The portal uses short transactions to reserve attempts and record the results without the shared PostgreSQL write lock. The OpenAPI sign-in operation documents the `Retry-After` header.
+
+`GOIP_TEST_MODULE=test_login_throttle bash tools/test_postgres.sh` passed four tests. The tests cover sign-in while another transaction holds the shared write lock, concurrent attempts, delays across source IPs, dummy password verification, upgrade from schema 46, and an account disabled during verification. The foundation suite also checks the HTTP response and the legacy SQLite import.
+
 ## Remaining work
 
 Stage 03 must add scoped inventory, attempts, outbox, leases, and worker fencing. The PostgreSQL backend still queues device operations in `waiting_adapter`. Live adapters, external API scopes, production deployment, and hardware admission remain pending.

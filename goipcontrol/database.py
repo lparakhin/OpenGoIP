@@ -65,6 +65,7 @@ MIGRATIONS = (
     Migration(44, '044_pptp_tunnel_sources.sql'),
     Migration(45, '045_all_roaming_free_call_numbers.sql'),
     Migration(46, '046_admin_managed_integrations.sql'),
+    Migration(47, '047_login_throttles.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571
@@ -111,6 +112,9 @@ class Connection:
         with self.raw.transaction():
             self.execute('SELECT pg_advisory_xact_lock(?)', (WRITE_LOCK,))
             yield self
+
+    def login_transaction(self):
+        return self.raw.transaction()
 
 
 def schema_versions(db: Connection) -> list[int]:
