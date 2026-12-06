@@ -89,13 +89,21 @@ def options(db,body):
             sorted(set(selected)),enabled,inbound)
 
 
+def updated_config(old, body):
+    fields(body, ('expected_revision',), CHANNEL_FIELDS + CHANNEL_OPTIONAL)
+    if body.get('provider', old['provider']) != old['provider'] or all(key in body for key in CHANNEL_FIELDS):
+        return fields(body, CHANNEL_FIELDS + ('expected_revision',), CHANNEL_OPTIONAL)
+    saved = {key: old[key] for key in CHANNEL_FIELDS + CHANNEL_OPTIONAL if old[key] is not None}
+    return {**saved, **body}
+
+
 def save(db,user,body,ident=None):
     if ident:
-        fields(body,CHANNEL_FIELDS+('expected_revision',),CHANNEL_OPTIONAL)
         old=channel_row(db,ident)
-        if integer(body['expected_revision'],1,2**31-2)!=old['revision']:
+        config=updated_config(old,body)
+        if integer(config['expected_revision'],1,2**31-2)!=old['revision']:
             raise APIError(409,'The integration revision changed')
-        values=options(db,body)
+        values=options(db,config)
         # Changes to channel ownership or a conversation invalidate existing provider identity links.
         if (old['principal_id'],old['group_id'],old['provider'],old['destination'],old['inbound_ref'])!=(
                 *values[:2],values[3],json.loads(values[4]),values[6]):

@@ -25212,18 +25212,11 @@
                   },
                   "expected_revision": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "description": "Current revision. A partial update keeps omitted settings. Supply the full configuration for a provider change."
                   }
                 },
                 "required": [
-                  "name",
-                  "principal_id",
-                  "group_id",
-                  "provider",
-                  "destination",
-                  "secret_ref",
-                  "key_id",
-                  "event_types",
                   "expected_revision"
                 ]
               }

@@ -56,7 +56,9 @@ def read(db, settings, user, path):
     admin(user)
     if kind == 'integration-principals':
         if len(route) == 1:
-            records = db.execute('SELECT p.id,p.label,p.created_at,u.enabled FROM external_principals p '
+            records = db.execute('SELECT p.id,p.label,p.created_at,u.enabled,'
+                                 'ARRAY(SELECT g.group_id FROM group_memberships g WHERE g.user_id=p.id '
+                                 'ORDER BY g.group_id) AS groups FROM external_principals p '
                                  'JOIN users u USING(id) ORDER BY p.created_at DESC LIMIT 200')
         else:
             records = db.execute('SELECT id,principal_id,scopes,expires_at,revoked_at,created_at FROM external_tokens '

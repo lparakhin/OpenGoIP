@@ -1,6 +1,6 @@
 # External API and integration connections
 
-The FastAPI and PostgreSQL backend serves the version-one integration API. The PostgreSQL schema must be at version 015. Serve the API over HTTPS. If a proxy terminates TLS, configure the application server to accept scheme information only from that proxy. The machine-readable contract lists supported routes. [OpenAPI](openapi.json)
+The FastAPI and PostgreSQL backend serves the version-one integration API. Apply the current PostgreSQL migrations. Serve the API over HTTPS. If a proxy terminates TLS, configure the application server to accept scheme information only from that proxy. [OpenAPI](openapi.json)
 
 ## Service identities
 
@@ -48,9 +48,16 @@ Events start after migration 015. This release keeps event history in PostgreSQL
 
 ## Notification connections
 
-Use `POST /api/v1/integrations` as an administrator. Set one service identity, one group, and the event types for the connection. Available event selections are `job.updated`, `sms.received`, `sms.delivery_state.changed`, `network.roaming.changed`, `network.roaming.policy_blocked`, `balance.*`, and `sim.activity.*`. The default settings disable outbound and inbound operation. `PATCH /api/v1/integrations/{id}` requires the full configuration and `expected_revision`.
+1. As an administrator, open **Integrations → Add connection** over HTTPS. If the selected group has no service identity, create one for that group.
+2. Select Telegram, Email, or HTTPS webhook. Select the group, its service identity, the destination, and the events to send.
+3. Enter the outbound secret reference. Telegram and Email connections can also accept SMS reply drafts with a separate inbound secret reference.
+4. Save the connection. Delivery and inbound replies are off by default. After you set the server-side secrets, edit the connection to enable delivery and select **Queue test**.
+
+The API also accepts `POST /api/v1/integrations`. Available event selections are `job.updated`, `sms.received`, `sms.delivery_state.changed`, `network.roaming.changed`, `network.roaming.policy_blocked`, `balance.*`, and `sim.activity.*`. Include `expected_revision` on `PATCH /api/v1/integrations/{id}`. Partial updates keep omitted values. Supply the full configuration for a provider change. A full update uses the create defaults for omitted optional fields.
 
 Set `secret_ref` to a distinct environment variable named `GOIP_INTEGRATION_SECRET_*`. When using intake, set a separate `inbound_ref`. The API returns whether each reference is configured. Store the values outside the repository. Supply the references to the application process and the outbound secret to the worker.
+
+On a native VPS installation, store the variables in `/etc/opengoip/platform.env`. Use the variable name in the portal field. For a one-time check after you queue a test, run `sudo opengoip-admin integration-tick` and refresh **Delivery history**. This command processes one due delivery, which can be an earlier queued notification.
 
 | Provider | Destination and required credential |
 |---|---|
@@ -58,7 +65,7 @@ Set `secret_ref` to a distinct environment variable named `GOIP_INTEGRATION_SECR
 | Telegram | The exact `chat_id` and, for a topic, `thread_id`, as strings. Set the Bot API token for a bot that has access to that chat or topic. |
 | Email | A single `address`. The outbound secret contains a JSON object with `host`, `mode`, `username`, `password`, and the verified technical `from` address. Use `starttls` for port 587 or `tls` for port 465. |
 
-Enable a connection only after its destination is authorized. The Integrations page can queue a synthetic test for an enabled connection. The corresponding API route is `POST /api/v1/integrations/{id}/test`. Schedule `python -m goipcontrol integration-tick` separately from device workers. Each invocation processes at most one due delivery. Delivery history and replay are available in the portal and at `/api/v1/integration-deliveries`. A replay gets a new delivery ID and uses the original event ID.
+Enable a connection only after its destination is authorized. **Queue test** creates a synthetic test delivery for an enabled connection. The corresponding API route is `POST /api/v1/integrations/{id}/test`. Schedule `python -m goipcontrol integration-tick` separately from device workers. Each invocation processes at most one due delivery. A test remains queued until this worker processes it. Delivery history and replay are available in the portal and at `/api/v1/integration-deliveries`. A replay gets a new delivery ID and uses the original event ID.
 
 ### Webhook signatures and delivery results
 
