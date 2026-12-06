@@ -236,6 +236,22 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(self.channels[0].closed.is_set())
             self.assertFalse(self.channels[1].closed.is_set())
 
+    async def test_fifty_clients_from_one_address_can_reconnect_in_batches(self):
+        authenticated = 0
+        while authenticated < 50:
+            batch_size = min(24, 50 - authenticated)
+            clients = await asyncio.gather(*(self.connect() for _ in range(batch_size)))
+            await asyncio.gather(*(self.open_call(*client) for client in clients))
+            if authenticated == 0:
+                overflow, _ = await self.connect()
+                self.assertEqual(await asyncio.wait_for(overflow.read(), 1), b'')
+            for channel in self.channels[authenticated:]:
+                channel.account = object()
+                channel.on_authenticated()
+            authenticated += batch_size
+        self.assertEqual(len(self.channels), 50)
+        self.assertTrue(all(not channel.closed.is_set() for channel in self.channels))
+
     async def test_pending_timer_is_cancelled_after_valid_authentication(self):
         with patch.object(pptp_server, 'PENDING_TIMEOUT', 0.1):
             pending, writer = await self.connect()
@@ -572,6 +588,8 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(pptp_ppp, 'monotonic', return_value=5), self.assertLogs(pptp_ppp.LOG, level='WARNING') as logs:
             excessive.deliver(response)
         self.assertEqual(replies[-1][4], 4)
+        self.assertTrue(replies[-1][8:].startswith(b'E=649 '))
+        self.assertTrue(replies[-1].endswith(b'M=Session replacement rate limit'))
         self.assertIs(self.accounts.claimed[address], current)
         self.assertFalse(current.done.is_set())
         self.assertIn('192.0.2.4 to 192.0.2.5', logs.output[0])

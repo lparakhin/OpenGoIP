@@ -82,6 +82,8 @@ The PPTP listener uses a dedicated non-root service account with network capabil
 
 The PPTP listener configures and closes TUN interfaces asynchronously. It limits frequent session replacements and reports both source addresses in Device VPN. [Stage report](stage_reports/15_RESULT_EN.md#pptp-tunnel-setup-and-replacement-rate)
 
+Remote SIM, SMS Server, RADMIN, and Auto-provision use the PostgreSQL device-to-tunnel address assignment to verify PPTP sources. The host firewall restricts that source range on native device ports to PPTP interfaces. The listener permits 24 connections per source before authentication. [Stage report](stage_reports/15_RESULT_EN.md#pptp-device-source-policy)
+
 The Linux Remote SIM listener resets an expired bank TCP socket when output is pending. This discards the old data and lets the bank open a fresh session if the reset reaches it. The hardware result of the original selection remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-sim-bank-tcp-data-after-a-timeout)
 
 SoftSIM can start a new card session after the gateway reconnects during read-only startup. An identity read, authentication, or update ends automatic startup recovery. **Retry** creates a fresh assignment for a closed SoftSIM exchange with an unknown outcome. [Stage report](stage_reports/15_RESULT_EN.md#softsim-recovery-after-a-read-only-startup)

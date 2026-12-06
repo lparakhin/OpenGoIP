@@ -943,3 +943,11 @@ The PPTP nftables table keeps the per-source SYN limit. The listener uses shared
 | Requirements | Verification |
 |---|---|
 | SEC-03, OPS-04 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh --ui` check setup ordering, CHAP limits, alert validation, and Device VPN refresh. A loopback load test completed 50 concurrent CHAP, CCP, and IPCP exchanges with three delayed child processes per simulated TUN. It completed in 0.58 seconds, with a maximum event loop delay of 89 ms above the 10 ms measurement interval. Physical tunnel setup and field checks remain open. |
+
+## PPTP device source policy
+
+The root account synchronization returns the assigned address of each active account to PostgreSQL. During synchronization, the allocator reserves the previous addresses until PostgreSQL can update access. The native listeners use one source predicate for Remote SIM, SMS Server, RADMIN, and Auto-provision. The host firewall drops tunnel source addresses that arrive on other interfaces at native device ports. The per-address pending limit is 24. A rate-limited session replacement returns MS-CHAPv2 error 649. [Migration](../../goipcontrol/migrations/044_pptp_tunnel_sources.sql) · [Account synchronization](../../goipcontrol/pptp_api.py) · [Firewall](../../deploy/native/opengoip-ports)
+
+| Requirements | Verification |
+|---|---|
+| SEC-03, OPS-04 | The PostgreSQL fixtures cover account synchronization, source admission on the four native services, and removal of restored address grants. An isolated nftables check verified that direct UDP reached the listeners and packets with a tunnel source on another interface were dropped. In a separate loopback test, 50 clients from one source passed MS-CHAPv2, closed the connections, and passed MS-CHAPv2 again. Each group needed 28 retries. `bash tools/check_pptp_systemd.sh` passed on Ubuntu 24.04 with systemd 255 and no `tmp.mount`. The physical devices, the site NAT, and the firmware display of error 649 require a field check. |

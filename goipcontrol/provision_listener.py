@@ -47,7 +47,8 @@ def create_app(settings, network):
             with Connection(settings) as db, db.write_transaction():
                 setup = db.execute(
                     'SELECT c.*,d.capacity,d.serial FROM device_setup c JOIN devices d ON d.id=c.device_id '
-                    "WHERE c.token_id=? AND (c.source_ip=? OR c.source_ip IS NULL) AND d.serial IN ('',?) AND d.enabled=1",
+                    'WHERE c.token_id=? AND device_source_allowed(c.device_id,c.source_ip,?) '
+                    "AND d.serial IN ('',?) AND d.enabled=1",
                     (proof[1], str(source), serial),
                 ).fetchone()
                 if not setup:

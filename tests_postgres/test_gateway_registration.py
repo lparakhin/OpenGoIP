@@ -81,6 +81,33 @@ class GatewayRegistrationTests(PostgresCase):
                 self.login(viewer, 'viewer')
                 self.assertEqual(viewer.get('/api/v1/device-connections').status_code, 403)
 
+    def test_tunnel_sources_for_sms_and_radmin(self):
+        key = bytes.fromhex('a1' * 32)
+        own, other = '10.243.84.10', '10.243.84.11'
+        with self.client() as admin:
+            headers = self.login(admin)
+            self.configure(admin, headers, 'sms', 'fixture-sms-key')
+            self.configure(admin, headers, 'radmin', 'fixture-radmin-key', source='127.0.0.3')
+            packet = b'req:12;id:fixture-line;pass:fixture-sms-key;'
+            self.assertIsNone(gateway_listener.sms_registration(self.settings, key, packet, own, 1600))
+            with Connection(self.settings) as db:
+                db.execute('INSERT INTO pptp_tunnel_sources VALUES (?,?::inet)', (self.device, own))
+            self.assertIsNone(gateway_listener.sms_registration(self.settings, key, packet, other, 1600))
+            self.assertTrue(gateway_listener.sms_registration(self.settings, key, packet, own, 1600))
+            receive = b'RECEIVE:14;id:fixture-line;password:fixture-sms-key;srcnum:MTS;msg:VPN'
+            self.assertIsNone(gateway_listener.sms_registration(self.settings, key, receive, other, 1600))
+            self.assertEqual(gateway_listener.sms_registration(self.settings, key, receive, own, 1600),
+                             b'RECEIVE 14 OK')
+            self.assertFalse(gateway_listener.radmin_candidates(self.settings, key, other))
+            entries, *_ = gateway_listener.radmin_candidates(self.settings, key, own)[0]
+            credential = entries['fixture-gateway']
+            connection = uuid4().hex
+            self.assertFalse(gateway_listener.accept_radmin(self.settings, credential, (other, 1600), connection))
+            self.assertTrue(gateway_listener.accept_radmin(self.settings, credential, (own, 1600), connection))
+            gateway_listener.close_radmin(self.settings, credential, (own, 1600), connection)
+            self.assertFalse(gateway_listener.radmin_candidates(self.settings, key, '127.0.0.2'))
+            self.assertTrue(gateway_listener.radmin_candidates(self.settings, key, '127.0.0.3'))
+
     def test_line_status_uses_current_authenticated_gateway_report(self):
         with self.client() as admin:
             headers = self.login(admin)

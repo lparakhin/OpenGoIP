@@ -143,6 +143,8 @@ def pause_restored_access(db, version):
         db.execute('UPDATE remote_sim_credentials SET last_seen=NULL,last_command=NULL WHERE last_seen IS NOT NULL')
     if version >= 18:
         db.execute('UPDATE device_setup SET token_id=NULL,last_download=NULL WHERE token_id IS NOT NULL')
+    if version >= 44:
+        db.execute('DELETE FROM pptp_tunnel_sources')
 
 
 def restore(settings, directory):

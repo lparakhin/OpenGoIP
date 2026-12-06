@@ -44,7 +44,10 @@ BANK_STATE_REPORTS = {
     76: 'bank_imsi_report', 77: 'bank_iccid_report',
 }
 ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *wire.MODULE_STATE, *MODULE_PATH_REQUESTS, *wire.MODULE_TEXT_REPORTS)
-MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND (c.source_ip=? OR c.source_ip IS NULL) AND c.transport=?'
+MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND device_source_allowed(c.device_id,c.source_ip,?) AND c.transport=?'
+ENDPOINT_WITH_SOURCE = (
+    'SELECT c.*,device_source_allowed(c.device_id,c.source_ip,?) AS source_allowed' + records.ENABLED_ENDPOINTS_FROM
+)
 
 
 @dataclass(frozen=True)
@@ -133,9 +136,11 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     registered_at = None
     smbt32 = False
     with db.write_transaction():
-        current = db.execute(records.ENABLED_ENDPOINTS + 'AND c.generation=?', (entry['generation'],)).fetchone()
+        current = db.execute(ENDPOINT_WITH_SOURCE + 'AND c.generation=?', (peer[0], entry['generation'])).fetchone()
         if not current:
             return failure('endpoint_mismatch')
+        if not current['source_allowed']:
+            return failure('source_mismatch')
         tcp_line = frame.source_role == wire.MODULE and connection_id is not None
         if tcp_line and established and current['tcp_connection_id'] != connection_id:
             return failure('stale_connection')
@@ -209,13 +214,13 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
             if not supports_command(transport, frame.command):
                 return reject('unsupported_message', packet)
             entry = db.execute(
-                records.ENABLED_ENDPOINTS + 'AND c.role=? AND c.wire_id=?', (frame.source_role, frame.wire_id),
+                ENDPOINT_WITH_SOURCE + 'AND c.role=? AND c.wire_id=?', (source, frame.source_role, frame.wire_id),
             ).fetchone()
             if entry is None:
                 return reject('unknown_endpoint', packet)
             if entry['transport'] != transport:
                 return reject('transport_mismatch', packet)
-            if entry['source_ip'] is not None and entry['source_ip'] != source:
+            if not entry['source_allowed']:
                 return reject('source_mismatch', packet)
             try:
                 password, cipher = records.decrypt(key, entry)
