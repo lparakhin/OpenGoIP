@@ -48,12 +48,12 @@ Events start after migration 015. This release keeps event history in PostgreSQL
 
 ## Notification connections
 
-1. As an administrator, open **Integrations → Add connection** over HTTPS. If the selected group has no service identity, create one for that group.
-2. Select Telegram, Email, or HTTPS webhook. Select the group, its service identity, the destination, and the events to send.
+1. As an administrator, open **Integrations → Add connection** over HTTPS.
+2. Select Telegram, Email, or HTTPS webhook. Select the group, destination, and events to send. The connection uses the selected group scope.
 3. Enter the outbound secret reference. Telegram and Email connections can also accept SMS reply drafts with a separate inbound secret reference.
 4. Save the connection. Delivery and inbound replies are off by default. After you set the server-side secrets, edit the connection to enable delivery and select **Queue test**.
 
-The API also accepts `POST /api/v1/integrations`. Available event selections are `job.updated`, `sms.received`, `sms.delivery_state.changed`, `network.roaming.changed`, `network.roaming.policy_blocked`, `balance.*`, and `sim.activity.*`. Include `expected_revision` on `PATCH /api/v1/integrations/{id}`. Partial updates keep omitted values. Supply the full configuration for a provider change. A full update uses the create defaults for omitted optional fields.
+The API also accepts `POST /api/v1/integrations`. Omit `principal_id` to authorize the connection in the selected group directly. Existing connections that use a service identity keep that restriction. Available event selections are `job.updated`, `sms.received`, `sms.delivery_state.changed`, `network.roaming.changed`, `network.roaming.policy_blocked`, `balance.*`, and `sim.activity.*`. Include `expected_revision` on `PATCH /api/v1/integrations/{id}`. Partial updates keep omitted values. Supply the full configuration for a provider change.
 
 Set `secret_ref` to a distinct environment variable named `GOIP_INTEGRATION_SECRET_*`. When using intake, set a separate `inbound_ref`. The API returns whether each reference is configured. Store the values outside the repository. Supply the references to the application process and the outbound secret to the worker.
 

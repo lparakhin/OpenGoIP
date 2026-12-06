@@ -64,6 +64,7 @@ MIGRATIONS = (
     Migration(43, '043_softsim_startup_recovery.sql'),
     Migration(44, '044_pptp_tunnel_sources.sql'),
     Migration(45, '045_all_roaming_free_call_numbers.sql'),
+    Migration(46, '046_admin_managed_integrations.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

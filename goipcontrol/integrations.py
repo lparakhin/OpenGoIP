@@ -13,8 +13,8 @@ from .database import Connection
 from . import external_auth, integration_events as events, integration_transport as transport, network_store
 
 
-CHANNEL_FIELDS=('name','principal_id','group_id','provider','destination','secret_ref','key_id','event_types')
-CHANNEL_OPTIONAL=('enabled','inbound_enabled','inbound_ref')
+CHANNEL_FIELDS=('name','group_id','provider','destination','secret_ref','key_id','event_types')
+CHANNEL_OPTIONAL=('principal_id','enabled','inbound_enabled','inbound_ref')
 DELIVERY_WINDOW=timedelta(hours=24)
 MAX_PENDING=1000
 
@@ -27,6 +27,11 @@ def principal(db,ident):
 def member(db,actor,group):
     return actor['role']=='admin' or db.execute('SELECT 1 FROM group_memberships WHERE user_id=? AND group_id=?',
                                                (actor['id'],group)).fetchone() is not None
+
+
+def channel_owner_available(db,channel):
+    return db.execute('SELECT 1 FROM integration_channels c WHERE c.id=? AND ' + external_auth.CHANNEL_OWNER_SCOPE,
+                      (channel['id'],)).fetchone() is not None
 
 
 def public_channel(channel):
@@ -69,10 +74,15 @@ def options(db,body):
     selected=body['event_types']
     if not isinstance(selected,list) or not 1<=len(selected)<=len(supported) or any(not isinstance(v,str) or v not in supported for v in selected):
         raise ValueError('Select supported event types')
-    owner=principal(db,string(body['principal_id'],64))
     group=string(body['group_id'],64)
-    if not owner or not member(db,owner,group):
-        raise APIError(403,'The service identity must have access to the destination group')
+    principal_id=body.get('principal_id')
+    if principal_id is None:
+        row(db,'groups',group)
+    else:
+        principal_id=string(principal_id,64)
+        owner=principal(db,principal_id)
+        if not owner or not member(db,owner,group):
+            raise APIError(403,'The service identity must have access to the destination group')
     enabled=body.get('enabled',False)
     inbound=body.get('inbound_enabled',False)
     if type(enabled) is not bool or type(inbound) is not bool or inbound and provider=='webhook':
@@ -85,14 +95,16 @@ def options(db,body):
     key_id=string(body['key_id'],64)
     if not re.fullmatch(r'[A-Za-z0-9._-]{1,64}',key_id):
         raise ValueError('Use a safe signing key ID')
-    return (owner['id'],group,label,provider,network_store.encoded(destination),outbound,incoming,key_id,
+    return (principal_id,group,label,provider,network_store.encoded(destination),outbound,incoming,key_id,
             sorted(set(selected)),enabled,inbound)
 
 
 def updated_config(old, body):
     fields(body, ('expected_revision',), CHANNEL_FIELDS + CHANNEL_OPTIONAL)
-    if body.get('provider', old['provider']) != old['provider'] or all(key in body for key in CHANNEL_FIELDS):
-        return fields(body, CHANNEL_FIELDS + ('expected_revision',), CHANNEL_OPTIONAL)
+    provider_changed=body.get('provider',old['provider'])!=old['provider']
+    if provider_changed or all(key in body for key in (*CHANNEL_FIELDS,'principal_id')):
+        fields(body, CHANNEL_FIELDS + ('expected_revision',), CHANNEL_OPTIONAL)
+        return {'principal_id':old['principal_id'],**body}
     saved = {key: old[key] for key in CHANNEL_FIELDS + CHANNEL_OPTIONAL if old[key] is not None}
     return {**saved, **body}
 
@@ -141,9 +153,17 @@ def enqueue(db,channel,event_seq,now,replay_of=None):
                       (ident,channel['id'],event_seq,channel['revision'],now+DELIVERY_WINDOW,replay_of,now)).fetchone()
 
 
-def authorized_event(db,channel,event):
+def event_in_scope(db,channel,event):
+    if not event or event['group_id']!=channel['group_id']:
+        return False
+    if channel['principal_id'] is None:
+        return events.allowed(db,None,event,group_id=channel['group_id'])
     owner=principal(db,channel['principal_id'])
-    if not owner or event['group_id']!=channel['group_id'] or not events.allowed(db,owner,event):
+    return owner is not None and events.allowed(db,owner,event)
+
+
+def authorized_event(db,channel,event):
+    if not event_in_scope(db,channel,event):
         return False
     if event['event_type']=='integration.test':
         return event['resource_id']==channel['id']
@@ -152,8 +172,7 @@ def authorized_event(db,channel,event):
 
 def test_delivery(db,user,ident,now):
     channel=channel_row(db,ident)
-    owner=principal(db,channel['principal_id'])
-    if not channel['enabled'] or not owner or not member(db,owner,channel['group_id']):
+    if not channel['enabled'] or not channel_owner_available(db,channel):
         raise APIError(403,'The destination is unavailable')
     pending=db.execute("SELECT COUNT(*) AS total FROM integration_deliveries WHERE channel_id=? "
                        "AND status IN ('pending','retrying','dispatching')",(ident,)).fetchone()['total']
@@ -209,10 +228,12 @@ def reply_route(db,channel,event,now):
                       (int(event['resource_id']),)).fetchone()
     if not source or not re.fullmatch(r'\+[1-9][0-9]{2,14}',source['sender'] or ''):
         return None
-    owner=principal(db,channel['principal_id'])
+    owner=principal(db,channel['principal_id']) if channel['principal_id'] is not None else None
     try:
         snapshot=external_auth.target_stamp(db,event['line_id'],owner)
     except APIError:
+        return None
+    if snapshot['group_id']!=channel['group_id'] or snapshot['sim_group_id']!=channel['group_id']:
         return None
     session=db.execute('SELECT epoch FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL AND network_valid_until>?',
                        (event['line_id'],now)).fetchone()

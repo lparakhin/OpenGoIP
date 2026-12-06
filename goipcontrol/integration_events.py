@@ -1,6 +1,6 @@
 """Redacted event projection and current object-scope checks."""
 
-from portal.permissions import visibility
+from portal.permissions import group_predicate, visibility
 from portal.resources import APIError, row
 
 from .external_auth import scope_stamp, make_cursor, read_cursor
@@ -31,8 +31,9 @@ def public(event):
             'correlation_id':event['job_id'] or event['id'],'causation_id':None,'data':event['data']}
 
 
-def scope_sql(db,actor):
+def scope_sql(db,actor,*,group_id=None):
     pieces=[
+        'integration_events.group_id=?' if group_id is not None else
         'EXISTS (SELECT 1 FROM group_memberships g WHERE g.group_id=integration_events.group_id AND g.user_id=?)',
         '(line_id IS NULL OR EXISTS (SELECT 1 FROM lines l JOIN devices d ON d.id=l.device_id '
         'WHERE l.id=integration_events.line_id AND d.group_id=integration_events.group_id))',
@@ -45,16 +46,17 @@ def scope_sql(db,actor):
         "WHERE j.id=integration_events.job_id AND j.kind IN ('remote.open','device.reboot','device.config_backup') "
         'AND d.group_id IS DISTINCT FROM integration_events.group_id))',
     ]
-    args=[actor['id']]
+    args=[group_id if group_id is not None else actor['id']]
     for key,table in (('line_id','lines'),('sim_id','sims'),('job_id','jobs')):
-        criteria,params=visibility(db,actor,table)
+        criteria,params=(group_predicate(table,group_id,single_group=True) if group_id is not None
+                         else visibility(db,actor,table))
         pieces.append(f'({key} IS NULL OR EXISTS (SELECT 1 FROM {table} WHERE {table}.id=integration_events.{key} AND {criteria}))')
         args.extend(params)
     return ' AND '.join(pieces),args
 
 
-def allowed(db,actor,event):
-    predicate,args=scope_sql(db,actor)
+def allowed(db,actor,event,*,group_id=None):
+    predicate,args=scope_sql(db,actor,group_id=group_id)
     return db.execute('SELECT 1 FROM integration_events WHERE seq=? AND '+predicate,(event['seq'],*args)).fetchone() is not None
 
 

@@ -42,13 +42,13 @@ def visibility(db, user, table):
     return group_predicate(table, user['id'])
 
 
-def group_predicate(table, user_id):
+def group_predicate(table, subject, *, single_group=False):
     if table == 'device_profiles':
         return 'TRUE', ()
     if table == 'jobs':
         tests, params = [], []
         for kind, target in JOB_TARGETS.items():
-            predicate, values = group_predicate(target, user_id)
+            predicate, values = group_predicate(target, subject, single_group=single_group)
             tests.append(f'(jobs.kind = ? AND EXISTS (SELECT 1 FROM {target} '
                          f'WHERE {target}.id = jobs.target_id AND {predicate}))')
             params.extend((kind, *values))
@@ -57,12 +57,13 @@ def group_predicate(table, user_id):
     tests, params = [], []
     if table in GROUP_FIELDS:
         group = f'{table}.{GROUP_FIELDS[table]}'
-        tests.append(f'EXISTS (SELECT 1 FROM group_memberships WHERE user_id = ? AND group_id = {group})')
-        params.append(user_id)
+        tests.append(f'{group} = ?' if single_group else
+                     f'EXISTS (SELECT 1 FROM group_memberships WHERE user_id = ? AND group_id = {group})')
+        params.append(subject)
     if table == 'messages':
         tests.append('(messages.sim_id IS NOT NULL OR messages.line_id IS NOT NULL)')
     for field, parent, optional in PARENTS.get(table, ()):
-        predicate, values = group_predicate(parent, user_id)
+        predicate, values = group_predicate(parent, subject, single_group=single_group)
         foreign = f'{table}.{field}'
         test = f'EXISTS (SELECT 1 FROM {parent} WHERE {parent}.id = {foreign} AND {predicate})'
         tests.append(f'({foreign} IS NULL OR {test})' if optional else test)

@@ -24702,17 +24702,19 @@
                     "description": "",
                     "minLength": 1
                   },
-                  "principal_id": {
-                    "type": "string",
-                    "maxLength": 64,
-                    "description": "",
-                    "minLength": 1
-                  },
                   "group_id": {
                     "type": "string",
                     "maxLength": 64,
                     "description": "",
                     "minLength": 1
+                  },
+                  "principal_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 64,
+                    "description": "Optional service identity ID. Null selects the configured group scope directly."
                   },
                   "provider": {
                     "type": "string",
@@ -24814,7 +24816,6 @@
                 },
                 "required": [
                   "name",
-                  "principal_id",
                   "group_id",
                   "provider",
                   "destination",
@@ -25101,17 +25102,19 @@
                     "description": "",
                     "minLength": 1
                   },
-                  "principal_id": {
-                    "type": "string",
-                    "maxLength": 64,
-                    "description": "",
-                    "minLength": 1
-                  },
                   "group_id": {
                     "type": "string",
                     "maxLength": 64,
                     "description": "",
                     "minLength": 1
+                  },
+                  "principal_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 64,
+                    "description": "Optional service identity ID. Null selects the configured group scope directly."
                   },
                   "provider": {
                     "type": "string",
