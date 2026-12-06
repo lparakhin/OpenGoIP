@@ -20,7 +20,7 @@ from .balance import serial
 ROOT = '/api/v1/dashboards/'
 PANELS = ('traffic', 'map', 'network', 'matrix', 'topology', 'incidents', 'sources', 'queue', 'services', 'events')
 PRESETS = {
-    'operations': ('Overall operations', ('topology','traffic','network','map','queue','matrix','incidents','sources','services','events')),
+    'operations': ('Overall operations', ('topology','network','incidents','traffic','services','matrix','sources','queue','map','events')),
     'sim': ('SIM operations', ('topology','sources','matrix','incidents','network','events')),
     'sms': ('SMS operations', ('traffic','queue','incidents','services','events')),
     'network': ('Network', ('map','network','matrix','incidents','events')),
@@ -210,6 +210,8 @@ def read(db,user,route,query,*,wallboard=False):
                else item['status']==state and item['freshness']=='fresh')]
     elif state and dataset=='queue':
         rows=[item for item in rows if item['status']==state]
+    elif state and dataset=='gateways':
+        rows=[item for item in rows if state in item['transports']]
     return {**meta,'dataset':dataset,'items':rows[offset:offset+limit],'total':len(rows),'offset':offset,'limit':limit}
 
 

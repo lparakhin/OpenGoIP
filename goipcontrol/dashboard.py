@@ -21,9 +21,10 @@ FILTERS = ('site_id', 'group_id', 'device_id', 'line_id', 'model', 'firmware', '
            'source', 'home_plmn', 'serving_plmn', 'roaming', 'rat', 'status')
 LINE_FILTERS = ('line_id', 'source_id', 'source', 'home_plmn', 'serving_plmn', 'roaming', 'rat', 'status')
 REGISTERED = ('registered_home', 'registered_roaming', 'registered')
+TRANSPORT_LABELS = {'sms': 'SMS Server', 'sim': 'Remote SIM', 'radmin': 'RADMIN'}
 DEFINITIONS = {
-    'gateway_online_now': ('Gateways online', 'Gateways', 'Fresh admitted transport observations', 'at_least', 'gateways'),
-    'line_registered_now': ('Lines registered', 'Lines', 'Fresh circuit-switched registration', 'at_least', 'lines'),
+    'gateway_online_now': ('Gateways online', 'Gateways', 'Current SMS, Remote SIM or RADMIN evidence', 'at_least', 'gateways'),
+    'line_registered_now': ('Lines registered', 'Lines', 'Fresh registration in the selected network domain', 'at_least', 'lines'),
     'binding_matching_now': ('SIM bindings', 'Bindings', 'Controller evidence for the current desired binding generation', 'at_least', 'bindings'),
     'sms_submitted': ('SMS submitted', 'Messages', 'Logical SMS with all native segments acknowledged in the submission window', 'none', 'sms'),
     'sms_confirmed_delivery_rate': ('Confirmed delivery', '%', 'Fully correlated delivered SMS in the submitted cohort', 'at_least', 'sms'),
@@ -32,12 +33,18 @@ DEFINITIONS = {
     'server_health': ('API and database', 'Services', 'Successful authenticated summary query against PostgreSQL', 'none', 'services'),
 }
 SEVERITY = {'critical': 0, 'warning': 1}
-BANK_PATH_ISSUES = {
+REMOTE_SIM_ISSUES = {
     'bank_sim_registration_missing': 'SIM Bank slot has no TCP connection',
     'bank_sim_selected_slot_offline': 'Assigned SIM Bank slot is offline',
     'bank_sim_card_unavailable': 'Assigned SIM Bank slot has no available card',
     'bank_sim_card_identity_mismatch': 'SIM Bank slot reports a different card',
-    'relay_closed': 'SIM Bank card exchange stopped',
+    'gateway_sim_registration_missing': 'GoIP line has no Remote SIM connection',
+    'remote_sim_setup_required': 'Remote SIM configuration is incomplete',
+    'relay_transport_unsupported': 'Remote SIM settings do not support TCP card transfer',
+    'relay_closed': 'Remote SIM card exchange stopped',
+    'softsim_disabled': 'Assigned SoftSIM is disabled',
+    'softsim_group_mismatch': 'Assigned SoftSIM belongs to another group',
+    'softsim_profile_required': 'The gateway requires a SoftSIM profile',
 }
 NATIVE_LINE_EVENTS = ('module_login', 'module_logout', 'card_reset_relay', 'softsim_data',
                       'gateway_sim_disconnected', 'gateway_sim_idle_timeout', 'gateway_sim_frame_rejected',
@@ -112,7 +119,8 @@ def time_zone(query):
 def metric(key, value, *, now, start=None, end=None, numerator=None, denominator=None, sample_count=None,
            unknown=0, coverage=None, reason=None, status=None, detail=None, previous=None):
     title, unit, source, direction, dataset = DEFINITIONS[key]
-    return {'metric_id': key, 'definition_version': 1, 'title': title, 'unit': unit, 'value': value,
+    return {'metric_id': key, 'definition_version': 2 if key in ('gateway_online_now','binding_matching_now') else 1,
+            'title': title, 'unit': unit, 'value': value,
             'definition': source, 'source': source, 'direction': direction, 'dataset': dataset,
             'numerator': numerator, 'denominator': denominator, 'sample_count': sample_count,
             'unknown_count': unknown, 'coverage': coverage, 'detail': detail, 'previous': previous,
@@ -240,23 +248,33 @@ def inventory(db, user, filters, domain, now):
 
 
 def transport(db, gateways, lines, now):
-    line_ids = [item['id'] for item in lines]
+    line_ids = [item['id'] for item in lines if item['enabled']]
     evidence = db.execute(
-        'SELECT device_id,MAX(observed) AS observed,MAX(expiry) AS expiry FROM ('
-        'SELECT l.device_id,s.last_seen AS observed,CASE WHEN s.retired_at IS NULL THEN s.network_valid_until END AS expiry '
+        'SELECT device_id,kind,MAX(observed) AS observed,BOOL_OR(active) AS active FROM ('
+        "SELECT l.device_id,'sms' AS kind,s.last_seen AS observed,s.retired_at IS NULL AND s.network_valid_until>? AS active "
         'FROM sms_lab_sessions s JOIN lines l ON l.id=s.line_id WHERE s.line_id=ANY(?) UNION ALL '
-        "SELECT l.device_id,c.last_seen,c.last_seen+interval '60 seconds' FROM gateway_credentials c "
-        "JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line WHERE c.protocol='sms' AND l.id=ANY(?)"
-        ') evidence GROUP BY device_id', (line_ids,line_ids)).fetchall()
-    observed = {row['device_id']: row for row in evidence}
+        "SELECT l.device_id,'sms',c.last_seen,c.last_seen>? - interval '60 seconds' FROM gateway_credentials c "
+        "JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line WHERE c.protocol='sms' AND l.id=ANY(?) UNION ALL "
+        "SELECT l.device_id,'sim',c.last_seen,CASE WHEN c.transport IN ('tcp','tcp_rc4') THEN c.tcp_connection_id IS NOT NULL "
+        "ELSE c.last_seen>? - interval '120 seconds' END FROM remote_sim_credentials c "
+        'JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.ordinal WHERE c.role=2 AND l.id=ANY(?) UNION ALL '
+        "SELECT c.device_id,'radmin',c.last_seen,c.radmin_connection_id IS NOT NULL FROM gateway_credentials c "
+        "WHERE c.protocol='radmin' AND c.device_id=ANY(?)"
+        ') evidence GROUP BY device_id,kind', (now,line_ids,now,line_ids,now,line_ids,list(gateways))).fetchall()
+    observed = {}
+    for row in evidence:
+        observed.setdefault(row['device_id'], {})[row['kind']] = row
     cards = []
     for ident, gateway in gateways.items():
-        last = observed.get(ident, {})
-        state = ('disabled' if not gateway['enabled'] else 'online' if last.get('expiry') and last['expiry']>now
-                 else 'stale' if last.get('observed') else 'unknown')
+        endpoints = observed.get(ident, {})
+        latest = max((value['observed'] for value in endpoints.values() if value['observed']), default=None)
+        checks = [kind for kind in TRANSPORT_LABELS if endpoints.get(kind, {}).get('active') and gateway['enabled']]
+        state = 'disabled' if not gateway['enabled'] else 'online' if checks else 'stale' if latest else 'unknown'
         cards.append({'id':ident,'name':gateway['name'],'site_id':gateway['site_id'],'state':state,
                       'model':gateway['model'],'firmware':gateway['firmware'],
-                      'observed_at':last['observed'].isoformat() if last.get('observed') else None})
+                      'transports': {kind: 'online' if kind in checks else 'stale' if row['observed'] else 'waiting_registration'
+                                     for kind, row in endpoints.items()} if gateway['enabled'] else {},
+                      'observed_at':latest.isoformat() if latest else None})
     return cards
 
 
@@ -293,7 +311,8 @@ def bucketed(db, user, start, end, previous_start, cutoff, scoped_lines, filters
     previous = len(candidates)-len(recent)
     inbound = []
     errors = []
-    if not filters or set(filters)<= {'line_id','device_id'}:
+    can_attribute = set(filters) <= {'line_id','device_id'}
+    if can_attribute:
         # Older native messages do not carry a durable group attribution for the SIM.
         # Scoped roles only see inbound events with matching historical scope evidence.
         evidence = ''
@@ -323,7 +342,7 @@ def bucketed(db, user, start, end, previous_start, cutoff, scoped_lines, filters
             'SELECT FLOOR(EXTRACT(EPOCH FROM (a.finished_at-?::timestamptz)) / ?)::int AS bucket,COUNT(*) AS amount '
             'FROM job_attempts a JOIN jobs ON jobs.id=a.job_id JOIN job_plans p ON p.job_id=jobs.id '
             'JOIN messages ON messages.id=jobs.target_id WHERE jobs.kind=\'sms.send\' '
-            f"AND a.phase IN ('failed','unknown') AND p.line_id=ANY(?) AND a.finished_at>=? AND a.finished_at<? AND {predicate} GROUP BY 1",
+            f"AND a.phase='failed' AND p.line_id=ANY(?) AND a.finished_at>=? AND a.finished_at<? AND {predicate} GROUP BY 1",
             (start,seconds,scoped_lines,start,end,*params)).fetchall()
     outgoing = Counter(int((row['stamp']-start).total_seconds()//seconds) for row in recent)
     received, failed = ({row['bucket']:row['amount'] for row in rows} for rows in (inbound,errors))
@@ -335,6 +354,8 @@ def bucketed(db, user, start, end, previous_start, cutoff, scoped_lines, filters
     delivery = sum(row['delivered'] for row in recent)
     return points, seconds, {'submitted':len(recent), 'previous':previous if candidates else None, 'segments':segments,
            'reported':reported, 'delivered':delivery, 'last':max(latest).isoformat() if latest else None,
+           'received':sum(received.values()) if can_attribute else None,
+           'failed':sum(failed.values()) if can_attribute else None,
            'pending':sum(not row['delivered'] and not row['failed'] and row['stamp']>cutoff-timedelta(minutes=15)
                          for row in recent)}
 
@@ -352,7 +373,8 @@ def queue_rows(db, user, lines, now):
     return rows
 
 
-def service_states(db, user, devices, lines, start, end, now):
+def service_states(db, user, gateways, lines, start, end, now, filters):
+    devices = [item['id'] for item in gateways]
     ussd_filter, ussd_args = visibility(db,user,'ussd')
     ussd = db.execute(
         'SELECT COUNT(*) FILTER(WHERE r.state=\'active\') AS active, '
@@ -369,11 +391,39 @@ def service_states(db, user, devices, lines, start, end, now):
     active=db.execute("SELECT COUNT(*) AS total FROM job_attempts a JOIN jobs ON jobs.id=a.job_id "
                       f"WHERE a.phase IN ('claimed','dispatching') AND a.lease_until>? AND a.device_id=ANY(?) AND {job_filter}",
                       (now,devices,*job_args)).fetchone()['total']
-    return [{'label':'Portal API','status':'responding'},{'label':'PostgreSQL','status':'connected'},
-            {'label':'Worker leases','status':f'{active} active leases'},
-            {'label':'Native USSD','status':f'{ussd["active"]} active · {ussd["completed"]} completed · {ussd["failures"]} failed or unknown'},
-            {'label':'RADMIN broker','status':f'{remote} ready or active leases'},
-            {'label':'Host and worker runtime','status':'unobserved'},{'label':'Integration delivery','status':'unavailable'}]
+    services = [{'label':'Portal API','status':'Responding','tone':'good'},
+                {'label':'PostgreSQL','status':'Connected','tone':'good'}]
+    for kind, label in TRANSPORT_LABELS.items():
+        statuses = [item['transports'][kind] for item in gateways if kind in item['transports']]
+        if statuses:
+            connected = statuses.count('online')
+            services.append({'label':label,'status':f'{connected} of {len(statuses)} gateways online',
+                             'tone':'good' if connected == len(statuses) else 'warn', 'transport':kind})
+        else:
+            services.append({'label':label,'status':'No configured gateways','tone':'neutral','transport':kind})
+    services.extend([
+        {'label':'Worker leases','status':f'{active} active leases','tone':'neutral'},
+        {'label':'Native USSD','status':f'{ussd["active"]} active · {ussd["completed"]} completed',
+         'detail':f'{ussd["failures"]} failed or unknown in the period' if ussd['failures'] else None,
+         'tone':'warn' if ussd['failures'] else 'neutral'},
+        {'label':'RADMIN web access','status':f'{remote} ready or active leases','tone':'neutral'},
+    ])
+    if user['role'] == 'admin' and set(filters) <= {'group_id'}:
+        group = filters.get('group_id')
+        integrations = db.execute(
+            'SELECT COUNT(*) FILTER(WHERE c.enabled) AS enabled FROM integration_channels c '
+            'WHERE (?::text IS NULL OR c.group_id=?)', (group,group)).fetchone()['enabled']
+        if integrations:
+            deliveries = db.execute(
+                "SELECT COUNT(*) FILTER(WHERE d.status='acknowledged') AS acknowledged, "
+                "COUNT(*) FILTER(WHERE d.status IN ('failed_terminal','expired','unknown')) AS failed "
+                'FROM integration_deliveries d JOIN integration_channels c ON c.id=d.channel_id '
+                'WHERE d.created_at>=? AND d.created_at<? AND (?::text IS NULL OR c.group_id=?)',
+                (start,end,group,group)).fetchone()
+            services.append({'label':'Integrations','status':f'{integrations} enabled',
+                             'detail':f'{deliveries["acknowledged"]} acknowledged · {deliveries["failed"]} failed or unknown in the period',
+                             'tone':'warn' if deliveries['failed'] else 'neutral'})
+    return services
 
 
 def site_transport_incidents(devices, lines, sites):
@@ -414,14 +464,15 @@ def incidents(db, lines, now, devices, sites):
         if line['freshness']=='stale' and line['id'] not in grouped:
             causes.append(('registration_stale','warning','Registration observation expired'))
         path = line['remote_sim_path']
-        if line['source'] == 'dbl_sim_bank' and line['desired'] == 'bound' and path in BANK_PATH_ISSUES:
-            causes.append((path, 'warning', BANK_PATH_ISSUES[path]))
+        if line['desired'] == 'bound' and path in REMOTE_SIM_ISSUES:
+            causes.append((path, 'warning', REMOTE_SIM_ISSUES[path]))
         for code, level, title in causes:
             key = sha256(network_store.encoded([line['id'],line['binding_generation'],code,line['policy_revision']]).encode()).hexdigest()[:28]
             action=actions.get(key,{})
             suppressed = bool(action.get('suppressed_until') and action['suppressed_until']>now)
             active.append({'id':key,'line_id':line['id'],'gateway':line['gateway'],'ordinal':line['ordinal'],
-                           'title':title,'severity':level,'reported_at':line['slot_last_seen'] if code == path else line['observed_at'],
+                           'title':title,'severity':level,
+                           'reported_at':(line['slot_last_seen'] or line['observed_at']) if code == path else line['observed_at'],
                            'suppressed':suppressed,
                            'acknowledged':bool(action.get('acknowledged_at')),
                            'suppressed_until':action['suppressed_until'].isoformat() if suppressed else None,
@@ -430,37 +481,43 @@ def incidents(db, lines, now, devices, sites):
     return active
 
 
-def native_bank_slots(db, user, sims):
+def native_bank_slots(db, user, banks):
     predicate, args = visibility(db, user, 'devices')
     return {row['slot_id']: row for row in db.execute(
-        'SELECT n.slot_id,n.presence,n.iccid,n.imsi FROM simbank_native_slots n '
+        'SELECT n.slot_id,t.device_id,n.presence,n.iccid,n.imsi FROM simbank_native_slots n '
         'JOIN remote_sim_credentials c ON c.generation=n.generation AND c.role=1 '
         'JOIN slots t ON t.id=n.slot_id AND t.device_id=c.device_id AND t.ordinal=c.ordinal '
         'JOIN devices ON devices.id=t.device_id '
-        f'WHERE n.slot_id=ANY(?) AND n.connection_id IS NOT NULL AND devices.enabled=1 AND {predicate}',
-        (list({sim['slot_id'] for sim in sims.values() if sim['slot_id']}), *args),
+        f'WHERE t.device_id=ANY(?) AND n.connection_id IS NOT NULL AND devices.enabled=1 AND {predicate}',
+        (list(banks), *args),
     )}
 
 
 def source_inventory(db, user, sources, sims, filters, lines, now):
-    line_filters = set(filters).intersection(LINE_FILTERS)
+    line_filters = set(filters).intersection(set(LINE_FILTERS)-{'source','source_id'})
     selected_sims = {line['sim_id'] for line in lines} if line_filters or filters.get('device_id') else None
+    site = filters.get('site_id')
+    site_sims = {line['sim_id'] for line in lines if line['site_id']==site}
+    sources = {key: source for key, source in sources.items() if matches(
+        {'group_id':source['group_id'],'source_id':key,'source':source['kind']},
+        {name:filters[name] for name in ('group_id','source_id','source') if name in filters},
+    )}
+    banks = {source['device_id']:source for source in sources.values() if source['kind']=='dbl_sim_bank' and source['enabled']}
     ready = Counter()
     total = Counter()
     configured = Counter()
     money = Counter()
     activity = Counter()
-    live_slots = native_bank_slots(db, user, sims)
-    connected = set()
+    live_slots = native_bank_slots(db, user, banks)
+    connected = {slot_id for slot_id, slot in live_slots.items() if selected_sims is None
+                 and (not site or banks[slot['device_id']]['site_id']==site)}
     for sim in sims.values():
         source = sources.get(sim['source_id'])
         if not source or (selected_sims is not None and sim['id'] not in selected_sims):
             continue
         if filters.get('group_id') and filters['group_id']!=sim['group_id']:
             continue
-        if filters.get('site_id') and filters['site_id'] not in {line['site_id'] for line in lines if line['sim_id']==sim['id']}:
-            continue
-        if filters.get('source') and filters['source']!=source['kind']:
+        if site and source['site_id']!=site and sim['id'] not in site_sims:
             continue
         kind=source['kind']
         total[kind]+=1
@@ -546,7 +603,6 @@ def summary(db, user, query):
     total_devices=sum(device['state']!='disabled' for device in devices)
     total_bindings=sum(line['binding_id'] is not None and line['enabled'] for line in lines)
     online=sum(device['state']=='online' for device in devices)
-    known_devices=online
     stale_devices=sum(device['state']=='stale' for device in devices)
     registered=sum(registration[state] for state in REGISTERED)
     matched=sum(line['binding']=='matching' and line['enabled'] for line in lines)
@@ -555,19 +611,22 @@ def summary(db, user, query):
     depth=len(queue)-pending['unknown']
     oldest=max((row['age_seconds'] or 0 for row in queue if row['status']!='unknown'), default=None)
     critical=sum(row['severity']=='critical' and not row['suppressed'] for row in incidents_now)
+    warnings=sum(row['severity']=='warning' and not row['suppressed'] for row in incidents_now)
+    suppressed=sum(row['suppressed'] for row in incidents_now)
     covered=bool(sms['reported'])
     sms_scope_unavailable=bool(set(filters).intersection(set(LINE_FILTERS)-{'line_id','source_id','source'}))
     metrics=[
-        metric('gateway_online_now',online if known_devices else None,now=now,numerator=online,denominator=total_devices,
-               sample_count=known_devices,unknown=total_devices-known_devices,reason=None if known_devices else 'No fresh transport observation',
-               status='stale' if stale_devices and not known_devices else None,detail=f'{stale_devices} stale' if stale_devices else None),
+        metric('gateway_online_now',online if online else None,now=now,numerator=online,denominator=total_devices,
+               sample_count=online,unknown=total_devices-online,reason=None if online else 'No fresh transport observation',
+               status='stale' if stale_devices and not online else None,detail=f'{stale_devices} stale' if stale_devices else None),
         metric('line_registered_now',registered if registration else None,now=now,numerator=registered,denominator=total_lines,
                sample_count=sum(registration.values()),unknown=total_lines-sum(registration.values()),
                reason=None if registration else 'No fresh registration observation',
                detail=f'{registration["registered_roaming"]} roaming' +
                (f' · {registration["registered"]} with roaming unknown' if registration['registered'] else '')),
-        metric('binding_matching_now',matched if known_bindings else None,now=now,numerator=matched,denominator=total_bindings,
-               sample_count=known_bindings,unknown=total_bindings-known_bindings,reason=None if known_bindings else 'No current binding evidence'),
+        metric('binding_matching_now',matched if total_bindings else None,now=now,numerator=matched,denominator=total_bindings,
+               sample_count=known_bindings,unknown=total_bindings-known_bindings,reason=None if total_bindings else 'No configured bindings',
+               detail=f'{total_bindings-matched} awaiting confirmation or mismatched' if total_bindings > matched else 'Confirmed assignments'),
         metric('sms_submitted',None if sms_scope_unavailable else sms['submitted'],now=now,start=start,end=end,
                sample_count=sms['submitted'],previous=sms['previous'],detail=f'{sms["segments"]} segments',
                reason='These filters have no durable SMS attribution' if sms_scope_unavailable else None,
@@ -575,10 +634,12 @@ def summary(db, user, query):
         metric('sms_confirmed_delivery_rate',round(100*sms['delivered']/sms['submitted'],1) if covered else None,now=now,
                start=start,end=end,numerator=sms['delivered'],denominator=sms['submitted'],sample_count=sms['reported'],
                coverage=f'{sms["reported"]} of {sms["segments"]} segments with a correlated report',
-               unknown=max(0,sms['submitted']-sms['delivered']),reason=None if covered else 'No correlated delivery observation',
+               unknown=max(0,sms['submitted']-sms['delivered']),
+               reason=None if covered else 'No correlated delivery reports' if sms['submitted'] else 'No submitted SMS in this scope',
                detail=f'{sms["pending"]} awaiting maturity'),
         metric('sms_queue',depth,now=now,sample_count=len(queue),unknown=pending['unknown'],detail=f'{oldest} s oldest' if oldest is not None else 'No pending SMS job'),
-        metric('incident_counts',critical,now=now,sample_count=len(incidents_now),detail=f'{sum(row["suppressed"] for row in incidents_now)} suppressed'),
+        metric('incident_counts',critical,now=now,sample_count=len(incidents_now),
+               detail=f'{warnings} warnings · {suppressed} suppressed'),
         metric('server_health',None,now=now,status='observed',sample_count=2,detail='API serving · PostgreSQL connected',
                reason='Worker and host metrics require independent observations'),
     ]
@@ -594,4 +655,4 @@ def summary(db, user, query):
                        'device_id':[[row['id'],row['name']] for row in candidates],
                        'source_id':[[row['id'],row['name']] for row in sources.values()]},
             'incidents':incidents_now,'events':events,'queue':queue[:100],
-            'services':service_states(db,user,list(gateways),line_ids,start,end,now)}
+            'services':service_states(db,user,devices,line_ids,start,end,now,filters)}

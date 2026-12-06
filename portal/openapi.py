@@ -443,6 +443,8 @@ for key, purpose in (('summary','Read a scoped NOC snapshot'),('metrics','Read s
                      ('topology','Read scoped gateway, site, and binding paths'),('incidents','Read scoped incidents and events')):
     operation('get',f'{dashboard_root}/{key}',purpose,params=dashboard_filters+[wallboard_header])
 paths[dashboard_root+'/summary']['get']['description'] = (
+    'Gateway availability includes scoped SMS, Remote SIM and RADMIN evidence. The snapshot reports connected '
+    'SIM Bank TCP slots separately from ready SIMs and includes SMS period totals and service evidence. '
     'The CS registration count includes fresh authenticated gateway reports with roaming unknown. '
     'The SIM binding count includes the current assignment when the gateway confirms its identity.'
 )
@@ -450,7 +452,8 @@ operation('get',dashboard_root+'/export','Export the scoped dashboard snapshot a
 paths[dashboard_root+'/export']['get']['responses']['200']['content']={'text/csv':{'schema':{'type':'string'}}}
 operation('get',dashboard_root+'/events','Listen for scoped network snapshot invalidation',params=dashboard_filters)
 paths[dashboard_root+'/events']['get']['responses']['200']['content']={'text/event-stream':{'schema':{'type':'string'}}}
-operation('get',dashboard_root+'/drilldown','Read a bounded dashboard drilldown',params=dashboard_filters+[
+operation('get',dashboard_root+'/drilldown','Read a bounded dashboard drilldown',
+          description='For gateway connections, state selects the configured transport (sms, sim or radmin).',params=dashboard_filters+[
     {'name':key,'in':'query','schema':{'type':'string'}} for key in ('dataset','item','state','limit','offset')])
 layout_fields={'name':string(limit=80),'shared':{'type':'boolean'},'settings':{'type':'object'}}
 schemas['DashboardLayoutCreate']=request(layout_fields,('name','shared','settings'))

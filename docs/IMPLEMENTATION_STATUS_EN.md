@@ -30,6 +30,8 @@ The free call directory groups numbers by home operator and MVNO brand. Administ
 
 Stage 12 added the TypeScript and React NOC Summary and common records tables. The PostgreSQL portal serves scoped metrics, a local site map, versioned layouts, and read-only wallboard sessions. The test fixture checks responsive layout in Chromium. The existing management forms use the same job and inventory services. Load acceptance and hardware admission remain pending. [NOC guide](NOC_SUMMARY_EN.md) · [Stage report](stage_reports/12_RESULT_EN.md)
 
+The operations overview shows line, registration, and SIM route on the same row. Current gateway availability uses SMS, Remote SIM, and RADMIN evidence. The provider panel shows connected bank slots and ready SIMs separately. [NOC guide](NOC_SUMMARY_EN.md)
+
 Stage 13 added group-scoped Bearer tokens, signed webhook delivery, and a durable event feed. The PostgreSQL portal accepts verified Telegram and email updates and shows SMS reply drafts that use the common job service. Synthetic provider tests verify retries, identity checks, and dispatch after revocation. Live provider admission remains pending. [Integration guide](INTEGRATIONS_EN.md) · [Stage report](stage_reports/13_RESULT_EN.md)
 
 On the HTTPS Integrations page, administrators create and edit Telegram, email, and webhook connections for a selected device group. A separately scheduled integration worker processes queued tests and notifications. [Integration guide](INTEGRATIONS_EN.md#notification-connections)

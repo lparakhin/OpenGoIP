@@ -4,6 +4,10 @@ The FastAPI portal now opens the TypeScript and React NOC Summary. It has the da
 
 The inventory form keeps its actions visible while the fields scroll. The gateway form shows that live registration is unavailable in the portal deployment. The Chromium check uses a 390 × 680 viewport and verifies that the Save button is available before scrolling. It then saves a gateway through the normal API. [Browser check](../../tools/test_noc_browser.mjs)
 
+The updated operations layout puts line registration and SIM routes first. It shows current evidence from SMS, Remote SIM, and RADMIN, separates connected bank slots from ready SIMs, and groups repeated events. DASH-08, DASH-12, and DASH-21 are checked with PostgreSQL and Chromium. Tests cover gateway counts across transports, scoped bank slots, connection drilldowns, and a delayed snapshot after a filter change. [NOC guide](../NOC_SUMMARY_EN.md)
+
+`GOIP_TEST_MODULE=test_dashboard bash tools/test_postgres.sh --browser` passed eight PostgreSQL tests and the desktop, mobile, and wallboard checks. `npm run check:portal` verified the browser bundle. The checks use synthetic device data.
+
 ## Requirements and evidence
 
 | Requirements | Implementation and verification |

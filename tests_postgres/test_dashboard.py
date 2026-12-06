@@ -97,6 +97,47 @@ class DashboardTests(NetworkFixture):
                 db.execute("UPDATE dashboard_wallboards SET expires_at=clock_timestamp()-interval '1 second'")
             self.assertEqual(observer.get(ROOT+'summary',headers={'X-GoIP-Wallboard':next_token}).status_code,401)
 
+    def test_gateway_transport_evidence_counts_a_gateway_once(self):
+        device = self.line['device_id']
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,source_ip,generation,nonce,"
+                       "ciphertext,last_seen,radmin_connection_id) VALUES(?,'radmin',0,'fixture-radmin','','test-radmin',"
+                       "?,? ,clock_timestamp()-interval '2 minutes','test-radmin-socket')", (device,bytes(12),b'fixture'))
+            db.execute("INSERT INTO remote_sim_credentials(device_id,ordinal,role,base_id,wire_id,source_ip,transport,"
+                       "data_format,generation,nonce,ciphertext,last_seen,tcp_connection_id) "
+                       "VALUES(?,1,2,91,9101,'','tcp','long','test-sim',?,?,clock_timestamp(),'test-sim-socket')",
+                       (device,bytes(12),b'fixture'))
+        snapshot = self.read(ROOT+'summary',line_id=self.line['id'])
+        self.assertEqual(self.metric(snapshot,'gateway_online_now')['value'],1)
+        self.assertEqual(snapshot['gateways'][0]['transports'],{'sim':'online','radmin':'online'})
+        service = next(item for item in snapshot['services'] if item.get('transport')=='sim')
+        self.assertEqual(service['status'],'1 of 1 gateways online')
+        radmin = self.read(ROOT+'drilldown',dataset='gateways',state='radmin')['items']
+        self.assertEqual([item['id'] for item in radmin],[device])
+        self.assertFalse(self.read(ROOT+'drilldown',dataset='gateways',state='sms')['items'])
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_credentials SET radmin_connection_id=NULL WHERE device_id=?",(device,))
+            db.execute("UPDATE remote_sim_credentials SET tcp_connection_id=NULL WHERE device_id=?",(device,))
+        stale = self.read(ROOT+'summary',device_id=device)
+        self.assertEqual(stale['gateways'][0]['state'],'stale')
+        self.assertIsNone(self.metric(stale,'gateway_online_now')['value'])
+
+    def test_bank_connection_count_includes_slots_without_sim_inventory(self):
+        bank = self.post('devices',{'name':'Fixture bank','kind':'simbank','capacity':1,
+                                    'site_id':self.site,'group_id':self.group})['id']
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO remote_sim_credentials(device_id,ordinal,role,base_id,wire_id,source_ip,transport,"
+                       "data_format,generation,nonce,ciphertext,last_seen) "
+                       "VALUES(?,1,1,1,101,'','tcp_rc4','','test-bank',?,?,clock_timestamp())",
+                       (bank,bytes(12),b'fixture'))
+            db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power) "
+                       "SELECT id,'test-bank','192.0.2.1','test-bank-socket','unknown','unknown' FROM slots WHERE device_id=?",(bank,))
+        sources = self.read(ROOT+'summary',site_id=self.site,source_id=bank)['source_summary']
+        bank_source = next(item for item in sources if item['type']=='dbl_sim_bank')
+        self.assertEqual((bank_source['connected_slots'],bank_source['total'],bank_source['ready']),(1,0,0))
+        scope = self.read(ROOT+'summary',device_id=self.line['device_id'])['source_summary']
+        self.assertEqual(next(item for item in scope if item['type']=='dbl_sim_bank')['connected_slots'],0)
+
     def test_sms_cohort_delivery_and_inbound_dedup(self):
         async def exercise():
             worker=OfflineSmsWorker(self.settings,replace(self.admission,profile=Profile('noc',delivery_states=((0,'delivered'),))),'noc')
@@ -115,6 +156,7 @@ class DashboardTests(NetworkFixture):
             result=self.read(ROOT+'summary',period='15m')
             self.assertEqual(self.metric(result,'sms_submitted')['value'],1)
             self.assertIsNone(self.metric(result,'sms_confirmed_delivery_rate')['value'])
+            self.assertEqual(result['sms']['received'],1)
             self.assertEqual(sum(item['received'] or 0 for item in result['series']),1)
             self.assertNotIn('secret',json.dumps(result))
             self.assertNotIn('12025550123',json.dumps(result))
