@@ -11,6 +11,7 @@ from pydantic import SecretStr
 
 from goipcontrol import gateway_listener, pptp_api, pptp_ppp
 from goipcontrol.database import Connection, migrate
+from goipcontrol.postgres_backup import pause_restored_access
 from goipcore.pptp_crypto import md4
 from portal.api import dispatch
 from portal.resources import audit
@@ -125,6 +126,31 @@ class PptpTests(PostgresCase):
             with patch.object(pptp_api, 'SOCKET_PATH', str(Path(temporary) / 'not-installed.sock')):
                 self.assertEqual(client.get(pptp_api.ROOT).json(), {'available': False})
                 self.assertEqual(client.patch(pptp_api.ROOT, headers=headers, json={'enabled': True}).status_code, 503)
+
+    def test_tunnel_sources_follow_host_accounts_and_clear_after_restore(self):
+        address = '10.243.84.10'
+        sources = {self.device: address}
+        projection = {'status': 200, 'data': {'available': True, 'synchronized': True, 'tunnel_sources': sources}}
+        with patch.object(pptp_api, 'service', return_value=pptp_api.decode_reply(projection)) as service:
+            pptp_api.synchronize(self.settings)
+            pptp_api.synchronize(self.settings)
+            self.assertEqual(service.call_args.args[0]['reserved_addresses'], [address])
+        with Connection(self.settings) as db, db.raw.transaction():
+            self.assertEqual(pptp_api.tunnel_sources(db), sources)
+            permitted = 'SELECT device_source_allowed(?,?,?) AS allowed'
+            self.assertTrue(db.execute(permitted, (self.device, '192.0.2.19', address)).fetchone()['allowed'])
+            self.assertFalse(db.execute(permitted, (self.gateway, address, address)).fetchone()['allowed'])
+            self.assertTrue(db.execute(permitted, (self.device, '192.0.2.19', '192.0.2.19')).fetchone()['allowed'])
+            self.assertFalse(db.execute(permitted, (self.device, '192.0.2.19', '192.0.2.20')).fetchone()['allowed'])
+            pause_restored_access(db, 44)
+            self.assertEqual(pptp_api.tunnel_sources(db), {})
+        with patch.object(pptp_api, 'service', side_effect=[
+                {'available': True, 'tunnel_sources': sources}, {'available': True, 'tunnel_sources': {}},
+        ]):
+            pptp_api.synchronize(self.settings)
+            pptp_api.synchronize(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(pptp_api.tunnel_sources(db), {})
 
     def test_radmin_alias_does_not_become_a_serial(self):
         with self.client() as client:
@@ -315,6 +341,17 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             self.assertNotIn(first, host['active_accounts'](update(revoked, sync)))
             restored = update(revoked, {'action': 'restore_peer', 'device_id': first})
             self.assertIn(first, host['active_accounts'](restored))
+
+    def test_sync_does_not_reuse_addresses_with_previous_owners(self):
+        host = self.load_host()
+        old, new = uuid4().hex, uuid4().hex
+        initial = {'enabled': True, 'peers': {old: {'address': '10.243.84.10', **peer(BANK_SERIAL, PASSWORD)}}}
+        request = {'action': 'sync', 'legacy_revoked': [], 'accounts': {new: peer(GATEWAY_SERIAL, PASSWORD)},
+                   'reserved_addresses': ['10.243.84.11']}
+        updated = host['desired_state'](initial, request)
+        self.assertEqual(host['tunnel_sources'](updated), {new: '10.243.84.12'})
+        self.assertEqual(host['tunnel_sources']({**updated, 'enabled': False}), {})
+        self.assertEqual(host['tunnel_sources']({**updated, 'revoked': [new]}), {})
 
     def test_new_account_is_available_without_a_listener_restart(self):
         host = self.load_host()

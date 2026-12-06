@@ -1526,6 +1526,28 @@ class RemoteSimRegistrationTests(PostgresCase):
                         rejected = remote_sim_listener.register(self.settings, WRAPPING_KEY, wrong, address, mode)
                         self.assertEqual(rejected.reason, 'signature_mismatch')
 
+    def test_tunnel_sources_on_all_transports(self):
+        own, other = '10.243.84.10', '10.243.84.11'
+        with self.client() as admin, Connection(self.settings) as db:
+            headers = self.login(admin)
+            db.execute('INSERT INTO pptp_tunnel_sources VALUES (?,?::inet),(?,?::inet)',
+                       (self.gateway, own, self.bank, other))
+            for mode in ('udp', 'tcp', 'udp_rc4', 'tcp_rc4'):
+                self.provision(admin, headers, self.gateway, mode, source='192.0.2.8')
+                self.provision(admin, headers, self.bank, mode, source=None)
+                for role, ident, address, wrong_address in (
+                    (wire.MODULE, ID + 3, own, other), (wire.BANK, ID + 31, other, own),
+                ):
+                    with self.subTest(mode=mode, role=role):
+                        frame = self.packet(ident, 1, role, mode)
+                        self.assertEqual(
+                            remote_sim_listener.register(self.settings, WRAPPING_KEY, frame, address, mode).reply,
+                            frame,
+                        )
+                        for rejected_ip in (wrong_address, '10.243.84.12'):
+                            result = remote_sim_listener.register(self.settings, WRAPPING_KEY, frame, rejected_ip, mode)
+                            self.assertIsInstance(result, remote_sim_listener.Rejected)
+
     @staticmethod
     def packet(wire_id, command, role, transport, password=PASSWORD, payload=b''):
         frame = wire.SignedFrame.build(wire_id, command, role, wire_id, password.encode(), payload).encode()

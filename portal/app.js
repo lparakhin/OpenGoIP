@@ -205,7 +205,7 @@ async function pptpPage(spec,ticket){
       </div></div>
       <div class="module-row"><span>Listener</span><span id="pptp-listener" role="status"></span></div>
       <div class="module-row"><span>PPTP server address</span><code>${esc(state.server||'—')}</code></div>
-      <div class="module-row">Traffic is limited to Remote SIM, SMS Server and RADMIN on this VPS.</div>
+      <div class="module-row">Traffic is limited to Remote SIM, SMS Server, RADMIN and Auto-provision on this VPS.</div>
       <p class="notice" id="pptp-diagnostic" role="status" hidden></p>
       <p class="notice" id="pptp-result" role="status" hidden></p>
     </section>
@@ -308,8 +308,7 @@ async function pptpPage(spec,ticket){
       ['Encryption Key',config.transport.endsWith('_rc4')?'Use the RC4 key in Device setup':'Leave empty'],
     ];
     const content=settings.map(([label,value])=>`<div class="module-row"><span>${esc(label)}</span><code>${esc(value)}</code></div>`).join('')+
-      (!listening.includes(config.transport)?'<p class="notice">The configured transport is offline. Check the Remote SIM listener for this port.</p>':'')+
-      (config.source_ip&&peer?.address&&config.source_ip!==peer.address?`<p class="notice">The Remote SIM source restriction is ${esc(config.source_ip)}. Set it to the device tunnel IP ${esc(peer.address)} in Device setup.</p>`:'');
+      (!listening.includes(config.transport)?'<p class="notice">The configured transport is offline. Check the Remote SIM listener for this port.</p>':'');
     if(target.innerHTML!==content)target.innerHTML=content;
   }
   function renderLive(){
@@ -1600,10 +1599,10 @@ function setupSections(data={}){
         <label>Provision Server URL<input data-provision-url type="password" readonly value="${esc(setup.provision_url)}"></label>
         <div class="modal-actions"><button type="button" data-copy-provision>Copy Provision Server URL</button></div>
         <p class="field-hint">Last profile response: ${setup.last_download?date(setup.last_download):'None'}</p>`:''}`)}
-    ${source?`<details><summary>Source address restriction</summary>
-      <label>Device source IPv4 address<input name="setup_source" maxlength="15" value="${esc(source)}"></label>
-      <p class="field-hint">Clear this address to accept registrations from changing device addresses.</p>
-    </details>`:''}`;
+    <details><summary>Source address restriction</summary>
+      <label>Device source IPv4 address<input name="setup_source" maxlength="15" value="${esc(source??'')}"></label>
+      <p class="field-hint">Leave empty for direct connections from a dynamic address or NAT. PPTP uses the assigned tunnel address.</p>
+    </details>`;
 }
 function syncDeviceSetup(form){
   const outer=form.querySelector('[data-setup-fields-all]');
@@ -1827,6 +1826,7 @@ async function showGatewayRegistration(id,protocol){
         ${credentialInput('secret',sim?'SIM password':sms?'SMS password':'Remote Server Key',sim?63:128,{
           required:!selected,saved:selected?{protocol,line:sms?'selected':0}:null})}
         <label>Source IPv4 address (optional)<input name="source_ip" value="${esc(selected?.source_ip??'')}" maxlength="15"></label>
+        <p class="field-hint">Leave empty for direct connections from a dynamic address or NAT. PPTP uses the assigned tunnel address.</p>
         <p class="field-hint">Leave empty to accept valid registrations from any source address allowed by the listener.</p>`:
         '<p class="error">Configure the gateway credential store on the server first.</p>'}
     </div>

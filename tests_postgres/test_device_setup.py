@@ -54,6 +54,22 @@ class DeviceSetupTests(PostgresCase):
         return TestClient(provision_listener.create_app(self.settings, network),
                           client=(source, 4400), base_url=f'http://{ADDRESS}:3977')
 
+    def test_profile_download_via_own_tunnel_address(self):
+        migrate(self.settings)
+        own, other = '10.243.84.10', '10.243.84.11'
+        with self.client() as portal, self.firmware(own, network='10.243.84.0/24') as trusted, \
+                self.firmware(other, network='10.243.84.0/24') as untrusted:
+            body = fixture()
+            created = self.submit(portal, self.login(portal), body)
+            self.assertEqual(created.status_code, 200, created.text)
+            device = created.json()['id']
+            url = portal.get(self.path(device)).json()['setup']['provision_url'] + 'FIXTURE123.cfg'
+            self.assertEqual(trusted.get(url).status_code, 404)
+            with Connection(self.settings) as db:
+                db.execute('INSERT INTO pptp_tunnel_sources VALUES (?,?::inet)', (device, own))
+            self.assertEqual(untrusted.get(url, headers={'X-Forwarded-For': own}).status_code, 404)
+            self.assertEqual(trusted.get(url).status_code, 200)
+
     def test_gateway_setup_and_vendor_request(self):
         migrate(self.settings)
         body = fixture()

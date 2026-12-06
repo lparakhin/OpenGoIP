@@ -22,6 +22,7 @@ REPLACEMENT_ALERTS = Path('/run/opengoip-pptp-status/replacements.json')
 TUN_DEVICE = Path('/dev/net/tun')
 POOL = ipaddress.IPv4Network('10.243.84.0/24')
 LOCAL = str(POOL[1])
+PEER_ADDRESSES = tuple(str(POOL[n]) for n in range(10, 250))
 SERVICE = 'opengoip-pptp.service'
 SIM_SERVICE = 'opengoip@remote-sim-listen.service'
 SIM_PORTS = {('udp', '56011'): 'udp', ('tcp', '56012'): 'tcp',
@@ -216,6 +217,10 @@ def account_view(state):
     return json.dumps({'enabled': state['enabled'], 'peers': peers, 'inactive_usernames': sorted(inactive)}) + '\n'
 
 
+def tunnel_sources(state):
+    return {ident: peer['address'] for ident, peer in active_accounts(state).items()} if state['enabled'] else {}
+
+
 def recent_replacements():
     try:
         fd = os.open(REPLACEMENT_ALERTS, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -288,7 +293,7 @@ def desired_state(state, request):
     if action == 'enable' and request.keys() == {'action', 'enabled'} and type(request['enabled']) is bool:
         result['enabled'] = request['enabled']
         return result
-    if action == 'sync' and request.keys() == {'action', 'accounts', 'legacy_revoked'}:
+    if action == 'sync' and request.keys() - {'reserved_addresses'} == {'action', 'accounts', 'legacy_revoked'}:
         accounts = request['accounts']
         if not isinstance(accounts, dict) or any(
             not ID.fullmatch(ident) or account is not None and
@@ -304,10 +309,17 @@ def desired_state(state, request):
         legacy = request['legacy_revoked']
         if not isinstance(legacy, list) or any(not isinstance(ident, str) or ident not in accounts for ident in legacy):
             raise RequestError(422, 'Invalid PPTP account revocation data.')
+        reserved = request.get('reserved_addresses', [])
+        if not isinstance(reserved, list) or len(reserved) > len(PEER_ADDRESSES) or any(
+            not isinstance(address, str) or address not in PEER_ADDRESSES for address in reserved
+        ):
+            raise RequestError(422, 'Invalid PPTP reserved addresses.')
         peers = {ident: {'address': peer['address'], **(accounts[ident] or {})}
                  for ident, peer in state['peers'].items() if ident in accounts}
-        used = {peer['address'] for peer in peers.values()}
-        free = iter(str(POOL[n]) for n in range(10, 250) if str(POOL[n]) not in used)
+        # A previous owner may still have the address in PostgreSQL until this
+        # reply commits. Skip those addresses even if that account just left.
+        used = {peer['address'] for peer in state['peers'].values()} | set(reserved)
+        free = iter(address for address in PEER_ADDRESSES if address not in used)
         for ident, account in accounts.items():
             if account and ident not in peers and (address := next(free, None)):
                 peers[ident] = {'address': address, **account}
@@ -414,12 +426,15 @@ def control(public):
             fcntl.flock(lock, fcntl.LOCK_EX)
             state = read_state()
             updated = desired_state(state, request)
-            if request['action'] == 'apply_firewall':
+            action = request['action']
+            if action == 'apply_firewall':
                 value = apply_firewall(state, public)
-            elif request['action'] == 'sync' and updated == state:
+            elif action == 'sync' and updated == state:
                 value = {'available': True, 'synchronized': True}
             else:
                 value = apply(state, updated, public)
+            if action in ('sync', 'enable', 'revoke_peer', 'restore_peer'):
+                value['tunnel_sources'] = tunnel_sources(updated)
         result = {'status': 200, 'data': value}
     except RequestError as error:
         result = {'status': error.status, 'error': str(error)}
@@ -450,12 +465,12 @@ table inet {TABLE} {{
 {peer_elements}    }}
     chain prerouting {{
         type nat hook prerouting priority dstnat; policy accept;
-        iif . ip saddr @peers ip daddr {LOCAL} tcp dport {{ 1920, 56012, 56212 }} dnat ip to {public}
+        iif . ip saddr @peers ip daddr {LOCAL} tcp dport {{ 1920, 3977, 56012, 56212 }} dnat ip to {public}
         iif . ip saddr @peers ip daddr {LOCAL} udp dport {{ 44444, 56011, 56211 }} dnat ip to {public}
     }}
     chain input {{
         type filter hook input priority filter - 10; policy accept;
-        iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} tcp dport {{ 1920, 56012, 56212 }} accept
+        iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} tcp dport {{ 1920, 3977, 56012, 56212 }} accept
         iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} udp dport {{ 44444, 56011, 56211 }} accept
         iifname "ogpptp*" drop
         {pptp_syn} update @pptp_client_rate {{ ip saddr limit rate over 4/second burst 24 packets }} counter drop

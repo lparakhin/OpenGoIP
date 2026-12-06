@@ -7,9 +7,12 @@ fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT
 
 install -d "$fixture/etc/systemd/system" "$fixture/usr/lib/systemd/system"
-for unit in basic.target sysinit.target sockets.target shutdown.target tmp.mount; do
+for unit in basic.target sysinit.target sockets.target shutdown.target; do
     install -m 0644 "/usr/lib/systemd/system/$unit" "$fixture/usr/lib/systemd/system/"
 done
+if [[ -f /usr/lib/systemd/system/tmp.mount ]]; then
+    install -m 0644 /usr/lib/systemd/system/tmp.mount "$fixture/usr/lib/systemd/system/"
+fi
 install -m 0644 "$native"/{opengoip-pptp.service,opengoip-pptp-control@.service,opengoip-pptp-control.socket,opengoip-ports.service} \
     "$fixture/etc/systemd/system/"
 for binary in /usr/bin/python3 /usr/local/libexec/opengoip-ports /opt/opengoip/current/bin/python; do

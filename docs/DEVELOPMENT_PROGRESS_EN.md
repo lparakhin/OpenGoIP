@@ -182,3 +182,5 @@ The PPTP listener runs under a dedicated service account and reads a limited acc
 PPTP now limits CHAP failures by source IPv4 address and username. It limits attempts for distinct unknown usernames separately. Authenticated connections behind one NAT share the global connection limit. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-authentication-behind-nat)
 
 PPTP uses a per-source SYN limit and asynchronous commands for tunnel setup and cleanup. Device VPN shows a warning when valid logins try to replace one account session repeatedly. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-tunnel-setup-and-replacement-rate)
+
+The native device listeners verify each PPTP source against the assigned device address in PostgreSQL. The listener admits up to 24 pending connections per source IPv4 address. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-device-source-policy)

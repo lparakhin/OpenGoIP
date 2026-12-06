@@ -18,13 +18,14 @@ FIELDS = {'base_id', 'transport', 'secret', 'encryption_key', 'data_format'}
 REQUIRED_FIELDS = {'base_id', 'secret'}
 SIGNED_LENGTH = 32
 MAX_SOURCE_ENDPOINTS = 128
-ENABLED_ENDPOINTS = (
-    'SELECT c.* FROM remote_sim_credentials c JOIN devices d ON d.id=c.device_id '
+ENABLED_ENDPOINTS_FROM = (
+    ' FROM remote_sim_credentials c JOIN devices d ON d.id=c.device_id '
     "WHERE d.enabled=1 AND ((c.role=2 AND d.kind='gateway' AND EXISTS "
     '(SELECT 1 FROM lines l WHERE l.device_id=c.device_id AND l.ordinal=c.ordinal)) OR '
     "(c.role=1 AND d.kind='simbank' AND EXISTS "
     '(SELECT 1 FROM slots s WHERE s.device_id=c.device_id AND s.ordinal=c.ordinal))) '
 )
+ENABLED_ENDPOINTS = 'SELECT c.*' + ENABLED_ENDPOINTS_FROM
 
 
 def marker(generation):

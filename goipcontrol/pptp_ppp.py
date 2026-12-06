@@ -456,8 +456,10 @@ class PppSession:
         else:
             self.request(LCP, CONFIGURE, b''.join(allowed))
 
-    def deny_authentication(self, ident):
-        self.send(CHAP, 4, ident, b'E=691 R=0 C=' + self.challenge.hex().upper().encode() + b' V=3 M=Access denied')
+    def deny_authentication(self, ident, *, replacement_limited=False):
+        error = b'649' if replacement_limited else b'691'
+        message = b'Session replacement rate limit' if replacement_limited else b'Access denied'
+        self.send(CHAP, 4, ident, b'E=' + error + b' R=0 C=' + self.challenge.hex().upper().encode() + b' V=3 M=' + message)
         self.done.set()
 
     def authenticate(self, ident, body):
@@ -498,7 +500,7 @@ class PppSession:
             return
         accepted, previous_cleanup = self.accounts.claim(account.address, username, self)
         if not accepted:
-            self.deny_authentication(ident)
+            self.deny_authentication(ident, replacement_limited=True)
             return
         self.account = account
         self.previous_cleanup = previous_cleanup

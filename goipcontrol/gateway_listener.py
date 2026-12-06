@@ -31,7 +31,7 @@ def sms_registration(settings, key, packet, source, port=None):
     with Connection(settings) as db:
         credential = db.execute(
             registration.CREDENTIALS +
-            "AND c.protocol='sms' AND c.wire_id=? AND (c.source_ip=? OR c.source_ip IS NULL) "
+            "AND c.protocol='sms' AND c.wire_id=? AND device_source_allowed(c.device_id,c.source_ip,?) "
             'AND EXISTS(SELECT 1 FROM lines l WHERE l.device_id=c.device_id AND l.ordinal=c.line)',
             (event.wire_id, source),
         ).fetchone()
@@ -51,7 +51,7 @@ def sms_registration(settings, key, packet, source, port=None):
 def radmin_candidates(settings, key, source):
     with Connection(settings) as db:
         items = db.execute(registration.CREDENTIALS +
-                           "AND c.protocol='radmin' AND (c.source_ip=? OR c.source_ip IS NULL)",
+                           "AND c.protocol='radmin' AND device_source_allowed(c.device_id,c.source_ip,?)",
                            (source,)).fetchall()
     by_key = {}
     for item in items:

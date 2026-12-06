@@ -51,14 +51,15 @@ def decode_reply(reply):
     if reply['status'] != 200:
         raise APIError(reply['status'], reply['error'])
     result = reply['data']
+    projection = {'tunnel_sources': result['tunnel_sources']} if 'tunnel_sources' in result else {}
     if result.get('synchronized'):
-        return {'available': True}
+        return {'available': True, **projection}
     if result.get('available'):
         # Return only public state from the host service.
         firewall = result.get('firewall', {})
         sim = result.get('sim_listener', {})
         return {
-            'available': True, 'enabled': result['enabled'], 'active': result['active'],
+            'available': True, 'enabled': result['enabled'], 'active': result['active'], **projection,
             'server': result['server'], 'sim_server': result['sim_server'],
             'listener_state': result.get('listener_state') or (
                 'running' if result['active'] else 'failed' if result.get('startup_error')
@@ -140,7 +141,34 @@ def sync_accounts(db, key):
     ).fetchall()
     legacy_revoked = [entry['entity_id'] for entry in legacy
                       if entry['action'] == 'pptp.remove_peer' and entry['entity_id'] in accounts]
-    service({'action': 'sync', 'accounts': accounts, 'legacy_revoked': legacy_revoked})
+    assigned = tunnel_sources(db)
+    request = {'action': 'sync', 'accounts': accounts, 'legacy_revoked': legacy_revoked}
+    if assigned:
+        request['reserved_addresses'] = sorted(assigned.values())
+    store_tunnel_sources(db, service(request), assigned)
+
+
+def tunnel_sources(db):
+    return {row['device_id']: row['address'] for row in db.execute(
+        'SELECT device_id,host(address) AS address FROM pptp_tunnel_sources',
+    ).fetchall()}
+
+
+def store_tunnel_sources(db, result, assigned=None):
+    if 'tunnel_sources' not in result:
+        return
+    desired = result['tunnel_sources']
+    if assigned is None:
+        assigned = tunnel_sources(db)
+    for ident, address in assigned.items():
+        if desired.get(ident) != address:
+            db.execute('DELETE FROM pptp_tunnel_sources WHERE device_id=?', (ident,))
+    for ident, address in desired.items():
+        if assigned.get(ident) != address:
+            db.execute(
+                'INSERT INTO pptp_tunnel_sources(device_id,address) SELECT id,?::inet FROM devices WHERE id=?',
+                (address, ident),
+            )
 
 
 def sim_settings(db):
@@ -213,7 +241,7 @@ def update(db, settings, user, method, path, request, target, idem):
             raise APIError(404, 'Select a GoIP gateway or SIM Bank')
         if action == 'enable' and request['enabled']:
             sync_accounts(db, wrapping)
-        service(request)
+        store_tunnel_sources(db, service(request))
         detail = str(request['enabled']).lower() if action == 'enable' else ''
         audit(db, live, 'pptp.' + action, target, detail)
         db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)',

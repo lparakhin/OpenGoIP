@@ -105,6 +105,21 @@ print_pptp_status() {
     printf '{"backend":"%s","tcp_1723":"%s","gre":"%s"}\n' "$1" "$2" "$3"
 }
 
+protect_pptp_sources() {
+    # Keep the device source policy valid even when the PPTP service is stopped.
+    nft -f - <<'NFT'
+add table inet opengoip_pptp_source
+delete table inet opengoip_pptp_source
+table inet opengoip_pptp_source {
+    chain input {
+        type filter hook input priority filter - 11; policy accept;
+        ip saddr 10.243.84.0/24 iifname != "ogpptp*" tcp dport { 1920, 3977, 56012, 56212 } counter drop
+        ip saddr 10.243.84.0/24 iifname != "ogpptp*" udp dport { 44444, 56011, 56211 } counter drop
+    }
+}
+NFT
+}
+
 allow_nft() {
     python3 - "$mode" "$address" "${tcp[*]}" "${udp[*]}" <<'PY'
 import ipaddress
@@ -155,7 +170,7 @@ else:
 chains = {
     (chain['family'], chain['table'], chain['name'])
     for item in objects if (chain := item.get('chain', {})).get('hook') == 'input'
-    and chain['family'] in ('ip', 'inet') and chain['table'] != 'opengoip_pptp'
+    and chain['family'] in ('ip', 'inet') and chain['table'] not in ('opengoip_pptp', 'opengoip_pptp_source')
 }
 if mode == 'pptp-status':
     result = {'backend': 'nftables'}
@@ -184,6 +199,10 @@ if changes:
     subprocess.run(['nft', '-j', '-f', '-'], input=json.dumps({'nftables': changes}), text=True, check=True)
 PY
 }
+
+if [[ $mode == native || $mode == pptp-open ]]; then
+    protect_pptp_sources
+fi
 
 if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
     if [[ $mode == native ]]; then allow_firewalld; else manage_pptp_firewalld; fi

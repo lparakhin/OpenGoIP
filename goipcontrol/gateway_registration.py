@@ -232,6 +232,8 @@ def record(db, generation, peer=None):
     source, port = peer if peer else (None, None)
     result = db.execute(
         'UPDATE gateway_credentials c SET last_seen=clock_timestamp(),peer_ip=?,peer_port=? FROM devices d '
-        'WHERE c.device_id=d.id AND d.enabled=1 AND c.generation=?', (source, port, generation),
+        'WHERE c.device_id=d.id AND d.enabled=1 AND c.generation=? '
+        'AND (?::text IS NULL OR device_source_allowed(c.device_id,c.source_ip,?))',
+        (source, port, generation, source, source),
     )
     return result.rowcount == 1

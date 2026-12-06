@@ -12,7 +12,7 @@ def receive(db, key, credential, event, peer):
         'SELECT l.id,c.device_id,c.line,(c.peer_ip=?::inet AND c.peer_port=?) AS current_peer '
         'FROM gateway_credentials c JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line '
         'JOIN devices d ON d.id=c.device_id '
-        "WHERE c.generation=? AND c.protocol='sms' AND d.enabled=1 AND (c.source_ip IS NULL OR c.source_ip=?)",
+        "WHERE c.generation=? AND c.protocol='sms' AND d.enabled=1 AND device_source_allowed(c.device_id,c.source_ip,?)",
         (*peer, credential['generation'], peer[0]),
     ).fetchone()
     if line is None:
