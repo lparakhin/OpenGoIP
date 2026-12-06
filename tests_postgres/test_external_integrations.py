@@ -14,7 +14,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from goipcontrol.database import Connection, migrate
-from goipcontrol.external_auth import LIMITS
+from goipcontrol.external_auth import LIMITS, dispatch_allowed
 from goipcontrol import integration_transport as transport
 from goipcontrol.integration_transport import Result, public_pin
 from goipcontrol.integrations import Worker
@@ -30,6 +30,21 @@ ADDRESS = 'operator@example.com'
 
 
 class UpgradeTests(PostgresCase):
+    def test_existing_connection_keeps_service_identity_after_upgrade(self):
+        migrate(self.settings,target=45)
+        principal=self.seed_user('legacy-service','operator')
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO groups(id,name,created_at) VALUES('group','Legacy group','fixture')")
+            db.execute("INSERT INTO group_memberships(group_id,user_id) VALUES('group',?)",(principal,))
+            db.execute("INSERT INTO external_principals(id,label,cursor_key) VALUES(?,'Legacy',?)",(principal,b'x'*32))
+            db.execute("INSERT INTO integration_channels(id,principal_id,group_id,name,provider,destination,secret_ref,key_id,event_types) "
+                       "VALUES('existing',?,'group','Legacy webhook','webhook',?, 'GOIP_INTEGRATION_SECRET_TEST_OUT',"
+                       "'fixture',ARRAY['sms.received'])",(principal,json.dumps({'url':'https://example.com/hook'})))
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute("SELECT principal_id FROM integration_channels WHERE id='existing'").fetchone(),
+                             {'principal_id':principal})
+
     def test_schema_fourteen_jobs_survive_upgrade(self):
         migrate(self.settings, target=14)
         actor = self.seed_user()
@@ -235,8 +250,40 @@ class ExternalTests(NetworkFixture):
         self.assertEqual(worker.tick(),0)
         self.assertEqual(sent,[(selected['id'],'integration.test',{},None)])
 
+    def test_admin_connection_without_identity_only_delivers_its_group_events(self):
+        body={'name':'Admin setup','provider':'webhook','destination':{'url':'https://example.com/hook'},
+              'group_id':self.group,'key_id':'fixture','event_types':['sms.received'],
+              'secret_ref':'GOIP_INTEGRATION_SECRET_TEST_OUT','enabled':True}
+        operator=self.seed_user('connection-operator','operator')
+        self.post(f'groups/{self.group}/memberships',{'user_id':operator,'action':'grant'})
+        with self.client() as client:
+            csrf=self.login(client,'connection-operator')
+            self.post('integrations',body,status=403,client=client,csrf=csrf)
+        connection=self.post('integrations',body)
+        self.assertIsNone(connection['principal_id'])
+        self.assertEqual([row['id'] for row in self.read('/api/v1/integration-principals')['items']], [self.principal])
+
+        other=self.post('groups',{'name':'Other group'})['id']
+        device=self.post('devices',{'name':'Other gateway','kind':'gateway','capacity':1,'group_id':other})
+        outside_line,=self.read('/api/v1/lines',device_id=device['id'])['items']
+        with Connection(self.settings) as db:
+            for name,group,line in [('local',self.group,self.line['id']),('outside',other,outside_line['id']),
+                                    ('moved',self.group,outside_line['id'])]:
+                db.execute("INSERT INTO integration_events(event_type,resource_type,resource_id,group_id,line_id,source_key,occurred_at,data) "
+                           "VALUES('sms.received','inbox','1',?,?,?,clock_timestamp(),'{}'::jsonb)",(group,line,name))
+            local=db.execute("SELECT id FROM integration_events WHERE source_key='local'").fetchone()['id']
+        sent=[]
+        def send(channel,envelope,body,headers,reply):
+            sent.append((channel['id'],envelope['event_id']))
+            return Result(204)
+        worker=Worker(self.settings,sender=send)
+        self.assertEqual(worker.tick(),1)
+        self.assertEqual(worker.tick(),0)
+        self.assertEqual(sent,[(connection['id'],local)])
+
     def test_provider_intake_dedup_preview_and_session_fence(self):
-        telegram = self.channel('telegram',['sms.received'],inbound_enabled=True,inbound_ref='GOIP_INTEGRATION_SECRET_TEST_IN')
+        telegram = self.channel('telegram',['sms.received'],principal_id=None,inbound_enabled=True,
+                                inbound_ref='GOIP_INTEGRATION_SECRET_TEST_IN')
         mail = self.channel('email',['sms.received'],inbound_enabled=True,inbound_ref='GOIP_INTEGRATION_SECRET_TEST_IN')
         tg_path = '/api/v1/inbound/telegram/'+telegram['id']
         mail_path = '/api/v1/inbound/email/'+mail['id']
@@ -326,7 +373,9 @@ class ExternalTests(NetworkFixture):
             self.assertEqual(tg(6,confirmation,callback=True).json(),callback.json())
             self.assertEqual(self.counts(),1)
             with Connection(self.settings) as db:
+                self.assertTrue(dispatch_allowed(db,accepted['job_id']))
                 db.execute('UPDATE sms_lab_sessions SET network_valid_until=clock_timestamp()-interval \'1 second\'')
+                self.assertFalse(dispatch_allowed(db,accepted['job_id']))
             refused = self.portal.post('/api/v1/integration-commands/'+email_id+'/confirm',json={'confirmation':email_preview['confirmation']},
                                        headers={**self.csrf,'Idempotency-Key':uuid4().hex})
             self.assertEqual(refused.status_code,409,refused.text)

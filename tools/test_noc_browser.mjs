@@ -310,13 +310,10 @@ try {
   await page.goto(new URL('#webhooks',fixture.url).href);
   await page.getByText('Add a connection for Telegram, email, or an HTTPS webhook.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Add connection',exact:true}).click();
-  const identityForm=page.locator('#integration-identity-form');
-  await identityForm.getByLabel('Name',{exact:true}).fill('Integration browser identity');
-  await identityForm.getByLabel('Group',{exact:true}).selectOption({label:'Network fixture'});
-  await identityForm.getByRole('button',{name:'Create identity',exact:true}).click();
   const connectionForm=page.locator('#integration-connection-form');
   await connectionForm.getByLabel('Name',{exact:true}).fill('Integration browser webhook');
-  assert.equal(await connectionForm.locator('[name="principal_id"] option:checked').textContent(),'Integration browser identity');
+  await connectionForm.getByLabel('Group',{exact:true}).selectOption({label:'Network fixture'});
+  assert.equal(await connectionForm.locator('[name="principal_id"]').count(),0);
   await connectionForm.getByLabel('Provider',{exact:true}).selectOption('email');
   await connectionForm.getByLabel('Recipient email',{exact:true}).waitFor();
   await connectionForm.getByLabel('Provider',{exact:true}).selectOption('webhook');

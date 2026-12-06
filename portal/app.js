@@ -1158,29 +1158,13 @@ async function integrationsPage(spec,ticket){
     (administrative?section('Delivery history',notifications,'Queued tests and notifications appear here.'):'');
 }
 
-function integrationIdentityEditor(groupId=''){
+function integrationConnectionEditor(channel=null){
   if(!Object.keys(cache.groups||{}).length){
-    modal('Add service identity','<p>Create a device group first so you can select which devices this connection can access.</p><a href="#groups" data-close>Open Groups</a>');
+    modal('Add connection','<p>Create a device group first so you can select which devices this connection can access.</p><a href="#groups" data-close>Open Groups</a>');
     return;
   }
-  modal('Add service identity',`<form id="integration-identity-form">
-    <label>Name<input name="label" maxlength="100" required></label>
-    <label for="integration-identity-group">Group</label>
-    <select id="integration-identity-group" name="group_id" required>${selectOptions('groups',groupId)}</select>
-    <p class="field-hint">The identity gives the connection access to events from this group.</p>
-    <p class="error" role="alert"></p>
-    <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Create identity</button></div></form>`);
-}
-
-async function integrationConnectionEditor(channel=null, selectedIdentity=null){
-  if(!Object.keys(cache.groups||{}).length)return integrationIdentityEditor();
-  const {items}=await api('integration-principals');
-  const identities=items.filter(identity=>identity.enabled&&identity.groups.some(group=>cache.groups[group]));
-  if(!channel&&!identities.length)return integrationIdentityEditor();
-  const groupId=channel?.group_id||selectedIdentity?.group_id||identities[0]?.groups.find(group=>cache.groups[group])||'';
-  const identityId=channel?.principal_id||selectedIdentity?.id||'';
-  const choices=identities.map(({id,label,groups})=>`<option value="${esc(id)}" data-groups="${esc(JSON.stringify(groups))}"
-    ${id===identityId?'selected':''}>${esc(label)}</option>`).join('');
+  const groups=Object.keys(cache.groups);
+  const groupId=channel?.group_id||(groups.length===1?groups[0]:'');
   const provider=channel?.provider||'telegram', destination=channel?.destination||{};
   const secretPattern='GOIP_INTEGRATION_SECRET_[A-Z0-9_]{1,48}';
   const retainSecret=channel?.secret_configured?' Leave blank to keep the current reference.':'';
@@ -1193,9 +1177,6 @@ async function integrationConnectionEditor(channel=null, selectedIdentity=null){
     ${providerFields}
     <label for="integration-group">Group</label>
     <select id="integration-group" name="group_id" required>${selectOptions('groups',groupId)}</select>
-    <label for="integration-principal">Service identity</label>
-    <select id="integration-principal" name="principal_id" required><option value="">Select a service identity</option>${choices}</select>
-    <button type="button" class="quiet" data-integration="identity">Add service identity</button>
     <label data-provider-field="webhook">HTTPS URL<input type="url" name="url" maxlength="1024" autocomplete="off" ${channel?'':'required'}>
       ${channel&&provider==='webhook'?`<small>Current host ${esc(destination.host)}. Leave blank to keep the current URL.</small>`:''}</label>
     <label data-provider-field="webhook">Signing key ID<input name="key_id" pattern="[A-Za-z0-9._\\-]{1,64}" maxlength="64" required
@@ -1221,14 +1202,7 @@ async function integrationConnectionEditor(channel=null, selectedIdentity=null){
 }
 
 function updateIntegrationForm(form){
-  const {provider,group_id,principal_id,inbound_enabled,inbound_ref}=form.elements;
-  const allowed=[...principal_id.options].slice(1).filter(option=>{
-    const matches=JSON.parse(option.dataset.groups).includes(group_id.value);
-    option.disabled=!matches;
-    option.hidden=!matches;
-    return matches;
-  });
-  if(!allowed.some(option=>option.selected))principal_id.value=allowed.length===1?allowed[0].value:'';
+  const {provider,inbound_enabled,inbound_ref}=form.elements;
   for(const field of form.querySelectorAll('[data-provider-field]')){
     field.hidden=field.dataset.providerField!==provider.value;
     field.querySelector('input').disabled=field.hidden;
@@ -1241,8 +1215,8 @@ function updateIntegrationForm(form){
 }
 
 function integrationConnectionBody(form, data){
-  const {provider,name,group_id,principal_id,url,chat_id,thread_id,address,secret_ref,inbound_ref}=Object.fromEntries(data);
-  const body={provider,name,group_id,principal_id,event_types:data.getAll('event_type'),
+  const {provider,name,group_id,url,chat_id,thread_id,address,secret_ref,inbound_ref}=Object.fromEntries(data);
+  const body={provider,name,group_id,event_types:data.getAll('event_type'),
     enabled:data.has('enabled'),inbound_enabled:data.has('inbound_enabled')};
   if(!body.event_types.length)throw Error('Select at least one event to send.');
   if(provider==='webhook'){
@@ -1262,27 +1236,20 @@ document.addEventListener('change',event=>{
 });
 document.addEventListener('submit',async event=>{
   const form=event.target;
-  if(!['integration-identity-form','integration-connection-form'].includes(form.id))return;
+  if(form.id!=='integration-connection-form')return;
   event.preventDefault();
   const error=form.querySelector('[role=alert]'),save=form.querySelector('[type=submit]');
   const data=new FormData(form);
   error.textContent='';
   save.disabled=true;
   try{
-    if(form.id==='integration-identity-form'){
-      const group_id=data.get('group_id');
-      const {id}=await api('integration-principals',{method:'POST',body:JSON.stringify({label:data.get('label'),groups:[group_id]})});
-      await integrationConnectionEditor(null,{id,group_id});
-      toast('Service identity created.');
-    }else{
-      const id=form.dataset.id,body=integrationConnectionBody(form,data);
-      await api(id?'integrations/'+encodeURIComponent(id):'integrations',{
-        method:id?'PATCH':'POST',body:JSON.stringify(body),
-      });
-      $('#modal').close();
-      await load();
-      toast('Connection saved.');
-    }
+    const id=form.dataset.id,body=integrationConnectionBody(form,data);
+    await api(id?'integrations/'+encodeURIComponent(id):'integrations',{
+      method:id?'PATCH':'POST',body:JSON.stringify(body),
+    });
+    $('#modal').close();
+    await load();
+    toast('Connection saved.');
   }catch(failure){error.textContent=failure.message;}
   finally{save.disabled=false;}
 });
@@ -1296,9 +1263,7 @@ document.addEventListener('click',async event=>{
   try{
     if(action==='add'||action==='edit'){
       const channel=action==='edit'?await api('integrations/'+encodeURIComponent(id)):null;
-      await integrationConnectionEditor(channel);
-    }else if(action==='identity'){
-      integrationIdentityEditor(button.form.elements.group_id.value);
+      integrationConnectionEditor(channel);
     }else if(action==='preview'){
       const draft=await api('integration-commands/'+id);
       if(draft.job_id){toast('SMS job '+draft.job_id);await load();return;}

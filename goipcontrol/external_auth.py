@@ -23,6 +23,11 @@ SCOPES = frozenset({
     'dashboard.read','server.read','ops.metrics.read',
 })
 LIMITS = {'read':120,'sms':20,'ussd':10,'maintenance':10,'remote':6}
+CHANNEL_OWNER_SCOPE = (
+    "(c.principal_id IS NULL OR EXISTS (SELECT 1 FROM users owner "
+    "JOIN group_memberships g ON g.user_id=owner.id WHERE owner.id=c.principal_id "
+    "AND owner.enabled=1 AND owner.role IN ('operator','viewer') AND g.group_id=c.group_id))"
+)
 
 
 def verifier(value):
@@ -189,12 +194,17 @@ def dispatch_allowed(db,job_id):
         valid=db.execute('SELECT 1 FROM external_tokens WHERE id=? AND principal_id=? AND revoked_at IS NULL AND expires_at>?',
                          (control['token_id'],actor_id,now)).fetchone()
     else:
-        valid=db.execute('SELECT 1 FROM integration_commands q JOIN integration_channels c ON c.id=q.channel_id '
+        valid=db.execute('SELECT c.principal_id,c.group_id,r.event_seq AS seq '
+                         'FROM integration_commands q JOIN integration_channels c ON c.id=q.channel_id '
+                         'JOIN integration_reply_routes r ON r.id=q.reply_id '
                          'JOIN integration_identities i ON i.channel_id=c.id AND i.provider_actor=q.provider_actor '
-                         'JOIN users owner ON owner.id=c.principal_id JOIN group_memberships g ON g.user_id=owner.id AND g.group_id=c.group_id '
                          'WHERE q.id=? AND i.revoked_at IS NULL AND i.portal_actor=q.portal_actor AND q.portal_actor=? '
-                         'AND c.inbound_enabled AND c.revision=q.channel_revision AND owner.enabled=1',
+                         'AND c.inbound_enabled AND c.revision=q.channel_revision AND ' + CHANNEL_OWNER_SCOPE,
                          (control['command_id'],actor_id)).fetchone()
+        if valid and valid['principal_id'] is None:
+            from . import integration_events
+            if not integration_events.allowed(db,None,valid,group_id=valid['group_id']):
+                return False
     if not valid:
         return False
     if not control['snapshot']:

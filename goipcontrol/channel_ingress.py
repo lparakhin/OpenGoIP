@@ -16,7 +16,7 @@ from goipcore.subscription import fields, string
 from portal import api as shared
 from portal.resources import APIError, audit
 
-from . import external_auth, integration_events as events, integrations, integration_transport as transport, network_store
+from . import external_auth, integrations, integration_transport as transport, network_store
 
 
 def key(settings):
@@ -38,10 +38,8 @@ def state_actor(db,ident,channel):
 
 
 def ready(db,channel):
-    owner=integrations.principal(db,channel['principal_id'])
-    if not channel['inbound_enabled'] or not owner or not integrations.member(db,owner,channel['group_id']):
+    if not channel['inbound_enabled'] or not integrations.channel_owner_available(db,channel):
         raise APIError(403,'The inbound connection is unavailable')
-    return owner
 
 
 def pairing(db,user,channel,now,provider_actor=None):
@@ -181,8 +179,8 @@ def route_for(db,channel,actor,ident,now):
         raise APIError(409,'The reply route is unavailable')
     snapshot=route['snapshot']
     event=db.execute('SELECT * FROM integration_events WHERE seq=?',(route['event_seq'],)).fetchone()
-    owner=ready(db,channel)
-    if event['group_id']!=channel['group_id'] or not events.allowed(db,owner,event):
+    ready(db,channel)
+    if not integrations.event_in_scope(db,channel,event):
         raise APIError(403,'The reply route is unavailable')
     stamp=external_auth.target_stamp(db,snapshot['line_id'],actor)
     session=db.execute('SELECT epoch FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL AND network_valid_until>?',
@@ -309,10 +307,9 @@ def receive(db,settings,ident,provider,body,raw,headers):
                         result=draft(db,settings,channel,provider_actor,actor,reference,content,now)
                     elif not hint and message.startswith('/job '):
                         job=shared.row(db,'jobs',string(message[5:],64),actor)
-                        channel_owner=ready(db,channel)
                         event=db.execute('SELECT * FROM integration_events WHERE job_id=? AND group_id=? '
                                          'ORDER BY seq DESC LIMIT 1',(job['id'],channel['group_id'])).fetchone()
-                        if not event or not events.allowed(db,channel_owner,event):
+                        if not integrations.event_in_scope(db,channel,event):
                             raise APIError(404,'Job not found')
                         result={'status':job['status'],'job_id':job['id']}
                     elif not hint and message=='/status':

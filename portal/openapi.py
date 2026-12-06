@@ -475,7 +475,9 @@ principal_spec = request({'label':string(limit=100),'groups':{'type':'array','ma
                          ('label','groups'))
 token_spec = request({'scopes':{'type':'array','items':string(limit=64)},'replace_token':string(limit=64),
                       'duration_seconds':{'type':'integer','minimum':1,'maximum':7776000}},('scopes','duration_seconds'))
-channel_fields = {'name':string(limit=100),'principal_id':string(limit=64),'group_id':string(limit=64),
+channel_fields = {'name':string(limit=100),'group_id':string(limit=64),
+                  'principal_id':{'type':['string','null'],'maxLength':64,
+                                  'description':'Optional service identity ID. Null selects the configured group scope directly.'},
                   'provider':{'type':'string','enum':['webhook','telegram','email']},
                   'destination':{'oneOf':[request({'url':string(limit=2000,format='uri')},('url',)),
                                           request({'chat_id':string(limit=20),'thread_id':string(limit=10)},('chat_id',)),
@@ -483,7 +485,7 @@ channel_fields = {'name':string(limit=100),'principal_id':string(limit=64),'grou
                   'secret_ref':string(limit=128,writeOnly=True),'key_id':string(limit=64),
                   'event_types':{'type':'array','items':string(limit=64)},'enabled':{'type':'boolean','default':False},
                   'inbound_enabled':{'type':'boolean','default':False},'inbound_ref':string(limit=128,writeOnly=True)}
-channel_required = ('name','principal_id','group_id','provider','destination','secret_ref','key_id','event_types')
+channel_required = ('name','group_id','provider','destination','secret_ref','key_id','event_types')
 for path, summary in (
     ('integration-principals','List service identities'),('integration-principals/{id}/tokens','List service token metadata'),
     ('integrations','List integration connections'),('integrations/{id}','Read an integration connection'),

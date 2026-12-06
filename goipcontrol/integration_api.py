@@ -49,9 +49,8 @@ def read(db, settings, user, path):
     if route == ['integrations'] and user['role'] != 'admin':
         records = db.execute('SELECT c.id,c.name,c.provider FROM integration_channels c '
                              'JOIN group_memberships g ON g.group_id=c.group_id AND g.user_id=? '
-                             'JOIN group_memberships o ON o.group_id=c.group_id AND o.user_id=c.principal_id '
-                             'JOIN users u ON u.id=c.principal_id WHERE c.inbound_enabled AND u.enabled=1 '
-                             "AND u.role IN ('operator','viewer') ORDER BY c.name,c.id LIMIT 200", (user['id'],))
+                             'WHERE c.inbound_enabled AND ' + external_auth.CHANNEL_OWNER_SCOPE +
+                             ' ORDER BY c.name,c.id LIMIT 200', (user['id'],))
         return {'items': list(records)}
     admin(user)
     if kind == 'integration-principals':
