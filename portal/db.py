@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import hashlib
 import hmac
 from pathlib import Path
@@ -16,6 +17,12 @@ class SQLiteConnection(sqlite3.Connection):
     def begin_write(self):
         self.execute('BEGIN IMMEDIATE')
 
+    @contextmanager
+    def login_transaction(self):
+        self.begin_write()
+        with self:
+            yield
+
 def connect(path):
     db=sqlite3.connect(path,timeout=10,isolation_level=None,factory=SQLiteConnection)
     db.row_factory=sqlite3.Row
@@ -31,8 +38,12 @@ def password_hash(password):
     return salt.hex()+':'+result.hex()
 def password_verify(password,record):
     if not isinstance(password,str) or len(password)>256:return False
+    try:
+        encoded=password.encode()
+    except UnicodeEncodeError:
+        return False
     salt,expected=record.split(':')
-    actual=hashlib.scrypt(password.encode(),salt=bytes.fromhex(salt),n=16384,r=8,p=1)
+    actual=hashlib.scrypt(encoded,salt=bytes.fromhex(salt),n=16384,r=8,p=1)
     return hmac.compare_digest(actual.hex(),expected)
 def add_user(db,username,password,role='admin'):
     if role not in ('admin','operator','viewer') or not username or len(username)>64:raise ValueError('Invalid user or role')

@@ -2,12 +2,23 @@
 import hashlib
 import hmac
 from http.cookies import CookieError, SimpleCookie
+from math import ceil
 import secrets
-import time
+from threading import BoundedSemaphore
+from time import time
 from urllib.parse import urlsplit
 
 from .api import APIError, audit
 from .db import password_verify
+
+
+LOGIN_LIMIT = 5
+IP_WINDOW_SECONDS = 60
+FAILURE_RESET_SECONDS = 1800
+MAX_RETRY_SECONDS = 900
+ATTEMPT_SECONDS = 30
+HASH_SLOTS = BoundedSemaphore(4)
+DUMMY_PASSWORD_HASH = secrets.token_hex(16) + ':' + '0' * 128
 
 
 def check_origin(origin, host):
@@ -25,7 +36,7 @@ def session(db, header):
     user = db.execute(
         'SELECT u.id,u.username,u.role,s.csrf,s.token_hash FROM sessions s '
         'JOIN users u ON u.id=s.user_id WHERE token_hash=? AND expires>? AND u.enabled=1',
-        (hashlib.sha256(token.encode()).hexdigest(), time.time()),
+        (hashlib.sha256(token.encode()).hexdigest(), time()),
     ).fetchone()
     if user is None:
         raise APIError(401, 'Sign in to the portal')
@@ -37,35 +48,118 @@ def check_csrf(user, token):
         raise APIError(403, 'Invalid CSRF token')
 
 
+def retry_login(seconds):
+    error = APIError(429, 'Try signing in again later')
+    error.retry_after = max(1, ceil(seconds))
+    raise error
+
+
+def check_login_limits(db, account_scope, ip, at):
+    account = db.execute('SELECT retry_at,attempt_until FROM login_throttles WHERE scope=?',
+                         (account_scope,)).fetchone()
+    if account:
+        if account['retry_at'] > at:
+            retry_login(account['retry_at'] - at)
+        if account['attempt_until'] > at:
+            retry_login(1)
+    failed = db.execute('SELECT COUNT(*) AS total,MIN(at) AS oldest FROM login_failures WHERE ip=? AND at>?',
+                        (ip, at - IP_WINDOW_SECONDS)).fetchone()
+    if failed['total'] >= LOGIN_LIMIT:
+        retry_login(failed['oldest'] + IP_WINDOW_SECONDS - at)
+    pending = db.execute('SELECT COUNT(*) AS total FROM login_throttles WHERE attempt_ip=? AND attempt_until>?',
+                         (ip, at)).fetchone()['total']
+    if failed['total'] + pending >= LOGIN_LIMIT:
+        retry_login(1)
+
+
+def lock_login_scope(db, scope, expires_at):
+    return db.execute(
+        'INSERT INTO login_throttles (scope,expires_at) VALUES (?,?) ON CONFLICT (scope) DO UPDATE SET '
+        'expires_at=CASE WHEN login_throttles.expires_at<excluded.expires_at THEN excluded.expires_at '
+        'ELSE login_throttles.expires_at END RETURNING failures,last_failure,attempt_id,attempt_until',
+        (scope, expires_at),
+    ).fetchone()
+
+
+def prune_login_throttles(db, at):
+    postgres = getattr(db, 'group_scopes', False)
+    locator, skip_locked = ('ctid', ' FOR UPDATE SKIP LOCKED') if postgres else ('rowid', '')
+    for table, field, before in (('login_failures', 'at', at - IP_WINDOW_SECONDS),
+                                 ('login_throttles', 'expires_at', at)):
+        db.execute(f'DELETE FROM {table} WHERE {locator} IN (SELECT {locator} FROM {table} '
+                   f'WHERE {field}<=? ORDER BY {field} LIMIT 32{skip_locked})', (before,))
+
+
+def reserve_login(db, account_scope, ip, attempt):
+    with db.login_transaction():
+        expires = time() + ATTEMPT_SECONDS
+        # All attempts acquire the source scope before the account scope.
+        lock_login_scope(db, 'ip:' + ip, expires)
+        lock_login_scope(db, account_scope, expires)
+        at = time()
+        check_login_limits(db, account_scope, ip, at)
+        until = at + ATTEMPT_SECONDS
+        db.execute('UPDATE login_throttles SET attempt_id=?,attempt_ip=?,attempt_until=?,'
+                   'expires_at=CASE WHEN expires_at<? THEN ? ELSE expires_at END WHERE scope=?',
+                   (attempt, ip, until, until, until, account_scope))
+
+
+def login_account(db, username, *, lock=False):
+    postgres = getattr(db, 'group_scopes', False)
+    interactive = ' AND NOT EXISTS (SELECT 1 FROM external_principals p WHERE p.id=users.id)' if postgres else ''
+    return db.execute('SELECT id,username,password,role FROM users WHERE username=? AND enabled=1' + interactive +
+                      (' FOR SHARE OF users' if lock and postgres else ''), (username,)).fetchone()
+
+
+def finish_login(db, account_scope, ip, attempt, verified):
+    with db.login_transaction():
+        expires = time() + ATTEMPT_SECONDS
+        lock_login_scope(db, 'ip:' + ip, expires)
+        state = lock_login_scope(db, account_scope, expires)
+        at = time()
+        if state['attempt_id'] != attempt or state['attempt_until'] <= at:
+            retry_login(1)
+        current = login_account(db, verified['username'], lock=True) if verified is not None else None
+        if current and current['id'] == verified['id'] and current['password'] == verified['password']:
+            token = secrets.token_urlsafe(32)
+            csrf = secrets.token_urlsafe(24)
+            db.execute('INSERT INTO sessions VALUES(?,?,?,?)',
+                       (hashlib.sha256(token.encode()).hexdigest(), current['id'], csrf, at + 8 * 3600))
+            audit(db, current, 'user.login', current['id'])
+            db.execute('UPDATE login_throttles SET failures=0,last_failure=0,retry_at=0,expires_at=?,'
+                       'attempt_id=NULL,attempt_ip=NULL,attempt_until=0 WHERE scope=?', (at, account_scope))
+            return {'username': current['username'], 'role': current['role'], 'csrf': csrf}, token
+        failures = state['failures'] if state['last_failure'] > at - FAILURE_RESET_SECONDS else 0
+        failures = min(failures + 1, LOGIN_LIMIT + 4)
+        delay = min(IP_WINDOW_SECONDS * 2 ** (failures - LOGIN_LIMIT), MAX_RETRY_SECONDS) if failures >= LOGIN_LIMIT else 0
+        db.execute('INSERT INTO login_failures VALUES(?,?)', (ip, at))
+        db.execute('UPDATE login_throttles SET failures=?,last_failure=?,retry_at=?,expires_at=?,'
+                   'attempt_id=NULL,attempt_ip=NULL,attempt_until=0 WHERE scope=?',
+                   (failures, at, at + delay, at + FAILURE_RESET_SECONDS, account_scope))
+    raise APIError(401, 'Invalid username or password')
+
+
 def sign_in(db, body, ip):
     username = body.get('username', '')
     if not isinstance(username, str) or '\0' in username:
         raise APIError(422, 'Invalid username')
-    at = time.time()
-    db.begin_write()
     try:
-        db.execute('DELETE FROM login_failures WHERE at<?', (at - 60,))
-        failures = db.execute('SELECT COUNT(*) AS total FROM login_failures WHERE ip=?', (ip,)).fetchone()
-        if failures['total'] >= 5:
-            raise APIError(429, 'Try signing in again in one minute')
-        interactive = ' AND NOT EXISTS (SELECT 1 FROM external_principals p WHERE p.id=users.id)' if getattr(db,'group_scopes',False) else ''
-        user = db.execute('SELECT * FROM users WHERE username=? AND enabled=1'+interactive, (username,)).fetchone()
-        accepted = user is not None and password_verify(body.get('password', ''), user['password'])
-        if accepted:
-            token = secrets.token_urlsafe(32)
-            csrf = secrets.token_urlsafe(24)
-            db.execute('INSERT INTO sessions VALUES(?,?,?,?)',
-                       (hashlib.sha256(token.encode()).hexdigest(), user['id'], csrf, at + 8 * 3600))
-            audit(db, user, 'user.login', user['id'])
-        else:
-            db.execute('INSERT INTO login_failures VALUES(?,?)', (ip, at))
-        db.execute('COMMIT')
-    except Exception:
-        db.execute('ROLLBACK')
-        raise
-    if not accepted:
-        raise APIError(401, 'Invalid username or password')
-    return {'username': user['username'], 'role': user['role'], 'csrf': csrf}, token
+        encoded_username = username.encode()
+    except UnicodeEncodeError as error:
+        raise APIError(422, 'Invalid username') from error
+    account_scope = 'user:' + hashlib.sha256(encoded_username).hexdigest()
+    check_login_limits(db, account_scope, ip, time())
+    if not HASH_SLOTS.acquire(blocking=False):
+        retry_login(1)
+    try:
+        prune_login_throttles(db, time())
+        attempt = secrets.token_hex(16)
+        reserve_login(db, account_scope, ip, attempt)
+        user = login_account(db, username)
+        matched = password_verify(body.get('password', ''), user['password'] if user is not None else DUMMY_PASSWORD_HASH)
+        return finish_login(db, account_scope, ip, attempt, user if matched else None)
+    finally:
+        HASH_SLOTS.release()
 
 
 def session_cookie(token, secure, *, expire=False):

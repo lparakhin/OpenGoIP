@@ -35,6 +35,7 @@ TABLES = {
     'settings': 'key value',
 }
 SOURCE_ONLY = {'sessions': 'token_hash user_id csrf expires', 'login_failures': 'ip at', 'schema_version': 'version'}
+LOGIN_THROTTLE_FIELDS = 'scope expires_at failures last_failure retry_at attempt_id attempt_ip attempt_until'
 HASH = re.compile(r'[0-9a-f]{32}:[0-9a-f]{128}')
 
 
@@ -50,6 +51,8 @@ def validate(source: sqlite3.Connection):
         if not name.startswith('sqlite_')
     }
     expected = TABLES | SOURCE_ONLY
+    if 'login_throttles' in tables:
+        expected['login_throttles'] = LOGIN_THROTTLE_FIELDS
     if tables != dict.fromkeys(expected, 'table'):
         raise LegacyImportError('Unexpected tables in the SQLite snapshot')
     for table, columns in expected.items():
@@ -77,7 +80,8 @@ def import_sqlite(path: Path, settings: Settings) -> dict[str, int]:
             require_current_schema(target)
             if target.execute('SELECT 1 FROM legacy_import').fetchone() is not None:
                 raise LegacyImportError('The target database already has a legacy import')
-            for table in (*TABLES, 'sessions', 'login_failures', 'sites', 'device_profiles', 'sim_sources'):
+            for table in (*TABLES, 'sessions', 'login_failures', 'login_throttles',
+                          'sites', 'device_profiles', 'sim_sources'):
                 if table == 'settings':
                     continue
                 if table == 'device_profiles':

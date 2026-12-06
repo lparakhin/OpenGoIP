@@ -124,7 +124,7 @@
     "/api/v1/login": {
       "post": {
         "summary": "Sign in",
-        "description": "At most five failed attempts per minute per IP. Returns a cookie and csrf.",
+        "description": "At most five failed attempts per minute per IP. The username has a progressive retry delay after five failures. Returns a cookie and csrf.",
         "responses": {
           "200": {
             "description": "Success",
@@ -227,7 +227,16 @@
             }
           },
           "429": {
-            "description": "Sign-in rate limit"
+            "description": "Sign-in rate or concurrency limit",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "Wait this many seconds before retrying."
+              }
+            }
           }
         },
         "security": [],

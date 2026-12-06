@@ -71,7 +71,10 @@ class Handler(BaseHTTPRequestHandler):
             query={k:v[-1] for k,v in parse_qs(urlsplit(self.path).query).items()}
             value=dispatch(db,user,self.command,path,self.body() if self.command in ('POST','PATCH') else None,query,self.headers.get('Idempotency-Key'))
             self.send(202 if isinstance(value,dict) and 'job_id' in value else 200,value)
-        except APIError as e:self.send(e.status,{'error':e.message})
+        except APIError as e:
+            retry_after = getattr(e, 'retry_after', None)
+            headers = {'Retry-After': str(retry_after)} if retry_after is not None else None
+            self.send(e.status, {'error': e.message}, headers)
         except (ValueError,TypeError) as e:self.send(422,{'error':str(e)})
         except sqlite3.OperationalError:self.send(503,{'error':'Storage is temporarily unavailable'})
         except Exception:self.send(500,{'error':'Internal error. Check the server configuration'})
