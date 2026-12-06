@@ -396,8 +396,15 @@ operation('get','/api/v1/sim-activity-runs','List scoped scheduled activity runs
 operation('get','/api/v1/sim-activity-runs/{id}','Read the activity run and outcome')
 operation('post','/api/v1/sim-activity-runs/{id}/cancel','Request cancellation of an owned call',request({}),description='Admin only.')
 operation('get','/api/v1/subscription/events','List scoped subscription outbox events',params=[{'name':'after','in':'query','schema':cursor_field}])
+operation('get','/api/v1/free-call-operators','Find home operators for the free call directory',read='list',
+          description='Admin only. The directory view groups saved numbers by home PLMN and MVNO operator ID. '
+                      'The catalog view searches the operator registry and the exact PLMN reference.',
+          params=[{'name':'view','in':'query','schema':{'enum':['directory','catalog']}},
+                  {'name':'q','in':'query','schema':string(limit=160)}] +
+                 [{'name':key,'in':'query','schema':cursor_field} for key in ('offset','limit')])
 operation('get','/api/v1/free-call-destinations','List home and roaming numbers and welcome SMS candidates',read='list',description='Admin only.',
-          params=[{'name':key,'in':'query','schema':{'type':'string'}} for key in ('home_plmn','serving_plmn','state')]+
+          params=[{'name':key,'in':'query','schema':{'type':'string'}} for key in ('home_plmn','brand','serving_plmn','state')]+
+          [{'name':'kind','in':'query','schema':{'enum':['home','roaming']}}]+
           [{'name':key,'in':'query','schema':cursor_field} for key in ('offset','limit')])
 operation('post','/api/v1/free-call-destinations','Add a home or roaming free call number',
           {'oneOf':[{'$ref':'#/components/schemas/'+name} for name in ('HomeFreeCallNumber','RoamingFreeCallNumber')]},

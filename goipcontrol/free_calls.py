@@ -5,6 +5,7 @@ import re
 from urllib.parse import urlsplit
 
 from goipcore.free_calls import welcome_numbers
+from goipcore.sim_identity import reference, single
 from goipcore.subscription import destination, fields, integer, string
 from portal.db import uid
 from portal.resources import APIError, audit, row
@@ -78,6 +79,56 @@ def entry(db, ident):
     return record
 
 
+def operator_labels(db):
+    catalog = network_store.registry(db)['data']
+    networks = {network['plmn']: network for network in catalog['networks']}
+    brands = {}
+    for rule in catalog['mvno_rules']:
+        brands.setdefault((rule['plmn'], rule['operator_id']), set()).add(rule['brand'])
+    return networks, brands
+
+
+def operator_info(labels, plmn, brand=''):
+    networks, brands = labels
+    countries, reference_networks = reference()
+    network = networks.get(plmn, {})
+    network_name = network.get('name') or single(reference_networks.get(plmn))
+    name = (single(brands.get((plmn, brand))) or brand) if brand else network_name
+    return {'home_plmn': plmn, 'brand': brand, 'name': name, 'network_name': network_name,
+            'country': network.get('country') or single(countries.get(plmn[:3]))}
+
+
+def operator_directory(db, now, query, *, catalog=False):
+    labels = operator_labels(db)
+    if catalog:
+        networks, brands = labels
+        _, reference_networks = reference()
+        plmns = networks.keys() | {plmn for plmn, names in reference_networks.items()
+                                  if single(names) and re.fullmatch(r'[0-9]{5,6}', plmn)}
+        if re.fullmatch(r'[0-9]{5,6}', query):
+            plmns.add(query)
+        items = [operator_info(labels, plmn, brand) for plmn, brand in
+                 [(plmn, '') for plmn in plmns] + list(brands)]
+    else:
+        rows = db.execute(
+            'SELECT home_plmn,brand,count(*) FILTER (WHERE serving_plmn IS NULL) AS home_count, '
+            'count(*) FILTER (WHERE serving_plmn IS NOT NULL) AS roaming_count, '
+            'min(dial) FILTER (WHERE serving_plmn IS NULL AND usable) AS home_dial, '
+            'min(dial) FILTER (WHERE serving_plmn IS NOT NULL AND usable) AS roaming_dial '
+            'FROM (SELECT home_plmn,brand,serving_plmn,dial, '
+            'approved_at<=? AND expires_at>? AND retired_at IS NULL AS usable FROM free_call_destinations) numbers '
+            'GROUP BY home_plmn,brand',
+            (now, now),
+        ).fetchall()
+        items = [{**item, **operator_info(labels, item['home_plmn'], item['brand'])} for item in rows]
+    terms = query.casefold().split()
+    if terms:
+        items = [item for item in items if all(term in ' '.join(
+            str(item[key] or '') for key in ('home_plmn', 'brand', 'name', 'network_name', 'country')
+        ).casefold() for term in terms)]
+    return sorted(items, key=lambda item: ((item['name'] or '').casefold(), item['home_plmn'], item['brand']))
+
+
 def public(record, now):
     data = {key:record[key] for key in ('id','home_plmn','brand','serving_plmn','dial','priority','source_url','source_note',
             'sms_event_id','sim_id','observed_at','expires_at','approved_by','approved_at','retired_at')}
@@ -87,9 +138,17 @@ def public(record, now):
     return serial(data)
 
 
+def directory_number(record, now, labels):
+    result = public(record, now)
+    result['operator'] = operator_info(labels, record['home_plmn'], record['brand'])
+    serving = record['serving_plmn']
+    result['serving_operator'] = operator_info(labels, serving)['name'] if serving else None
+    return result
+
+
 def details(db, ident, now):
     record = entry(db, ident)
-    result = public(record, now)
+    result = directory_number(record, now, operator_labels(db))
     if record['sms_event_id']:
         source = db.execute("SELECT metadata->>'srcnum' AS sender,text FROM sms_lab_events WHERE id=?",
                             (record['sms_event_id'],)).fetchone()

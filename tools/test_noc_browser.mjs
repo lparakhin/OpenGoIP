@@ -285,6 +285,20 @@ try {
   assert.equal(await form.getByLabel('Call duration in seconds').inputValue(),'5');
   assert.equal(await form.getByRole('button',{name:'Queue call',exact:true}).isEnabled(),false);
   await form.getByRole('button',{name:'Cancel',exact:true}).click();
+  await page.getByRole('button',{name:'Free call numbers',exact:true}).click();
+  const freeNumbers=page.locator('#modal');
+  await freeNumbers.getByRole('button',{name:'Find an operator',exact:true}).click();
+  const operatorPicker=freeNumbers.locator('#subscription-free-picker');
+  await operatorPicker.getByLabel('Home operator',{exact:true}).fill('MTS 25001');
+  await operatorPicker.getByRole('button',{name:'Search',exact:true}).click();
+  await freeNumbers.getByRole('button',{name:'MTS',exact:true}).click();
+  await freeNumbers.getByRole('heading',{name:'Home network',exact:true}).waitFor();
+  await freeNumbers.getByRole('heading',{name:'From roaming',exact:true}).waitFor();
+  await checkViewport(390,768);
+  assert.ok(await freeNumbers.evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1));
+  await capture('free-call-operator');
+  await freeNumbers.getByRole('button',{name:'Close',exact:true}).click();
+  await page.setViewportSize({width:1366,height:768});
 
   await page.goto(new URL('#gateways',fixture.url).href);
 
