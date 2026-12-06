@@ -191,4 +191,6 @@ Device VPN checks the nftables tunnel source rules and shows how to restore them
 
 The device details use one Device setup dialog for Remote SIM, SMS Server, RADMIN, and Auto-provision. Each service keeps its saved source restriction. [Stage 15 report](stage_reports/15_RESULT_EN.md#device-setup-and-registration)
 
+RADMIN and Remote SIM TCP use separate quotas for pending and registered connections. The listener can replace the oldest pending socket from one source or across sources. Remote SIM shares its quota across plain TCP and TCP with RC4. [Stage 15 report](stage_reports/15_RESULT_EN.md#native-tcp-admission) · [Native deployment](NATIVE_DEPLOYMENT_EN.md#native-tcp-connection-limits)
+
 The free call directory lists home and roaming numbers under their home operator and supports lookup by name or PLMN. Administrators can set one number for all visited networks from the operator page. [Stage 11 report](stage_reports/11_RESULT_EN.md#free-call-directory-by-operator)

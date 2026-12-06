@@ -16,12 +16,15 @@ from . import device_connections, gateway_registration as registration, gateway_
 from .native_remote_web import NativeBroker, TcpStream, create_app as create_remote_app, device_host
 from .remote_lease import NATIVE_LOOPBACK_PORT, native_config
 from .sms_live import NativeSms
+from .tcp_admission import TcpAdmission
 
 
 LOG = logging.getLogger(__name__)
 SMS_PROFILE = sms_wire.Profile('gateway-registration')
 SMS_EVENTS = (b'req:', b'RECEIVE:', b'USSN:')
-CONNECTION_LIMIT = 64
+PENDING_LIMIT = 32
+PENDING_PER_SOURCE = 8
+REGISTERED_LIMIT = 256
 
 
 def sms_registration(settings, key, packet, source, port=None):
@@ -64,9 +67,13 @@ def radmin_candidates(settings, key, source):
             for secret, entries in by_key.items()]
 
 
-async def receive_radmin(reader, candidates):
+async def receive_radmin(reader, find_candidates):
     async with asyncio.timeout(5):
-        while candidates and (packet := await reader.read(256)):
+        packet = await reader.read(256)
+        if not packet:
+            return None
+        candidates = await find_candidates()
+        while candidates and packet:
             pending = []
             for entries, cipher, parser, secret in candidates:
                 try:
@@ -79,11 +86,14 @@ async def receive_radmin(reader, candidates):
                     wire_id, tail = result
                     return entries[wire_id], cipher, secret, tail
             candidates = pending
+            packet = await reader.read(256) if candidates else b''
     return None
 
 
-def accept_radmin(settings, entry, peer, connection_id):
+def accept_radmin(settings, entry, peer, connection_id, *, promote=None):
     with Connection(settings) as db, db.write_transaction():
+        if promote is not None and not promote():
+            return None
         if not registration.record(db, entry['generation'], peer):
             return False
         db.execute('UPDATE gateway_credentials SET radmin_connection_id=? WHERE generation=?',
@@ -146,24 +156,29 @@ class RadminConnections:
         self.settings = settings
         self.key = key
         self.allowed = allowed
-        self.pending = 0
+        self.admission = TcpAdmission(pending_limit=PENDING_LIMIT, pending_per_source=PENDING_PER_SOURCE,
+                                      registered_limit=REGISTERED_LIMIT)
         self.active = {}
         self.broker = broker
 
     async def handle(self, reader, writer):
         peer = writer.get_extra_info('peername')
-        if not peer or IPv4Address(peer[0]) not in self.allowed or self.pending >= CONNECTION_LIMIT:
+        if not peer or IPv4Address(peer[0]) not in self.allowed:
             writer.close()
             return
-        self.pending += 1
+        self.admission.start(writer, peer[0])
         entry = None
         device_id = None
         connection_id = uid()
         try:
-            candidates = await asyncio.to_thread(radmin_candidates, self.settings, self.key, peer[0])
-            result = await receive_radmin(reader, candidates)
-            if result is None or not await asyncio.to_thread(accept_radmin, self.settings, result[0], peer, connection_id):
-                reason = 'radmin_registration_invalid' if result is None else 'credential_unavailable'
+            result = await receive_radmin(reader, lambda: asyncio.to_thread(radmin_candidates, self.settings,
+                                                                            self.key, peer[0]))
+            accepted = (await asyncio.to_thread(accept_radmin, self.settings, result[0], peer, connection_id,
+                                                promote=lambda: self.admission.promote(writer))
+                        if result is not None else False)
+            if not accepted:
+                reason = ('radmin_registration_invalid' if result is None else
+                          'tcp_registered_limit' if accepted is None else 'credential_unavailable')
                 await asyncio.to_thread(device_connections.rejected, self.settings, 'radmin', 'tcp', peer, reason=reason)
                 return
             entry, incoming, secret, tail = result
@@ -183,10 +198,10 @@ class RadminConnections:
         except Exception:
             LOG.error('Gateway RADMIN registration processing failed')
         finally:
-            self.pending -= 1
             if self.active.get(device_id) is writer:
                 del self.active[device_id]
             writer.close()
+            self.admission.remove(writer)
             if device_id is not None:
                 try:
                     await asyncio.to_thread(close_radmin, self.settings, entry, peer, connection_id)

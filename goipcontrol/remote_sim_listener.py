@@ -22,11 +22,14 @@ from portal.db import uid
 from .database import CONNECTION_OPTIONS, Connection, require_current_schema
 from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
+from .tcp_admission import TcpAdmission
 from . import device_connections, device_identity, native_sim_relay, native_simbank, remote_sim_registration as records
 
 
 LOG = logging.getLogger(__name__)
-CONNECTION_LIMIT = 256
+PENDING_LIMIT = 64
+PENDING_PER_SOURCE = 32
+REGISTERED_LIMIT = 512
 FRAME_REJECTION_LIMIT = 3
 FIRST_REGISTRATION_SECONDS = 5
 # Startup reports can precede the SMBT32's next 20-second A1.
@@ -112,7 +115,7 @@ def startup_credentials(db, source, transport):
 
 
 def accepted(db, frame, entry, password, cipher, transport, generation, peer, connection_id, established,
-             startup_identities):
+             startup_identities, promote=None):
     def failure(reason):
         return Rejected(reason, frame.wire_id, frame.source_role, frame.command)
 
@@ -144,6 +147,8 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
         tcp_line = frame.source_role == wire.MODULE and connection_id is not None
         if tcp_line and established and current['tcp_connection_id'] != connection_id:
             return failure('stale_connection')
+        if registration and not established and promote is not None and not promote():
+            return failure('tcp_registered_limit')
         if path_request or observation or frame.command in wire.RELAY_COMMANDS:
             if (transport.startswith('tcp') and not (established or early_card_data or early_module_report)) or (
                 transport.startswith('udp') and not db.execute(
@@ -197,7 +202,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
 
 
 def register(settings, key, packet, source, transport, generation=None, *, port=None,
-             connection_id=None, established=False, startup_identities=None, connect=Connection):
+             connection_id=None, established=False, startup_identities=None, connect=Connection, promote=None):
     peer = (source, port)
     offset = 4 if transport == 'tcp_rc4' else 0
     if not records.SIGNED_LENGTH + offset <= len(packet) <= MAX_PACKET + offset:
@@ -227,7 +232,7 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
             except InvalidTag:
                 return reject('credential_unavailable', packet)
             return accepted(db, frame, entry, password, cipher, transport, generation, peer,
-                            connection_id, established, startup_identities)
+                            connection_id, established, startup_identities, promote)
 
         if generation is not None:
             entries = db.execute(MATCHING_SOURCE + ' AND c.generation=?', (source, transport, generation)).fetchall()
@@ -252,8 +257,8 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
                     if entry_cipher != cipher:
                         continue
                 result = accepted(db, frame, entry, password, cipher, transport, generation, peer,
-                                  connection_id, established, startup_identities)
-                if isinstance(result, Admitted):
+                                  connection_id, established, startup_identities, promote)
+                if isinstance(result, Admitted) or result.reason == 'tcp_registered_limit':
                     return result
                 failure = result
             except (ValueError, InvalidTag):
@@ -568,16 +573,17 @@ class SimConnections:
         self.settings = settings
         self.key = key
         self.allowed = allowed
-        self.clients = 0
+        self.admission = TcpAdmission(pending_limit=PENDING_LIMIT, pending_per_source=PENDING_PER_SOURCE,
+                                      registered_limit=REGISTERED_LIMIT)
         self.connect = connect
         self.relay = native_sim_relay.NativeRelay(settings, connect=connect)
 
     async def handle(self, reader, writer, mode):
         peer = writer.get_extra_info('peername')
-        if not peer or IPv4Address(peer[0]) not in self.allowed or self.clients >= CONNECTION_LIMIT:
+        if not peer or IPv4Address(peer[0]) not in self.allowed:
             writer.close()
             return
-        self.clients += 1
+        self.admission.start(writer, peer[0])
         admitted = None
         connection_id = uid()
         established = False
@@ -647,7 +653,7 @@ class SimConnections:
                         result = await asyncio.to_thread(
                             register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1],
                             connection_id=connection_id, established=established, startup_identities=startup_identities,
-                            connect=self.connect,
+                            connect=self.connect, promote=lambda: self.admission.promote(writer),
                         )
                 except asyncio.IncompleteReadError as error:
                     if established and not error.partial:
@@ -746,8 +752,8 @@ class SimConnections:
         except Exception:
             LOG.error('Remote SIM TCP registration processing failed')
         finally:
-            self.clients -= 1
             writer.close()
+            self.admission.remove(writer)
             if bank_update is not None:
                 relay_session.bank_update = None
                 bank_update.set()
