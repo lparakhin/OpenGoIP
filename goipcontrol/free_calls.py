@@ -55,18 +55,18 @@ def select(db, sim, context, projection, now, preferred=None):
     if operator is None:
         return None, 'free_call_operator_unconfirmed'
     if context['roaming'] == 'home' and context['serving_plmn'] == operator[0]:
-        scope = 'serving_plmn IS NULL'
+        scope = 'serving_plmn IS NULL AND NOT all_roaming_networks'
         parameters = operator
         missing = 'free_call_home_number_missing'
     elif context['roaming'] == 'roaming':
-        scope = 'serving_plmn=? AND (sim_id IS NULL OR (sim_id=? AND identity=?))'
+        scope = '(all_roaming_networks OR (serving_plmn=? AND (sim_id IS NULL OR (sim_id=? AND identity=?))))'
         parameters = (*operator,context['serving_plmn'],sim['id'],sim_identity(sim))
         missing = 'free_call_roaming_number_missing_or_unapproved'
     else:
         return None, 'free_call_network_unconfirmed'
     found = db.execute('SELECT id,dial FROM free_call_destinations WHERE home_plmn=? AND brand=? AND ' + scope +
                        ' AND approved_at<=? AND retired_at IS NULL AND expires_at>? '
-                       'ORDER BY (dial=?) DESC,(sim_id IS NOT NULL) DESC,(sms_event_id IS NULL) DESC, '
+                       'ORDER BY all_roaming_networks DESC,(dial=?) DESC,(sim_id IS NOT NULL) DESC,(sms_event_id IS NULL) DESC, '
                        'priority,observed_at DESC,dial,id LIMIT 1',
                        (*parameters,now,now,preferred or '')).fetchone()
     return found, None if found else missing
@@ -111,11 +111,13 @@ def operator_directory(db, now, query, *, catalog=False):
                  [(plmn, '') for plmn in plmns] + list(brands)]
     else:
         rows = db.execute(
-            'SELECT home_plmn,brand,count(*) FILTER (WHERE serving_plmn IS NULL) AS home_count, '
-            'count(*) FILTER (WHERE serving_plmn IS NOT NULL) AS roaming_count, '
-            'min(dial) FILTER (WHERE serving_plmn IS NULL AND usable) AS home_dial, '
-            'min(dial) FILTER (WHERE serving_plmn IS NOT NULL AND usable) AS roaming_dial '
-            'FROM (SELECT home_plmn,brand,serving_plmn,dial, '
+            'SELECT home_plmn,brand,count(*) FILTER (WHERE NOT roaming) AS home_count, '
+            'count(*) FILTER (WHERE roaming) AS roaming_count, '
+            'min(dial) FILTER (WHERE NOT roaming AND usable) AS home_dial, '
+            'coalesce(min(dial) FILTER (WHERE all_roaming_networks AND usable), '
+            'min(dial) FILTER (WHERE roaming AND usable)) AS roaming_dial '
+            'FROM (SELECT home_plmn,brand,dial,all_roaming_networks, '
+            '(all_roaming_networks OR serving_plmn IS NOT NULL) AS roaming, '
             'approved_at<=? AND expires_at>? AND retired_at IS NULL AS usable FROM free_call_destinations) numbers '
             'GROUP BY home_plmn,brand',
             (now, now),
@@ -129,8 +131,12 @@ def operator_directory(db, now, query, *, catalog=False):
     return sorted(items, key=lambda item: ((item['name'] or '').casefold(), item['home_plmn'], item['brand']))
 
 
+def number_kind(record):
+    return 'roaming' if record['all_roaming_networks'] or record['serving_plmn'] is not None else 'home'
+
+
 def public(record, now):
-    data = {key:record[key] for key in ('id','home_plmn','brand','serving_plmn','dial','priority','source_url','source_note',
+    data = {key:record[key] for key in ('id','home_plmn','brand','serving_plmn','all_roaming_networks','dial','priority','source_url','source_note',
             'sms_event_id','sim_id','observed_at','expires_at','approved_by','approved_at','retired_at')}
     data['source'] = 'welcome_sms' if record['sms_event_id'] else 'manual'
     data['state'] = ('retired' if record['retired_at'] else 'expired' if record['expires_at']<=now else
@@ -175,24 +181,32 @@ def source_page(value):
 def add(db, user, body, now):
     required = ('home_plmn','dial','source_note')
     optional = ('brand','priority','valid_days')
-    roaming = 'serving_plmn' in body
-    if roaming:
+    all_networks = body.get('kind') == 'roaming'
+    scoped_roaming = 'serving_plmn' in body
+    if all_networks:
+        fields(body, required + ('kind',), optional + ('source_url',))
+    elif scoped_roaming:
         fields(body, required + ('serving_plmn',), optional + ('source_url','sim_id'))
     else:
         fields(body, required + ('source_url',), optional)
     home_plmn = plmn_code(body['home_plmn'])
-    serving_plmn = plmn_code(body['serving_plmn']) if roaming else None
+    serving_plmn = plmn_code(body['serving_plmn']) if scoped_roaming else None
     sim = row(db,'sims',string(body['sim_id'],64),user) if 'sim_id' in body else None
     url = source_page(body['source_url']) if 'source_url' in body else None
+    roaming = all_networks or scoped_roaming
     dial = destination(body['dial'],service=not roaming)
     brand = string(body['brand'],64) if body.get('brand','') != '' else ''
     priority = integer(body.get('priority',100),0,1000)
     note = string(body['source_note'],500)
     until = now + timedelta(days=integer(body.get('valid_days',365),1,365))
+    if all_networks and db.execute('SELECT id FROM free_call_destinations WHERE home_plmn=? AND brand=? '
+                                   'AND all_roaming_networks AND retired_at IS NULL', (home_plmn, brand)).fetchone():
+        raise APIError(409, 'Retire the current number for all roaming networks before adding another.')
     ident = uid()
-    record = db.execute('INSERT INTO free_call_destinations (id,home_plmn,brand,serving_plmn,dial,priority,source_url,source_note, '
-                        'sim_id,identity,observed_at,expires_at,approved_by,approved_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *',
-                        (ident,home_plmn,brand,serving_plmn,dial,priority,url,note,sim['id'] if sim else None,
+    record = db.execute('INSERT INTO free_call_destinations (id,home_plmn,brand,serving_plmn,all_roaming_networks,dial,priority,source_url, '
+                        'source_note,sim_id,identity,observed_at,expires_at,approved_by,approved_at) '
+                        'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *',
+                        (ident,home_plmn,brand,serving_plmn,all_networks,dial,priority,url,note,sim['id'] if sim else None,
                          sim_identity(sim) if sim else None,now,until,user['id'],now)).fetchone()
     audit(db,user,'activity.free_call.roaming_added' if roaming else 'activity.free_call.home_added',ident)
     return public(record,now)

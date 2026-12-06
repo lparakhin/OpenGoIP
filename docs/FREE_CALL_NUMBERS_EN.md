@@ -14,15 +14,16 @@ The operator directory lists home and roaming numbers under the same home operat
 
 The short code and international number are separate entries. A lower priority value takes precedence. The optional `destination` in an existing call policy gives preference to a matching approved number in the selected network. The application does not convert a domestic code to an international number.
 
-## Add a roaming number by hand
+## Set a number for all roaming networks
 
 1. Open the home operator in **Free call numbers**. In **From roaming**, select **Add roaming number**.
-2. Enter the visited network PLMN and the international number with a leading `+`.
-3. Select a SIM if the terms apply only to that SIM. Leave the field empty if the terms cover all eligible SIMs on these networks.
-4. Enter the conditions that make the call free. You can also include the source page.
-5. Select **Add number**. The administrator's save approves the entry. The scheduler can use the entry without a welcome SMS.
+2. Enter the international number with a leading `+`.
+3. Enter the conditions that make the call free on all visited networks. You can also include the source page.
+4. Select **Add number**. The administrator's save approves the entry for that home PLMN and MVNO brand.
 
-The scheduler first checks the optional policy preference among eligible numbers. It then considers SIM scope, source, and priority in that order. A SIM-specific entry takes precedence over a network-wide entry. Within the same scope, a manual entry takes precedence over a number from a welcome SMS. The API accepts a validity period of up to 365 days for manual entries.
+The scheduler uses this number when the roaming policy permits the call. To replace the number, select **Review source**, retire the current number, and add the replacement. The API accepts a validity period of up to 365 days for manual entries.
+
+Existing entries keep their recorded serving PLMN and SIM scope. If there is no valid number for all roaming networks, the scheduler can use an approved entry that matches the current roaming network and SIM. For these scoped entries, it considers the optional policy preference, SIM scope, source, and priority in that order.
 
 ## Review an optional welcome SMS number
 

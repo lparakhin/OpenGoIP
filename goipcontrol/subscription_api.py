@@ -217,10 +217,10 @@ def read(db, user, path, query):
         if kind not in (None, 'home', 'roaming'):
             raise APIError(422, 'Invalid free call number type')
         records = db.execute('SELECT * FROM free_call_destinations ORDER BY retired_at NULLS FIRST, '
-                             'approved_at NULLS FIRST, observed_at DESC,priority,id')
+                             'all_roaming_networks DESC,approved_at NULLS FIRST,observed_at DESC,priority,id')
         items = (record for record in records if all(key not in query or record[key] == query[key]
                  for key in ('home_plmn', 'brand', 'serving_plmn'))
-                 and (kind is None or (record['serving_plmn'] is None) == (kind == 'home')))
+                 and (kind is None or free_calls.number_kind(record) == kind))
         labels = free_calls.operator_labels(db)
         public = (free_calls.directory_number(record, now, labels) for record in items)
         return page([item for item in public if 'state' not in query or item['state'] == query['state']], query)

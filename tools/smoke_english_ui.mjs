@@ -210,11 +210,14 @@ try {
       const roamingNumber = document.querySelector('#subscription-free-roaming');
       assert.equal(roamingNumber.elements.home_plmn.value, '25001');
       english(roamingNumber.textContent, 'roaming free call entry');
-      roamingNumber.elements.serving_plmn.value = '00102';
+      assert.equal(roamingNumber.elements.kind.value, 'roaming');
+      assert.equal(roamingNumber.elements.serving_plmn, undefined);
+      assert.equal(roamingNumber.elements.sim_id, undefined);
       roamingNumber.elements.dial.value = '+12025550129';
       roamingNumber.elements.source_note.value = 'Synthetic roaming fixture';
       roamingNumber.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
       await waitFor(() => document.querySelector('#modal').textContent.includes('+12025550129'), 'Saved roaming free call number');
+      assert.match(document.querySelector('#modal').textContent, /All roaming networks/);
       document.querySelector('#modal [data-subscription="free-numbers"]').click();
       await waitFor(() => document.querySelector('.free-operator-row'), 'Grouped free call directory');
       const operator = document.querySelector('.free-operator-row');
