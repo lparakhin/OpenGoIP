@@ -1536,11 +1536,11 @@ async function toggleCredential(button){
   if(input.disabled)return;
   const protocol=button.dataset.saved;
   const softsim=protocol==='softsim';
-  const id=softsim?form.dataset.id:form.dataset.deviceSetup||form.dataset.gatewayId;
+  const id=softsim?form.dataset.id:form.dataset.gatewayId;
   if(!input.value&&protocol&&id){
     button.disabled=true;
     try{
-      const line=button.dataset.line==='selected'?Number(form.elements.line.value):Number(button.dataset.line);
+      const line=Number(button.dataset.line);
       const credential=button.dataset.field;
       const path=softsim?`software-sims/${encodeURIComponent(id)}/credentials/reveal`:
         `devices/${encodeURIComponent(id)}/registration/reveal`;
@@ -1548,9 +1548,8 @@ async function toggleCredential(button){
       const {value}=await api(path,{
         method:'POST',cache:'no-store',body:JSON.stringify(body),
       });
-      if(!form.isConnected||!$('#modal').open||input.value||
-         (softsim&&form.querySelector('[type="submit"]').disabled)||
-         (button.dataset.line==='selected'&&line!==Number(form.elements.line.value))||field.closest('fieldset[disabled]'))return;
+      if(!input.isConnected||form.hidden||!$('#modal').open||input.value||
+         (softsim&&form.querySelector('[type="submit"]').disabled)||field.closest('fieldset[disabled]'))return;
       revealed.value=value;revealed.hidden=false;input.hidden=true;
     }finally{button.disabled=false;}
   }else{
@@ -1570,58 +1569,43 @@ function setupSmsRows(count,previous=[]){
     const line=i+1,entry=previous[i]||{};
     return `<fieldset class="device-setup-line"><legend>Line ${line}</legend>
       <label>SMS Client ID<input name="setup_sms_id_${line}" required maxlength="64" value="${esc(entry.wire_id||'')}"></label>
-      ${credentialInput(`setup_sms_secret_${line}`,'SMS password',64,{required:!entry.saved,
-        saved:entry.saved?{protocol:'sms',line}:null})}
+      ${credentialInput(`setup_sms_secret_${line}`,'SMS password',64,{required:true})}
     </fieldset>`;
   }).join('');
 }
-function setupSections(data={}){
-  const {items=[],sim:simItems=[],setup,capacity=0,primary,name=''}=data;
-  const remote=items.find(item=>item.protocol==='radmin'), sim=simItems[0];
-  const smsEntries=Array.from({length:capacity},(_,i)=>{
-    const entry=items.find(item=>item.protocol==='sms'&&item.line===i+1);
-    return entry?{wire_id:entry.wire_id,saved:true}:undefined;
-  });
-  const source=setup?setup.source_ip:(remote?.source_ip||sim?.source_ip||items[0]?.source_ip);
-  const radminSection=setupService('radmin','RADMIN · TCP 1920',setup?.radmin??(Boolean(remote)||primary==='radmin'),`
-      <label>Remote Server ID<input name="setup_radmin_id" required maxlength="128" value="${esc(remote?.wire_id||name)}"></label>
-      ${credentialInput('setup_radmin_secret','Remote Server Key',128,{required:!remote,
-        saved:remote?{protocol:'radmin',line:0}:null})}`);
-  const smsSection=setupService('sms','SMS Server · UDP 44444',setup?.sms??smsEntries.some(Boolean),`
-      <div data-setup-sms-rows>${setupSmsRows(capacity,smsEntries)}</div>`);
-  const simSection=setupService('sim','Remote SIM',setup?.sim??(Boolean(sim)||primary==='sim'),`
-      <label>Remote SIM base ID<input name="setup_base_id" type="number" min="1" max="42949672" required value="${esc(sim?.base_id??'')}"></label>
-      ${credentialInput('setup_sim_secret','SIM password',63,{required:!sim,saved:sim?{protocol:'sim',line:0}:null})}
+function setupSections(capacity,primary){
+  const radminSection=setupService('radmin','RADMIN · TCP 1920',primary==='radmin',`
+      <label>Remote Server ID<input name="setup_radmin_id" required maxlength="128"></label>
+      ${credentialInput('setup_radmin_secret','Remote Server Key',128,{required:true})}`);
+  const smsSection=setupService('sms','SMS Server · UDP 44444',false,`
+      <div data-setup-sms-rows>${setupSmsRows(capacity)}</div>`);
+  const simSection=setupService('sim','Remote SIM',primary==='sim',`
+      <label>Remote SIM base ID<input name="setup_base_id" type="number" min="1" max="42949672" required></label>
+      ${credentialInput('setup_sim_secret','SIM password',63,{required:true})}
       <details><summary>Remote SIM options</summary>
-        <label>Net protocol<select name="setup_transport" data-saved-transport="${esc(sim?.transport||'')}">${transportOptions(sim?.transport)}</select></label>
-        ${credentialInput('setup_cipher','Encryption Key',128,{saved:sim?.transport.endsWith('_rc4')?
-          {protocol:'sim',line:0,field:'encryption_key'}:null})}
+        <label>Net protocol<select name="setup_transport">${transportOptions()}</select></label>
+        ${credentialInput('setup_cipher','Encryption Key',128)}
         <label data-setup-format>SIM Data Format<select name="setup_format"><option value="long">Long Command</option>
-          <option value="short" ${sim?.data_format==='short'?'selected':''}>Short Command</option></select></label>
+          <option value="short">Short Command</option></select></label>
       </details>`);
   return `${primary==='sim'?simSection+radminSection+smsSection:radminSection+smsSection+simSection}
-    ${setupService('provision','Auto-provision · HTTP 3977',Boolean(setup?.provision_url),`
-      <label>Firmware profile<select name="setup_profile" data-profile="${esc(setup?.profile||'')}" required></select></label>
-      <label>Refresh interval, seconds<input name="setup_refresh" type="number" min="0" max="86400" required value="${setup?.profile?setup.refresh_seconds:600}"></label>
-      <p class="field-hint">Leave the device serial number empty to learn it from the first authorized profile download.</p>
-      ${setup?.provision_url?`
-        <label>Provision Server URL<input data-provision-url type="password" readonly value="${esc(setup.provision_url)}"></label>
-        <div class="modal-actions"><button type="button" data-copy-provision>Copy Provision Server URL</button></div>
-        <p class="field-hint">Last profile response: ${setup.last_download?date(setup.last_download):'None'}</p>`:''}`)}
+    ${setupService('provision','Auto-provision · HTTP 3977',false,`
+      <label>Firmware profile<select name="setup_profile" required></select></label>
+      <label>Refresh interval, seconds<input name="setup_refresh" type="number" min="0" max="86400" required value="600"></label>
+      <p class="field-hint">Leave the device serial number empty to learn it from the first authorized profile download.</p>`)}
     <details><summary>Source address restriction</summary>
-      <label>Device source IPv4 address<input name="setup_source" maxlength="15" value="${esc(source??'')}"></label>
+      <label>Device source IPv4 address<input name="setup_source" maxlength="15"></label>
       <p class="field-hint">Leave empty for direct connections from a dynamic address or NAT. PPTP uses the assigned tunnel address.</p>
     </details>`;
 }
 function syncDeviceSetup(form){
   const outer=form.querySelector('[data-setup-fields-all]');
   if(!outer)return;
-  const adding=form.hasAttribute('data-create-setup');
-  const inventoryOnly=adding&&!form.querySelector('[data-enable-setup]').checked;
+  const inventoryOnly=!form.querySelector('[data-enable-setup]').checked;
   outer.hidden=outer.disabled=inventoryOnly;
   if(outer.disabled)return;
-  const kind=form.elements.kind?.value||form.dataset.kind;
-  const count=Number(form.elements.capacity?.value||form.dataset.capacity);
+  const kind=form.elements.kind.value;
+  const count=Number(form.elements.capacity.value);
   const bank=kind==='simbank';
   for(const toggle of outer.querySelectorAll('[data-setup-service]')){
     const inputs=outer.querySelector(`[data-setup-fields="${toggle.dataset.setupService}"]`);
@@ -1634,63 +1618,34 @@ function syncDeviceSetup(form){
   const cipherField=cipher.closest('.credential-field');
   cipherField.hidden=cipher.disabled=!transport.value.endsWith('_rc4');
   if(cipher.disabled)maskCredential(cipherField.querySelector('[data-eye]'));
-  cipher.required=!cipher.disabled&&transport.value!==transport.dataset.savedTransport;
+  cipher.required=!cipher.disabled;
   const rows=outer.querySelector('[data-setup-sms-rows]');
   const rowCount=bank||!Number.isInteger(count)?0:Math.min(256,Math.max(0,count));
   if(rows.childElementCount!==rowCount){
     const previous=[...rows.children].map(row=>{
       const secret=row.querySelector('[data-credential]');
-      return {wire_id:row.querySelector('input').value,secret:secret.value,saved:!secret.required};
+      return {wire_id:row.querySelector('input').value,secret:secret.value};
     });
     rows.innerHTML=setupSmsRows(rowCount,previous);
     previous.slice(0,rowCount).forEach((entry,i)=>{form.elements[`setup_sms_secret_${i+1}`].value=entry.secret;});
   }
   const profile=form.elements.setup_profile;
-  const previous=profile.value||profile.dataset.profile;
-  const options=bank?[['smbt32','SMBT32 · external SIM Server']]:
-    [[count===1?'goip1-ghsfvt':'goip-gst',count===1?'GoIP-1 · GHSFVT':'GoIP · GST multiline']];
-  if(!bank&&count<=8)options.push(['goip-gs','GoIP · GS']);
-  profile.replaceChildren(...options.map(([value,label])=>new Option(label,value,false,value===previous)));
+  const previous=profile.value;
+  profile.replaceChildren(...firmwareProfiles(kind,count).map(([value,label])=>new Option(label,value,false,value===previous)));
 }
 function deviceSetupRequest(form,data){
   const selected=name=>!form.querySelector(`[data-setup-fields="${name}"]`).disabled;
-  const kind=data.kind||form.dataset.kind;
-  const count=Number(data.capacity||form.dataset.capacity);
+  const count=Number(data.capacity);
   return {
     source_ip:data.setup_source?.trim()||null,
-    serial:data.setup_serial?.trim(),
     radmin:selected('radmin')?{wire_id:data.setup_radmin_id,secret:data.setup_radmin_secret}:null,
     sms:selected('sms')?Array.from({length:count},(_,i)=>({line:i+1,wire_id:data[`setup_sms_id_${i+1}`],
       secret:data[`setup_sms_secret_${i+1}`]})):null,
     sim:selected('sim')?{base_id:Number(data.setup_base_id),transport:data.setup_transport,
-      secret:data.setup_sim_secret,encryption_key:data.setup_cipher||'',data_format:kind==='simbank'?'':data.setup_format}:null,
+      secret:data.setup_sim_secret,encryption_key:data.setup_cipher||'',data_format:data.kind==='simbank'?'':data.setup_format}:null,
     provision:selected('provision')?{profile:data.setup_profile,refresh_seconds:Number(data.setup_refresh)}:null,
   };
 }
-async function showDeviceSetup(id){
-  const data=await api('devices/'+encodeURIComponent(id)+'/setup');
-  const primary=!data.setup&&!data.items.length&&!data.sim.length?(data.kind==='simbank'?'sim':'radmin'):null;
-  const name=currentRows.find(device=>device.id===id)?.name||'';
-  const services=[['RADMIN',data.items.filter(item=>item.protocol==='radmin')],
-    ['SMS Server',data.items.filter(item=>item.protocol==='sms')],['Remote SIM',data.sim]];
-  const status=services.filter(([,entries])=>entries.length).map(([label,entries])=>{
-    const last=entries.map(entry=>entry.last_seen).filter(Boolean).sort().at(-1);
-    return `<li>${label} · ${last?'Last registration '+date(last):'Waiting for registration'}</li>`;
-  }).join('');
-  modal('Device setup',`<form id="entity-form" data-device-setup="${esc(id)}" data-kind="${esc(data.kind)}" data-capacity="${data.capacity}" autocomplete="off">
-    <div class="entity-form-fields">
-      ${data.server_address?`<p class="field-hint">Server address for the device <code>${esc(data.server_address)}</code></p>`:''}
-      ${status?`<ul class="device-registration-status">${status}</ul>`:'<p class="field-hint">No device credentials saved.</p>'}
-      ${data.credential_store_ready?`<label>Serial number<input name="setup_serial" maxlength="64" value="${esc(data.serial)}"></label>
-        <fieldset data-setup-fields-all>${setupSections({...data,name,primary})}</fieldset>`:
-        '<p>Configure the gateway credential store on the server first.</p>'}
-    </div>
-    <p id="form-error" class="error" role="alert"></p>
-    <div class="modal-actions"><button type="button" data-close>Close</button>${data.credential_store_ready?'<button type="submit" class="primary">Save setup</button>':''}</div>
-  </form>`);
-  syncDeviceSetup($('#entity-form'));
-}
-
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
   const builtInProfiles=[smsBenchProfile,dialBenchProfile,'enrolled-remote-sim-tcp','ghsfvt-68-2-softsim-bench'];
@@ -1742,7 +1697,7 @@ function createForm(){
     <input type="hidden" name="kind" value="${bank?'simbank':'gateway'}">
     <label>Serial number<input name="serial" maxlength="64"></label>
     <p class="field-hint">OpenGoIP uses this serial number as the PPTP username.</p>
-    <fieldset data-setup-fields-all>${setupSections({capacity:bank?32:1,primary:bank?'sim':'radmin'})}</fieldset>
+    <fieldset data-setup-fields-all>${setupSections(bank?32:1,bank?'sim':'radmin')}</fieldset>
     <details data-inventory-details><summary>Inventory options</summary>
       <label><input type="checkbox" data-enable-setup checked> Set up device connections</label>
       <label>Name<input name="name" maxlength="256"></label>
@@ -1751,7 +1706,7 @@ function createForm(){
   const jobHint=table==='bindings'?'<p class="field-hint">You can assign a SIM from an offline slot. The job waits for the slot and the GoIP line to connect.</p>':
     createsJob&&!communications?'<p class="field-hint">A job will be created with the status "Waiting for adapter". No command will be sent to a device.</p>':'';
   const configHint=table==='configs'?'<p class="field-hint">Only a redacted preview is saved. It cannot be used to restore the configuration.</p>':'';
-  modal(create,`<form id="entity-form" ${managed?'data-create-setup':''} autocomplete="off">
+  modal(create,`<form id="entity-form" autocomplete="off">
     <div class="entity-form-fields">${inventory}${jobHint}${configHint}</div>
     <p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">${communications?'Queue request':createsJob?'Create job':'Save'}</button></div>
@@ -1794,71 +1749,177 @@ function updateUssdForm(form){
   form.querySelector('[type=submit]').disabled=!line?.ussd_ready;
 }
 
-async function showGatewayRegistration(id,protocol){
-  const path='devices/'+encodeURIComponent(id)+'/registration';
-  const {items,sim:simItems,kind,credential_store_ready:ready}=await api(path);
-  const bank=kind==='simbank';
-  const choices=bank?{sim:'Remote SIM',radmin:'Remote Control'}:
-    {sms:'SMS Server',radmin:'Remote Control',sim:'Remote SIM'};
-  protocol=Object.hasOwn(choices,protocol)?protocol:Object.keys(choices)[0];
-  const sms=protocol==='sms', sim=protocol==='sim';
-  const registrations=sim?simItems:items.filter(item=>item.protocol===protocol);
-  const simSettings=sim?registrations[0]:undefined;
-  const selected=sms?registrations.find(item=>item.line===1):registrations[0];
-  const cipherSaved=simSettings?.transport.endsWith('_rc4');
-  const configured=registrations.map(item=>`<li>
-    <strong>${esc(item.wire_id)}</strong> · ${esc(item.source_ip??'Any source IPv4')}
-    ${sim?' · '+(bank?'Slot ':'Line ')+item.ordinal:sms?' · Line '+item.line:''}
-    <small>Last accepted registration: ${item.last_seen?date(item.last_seen):'None'}</small>
-    ${sim?'':`<button type="button" data-revoke-registration="${esc(id)}" data-protocol="${protocol}" data-line="${item.line}">Revoke</button>`}
-  </li>`).join('');
-  const tabs=Object.entries(choices).map(([value,label])=>`<button type="button" data-gateway-registration="${esc(id)}" data-protocol="${value}" aria-pressed="${protocol===value}">${label}</button>`).join('');
-  const format=bank?'<input name="data_format" type="hidden" value="">':
-    `<label>SIM Data Format<select name="data_format"><option value="long">Long Command</option>
-      <option value="short" ${simSettings?.data_format==='short'?'selected':''}>Short Command</option></select></label>`;
-  const simFields=`<label>Remote SIM base ID<input name="base_id" type="number" min="1" max="42949672" value="${esc(simSettings?.base_id??'')}" required></label>
-    <details><summary>Remote SIM options</summary>
-      <label>Net protocol<select name="transport">${transportOptions(simSettings?.transport)}</select></label>
-      ${credentialInput('encryption_key','Encryption Key',128,{saved:cipherSaved?{protocol,line:0,field:'encryption_key'}:null})}
-      ${format}
+const deviceServices={sim:'Remote SIM',sms:'SMS Server',radmin:'RADMIN'};
+
+function sourceAddressField(name,value){
+  return `<label>Source IPv4 address (optional)<input name="${name}" value="${esc(value??'')}" maxlength="15"></label>`;
+}
+
+function acceptedRegistration(entry){
+  return entry?.last_seen?'Last accepted registration '+date(entry.last_seen):
+    entry?'Waiting for registration':'No credentials saved';
+}
+
+function deviceSettingsForm(id,pane,body,actions){
+  const attributes=pane==='general'?`data-device-preferences="${esc(id)}"`:
+    `data-gateway-id="${esc(id)}" data-protocol="${pane}"`;
+  return `<form class="device-settings-form" data-device-pane="${pane}" ${attributes} autocomplete="off" hidden>
+    <div class="entity-form-fields">${body}</div>
+    <p class="error" data-setup-error role="alert"></p>
+    <div class="modal-actions"><button type="button" data-close>Close</button>${actions}</div>
+  </form>`;
+}
+
+function credentialPane(data,id,protocol,line){
+  const sms=protocol==='sms',sim=protocol==='sim',bank=data.kind==='simbank';
+  const entries=sim?data.sim:data.items.filter(item=>item.protocol===protocol);
+  const entry=sms?entries.find(item=>item.line===line):entries[0];
+  const saved=entry?{protocol,line:sms?line:0}:null;
+  const lineInput=sms?`<label>Physical line<select name="line">${Array.from({length:data.capacity},(_,i)=>
+    `<option value="${i+1}" ${line===i+1?'selected':''}>Line ${i+1}</option>`).join('')}</select></label>`:'';
+  const endpointList=sim&&entries.length?`<details><summary>${entries.length} configured ${bank?'slots':'lines'}</summary>
+    <ul class="device-registration-status">${entries.map(item=>`<li>${bank?'Slot':'Line'} ${item.ordinal} ·
+      <code>${esc(item.wire_id)}</code><small>${acceptedRegistration(item)}</small></li>`).join('')}</ul></details>`:'';
+  const last=sim?entries.reduce((latest,item)=>(item.last_seen||'')>(latest?.last_seen||'')?item:latest,entry):entry;
+  const idField=sim?`<label>Remote SIM base ID<input name="base_id" type="number" min="1" max="42949672"
+      value="${esc(entry?.base_id??'')}" required></label>`:
+    `<label>${sms?'SMS Client ID':'Remote Server ID'}<input name="wire_id" required maxlength="128"
+      value="${esc(entry?.wire_id??'')}"></label>`;
+  const options=sim?`<label>Net protocol<select name="transport" data-saved-transport="${esc(entry?.transport??'')}">
+      ${transportOptions(entry?.transport)}</select></label>
+    ${credentialInput('encryption_key','Encryption Key',128,{saved:entry?.transport.endsWith('_rc4')?
+      {...saved,field:'encryption_key'}:null})}
+    ${bank?'<input name="data_format" type="hidden" value="">':
+      `<label>SIM Data Format<select name="data_format"><option value="long">Long Command</option>
+        <option value="short" ${entry?.data_format==='short'?'selected':''}>Short Command</option></select></label>`}`:'';
+  const body=`${lineInput}<p class="field-hint">${acceptedRegistration(last)}</p>${endpointList}
+    ${sim?'':`<p class="field-hint">${sms?'UDP 44444':'TCP 1920'}</p>`}
+    ${idField}
+    ${credentialInput('secret',sim?'SIM password':sms?'SMS password':'Remote Server Key',sim?63:128,{required:!entry,saved})}
+    ${options}
+    <details ${entry?.source_ip?'open':''}><summary>Source address restriction</summary>
+      ${sourceAddressField('source_ip',entry?.source_ip)}
+      <p class="field-hint">Leave empty for direct connections from a dynamic address or NAT. PPTP uses the assigned tunnel address.</p>
     </details>`;
-  const registrationFields=sms?'<label>Physical line<input name="line" type="number" min="1" max="256" value="1" required></label>':'';
-  const idField=sim?simFields:registrationFields+
-    `<label>${sms?'SMS Client ID':'Remote Server ID'}<input name="wire_id" required maxlength="128" value="${esc(selected?.wire_id||'')}"></label>`;
-  modal(bank?'SIMbank registration':'Gateway registration',`<form id="entity-form" data-gateway-id="${esc(id)}" data-protocol="${protocol}" autocomplete="off">
-    <div class="entity-form-fields">
-      <div class="modal-actions">${tabs}</div>
-      ${configured?`<details><summary>${registrations.length} configured endpoint(s)</summary><ul>${configured}</ul></details>`:'<p>No credentials configured for this transport.</p>'}
-      ${sim&&configured?`<button type="button" data-revoke-registration="${esc(id)}" data-protocol="sim" data-line="0">Revoke SIM credentials</button>`:''}
-      <p class="field-hint">${sim?'The Remote SIM listener records authenticated registrations.':sms?'UDP port 44444. Use the settings from the SMS page.':'TCP port 1920. Use the settings from Preferences → Remote Control.'}</p>
-      ${ready?`${idField}
-        ${credentialInput('secret',sim?'SIM password':sms?'SMS password':'Remote Server Key',sim?63:128,{
-          required:!selected,saved:selected?{protocol,line:sms?'selected':0}:null})}
-        <label>Source IPv4 address (optional)<input name="source_ip" value="${esc(selected?.source_ip??'')}" maxlength="15"></label>
-        <p class="field-hint">Leave empty for direct connections from a dynamic address or NAT. PPTP uses the assigned tunnel address.</p>
-        <p class="field-hint">Leave empty to accept valid registrations from any source address allowed by the listener.</p>`:
-        '<p class="error">Configure the gateway credential store on the server first.</p>'}
-    </div>
-    <p id="form-error" class="error" role="alert"></p>
-    <div class="modal-actions"><button type="button" data-close>Close</button>${ready?'<button type="submit" class="primary">Save credentials</button>':''}</div>
-  </form>`);
-  const form=$('#entity-form');
-  if(ready&&sms){
-    form.elements.line.addEventListener('change',()=>{
-      const entry=registrations.find(item=>item.line===Number(form.elements.line.value));
-      const secret=form.elements.secret,eye=secret.closest('.credential-field').querySelector('[data-eye]');
-      maskCredential(eye);secret.value='';
-      secret.required=!entry;secret.placeholder=entry?'••••••••':'';
-      Object.assign(eye.dataset,{saved:entry?protocol:'',line:'selected',field:'password'});
-      form.elements.wire_id.value=entry?.wire_id||'';
-      form.elements.source_ip.value=entry?.source_ip||'';
-    });
+  const revoke=entry?`<button type="button" data-revoke-registration="${esc(id)}" data-protocol="${protocol}"
+    data-line="${sms?line:0}">Revoke credentials</button>`:'';
+  return deviceSettingsForm(id,protocol,body,revoke+'<button type="submit" class="primary">Save credentials</button>');
+}
+
+function firmwareProfiles(kind,count){
+  if(kind==='simbank')return count===32?[['smbt32','SMBT32 · external SIM Server']]:[];
+  const profiles=count===1?[['goip1-ghsfvt','GoIP-1 · GHSFVT']]:count>=2&&count<=32?[['goip-gst','GoIP · GST multiline']]:[];
+  if(count>=1&&count<=8)profiles.push(['goip-gs','GoIP · GS']);
+  return profiles;
+}
+
+function preferencesPane(data,id){
+  const setup=data.setup;
+  const enabled=Boolean(setup?.provision_url);
+  const services=Object.entries(deviceServices).filter(([name])=>name!=='sms'||data.kind==='gateway');
+  const profiles=firmwareProfiles(data.kind,data.capacity);
+  const provision=profiles.length?`<label class="setup-checkbox"><input type="checkbox" name="publish"
+      ${enabled?'checked':''}> Enable Auto-provision</label>
+    <fieldset data-provision-settings ${enabled?'':'hidden disabled'}>
+      <label>Firmware profile<select name="profile" required>${profiles.map(([value,label])=>
+        `<option value="${value}" ${setup?.profile===value?'selected':''}>${label}</option>`).join('')}</select></label>
+      <label>Refresh interval, seconds<input name="refresh_seconds" type="number" min="0" max="86400" required
+        value="${setup?.profile?setup.refresh_seconds:600}"></label>
+      <fieldset class="device-setup-line"><legend>Services in the firmware profile</legend>
+        ${services.map(([name,label])=>`<label class="setup-checkbox"><input type="checkbox" name="services"
+          value="${name}" ${setup?.[name]?'checked':''}> ${label}</label>`).join('')}
+      </fieldset>
+      ${sourceAddressField('source_ip',setup?.source_ip)}
+      <p class="field-hint">Use the same source address restriction as the services in this profile.</p>
+      ${enabled?`<label>Provision Server URL<input data-provision-url type="password" readonly value="${esc(setup.provision_url)}"></label>
+        <button type="button" data-copy-provision>Copy Provision Server URL</button>
+        <p class="field-hint">Last profile response: ${setup.last_download?date(setup.last_download):'None'}</p>`:''}
+    </fieldset>`:'<p class="field-hint">Auto-provision has no firmware profile for this device capacity.</p>';
+  const body=`<label>Serial number<input name="serial" maxlength="64" value="${esc(data.serial)}"></label>
+    <p class="field-hint">The serial number is the PPTP username. If it is empty, the first authorized profile download can fill it in.</p>
+    ${provision}`;
+  return deviceSettingsForm(id,'general',body,'<button type="submit" class="primary">Save device settings</button>');
+}
+
+function selectDeviceSetupPane(pane){
+  for(const tab of $('#modal-content').querySelectorAll('[data-setup-tab]')){
+    tab.setAttribute('aria-pressed',String(tab.dataset.setupTab===pane));
+  }
+  for(const form of $('#modal-content').querySelectorAll('[data-device-pane]')){
+    form.hidden=form.dataset.devicePane!==pane;
+    if(form.hidden)for(const button of form.querySelectorAll('[data-eye][aria-pressed="true"]'))maskCredential(button);
   }
 }
 
+function syncRegistrationCipher(form){
+  const transport=form.elements.transport,cipher=form.elements.encryption_key;
+  const field=cipher.closest('.credential-field');
+  field.hidden=cipher.disabled=!transport.value.endsWith('_rc4');
+  cipher.required=!cipher.disabled&&transport.value!==transport.dataset.savedTransport;
+  if(cipher.disabled)maskCredential(field.querySelector('[data-eye]'));
+}
+
+function bindDeviceSetupPane(form,data,id){
+  const protocol=form.dataset.protocol;
+  if(protocol==='sim'){
+    syncRegistrationCipher(form);
+    form.elements.transport.addEventListener('change',()=>syncRegistrationCipher(form));
+  }
+  if(protocol==='sms')form.elements.line.addEventListener('change',()=>{
+    const replacement=replaceDeviceSetupPane(form,data,id,Number(form.elements.line.value));
+    replacement.elements.line.focus();
+  });
+  const publish=form.elements.publish;
+  if(publish)publish.addEventListener('change',()=>{
+    const options=form.querySelector('[data-provision-settings]');
+    options.disabled=options.hidden=!publish.checked;
+  });
+}
+
+function replaceDeviceSetupPane(form,data,id,line){
+  const pane=form.dataset.devicePane;
+  const visible=!form.hidden;
+  const container=form.parentElement;
+  form.outerHTML=pane==='general'?preferencesPane(data,id):credentialPane(data,id,pane,line);
+  const replacement=container.querySelector(`[data-device-pane="${pane}"]`);
+  replacement.hidden=!visible;
+  bindDeviceSetupPane(replacement,data,id);
+  return replacement;
+}
+
+async function refreshDeviceSetupPane(form,id,line){
+  const data=await api('devices/'+encodeURIComponent(id)+'/setup');
+  if(form.isConnected&&$('#modal').open)replaceDeviceSetupPane(form,data,id,line);
+}
+
+async function showDeviceSetup(id){
+  const ticket=requestSerial;
+  const data=await api('devices/'+encodeURIComponent(id)+'/setup');
+  if(ticket!==requestSerial)return;
+  const address=data.server_address?`<p class="field-hint">Server address <code>${esc(data.server_address)}</code></p>`:'';
+  if(!data.credential_store_ready){
+    modal('Device setup',address+'<p>Configure the gateway credential store on the server first.</p>');
+    return;
+  }
+  const services=Object.entries(deviceServices).filter(([name])=>name!=='sms'||data.kind==='gateway');
+  const tabs=[...services,['general','Device & Auto-provision']].map(([name,label])=>
+    `<button type="button" data-setup-tab="${name}">${label}</button>`).join('');
+  const forms=services.map(([protocol])=>credentialPane(data,id,protocol,
+    data.items.find(item=>item.protocol==='sms')?.line??1)).join('');
+  modal('Device setup',`<div class="device-settings">${address}
+    <div class="device-settings-tabs" role="group" aria-label="Device settings">${tabs}</div>
+    ${forms}${preferencesPane(data,id)}</div>`);
+  for(const form of $('#modal-content').querySelectorAll('[data-device-pane]'))bindDeviceSetupPane(form,data,id);
+  selectDeviceSetupPane('sim');
+}
+
+
 $('#modal').addEventListener('close',()=>{
-  for(const input of document.querySelectorAll('#entity-form [data-credential],#entity-form [data-revealed],#entity-form [data-provision-url]'))input.value='';
-  for(const button of document.querySelectorAll('#entity-form [data-eye]'))maskCredential(button);
+  const forms=$('#modal-content').querySelectorAll('#entity-form,.device-settings-form');
+  for(const form of forms){
+    for(const input of form.querySelectorAll('[data-credential],[data-revealed],[data-provision-url]'))input.value='';
+    for(const button of form.querySelectorAll('[data-eye]'))maskCredential(button);
+  }
 });
 function bindingDialog(record,operation){
   const name=entityName('sims',record.sim_id);
@@ -1913,10 +1974,10 @@ function detail(id){
       diagnostics+=cardDiagnosticsSection(r.line_id,{apdu:true,simId:r.sim_id});
     }
   }
-  modal(title,`${diagnostics}<div class="detail-grid">${fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,r[key])}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-gateway-registration="${esc(r.id)}">${r.kind==='simbank'?'SIMbank registration':'Gateway registration'}</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
+  modal(title,`${diagnostics}<div class="detail-grid">${fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,r[key])}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
-document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.gatewayRegistration){
-    await showGatewayRegistration(button.dataset.gatewayRegistration,button.dataset.protocol);return;
+document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.setupTab){
+    selectDeviceSetupPane(button.dataset.setupTab);return;
   }if(button.dataset.openDeviceSetup){
     await showDeviceSetup(button.dataset.openDeviceSetup);return;
   }if(button.dataset.hardwareSettings){
@@ -1926,7 +1987,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
   }if(button.hasAttribute('data-eye')){
     await toggleCredential(button);return;
   }if(button.hasAttribute('data-copy-provision')){
-    await navigator.clipboard.writeText($('#entity-form [data-provision-url]').value);
+    await navigator.clipboard.writeText(button.closest('form').querySelector('[data-provision-url]').value);
     toast('Provision Server URL copied.');return;
   }if(button.dataset.op==='remote-web'){
     await openRemoteWeb(button.dataset.id);
@@ -1956,8 +2017,14 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     return;
   }if(button.dataset.revokeRegistration){
     const {revokeRegistration:id,protocol,line}=button.dataset;
-    await api('devices/'+encodeURIComponent(id)+'/registration',{method:'DELETE',body:JSON.stringify({protocol,line:Number(line)})});
-    await showGatewayRegistration(id,protocol);toast('Credentials revoked.');return;
+    const form=button.closest('form');
+    button.disabled=true;
+    try{
+      await api('devices/'+encodeURIComponent(id)+'/registration',{method:'DELETE',body:JSON.stringify({protocol,line:Number(line)})});
+      await refreshDeviceSetupPane(form,id,Number(line));
+      toast('Credentials revoked.');
+    }finally{button.disabled=false;}
+    return;
   }if(button.dataset.action==='refresh'){await load();return;}if(button.dataset.action==='create'){
     if(route()==='bindings'&&!await refreshAssignmentSims())return;
     if(summaryEnabled&&route()==='ussd'){
@@ -2058,28 +2125,34 @@ if(form.id==='traffic-filters'){
       await load();await showHardwareProfile(id);toast('Hardware profile saved.');return;
     }if(form.dataset.gatewayId){
       const {gatewayId:id,protocol}=form.dataset;
-      const body={...data,protocol,line:protocol==='sms'?Number(data.line):0};
+      const body={...data,source_ip:data.source_ip.trim()||null,protocol,line:protocol==='sms'?Number(data.line):0};
       if(protocol==='sim')body.base_id=Number(data.base_id);
       await api('devices/'+encodeURIComponent(id)+'/registration',{method:'POST',body:JSON.stringify(body)});
       for(const input of form.querySelectorAll('[data-credential],[data-revealed]'))input.value='';
-      await showGatewayRegistration(id,protocol);toast('Credentials saved.');return;
-    }if(form.dataset.deviceSetup||form.querySelector('[data-enable-setup]:checked')){
+      await refreshDeviceSetupPane(form,id,body.line);toast('Credentials saved.');return;
+    }if(form.dataset.devicePreferences){
+      const id=form.dataset.devicePreferences;
+      const provision=form.elements.publish?.checked?{
+        profile:data.profile,refresh_seconds:Number(data.refresh_seconds),source_ip:data.source_ip.trim()||null,
+        services:new FormData(form).getAll('services'),
+      }:null;
+      await api('devices/'+encodeURIComponent(id)+'/setup',{
+        method:'PATCH',body:JSON.stringify({serial:data.serial.trim(),provision}),
+      });
+      await refreshDeviceSetupPane(form,id,0);toast('Device settings saved.');return;
+    }if(form.querySelector('[data-enable-setup]:checked')){
       const setup=deviceSetupRequest(form,data);
-      const id=form.dataset.deviceSetup;
-      const path=id?'devices/'+encodeURIComponent(id)+'/setup':'devices';
       const inventory=Object.fromEntries(Object.entries(data).filter(([name])=>!name.startsWith('setup_')));
-      if(!id){
-        inventory.capacity=Number(inventory.capacity);
-        inventory.name=inventory.name.trim()||setup.radmin?.wire_id||String(setup.sim?.base_id??setup.sms?.[0]?.wire_id??'');
-      }
-      const result=await api(path,{method:'POST',body:JSON.stringify(id?setup:{...inventory,setup})});
+      inventory.capacity=Number(inventory.capacity);
+      inventory.name=inventory.name.trim()||setup.radmin?.wire_id||String(setup.sim?.base_id??setup.sms?.[0]?.wire_id??'');
+      const result=await api('devices',{method:'POST',body:JSON.stringify({...inventory,setup})});
       for(const input of form.querySelectorAll('[data-credential],[data-revealed]'))input.value='';
       await load();
       await showDeviceSetup(result.id);
       toast('Device setup saved.');return;
     }if(form.id==='entity-form'){const s=specs[route()];for(const [key,type] of fields[s.table])if(type==='number')data[key]=Number(data[key]);const result=await api(s.table,{method:'POST',body:JSON.stringify(data)});$('#modal').close();toast(result.job_id?'Request recorded. Check the job for its current status.':'Saved.');await load();}else if(form.id==='settings-form'){await api('settings',{method:'PATCH',body:JSON.stringify(data)});toast('Settings saved.');}else if(form.id==='wire-form'){await api('lines/'+form.dataset.id,{method:'PATCH',body:JSON.stringify(data)});$('#modal').close();await load();}else if(form.id==='action-form'){await api(specs[route()].table+'/'+form.dataset.id+'/actions',{method:'POST',body:JSON.stringify({
         action:form.dataset.op,...(form.dataset.op==='release'?{expected_generation:Number(form.dataset.generation)}:{}),
-      })});$('#modal').close();await load();toast(form.dataset.op==='delete'?'Device deleted.':'Action recorded.');}else if(form.id==='bulk-form'){const results=[];for(const id of form.dataset.ids.split(',')){try{const r=await api('devices/'+id+'/actions',{method:'POST',body:JSON.stringify({action:'reboot'})});results.push(entityName('devices',id)+': job '+r.job_id.slice(0,10));}catch(error){results.push(entityName('devices',id)+': '+error.message);}}$('#bulk-results').innerHTML='<pre class="detail-text">'+esc(results.join('\n'))+'</pre>';if(submit)submit.hidden=true;}}catch(error){const target=form.querySelector('#form-error')||$('#login-error');if(target)target.textContent=error.message;else toast(error.message);}finally{if(submit)submit.disabled=false;}});
+      })});$('#modal').close();await load();toast(form.dataset.op==='delete'?'Device deleted.':'Action recorded.');}else if(form.id==='bulk-form'){const results=[];for(const id of form.dataset.ids.split(',')){try{const r=await api('devices/'+id+'/actions',{method:'POST',body:JSON.stringify({action:'reboot'})});results.push(entityName('devices',id)+': job '+r.job_id.slice(0,10));}catch(error){results.push(entityName('devices',id)+': '+error.message);}}$('#bulk-results').innerHTML='<pre class="detail-text">'+esc(results.join('\n'))+'</pre>';if(submit)submit.hidden=true;}}catch(error){const target=form.querySelector('#form-error,[data-setup-error]')||$('#login-error');if(target)target.textContent=error.message;else toast(error.message);}finally{if(submit)submit.disabled=false;}});
 document.addEventListener('input',e=>{
   const counter=e.target.form?.querySelector('[data-message-length]');
   if(counter&&e.target.name==='text'){

@@ -810,6 +810,20 @@ paths[setup_route]['get']['responses']['200']['content']['application/json']['sc
 }
 operation('post', setup_route, 'Save device setup', 'DeviceSetup',
           description='Administrator access over HTTPS. Updates the selected services atomically. Use null to omit a service or stop Auto-provision.')
+setup_provision_preferences = request({
+    'profile': firmware_profile,
+    'refresh_seconds': refresh_interval,
+    'source_ip': source_field,
+    'services': {'type': 'array', 'minItems': 1, 'uniqueItems': True,
+                 'items': {'type': 'string', 'enum': ['radmin', 'sms', 'sim']}},
+}, ('profile', 'refresh_seconds', 'source_ip', 'services'))
+schemas['DeviceSetupPreferences'] = request({
+    'serial': {**setup_fields['serial'], 'minLength': 0},
+    'provision': {'anyOf': [setup_provision_preferences, {'type': 'null'}]},
+}, ('serial', 'provision'))
+operation('patch', setup_route, 'Save serial number and Auto-provision settings', 'DeviceSetupPreferences',
+          description='Administrator access over HTTPS. Publishes an optional firmware profile with saved credentials '
+                      'for the selected services. The profile source address must match those credentials.')
 
 
 operation('get', '/api/v1/sims/{id}/atr', 'Read SIM ATR',

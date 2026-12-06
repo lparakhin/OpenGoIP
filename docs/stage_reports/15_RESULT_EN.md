@@ -959,3 +959,11 @@ The VPS firewall panel shows whether both tunnel source rules are active in `ope
 | Requirements | Verification |
 |---|---|
 | SEC-03, OPS-04 | The PostgreSQL and portal DOM fixtures check the reported status, the recovery instruction while PPTP is disabled, and verification after the firewall rules are applied. An isolated nftables check covers a missing table, a missing rule, and recovery after a full ruleset flush. |
+
+## Device setup and registration
+
+The device details open one Device setup dialog. Each registration tab shows the settings and the last accepted registration for its service. A gateway can configure SMS Server one line at a time. A SIM Bank shows Remote SIM and RADMIN. The Device & Auto-provision tab can publish a profile from saved service credentials. This preserves the source restrictions and current registration records while the administrator edits device preferences. [Device setup](../../portal/app.js) · [Provisioning settings](../../goipcontrol/device_setup.py)
+
+| Requirements | Verification |
+|---|---|
+| DIST-05, UI-02 | The PostgreSQL setup tests cover publishing and revoking a profile while preserving credentials with different source addresses. The Chromium fixture covers the gateway and SIM Bank forms, saving and revoking one SMS line, and the mobile layout. |

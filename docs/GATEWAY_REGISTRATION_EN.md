@@ -4,7 +4,7 @@ Use the PostgreSQL portal. SMS and RADMIN registration require schema 16 or late
 
 **Remote SIM** has its own server address, base ID, password, transport, and listener. It requires schema 17. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md)
 
-Use **Device setup** to save the selected RADMIN, SMS Server, and Remote SIM settings in one operation. Optional Auto-provision serves the same settings to the approved device address. [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
+Open **Device setup** to configure RADMIN, SMS Server, and Remote SIM on a gateway. Optional Auto-provision publishes selected saved settings to the approved device address. [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
 
 ## Prepare the server
 
@@ -34,15 +34,15 @@ The base Compose file publishes the portal. The additional file publishes UDP 44
 
 ## Configure the gateway
 
-1. Add the gateway to inventory with its actual number of lines. Open its details and select **Gateway registration**.
+1. Add the gateway to inventory with its actual number of lines. Open its details and select **Device setup**.
 2. In **SMS Server**, select the physical line. Enter the **SMS Client ID** and **Password** that the gateway will use on the SMS page of that line. Set **SMS Server IP** on the gateway to the listener address that the gateway can reach. Set **SMS Server Port** to 44444.
-3. In **Remote Control**, enter the **Remote Server ID** and **Remote Server Key** that the gateway will use in Preferences. Set **Remote Server** on the gateway to the listener address that the gateway can reach. Set **Remote Server Port** to 1920. Enable **Remote Control**.
+3. In **RADMIN**, enter the **Remote Server ID** and **Remote Server Key** that the gateway will use in Preferences. Set **Remote Server** on the gateway to the listener address that the gateway can reach. Set **Remote Server Port** to 1920. Enable **Remote Control**.
 4. For each transport, leave the source IPv4 address empty for a gateway with a changing address. Use a unique SMS Client ID or RADMIN ID for each unrestricted registration. To restrict registration to one fixed address, enter the IPv4 address seen by the listener. Save the portal credentials before changing the destination on the gateway.
 5. Check **Last accepted registration** for each transport. The portal reports authentication evidence. SMS submission, cellular registration, and remote web access have separate acceptance checks.
 
-The **SMPP SMSC** settings belong to a separate service. Use separate credentials for each transport. The portal encrypts credentials at rest and displays metadata and the last acceptance time. Use **Revoke** to remove an admission. Retain the wrapping key with the approved server secrets during backup and recovery.
+The **SMPP SMSC** settings belong to a separate service. Use separate credentials for each transport. The portal encrypts credentials at rest and displays metadata and the last acceptance time. Use **Revoke credentials** to remove an admission. Retain the wrapping key with the approved server secrets during backup and recovery.
 
-For a SIMbank with RADMIN support, open **SIMbank registration** and select **Remote Control**. Use its own ID, key, and source IPv4 address. For a gateway with multiple lines, repeat the **SMS Server** step for each configured SMS client ID. [SMBT32 RADMIN client](../research/firmware_analysis/results/smb_radmcli/annotated/0000a650_FUN_0000a650.c#L46-L54)
+For a SIMbank with RADMIN support, open **Device setup → RADMIN**. Use its own ID, key, and source IPv4 address. For a gateway with multiple lines, repeat the **SMS Server** step for each configured SMS client ID. [SMBT32 RADMIN client](../research/firmware_analysis/results/smb_radmcli/annotated/0000a650_FUN_0000a650.c#L46-L54)
 
 ## Verify the bench
 

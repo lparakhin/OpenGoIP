@@ -234,7 +234,8 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             if method == 'GET':
                 return response(device_setup.read(db, settings, user, match[1]))
             return response(device_setup.write(db, settings, user, match[1], body,
-                                               request.headers.get('idempotency-key'), request.url.hostname))
+                                               request.headers.get('idempotency-key'), request.url.hostname,
+                                               preferences=method == 'PATCH'))
         if method == 'POST' and path == '/api/v1/devices' and 'setup' in body:
             tls(request)
             return response(device_setup.write(db, settings, user, None, body,

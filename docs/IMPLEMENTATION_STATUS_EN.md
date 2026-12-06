@@ -86,6 +86,8 @@ Remote SIM, SMS Server, RADMIN, and Auto-provision use the PostgreSQL device-to-
 
 The VPS firewall panel shows the status of both tunnel source rules while the PPTP listener is running or disabled. [Stage report](stage_reports/15_RESULT_EN.md#pptp-source-guard-status)
 
+Device setup provides the Remote SIM, SMS Server, and RADMIN registration forms. SIM banks have Remote SIM and RADMIN. The Device & Auto-provision settings publish saved credentials and manage the serial number. [Stage report](stage_reports/15_RESULT_EN.md#device-setup-and-registration)
+
 The Linux Remote SIM listener resets an expired bank TCP socket when output is pending. This discards the old data and lets the bank open a fresh session if the reset reaches it. The hardware result of the original selection remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-sim-bank-tcp-data-after-a-timeout)
 
 SoftSIM can start a new card session after the gateway reconnects during read-only startup. An identity read, authentication, or update ends automatic startup recovery. **Retry** creates a fresh assignment for a closed SoftSIM exchange with an unknown outcome. [Stage report](stage_reports/15_RESULT_EN.md#softsim-recovery-after-a-read-only-startup)
