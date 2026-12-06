@@ -295,8 +295,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 30488,
-      "sha256": "8145104a2bae2833fa6117dc10c89a00f7fa13267f64f843707b8be4d1ab5d8c"
+      "bytes": 30905,
+      "sha256": "3a7863c32bf3ca6b49d6eb7ac2e2cff448b43bfa8ea467160972cb99176bf290"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -430,8 +430,8 @@
     },
     {
       "path": "docs/PCSC_AGENT_LAB_EN.md",
-      "bytes": 8342,
-      "sha256": "e1698d43eb6091c0f567f3281a773cf7a5306a07f4f19aeab39cc731ac5bdba2"
+      "bytes": 9444,
+      "sha256": "644fb062477a2c690bd277ae255dccf8bbcecc428af46f126548e5b3670097fc"
     },
     {
       "path": "docs/PCSC_SIM_SOURCE_REQUIREMENTS_EN.md",
@@ -685,8 +685,8 @@
     },
     {
       "path": "docs/stage_reports/07_RESULT_EN.md",
-      "bytes": 4706,
-      "sha256": "98c6113b6124f6cf6947bc10893953c641f15a6e9f83893d74989d78d74ec804"
+      "bytes": 5179,
+      "sha256": "92b3b686a408da0d0213faae1aba80e26e0f98f9a598ec92fe8552b04e93eef4"
     },
     {
       "path": "docs/stage_reports/08_RESULT_EN.md",
@@ -695,8 +695,8 @@
     },
     {
       "path": "docs/stage_reports/09_RESULT_EN.md",
-      "bytes": 4479,
-      "sha256": "e4a5cb42addc3c56e40cd1631dcfca37678137f5cd08d083e49dc9f9675524f2"
+      "bytes": 5141,
+      "sha256": "c93f4150db4e3272cd06972d12267000a666cdf01e951b4ad3612e053554198d"
     },
     {
       "path": "docs/stage_reports/10_RESULT_EN.md",
@@ -131220,8 +131220,8 @@
     },
     {
       "path": "tests_postgres/test_pcsc_integration.py",
-      "bytes": 13295,
-      "sha256": "29484595b746c08236d63417ad60b521c866df0f78fc3288390abecaf2fa1196"
+      "bytes": 13812,
+      "sha256": "eaa32694dad33c23f6d40eb8ffba42bf8ea9ff8939c18634240c3df427429a7a"
     },
     {
       "path": "tests_postgres/test_pptp.py",
@@ -131240,8 +131240,8 @@
     },
     {
       "path": "tests_postgres/test_sim_control.py",
-      "bytes": 21368,
-      "sha256": "41a6f6f3c67a0f3c65e63ef4794b7d19cf0c38d93bfe0523dac12eac483db1ee"
+      "bytes": 21445,
+      "sha256": "a167d7b142459fd074afa795139470cbe7ede3023918ef6e364c537b6eda37c1"
     },
     {
       "path": "tests_postgres/test_simbank.py",
