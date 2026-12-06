@@ -19543,7 +19543,7 @@
     "/api/v1/free-call-destinations": {
       "get": {
         "summary": "List home and roaming numbers and welcome SMS candidates",
-        "description": "Admin only.",
+        "description": "Admin only. Entries for all roaming networks have all_roaming_networks set to true.",
         "responses": {
           "200": {
             "description": "Success",
@@ -19710,7 +19710,7 @@
       },
       "post": {
         "summary": "Add a home or roaming free call number",
-        "description": "Admin only. A manually added number is approved on creation.",
+        "description": "Admin only. A manually added number is approved on creation. An operator can have one current number for all roaming networks.",
         "responses": {
           "200": {
             "description": "Success",
@@ -19849,6 +19849,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/RoamingFreeCallNumber"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AllNetworksFreeCallNumber"
                   }
                 ]
               }
@@ -33361,6 +33364,68 @@
         "required": [
           "home_plmn",
           "serving_plmn",
+          "dial",
+          "source_note"
+        ],
+        "additionalProperties": false
+      },
+      "AllNetworksFreeCallNumber": {
+        "type": "object",
+        "properties": {
+          "home_plmn": {
+            "type": "string",
+            "maxLength": 6,
+            "description": "",
+            "pattern": "^[0-9]{5,6}$",
+            "minLength": 1
+          },
+          "dial": {
+            "type": "string",
+            "maxLength": 16,
+            "description": "International number.",
+            "pattern": "^\\+[1-9][0-9]{2,14}$",
+            "minLength": 1
+          },
+          "source_url": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "HTTPS address of the official operator page.",
+            "format": "uri",
+            "minLength": 1
+          },
+          "source_note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Operator statement that confirms the call charge and its scope.",
+            "minLength": 1
+          },
+          "brand": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Resolved MVNO operator ID."
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "default": 100
+          },
+          "valid_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "default": 365
+          },
+          "kind": {
+            "type": "string",
+            "const": "roaming",
+            "description": "Use this number on all roaming networks for the home operator.",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "home_plmn",
           "dial",
           "source_note"
         ],

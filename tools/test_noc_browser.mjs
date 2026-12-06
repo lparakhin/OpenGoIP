@@ -294,6 +294,13 @@ try {
   await freeNumbers.getByRole('button',{name:'MTS',exact:true}).click();
   await freeNumbers.getByRole('heading',{name:'Home network',exact:true}).waitFor();
   await freeNumbers.getByRole('heading',{name:'From roaming',exact:true}).waitFor();
+  await freeNumbers.getByRole('button',{name:'Add roaming number',exact:true}).click();
+  const roamingNumber=freeNumbers.locator('#subscription-free-roaming');
+  assert.equal(await roamingNumber.locator('[name="serving_plmn"], [name="sim_id"]').count(),0);
+  await roamingNumber.getByLabel('International number with +',{exact:true}).fill('+12025550129');
+  await roamingNumber.getByLabel('Free call conditions for these subscribers',{exact:true}).fill('Synthetic roaming terms');
+  await roamingNumber.getByRole('button',{name:'Add number',exact:true}).click();
+  await freeNumbers.getByText('All roaming networks',{exact:true}).waitFor();
   await checkViewport(390,768);
   assert.ok(await freeNumbers.evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1));
   await capture('free-call-operator');

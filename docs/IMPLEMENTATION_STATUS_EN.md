@@ -24,7 +24,7 @@ Stage 10 added the SoftSIM filesystem and T=0 provider, GSM-MILENAGE and USIM AK
 
 Stage 11 added SIM Summary, correlated USSD and SMS balance observations, recurring activity policies, and typed call control in the PostgreSQL offline lab. The planner uses fresh network observations and the existing job services. The free call directory supports manual home and roaming entries and can use approved numbers from welcome SMS. Hardware call admission and carrier validation remain pending. [Subscription lab guide](SUBSCRIPTION_ACTIVITY_LAB_EN.md) · [Free call directory](FREE_CALL_NUMBERS_EN.md) · [Stage report](stage_reports/11_RESULT_EN.md)
 
-The free call directory groups numbers by home operator and MVNO brand. Administrators can find operators by name or PLMN and manage home and roaming entries separately. [Free call directory](FREE_CALL_NUMBERS_EN.md)
+The free call directory groups numbers by home operator and MVNO brand. Administrators can find operators by name or PLMN and set one number for all roaming networks from the operator page. [Free call directory](FREE_CALL_NUMBERS_EN.md)
 
 Stage 12 added the TypeScript and React NOC Summary and common records tables. The PostgreSQL portal serves scoped metrics, a local site map, versioned layouts, and read-only wallboard sessions. The test fixture checks responsive layout in Chromium. The existing management forms use the same job and inventory services. Load acceptance and hardware admission remain pending. [NOC guide](NOC_SUMMARY_EN.md) · [Stage report](stage_reports/12_RESULT_EN.md)
 

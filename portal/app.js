@@ -1322,6 +1322,10 @@ async function showFreeOperatorPicker(offset=0,search=''){
 function visitedNetwork(item){
   return item.serving_operator?`${item.serving_operator} · PLMN ${item.serving_plmn}`:`PLMN ${item.serving_plmn}`;
 }
+function freeRoamingScope(item){
+  if(item.all_roaming_networks)return 'All roaming networks';
+  return item.serving_plmn?`Roaming on ${visitedNetwork(item)}`:'';
+}
 async function showFreeOperator(operator,homeOffset=0,roamingOffset=0){
   const scope={home_plmn:operator.home_plmn,brand:operator.brand,limit:10};
   const [home,roaming]=await Promise.all([
@@ -1331,7 +1335,7 @@ async function showFreeOperator(operator,homeOffset=0,roamingOffset=0){
   const attrs=freeOperatorAttrs(operator);
   function numberSection(list,kind,title,addLabel){
     const rows=list.items.map(item=>`<div class="module-row"><div><strong>${esc(item.dial)}</strong>
-      ${item.serving_plmn?`<small>${esc(visitedNetwork(item))}${item.sim_id?` · ${esc(entityName('sims',item.sim_id))}`:''}
+      ${freeRoamingScope(item)?`<small>${esc(freeRoamingScope(item))}${item.sim_id?` · ${esc(entityName('sims',item.sim_id))}`:''}
         ${item.source==='welcome_sms'?' · Welcome SMS':''}</small>`:''}</div>
       <div class="row-actions">${subscriptionBadge(item.state)}
         <button data-subscription="free-detail" data-id="${esc(item.id)}" data-home-offset="${homeOffset}" data-roaming-offset="${roamingOffset}">Review source</button></div></div>`).join('');
@@ -1351,8 +1355,7 @@ function editFreeNumber(operator,roaming){
     <form id="subscription-free-${roaming?'roaming':'home'}" class="settings-form" ${freeOperatorAttrs(operator)}>
     <input type="hidden" name="home_plmn" value="${esc(operator.home_plmn)}">
     <input type="hidden" name="brand" value="${esc(operator.brand||'')}">
-    ${roaming?'<label>Visited network PLMN<input name="serving_plmn" pattern="[0-9]{5,6}" inputmode="numeric" required></label>':''}
-    ${roaming?`<label>SIM (optional)<select name="sim_id">${selectOptions('sims','')}</select><small>Leave empty to apply to all eligible SIMs on these networks.</small></label>`:''}
+    ${roaming?'<input type="hidden" name="kind" value="roaming"><p class="field-hint">This number applies to all roaming networks for this home operator.</p>':''}
     <label>${roaming?'International number with +':'Dial number'}<input type="tel" name="dial" maxlength="16" required></label>
     <label>${roaming?'Source page (optional)':'Official operator page'}<input name="source_url" type="url" maxlength="1024" ${roaming?'':'required'}></label>
     <label>Free call conditions for these subscribers<textarea name="source_note" maxlength="500" required></textarea></label>
@@ -1363,8 +1366,8 @@ async function showFreeNumber(id,homeOffset=0,roamingOffset=0){
   const item=await api(`free-call-destinations/${encodeURIComponent(id)}`);
   const operator=item.operator;
   const context=[freeOperatorContext(operator)];
-  if(item.serving_plmn)context.push(`Roaming on ${visitedNetwork(item)}`,item.sim_id?`SIM ${entityName('sims',item.sim_id)}`:'All eligible SIMs');
-  else context.push('Home network');
+  context.push(freeRoamingScope(item)||'Home network');
+  if(item.sim_id)context.push(`SIM ${entityName('sims',item.sim_id)}`);
   const offsets=`data-home-offset="${homeOffset}" data-roaming-offset="${roamingOffset}"`;
   const evidence=item.welcome_sms?`<p>Welcome SMS sender ${esc(item.welcome_sms.sender)}</p><p class="welcome-sms-text">${esc(item.welcome_sms.text)}</p>`:
     `<p>${esc(item.source_note)}</p>${item.source_url?`<p><a href="${esc(item.source_url)}" target="_blank" rel="noopener noreferrer">Source page</a></p>`:''}`;
@@ -1436,10 +1439,7 @@ document.addEventListener('submit',async event=>{
     }else if(form.id==='subscription-free-picker'){
       await showFreeOperatorPicker(0,data.q.trim());
     }else if(['subscription-free-home','subscription-free-roaming'].includes(form.id)){
-      if(form.id==='subscription-free-roaming'){
-        if(!data.sim_id)delete data.sim_id;
-        if(!data.source_url)delete data.source_url;
-      }
+      if(form.id==='subscription-free-roaming'&&!data.source_url)delete data.source_url;
       await api('free-call-destinations',{method:'POST',body:JSON.stringify(data)});
       await showFreeOperator(operatorFromButton(form));
     }else{

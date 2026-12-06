@@ -56,6 +56,10 @@ The application and reference suites passed 122 and 60 tests. PostgreSQL passed 
 
 ## Free call directory by operator
 
-ACT-23 and ACT-T18 show saved numbers under each home PLMN and MVNO brand. Administrators can find operators by name or PLMN. The operator page separates home numbers, roaming numbers, and their source evidence. Roaming entries still have an explicit visited network. The runtime keeps the existing network and SIM scope checks. [Directory](../FREE_CALL_NUMBERS_EN.md) · [API](../API_EN.md)
+ACT-23 and ACT-T18 show saved numbers under each home PLMN and MVNO brand. Administrators can find operators by name or PLMN. The operator page separates home numbers, roaming numbers, and their source evidence. [Directory](../FREE_CALL_NUMBERS_EN.md) · [API](../API_EN.md)
 
 The PostgreSQL subscription tests cover grouping, separation of the underlying network and MVNO, and the existing call selection rules. The portal fixtures cover operator lookup and saving both types of number. [Integration tests](../../tests_postgres/test_subscription_activity.py) · [Portal checks](../../tools/smoke_english_ui.mjs)
+
+ACT-23 and ACT-T18 also cover one number for all roaming networks for a home operator. Migration 045 keeps the recorded scope of earlier numbers. The subscription test selects the same operator number on two visited networks and keeps it out of home selection. The portal checks save the number without a serving PLMN or SIM field. The checks use synthetic call adapters. [Migration](../../goipcontrol/migrations/045_all_roaming_free_call_numbers.sql) · [Free call directory](../FREE_CALL_NUMBERS_EN.md) · [Browser check](../../tools/test_noc_browser.mjs)
+
+`GOIP_TEST_MODULE=test_subscription_activity bash tools/test_postgres.sh` passed 14 tests. The PostgreSQL runs with `--ui` and `--browser`, `npm run test:ui`, and `python3 tools/check_dev.py` passed.

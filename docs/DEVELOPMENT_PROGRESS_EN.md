@@ -189,4 +189,4 @@ Device VPN checks the nftables tunnel source rules and shows how to restore them
 
 The device details use one Device setup dialog for Remote SIM, SMS Server, RADMIN, and Auto-provision. Each service keeps its saved source restriction. [Stage 15 report](stage_reports/15_RESULT_EN.md#device-setup-and-registration)
 
-The free call directory lists home and roaming numbers under their home operator and supports lookup by name or PLMN. [Stage 11 report](stage_reports/11_RESULT_EN.md#free-call-directory-by-operator)
+The free call directory lists home and roaming numbers under their home operator and supports lookup by name or PLMN. Administrators can set one number for all visited networks from the operator page. [Stage 11 report](stage_reports/11_RESULT_EN.md#free-call-directory-by-operator)
