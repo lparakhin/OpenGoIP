@@ -33,13 +33,16 @@ export function Sparkline({points}:{points:(number|null)[]}) {
   </svg>;
 }
 
-export function TrafficChart({points,zone,end,inspect,range,wallboard}:{points:Point[];zone:string;end:string;
-    inspect:Inspect;range:(start:string,end:string)=>void;wallboard:boolean}) {
+export function TrafficChart({points,totals,submitted,zone,end,inspect,range,wallboard}:{points:Point[];
+    totals:Snapshot['sms'];submitted:number|null;zone:string;end:string;inspect:Inspect;
+    range:(start:string,end:string)=>void;wallboard:boolean}) {
   const [hidden,setHidden]=useState<string[]>([]);
   const [selection,setSelection]=useState<[number,number]|null>(null);
   const [drag,setDrag]=useState<number|null>(null);
   const [low,high]=selection??[0,Math.max(0,points.length-1)];
   const keys=series.filter(([name])=>!hidden.includes(name));
+  const amounts={submitted,received:totals.received,failed:totals.failed};
+  const hasPoints=points.some(point=>series.some(([key])=>point[key]!==null));
   const max=Math.max(1,...points.flatMap(point=>keys.map(([key])=>point[key]??0)));
   const ticks=[0,1,2,3,4].map(value=>Math.round(max*value/4)).filter((v,i,a)=>a.indexOf(v)===i);
   const x=(i:number)=>45+i*523/Math.max(points.length-1,1);
@@ -49,10 +52,11 @@ export function TrafficChart({points,zone,end,inspect,range,wallboard}:{points:P
     return Math.max(0,Math.min(points.length-1,Math.round(((event.clientX-box.left)*590/box.width-45)/523*(points.length-1))));
   };
   return <>
-    <div className="noc-legend" aria-label="SMS series">{series.map(([name,title])=><button key={name} type="button"
-      className={'noc-key '+name} aria-pressed={!hidden.includes(name)} disabled={wallboard}
-      onClick={()=>setHidden(values=>values.includes(name)?values.filter(key=>key!==name):[...values,name])}>{title}</button>)}</div>
-    <div className="noc-chart-wrap">
+    <div className="noc-traffic-totals" aria-label="SMS totals for the selected period">{series.map(([name,title])=><button key={name} type="button"
+      className={'noc-key '+name} aria-pressed={!hidden.includes(name)} disabled={wallboard||!hasPoints||amounts[name]===null}
+      onClick={()=>setHidden(values=>values.includes(name)?values.filter(key=>key!==name):[...values,name])}>
+      <span>{title}</span><strong>{amounts[name]?.toLocaleString('en-GB')??'N/A'}</strong></button>)}</div>
+    {hasPoints?<div className="noc-chart-wrap">
       <svg viewBox="0 0 590 184" className="noc-chart" role="img" aria-label="SMS history by time bucket"
         onPointerDown={wallboard?undefined:event=>{setDrag(position(event));event.currentTarget.setPointerCapture(event.pointerId);}}
         onPointerMove={wallboard?undefined:event=>{if(drag!==null){const end=position(event);setSelection([Math.min(drag,end),Math.max(drag,end)]);}}}
@@ -68,8 +72,8 @@ export function TrafficChart({points,zone,end,inspect,range,wallboard}:{points:P
           </circle>)}
         </g>)}
       </svg>
-      {!points.some(point=>keys.some(([key])=>point[key]!==null))&&<p className="noc-chart-empty">No confirmed events in this window</p>}
-    </div>
+      {!points.some(point=>keys.some(([key])=>point[key]!==null))&&<p className="noc-chart-empty">No events in the visible series</p>}
+    </div>:<p className="noc-empty">{Object.values(amounts).every(value=>value===null)?'SMS history is unavailable for these filters.':'No SMS events in this period.'}</p>}
     {!wallboard&&<div className="noc-panel-actions"><button type="button" onClick={()=>inspect('sms')}>View data table</button>
       {selection&&points[low]&&high>low&&<button type="button" onClick={()=>range(points[low].time,points[high+1]?.time||end)}>Use selected interval</button>}
     </div>}
@@ -80,7 +84,7 @@ export function SiteMap({sites,gateways,wallboard,select,edit}:{sites:Site[];gat
     select:(id:string)=>void;edit?:(site:Site)=>void}) {
   const mapped=sites.filter(site=>site.latitude!==null&&site.longitude!==null);
   return <>
-    <svg viewBox="24 12 452 224" className="noc-map" role="img" aria-label="World map with configured gateway sites">
+    {mapped.length>0&&<svg viewBox="24 12 452 224" className="noc-map" role="img" aria-label="World map with configured gateway sites">
       {[52,112,172,232].map(y=><line key={y} x1="24" x2="476" y1={y} y2={y}/>)}
       {[72,132,192,252,312,372,432].map(x=><line key={x} y1="12" y2="236" x1={x} x2={x}/>)}
       <path d={landPath}/>
@@ -92,8 +96,8 @@ export function SiteMap({sites,gateways,wallboard,select,edit}:{sites:Site[];gat
           <title>{site.name} · {site.location_source}</title>
         </g>;
       })}
-    </svg>
-    <div className="noc-map-caption">{mapped.length?mapped.length+' of '+sites.length+' sites mapped':'No site coordinates configured'}</div>
+    </svg>}
+    <p className="noc-map-caption">{mapped.length?mapped.length+' of '+sites.length+' sites mapped':sites.length?'No site coordinates configured':'No sites in this scope.'}</p>
     {!wallboard&&sites.length>0&&<ul className="noc-site-list">{sites.map(site=><li key={site.id}>
       <button type="button" onClick={()=>select(site.id)}>{site.name} <small>{site.country} · {site.location_source||'Location unavailable'}</small></button>
       {edit&&<button type="button" onClick={()=>edit(site)} aria-label={'Edit location for '+site.name}>Edit</button>}
@@ -139,6 +143,7 @@ export function Registration({lines,inspect,wallboard}:{lines:Snapshot['lines'];
 
 export function QueueBars({counts,inspect,wallboard}:{counts:Record<string,number>;inspect:Inspect;wallboard:boolean}) {
   const states=['waiting_adapter','queued','claimed','dispatching','unknown'];
+  if (!Object.values(counts).some(Boolean)) return <p className="noc-empty">No pending SMS jobs.</p>;
   const max=Math.max(1,...Object.values(counts));
   return <div className="noc-bars">{states.map(state=><button key={state} type="button" disabled={wallboard} onClick={()=>inspect('queue',undefined,label(state)+' jobs',state)}>
     <span>{label(state)}</span><svg viewBox="0 0 100 9" preserveAspectRatio="none" aria-hidden="true">

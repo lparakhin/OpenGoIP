@@ -20301,7 +20301,7 @@
     "/api/v1/dashboards/summary": {
       "get": {
         "summary": "Read a scoped NOC snapshot",
-        "description": "The CS registration count includes fresh authenticated gateway reports with roaming unknown. The SIM binding count includes the current assignment when the gateway confirms its identity. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "Gateway availability includes scoped SMS, Remote SIM and RADMIN evidence. The snapshot reports connected SIM Bank TCP slots separately from ready SIMs and includes SMS period totals and service evidence. The CS registration count includes fresh authenticated gateway reports with roaming unknown. The SIM binding count includes the current assignment when the gateway confirms its identity. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -21849,7 +21849,7 @@
     "/api/v1/dashboards/drilldown": {
       "get": {
         "summary": "Read a bounded dashboard drilldown",
-        "description": "",
+        "description": "For gateway connections, state selects the configured transport (sms, sim or radmin).",
         "responses": {
           "200": {
             "description": "Success",

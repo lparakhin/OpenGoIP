@@ -37,7 +37,7 @@ export function saveSummaryImage(data:Snapshot,zone:string) {
     const value=item.metric_id==='server_health'?'Ready':item.value===null?'N/A':
       item.value.toLocaleString('en-GB')+(item.unit==='%'?'%':'');
     paint.fillStyle='#e6edf7';paint.font='650 46px system-ui';
-    paint.fillText(value+(item.denominator===null?'':' / '+item.denominator),x+16,top+91,315);
+    paint.fillText(value+(item.denominator?' / '+item.denominator:''),x+16,top+91,315);
     paint.fillStyle='#a0afc4';paint.font='16px system-ui';
     paint.fillText(item.reason||item.detail||item.coverage||item.definition,x+16,top+128,313);
   });

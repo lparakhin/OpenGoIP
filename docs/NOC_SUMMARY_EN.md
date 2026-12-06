@@ -1,11 +1,12 @@
 # NOC Summary
 
-Use the FastAPI portal with PostgreSQL schema 14. Summary opens after sign-in unless the user saved a different start page. The left navigation opens the existing inventory, subscriber, SMS, USSD, configuration, job, and support workflows. The dashboard reads the same data and uses the same authorization as these workflows. [PostgreSQL development](POSTGRESQL_DEVELOPMENT_EN.md)
+Use the FastAPI portal with the current PostgreSQL schema. Summary opens after sign-in unless the user saved a different start page. The left navigation opens the existing inventory, subscriber, SMS, USSD, configuration, job, and support workflows. The dashboard reads the same data and uses the same authorization as these workflows. [PostgreSQL development](POSTGRESQL_DEVELOPMENT_EN.md)
 
 ## Read the dashboard
 
 - Select a preset, a scope, a period, and a registration domain. Open **More filters** for the home and serving PLMN, roaming, equipment profile, or SIM source. A filter does not grant access to another group.
-- Read the scope and time zone below **Summary**. The time stamp identifies the last successful snapshot. A disconnected dashboard retains that snapshot and shows its age.
+- Read the scope and time zone below **Summary**. The time stamp identifies the last successful snapshot. If updates fail or stall, the dashboard shows the connection state and keeps the last snapshot for the current filters. A change to the filters loads data for the new scope before showing its indicators.
+- Start with **Lines and SIM routes** to see registration, the assigned SIM, its provider, and confirmation on the same row. The overview lists lines with unsuppressed incidents first. Use the connection counts to inspect gateways with SMS Server, Remote SIM, or RADMIN configured.
 - Select a KPI, a status, a line, or an item in the topology to open a table. Press Escape to return to the same view. You can change the chart interval with the pointer or enter an exact UTC interval in **Custom**.
 - Use **Edit layout** to change theme, time zone, refresh interval, panel order or width, and start page. A personal layout belongs to its owner. Administrators can save shared layouts. When a revision has changed, the API rejects the old update.
 - Use **CSV** for the scoped metric table. **PNG** exports the eight KPI tiles and snapshot metadata. **PDF** opens the browser print dialog. Select **Save as PDF** in that dialog. A share link includes the preset, period, and registration domain. The recipient still needs permission to view the data.
@@ -16,7 +17,7 @@ The rolling presets are 15 minutes, 1 hour, 6 hours, 24 hours, and 7 days. **Tod
 
 | Indicator | Rule |
 |---|---|
-| Gateways online | Count gateways with fresh transport evidence. An absent or expired session gives unknown or stale coverage. |
+| Gateways online | Count each enabled gateway with a current SMS observation, a current Remote SIM registration, or an active RADMIN connection. The connection counts also show each transport separately. An absent or expired session gives unknown or stale coverage. |
 | Lines registered | Count fresh registration in the selected domain. Show home and roaming separately. A fresh roaming line displays **R**. An expired roaming observation displays a muted **R**. |
 | SIM bindings | Count current controller evidence for the desired generation. Pending, mismatched, and unconfirmed links remain separate. |
 | SMS submitted | Count logical messages with a complete set of native submission acknowledgments. Segments appear separately. |
@@ -25,7 +26,7 @@ The rolling presets are 15 minutes, 1 hour, 6 hours, 24 hours, and 7 days. **Tod
 | Critical incidents | Count current critical conditions after the active maintenance suppression. The incident list retains suppressed conditions and the suppression reason. |
 | API and database | Show that the current API request and PostgreSQL query succeeded. Worker leases, USSD outcomes, and RADMIN leases have separate evidence. Host measurements require a runtime source. |
 
-The chart records unique durable inbound events and confirmed submissions. A gap shows that the bucket has no measurement for that series. The service uses historical attribution from the event and job records. A filter that has no durable SMS attribution can produce an unavailable result. The SIM provider panel shows readiness evidence by provider. It keeps currencies separate and gives scheduled activity its own status. [Network observations](NETWORK_ROAMING_EN.md) · [Subscription activity](SUBSCRIPTION_ACTIVITY_LAB_EN.md)
+The SMS panel gives submitted, received, and failed-attempt totals for the selected period. The chart records unique durable inbound events and confirmed submissions. A gap shows that the bucket has no measurement for that series. The service uses historical attribution from the event and job records. A filter without durable attribution can make a series unavailable. The SIM provider panel counts connected bank TCP slots even before the bank identifies the card. The ready SIM count uses card or provider evidence. The panel keeps currencies separate and gives scheduled activity its own status. The event panel groups nearby repetitions and opens the scoped event log. [Network observations](NETWORK_ROAMING_EN.md) · [Subscription activity](SUBSCRIPTION_ACTIVITY_LAB_EN.md)
 
 Administrators can add or clear site coordinates from the map panel. Enter the location source with latitude and longitude. The map uses only these configured coordinates. An unlocated site stays in the list. The local base map comes from Natural Earth through the locked `world-atlas` package. The browser sends no coordinates or subscriber data to a map service. [Natural Earth terms](https://www.naturalearthdata.com/about/terms-of-use/)
 

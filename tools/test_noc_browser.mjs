@@ -56,6 +56,13 @@ try {
   assert.equal(await page.getByRole('button',{name:/Registered · roaming unknown/}).locator('b').textContent(),'1');
   assert.match(await page.locator('.noc-asof').textContent(),/Snapshot/);
   assert.equal(await page.getByText('Fixture text').count(),0);
+  await page.getByRole('region',{name:'Gateway connections'}).getByRole('button',{name:/SMS Server/}).click();
+  await page.getByRole('heading',{name:'SMS Server connections'}).waitFor();
+  await page.locator('.noc-dialog tbody tr').first().waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.noc-route-list li').first().waitFor();
+  assert.ok(await page.locator('.panel-topology').evaluate(panel=>panel.getBoundingClientRect().top<
+    document.querySelector('.panel-traffic').getBoundingClientRect().top));
   await capture('summary-1920');
   await checkViewport(1366,768);
   await checkViewport(390,844);
@@ -80,6 +87,19 @@ try {
   await page.getByText('Configured locations').waitFor();
 
   const pull='**/api/v1/dashboards/summary?*';
+  await page.getByRole('button',{name:'Pause',exact:true}).click();
+  await page.getByRole('button',{name:'Resume',exact:true}).waitFor();
+  let releaseScope;
+  const pendingScope=new Promise(resolve=>{releaseScope=resolve;});
+  await page.route(pull,async route=>{await pendingScope;await route.continue();});
+  await page.getByLabel('Site',{exact:true}).selectOption({index:1});
+  await page.locator('.noc-metric').first().waitFor({state:'detached'});
+  releaseScope();
+  await page.locator('.noc-metric').first().waitFor();
+  await page.unroute(pull);
+  await page.getByLabel('Site',{exact:true}).selectOption('');
+  await page.getByRole('button',{name:'Resume',exact:true}).click();
+  await page.locator('.noc-metric').first().waitFor();
   await page.route(pull, route=>route.abort());
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
   await page.getByText('Showing the last successful snapshot.',{exact:false}).waitFor();

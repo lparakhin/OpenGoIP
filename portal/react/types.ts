@@ -18,7 +18,8 @@ export type Line = {
   observed_source: string|null; roaming_observed_at: string|null; signal: {value: number|null; unit: string}|null;
   cell: {value_hex: string; bits: number}|null; lac: {hex:string}|null; tac: {hex:string}|null;
 };
-export type Gateway = { id:string; name:string; site_id:string|null; state:string; observed_at:string|null };
+export type Gateway = { id:string; name:string; site_id:string|null; state:string; observed_at:string|null; transports:Record<string,string> };
+export type Service = {label:string;status:string;tone:'good'|'warn'|'neutral';detail?:string|null;transport?:string};
 export type Site = { id:string; name:string; country:string; longitude:number|null; latitude:number|null; location_source:string|null };
 export type Incident = {
   id:string; line_id:string|null; gateway:string; ordinal:number|null; title:string; severity:'warning'|'critical';
@@ -29,12 +30,12 @@ export type Incident = {
 export type Snapshot = {
   snapshot_id:string; as_of:string; window:{from:string;to:string;mode:'live'|'history'}; effective_scope:string;
   domain:string; applied_filters:Filters; options?:Record<string,[string,string][]>; metrics:Metric[]; series:Point[];
-  sms:{submitted:number;segments:number;reported:number;delivered:number;last:string|null;pending:number};
+  sms:{submitted:number;segments:number;reported:number;delivered:number;last:string|null;pending:number;received:number|null;failed:number|null};
   sites:Site[]; gateways:Gateway[]; lines:Line[]; incidents:Incident[];
   source_summary:{type:string;total:number;enabled:number;ready:number;connected_slots?:number}[];
   balances:{currency:string;health:string;count:number}[]; activity:{kind:string;state:string;count:number}[];
   queue_counts:Record<string,number>;
-  services:{label:string;status:string}[];
+  services:Service[];
   events:{time:string;gateway:string;ordinal:number;line_id:string;kind:string}[];
 };
 export type PanelId = 'traffic'|'map'|'network'|'matrix'|'topology'|'incidents'|'sources'|'queue'|'services'|'events';
@@ -47,12 +48,13 @@ export type Layout = {id:string;name:string;shared:boolean;revision:number;setti
 export type Inspect = (dataset:string, item?:string, title?:string, state?:string) => void;
 
 export const panelTitles:Record<PanelId,string> = {
-  traffic:'SMS activity',map:'Gateway sites',network:'Registration',matrix:'Gateway line matrix',topology:'SIM topology',
-  incidents:'Incidents',sources:'SIM providers',queue:'SMS queue',services:'Services and sources',events:'Network events',
+  traffic:'SMS activity',map:'Gateway sites',network:'Registration',matrix:'Gateway line matrix',topology:'Lines and SIM routes',
+  incidents:'Incidents',sources:'SIM providers',queue:'SMS queue',services:'Services',events:'Network events',
 };
 export const providerNames:Record<string,string> = {
   gateway_local:'Gateway local',dbl_sim_bank:'SIM Bank',pcsc_reader:'PC/SC',software_sim:'SoftSIM',
 };
+export const transportNames:Record<string,string> = {sms:'SMS Server',sim:'Remote SIM',radmin:'RADMIN'};
 export function label(value:string|null|undefined) {
   if (!value) return 'Unknown';
   const text=value.replace(/[_.]/g,' ');
