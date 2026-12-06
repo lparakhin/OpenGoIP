@@ -208,7 +208,9 @@ def active_accounts(state):
 def account_view(state):
     peers = {ident: {key: peer[key] for key in ('username', 'nt_hash', 'address')}
              for ident, peer in active_accounts(state).items()} if state['enabled'] else {}
-    return json.dumps({'enabled': state['enabled'], 'peers': peers}) + '\n'
+    inactive = {peer['username'] for ident, peer in state['peers'].items()
+                if ident not in peers and peer.get('username')} if state['enabled'] else set()
+    return json.dumps({'enabled': state['enabled'], 'peers': peers, 'inactive_usernames': sorted(inactive)}) + '\n'
 
 
 def status(state, public, firewall_timeout=2):

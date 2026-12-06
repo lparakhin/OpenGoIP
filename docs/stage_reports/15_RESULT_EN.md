@@ -927,3 +927,11 @@ CHAP must complete within 15 seconds of TCP acceptance and 8 seconds of PPP star
 | Requirements | Verification |
 |---|---|
 | SEC-03, OPS-04 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` test the deadlines, eviction, CHAP failure window, and runtime account data. `bash tools/check_pptp_systemd.sh` verifies the units and requires an exposure score below 3.0. On systemd 257 the listener score fell from 5.9 to 2.1. Device checks on the VPS remain open. |
+
+## PPTP authentication behind NAT
+
+The listener blocks a source IPv4 address and username pair for 15 minutes after five failed CHAP responses in five minutes. It checks the block after it receives the username and returns CHAP Failure before password verification. A separate limit blocks attempts for unknown usernames from a source after 20 distinct unknown usernames in five minutes. Active and revoked usernames in the PPTP registry do not count as unknown. Other pending connections from the address stay open. The per-address ceiling applies to pending connections. Authenticated connections share the global ceiling of 288. [TCP admission](../../goipcontrol/pptp_server.py) · [PPP](../../goipcontrol/pptp_ppp.py) · [Account view](../../deploy/native/opengoip-pptp)
+
+| Requirements | Verification |
+|---|---|
+| SEC-03, OPS-04 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` cover same-address CHAP, early rejection before password verification, distinct unknown usernames, revoked usernames, and 33 authenticated connection fixtures from one IPv4 address. In a separate loopback test, 20 clients completed CHAP, closed their TCP connections, and completed CHAP again. Each group needed 12 retries. Physical devices and the site NAT still require a field test. |

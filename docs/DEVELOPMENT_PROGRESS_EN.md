@@ -178,3 +178,5 @@ The PPTP listener and its local control service use a systemd capability limit a
 The PPTP firewall limits new TCP connections. The listener limits concurrent sessions and replaces the previous tunnel after a valid login. PPP uses LCP Echo to detect an unresponsive tunnel. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-connection-limits-and-session-recovery)
 
 The PPTP listener runs under a dedicated service account and reads a limited account file. The listener enforces authentication deadlines, replaces the oldest pending connection when the global pending limit is reached, and blocks repeated CHAP failures by source. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-service-account-and-authentication-limits)
+
+PPTP now limits CHAP failures by source IPv4 address and username. It limits attempts for distinct unknown usernames separately. Authenticated connections behind one NAT share the global connection limit. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-authentication-behind-nat)
