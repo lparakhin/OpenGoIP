@@ -43,14 +43,33 @@ class WireTests(unittest.TestCase):
     def test_chap_failure_window_and_block_expiration(self):
         failures = pptp_server.AuthFailures()
         peer = '192.0.2.1'
-        self.assertFalse(failures.record(peer, 0))
+        self.assertEqual(failures.record(peer, 'User', True, 0), (False, False))
         for now in range(300, 304):
-            self.assertFalse(failures.record(peer, now))
-        self.assertTrue(failures.record(peer, 304))
-        self.assertTrue(failures.is_blocked(peer, 1203))
-        self.assertFalse(failures.is_blocked('192.0.2.2', 1203))
-        self.assertFalse(failures.is_blocked(peer, 1204))
-        self.assertFalse(failures.record(peer, 1204))
+            self.assertEqual(failures.record(peer, 'User', True, now), (False, False))
+        self.assertEqual(failures.record(peer, 'User', True, 304), (True, False))
+        self.assertTrue(failures.is_blocked(peer, 'User', True, 1203))
+        self.assertFalse(failures.is_blocked(peer, 'Other', True, 1203))
+        self.assertFalse(failures.is_blocked('192.0.2.2', 'User', True, 1203))
+        self.assertFalse(failures.is_blocked(peer, 'User', True, 1204))
+        self.assertEqual(failures.record(peer, 'User', True, 1204), (False, False))
+
+    def test_spray_only_counts_distinct_unknown_names_and_leaves_known_names_open(self):
+        failures = pptp_server.AuthFailures()
+        peer = '192.0.2.1'
+        limit = pptp_server.UNKNOWN_USERNAME_LIMIT
+        failures.record(peer, 'expired', False, 0)
+        for i in range(limit):
+            self.assertEqual(failures.record(peer, f'known-{i}', True, 300), (False, False))
+            self.assertEqual(failures.record(peer, f'unverified-{i}', None, 300), (False, False))
+            self.assertEqual(failures.record(peer, 'unverified', None, 300), (False, False))
+        for i in range(limit - 1):
+            self.assertEqual(failures.record(peer, f'unknown-{i}', False, 301), (False, False))
+        self.assertEqual(failures.record(peer, 'unknown-0', False, 302), (False, False))
+        self.assertEqual(failures.record(peer, 'last-unknown', False, 303), (False, True))
+        self.assertTrue(failures.is_blocked(peer, 'new-unknown', False, 1202))
+        self.assertFalse(failures.is_blocked(peer, 'known-0', True, 1202))
+        self.assertFalse(failures.is_blocked('192.0.2.2', 'new-unknown', False, 1202))
+        self.assertFalse(failures.is_blocked(peer, 'new-unknown', False, 1203))
 
     def test_control_length_is_checked_before_reading_the_body(self):
         self.assertEqual(pptp.control_header(START[:12]), (pptp.Control.START_REQUEST, 144))
@@ -88,8 +107,9 @@ class WireTests(unittest.TestCase):
 
 
 class MemoryChannel:
-    def __init__(self, send, on_authenticated, on_auth_failure):
+    def __init__(self, send, auth_blocked, on_authenticated, on_auth_failure):
         self.send = send
+        self.auth_blocked = auth_blocked
         self.on_authenticated = on_authenticated
         self.on_auth_failure = on_auth_failure
         self.account = None
@@ -228,32 +248,30 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
             active_writer.write(message(5, b'\x12\x34\x56\x78'))
             self.assertEqual((await self.read_message(active))[0], 6)
 
-    async def test_chap_block_closes_other_pending_sessions_and_rejects_new_ones(self):
+    async def test_chap_block_keeps_other_pending_sessions_and_allows_tcp_from_the_same_ip(self):
         existing, writer = await self.connect()
         await self.open_call(existing, writer)
         with patch.object(pptp_server, 'AUTH_FAILURE_LIMIT', 1), self.assertLogs(pptp_server.LOG) as logs:
             failed, failed_writer = await self.connect()
             await self.open_call(failed, failed_writer)
-            self.channels[1].on_auth_failure('SMB32-fixture')
-            self.assertEqual(await asyncio.wait_for(existing.read(), 1), b'')
-            rejected, _ = await self.connect()
-            self.assertEqual(await asyncio.wait_for(rejected.read(), 1), b'')
+            self.channels[1].on_auth_failure('SMB32-fixture', True)
+            self.assertFalse(self.channels[0].closed.is_set())
+            writer.write(message(5, b'\x12\x34\x56\x78'))
+            self.assertEqual((await self.read_message(existing))[0], 6)
+            accepted, accepted_writer = await self.connect()
+            await self.open_call(accepted, accepted_writer)
+            self.assertTrue(self.channels[2].auth_blocked('SMB32-fixture', True))
+            self.assertFalse(self.channels[2].auth_blocked('GOIP-fixture', True))
             self.assertIn('PPTP CHAP failed from 127.0.0.1 for SMB32-fixture.', logs.output[0])
-        accepted, accepted_writer = await self.connect('127.0.0.2')
-        await self.open_call(accepted, accepted_writer)
 
-    async def test_authenticated_connections_still_count_toward_the_hard_limits(self):
-        with patch.object(pptp_server, 'MAX_CONNECTIONS_PER_IP', 1), patch.object(pptp_server, 'MAX_CONNECTIONS', 2):
-            reader, writer = await self.connect()
-            await self.open_call(reader, writer)
-            self.channels[0].account = object()
-            rejected, _ = await self.connect()
-            self.assertEqual(await asyncio.wait_for(rejected.read(), 1), b'')
-
-            other, other_writer = await self.connect('127.0.0.2')
-            await self.open_call(other, other_writer)
-            self.channels[1].account = object()
-            rejected, _ = await self.connect('127.0.0.3')
+    async def test_authenticated_connections_from_one_ip_can_reach_the_global_limit(self):
+        with patch.object(pptp_server, 'MAX_CONNECTIONS', 33):
+            for _ in range(33):
+                reader, writer = await self.connect()
+                await self.open_call(reader, writer)
+                self.channels[-1].account = object()
+                self.channels[-1].on_authenticated()
+            rejected, _ = await self.connect('127.0.0.2')
             self.assertEqual(await asyncio.wait_for(rejected.read(), 1), b'')
 
     async def test_gre_ordering_wrap_and_window_credit(self):
@@ -350,9 +368,9 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         self.path.write_text(json.dumps(self.state))
         self.accounts = pptp_ppp.Accounts(self.path)
 
-    def session(self):
+    def session(self, **callbacks):
         sent = []
-        session = pptp_ppp.PppSession(self.accounts, sent.append, MemoryTun)
+        session = pptp_ppp.PppSession(self.accounts, sent.append, MemoryTun, **callbacks)
         self.addAsyncCleanup(session.close)
         with patch.object(pptp_ppp.secrets, 'token_bytes', return_value=SERVER_CHALLENGE):
             session.start()
@@ -362,6 +380,29 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sent[-1][8:25], b'\x10' + SERVER_CHALLENGE)
         response = bytes([49]) + PEER_CHALLENGE + bytes(8) + NT_RESPONSE + b'\x00User'
         return session, sent, ppp_control(0xc223, 2, sent[-1][5], response)
+
+    async def test_valid_chap_from_the_same_nat_succeeds_after_other_account_is_blocked(self):
+        self.state['peers']['stale'] = {**self.state['peers']['id'], 'username': 'Old1', 'address': '10.243.84.11'}
+        self.path.write_text(json.dumps(self.state))
+        failures = pptp_server.AuthFailures()
+        source = '192.0.2.1'
+        callbacks = {
+            'auth_blocked': lambda name, known: failures.is_blocked(source, name, known, 0),
+            'on_auth_failure': lambda name, known: failures.record(source, name, known, 0),
+        }
+        for _ in range(pptp_server.AUTH_FAILURE_LIMIT):
+            stale, replies, response = self.session(**callbacks)
+            stale.deliver(response[:-4] + b'Old1')
+            self.assertEqual(replies[-1][4], 4)
+        with patch.object(pptp_crypto, 'nt_response', side_effect=AssertionError('Checked a blocked password')):
+            for _ in range(20):
+                stale, replies, response = self.session(**callbacks)
+                stale.deliver(response[:-4] + b'Old1')
+                self.assertEqual(replies[-1][4], 4)
+        good, replies, response = self.session(**callbacks)
+        good.deliver(response)
+        self.assertEqual(replies[-3][4], 3)
+        self.assertEqual(str(good.account.address), '10.243.84.10')
 
     def open_link(self, session, sent):
         ccp, ipcp = sent[-2:]

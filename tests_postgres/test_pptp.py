@@ -344,9 +344,14 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
         with TemporaryDirectory() as temporary, patch.dict(host['read_state'].__globals__, {'STATE': Path(temporary)}):
             host['save_state'](state)
             view = json.loads((self.runtime / 'accounts.json').read_text())
-            self.assertEqual(view, {'enabled': True, 'peers': {'gateway': state['peers']['gateway']}})
+            self.assertEqual(view, {'enabled': True, 'peers': {'gateway': state['peers']['gateway']},
+                                    'inactive_usernames': [BANK_SERIAL]})
+            accounts = pptp_ppp.Accounts(self.runtime / 'accounts.json')
+            self.assertEqual(accounts.lookup(BANK_SERIAL), (None, True))
+            self.assertEqual(accounts.lookup('unknown'), (None, False))
             host['save_state']({**state, 'enabled': False})
-            self.assertEqual(json.loads((self.runtime / 'accounts.json').read_text()), {'enabled': False, 'peers': {}})
+            self.assertEqual(json.loads((self.runtime / 'accounts.json').read_text()),
+                             {'enabled': False, 'peers': {}, 'inactive_usernames': []})
 
     def test_reapplying_firewall_preserves_only_configured_live_tunnels(self):
         host = self.load_host()

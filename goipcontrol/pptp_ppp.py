@@ -9,6 +9,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import secrets
 from struct import pack, unpack_from
 import subprocess
@@ -17,6 +18,7 @@ from goipcore import pptp, pptp_crypto
 
 
 LOG = logging.getLogger('opengoip.pptp')
+USERNAME = re.compile('[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
 LCP = 0xc021
 CHAP = 0xc223
 CCP = 0x80fd
@@ -82,21 +84,25 @@ class Accounts:
         self.dummy_hash = secrets.token_bytes(16)
 
     def get(self, username):
+        account, _ = self.lookup(username)
+        return account
+
+    def lookup(self, username):
         try:
             state = json.loads(self.path.read_text())
             if not state['enabled']:
-                return None
+                return None, None
             revoked = set(state.get('revoked', ()))
-            matching = [peer for ident, peer in state['peers'].items()
-                        if ident not in revoked and peer.get('username') == username and peer.get('nt_hash')]
+            named = [(ident, peer) for ident, peer in state['peers'].items() if peer.get('username') == username]
+            matching = [peer for ident, peer in named if ident not in revoked and peer.get('nt_hash')]
             if len(matching) == 1:
                 address = ipaddress.IPv4Address(matching[0]['address'])
                 nt_hash = bytes.fromhex(matching[0]['nt_hash'])
                 if len(nt_hash) == 16 and 10 <= int(address) - int(POOL.network_address) < 250:
-                    return Account(nt_hash, address)
+                    return Account(nt_hash, address), True
+            return None, bool(named) or username in state.get('inactive_usernames', ())
         except (OSError, ValueError, TypeError, KeyError):
-            return None
-        return None
+            return None, None
 
     def claim(self, address, session):
         previous = self.claimed.get(address)
@@ -168,10 +174,11 @@ def ipv4_matches(packet, address, offset):
 
 
 class PppSession:
-    def __init__(self, accounts, transmit, make_link=Tun, *, on_authenticated=None, on_auth_failure=None):
+    def __init__(self, accounts, transmit, make_link=Tun, *, auth_blocked=None, on_authenticated=None, on_auth_failure=None):
         self.accounts = accounts
         self.transmit = transmit
         self.make_link = make_link
+        self.auth_blocked = auth_blocked
         self.on_authenticated = on_authenticated
         self.on_auth_failure = on_auth_failure
         self.loop = asyncio.get_running_loop()
@@ -356,6 +363,10 @@ class PppSession:
         else:
             self.request(LCP, CONFIGURE, b''.join(allowed))
 
+    def deny_authentication(self, ident):
+        self.send(CHAP, 4, ident, b'E=691 R=0 C=' + self.challenge.hex().upper().encode() + b' V=3 M=Access denied')
+        self.done.set()
+
     def authenticate(self, ident, body):
         if self.chap_success is not None:
             previous_id, previous_body, success = self.chap_success
@@ -373,17 +384,24 @@ class PppSession:
             username = raw_name.decode('ascii')
         except UnicodeError:
             username = ''
-        account = self.accounts.get(username) if username else None
+        del self.pending[CHAP]
+        if not USERNAME.fullmatch(username):
+            self.deny_authentication(ident)
+            if self.on_auth_failure is not None:
+                self.on_auth_failure('', None)
+            return
+        account, known = self.accounts.lookup(username)
+        if self.auth_blocked is not None and self.auth_blocked(username, known):
+            self.deny_authentication(ident)
+            return
         challenge = pptp_crypto.challenge_hash(body[1:17], self.challenge, raw_name)
         password_hash = account.nt_hash if account else self.accounts.dummy_hash
         expected = pptp_crypto.nt_response(password_hash, challenge)
-        del self.pending[CHAP]
         valid = hmac.compare_digest(expected, body[25:49])
         if not valid or account is None:
-            self.send(CHAP, 4, ident, b'E=691 R=0 C=' + self.challenge.hex().upper().encode() + b' V=3 M=Access denied')
-            self.done.set()
+            self.deny_authentication(ident)
             if self.on_auth_failure is not None:
-                self.on_auth_failure(username)
+                self.on_auth_failure(username, known)
             return
         self.account = account
         self.accounts.claim(account.address, self)

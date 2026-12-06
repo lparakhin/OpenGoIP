@@ -6,7 +6,6 @@ import errno
 import ipaddress
 import logging
 import os
-import re
 import secrets
 import signal
 import socket
@@ -19,15 +18,14 @@ from .pptp_ppp import ACCOUNTS_PATH, TUN_DEVICE, Accounts, PppSession
 
 LOG = logging.getLogger('opengoip.pptp')
 MAX_CONNECTIONS = 288
-MAX_CONNECTIONS_PER_IP = 32
 MAX_PENDING_CONNECTIONS = 48
 MAX_PENDING_PER_IP = 8
 PENDING_TIMEOUT = 15
 AUTH_FAILURE_LIMIT = 5
+UNKNOWN_USERNAME_LIMIT = 20
 AUTH_FAILURE_WINDOW = 300
 AUTH_BLOCK_TIME = 900
 MAX_TRACKED_SOURCES = 8192
-USERNAME = re.compile('[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
 START_TIMEOUT = 3
 CALL_TIMEOUT = 10
 CONTROL_TIMEOUT = 10
@@ -179,31 +177,49 @@ class GreCall:
 class AuthFailures:
     def __init__(self):
         self.failures = OrderedDict()
+        self.unknown = OrderedDict()
         self.blocked = OrderedDict()
 
-    def is_blocked(self, peer, now):
+    def is_blocked(self, peer, username, known, now):
         while self.blocked and next(iter(self.blocked.values())) <= now:
             self.blocked.popitem(last=False)
-        return peer in self.blocked
+        return (peer, username) in self.blocked or known is False and (peer, None) in self.blocked
 
-    def record(self, peer, now):
-        if self.is_blocked(peer, now):
-            return False
+    def block(self, key, now):
+        self.blocked[key] = now + AUTH_BLOCK_TIME
+        if len(self.blocked) > MAX_TRACKED_SOURCES:
+            self.blocked.popitem(last=False)
+
+    def record(self, peer, username, known, now):
+        if known is None or self.is_blocked(peer, username, known, now):
+            return False, False
         cutoff = now - AUTH_FAILURE_WINDOW
         while self.failures and next(iter(self.failures.values()))[-1] <= cutoff:
             self.failures.popitem(last=False)
-        recent = self.failures.pop(peer, deque())
+        pair = peer, username
+        recent = self.failures.pop(pair, deque())
         while recent and recent[0] <= cutoff:
             recent.popleft()
         recent.append(now)
-        if len(recent) >= AUTH_FAILURE_LIMIT:
-            self.blocked[peer] = now + AUTH_BLOCK_TIME
-            if len(self.blocked) > MAX_TRACKED_SOURCES:
-                self.blocked.popitem(last=False)
+        pair_blocked = len(recent) >= AUTH_FAILURE_LIMIT
+        if pair_blocked:
+            self.block(pair, now)
+        else:
+            self.failures[pair] = recent
+            if len(self.failures) > MAX_TRACKED_SOURCES:
+                self.failures.popitem(last=False)
+        spray_blocked = known is False and self.record_unknown(peer, username, now, cutoff)
+        return pair_blocked, spray_blocked
+
+    def record_unknown(self, peer, username, now, cutoff):
+        names = {name: seen for name, seen in self.unknown.pop(peer, {}).items() if seen > cutoff}
+        names[username] = now
+        if len(names) >= UNKNOWN_USERNAME_LIMIT:
+            self.block((peer, None), now)
             return True
-        self.failures[peer] = recent
-        if len(self.failures) > MAX_TRACKED_SOURCES:
-            self.failures.popitem(last=False)
+        self.unknown[peer] = names
+        if len(self.unknown) > MAX_TRACKED_SOURCES:
+            self.unknown.popitem(last=False)
         return False
 
 
@@ -219,15 +235,11 @@ class PptpServer:
     async def connect(self, reader, writer):
         task = asyncio.current_task()
         connection = ControlConnection(self, reader, writer)
-        if self.auth_failures.is_blocked(connection.peer, connection.accepted_at):
-            writer.close()
-            return
         live = [current for current in self.connections.values() if not current.writer.is_closing()]
-        source_connections = [current for current in live if current.peer == connection.peer]
         pending = [current for current in live if not current.authenticated]
         # Allow one closing socket to overlap admission while its call is released.
-        if (len(self.connections) > MAX_CONNECTIONS or len(source_connections) >= MAX_CONNECTIONS_PER_IP
-                or sum(not current.authenticated for current in source_connections) >= MAX_PENDING_PER_IP):
+        if (len(self.connections) > MAX_CONNECTIONS
+                or sum(current.peer == connection.peer for current in pending) >= MAX_PENDING_PER_IP):
             writer.close()
             return
         if len(pending) >= MAX_PENDING_CONNECTIONS:
@@ -241,14 +253,16 @@ class PptpServer:
         finally:
             del self.connections[task]
 
-    def auth_failed(self, connection, username):
-        username = username if USERNAME.fullmatch(username) else '<invalid>'
-        LOG.info('PPTP CHAP failed from %s for %s.', connection.peer, username)
-        if self.auth_failures.record(connection.peer, asyncio.get_running_loop().time()):
-            LOG.warning('PPTP blocked %s for %d seconds after repeated CHAP failures.', connection.peer, AUTH_BLOCK_TIME)
-            for other in self.connections.values():
-                if other is not connection and other.peer == connection.peer:
-                    other.expire_pending()
+    def auth_failed(self, peer, username, known):
+        LOG.info('PPTP CHAP failed from %s for %s.', peer, username or '<invalid>')
+        if not username:
+            return
+        pair_blocked, spray_blocked = self.auth_failures.record(peer, username, known, asyncio.get_running_loop().time())
+        if pair_blocked:
+            LOG.warning('PPTP blocked %s for %s for %d seconds after repeated CHAP failures.',
+                        peer, username, AUTH_BLOCK_TIME)
+        if spray_blocked:
+            LOG.warning('PPTP blocked unknown usernames from %s for %d seconds.', peer, AUTH_BLOCK_TIME)
 
     def receive(self, peer, packet):
         call = self.calls.get((peer, packet.call_id))
@@ -282,6 +296,9 @@ class ControlConnection:
         if self.pending_timer is not None:
             self.pending_timer.cancel()
             self.pending_timer = None
+
+    def auth_blocked(self, username, known):
+        return self.server.auth_failures.is_blocked(self.peer, username, known, asyncio.get_running_loop().time())
 
     def expire_pending(self):
         if self.authenticated or self.writer.is_closing():
@@ -377,8 +394,9 @@ class ControlConnection:
             await self.reply(pptp.Control.OUTGOING_REPLY, pptp.call_reply(0, peer_id, result=7))
             return
         channel = self.server.make_channel(self.server.accounts, self.send_frame,
+                                           auth_blocked=self.auth_blocked,
                                            on_authenticated=self.cancel_pending_timer,
-                                           on_auth_failure=lambda name: self.server.auth_failed(self, name))
+                                           on_auth_failure=lambda name, known: self.server.auth_failed(self.peer, name, known))
         call_id = secrets.randbelow(65535) + 1
         while (self.peer, call_id) in self.server.calls:
             call_id = secrets.randbelow(65535) + 1
