@@ -27055,7 +27055,7 @@
     "/api/v1/server/pptp": {
       "get": {
         "summary": "Read native PPTP service and device status",
-        "description": "HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, automatic RADMIN enrollment status, startup diagnostics, and managed TCP 1723 and GRE rule status on the VPS. SIM settings include per-device base IDs and transports, firmware base ports, and listener ports.",
+        "description": "HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, automatic RADMIN enrollment status, startup diagnostics, and managed TCP 1723 and GRE rule status on the VPS. SIM settings include per-device base IDs and transports, firmware base ports, and listener ports. Recent session_replacements include the username, previous_ip, new_ip, throttled flag, and observed_at in Unix seconds.",
         "responses": {
           "200": {
             "description": "Success",
@@ -27310,7 +27310,7 @@
     "/api/v1/server/pptp/status": {
       "get": {
         "summary": "Read live PPTP and Remote SIM listener status",
-        "description": "HTTPS administrator session only. Returns starting, running, stopping, failed, offline, disabled, or unknown PPTP state, the startup reason, live Remote SIM sockets, firewall state, and current tunnel connections.",
+        "description": "HTTPS administrator session only. Returns starting, running, stopping, failed, offline, disabled, or unknown PPTP state, the startup reason, live Remote SIM sockets, firewall state, current tunnel connections, and recent session_replacements with the username, both source IPv4 addresses, throttled flag, and timestamp.",
         "responses": {
           "200": {
             "description": "Success",

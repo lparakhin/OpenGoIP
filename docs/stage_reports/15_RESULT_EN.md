@@ -935,3 +935,11 @@ The listener blocks a source IPv4 address and username pair for 15 minutes after
 | Requirements | Verification |
 |---|---|
 | SEC-03, OPS-04 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` cover same-address CHAP, early rejection before password verification, distinct unknown usernames, revoked usernames, and 33 authenticated connection fixtures from one IPv4 address. In a separate loopback test, 20 clients completed CHAP, closed their TCP connections, and completed CHAP again. Each group needed 12 retries. Physical devices and the site NAT still require a field test. |
+
+## PPTP tunnel setup and replacement rate
+
+The PPTP nftables table keeps the per-source SYN limit. The listener uses shared admission and pending connection limits. The PPP session runs the `ip` and `nft` operations through asynchronous child processes. A replacement waits for the previous TUN and peer rule to close before it opens a new tunnel on the assigned address. From the fourth valid replacement attempt in five minutes, the listener allows one replacement every 30 seconds per account. The device page and journal report the username and both source IPv4 addresses. [PPP](../../goipcontrol/pptp_ppp.py) · [Firewall and status](../../deploy/native/opengoip-pptp) · [Portal](../../portal/app.js)
+
+| Requirements | Verification |
+|---|---|
+| SEC-03, OPS-04 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh --ui` check setup ordering, CHAP limits, alert validation, and Device VPN refresh. A loopback load test completed 50 concurrent CHAP, CCP, and IPCP exchanges with three delayed child processes per simulated TUN. It completed in 0.58 seconds, with a maximum event loop delay of 89 ms above the 10 ms measurement interval. Physical tunnel setup and field checks remain open. |

@@ -180,3 +180,5 @@ The PPTP firewall limits new TCP connections. The listener limits concurrent ses
 The PPTP listener runs under a dedicated service account and reads a limited account file. The listener enforces authentication deadlines, replaces the oldest pending connection when the global pending limit is reached, and blocks repeated CHAP failures by source. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-service-account-and-authentication-limits)
 
 PPTP now limits CHAP failures by source IPv4 address and username. It limits attempts for distinct unknown usernames separately. Authenticated connections behind one NAT share the global connection limit. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-authentication-behind-nat)
+
+PPTP uses a per-source SYN limit and asynchronous commands for tunnel setup and cleanup. Device VPN shows a warning when valid logins try to replace one account session repeatedly. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-tunnel-setup-and-replacement-rate)

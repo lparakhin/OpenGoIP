@@ -5,6 +5,7 @@ PartOf=opengoip.target
 [Service]
 Type=exec
 EnvironmentFile=/etc/opengoip/pptp.env
+SupplementaryGroups=opengoip-pptp
 StateDirectory=opengoip-pptp
 StateDirectoryMode=0700
 UMask=0077

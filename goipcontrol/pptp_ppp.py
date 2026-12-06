@@ -1,7 +1,9 @@
 """PPP session for the OpenGoIP PPTP transport and its Linux IPv4 interface."""
 
 import asyncio
-from dataclasses import dataclass
+from collections import deque
+from contextlib import suppress
+from dataclasses import dataclass, field
 import fcntl
 import hmac
 import ipaddress
@@ -13,6 +15,8 @@ import re
 import secrets
 from struct import pack, unpack_from
 import subprocess
+from tempfile import NamedTemporaryFile
+from time import monotonic, time
 
 from goipcore import pptp, pptp_crypto
 
@@ -38,6 +42,9 @@ MTU = 1400
 ACCOUNTS_PATH = Path('/run/opengoip-pptp/accounts.json')
 TUN_DEVICE = Path('/dev/net/tun')
 FIREWALL_HOOK = '/usr/local/libexec/opengoip-pptp'
+REPLACEMENT_ALERTS = Path('/run/opengoip-pptp-status/replacements.json')
+REPLACEMENT_WINDOW = 300
+REPLACEMENT_COOLDOWN = 30
 AUTH_TIMEOUT = 8
 NEGOTIATION_TIMEOUT = 45
 RETRY_INTERVAL = 3
@@ -77,10 +84,20 @@ class Account:
     address: ipaddress.IPv4Address
 
 
+@dataclass
+class Replacements:
+    attempts: deque = field(default_factory=lambda: deque(maxlen=4))
+    last_replacement: float = float('-inf')
+    last_warning: float = float('-inf')
+
+
 class Accounts:
-    def __init__(self, path=ACCOUNTS_PATH):
+    def __init__(self, path=ACCOUNTS_PATH, alerts_path=None):
         self.path = path
+        self.alerts_path = alerts_path
         self.claimed = {}
+        self.replacements = {}
+        self.alerts = {}
         self.dummy_hash = secrets.token_bytes(16)
 
     def get(self, username):
@@ -104,19 +121,65 @@ class Accounts:
         except (OSError, ValueError, TypeError, KeyError):
             return None, None
 
-    def claim(self, address, session):
+    def claim(self, address, username, session):
         previous = self.claimed.get(address)
+        if previous is not None and not previous.done.is_set():
+            if not self.allow_replacement(username, previous.peer, session.peer):
+                return False, None
         self.claimed[address] = session
-        if previous is not None and previous is not session:
-            previous.finish()
+        return True, previous.finish() if previous is not None else None
+
+    def allow_replacement(self, username, previous_ip, new_ip):
+        now = monotonic()
+        history = self.replacements.setdefault(username, Replacements())
+        history.attempts.append(now)
+        frequent = len(history.attempts) == history.attempts.maxlen and now - history.attempts[0] < REPLACEMENT_WINDOW
+        throttled = frequent and now - history.last_replacement < REPLACEMENT_COOLDOWN
+        if frequent:
+            if now - history.last_warning >= REPLACEMENT_COOLDOWN:
+                LOG.warning('PPTP frequent session replacements for %s: %s to %s (%s).',
+                            username, previous_ip, new_ip, 'limited' if throttled else 'allowed')
+                history.last_warning = now
+            if self.alerts_path is not None:
+                observed_at = int(time())
+                self.alerts = {name: alert for name, alert in self.alerts.items()
+                               if name != username and observed_at - alert['observed_at'] < REPLACEMENT_WINDOW}
+                self.alerts[username] = {'username': username, 'previous_ip': previous_ip, 'new_ip': new_ip,
+                                         'throttled': throttled, 'observed_at': observed_at}
+                self.publish_alerts()
+        if not throttled:
+            history.last_replacement = now
+        return not throttled
+
+    def publish_alerts(self):
+        try:
+            with NamedTemporaryFile(mode='w', dir=self.alerts_path.parent, delete=False) as pending:
+                try:
+                    json.dump(list(self.alerts.values())[-32:], pending)
+                    pending.flush()
+                    os.fchmod(pending.fileno(), 0o640)
+                    os.replace(pending.name, self.alerts_path)
+                finally:
+                    Path(pending.name).unlink(missing_ok=True)
+        except OSError:
+            LOG.error('Could not publish PPTP session replacement alerts.')
 
     def release(self, address, session):
         if self.claimed.get(address) is session:
             del self.claimed[address]
 
 
-def run_network(*args):
-    subprocess.run(args, check=True, timeout=3, stdin=subprocess.DEVNULL)
+async def run_network(*args):
+    process = await asyncio.create_subprocess_exec(*args, stdin=subprocess.DEVNULL)
+    try:
+        returncode = await asyncio.wait_for(process.wait(), 3)
+    except (TimeoutError, asyncio.CancelledError):
+        with suppress(ProcessLookupError):
+            process.kill()
+        await process.wait()
+        raise
+    if returncode:
+        raise subprocess.CalledProcessError(returncode, args)
 
 
 class Tun:
@@ -124,20 +187,22 @@ class Tun:
         self.address = address
         self.loop = asyncio.get_running_loop()
         self.receive = receive
-        self.fd = os.open(TUN_DEVICE, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
-        try:
-            ifreq = fcntl.ioctl(self.fd, TUNSETIFF, pack('16sH22x', b'ogpptp%d', IFF_TUN | IFF_NO_PI))
-            self.name = ifreq[:16].split(b'\0', 1)[0].decode('ascii')
-            run_network('/usr/sbin/ip', '-4', 'address', 'add', str(LOCAL), 'peer', f'{address}/32', 'dev', self.name)
-            run_network('/usr/sbin/ip', 'link', 'set', 'dev', self.name, 'mtu', str(min(MTU, mru)), 'up')
-            self.firewall('peer-up')
-            self.loop.add_reader(self.fd, self.read)
-        except BaseException:
-            os.close(self.fd)
-            raise
+        self.mru = mru
+        self.fd = None
+        self.peer_rule_started = False
 
-    def firewall(self, action):
-        run_network('/usr/bin/python3', '-I', FIREWALL_HOOK, action, self.name, str(LOCAL), str(self.address))
+    async def open(self):
+        self.fd = os.open(TUN_DEVICE, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
+        ifreq = fcntl.ioctl(self.fd, TUNSETIFF, pack('16sH22x', b'ogpptp%d', IFF_TUN | IFF_NO_PI))
+        self.name = ifreq[:16].split(b'\0', 1)[0].decode('ascii')
+        await run_network('/usr/sbin/ip', '-4', 'address', 'add', str(LOCAL), 'peer', f'{self.address}/32', 'dev', self.name)
+        await run_network('/usr/sbin/ip', 'link', 'set', 'dev', self.name, 'mtu', str(min(MTU, self.mru)), 'up')
+        self.peer_rule_started = True
+        await self.firewall('peer-up')
+        self.loop.add_reader(self.fd, self.read)
+
+    async def firewall(self, action):
+        await run_network('/usr/bin/python3', '-I', FIREWALL_HOOK, action, self.name, str(LOCAL), str(self.address))
 
     def read(self):
         try:
@@ -158,14 +223,18 @@ class Tun:
         except BlockingIOError:
             pass
 
-    def close(self):
+    async def close(self):
+        if self.fd is None:
+            return
         self.loop.remove_reader(self.fd)
         try:
-            self.firewall('peer-down')
+            if self.peer_rule_started:
+                await self.firewall('peer-down')
         except (OSError, subprocess.SubprocessError):
             LOG.error('Could not remove the firewall entry for %s.', self.name)
         finally:
             os.close(self.fd)
+            self.fd = None
 
 
 def ipv4_matches(packet, address, offset):
@@ -174,10 +243,12 @@ def ipv4_matches(packet, address, offset):
 
 
 class PppSession:
-    def __init__(self, accounts, transmit, make_link=Tun, *, auth_blocked=None, on_authenticated=None, on_auth_failure=None):
+    def __init__(self, accounts, transmit, make_link=Tun, *, peer=None, auth_blocked=None,
+                 on_authenticated=None, on_auth_failure=None):
         self.accounts = accounts
         self.transmit = transmit
         self.make_link = make_link
+        self.peer = peer
         self.auth_blocked = auth_blocked
         self.on_authenticated = on_authenticated
         self.on_auth_failure = on_auth_failure
@@ -190,6 +261,10 @@ class PppSession:
         self.identifier = 0
         self.account = None
         self.link = None
+        self.link_setup = None
+        self.cleanup = None
+        self.previous_cleanup = None
+        self.early_packets = deque(maxlen=32)
         self.magic = secrets.token_bytes(4)
         self.peer_mru = MTU
         self.our_mru = MTU
@@ -279,7 +354,7 @@ class PppSession:
             if protocol in self.peer_options and self.peer_options[protocol] == body:
                 self.send(protocol, ACK, ident, body)
                 return
-            if self.link is not None or protocol == LCP and self.challenge is not None:
+            if self.link is not None or self.link_setup is not None or protocol == LCP and self.challenge is not None:
                 self.done.set()
                 return
             reply, result = self.evaluate(protocol, body)
@@ -303,14 +378,32 @@ class PppSession:
         if self.challenge is None and LCP in self.our_acks and LCP in self.peer_options:
             self.challenge = secrets.token_bytes(16)
             self.request(CHAP, 1, b'\x10' + self.challenge + b'OpenGoIP')
-        if self.account and self.link is None and {CCP, IPCP} <= self.our_acks and {CCP, IPCP} <= self.peer_options.keys():
+        if (self.account and self.link is None and self.link_setup is None and not self.done.is_set()
+                and {CCP, IPCP} <= self.our_acks and {CCP, IPCP} <= self.peer_options.keys()):
             # A Configure-Request selects the decompressor at its sender.
             transmit_key, receive_key = self.mppe_keys
             self.transmit_mppe = pptp_crypto.StatelessMppe(transmit_key[:MPPE_KEY_LENGTHS[self.peer_options[CCP]]])
             self.receive_mppe = pptp_crypto.StatelessMppe(receive_key[:MPPE_KEY_LENGTHS[self.receive_mppe_option]])
-            self.link = self.make_link(self.account.address, self.peer_mru, self.send_ip)
-            self.timer.cancel()
-            self.timer = self.loop.call_later(LCP_ECHO_INTERVAL, self.echo)
+            self.link_setup = self.loop.create_task(self.open_link(self.account.address))
+
+    async def open_link(self, address):
+        link = self.make_link(address, self.peer_mru, self.send_ip)
+        try:
+            if self.previous_cleanup is not None:
+                await asyncio.shield(self.previous_cleanup)
+            await link.open()
+            if not self.done.is_set():
+                self.link = link
+                while self.early_packets:
+                    link.send(self.early_packets.popleft())
+                self.timer.cancel()
+                self.timer = self.loop.call_later(LCP_ECHO_INTERVAL, self.echo)
+        except (OSError, subprocess.SubprocessError):
+            LOG.error('The PPTP session could not configure or use its IPv4 tunnel.')
+            self.done.set()
+        finally:
+            if self.link is not link:
+                await link.close()
 
     def evaluate(self, protocol, body):
         offered = list(options(body))
@@ -403,8 +496,12 @@ class PppSession:
             if self.on_auth_failure is not None:
                 self.on_auth_failure(username, known)
             return
+        accepted, previous_cleanup = self.accounts.claim(account.address, username, self)
+        if not accepted:
+            self.deny_authentication(ident)
+            return
         self.account = account
-        self.accounts.claim(account.address, self)
+        self.previous_cleanup = previous_cleanup
         if self.on_authenticated is not None:
             self.on_authenticated()
         hash_hash = pptp_crypto.md4(password_hash)
@@ -420,7 +517,7 @@ class PppSession:
             self.transmit(ppp_packet(MPPE, self.transmit_mppe.encrypt(pack('!H', IPV4) + packet)))
 
     def receive_ip(self, packet):
-        if self.link is None:
+        if self.receive_mppe is None:
             return
         result = self.receive_mppe.decrypt(packet)
         if result is None:
@@ -428,24 +525,40 @@ class PppSession:
         protocol, body = ppp_protocol(result)
         if protocol == IPV4 and len(body) <= self.our_mru and ipv4_matches(body, self.account.address, 12):
             self.missed_echoes = 0
-            self.link.send(body)
+            if self.link is not None:
+                self.link.send(body)
+            elif len(self.early_packets) < self.early_packets.maxlen:
+                self.early_packets.append(body)
 
     async def wait(self):
         await self.done.wait()
 
     def finish(self):
+        if self.cleanup is not None:
+            return self.cleanup
         self.done.set()
+        self.early_packets.clear()
         if self.timer is not None:
             self.timer.cancel()
             self.timer = None
         link, self.link = self.link, None
         account, self.account = self.account, None
+        if self.link_setup is not None and not self.link_setup.done():
+            self.link_setup.cancel()
+        self.cleanup = self.loop.create_task(self.close_link(account, link))
+        return self.cleanup
+
+    async def close_link(self, account, link):
         try:
+            if self.link_setup is not None:
+                await asyncio.gather(self.link_setup, return_exceptions=True)
             if link is not None:
-                link.close()
+                await link.close()
+            if self.previous_cleanup is not None:
+                await asyncio.shield(self.previous_cleanup)
         finally:
             if account is not None:
                 self.accounts.release(account.address, self)
 
     async def close(self):
-        self.finish()
+        await asyncio.shield(self.finish())

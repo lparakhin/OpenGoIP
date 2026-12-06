@@ -13,7 +13,7 @@ from struct import pack, unpack, unpack_from
 
 from goipcore import pptp
 
-from .pptp_ppp import ACCOUNTS_PATH, TUN_DEVICE, Accounts, PppSession
+from .pptp_ppp import ACCOUNTS_PATH, REPLACEMENT_ALERTS, TUN_DEVICE, Accounts, PppSession
 
 
 LOG = logging.getLogger('opengoip.pptp')
@@ -226,7 +226,7 @@ class AuthFailures:
 class PptpServer:
     def __init__(self, send_gre, accounts=None, make_channel=PppSession):
         self.send_gre = send_gre
-        self.accounts = accounts if accounts is not None else Accounts()
+        self.accounts = accounts if accounts is not None else Accounts(alerts_path=REPLACEMENT_ALERTS)
         self.make_channel = make_channel
         self.connections = {}
         self.calls = {}
@@ -339,10 +339,8 @@ class ControlConnection:
             pass
         finally:
             self.cancel_pending_timer()
-            try:
-                await self.close_call()
-            finally:
-                self.writer.close()
+            self.writer.close()
+            await self.close_call()
 
     async def run_established(self):
         echo = None
@@ -394,6 +392,7 @@ class ControlConnection:
             await self.reply(pptp.Control.OUTGOING_REPLY, pptp.call_reply(0, peer_id, result=7))
             return
         channel = self.server.make_channel(self.server.accounts, self.send_frame,
+                                           peer=self.peer,
                                            auth_blocked=self.auth_blocked,
                                            on_authenticated=self.cancel_pending_timer,
                                            on_auth_failure=lambda name, known: self.server.auth_failed(self.peer, name, known))

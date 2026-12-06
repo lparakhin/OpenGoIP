@@ -173,6 +173,8 @@ class PptpTests(PostgresCase):
             'available': True, 'active': False, 'enabled': True, 'listener_state': 'starting', 'peers': [],
             'server': '192.0.2.10', 'sim_server': '10.243.84.1',
             'sim_listener': {'listening': ['tcp_rc4', 'unrelated'], 'error': None, 'private': PASSWORD},
+            'session_replacements': [{'username': GATEWAY_SERIAL, 'previous_ip': '192.0.2.11',
+                                      'new_ip': '192.0.2.12', 'throttled': True, 'observed_at': 123, 'private': PASSWORD}],
         }})
         with self.client() as client, patch.object(pptp_api, 'service', return_value=current):
             self.login(client, 'viewer')
@@ -187,6 +189,10 @@ class PptpTests(PostgresCase):
             status = client.get(pptp_api.STATUS)
             self.assertEqual(status.json()['listener_state'], 'starting')
             self.assertEqual(status.json()['sim_listener'], {'listening': ['tcp_rc4'], 'error': None})
+            self.assertEqual(status.json()['session_replacements'], [
+                {'username': GATEWAY_SERIAL, 'previous_ip': '192.0.2.11', 'new_ip': '192.0.2.12',
+                 'throttled': True, 'observed_at': 123},
+            ])
             self.assertNotIn('sim_settings', status.json())
             self.assertNotIn(PASSWORD, status.text)
             root = client.get(pptp_api.ROOT)
@@ -390,7 +396,7 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
                 syn = 'ip daddr 192.0.2.10 tcp dport 1723 ct state new tcp flags & (fin | syn | rst | ack) == syn'
                 self.assertIn(syn + ' update @pptp_client_rate'
                               ' { ip saddr limit rate over 4/second burst 24 packets } counter drop', ruleset)
-                self.assertIn(syn + ' limit rate over 32/second burst 64 packets counter drop', ruleset)
+                self.assertNotIn(syn + ' limit rate', ruleset)
                 self.assertIn('elements = { 6 . 10.243.84.10 }', ruleset)
                 self.assertNotIn('10.243.84.11', ruleset)
                 self.assertNotIn('8 . 10.243.84.10', ruleset)
@@ -399,6 +405,18 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
                 with self.assertRaises(host['RequestError']) as unverified:
                     host['apply_firewall'](state, '192.0.2.10')
                 self.assertEqual(unverified.exception.status, 503)
+
+    def test_replacement_status_is_recent_and_refuses_symlinks(self):
+        host = self.load_host()
+        path = self.runtime / 'replacements.json'
+        alert = {'username': GATEWAY_SERIAL, 'previous_ip': '192.0.2.11', 'new_ip': '192.0.2.12',
+                 'throttled': False, 'observed_at': 1000}
+        path.write_text(json.dumps([{**alert, 'observed_at': 600}, {**alert, 'address': PASSWORD}]))
+        with patch.dict(host['recent_replacements'].__globals__, {'REPLACEMENT_ALERTS': path, 'time': lambda: 1001}):
+            self.assertEqual(host['recent_replacements'](), [alert])
+            original = path.rename(self.runtime / 'original')
+            path.symlink_to(original)
+            self.assertEqual(host['recent_replacements'](), [])
 
     def test_failed_listener_restart_restores_last_saved_state(self):
         host = self.load_host()

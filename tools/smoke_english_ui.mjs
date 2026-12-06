@@ -122,6 +122,12 @@ try {
       document.querySelector('#pptp-start').click();
       assert.equal(document.querySelector('#pptp-listener').textContent, 'Starting');
       await waitFor(() => document.querySelector('#pptp-listener')?.textContent === 'Running', 'PPTP startup retry');
+      assert.equal(document.querySelector('#pptp-replacements').hidden, true);
+      pptp.session_replacements = [{username: pptpSerial, previous_ip: '192.0.2.100', new_ip: '192.0.2.200',
+        throttled: true, observed_at: 1700000000}];
+      await waitFor(() => !document.querySelector('#pptp-replacements')?.hidden, 'PPTP replacement warning');
+      assert.match(document.querySelector('#pptp-replacement-list').textContent, /192\.0\.2\.100 → 192\.0\.2\.200/);
+      assert.match(document.querySelector('#pptp-replacement-list').textContent, /Replacement limited/);
       assert.equal(document.querySelector('#pptp-sim-settings').hidden, true);
       assert.match(document.querySelector('#pptp-sim-diagnostic').textContent, /Remote SIM listener service is not running/);
       pptp.sim_listener = {listening: ['tcp', 'tcp_rc4'], error: null};
