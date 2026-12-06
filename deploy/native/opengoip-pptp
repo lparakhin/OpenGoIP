@@ -200,7 +200,7 @@ def firewall_status(timeout=2):
     try:
         return json.loads(command(PORTS, 'pptp-status', timeout=timeout).stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
-        return {'backend': 'unknown', 'tcp_1723': 'unknown', 'gre': 'unknown'}
+        return {'backend': 'unknown', 'tcp_1723': 'unknown', 'gre': 'unknown', 'source_guard': 'unknown'}
 
 
 def active_accounts(state):
@@ -408,6 +408,8 @@ def apply_firewall(state, public):
         raise RequestError(409, 'PPTP stopped while the firewall rules were being applied.')
     if any(current['firewall'][key] not in ('present', 'not_required') for key in ('tcp_1723', 'gre')):
         raise RequestError(503, 'PPTP ingress rules could not be verified.')
+    if current['firewall'].get('source_guard') != 'present':
+        raise RequestError(503, 'The tunnel source guard could not be verified.')
     return current
 
 

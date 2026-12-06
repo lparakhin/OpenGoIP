@@ -184,3 +184,5 @@ PPTP now limits CHAP failures by source IPv4 address and username. It limits att
 PPTP uses a per-source SYN limit and asynchronous commands for tunnel setup and cleanup. Device VPN shows a warning when valid logins try to replace one account session repeatedly. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-tunnel-setup-and-replacement-rate)
 
 The native device listeners verify each PPTP source against the assigned device address in PostgreSQL. The listener admits up to 24 pending connections per source IPv4 address. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-device-source-policy)
+
+Device VPN checks the nftables tunnel source rules and shows how to restore them if they are missing. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-source-guard-status)

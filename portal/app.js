@@ -234,6 +234,8 @@ async function pptpPage(spec,ticket){
       <div class="module-row"><span>Firewall backend</span><span id="pptp-firewall-backend"></span></div>
       <div class="module-row"><span>TCP 1723</span><span id="pptp-firewall-tcp"></span></div>
       <div class="module-row"><span>GRE (IP protocol 47)</span><span id="pptp-firewall-gre"></span></div>
+      <div class="module-row"><span>Tunnel source guard <code>opengoip_pptp_source</code></span><span id="pptp-firewall-source-guard"></span></div>
+      <p class="notice" id="pptp-firewall-source-help" role="status" hidden></p>
       <div class="module-row"><small>OpenGoIP manages these rules on the VPS. Configure the provider firewall separately.</small></div>
       <p class="notice" id="pptp-firewall-result" role="status" hidden></p>
     </section>
@@ -328,6 +330,13 @@ async function pptpPage(spec,ticket){
     writeText('#pptp-firewall-backend',({nftables:'nftables',ufw:'UFW',firewalld:'firewalld'})[firewall.backend]||'Unavailable');
     writeText('#pptp-firewall-tcp',ruleLabel(firewall.tcp_1723));
     writeText('#pptp-firewall-gre',ruleLabel(firewall.gre));
+    writeText('#pptp-firewall-source-guard',({present:'Rules present',missing:'Rules missing or incomplete'})[firewall.source_guard]||'Status unavailable');
+    let sourceHelp = '';
+    if(firewall.source_guard==='missing'){
+      sourceHelp = live.active ? 'Select Apply firewall rules to restore the tunnel source guard.' :
+        'Run sudo systemctl restart opengoip-ports.service on the VPS to restore the tunnel source guard.';
+    }
+    writeNotice('#pptp-firewall-source-help',sourceHelp);
     const alerts=live.session_replacements||[];
     $('#pptp-replacements').hidden=!alerts.length;
     const replacementList=$('#pptp-replacement-list');
