@@ -1,6 +1,7 @@
 import asyncio
 import errno
 import json
+import os
 from pathlib import Path
 import socket
 import struct
@@ -26,13 +27,30 @@ class WireTests(unittest.TestCase):
         failures = {(errno.EPERM, 'gre'): 'gre_permission',
                     (errno.EADDRINUSE, 'tcp'): 'tcp_in_use',
                     (errno.EADDRNOTAVAIL, 'tcp'): 'address_unavailable'}
-        with TemporaryDirectory() as temporary, patch.object(pptp_server, 'STATE', Path(temporary) / 'state.json'):
-            for arguments, reason in failures.items():
-                number, transport = arguments
-                error = pptp_server.socket_startup_error(OSError(number, 'Native socket error'), transport)
-                self.assertEqual(error.reason, reason)
-                pptp_server.write_startup_error(error.reason)
-                self.assertEqual((Path(temporary) / 'startup-error').read_text(), reason + '\n')
+        for (number, transport), reason in failures.items():
+            error = pptp_server.socket_startup_error(OSError(number, 'Native socket error'), transport)
+            self.assertEqual(error.reason, reason)
+
+    def test_listener_notifies_systemd_over_a_unix_socket(self):
+        with TemporaryDirectory() as temporary, socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as receiver:
+            addr = str(Path(temporary) / 'notify')
+            receiver.bind(addr)
+            receiver.settimeout(1)
+            with patch.dict(os.environ, {'NOTIFY_SOCKET': addr}):
+                pptp_server.notify_systemd('READY=1')
+                self.assertEqual(receiver.recv(100), b'READY=1')
+
+    def test_chap_failure_window_and_block_expiration(self):
+        failures = pptp_server.AuthFailures()
+        peer = '192.0.2.1'
+        self.assertFalse(failures.record(peer, 0))
+        for now in range(300, 304):
+            self.assertFalse(failures.record(peer, now))
+        self.assertTrue(failures.record(peer, 304))
+        self.assertTrue(failures.is_blocked(peer, 1203))
+        self.assertFalse(failures.is_blocked('192.0.2.2', 1203))
+        self.assertFalse(failures.is_blocked(peer, 1204))
+        self.assertFalse(failures.record(peer, 1204))
 
     def test_control_length_is_checked_before_reading_the_body(self):
         self.assertEqual(pptp.control_header(START[:12]), (pptp.Control.START_REQUEST, 144))
@@ -70,8 +88,10 @@ class WireTests(unittest.TestCase):
 
 
 class MemoryChannel:
-    def __init__(self, send):
+    def __init__(self, send, on_authenticated, on_auth_failure):
         self.send = send
+        self.on_authenticated = on_authenticated
+        self.on_auth_failure = on_auth_failure
         self.account = None
         self.frames = []
         self.started = False
@@ -83,8 +103,11 @@ class MemoryChannel:
     def deliver(self, frame):
         self.frames.append(frame)
 
-    async def close(self):
+    def finish(self):
         self.closed.set()
+
+    async def close(self):
+        self.finish()
 
     async def wait(self):
         await self.closed.wait()
@@ -95,8 +118,8 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         self.channels = []
         self.transmitted = []
 
-        def make_channel(_, send):
-            channel = MemoryChannel(send)
+        def make_channel(_, send, **callbacks):
+            channel = MemoryChannel(send, **callbacks)
             self.channels.append(channel)
             return channel
 
@@ -177,7 +200,7 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         reader, writer = await self.connect()
         await self.open_call(reader, writer)
 
-    async def test_unauthenticated_connections_have_source_and_total_limits(self):
+    async def test_pending_limits_reject_one_source_and_evict_oldest_globally(self):
         with patch.object(pptp_server, 'MAX_PENDING_PER_IP', 1), patch.object(pptp_server, 'MAX_PENDING_CONNECTIONS', 2):
             reader, writer = await self.connect()
             await self.open_call(reader, writer)
@@ -186,13 +209,38 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
 
             other, other_writer = await self.connect('127.0.0.2')
             await self.open_call(other, other_writer)
-            rejected, _ = await self.connect('127.0.0.3')
-            self.assertEqual(await asyncio.wait_for(rejected.read(), 1), b'')
-
-            self.channels[0].account = object()
-            next_reader, next_writer = await self.connect()
+            next_reader, next_writer = await self.connect('127.0.0.3')
             await self.open_call(next_reader, next_writer)
-            self.assertFalse(self.channels[0].closed.is_set())
+            self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
+            self.assertTrue(self.channels[0].closed.is_set())
+            self.assertFalse(self.channels[1].closed.is_set())
+
+    async def test_pending_timer_is_cancelled_after_valid_authentication(self):
+        with patch.object(pptp_server, 'PENDING_TIMEOUT', 0.1):
+            pending, writer = await self.connect()
+            await self.open_call(pending, writer)
+            active, active_writer = await self.connect('127.0.0.2')
+            await self.open_call(active, active_writer)
+            self.channels[1].account = object()
+            self.channels[1].on_authenticated()
+            self.assertEqual(await asyncio.wait_for(pending.read(), 1), b'')
+            self.assertFalse(self.channels[1].closed.is_set())
+            active_writer.write(message(5, b'\x12\x34\x56\x78'))
+            self.assertEqual((await self.read_message(active))[0], 6)
+
+    async def test_chap_block_closes_other_pending_sessions_and_rejects_new_ones(self):
+        existing, writer = await self.connect()
+        await self.open_call(existing, writer)
+        with patch.object(pptp_server, 'AUTH_FAILURE_LIMIT', 1), self.assertLogs(pptp_server.LOG) as logs:
+            failed, failed_writer = await self.connect()
+            await self.open_call(failed, failed_writer)
+            self.channels[1].on_auth_failure('SMB32-fixture')
+            self.assertEqual(await asyncio.wait_for(existing.read(), 1), b'')
+            rejected, _ = await self.connect()
+            self.assertEqual(await asyncio.wait_for(rejected.read(), 1), b'')
+            self.assertIn('PPTP CHAP failed from 127.0.0.1 for SMB32-fixture.', logs.output[0])
+        accepted, accepted_writer = await self.connect('127.0.0.2')
+        await self.open_call(accepted, accepted_writer)
 
     async def test_authenticated_connections_still_count_toward_the_hard_limits(self):
         with patch.object(pptp_server, 'MAX_CONNECTIONS_PER_IP', 1), patch.object(pptp_server, 'MAX_CONNECTIONS', 2):
@@ -323,6 +371,17 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
         self.assertIsNotNone(session.link)
         return session.link
+
+    async def test_ppp_expires_without_chap_and_keeps_authenticated_negotiation(self):
+        with patch.object(pptp_ppp, 'AUTH_TIMEOUT', 0.1):
+            pending, _, response = self.session()
+            active, _, active_response = self.session()
+            active.deliver(active_response)
+            await asyncio.wait_for(pending.wait(), 1)
+            pending.deliver(response)
+            self.assertIsNone(pending.account)
+            self.assertIsNotNone(active.account)
+            self.assertFalse(active.done.is_set())
 
     async def test_password_only_allows_ipv4_after_mppe_and_ipcp(self):
         session, sent, response = self.session()

@@ -201,8 +201,19 @@ class PptpTests(PostgresCase):
 
 
 class PptpHostTests(unittest.TestCase):
-    def test_installer_enables_fresh_and_legacy_default_off_state_once(self):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.runtime = Path(temporary.name)
+        (self.runtime / 'firewall.lock').touch()
+
+    def load_host(self):
         host = runpy.run_path(str(HOST_SCRIPT))
+        host['read_state'].__globals__['RUNTIME'] = self.runtime
+        return host
+
+    def test_installer_enables_fresh_and_legacy_default_off_state_once(self):
+        host = self.load_host()
         with TemporaryDirectory() as temporary, patch.dict(host['read_state'].__globals__, {'STATE': Path(temporary)}):
             state_path = Path(temporary) / 'state.json'
             for existing in (None, {'enabled': False, 'peers': {'bank': {'address': '10.243.84.10'}}}):
@@ -221,29 +232,8 @@ class PptpHostTests(unittest.TestCase):
             host['initialize_startup'](previously_disabled=True)
             self.assertFalse(host['read_state']()['enabled'])
 
-    def test_ready_checks_the_system_iproute2_binary_and_records_failures(self):
-        host = runpy.run_path(str(HOST_SCRIPT))
-        with TemporaryDirectory() as temporary, patch.dict(host['wait_for_listener'].__globals__, {
-            'STATE': Path(temporary),
-        }) as namespace:
-            def listening(*args):
-                self.assertEqual(args, ('/usr/bin/ss', '-H', '-ltnp', 'src 192.0.2.10 sport = :1723'))
-                return subprocess.CompletedProcess(args, 0, stdout='users:(("pptpd",pid=42,fd=3))')
-
-            namespace['command'] = listening
-            host['wait_for_listener']('192.0.2.10', 42)
-            self.assertIsNone(host['startup_error']())
-
-            def missing(*_):
-                raise FileNotFoundError
-
-            namespace['command'] = missing
-            with self.assertRaisesRegex(SystemExit, 'iproute2'):
-                host['wait_for_listener']('192.0.2.10', 42)
-            self.assertIn('iproute2', host['startup_error']())
-
     def test_missing_tun_device_reports_the_vps_prerequisite(self):
-        host = runpy.run_path(str(HOST_SCRIPT))
+        host = self.load_host()
         with TemporaryDirectory() as temporary, patch.dict(host['prepare'].__globals__, {
             'STATE': Path(temporary), 'TUN_DEVICE': Path(temporary) / 'tun',
         }), patch.object(subprocess, 'run') as run:
@@ -253,7 +243,7 @@ class PptpHostTests(unittest.TestCase):
             self.assertIn('/dev/net/tun', host['startup_error']())
 
     def test_listener_states_and_sim_sockets(self):
-        host = runpy.run_path(str(HOST_SCRIPT))
+        host = self.load_host()
         state = {'enabled': True}
         starting = {'ActiveState': 'activating'}
         failed = {'ActiveState': 'failed', 'Result': 'exit-code', 'ExecMainStatus': '1'}
@@ -268,6 +258,8 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             self.assertEqual(host['listener_status'](state, starting), ('starting', None))
             self.assertEqual(host['listener_status'](state, {'ActiveState': 'deactivating'}), ('stopping', None))
             self.assertIn('status 1', host['listener_status'](state, failed)[1])
+            self.assertEqual(host['listener_status'](state, {**failed, 'StatusText': 'pptp:tcp_in_use'}),
+                             ('failed', 'TCP 1723 is already in use on the VPS.'))
             (Path(temporary) / 'startup-error').write_text('tcp_in_use\n')
             self.assertEqual(host['listener_status'](state, failed), ('failed', 'TCP 1723 is already in use on the VPS.'))
             self.assertEqual(host['listener_status'](state, active), ('running', None))
@@ -276,7 +268,7 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             self.assertEqual(host['sim_listener_status']('192.0.2.10', failed)['listening'], [])
 
     def test_upgrade_preserves_address_and_provisions_device_credentials(self):
-        host = runpy.run_path(str(HOST_SCRIPT))
+        host = self.load_host()
         update = host['desired_state']
         first, second = uuid4().hex, uuid4().hex
         original_address = '10.243.84.19'
@@ -309,7 +301,7 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             self.assertNotIn(PASSWORD, json.dumps(status))
             self.assertNotIn(peer(GATEWAY_SERIAL, 'Another-Key')['nt_hash'], json.dumps(status))
             host['save_state'](state)
-            accounts = pptp_ppp.Accounts(Path(temporary) / 'state.json')
+            accounts = pptp_ppp.Accounts(self.runtime / 'accounts.json')
             self.assertEqual(str(accounts.get(BANK_SERIAL).address), original_address)
             self.assertEqual(accounts.get(GATEWAY_SERIAL).nt_hash.hex(), peer(GATEWAY_SERIAL, 'Another-Key')['nt_hash'])
             self.assertEqual(accounts.get(BANK_SERIAL).nt_hash.hex(), peer(BANK_SERIAL, PASSWORD + 'x')['nt_hash'])
@@ -319,7 +311,7 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             self.assertIn(first, host['active_accounts'](restored))
 
     def test_new_account_is_available_without_a_listener_restart(self):
-        host = runpy.run_path(str(HOST_SCRIPT))
+        host = self.load_host()
         first, second = uuid4().hex, uuid4().hex
         request = {'action': 'sync', 'legacy_revoked': [], 'accounts': {first: peer(BANK_SERIAL, PASSWORD)}}
         state = host['desired_state']({'enabled': True, 'peers': {}}, request)
@@ -334,14 +326,30 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             commands = []
             namespace['command'] = lambda *args, **kwargs: commands.append(args)
             host['apply'](state, expanded, '192.0.2.10')
-            accounts = pptp_ppp.Accounts(Path(temporary) / 'state.json')
+            account_path = self.runtime / 'accounts.json'
+            accounts = pptp_ppp.Accounts(account_path)
+            self.assertEqual(account_path.stat().st_mode & 0o777, 0o640)
+            self.assertEqual((Path(temporary) / 'state.json').stat().st_mode & 0o777, 0o600)
             self.assertEqual(accounts.get(GATEWAY_SERIAL).nt_hash.hex(), peer(GATEWAY_SERIAL, PASSWORD)['nt_hash'])
             self.assertEqual(commands, [])
             host['apply'](expanded, rotated, '192.0.2.10')
             self.assertEqual(commands, [('/usr/bin/systemctl', 'restart', host['SERVICE'])])
 
+    def test_runtime_accounts_exclude_disabled_and_revoked_credentials(self):
+        host = self.load_host()
+        state = {'enabled': True, 'password': 'legacy-secret', 'revoked': ['bank'], 'peers': {
+            'bank': {'address': '10.243.84.10', **peer(BANK_SERIAL, PASSWORD)},
+            'gateway': {'address': '10.243.84.11', **peer(GATEWAY_SERIAL, PASSWORD)},
+        }}
+        with TemporaryDirectory() as temporary, patch.dict(host['read_state'].__globals__, {'STATE': Path(temporary)}):
+            host['save_state'](state)
+            view = json.loads((self.runtime / 'accounts.json').read_text())
+            self.assertEqual(view, {'enabled': True, 'peers': {'gateway': state['peers']['gateway']}})
+            host['save_state']({**state, 'enabled': False})
+            self.assertEqual(json.loads((self.runtime / 'accounts.json').read_text()), {'enabled': False, 'peers': {}})
+
     def test_reapplying_firewall_preserves_only_configured_live_tunnels(self):
-        host = runpy.run_path(str(HOST_SCRIPT))
+        host = self.load_host()
         namespace = host['apply_firewall'].__globals__
         state = {'enabled': True, 'peers': {'bank': {'address': '10.243.84.10', **peer(BANK_SERIAL, PASSWORD)}}}
         links = [
@@ -388,7 +396,7 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
                 self.assertEqual(unverified.exception.status, 503)
 
     def test_failed_listener_restart_restores_last_saved_state(self):
-        host = runpy.run_path(str(HOST_SCRIPT))
+        host = self.load_host()
         original = {'enabled': False, 'peers': {}}
         desired = {'enabled': True, 'peers': {}}
         with TemporaryDirectory() as temporary:
@@ -410,7 +418,7 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
                 self.assertEqual(calls, ['start', 'show', 'stop'])
 
     def test_failed_firewall_cleanup_does_not_restart_the_disabled_listener(self):
-        host = runpy.run_path(str(HOST_SCRIPT))
+        host = self.load_host()
         original = {'enabled': True, 'peers': {}}
         disabled = {'enabled': False, 'peers': {}}
         namespace = host['apply'].__globals__
@@ -429,7 +437,7 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
                 self.assertEqual(calls, ['is-active', 'stop', 'show'])
 
     def test_disabling_after_failed_start_clears_the_startup_diagnostic(self):
-        host = runpy.run_path(str(HOST_SCRIPT))
+        host = self.load_host()
         with TemporaryDirectory() as temporary, patch.dict(host['apply'].__globals__, {
                 'STATE': Path(temporary), 'service_active': lambda: False, 'status': lambda state, _: state,
         }) as namespace:

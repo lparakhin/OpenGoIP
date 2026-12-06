@@ -176,3 +176,5 @@ The GoIP gateway reached CHAP Success on the VPS and requested 40-bit stateless 
 The PPTP listener and its local control service use a systemd capability limit and a read-only system file tree. The installer prepares TUN and the host firewall lock. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-service-hardening)
 
 The PPTP firewall limits new TCP connections. The listener limits concurrent sessions and replaces the previous tunnel after a valid login. PPP uses LCP Echo to detect an unresponsive tunnel. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-connection-limits-and-session-recovery)
+
+The PPTP listener runs under a dedicated service account and reads a limited account file. The listener enforces authentication deadlines, replaces the oldest pending connection when the global pending limit is reached, and blocks repeated CHAP failures by source. [Stage 15 report](stage_reports/15_RESULT_EN.md#pptp-service-account-and-authentication-limits)

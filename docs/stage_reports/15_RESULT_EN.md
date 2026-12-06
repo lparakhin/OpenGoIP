@@ -917,3 +917,13 @@ The PPTP nftables table limits new TCP SYN packets by source IPv4 address and ac
 | Requirements | Verification |
 |---|---|
 | SEC-03, OPS-04 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` passed. The socket fixtures check the first-message deadline and connection limits. The PPP tests check a failed login, session replacement, late cleanup, and unanswered LCP Echo. `nft --check` accepted the production rules. An isolated Linux network test used lower rates to observe both drops and continued traffic on an established connection and on TCP 56012. Device checks on the VPS remain open. |
+
+## PPTP service account and authentication limits
+
+The network listener runs as `opengoip-pptp` with `CAP_NET_ADMIN` and `CAP_NET_RAW`. Systemd limits its devices, socket families, and system calls. Root hooks prepare and remove host firewall rules. The listener uses systemd notification to report readiness after it opens GRE and TCP. It reads active account hashes and tunnel addresses from a root-owned runtime file. Its group can read the shared firewall lock and take an exclusive lock on its file descriptor. The persistent state and control lock stay private to root. `CAP_NET_ADMIN` still permits network changes in the host namespace. [Listener unit](../../deploy/native/opengoip-pptp.service) · [Control helper](../../deploy/native/opengoip-pptp)
+
+CHAP must complete within 15 seconds of TCP acceptance and 8 seconds of PPP startup. An eligible TCP connection can replace the oldest pending connection. Five failed CHAP logins from one source in five minutes block that source for 15 minutes. The listener logs the source and account name. The block list stays in memory and expires without changing device enrollment. [TCP admission](../../goipcontrol/pptp_server.py) · [PPP](../../goipcontrol/pptp_ppp.py)
+
+| Requirements | Verification |
+|---|---|
+| SEC-03, OPS-04 | `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` test the deadlines, eviction, CHAP failure window, and runtime account data. `bash tools/check_pptp_systemd.sh` verifies the units and requires an exposure score below 3.0. On systemd 257 the listener score fell from 5.9 to 2.1. Device checks on the VPS remain open. |

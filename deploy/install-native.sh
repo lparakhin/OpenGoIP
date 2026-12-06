@@ -172,6 +172,11 @@ install -m 0755 "$native/opengoip-admin" /usr/local/sbin/opengoip-admin
 install -m 0644 "$native/"opengoip@.service "$native/"opengoip-{migrate,ports}.service \
     "$native/opengoip.target" "$native/opengoip-prune.timer" /etc/systemd/system/
 if [[ $with_pptp == true ]]; then
+    if ! id -u opengoip-pptp >/dev/null 2>&1; then
+        useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin opengoip-pptp
+    fi
+    [[ $(id -u opengoip-pptp) != 0 && $(id -gn opengoip-pptp) == opengoip-pptp ]] ||
+        fail 'The PPTP service account has an unexpected UID or primary group.'
     install -d -m 0700 /var/lib/opengoip-pptp
     printf 'GOIP_SERVER_IPV4=%s\n' "$server_ip" > "$scratch/pptp.env"
     install -m 0600 "$scratch/pptp.env" "$config/pptp.env"
