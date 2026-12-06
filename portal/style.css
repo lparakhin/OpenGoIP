@@ -167,3 +167,11 @@
 tr.slot-present > td:first-child { border-inline-start: 3px solid #20a477; }
 .softsim-actions { display: flex; flex-wrap: wrap; gap: 4px; min-width: 12rem; }
 .binding-actions { flex-wrap: wrap; }
+.integration-actions,.integration-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.integration-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.integration-empty { margin: 0; padding: 18px 20px; color: var(--muted); }
+.integration-options { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0; }
+fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px 12px; }
+.integration-options label { display: flex; align-items: center; gap: 7px; margin: 0; }
+.integration-options input { width: auto; margin: 0; }
+#integration-connection-form label small { display: block; color: var(--muted); overflow-wrap: anywhere; }

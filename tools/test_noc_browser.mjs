@@ -307,6 +307,38 @@ try {
   await freeNumbers.getByRole('button',{name:'Close',exact:true}).click();
   await page.setViewportSize({width:1366,height:768});
 
+  await page.goto(new URL('#webhooks',fixture.url).href);
+  await page.getByText('Add a connection for Telegram, email, or an HTTPS webhook.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Add connection',exact:true}).click();
+  const identityForm=page.locator('#integration-identity-form');
+  await identityForm.getByLabel('Name',{exact:true}).fill('Integration browser identity');
+  await identityForm.getByLabel('Group',{exact:true}).selectOption({label:'Network fixture'});
+  await identityForm.getByRole('button',{name:'Create identity',exact:true}).click();
+  const connectionForm=page.locator('#integration-connection-form');
+  await connectionForm.getByLabel('Name',{exact:true}).fill('Integration browser webhook');
+  assert.equal(await connectionForm.locator('[name="principal_id"] option:checked').textContent(),'Integration browser identity');
+  await connectionForm.getByLabel('Provider',{exact:true}).selectOption('email');
+  await connectionForm.getByLabel('Recipient email',{exact:true}).waitFor();
+  await connectionForm.getByLabel('Provider',{exact:true}).selectOption('webhook');
+  await connectionForm.getByLabel('HTTPS URL',{exact:true}).fill('https://example.com/fixture-path');
+  await connectionForm.getByLabel(/Outbound secret reference/).fill('GOIP_INTEGRATION_SECRET_BROWSER_FIXTURE');
+  await checkViewport(390,768);
+  await capture('integration-connection-form');
+  await connectionForm.getByRole('button',{name:'Save connection',exact:true}).click();
+  const webhook=page.locator('.integration-row').filter({hasText:'Integration browser webhook'});
+  await webhook.getByText(/Delivery paused/).waitFor();
+  assert.equal(await webhook.getByRole('button',{name:'Queue test',exact:true}).count(),0);
+  await webhook.getByRole('button',{name:'Edit',exact:true}).click();
+  assert.equal(await connectionForm.locator('[name="url"]').inputValue(),'');
+  assert.equal(await connectionForm.locator('[name="secret_ref"]').inputValue(),'');
+  await connectionForm.getByLabel('Enable delivery',{exact:true}).check();
+  await connectionForm.getByRole('button',{name:'Save connection',exact:true}).click();
+  await webhook.getByRole('button',{name:'Queue test',exact:true}).click();
+  await page.getByText(/pending · 0 attempts/).waitFor();
+  assert.equal(await page.getByText(/fixture-path|GOIP_INTEGRATION_SECRET_BROWSER_FIXTURE/).count(),0);
+  await capture('integrations');
+  await page.setViewportSize({width:1366,height:768});
+
   await page.goto(new URL('#gateways',fixture.url).href);
 
   await page.getByRole('button',{name:/Add gateway$/}).click();

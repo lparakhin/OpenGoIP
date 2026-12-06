@@ -81,6 +81,31 @@ class ExternalTests(NetworkFixture):
         with Connection(self.settings) as db:
             return db.execute('SELECT COUNT(*) AS count FROM messages').fetchone()['count']
 
+    def test_partial_connection_edit_preserves_private_settings(self):
+        channel = self.channel()
+        path = '/api/v1/integrations/' + channel['id']
+        identity, = self.read('/api/v1/integration-principals')['items']
+        self.assertEqual(identity['groups'], [self.group])
+        body = {'expected_revision': channel['revision'], 'name': 'Updated connection', 'enabled': False}
+        headers = {**self.csrf, 'Idempotency-Key': 'edit-connection'}
+        result = self.portal.patch(path, json=body, headers=headers)
+        self.assertEqual(result.status_code, 200, result.text)
+        edited = result.json()
+        self.assertEqual((edited['destination'], edited['enabled'], edited['revision']),
+                         ({'host': 'example.com'}, False, channel['revision'] + 1))
+        self.assertNotIn('private-path', result.text)
+        self.assertNotIn('GOIP_INTEGRATION_SECRET', result.text)
+        with Connection(self.settings) as db:
+            saved = db.execute('SELECT secret_ref,destination FROM integration_channels WHERE id=?', (channel['id'],)).fetchone()
+            self.assertEqual(saved, {'secret_ref': 'GOIP_INTEGRATION_SECRET_TEST_OUT',
+                                     'destination': {'url': 'https://example.com/hook/private-path'}})
+        conflict = self.portal.patch(path, json=body, headers={**headers, 'Idempotency-Key': 'stale-revision'})
+        self.assertEqual(conflict.status_code, 409, conflict.text)
+        refused = self.portal.patch(path, json={'expected_revision': edited['revision'], 'provider': 'telegram'},
+                                    headers={**headers, 'Idempotency-Key': 'incomplete-provider'})
+        self.assertEqual(refused.status_code, 422, refused.text)
+        self.assertEqual(self.read(path), edited)
+
     def test_bearer_permissions_paging_idempotency_and_limits(self):
         outsider = self.post('groups', {'name':'Private site'})['id']
         outside = self.post('devices', {'name':'Private gateway','kind':'gateway','capacity':1,'group_id':outsider})['id']

@@ -498,7 +498,9 @@ for method, path, summary, spec in (
     ('post','integration-tokens/{id}/revoke','Revoke a service token',request({})),
     ('post','integrations','Create an integration connection',request(channel_fields,channel_required)),
     ('patch','integrations/{id}','Update an integration connection',request(
-        {**channel_fields,'expected_revision':{'type':'integer','minimum':1}},(*channel_required,'expected_revision'))),
+        {**channel_fields,'expected_revision':{'type':'integer','minimum':1,
+         'description':'Current revision. A partial update keeps omitted settings. Supply the full configuration for a provider change.'}},
+        ('expected_revision',))),
     ('post','integrations/{id}/pair','Issue a one-time provider pairing code',request(
         {'provider_actor':string('Telegram user ID. The configured mailbox supplies the email identity.',limit=19)})),
     ('post','integrations/{id}/test','Queue a synthetic test notification for this destination',request({})),

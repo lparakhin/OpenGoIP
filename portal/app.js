@@ -1106,6 +1106,13 @@ function selectOptions(kind,current,filter=()=>true){
 function field([name,type='text',required=false,value='']){if(name==='kind')value=route()==='banks'?'simbank':'gateway';const isSelect=['kind','role','groups','sims','lines','slots','devices'].includes(type);return `<label>${esc(labels[name]||name)}${required?' *':''}${isSelect?`<select name="${name}" ${required?'required':''}>${selectOptions(type,value)}</select>`:type==='textarea'?`<textarea name="${name}" ${required?'required':''}>${esc(value)}</textarea>`:`<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='number'?'min="1" max="525600"':''} ${type==='password'?'autocomplete="new-password" minlength="12"':''}>`}</label>${name==='secret_ref'?'<div class="field-hint">Optional inventory reference. Keep the device password in your secret store.</div>':''}${name==='capacity'?'<div class="field-hint">Physical lines or slots will be created. This count does not change device capabilities.</div>':''}`;}
 function modal(title,body){$('#modal-content').innerHTML=`<div class="modal-head"><h2>${esc(title)}</h2><button class="quiet" data-close aria-label="Close">✕</button></div><div class="modal-body">${body}</div>`;$('#modal').showModal();}
 
+const integrationProviders={telegram:'Telegram',email:'Email',webhook:'HTTPS webhook'};
+const integrationEvents={
+  'sms.received':'Incoming SMS','sms.delivery_state.changed':'SMS delivery status','job.updated':'Job updates',
+  'network.roaming.changed':'Roaming changes','network.roaming.policy_blocked':'Roaming policy blocks',
+  'balance.*':'Balance events','sim.activity.*':'SIM activity',
+};
+
 async function integrationsPage(spec,ticket){
   const head=pageHead({...spec,create:null,desc:'Service connections, notification delivery, and SMS reply drafts.'});
   if(location.protocol!=='https:'){
@@ -1118,14 +1125,20 @@ async function integrationsPage(spec,ticket){
   ]);
   if(ticket!==requestSerial)return;
   const action=(kind,id,label)=>`<button data-integration="${kind}" data-id="${esc(id)}">${label}</button>`;
-  function section(title,rows,empty){
-    return `<section class="panel"><div class="panel-title"><h2>${title}</h2></div>${rows.join('')||`<div class="empty">${empty}</div>`}</section>`;
+  function section(title,rows,empty,control=''){
+    return `<section class="panel"><div class="panel-title integration-actions"><h2>${title}</h2>${control}</div>
+      ${rows.join('')||`<div class="integration-empty">${empty}</div>`}</section>`;
   }
   const connections=channels.items.map(channel=>{
-    const adminControl=administrative&&channel.enabled?action('test',channel.id,'Queue test'):'';
+    const adminControl=administrative?action('edit',channel.id,'Edit')+
+      (channel.enabled?action('test',channel.id,'Queue test'):''):'';
     const pair=(!administrative||channel.inbound_enabled)?action('pair',channel.id,'Pair account'):'';
-    const state=administrative?` · ${channel.enabled?'Delivery enabled':'Delivery paused'}`:'';
-    return `<div class="module-row"><div>${esc(channel.name)}<small>${esc(channel.provider)}${state}</small></div><div class="head-actions" data-provider="${esc(channel.provider)}">${pair}${adminControl}</div></div>`;
+    const {host,address,chat_id,thread_id}=channel.destination||{};
+    const destination=host||address||(chat_id?`Chat ${chat_id}${thread_id?` · Topic ${thread_id}`:''}`:'');
+    const details=[integrationProviders[channel.provider],destination];
+    if(administrative)details.push(entityName('groups',channel.group_id),channel.enabled?'Delivery enabled':'Delivery paused');
+    return `<div class="module-row integration-row"><div><strong>${esc(channel.name)}</strong><small>${esc(details.filter(Boolean).join(' · '))}</small></div>
+      <div class="integration-actions" data-provider="${esc(channel.provider)}">${pair}${adminControl}</div></div>`;
   });
   const replyDrafts=drafts.items.map(draft=>{
     const name=channels.items.find(channel=>channel.id===draft.channel_id)?.name||'SMS reply';
@@ -1137,10 +1150,142 @@ async function integrationsPage(spec,ticket){
     const destination=channels.items.find(channel=>channel.id===delivery.channel_id)?.name||'Connection';
     return `<div class="module-row"><div>${esc(destination)}<small>${esc(delivery.status)} · ${delivery.attempts} attempts · ${date(delivery.created_at)} MSK</small></div>${action('delivery',delivery.id,'Details')}</div>`;
   });
-  $('#content').innerHTML=head+section('SMS replies',replyDrafts,'No reply drafts.')+
-    section('Connections',connections,'No connections available.')+
-    (administrative?section('Delivery history',notifications,'No deliveries.'):'');
+  const add=administrative?'<button class="primary" data-integration="add">Add connection</button>':'';
+  $('#content').innerHTML=head+
+    section('Connections',connections,administrative?'Add a connection for Telegram, email, or an HTTPS webhook.':
+      'Ask an administrator to set up a connection for your group.',add)+
+    section('SMS replies',replyDrafts,'Reply drafts appear here after a paired account sends a reply.')+
+    (administrative?section('Delivery history',notifications,'Queued tests and notifications appear here.'):'');
 }
+
+function integrationIdentityEditor(groupId=''){
+  if(!Object.keys(cache.groups||{}).length){
+    modal('Add service identity','<p>Create a device group first so you can select which devices this connection can access.</p><a href="#groups" data-close>Open Groups</a>');
+    return;
+  }
+  modal('Add service identity',`<form id="integration-identity-form">
+    <label>Name<input name="label" maxlength="100" required></label>
+    <label for="integration-identity-group">Group</label>
+    <select id="integration-identity-group" name="group_id" required>${selectOptions('groups',groupId)}</select>
+    <p class="field-hint">The identity gives the connection access to events from this group.</p>
+    <p class="error" role="alert"></p>
+    <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Create identity</button></div></form>`);
+}
+
+async function integrationConnectionEditor(channel=null, selectedIdentity=null){
+  if(!Object.keys(cache.groups||{}).length)return integrationIdentityEditor();
+  const {items}=await api('integration-principals');
+  const identities=items.filter(identity=>identity.enabled&&identity.groups.some(group=>cache.groups[group]));
+  if(!channel&&!identities.length)return integrationIdentityEditor();
+  const groupId=channel?.group_id||selectedIdentity?.group_id||identities[0]?.groups.find(group=>cache.groups[group])||'';
+  const identityId=channel?.principal_id||selectedIdentity?.id||'';
+  const choices=identities.map(({id,label,groups})=>`<option value="${esc(id)}" data-groups="${esc(JSON.stringify(groups))}"
+    ${id===identityId?'selected':''}>${esc(label)}</option>`).join('');
+  const provider=channel?.provider||'telegram', destination=channel?.destination||{};
+  const secretPattern='GOIP_INTEGRATION_SECRET_[A-Z0-9_]{1,48}';
+  const retainSecret=channel?.secret_configured?' Leave blank to keep the current reference.':'';
+  const providerFields=channel?`<input type="hidden" name="provider" value="${esc(provider)}"><p>${esc(integrationProviders[provider])}</p>`:
+    `<label for="integration-provider">Provider</label><select id="integration-provider" name="provider">
+      ${Object.entries(integrationProviders).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select>`;
+  modal(channel?'Edit connection':'Add connection',`<form id="integration-connection-form" data-id="${esc(channel?.id||'')}"
+    data-revision="${channel?.revision||0}" data-keep-inbound="${Boolean(channel?.inbound_configured)}" data-integration-sensitive>
+    <label>Name<input name="name" maxlength="100" value="${esc(channel?.name||'')}" required></label>
+    ${providerFields}
+    <label for="integration-group">Group</label>
+    <select id="integration-group" name="group_id" required>${selectOptions('groups',groupId)}</select>
+    <label for="integration-principal">Service identity</label>
+    <select id="integration-principal" name="principal_id" required><option value="">Select a service identity</option>${choices}</select>
+    <button type="button" class="quiet" data-integration="identity">Add service identity</button>
+    <label data-provider-field="webhook">HTTPS URL<input type="url" name="url" maxlength="1024" autocomplete="off" ${channel?'':'required'}>
+      ${channel&&provider==='webhook'?`<small>Current host ${esc(destination.host)}. Leave blank to keep the current URL.</small>`:''}</label>
+    <label data-provider-field="webhook">Signing key ID<input name="key_id" pattern="[A-Za-z0-9._\\-]{1,64}" maxlength="64" required
+      value="${esc(channel?.key_id||'default')}"></label>
+    <label data-provider-field="telegram">Chat ID<input name="chat_id" inputmode="text" maxlength="20" required value="${esc(destination.chat_id||'')}"></label>
+    <label data-provider-field="telegram">Topic ID (optional)<input name="thread_id" inputmode="numeric" maxlength="10" value="${esc(destination.thread_id||'')}"></label>
+    <label data-provider-field="email">Recipient email<input type="email" name="address" maxlength="254" value="${esc(destination.address||'')}" required></label>
+    <label>Outbound secret reference<input name="secret_ref" pattern="${secretPattern}" autocomplete="off" ${retainSecret?'':'required'}>
+      <small>Name of the server variable starting with GOIP_INTEGRATION_SECRET_.${retainSecret}</small></label>
+    <fieldset class="integration-options"><legend>Events to send</legend>
+      ${Object.entries(integrationEvents).map(([value,label])=>`<label><input type="checkbox" name="event_type" value="${value}"
+        ${(channel?.event_types||['sms.received']).includes(value)?'checked':''}>${label}</label>`).join('')}
+    </fieldset>
+    <div class="integration-options">
+      <label><input type="checkbox" name="enabled" ${channel?.enabled?'checked':''}>Enable delivery</label>
+      <label data-integration-inbound><input type="checkbox" name="inbound_enabled" ${channel?.inbound_enabled?'checked':''}>Allow SMS reply drafts</label>
+    </div>
+    <label data-integration-inbound-secret>Inbound secret reference<input name="inbound_ref" pattern="${secretPattern}" autocomplete="off">
+      <small>Use a separate server variable.${channel?.inbound_configured?' Leave blank to keep the current reference.':''}</small></label>
+    <p class="error" role="alert"></p>
+    <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save connection</button></div></form>`);
+  updateIntegrationForm($('#integration-connection-form'));
+}
+
+function updateIntegrationForm(form){
+  const {provider,group_id,principal_id,inbound_enabled,inbound_ref}=form.elements;
+  const allowed=[...principal_id.options].slice(1).filter(option=>{
+    const matches=JSON.parse(option.dataset.groups).includes(group_id.value);
+    option.disabled=!matches;
+    option.hidden=!matches;
+    return matches;
+  });
+  if(!allowed.some(option=>option.selected))principal_id.value=allowed.length===1?allowed[0].value:'';
+  for(const field of form.querySelectorAll('[data-provider-field]')){
+    field.hidden=field.dataset.providerField!==provider.value;
+    field.querySelector('input').disabled=field.hidden;
+  }
+  form.querySelector('[data-integration-inbound]').hidden=provider.value==='webhook';
+  inbound_enabled.disabled=provider.value==='webhook';
+  inbound_ref.disabled=inbound_enabled.disabled||!inbound_enabled.checked;
+  inbound_ref.required=!inbound_ref.disabled&&form.dataset.keepInbound!=='true';
+  form.querySelector('[data-integration-inbound-secret]').hidden=inbound_ref.disabled;
+}
+
+function integrationConnectionBody(form, data){
+  const {provider,name,group_id,principal_id,url,chat_id,thread_id,address,secret_ref,inbound_ref}=Object.fromEntries(data);
+  const body={provider,name,group_id,principal_id,event_types:data.getAll('event_type'),
+    enabled:data.has('enabled'),inbound_enabled:data.has('inbound_enabled')};
+  if(!body.event_types.length)throw Error('Select at least one event to send.');
+  if(provider==='webhook'){
+    body.key_id=data.get('key_id');
+    if(url)body.destination={url};
+  }else if(provider==='telegram')body.destination={chat_id,...(thread_id?{thread_id}:{})};
+  else body.destination={address};
+  if(!form.dataset.id&&provider!=='webhook')body.key_id='default';
+  if(secret_ref)body.secret_ref=secret_ref;
+  if(inbound_ref)body.inbound_ref=inbound_ref;
+  if(form.dataset.id)body.expected_revision=Number(form.dataset.revision);
+  return body;
+}
+
+document.addEventListener('change',event=>{
+  if(event.target.form?.id==='integration-connection-form')updateIntegrationForm(event.target.form);
+});
+document.addEventListener('submit',async event=>{
+  const form=event.target;
+  if(!['integration-identity-form','integration-connection-form'].includes(form.id))return;
+  event.preventDefault();
+  const error=form.querySelector('[role=alert]'),save=form.querySelector('[type=submit]');
+  const data=new FormData(form);
+  error.textContent='';
+  save.disabled=true;
+  try{
+    if(form.id==='integration-identity-form'){
+      const group_id=data.get('group_id');
+      const {id}=await api('integration-principals',{method:'POST',body:JSON.stringify({label:data.get('label'),groups:[group_id]})});
+      await integrationConnectionEditor(null,{id,group_id});
+      toast('Service identity created.');
+    }else{
+      const id=form.dataset.id,body=integrationConnectionBody(form,data);
+      await api(id?'integrations/'+encodeURIComponent(id):'integrations',{
+        method:id?'PATCH':'POST',body:JSON.stringify(body),
+      });
+      $('#modal').close();
+      await load();
+      toast('Connection saved.');
+    }
+  }catch(failure){error.textContent=failure.message;}
+  finally{save.disabled=false;}
+});
 
 document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-integration]');
@@ -1149,7 +1294,12 @@ document.addEventListener('click',async event=>{
   const post=(path,body={})=>api(path,{method:'POST',body:JSON.stringify(body)});
   button.disabled=true;
   try{
-    if(action==='preview'){
+    if(action==='add'||action==='edit'){
+      const channel=action==='edit'?await api('integrations/'+encodeURIComponent(id)):null;
+      await integrationConnectionEditor(channel);
+    }else if(action==='identity'){
+      integrationIdentityEditor(button.form.elements.group_id.value);
+    }else if(action==='preview'){
       const draft=await api('integration-commands/'+id);
       if(draft.job_id){toast('SMS job '+draft.job_id);await load();return;}
       modal('Confirm SMS reply',`<p>Recipient <strong>${esc(draft.recipient)}</strong></p>
@@ -2142,7 +2292,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     await Promise.all([showNetworkDetail(button.dataset.detail),
       ...Array.from(document.querySelectorAll('#modal-content [data-card-diagnostics]'),showCardDiagnostics)]);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
-document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id==='pptp-password-source'||form.id.startsWith('subscription-'))return;
+document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id==='pptp-password-source'||form.id.startsWith('subscription-')||form.id.startsWith('integration-'))return;
 if(form.id==='ussd-menu-form'){
   const action=e.submitter?.value||'reply';
   const body={action,step_id:Number(form.dataset.step)};
