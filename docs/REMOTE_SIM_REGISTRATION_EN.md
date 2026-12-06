@@ -31,11 +31,11 @@ Use the default firmware port selection. The firmware adds 200 to the base port 
 
 ## Configure the device
 
-1. Open the device in the portal. Select **Gateway registration** or **SIMbank registration**, then select **Remote SIM**.
+1. Open the device in the portal and select **Device setup → Remote SIM**.
 2. Enter the numeric base ID and SIM password. Leave the source IPv4 address empty for a device with a changing source address. To restrict registration to one fixed address, enter the IPv4 address seen by the listener. Select the transport and enter the same Encryption Key as on the device if you select RC4. For a gateway, also record its **SIM Data Format**.
 3. On a gateway, enable the Remote SIM settings in **Preferences**. Set **Server** to the address of the Remote SIM listener. Set **ID**, **Password**, **Net protocol**, and **Encryption Key** to the values you saved in the portal.
 4. On an SMBT32, select **Use External SIM Server** and then **SIM Server**. Enter the Remote SIM server address, base ID, password, and transport. The bank also has direct-to-GoIP and embedded server modes. This procedure uses the external server mode.
-5. Check **Last accepted registration** for each line or slot. Use **Revoke** to remove the device's Remote SIM credentials. To renew credentials, save the complete set with the new password and update the device.
+5. Open the configured lines or slots to check **Last accepted registration**. Use **Revoke credentials** to remove the device's Remote SIM credentials. To renew credentials, save the complete set with the new password and update the device.
 
 The firmware calculates each wire ID as `base ID × 100 + line or slot number`. For base ID 90100, the gateway lines use 9010001 to 9010004. An SMBT32 with the same base ID uses 9010001 to 9010032. The server distinguishes the module and bank roles even when their wire IDs overlap. [GST line setup](../research/firmware_analysis/results/gst_smb_module/annotated/0000dda8_FUN_0000dda8.c#L127-L139) · [SMBT32 external setup](../research/firmware_analysis/results/smb_sim/annotated/0000c734_FUN_0000c734.c#L20-L87) · [SMBT32 wire ID](../research/firmware_analysis/results/smb_sim/annotated/0000ba98_FUN_0000ba98.c#L82)
 

@@ -74,7 +74,7 @@ OpenGoIP uses `10.243.84.0/24` with `10.243.84.1` on the VPS. The listener stops
 
 `opengoip-pptp-sync.timer` updates accounts from device inventory and accepted RADMIN registrations approximately every 15 seconds. The device must be enabled and have a unique serial number. The page shows new accounts during its status refresh. Use **Revoke** or **Restore access** to manage PPTP access for one device. New accounts keep existing tunnels open. A change that invalidates an existing account restarts the listener and disconnects its tunnels.
 
-Remote SIM, SMS Server, RADMIN, and Auto-provision check the tunnel address assigned to the device in PostgreSQL. Direct connections still use **Device source IPv4 address** in **Device setup**. Leave that field empty for direct connections from dynamic addresses or NAT. If you have configured a listener's `--allow-network` option, include `10.243.84.0/24` to accept connections through PPTP.
+Remote SIM, SMS Server, RADMIN, and Auto-provision check the tunnel address assigned to the device in PostgreSQL. Direct connections use the source address restriction in the applicable section of **Device setup**. Leave the address empty for direct connections from dynamic addresses or NAT. If you have configured a listener's `--allow-network` option, include `10.243.84.0/24` to accept connections through PPTP.
 
 After an upgrade from shared PPTP credentials, use each device's own RADMIN password in its PPTP settings. OpenGoIP preserves assigned tunnel IPv4 addresses and recorded account revocations. RADMIN passwords stay in the encrypted database. The root control service saves account state in `/var/lib/opengoip-pptp/state.json` and publishes active MS-CHAPv2 password hashes and tunnel addresses to `/run/opengoip-pptp/accounts.json`. The `opengoip-pptp` user has read access to that runtime file. Use `opengoip-admin sync-pptp-accounts` to refresh the accounts immediately. For errors, use `journalctl -u opengoip@sync-pptp-accounts.service -u opengoip-pptp.service --no-pager -n 50`.
 
@@ -96,14 +96,14 @@ On an upgrade from `7b3b87f2`, the native installer replaces its earlier tagged 
 
 1. Open **GoIP gateways** or **SIM Bank** and select **Add gateway** or **Add SIM Bank**.
 2. Enter the RADMIN ID and key for a gateway, or the Remote SIM base ID and password for a SIMbank. Open **Inventory options** to change the physical count. Enable **SMS Server** or **Remote SIM** if the device uses those services. Enter the SMS Client ID and password for each enabled line.
-3. For manual setup, copy the server address from **Device setup** and use it in the firmware. Match the ID, credential, and protocol for each service. To let the device download its configuration, select **Auto-provision**, enter the serial number, and use **Copy Provision Server URL**.
+3. For manual setup, copy the server address from **Device setup** and use it in the firmware. Match the ID, credential, and protocol for each service. To let the device download its configuration, select **Device & Auto-provision**, enter the serial number, enable Auto-provision, and use **Copy Provision Server URL** after you save the settings.
 4. Open **Device connections**. Filter by device, service, or result. The log shows the source IPv4 address and port seen by the listener. For devices behind NAT, these are the public endpoint values. A Remote SIM rejection can also show its cause, reported wire ID, and message number. Use **All devices** to see these attempts.
 
 The listener groups repeated events by minute. Registration rejects are sampled. The log contains connection metadata and omits packet contents, credentials, SMS text, and provisioning tokens. A daily timer removes events older than seven days.
 
 ## Open the device web interface
 
-1. In **Device setup**, enable **RADMIN** and save the ID and key. The device appears in **Remote access** automatically.
+1. In **Device setup → RADMIN**, save the ID and key. The device appears in **Remote access** automatically.
 2. In the device firmware, enable **Remote Control**. Set the OpenGoIP IPv4 address and TCP port 1920. Use the same RADMIN ID and key. The firmware encrypts the ID with this key. The firmware does not send the key to the server.
 3. In **Remote access**, check the connection state and select **Open web interface**. Allow the portal to open a tab. For a registration error, use **Device connections**.
 4. If the firmware prompts for a user name and password, enter the credentials for its web interface.
@@ -130,7 +130,7 @@ On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send 
 
 Keep the settings of devices already registered over TCP. You can save the assignment while the SIM Bank slot is offline. Card exchange starts when the server has both authenticated sessions and the selected slot reports the matching card.
 
-1. For a new device, enter its base ID and SIM password in **Device setup → Remote SIM**. The default is TCP 56012 and **Long Command** for the gateway. The firmware must already point to the VPS. Use **Remote SIM options** if the device already uses different settings.
+1. For a new device, enter its base ID and SIM password in **Device setup → Remote SIM**. The default is TCP 56012 and **Long Command** for the gateway. The firmware must already point to the VPS. Select the transport and data format that the firmware uses.
 2. In **SIM Bank slots**, check that **Can queue assignment** shows **Yes** for the selected slot.
 3. If the line already has a card assignment, open the assignment in **SIM bindings**. Select **Release** and wait for **Released**.
 4. Select **SIM bindings → Assign SIM**. Select the card and the gateway line. Check **Remote SIM path** for the reset, the first card data, and confirmation from a gateway report. Check **Cellular registration** for the modem's registration result.

@@ -303,6 +303,54 @@ class DeviceSetupTests(PostgresCase):
             self.assertIn('RADMIN_ENABLE="1"', response.text)
             self.assertNotIn('SMS_CLI', response.text)
 
+    def test_device_preferences_preserve_individual_registration_sources(self):
+        migrate(self.settings)
+        with self.client() as portal, self.firmware() as gateway:
+            headers = self.login(portal)
+            body = fixture()
+            body['setup']['provision'] = None
+            created = self.submit(portal, headers, body)
+            self.assertEqual(created.status_code, 200, created.text)
+            ident = created.json()['id']
+            path = self.path(ident)
+            registration_path = path.removesuffix('/setup') + '/registration'
+            sms = {'protocol': 'sms', 'line': 2, 'source_ip': OTHER_SITE, 'wire_id': 'FIXTURE123-2', 'secret': ''}
+            self.assertEqual(self.submit(portal, headers, sms, registration_path).status_code, 200)
+
+            def generations():
+                with Connection(self.settings) as db:
+                    return db.execute(
+                        'SELECT protocol,line,source_ip,generation FROM gateway_credentials WHERE device_id=? '
+                        'ORDER BY protocol,line', (ident,),
+                    ).fetchall()
+
+            original = generations()
+            preferences = {'serial': 'NewFixtureSerial', 'provision': {
+                'profile': 'goip-gst', 'refresh_seconds': 600, 'source_ip': SOURCE, 'services': ['radmin', 'sim'],
+            }}
+            saved = portal.patch(path, json=preferences, headers={**headers, 'Idempotency-Key': 'device-preferences'})
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(generations(), original)
+            current = portal.get(path).json()
+            self.assertEqual(current['serial'], preferences['serial'])
+            self.assertFalse(current['setup']['sms'])
+            self.assertEqual(current['items'][2]['source_ip'], OTHER_SITE)
+            fetch = current['setup']['provision_url'] + 'NewFixtureSerial.cfg'
+            profile = gateway.get(fetch)
+            self.assertEqual(profile.status_code, 200)
+            self.assertIn('RADMIN_ENABLE="1"', profile.text)
+            self.assertNotIn('SMS_CLI', profile.text)
+
+            mismatched = {**preferences, 'provision': {**preferences['provision'], 'services': ['sms']}}
+            rejected = portal.patch(path, json=mismatched, headers={**headers, 'Idempotency-Key': uuid4().hex})
+            self.assertEqual(rejected.status_code, 422, rejected.text)
+            self.assertEqual(gateway.get(fetch).status_code, 200)
+            stopped = portal.patch(path, json={'serial': preferences['serial'], 'provision': None},
+                                   headers={**headers, 'Idempotency-Key': uuid4().hex})
+            self.assertEqual(stopped.status_code, 200, stopped.text)
+            self.assertEqual(gateway.get(fetch).status_code, 404)
+            self.assertEqual(generations(), original)
+
     def test_upgrade_and_fetch_after_nat_change(self):
         migrate(self.settings, target=18)
         body = fixture()

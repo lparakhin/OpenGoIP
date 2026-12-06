@@ -1,6 +1,6 @@
 # Set up GoIP devices with Auto-provision
 
-Open **Add gateway** or **Add SIM Bank**. One save creates the inventory entry and the credentials for the selected services. For a device in inventory, open **Device setup** in its details. This form shows the time of the last accepted registration for each service.
+Open **Add gateway** or **Add SIM Bank**. One save creates the inventory entry and the credentials for the selected services. For a device in inventory, open **Device setup** in its details. Select **Remote SIM**, **SMS Server**, or **RADMIN** to edit the credentials and check the last accepted registration. **SMS Server** appears on gateways. Open **Device & Auto-provision** to edit the serial number and firmware profile.
 
 ## Start the listeners
 
@@ -8,15 +8,15 @@ Use the native installer to start the firmware listeners. The installer finds th
 
 Auto-provision checks the URL token and any source address restriction. If the device has a saved serial number, the request must contain that number. If the serial number is empty, the server saves the serial from the first authorized download. The firmware uses HTTP for the download. Treat the Provision Server URL as a password.
 
-The upgrade keeps saved source restrictions. To remove a restriction, open **Source address restriction** in **Device setup**, clear the address, and save. If a device uses individual registration settings, clear the address for each service in its registration form.
+To change a saved source restriction, open the service in **Device setup** and expand **Source address restriction**. For **SMS Server**, first select the physical line. Clear the address to accept a changing source IPv4 address, then select **Save credentials**.
 
 ## Save the device settings
 
 1. Enter the ID and password from the device. A new gateway has RADMIN selected. A new SIMbank has Remote SIM selected. Open **Inventory options** to change the line or slot count.
-2. Select any other services that this device uses. For SMS Server, enter the SMS Client ID and password for each line. For Remote SIM, enter the numeric base ID and SIM password. Open **Remote SIM options** if the device uses a transport other than plain TCP or uses Short Command format.
-3. To publish a profile, select **Auto-provision**. Enter the exact device serial number or leave the field empty to learn it from the first authorized download. Select the firmware profile. Set the refresh interval in seconds. Use `0` to turn off scheduled refresh.
+2. Select any other services that this device uses. For SMS Server, enter the SMS Client ID and password for each line. For Remote SIM, enter the numeric base ID and SIM password. On the creation form, open **Remote SIM options** to select the transport or Short Command format.
+3. To publish a profile for an existing device, open **Device setup → Device & Auto-provision**. Enable **Auto-provision** and select the saved services to include. Use the same source address restriction as those services. Enter the exact device serial number or leave the field empty to learn it from the first authorized download. Select the firmware profile. Set the refresh interval in seconds. Use `0` to turn off scheduled refresh.
 4. The profile uses the installed platform IPv4 address. For manual registration, use that same address on the device.
-5. Save the setup. If you enabled Auto-provision, use **Copy Provision Server URL** and keep the final `?` in the URL.
+5. Select **Save device settings**. If you enabled Auto-provision, use **Copy Provision Server URL** and keep the final `?` in the URL.
 
 | Firmware profile | Inventory |
 |---|---|
@@ -33,7 +33,7 @@ The profiles use one address for the OpenGoIP listeners and one Remote SIM base 
 2. Save the device settings and restart the device during a maintenance period. The firmware appends its serial number and `.cfg`. GST also adds `&type=5vt` on startup.
 3. In **Device setup**, check **Last profile response** and the device serial number. Read back the downloaded settings in the device. Then check **Last accepted registration** for each service. A response from the server gives download evidence. The device read-back gives evidence that the firmware applied the settings.
 
-The device can download its current profile on subsequent requests. A mask marks each saved password. An administrator can select the eye icon to show one password over HTTPS. Leave the field empty to keep its value. Use **Revoke** in the individual registration form to remove saved credentials. Use **Delete** in the device list to remove a device and its credentials. If other records use the device, **Disable** stops registration and preserves those records.
+The device can download its current profile on subsequent requests. A mask marks each saved password. An administrator can select the eye icon to show one password over HTTPS. Leave the field empty to keep its value. Use **Revoke credentials** in the applicable service tab to remove saved credentials. Use **Delete** in the device list to remove a device and its credentials. If other records use the device, **Disable** stops registration and preserves those records.
 
 The server keeps the access token while Auto-provision is enabled for the same address, serial number, and firmware profile. To revoke the URL, clear **Auto-provision** and save. To issue a new URL, enable it again and update the device. After a database restore, enable Auto-provision again to issue a new URL. The URL grants access to the configuration from an admitted IPv4 address. Treat it as a credential.
 
