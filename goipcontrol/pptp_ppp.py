@@ -33,8 +33,10 @@ MS_CHAP_V2 = bytes.fromhex('03 05 c2 23 81')
 POOL = ipaddress.IPv4Network('10.243.84.0/24')
 LOCAL = POOL[1]
 MTU = 1400
-STATE = Path('/var/lib/opengoip-pptp/state.json')
+ACCOUNTS_PATH = Path('/run/opengoip-pptp/accounts.json')
+TUN_DEVICE = Path('/dev/net/tun')
 FIREWALL_HOOK = '/usr/local/libexec/opengoip-pptp'
+AUTH_TIMEOUT = 8
 NEGOTIATION_TIMEOUT = 45
 RETRY_INTERVAL = 3
 LCP_ECHO_INTERVAL = 10
@@ -74,7 +76,7 @@ class Account:
 
 
 class Accounts:
-    def __init__(self, path=STATE):
+    def __init__(self, path=ACCOUNTS_PATH):
         self.path = path
         self.claimed = {}
         self.dummy_hash = secrets.token_bytes(16)
@@ -116,7 +118,7 @@ class Tun:
         self.address = address
         self.loop = asyncio.get_running_loop()
         self.receive = receive
-        self.fd = os.open('/dev/net/tun', os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
+        self.fd = os.open(TUN_DEVICE, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
         try:
             ifreq = fcntl.ioctl(self.fd, TUNSETIFF, pack('16sH22x', b'ogpptp%d', IFF_TUN | IFF_NO_PI))
             self.name = ifreq[:16].split(b'\0', 1)[0].decode('ascii')
@@ -166,10 +168,12 @@ def ipv4_matches(packet, address, offset):
 
 
 class PppSession:
-    def __init__(self, accounts, transmit, make_link=Tun):
+    def __init__(self, accounts, transmit, make_link=Tun, *, on_authenticated=None, on_auth_failure=None):
         self.accounts = accounts
         self.transmit = transmit
         self.make_link = make_link
+        self.on_authenticated = on_authenticated
+        self.on_auth_failure = on_auth_failure
         self.loop = asyncio.get_running_loop()
         self.done = asyncio.Event()
         self.timer = None
@@ -199,19 +203,23 @@ class PppSession:
         self.send(protocol, code, self.identifier, body)
 
     def start(self):
-        self.deadline = self.loop.time() + NEGOTIATION_TIMEOUT
+        now = self.loop.time()
+        self.deadline = now + NEGOTIATION_TIMEOUT
+        self.auth_deadline = now + AUTH_TIMEOUT
         self.request(LCP, CONFIGURE, b'\x01\x04' + pack('!H', MTU) + MS_CHAP_V2 + b'\x05\x06' + self.magic)
-        self.timer = self.loop.call_later(RETRY_INTERVAL, self.retry)
+        self.timer = self.loop.call_at(min(now + RETRY_INTERVAL, self.auth_deadline), self.retry)
 
     def retry(self):
         if self.done.is_set() or self.link is not None:
             return
-        if self.loop.time() >= self.deadline:
+        deadline = self.auth_deadline if self.account is None else self.deadline
+        now = self.loop.time()
+        if now >= deadline:
             self.done.set()
             return
         for protocol, (code, ident, body) in self.pending.items():
             self.send(protocol, code, ident, body)
-        self.timer = self.loop.call_later(RETRY_INTERVAL, self.retry)
+        self.timer = self.loop.call_at(min(now + RETRY_INTERVAL, deadline), self.retry)
 
     def echo(self):
         if self.done.is_set():
@@ -357,11 +365,15 @@ class PppSession:
         pending = self.pending.get(CHAP)
         if pending is None or ident != pending[1] or not 51 <= len(body) <= 114 or body[0] != 49:
             return
+        if self.loop.time() >= self.auth_deadline:
+            self.done.set()
+            return
         raw_name = body[50:]
         try:
-            account = self.accounts.get(raw_name.decode('ascii'))
+            username = raw_name.decode('ascii')
         except UnicodeError:
-            account = None
+            username = ''
+        account = self.accounts.get(username) if username else None
         challenge = pptp_crypto.challenge_hash(body[1:17], self.challenge, raw_name)
         password_hash = account.nt_hash if account else self.accounts.dummy_hash
         expected = pptp_crypto.nt_response(password_hash, challenge)
@@ -370,9 +382,13 @@ class PppSession:
         if not valid or account is None:
             self.send(CHAP, 4, ident, b'E=691 R=0 C=' + self.challenge.hex().upper().encode() + b' V=3 M=Access denied')
             self.done.set()
+            if self.on_auth_failure is not None:
+                self.on_auth_failure(username)
             return
         self.account = account
         self.accounts.claim(account.address, self)
+        if self.on_authenticated is not None:
+            self.on_authenticated()
         hash_hash = pptp_crypto.md4(password_hash)
         self.mppe_keys = pptp_crypto.mppe_server_keys(hash_hash, expected)
         success = pptp_crypto.authenticator_response(hash_hash, expected, challenge) + b' M=Access granted'

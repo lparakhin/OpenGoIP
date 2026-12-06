@@ -12,10 +12,10 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
 
 
 STATE = Path('/var/lib/opengoip-pptp')
+RUNTIME = Path('/run/opengoip-pptp')
 TUN_DEVICE = Path('/dev/net/tun')
 POOL = ipaddress.IPv4Network('10.243.84.0/24')
 LOCAL = str(POOL[1])
@@ -43,8 +43,8 @@ STARTUP_ERRORS = {
     'tcp_in_use': 'TCP 1723 is already in use on the VPS.',
     'tcp_permission': 'The VPS denied permission to open TCP 1723.',
     'tcp_unavailable': 'PPTP could not bind TCP 1723 to the configured IPv4 address.',
-    'readiness_check': 'PPTP could not check TCP 1723. Check iproute2 and the service journal.',
-    'listener_timeout': 'The OpenGoIP PPTP listener did not open TCP 1723. Check the service journal.',
+    'accounts_unavailable': 'PPTP could not access its runtime accounts. Check the service journal.',
+    'notify_failed': 'PPTP could not report readiness to systemd. Check the service journal.',
 }
 UNIT_ERRORS = {
     'timeout': 'The PPTP service timed out during startup or shutdown.',
@@ -67,15 +67,22 @@ def command(*args, check=True, data=None, timeout=10):
     return subprocess.run(args, input=data, capture_output=True, text=True, check=check, timeout=timeout)
 
 
-def write_file(path, contents):
+@contextmanager
+def staged_file(path, contents, mode):
     with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as pending:
         try:
             pending.write(contents)
             pending.flush()
+            os.fchmod(pending.fileno(), mode)
             os.fsync(pending.fileno())
-            os.replace(pending.name, path)
+            yield pending.name
         finally:
             Path(pending.name).unlink(missing_ok=True)
+
+
+def write_file(path, contents, mode=0o600):
+    with staged_file(path, contents, mode) as pending:
+        os.replace(pending, path)
 
 
 def read_state():
@@ -86,7 +93,16 @@ def read_state():
 
 
 def save_state(state):
-    write_file(STATE / 'state.json', json.dumps(state) + '\n')
+    path = STATE / 'state.json'
+    accounts = RUNTIME / 'accounts.json'
+    with firewall_lock(), staged_file(accounts, account_view(state), 0o640) as pending:
+        previous = read_state()
+        write_file(path, json.dumps(state) + '\n')
+        try:
+            os.replace(pending, accounts)
+        except OSError:
+            write_file(path, json.dumps(previous) + '\n')
+            raise
 
 
 def initialize_startup(previously_disabled):
@@ -116,7 +132,7 @@ def service_active():
 
 
 def unit_status(*units):
-    output = command('/usr/bin/systemctl', 'show', '-p', 'Id,ActiveState,Result,ExecMainStatus', *units,
+    output = command('/usr/bin/systemctl', 'show', '-p', 'Id,ActiveState,Result,ExecMainStatus,StatusText', *units,
                      check=False, timeout=2).stdout
     result = {}
     for section in output.strip().split('\n\n'):
@@ -139,6 +155,9 @@ def listener_status(state, unit):
         return 'failed', failure
     result = unit.get('Result')
     if active == 'failed' or state['enabled'] and result in UNIT_ERRORS:
+        detail = unit.get('StatusText', '')
+        if detail.startswith('pptp:') and (failure := STARTUP_ERRORS.get(detail[5:])):
+            return 'failed', failure
         if result == 'exit-code':
             code = unit.get('ExecMainStatus')
             if code == '203':
@@ -184,6 +203,12 @@ def active_accounts(state):
     revoked = set(state.get('revoked', ()))
     return {ident: peer for ident, peer in state['peers'].items()
             if peer.get('nt_hash') and peer.get('username') and ident not in revoked}
+
+
+def account_view(state):
+    peers = {ident: {key: peer[key] for key in ('username', 'nt_hash', 'address')}
+             for ident, peer in active_accounts(state).items()} if state['enabled'] else {}
+    return json.dumps({'enabled': state['enabled'], 'peers': peers}) + '\n'
 
 
 def status(state, public, firewall_timeout=2):
@@ -304,7 +329,7 @@ def apply(state, updated, public):
 
 @contextmanager
 def firewall_lock():
-    with (STATE / 'firewall.lock').open('a') as lock:
+    with (RUNTIME / 'firewall.lock').open('rb') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         yield
 
@@ -411,11 +436,6 @@ def prepare(public):
     if not TUN_DEVICE.is_char_device():
         fail_startup('tun_missing')
     try:
-        with TUN_DEVICE.open('r+b', buffering=0):
-            pass
-    except OSError:
-        fail_startup('tun_unavailable')
-    try:
         routes = json.loads(command('/usr/sbin/ip', '-j', '-4', 'route', 'show', 'table', 'all').stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
         fail_startup('route_check')
@@ -426,21 +446,13 @@ def prepare(public):
             fail_startup('route_overlap')
     with firewall_lock():
         try:
+            write_file(RUNTIME / 'accounts.json', account_view(read_state()), 0o640)
+        except OSError:
+            fail_startup('accounts_unavailable')
+        try:
             command('/usr/sbin/nft', '-f', '-', data=firewall(public))
         except (OSError, subprocess.SubprocessError):
             fail_startup('isolation_failed')
-
-
-def wait_for_listener(public, pid):
-    try:
-        for _ in range(25):
-            sockets = command('/usr/bin/ss', '-H', '-ltnp', f'src {public} sport = :1723').stdout
-            if f'pid={pid},' in sockets:
-                return
-            time.sleep(0.1)
-    except (OSError, subprocess.SubprocessError):
-        fail_startup('readiness_check')
-    fail_startup('listener_timeout')
 
 
 def open_ingress():
@@ -511,8 +523,6 @@ def main():
         public = None
     if action == 'prepare':
         prepare(public)
-    elif action == 'ready':
-        wait_for_listener(public, int(sys.argv[2]))
     elif action == 'control':
         control(public)
     elif action == 'report':

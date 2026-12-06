@@ -1,20 +1,20 @@
 """Native OpenGoIP PPTP listener for Linux."""
 
 import asyncio
-from collections import deque
+from collections import OrderedDict, deque
 import errno
 import ipaddress
 import logging
 import os
+import re
 import secrets
 import signal
 import socket
 from struct import pack, unpack, unpack_from
-from tempfile import NamedTemporaryFile
 
 from goipcore import pptp
 
-from .pptp_ppp import Accounts, PppSession, STATE
+from .pptp_ppp import ACCOUNTS_PATH, TUN_DEVICE, Accounts, PppSession
 
 
 LOG = logging.getLogger('opengoip.pptp')
@@ -22,6 +22,12 @@ MAX_CONNECTIONS = 288
 MAX_CONNECTIONS_PER_IP = 32
 MAX_PENDING_CONNECTIONS = 48
 MAX_PENDING_PER_IP = 8
+PENDING_TIMEOUT = 15
+AUTH_FAILURE_LIMIT = 5
+AUTH_FAILURE_WINDOW = 300
+AUTH_BLOCK_TIME = 900
+MAX_TRACKED_SOURCES = 8192
+USERNAME = re.compile('[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
 START_TIMEOUT = 3
 CALL_TIMEOUT = 10
 CONTROL_TIMEOUT = 10
@@ -49,14 +55,13 @@ def socket_startup_error(error, transport):
     return StartupError(reason, error)
 
 
-def write_startup_error(reason):
-    with NamedTemporaryFile(mode='w', dir=STATE.parent, delete=False) as pending:
-        pending.write(reason + '\n')
-    try:
-        os.replace(pending.name, STATE.with_name('startup-error'))
-    finally:
-        if os.path.exists(pending.name):
-            os.unlink(pending.name)
+def notify_systemd(message):
+    address = os.environ.get('NOTIFY_SOCKET')
+    if address:
+        if address.startswith('@'):
+            address = '\0' + address[1:]
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notify:
+            notify.sendto(message.encode('ascii'), address)
 
 
 def ipv4_gre(datagram, public):
@@ -171,6 +176,37 @@ class GreCall:
                 timer.cancel()
 
 
+class AuthFailures:
+    def __init__(self):
+        self.failures = OrderedDict()
+        self.blocked = OrderedDict()
+
+    def is_blocked(self, peer, now):
+        while self.blocked and next(iter(self.blocked.values())) <= now:
+            self.blocked.popitem(last=False)
+        return peer in self.blocked
+
+    def record(self, peer, now):
+        if self.is_blocked(peer, now):
+            return False
+        cutoff = now - AUTH_FAILURE_WINDOW
+        while self.failures and next(iter(self.failures.values()))[-1] <= cutoff:
+            self.failures.popitem(last=False)
+        recent = self.failures.pop(peer, deque())
+        while recent and recent[0] <= cutoff:
+            recent.popleft()
+        recent.append(now)
+        if len(recent) >= AUTH_FAILURE_LIMIT:
+            self.blocked[peer] = now + AUTH_BLOCK_TIME
+            if len(self.blocked) > MAX_TRACKED_SOURCES:
+                self.blocked.popitem(last=False)
+            return True
+        self.failures[peer] = recent
+        if len(self.failures) > MAX_TRACKED_SOURCES:
+            self.failures.popitem(last=False)
+        return False
+
+
 class PptpServer:
     def __init__(self, send_gre, accounts=None, make_channel=PppSession):
         self.send_gre = send_gre
@@ -178,15 +214,25 @@ class PptpServer:
         self.make_channel = make_channel
         self.connections = {}
         self.calls = {}
+        self.auth_failures = AuthFailures()
 
     async def connect(self, reader, writer):
         task = asyncio.current_task()
         connection = ControlConnection(self, reader, writer)
-        source_connections = [current for current in self.connections.values() if current.peer == connection.peer]
-        pending = [current for current in self.connections.values() if not current.authenticated]
-        if (len(self.connections) >= MAX_CONNECTIONS or len(source_connections) >= MAX_CONNECTIONS_PER_IP
-                or len(pending) >= MAX_PENDING_CONNECTIONS
+        if self.auth_failures.is_blocked(connection.peer, connection.accepted_at):
+            writer.close()
+            return
+        live = [current for current in self.connections.values() if not current.writer.is_closing()]
+        source_connections = [current for current in live if current.peer == connection.peer]
+        pending = [current for current in live if not current.authenticated]
+        # Allow one closing socket to overlap admission while its call is released.
+        if (len(self.connections) > MAX_CONNECTIONS or len(source_connections) >= MAX_CONNECTIONS_PER_IP
                 or sum(not current.authenticated for current in source_connections) >= MAX_PENDING_PER_IP):
+            writer.close()
+            return
+        if len(pending) >= MAX_PENDING_CONNECTIONS:
+            pending[0].expire_pending()
+        elif len(live) >= MAX_CONNECTIONS:
             writer.close()
             return
         self.connections[task] = connection
@@ -194,6 +240,15 @@ class PptpServer:
             await connection.run()
         finally:
             del self.connections[task]
+
+    def auth_failed(self, connection, username):
+        username = username if USERNAME.fullmatch(username) else '<invalid>'
+        LOG.info('PPTP CHAP failed from %s for %s.', connection.peer, username)
+        if self.auth_failures.record(connection.peer, asyncio.get_running_loop().time()):
+            LOG.warning('PPTP blocked %s for %d seconds after repeated CHAP failures.', connection.peer, AUTH_BLOCK_TIME)
+            for other in self.connections.values():
+                if other is not connection and other.peer == connection.peer:
+                    other.expire_pending()
 
     def receive(self, peer, packet):
         call = self.calls.get((peer, packet.call_id))
@@ -213,13 +268,28 @@ class ControlConnection:
         self.reader = reader
         self.writer = writer
         self.peer = writer.get_extra_info('peername')[0]
+        self.accepted_at = asyncio.get_running_loop().time()
         self.call_id = None
         self.channel = None
         self.channel_watch = None
+        self.pending_timer = None
 
     @property
     def authenticated(self):
         return self.channel is not None and self.channel.account is not None
+
+    def cancel_pending_timer(self):
+        if self.pending_timer is not None:
+            self.pending_timer.cancel()
+            self.pending_timer = None
+
+    def expire_pending(self):
+        if self.authenticated or self.writer.is_closing():
+            return
+        self.cancel_pending_timer()
+        self.writer.close()
+        if self.channel is not None:
+            self.channel.finish()
 
     async def read_message(self, timeout):
         header = None
@@ -239,6 +309,7 @@ class ControlConnection:
         await asyncio.wait_for(self.writer.drain(), CONTROL_TIMEOUT)
 
     async def run(self):
+        self.pending_timer = asyncio.get_running_loop().call_at(self.accepted_at + PENDING_TIMEOUT, self.expire_pending)
         try:
             kind, data = await self.read_message(START_TIMEOUT)
             if kind != pptp.Control.START_REQUEST:
@@ -250,6 +321,7 @@ class ControlConnection:
         except (asyncio.IncompleteReadError, OSError, TimeoutError, pptp.ProtocolError):
             pass
         finally:
+            self.cancel_pending_timer()
             try:
                 await self.close_call()
             finally:
@@ -283,7 +355,10 @@ class ControlConnection:
             elif kind == pptp.Control.CLEAR_CALL:
                 if self.call_id is not None and unpack_from('!H', data)[0] in (self.call_id, self.peer_id):
                     call_id = self.call_id
+                    was_authenticated = self.authenticated
                     await self.close_call()
+                    if was_authenticated:
+                        self.pending_timer = loop.call_later(PENDING_TIMEOUT, self.expire_pending)
                     await self.reply(pptp.Control.DISCONNECT, pack('!HBBHH128s', call_id, 4, 0, 0, 0, b''))
                     echo = None
                     deadline = loop.time() + CALL_TIMEOUT
@@ -301,7 +376,9 @@ class ControlConnection:
         if self.call_id is not None:
             await self.reply(pptp.Control.OUTGOING_REPLY, pptp.call_reply(0, peer_id, result=7))
             return
-        channel = self.server.make_channel(self.server.accounts, self.send_frame)
+        channel = self.server.make_channel(self.server.accounts, self.send_frame,
+                                           on_authenticated=self.cancel_pending_timer,
+                                           on_auth_failure=lambda name: self.server.auth_failed(self, name))
         call_id = secrets.randbelow(65535) + 1
         while (self.peer, call_id) in self.server.calls:
             call_id = secrets.randbelow(65535) + 1
@@ -351,6 +428,12 @@ class ControlConnection:
 async def listen(public):
     local = socket.inet_aton(public)
     loop = asyncio.get_running_loop()
+    for path, mode, reason in ((ACCOUNTS_PATH, 'rb', 'accounts_unavailable'), (TUN_DEVICE, 'r+b', 'tun_unavailable')):
+        try:
+            with path.open(mode, buffering=0):
+                pass
+        except OSError as error:
+            raise StartupError(reason, error) from None
     try:
         gre = socket.socket(socket.AF_INET, socket.SOCK_RAW, pptp.IP_PROTOCOL)
     except OSError as error:
@@ -387,6 +470,10 @@ async def listen(public):
             raise socket_startup_error(error, 'tcp') from None
         loop.add_reader(gre.fileno(), receive)
         try:
+            try:
+                notify_systemd('READY=1')
+            except OSError as error:
+                raise StartupError('notify_failed', error) from None
             LOG.info('OpenGoIP PPTP listening on %s:%d and GRE.', public, pptp.PORT)
             await stop.wait()
         finally:
@@ -406,9 +493,9 @@ def main():
         asyncio.run(listen(public))
     except StartupError as error:
         try:
-            write_startup_error(error.reason)
+            notify_systemd(f'STATUS=pptp:{error.reason}')
         except OSError:
-            LOG.error('The PPTP startup reason could not be saved.')
+            LOG.error('The PPTP startup reason could not be sent to systemd.')
         LOG.error('OpenGoIP PPTP listener could not start: %s', error)
         raise SystemExit(1) from None
 

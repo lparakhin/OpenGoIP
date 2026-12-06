@@ -78,6 +78,8 @@ The native PPTP systemd units limit Linux capabilities to `CAP_NET_ADMIN` and `C
 
 The PPTP service limits new TCP connections and replaces a tunnel after a new successful login for its account. The PPP session checks tunnel liveness with LCP Echo. [Stage report](stage_reports/15_RESULT_EN.md#pptp-connection-limits-and-session-recovery)
 
+The PPTP listener uses a dedicated non-root service account with network capabilities. Systemd limits its system calls, socket families, and devices. The listener limits the time before CHAP and temporarily blocks repeated failures from one IP address. [Stage report](stage_reports/15_RESULT_EN.md#pptp-service-account-and-authentication-limits)
+
 The Linux Remote SIM listener resets an expired bank TCP socket when output is pending. This discards the old data and lets the bank open a fresh session if the reset reaches it. The hardware result of the original selection remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-sim-bank-tcp-data-after-a-timeout)
 
 SoftSIM can start a new card session after the gateway reconnects during read-only startup. An identity read, authentication, or update ends automatic startup recovery. **Retry** creates a fresh assignment for a closed SoftSIM exchange with an unknown outcome. [Stage report](stage_reports/15_RESULT_EN.md#softsim-recovery-after-a-read-only-startup)
