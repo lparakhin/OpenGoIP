@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from goipcontrol.database import Connection, migrate
 from portal import auth
+from portal.db import password_hash
 from portal.resources import APIError
 
 from test_foundation import PostgresCase
@@ -48,7 +49,7 @@ class LoginThrottleTests(PostgresCase):
                     self.assertEqual(check.call_count, 1)
                 finally:
                     release.set()
-                logged_in, _ = pending.result(timeout=3)
+                logged_in, _, _ = pending.result(timeout=3)
                 self.assertEqual(logged_in['username'], 'admin')
         with Connection(self.settings) as db:
             self.assertEqual(db.execute('SELECT COUNT(*) AS count FROM sessions').fetchone()['count'], 1)
@@ -94,6 +95,42 @@ class LoginThrottleTests(PostgresCase):
             self.assertEqual(limited.retry_after, 60)
             verify.assert_not_called()
         self.sign_in('admin', PASSWORD, '192.0.2.6')
+
+    def test_recognized_admin_can_sign_in_from_same_nat_during_account_backoff(self):
+        migrate(self.settings)
+        user_id = self.seed_user()
+        valid = {'username': 'admin', 'password': PASSWORD}
+        wrong = {'username': 'admin', 'password': 'wrong'}
+        url = '/api/v1/login'
+        with self.client() as admin, self.client() as unknown:
+            login = admin.post(url, json=valid)
+            self.assertEqual(login.status_code, 200)
+            known_cookie, = [cookie for cookie in login.headers.get_list('set-cookie')
+                             if cookie.startswith(auth.KNOWN_BROWSER_COOKIE + '=')]
+            for flag in ('Path=/api/v1/login', 'HttpOnly', 'Secure', 'SameSite=Strict'):
+                self.assertIn(flag, known_cookie)
+            browser = admin.cookies[auth.KNOWN_BROWSER_COOKIE]
+            self.assertEqual(admin.post('/api/v1/logout', headers={'X-CSRF-Token': login.json()['csrf']}).status_code, 200)
+            self.assertEqual(admin.get('/api/v1/me').status_code, 401)
+            for _ in range(5):
+                self.assertEqual(unknown.post(url, json=wrong).status_code, 401)
+            self.assertEqual(unknown.post(url, json=valid).status_code, 429)
+            expires, nonce, signature = browser.split('.')
+            forged = f'{expires}.{nonce}.{"1" if signature.startswith("0") else "0"}{signature[1:]}'
+            self.assertEqual(unknown.post(url, json=valid, headers={'Cookie': f'{auth.KNOWN_BROWSER_COOKIE}={forged}'}).status_code,
+                             429)
+            self.assertEqual(admin.post(url, json=wrong).status_code, 401)
+            self.assertEqual(admin.post(url, json=valid).status_code, 200)
+            self.assertEqual(unknown.post(url, json=valid).status_code, 429)
+            event, = [item for item in admin.get('/api/v1/audit').json()['items']
+                      if item['action'] == 'user.login_throttled']
+            self.assertEqual(event['entity_id'], user_id)
+            self.assertIn('Sign-in for admin', event['detail'])
+            self.assertIn('60 seconds', event['detail'])
+            replacement = 'Local-New-Admin-Password!'
+            with Connection(self.settings) as db:
+                db.execute('UPDATE users SET password=? WHERE id=?', (password_hash(replacement), user_id))
+            self.assertEqual(admin.post(url, json={**valid, 'password': replacement}).status_code, 429)
 
     def test_disabled_account_cannot_finish_a_verified_login(self):
         migrate(self.settings)

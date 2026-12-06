@@ -63,8 +63,10 @@ legacy web is useful for comparison offline templates and handlers. Reproduction
 
 ## 8. Portal sign-in limits
 
-The portal checks the source IP and submitted username before it verifies the password. A source IP can have up to five failures or pending attempts in the current 60-second window. Only one attempt per username can run at a time, across all source IPs and portal processes that share the database.
+The portal checks the source IP and sign-in limits before it verifies the password. A source IP can have up to five failures or pending attempts in a 60-second window. Recognized and unrecognized browsers have separate source IP limits. Only one attempt per recognized browser, or per username from unrecognized browsers, can run at a time across portal processes that share the database.
 
-Five failures for one username start a 60-second delay. Each subsequent failure doubles the delay up to 15 minutes. A successful sign-in or 30 minutes without a new failure resets the username counter. Rejected requests do not extend the delay. The API returns HTTP 429 with a `Retry-After` header in seconds.
+Five failures start a 60-second delay for the browser or username in its applicable limit. Each subsequent failure doubles the delay up to 15 minutes. A successful sign-in or 30 minutes without a new failure resets the corresponding counter. Rejected requests do not extend the delay. The API returns HTTP 429 with a `Retry-After` header in seconds. The administrator can see `user.login_throttled` in the audit log when the portal starts or increases the username delay for an existing account.
+
+A successful sign-in issues a signed browser cookie for 30 days. The browser sends the cookie only to the HTTPS sign-in endpoint. The portal verifies the signature against the submitted account and still requires the password. Logout ends the session and retains the browser cookie. Changing the password invalidates the cookie. A browser obtains its first cookie at the first successful sign-in after the update.
 
 Password verification runs outside the database write transactions. The portal runs the same scrypt operation for valid password input when the username has no active interactive account. Each portal process can run up to four sign-in attempts at once. The short transactions reserve the attempt, record a failure, or create a session and its audit entry. The portal checks that the account is still active and its credentials are current before it creates a session.

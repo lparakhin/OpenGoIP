@@ -970,10 +970,12 @@ The device details open one Device setup dialog. Each registration tab shows the
 
 ## Native TCP admission
 
-RADMIN and Remote SIM use separate quotas for pending registration and registered connections. Promotion occurs inside the registration transaction after the device presents valid credentials. A thread that finishes authentication after its pending socket is evicted cannot claim a registered slot. RADMIN waits for the first bytes before loading credential candidates. [RADMIN](../../goipcontrol/gateway_listener.py) · [Remote SIM](../../goipcontrol/remote_sim_listener.py) · [Admission](../../goipcontrol/tcp_admission.py)
+RADMIN and Remote SIM use separate quotas for pending and authenticated connections. RADMIN claims capacity in the registration transaction after the device presents valid credentials. Remote SIM claims capacity when an enabled endpoint sends its first valid signed startup frame. A SIM Bank slot gains relay access when it registers with A1. A thread that finishes authentication after its pending socket is evicted cannot claim capacity. RADMIN waits for the first bytes before loading credential candidates. [RADMIN](../../goipcontrol/gateway_listener.py) · [Remote SIM](../../goipcontrol/remote_sim_listener.py) · [Admission](../../goipcontrol/tcp_admission.py)
 
 | Requirements | Verification |
 |---|---|
 | SEC-03, OPS-04, DIST-05 | The loopback PostgreSQL tests check pending replacement, registered capacity, and continued service of a registered endpoint. The Remote SIM fixture shares the quota across plain and encrypted TCP. A unit test checks delayed promotion after eviction. [RADMIN test](../../tests_postgres/test_gateway_registration.py) · [Remote SIM test](../../tests_postgres/test_remote_sim_registration.py) · [Admission test](../../tests/test_tcp_admission.py) |
 
 `bash tools/test_postgres.sh` passed 65 tests across the gateway registration, native remote web, Remote SIM registration, and PPTP modules. The PostgreSQL portal check and `python3 tools/check_dev.py` also passed.
+
+For SEC-03, SEC-06, and DIST-05, the PostgreSQL loopback test `test_smbt32_startup_reports_release_pending_quota_for_gateway_behind_same_nat` checks 32 signed bank startup sockets and one GoIP line at the same source address. It checks both transport combinations, confirms that startup reports create no relay session, and then verifies GoIP and bank registration. A simultaneous restart on physical devices remains to be verified.

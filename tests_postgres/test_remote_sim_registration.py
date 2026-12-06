@@ -184,6 +184,84 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual({event['transport'] for event in events if event['reason'] == 'tcp_registered_limit'},
                              {'tcp', 'tcp_rc4'})
 
+    def test_smbt32_startup_reports_release_pending_quota_for_gateway_behind_same_nat(self):
+        def startup_observations(mode):
+            with Connection(self.settings) as db:
+                return db.execute('SELECT count(*) AS total FROM device_connections '
+                                  "WHERE device_id=? AND transport=? AND result='observed'",
+                                  (self.bank, mode)).fetchone()['total']
+
+        async def exercise(bank_mode, line_mode):
+            listener = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
+            clients = []
+            tasks = set()
+
+            async def handle(reader, writer, mode):
+                task = asyncio.current_task()
+                tasks.add(task)
+                try:
+                    await listener.handle(reader, writer, mode)
+                finally:
+                    tasks.remove(task)
+
+            async with AsyncExitStack() as stack:
+                servers = {}
+                for mode in (bank_mode, line_mode):
+                    server = await asyncio.start_server(
+                        lambda reader, writer, mode=mode: handle(reader, writer, mode), '127.0.0.1', 0)
+                    servers[mode] = await stack.enter_async_context(server)
+
+                async def connect(mode):
+                    reader, writer = await asyncio.open_connection(*servers[mode].sockets[0].getsockname())
+                    clients.append(writer)
+                    return reader, writer
+
+                async def register_slot(wire_id, reader, writer):
+                    a1 = self.packet(wire_id, 1, wire.BANK, bank_mode)
+                    enable = wire.ControlFrame(wire_id, 92).encode()
+                    if bank_mode == 'tcp_rc4':
+                        enable = wire.encode_transport(enable, bank_mode, CIPHER.encode())
+                    writer.write(a1)
+                    self.assertEqual(await reader.readexactly(len(enable) + len(a1)), enable + a1)
+
+                try:
+                    slots = []
+                    for wire_id in range(101, 133):
+                        reader, writer = await connect(bank_mode)
+                        writer.write(self.packet(wire_id, 93, wire.BANK, bank_mode))
+                        slots.append((wire_id, reader, writer))
+                    first = slots[0][2]
+                    first.write(b''.join(self.packet(101, command, wire.BANK, bank_mode, payload=payload)
+                                         for command, payload in ((0, b'\x3b\x00'), (76, b'250020123456789'),
+                                                                  (77, b'89123456789012345678'))))
+                    async with asyncio.timeout(8):
+                        while await asyncio.to_thread(startup_observations, bank_mode) < 35:
+                            await asyncio.sleep(0.02)
+                    self.assertFalse(listener.relay.sessions)
+
+                    reader, writer = await connect(line_mode)
+                    a1 = self.packet(ID, 1, wire.MODULE, line_mode)
+                    writer.write(a1)
+                    self.assertEqual(await asyncio.wait_for(reader.readexactly(len(a1)), 4), a1)
+                    await asyncio.wait_for(asyncio.gather(*(register_slot(*slot) for slot in slots)), 8)
+                    self.assertEqual(set(listener.relay.sessions), {(wire.MODULE, ID)} |
+                                     {(wire.BANK, wire_id) for wire_id, _, _ in slots})
+                finally:
+                    for writer in clients:
+                        writer.close()
+                    await asyncio.gather(*(writer.wait_closed() for writer in clients), return_exceptions=True)
+                    await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), 8)
+
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET model='SMBT32' WHERE id=?", (self.bank,))
+        with self.client() as client:
+            headers = self.login(client)
+            for bank_mode, line_mode in (('tcp', 'tcp_rc4'), ('tcp_rc4', 'tcp')):
+                with self.subTest(bank_mode=bank_mode):
+                    self.provision(client, headers, self.gateway, line_mode)
+                    self.provision(client, headers, self.bank, bank_mode, base_id=1)
+                    asyncio.run(exercise(bank_mode, line_mode))
+
     def test_native_softsim_uses_the_line_without_a_sim_bank(self):
         with patch.object(native_softsim, 'token_bytes', return_value=bytes(16)):
             for revision, mode in enumerate(('tcp', 'tcp_rc4'), 1):

@@ -3,6 +3,7 @@ import hashlib
 import hmac
 from http.cookies import CookieError, SimpleCookie
 from math import ceil
+import re
 import secrets
 from threading import BoundedSemaphore
 from time import time
@@ -17,6 +18,9 @@ IP_WINDOW_SECONDS = 60
 FAILURE_RESET_SECONDS = 1800
 MAX_RETRY_SECONDS = 900
 ATTEMPT_SECONDS = 30
+KNOWN_BROWSER_AGE = 30 * 24 * 3600
+KNOWN_BROWSER_COOKIE = 'goip_known_browser'
+KNOWN_BROWSER_TOKEN = re.compile(r'([0-9]{1,12})\.([0-9a-f]{32})\.([0-9a-f]{64})')
 HASH_SLOTS = BoundedSemaphore(4)
 DUMMY_PASSWORD_HASH = secrets.token_hex(16) + ':' + '0' * 128
 
@@ -26,13 +30,17 @@ def check_origin(origin, host):
         raise APIError(403, 'Invalid Origin')
 
 
-def session(db, header):
+def cookie_value(header, name):
     cookie = SimpleCookie()
     try:
         cookie.load(header)
-    except CookieError as error:
-        raise APIError(401, 'Sign in to the portal') from error
-    token = cookie['goip_session'].value if 'goip_session' in cookie else ''
+    except CookieError:
+        return ''
+    return cookie[name].value if name in cookie else ''
+
+
+def session(db, header):
+    token = cookie_value(header, 'goip_session')
     user = db.execute(
         'SELECT u.id,u.username,u.role,s.csrf,s.token_hash FROM sessions s '
         'JOIN users u ON u.id=s.user_id WHERE token_hash=? AND expires>? AND u.enabled=1',
@@ -111,7 +119,23 @@ def login_account(db, username, *, lock=False):
                       (' FOR SHARE OF users' if lock and postgres else ''), (username,)).fetchone()
 
 
-def finish_login(db, account_scope, ip, attempt, verified):
+def browser_signature(user, expires, browser_id):
+    # The per-account key changes when the stored password verifier is replaced.
+    message = f'OpenGoIP known browser v1:{user["id"]}:{expires}:{browser_id}'.encode()
+    return hmac.digest(user['password'].encode('ascii'), message, 'sha256').hex()
+
+
+def recognized_browser(cookie, user, at):
+    match = KNOWN_BROWSER_TOKEN.fullmatch(cookie)
+    if user is None or match is None:
+        return None
+    expires, browser_id, signature = match.groups()
+    if int(expires) > at and hmac.compare_digest(signature, browser_signature(user, expires, browser_id)):
+        return browser_id
+    return None
+
+
+def finish_login(db, account_scope, ip, attempt, user, matched, browser_id):
     with db.login_transaction():
         expires = time() + ATTEMPT_SECONDS
         lock_login_scope(db, 'ip:' + ip, expires)
@@ -119,8 +143,8 @@ def finish_login(db, account_scope, ip, attempt, verified):
         at = time()
         if state['attempt_id'] != attempt or state['attempt_until'] <= at:
             retry_login(1)
-        current = login_account(db, verified['username'], lock=True) if verified is not None else None
-        if current and current['id'] == verified['id'] and current['password'] == verified['password']:
+        current = login_account(db, user['username'], lock=True) if matched and user is not None else None
+        if current and current['id'] == user['id'] and current['password'] == user['password']:
             token = secrets.token_urlsafe(32)
             csrf = secrets.token_urlsafe(24)
             db.execute('INSERT INTO sessions VALUES(?,?,?,?)',
@@ -128,7 +152,11 @@ def finish_login(db, account_scope, ip, attempt, verified):
             audit(db, current, 'user.login', current['id'])
             db.execute('UPDATE login_throttles SET failures=0,last_failure=0,retry_at=0,expires_at=?,'
                        'attempt_id=NULL,attempt_ip=NULL,attempt_until=0 WHERE scope=?', (at, account_scope))
-            return {'username': current['username'], 'role': current['role'], 'csrf': csrf}, token
+            browser_id = browser_id or secrets.token_hex(16)
+            browser_expires = int(at) + KNOWN_BROWSER_AGE
+            signature = browser_signature(current, browser_expires, browser_id)
+            known_browser = f'{browser_expires}.{browser_id}.{signature}'
+            return {'username': current['username'], 'role': current['role'], 'csrf': csrf}, token, known_browser
         failures = state['failures'] if state['last_failure'] > at - FAILURE_RESET_SECONDS else 0
         failures = min(failures + 1, LOGIN_LIMIT + 4)
         delay = min(IP_WINDOW_SECONDS * 2 ** (failures - LOGIN_LIMIT), MAX_RETRY_SECONDS) if failures >= LOGIN_LIMIT else 0
@@ -136,10 +164,13 @@ def finish_login(db, account_scope, ip, attempt, verified):
         db.execute('UPDATE login_throttles SET failures=?,last_failure=?,retry_at=?,expires_at=?,'
                    'attempt_id=NULL,attempt_ip=NULL,attempt_until=0 WHERE scope=?',
                    (failures, at, at + delay, at + FAILURE_RESET_SECONDS, account_scope))
+        if delay and user is not None and browser_id is None:
+            audit(db, {'username': 'system'}, 'user.login_throttled', user['id'],
+                  f'Sign-in for {user["username"]} from unrecognized browsers delayed for {delay} seconds')
     raise APIError(401, 'Invalid username or password')
 
 
-def sign_in(db, body, ip):
+def sign_in(db, body, ip, cookie=''):
     username = body.get('username', '')
     if not isinstance(username, str) or '\0' in username:
         raise APIError(422, 'Invalid username')
@@ -148,16 +179,24 @@ def sign_in(db, body, ip):
     except UnicodeEncodeError as error:
         raise APIError(422, 'Invalid username') from error
     account_scope = 'user:' + hashlib.sha256(encoded_username).hexdigest()
-    check_login_limits(db, account_scope, ip, time())
+    user = login_account(db, username) if cookie else None
+    browser_id = recognized_browser(cookie, user, time())
+    source_bucket = ip
+    if browser_id is not None:
+        account_scope = f'browser:{user["id"]}:{browser_id}'
+        # A browser with a valid cookie has its own budget even behind the same NAT.
+        source_bucket = 'browser:' + ip
+    check_login_limits(db, account_scope, source_bucket, time())
     if not HASH_SLOTS.acquire(blocking=False):
         retry_login(1)
     try:
         prune_login_throttles(db, time())
         attempt = secrets.token_hex(16)
-        reserve_login(db, account_scope, ip, attempt)
-        user = login_account(db, username)
+        reserve_login(db, account_scope, source_bucket, attempt)
+        if not cookie:
+            user = login_account(db, username)
         matched = password_verify(body.get('password', ''), user['password'] if user is not None else DUMMY_PASSWORD_HASH)
-        return finish_login(db, account_scope, ip, attempt, user if matched else None)
+        return finish_login(db, account_scope, source_bucket, attempt, user, matched, browser_id)
     finally:
         HASH_SLOTS.release()
 
@@ -165,6 +204,11 @@ def sign_in(db, body, ip):
 def session_cookie(token, secure, *, expire=False):
     age = '; Max-Age=0' if expire else ''
     return 'goip_session=' + token + '; Path=/' + age + '; HttpOnly; SameSite=Strict' + ('; Secure' if secure else '')
+
+
+def known_browser_cookie(token):
+    return (f'{KNOWN_BROWSER_COOKIE}={token}; Path=/api/v1/login; Max-Age={KNOWN_BROWSER_AGE}; '
+            'HttpOnly; SameSite=Strict; Secure')
 
 
 def sign_out(db, user):
