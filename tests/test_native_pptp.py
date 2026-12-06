@@ -107,8 +107,9 @@ class WireTests(unittest.TestCase):
 
 
 class MemoryChannel:
-    def __init__(self, send, auth_blocked, on_authenticated, on_auth_failure):
+    def __init__(self, send, peer, auth_blocked, on_authenticated, on_auth_failure):
         self.send = send
+        self.peer = peer
         self.auth_blocked = auth_blocked
         self.on_authenticated = on_authenticated
         self.on_auth_failure = on_auth_failure
@@ -341,10 +342,13 @@ class MemoryTun:
         self.packets = []
         self.closed = False
 
+    async def open(self):
+        pass
+
     def send(self, packet):
         self.packets.append(packet)
 
-    def close(self):
+    async def close(self):
         self.closed = True
 
 
@@ -404,12 +408,13 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(replies[-3][4], 3)
         self.assertEqual(str(good.account.address), '10.243.84.10')
 
-    def open_link(self, session, sent):
+    async def open_link(self, session, sent):
         ccp, ipcp = sent[-2:]
         session.deliver(ppp_control(0x80fd, 1, 81, ccp[8:]))
         session.deliver(ppp_control(0x80fd, 2, ccp[5], ccp[8:]))
         session.deliver(ppp_control(0x8021, 1, 82, bytes.fromhex('03 06 0a f3 54 0a')))
         session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
+        await session.link_setup
         self.assertIsNotNone(session.link)
         return session.link
 
@@ -444,10 +449,12 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sent[-1][8:], bytes.fromhex('03 06 0a f3 54 0a'))
         session.deliver(ppp_control(0x8021, 1, 84, sent[-1][8:]))
         session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
+        session.deliver(encrypted)
+        await session.link_setup
         link = session.link
         self.assertEqual(str(link.address), '10.243.84.10')
         session.deliver(b'\xff\x03\x00\x21' + packet)
-        self.assertFalse(link.packets)
+        self.assertEqual(link.packets, [packet])
         session.deliver(encrypted)
         session.deliver(encrypted)
         spoofed = ipv4('10.243.84.11', '10.243.84.1')
@@ -483,6 +490,7 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         session.deliver(ppp_control(0x80fd, 2, ccp[5], ccp[8:]))
         self.assertIsNone(session.link)
         session.deliver(ppp_control(0x80fd, 2, retry[5], mppe_40))
+        await session.link_setup
         self.assertIsNotNone(session.link)
 
         packet = ipv4('10.243.84.10', '10.243.84.1')
@@ -497,7 +505,7 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
     async def test_only_a_valid_login_replaces_the_old_session(self):
         owner, owner_sent, response = self.session()
         owner.deliver(response)
-        old_link = self.open_link(owner, owner_sent)
+        old_link = await self.open_link(owner, owner_sent)
         address = owner.account.address
 
         wrong, sent, response = self.session()
@@ -510,8 +518,8 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         replacement.deliver(response)
         self.assertIn(b'M=Access granted', sent[-3])
         self.assertTrue(owner.done.is_set())
+        replacement_link = await self.open_link(replacement, sent)
         self.assertTrue(old_link.closed)
-        replacement_link = self.open_link(replacement, sent)
         await owner.close()
         self.assertIs(self.accounts.claimed[address], replacement)
 
@@ -522,11 +530,65 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(revoked.done.is_set())
         self.assertFalse(replacement_link.closed)
 
+    async def test_replacement_waits_for_previous_tun_teardown(self):
+        teardown_started = asyncio.Event()
+        teardown_release = asyncio.Event()
+
+        class SlowClose(MemoryTun):
+            async def close(self):
+                teardown_started.set()
+                await teardown_release.wait()
+                await super().close()
+
+        owner, owner_sent, response = self.session()
+        owner.make_link = SlowClose
+        owner.deliver(response)
+        old_link = await self.open_link(owner, owner_sent)
+        replacement, sent, response = self.session()
+        replacement.deliver(response)
+        setup = asyncio.create_task(self.open_link(replacement, sent))
+        try:
+            await asyncio.wait_for(teardown_started.wait(), 1)
+            self.assertIsNone(replacement.link)
+            self.assertFalse(setup.done())
+        finally:
+            teardown_release.set()
+        await asyncio.wait_for(setup, 1)
+        self.assertTrue(old_link.closed)
+        self.assertIsNotNone(replacement.link)
+
+    async def test_frequent_replacements_warn_with_both_ips_and_keep_current_session(self):
+        self.accounts.alerts_path = self.path.parent / 'replacements.json'
+        current, _, response = self.session(peer='192.0.2.1')
+        current.deliver(response)
+        address = current.account.address
+        for i in range(2, 5):
+            previous = current
+            current, _, response = self.session(peer=f'192.0.2.{i}')
+            with patch.object(pptp_ppp, 'monotonic', return_value=i):
+                current.deliver(response)
+            self.assertTrue(previous.done.is_set())
+        excessive, replies, response = self.session(peer='192.0.2.5')
+        with patch.object(pptp_ppp, 'monotonic', return_value=5), self.assertLogs(pptp_ppp.LOG, level='WARNING') as logs:
+            excessive.deliver(response)
+        self.assertEqual(replies[-1][4], 4)
+        self.assertIs(self.accounts.claimed[address], current)
+        self.assertFalse(current.done.is_set())
+        self.assertIn('192.0.2.4 to 192.0.2.5', logs.output[0])
+        alert, = json.loads(self.accounts.alerts_path.read_text())
+        self.assertEqual((alert['username'], alert['previous_ip'], alert['new_ip']), ('User', '192.0.2.4', '192.0.2.5'))
+        self.assertTrue(alert['throttled'])
+        allowed, _, response = self.session(peer='192.0.2.6')
+        with patch.object(pptp_ppp, 'monotonic', return_value=34):
+            allowed.deliver(response)
+        self.assertIs(self.accounts.claimed[address], allowed)
+        self.assertFalse(json.loads(self.accounts.alerts_path.read_text())[0]['throttled'])
+
     async def test_lcp_echo_closes_unresponsive_link(self):
         session, sent, response = self.session()
         session.deliver(response)
         address = session.account.address
-        link = self.open_link(session, sent)
+        link = await self.open_link(session, sent)
 
         def tick():
             session.timer.cancel()
@@ -541,6 +603,7 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(link.closed)
         session.deliver(ppp_control(0xc021, 10, echo[5], bytes(4)))
         tick()
+        await session.close()
         self.assertTrue(link.closed)
         self.assertTrue(session.done.is_set())
         self.assertNotIn(address, self.accounts.claimed)

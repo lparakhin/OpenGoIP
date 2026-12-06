@@ -9,13 +9,16 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 import tempfile
+from time import time
 
 
 STATE = Path('/var/lib/opengoip-pptp')
 RUNTIME = Path('/run/opengoip-pptp')
+REPLACEMENT_ALERTS = Path('/run/opengoip-pptp-status/replacements.json')
 TUN_DEVICE = Path('/dev/net/tun')
 POOL = ipaddress.IPv4Network('10.243.84.0/24')
 LOCAL = str(POOL[1])
@@ -213,6 +216,39 @@ def account_view(state):
     return json.dumps({'enabled': state['enabled'], 'peers': peers, 'inactive_usernames': sorted(inactive)}) + '\n'
 
 
+def recent_replacements():
+    try:
+        fd = os.open(REPLACEMENT_ALERTS, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'rb') as alerts:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return []
+            raw = alerts.read(16 * 1024 + 1)
+        if len(raw) > 16 * 1024:
+            return []
+        records = json.loads(raw)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(records, list):
+        return []
+    now = time()
+    result = []
+    for alert in records[-32:]:
+        if not isinstance(alert, dict):
+            continue
+        username, observed_at, throttled = (alert.get(key) for key in ('username', 'observed_at', 'throttled'))
+        if (not isinstance(username, str) or not USERNAME.fullmatch(username) or type(observed_at) is not int
+                or not 0 <= now - observed_at < 300 or type(throttled) is not bool):
+            continue
+        try:
+            previous_ip = str(ipaddress.IPv4Address(alert['previous_ip']))
+            new_ip = str(ipaddress.IPv4Address(alert['new_ip']))
+        except (KeyError, ValueError):
+            continue
+        result.append({'username': username, 'previous_ip': previous_ip, 'new_ip': new_ip,
+                       'throttled': throttled, 'observed_at': observed_at})
+    return sorted(result, key=lambda alert: alert['observed_at'], reverse=True)
+
+
 def status(state, public, firewall_timeout=2):
     try:
         unit, sim_unit = unit_status(SERVICE, SIM_SERVICE)
@@ -232,6 +268,7 @@ def status(state, public, firewall_timeout=2):
         'listener_state': listener, 'startup_error': failure,
         'sim_listener': sim_listener_status(public, sim_unit),
         'firewall': firewall_status(firewall_timeout),
+        'session_replacements': recent_replacements() if active else [],
         'peers': [
             {'device_id': ident, 'username': peer['username'], 'address': peer['address'],
              'connected': None if connected is None else peer['address'] in connected}
@@ -333,7 +370,7 @@ def apply(state, updated, public):
 def firewall_lock():
     with (RUNTIME / 'firewall.lock').open('rb') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+        yield lock
 
 
 def apply_firewall(state, public):
@@ -422,7 +459,6 @@ table inet {TABLE} {{
         iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} udp dport {{ 44444, 56011, 56211 }} accept
         iifname "ogpptp*" drop
         {pptp_syn} update @pptp_client_rate {{ ip saddr limit rate over 4/second burst 24 packets }} counter drop
-        {pptp_syn} limit rate over 32/second burst 64 packets counter drop
     }}
     chain forward {{
         type filter hook forward priority filter - 10; policy accept;
@@ -489,11 +525,13 @@ def peer_link(action, interface, local, remote):
     address = ipaddress.IPv4Address(remote)
     if not re.fullmatch(r'ogpptp[0-9]+', interface) or local != LOCAL or address not in POOL:
         sys.exit('Invalid OpenGoIP PPP interface address.')
-    with firewall_lock():
+    with firewall_lock() as lock:
         ifindex = int((Path('/sys/class/net') / interface / 'ifindex').read_text())
         operation = 'add' if action == 'peer-up' else 'delete'
-        command('/usr/sbin/nft', operation, 'element', 'inet', TABLE, 'peers',
-                '{', str(ifindex), '.', str(address), '}', check=action == 'peer-up')
+        # Keep the lock across exec so a timeout can stop the actual nft operation.
+        os.set_inheritable(lock.fileno(), True)
+        os.execv('/usr/sbin/nft', ['/usr/sbin/nft', operation, 'element', 'inet', TABLE, 'peers',
+                                  '{', str(ifindex), '.', str(address), '}'])
 
 
 def main():

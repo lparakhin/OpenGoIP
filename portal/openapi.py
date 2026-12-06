@@ -539,10 +539,12 @@ schemas['PptpServerUpdate'] = {**request({'enabled': {'type': 'boolean'}}, ['ena
 operation('get', '/api/v1/server/pptp', 'Read native PPTP service and device status',
           description='HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, '
                       'automatic RADMIN enrollment status, startup diagnostics, and managed TCP 1723 and GRE rule status on the VPS. '
-                      'SIM settings include per-device base IDs and transports, firmware base ports, and listener ports.')
+                      'SIM settings include per-device base IDs and transports, firmware base ports, and listener ports. '
+                      'Recent session_replacements include the username, previous_ip, new_ip, throttled flag, and observed_at in Unix seconds.')
 operation('get', '/api/v1/server/pptp/status', 'Read live PPTP and Remote SIM listener status',
           description='HTTPS administrator session only. Returns starting, running, stopping, failed, offline, disabled, or unknown '
-                      'PPTP state, the startup reason, live Remote SIM sockets, firewall state, and current tunnel connections.')
+                      'PPTP state, the startup reason, live Remote SIM sockets, firewall state, current tunnel connections, '
+                      'and recent session_replacements with the username, both source IPv4 addresses, throttled flag, and timestamp.')
 operation('patch', '/api/v1/server/pptp', 'Enable or disable the native PPTP listener', 'PptpServerUpdate',
           description='HTTPS administrator session only. Accounts use each device\'s own RADMIN credential.')
 operation('post', '/api/v1/server/pptp/firewall', 'Apply the firewall rules for the running PPTP server',

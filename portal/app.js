@@ -209,6 +209,10 @@ async function pptpPage(spec,ticket){
       <p class="notice" id="pptp-diagnostic" role="status" hidden></p>
       <p class="notice" id="pptp-result" role="status" hidden></p>
     </section>
+    <section class="panel" id="pptp-replacements" hidden>
+      <div class="panel-title"><h2>Repeated session replacements</h2></div>
+      <div id="pptp-replacement-list" aria-live="polite"></div>
+    </section>
     <section class="panel" id="pptp-sim-server" hidden>
       <div class="panel-title"><h2>SIM Server over VPN</h2><a href="#connections">Device connections</a></div>
       <p class="notice" id="pptp-sim-diagnostic" role="status" hidden></p>
@@ -325,6 +329,14 @@ async function pptpPage(spec,ticket){
     writeText('#pptp-firewall-backend',({nftables:'nftables',ufw:'UFW',firewalld:'firewalld'})[firewall.backend]||'Unavailable');
     writeText('#pptp-firewall-tcp',ruleLabel(firewall.tcp_1723));
     writeText('#pptp-firewall-gre',ruleLabel(firewall.gre));
+    const alerts=live.session_replacements||[];
+    $('#pptp-replacements').hidden=!alerts.length;
+    const replacementList=$('#pptp-replacement-list');
+    const replacementMarkup=alerts.map(alert=>`<div class="module-row">
+      <span><code>${esc(alert.username)}</code> · ${esc(alert.previous_ip)} → ${esc(alert.new_ip)}</span>
+      <span>${alert.throttled?'Replacement limited':'Session replaced'} · ${esc(date(alert.observed_at*1000))}</span>
+    </div>`).join('');
+    if(replacementList.innerHTML!==replacementMarkup)replacementList.innerHTML=replacementMarkup;
     renderAccounts();
     renderSimSettings();
   }
