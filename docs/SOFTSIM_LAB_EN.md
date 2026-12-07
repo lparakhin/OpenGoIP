@@ -18,9 +18,22 @@ These files are the initial laboratory image. A complete minimum image for a bas
 | Path | Files and evidence |
 |---|---|
 | MF | EF_ICCID `2FE2`. The SMBT32 discovery table and reader establish a bank-side identity read. [Bank file table](../research/implementation_spec/evidence/smb_card_file_table.json) |
-| DF_GSM | EF_IMSI `6F07`, EF_AD `6FAD`, EF_ACC `6F78`, EF_FPLMN `6F7B`, EF_LOCI `6F7E`, EF_Kc `6F20`, EF_PLMNsel `6F30`, EF_BCCH `6F74`, and EF_SST `6F38`. EF_AD stores the MNC length. EF_BCCH starts with an empty 16-byte GSM channel bitmap. EF_SST advertises local SMS storage and SMS parameters. [Card minimum and evidence](SOFTSIM_CARD_MINIMUM_EN.md) |
+| DF_GSM | EF_IMSI `6F07`, EF_AD `6FAD`, EF_ACC `6F78`, EF_FPLMN `6F7B`, EF_LOCI `6F7E`, EF_Kc `6F20`, EF_PLMNsel `6F30`, EF_HPPLMN `6F31`, EF_BCCH `6F74`, EF_KcGPRS `6F52`, EF_LOCIGPRS `6F53`, EF_Phase `6FAE`, EF_eMLPP `6FB5`, EF_AAeM `6FB6`, and EF_SST `6F38`. EF_SST advertises local SMS storage and SMS parameters. [Card minimum and evidence](SOFTSIM_CARD_MINIMUM_EN.md) |
 | DF_TELECOM | EF_SMS `6F3C` holds two writable records. EF_SMSP `6F42` holds one 28-byte record with the default SMS service centre when configured. EF_SMSS `6F43` holds the last message reference and the memory capacity flag. GHSFVT and GST firmware can intercept some related modem operations locally. [GHSFVT patterns](../research/implementation_spec/evidence/v0_13/g1_local_select_patterns.json) |
-| MF and ADF_USIM | EF_DIR `2F00` advertises AID `A0000000871002`. ADF_USIM contains the identity and location files in the template, EF_Keys `6F08`, EF_UST `6F38`, EF_PLMNwAcT `6F60`, EF_PSLOCI `6F73`, and EF_SMS, EF_SMSP, and EF_SMSS. EF_UST enables SMS storage and SMS parameters. [USIM candidate files](SOFTSIM_CARD_MINIMUM_EN.md#6-proposed-initial-set-of-files) |
+| MF and ADF_USIM | EF_DIR `2F00` advertises AID `A0000000871002`. ADF_USIM contains the identity and location files in the template, EF_Keys `6F08`, EF_KeysPS `6F09`, EF_HPPLMN `6F31`, EF_UST `6F38`, EF_PLMNwAcT `6F60`, EF_PSLOCI `6F73`, EF_eMLPP, EF_AAeM, and EF_SMS, EF_SMSP, and EF_SMSS. EF_UST enables SMS storage and SMS parameters. [USIM candidate files](SOFTSIM_CARD_MINIMUM_EN.md#6-proposed-initial-set-of-files) |
+
+| File | Size in bytes |
+|---|---|
+| EF_ICCID, EF_IMSI, EF_ACC | 10, 9, 2 |
+| EF_AD | 3 or 4 in DF_GSM. 4 in ADF_USIM. |
+| EF_Kc, EF_KcGPRS, EF_Keys, EF_KeysPS | 9, 9, 33, 33 |
+| EF_LOCI, EF_LOCIGPRS, EF_PSLOCI, EF_BCCH | 11, 14, 14, 16 |
+| EF_FPLMN, EF_PLMNsel, EF_PLMNwAcT, EF_HPPLMN | 12, 24, 40, 1 in these templates |
+| EF_eMLPP, EF_AAeM, EF_Phase | 2, 1, 1 |
+| EF_SMS, EF_SMSP, EF_SMSS | 176 per SMS record, 28 per SMSP record, 2 for SMS status |
+| EF_DIR, EF_SST, EF_UST | 32 per EF_DIR record, 8, 16 in these templates |
+
+The GSM BCCH bitmap starts empty. The eMLPP level and automatic answer masks start at zero. These files are readable for modem startup. The optional eMLPP service bits stay clear. [3GPP TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [3GPP TS 31.102](https://www.3gpp.org/dynareport/31102.htm)
 
 The initial image uses unused PLMN entries and an invalid location state. `UPDATE BINARY` and `UPDATE RECORD` preserve the exact mutable file bytes. Reset and rebind preserve these files. Cell identity and serving network remain separate observations. The bridge preserves card bytes and leaves the gateway's local conversions to its firmware. [Native transport behavior](NATIVE_SIM_PROTOCOL_SPEC_EN.md)
 
@@ -28,7 +41,7 @@ The initial image uses unused PLMN entries and an invalid location state. `UPDAT
 
 1. Apply the PostgreSQL migrations. On a native installation, the installer adds `GOIP_SOFTSIM_WRAPPING_KEY` when the SoftSIM store is empty and the key is absent. On other installations, give the portal and offline worker the same separate 256-bit hexadecimal key through the deployment secret store. Keep a private copy of the key separately from the database backup.
 2. In the HTTPS portal, open **SoftSIM**. Select **Add SoftSIM**. Enter a label. Select a template. Enter the IMSI and ICCID, Ki, and OPc. Enter the MSISDN if it is available. Use the eye button to show or hide a key before you submit the form.
-   - The first three IMSI digits give the MCC. The server selects the MNC length if exactly one PLMN prefix matches in the network catalog. If there is no unique match, the server omits the optional fourth byte of EF_AD. Use **Advanced options** → **MNC length** if the modem needs this byte. The modem uses it to read the home PLMN. The card authentication algorithm uses the keys and challenge instead of this byte.
+   - The first three IMSI digits give the MCC. The server selects the MNC length if exactly one PLMN prefix matches in the network catalog. If there is no unique match, the server omits the optional fourth byte of GSM EF_AD. USIM EF_AD keeps four bytes with `FF` in the unprovisioned fourth byte. Use **Advanced options** → **MNC length** to set the length explicitly. The modem uses it to read the home PLMN.
    - Use **Advanced options** → **Group** to give group members access to the profile metadata. Without a group, only administrators can see the profile.
    - Use **Advanced options** → **SMS service centre (SMSC)** to enter the international number supplied by the card provider. The card returns the number in EF_SMSP. Leave the field blank for an empty initial record. An explicit change to the number replaces a saved modem update to that record. GoIP-1 can use a fixed SMSC configured on the line. [SMS startup evidence](stage_reports/15_RESULT_EN.md#softsim-sms-parameters-and-gsm-startup-files)
    - A new USIM uses an initial SQN of 0 by default. To set a different value, enter the last accepted SQN as 12 hexadecimal digits in **Advanced options** → **Initial SQN**.
@@ -81,6 +94,8 @@ The crypto tests use 3GPP TS 35.208 test set 1 and the GSM-MILENAGE conversion. 
 
 ## Inspect EF writes
 
-Open the SoftSIM details to see **Latest EF updates**. The HTTPS administrator view shows the last successful gateway write for each file path in the current native relay run. It gives the file ID, byte offset or record number, status word, written bytes, and complete file contents after the write. The APDU dialog also shows the written bytes for confirmed writes on a decoded T=0 path. For a physical card it gives complete contents when the write covers the entire reported file. A partial write shows the bytes received for that range.
+Open the SoftSIM details to see **Latest EF updates**. The HTTPS administrator view shows the last successful gateway write for each file path in the current native relay run. The card reset starts a new session. Expand **Earlier session updates** to inspect file updates from before that reset. Each entry gives the file ID, byte offset or record number, status word, written bytes, and complete file contents after the write. The APDU dialog also shows the written bytes for confirmed writes on a decoded T=0 path. For a physical card it gives complete contents when the write covers the entire reported file. A partial write shows the bytes received for that range.
+
+**Byte interpretation** identifies the range and value for each supported field. It marks ranges that intersect the modem write. For example, a one-byte update at offset 10 in EF_LOCI changes the location update status. The panel still gives the TMSI, PLMN, and LAC from the resulting file. It also decodes packet location, security context fields, PLMN lists, the BCCH bitmap 0 channel list, and SMS record and parameter fields. For other BCCH coding formats the panel shows the raw bytes. These values describe card state. Use the gateway network report for current radio registration and cell identity. [GSM SIM files](https://www.3gpp.org/dynareport/51011.htm) · [USIM files](https://www.3gpp.org/dynareport/31102.htm) · [GSM radio resource coding](https://www.3gpp.org/dynareport/44018.htm)
 
 The native service keeps diagnostic copies in its private runtime directory. The directory is cleared when Remote SIM stops. The diagnostic view does not apply writes to the card, copy them into the virtual profile, or save the payloads in the PostgreSQL trace. Writes from before the update have no available payload in the trace.

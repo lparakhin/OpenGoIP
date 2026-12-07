@@ -91,21 +91,37 @@ def sms_files(parent):
 
 
 COMMON = (File(MF, 'MF'), File(MF + (0x2FE2,), 'EF_ICCID', bytes(10), identity='iccid'))
+PACKET_LOCATION = b'\xff' * 13 + b'\x01'
+GSM_KEY_CONTEXT = b'\xff' * 8 + b'\x07'
+USIM_KEY_CONTEXT = b'\x07' + b'\xff' * 32
+
+# TS 51.011 sections 10.3 and 10.5, and TS 31.102 section 4.2.
+# Optional files have neutral defaults. Their service flags remain disabled.
 GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
     File(GSM, 'DF_GSM'), File(TELECOM, 'DF_TELECOM'), *identity_files(GSM),
-    File(GSM + (0x6F20,), 'EF_Kc', b'\xff' * 8 + b'\x07', writable=True),
+    File(GSM + (0x6F20,), 'EF_Kc', GSM_KEY_CONTEXT, writable=True),
     File(GSM + (0x6F30,), 'EF_PLMNsel', b'\xff' * 24, writable=True),
+    File(GSM + (0x6F31,), 'EF_HPPLMN', b'\x0a'),
     File(GSM + (0x6F38,), 'EF_SST', b'\xc0\x00\xc0' + bytes(5)),
+    File(GSM + (0x6F52,), 'EF_KcGPRS', GSM_KEY_CONTEXT, writable=True),
+    File(GSM + (0x6F53,), 'EF_LOCIGPRS', PACKET_LOCATION, writable=True),
     File(GSM + (0x6F74,), 'EF_BCCH', bytes(16), writable=True),
+    File(GSM + (0x6FAE,), 'EF_Phase', b'\x03'),
+    File(GSM + (0x6FB5,), 'EF_eMLPP', bytes(2)),
+    File(GSM + (0x6FB6,), 'EF_AAeM', bytes(1)),
     *sms_files(TELECOM),
 ))
 USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
     File(MF + (0x2F00,), 'EF_DIR', tlv(0x61, tlv(0x4F, USIM_AID)).ljust(32, b'\xff'), record=32),
     File(USIM, 'ADF_USIM'), *identity_files(USIM),
-    File(USIM + (0x6F08,), 'EF_Keys', b'\x07' + b'\xff' * 32, writable=True),
+    File(USIM + (0x6F08,), 'EF_Keys', USIM_KEY_CONTEXT, writable=True),
+    File(USIM + (0x6F09,), 'EF_KeysPS', USIM_KEY_CONTEXT, writable=True),
+    File(USIM + (0x6F31,), 'EF_HPPLMN', b'\x0a'),
     File(USIM + (0x6F38,), 'EF_UST', b'\x00\x0a' + bytes(14)),
     File(USIM + (0x6F60,), 'EF_PLMNwAcT', b'\xff\xff\xff\x00\x00' * 8, writable=True),
-    File(USIM + (0x6F73,), 'EF_PSLOCI', b'\xff' * 13 + b'\x01', writable=True),
+    File(USIM + (0x6F73,), 'EF_PSLOCI', PACKET_LOCATION, writable=True),
+    File(USIM + (0x6FB5,), 'EF_eMLPP', bytes(2)),
+    File(USIM + (0x6FB6,), 'EF_AAeM', bytes(1)),
     *sms_files(USIM),
 ))
 TEMPLATES = {template.id: template for template in (GSM_TEMPLATE, USIM_TEMPLATE)}

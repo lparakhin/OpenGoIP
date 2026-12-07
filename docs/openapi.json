@@ -15595,7 +15595,7 @@
     "/api/v1/software-sims/{id}/file-updates": {
       "get": {
         "summary": "Read the latest observed SoftSIM EF writes",
-        "description": "Requires an HTTPS administrator session. Returns the latest confirmed contents per file from the current relay run. It does not update the SoftSIM profile.",
+        "description": "Requires an HTTPS administrator session. Returns the latest confirmed contents per file and the start of the latest card session from the current relay run.",
         "responses": {
           "200": {
             "description": "Success",
@@ -15604,6 +15604,35 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "session": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "maxLength": 32,
+                              "description": "",
+                              "minLength": 1
+                            },
+                            "at": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "format": "date-time",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "items": {
                       "type": "array",
                       "maxItems": 32,
@@ -15613,6 +15642,7 @@
                     }
                   },
                   "required": [
+                    "session",
                     "items"
                   ]
                 }
@@ -33263,6 +33293,11 @@
             "maxLength": 5,
             "description": "",
             "minLength": 1
+          },
+          "session_id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "SoftSIM card session identifier."
           },
           "file_id": {
             "type": "string",

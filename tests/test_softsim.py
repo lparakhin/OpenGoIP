@@ -90,7 +90,17 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('a0a40000027f20'), b'\x9f\x16')
         self.assertEqual(tx('a0a40000026f74'), b'\x9f\x0f')
         self.assertEqual(tx('a0b0000010'), bytes(16) + b'\x90\x00')
-        self.assertEqual(tx('a0a40000026fb5'), b'\x94\x04')
+        for fid, size, initial in (
+            ('6fb5', 2, bytes(2)), ('6fb6', 1, bytes(1)), ('6fae', 1, b'\x03'),
+            ('6f31', 1, b'\x0a'), ('6f52', 9, b'\xff' * 8 + b'\x07'),
+            ('6f53', 14, b'\xff' * 13 + b'\x01'), ('6f7e', 11, b'\xff' * 10 + b'\x01'),
+            ('6f7b', 12, b'\xff' * 12), ('6f30', 24, b'\xff' * 24),
+        ):
+            with self.subTest(file=fid):
+                self.assertEqual(tx('a0a4000002' + fid), b'\x9f\x0f')
+                self.assertEqual(int.from_bytes(tx('a0c000000f')[2:4], 'big'), size)
+                self.assertEqual(tx(f'a0b00000{size:02x}'), initial + b'\x90\x00')
+        self.assertEqual(tx('a0a40000026fb7'), b'\x94\x04')
         self.assertEqual(tx('a0a40000026f38'), b'\x9f\x0f')
         self.assertEqual(tx('a0b0000008'), b'\xc0\x00\xc0' + bytes(5) + b'\x90\x00')
 
@@ -130,6 +140,13 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(fcp[0], 0x62)
         self.assertIn(bytes.fromhex('8407a0000000871002'), fcp)
         self.assertEqual(tx(bytes([0x80, 0xf2, 0, 0, response[1]])), fcp)
+        for fid, size in (('6fad', 4), ('6f08', 33), ('6f09', 33), ('6f73', 14), ('6f7e', 11),
+                          ('6f7b', 12), ('6f60', 40), ('6fb5', 2)):
+            with self.subTest(file=fid):
+                response = tx('00a4000402' + fid)
+                self.assertEqual(response[0], 0x61)
+                self.assertIn(bytes([0x80, 2, 0, size]), tx(bytes([0, 0xc0, 0, 0, response[1]])))
+                self.assertEqual(len(tx(f'00b00000{size:02x}')), size + 2)
         self.assertEqual(tx('00a4080c047fff6f7b'), b'\x90\x00')
         self.assertEqual(tx('00d6000203010203'), b'\x90\x00')
         self.assertEqual(tx('00b0000203'), b'\x01\x02\x03\x90\x00')

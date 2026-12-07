@@ -421,7 +421,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await send(0, 125, bytes.fromhex('a0a40000027f20'))
                             await data(bytes.fromhex('9f16'))
                             await send(0, 126, bytes.fromhex('a0c0000016'))
-                            await data(bytes.fromhex('c0000000007f20020000000000098000090000000000009000'))
+                            await data(bytes.fromhex('c0000000007f200200000000000980000f0000000000009000'))
                             await send(0, 128, bytes.fromhex('a0a40000023f00'))
                             await data(bytes.fromhex('9f16'))
                         if startup_recovery:
@@ -455,7 +455,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                             files = admin.get(f'/api/v1/software-sims/{card}/file-updates')
                             self.assertEqual(files.status_code, 200, files.text)
                             self.assertIn('no-store', files.headers['cache-control'])
-                            update, = files.json()['items']
+                            observed = files.json()
+                            update, = observed['items']
+                            self.assertEqual(update['session_id'], observed['session']['id'])
                             self.assertEqual((update['file_id'], update['path'], update['offset'], update['written_hex']),
                                              ('6F20', '3F00/7F20/6F20', 3, 'AB'))
                             self.assertEqual(update['contents_hex'], '01 02 03 AB 05 06 07 08 09')
@@ -481,6 +483,18 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual(await receive(24), controls)
                             await send(50, ID)
                             await data(b'\x3b\x00')
+                            maintenance = asyncio.create_task(listener.relay.maintenance())
+                            try:
+                                async with asyncio.timeout(6):
+                                    while True:
+                                        next_session = admin.get(f'/api/v1/software-sims/{card}/file-updates').json()
+                                        if next_session['session']['id'] != observed['session']['id']:
+                                            break
+                                        await asyncio.sleep(0.02)
+                            finally:
+                                maintenance.cancel()
+                                await asyncio.gather(maintenance, return_exceptions=True)
+                            self.assertEqual(next_session['items'][0]['session_id'], observed['session']['id'])
                             for sequence, command, response in (
                                 (140, 'a0a40000027f20', '9f16'),
                                 (141, 'a0a40000026f20', '9f0f'),
