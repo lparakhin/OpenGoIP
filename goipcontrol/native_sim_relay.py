@@ -768,7 +768,11 @@ class NativeRelay:
             if route.local:
                 await self.handle_local(route, session, frame, peer)
                 return
-            await self.handle_physical(route, session, frame, peer)
+            physical = route
+        # A physical relay can wait on the bank session's update, which the bank
+        # signals only after it acquires this lock. Forward outside the lock, as
+        # the lockless fast path at the top of handle() already does.
+        await self.handle_physical(physical, session, frame, peer)
 
     def report_unbound(self, session):
         if session.notify_unbound:
