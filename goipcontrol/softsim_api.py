@@ -10,6 +10,7 @@ from portal.inventory import inventory_status
 from portal.permissions import visibility
 from portal.resources import APIError, audit, foreign, integer, row, text
 
+from . import card_updates
 from .binding_management import prepare_change, retire
 from .network_store import registry
 from .softsim_secrets import Credentials, SoftSimVault, VaultError
@@ -17,6 +18,7 @@ from .softsim_secrets import Credentials, SoftSimVault, VaultError
 
 DETAIL = re.compile(r'/api/v1/software-sims/([^/]+)(?:/(credentials|actions))?')
 REVEAL = re.compile(r'/api/v1/software-sims/([^/]+)/credentials/reveal')
+FILE_UPDATES = re.compile(r'/api/v1/software-sims/([^/]+)/file-updates')
 ROOT = '/api/v1/software-sims'
 TEMPLATE_PATH = '/api/v1/virtual-card-templates'
 PROFILE_SELECT = ('SELECT p.sim_id AS id,p.source_id,p.template,p.mnc_length,p.smsc,p.revision,p.credential_version, '
@@ -60,6 +62,15 @@ def project(item):
     item.pop('softsim')
     return {**item, 'algorithm': template.algorithm, 'atr': template.metadata()['atr'],
             'credentials_set': True, 'admission': 'not_admitted'}
+
+
+def file_updates(db, settings, user, ident, secure):
+    if user['role'] != 'admin' or not secure:
+        raise APIError(403, 'Use an HTTPS administrator session to view EF contents')
+    row(db, 'sims', ident, user)
+    if not db.execute('SELECT 1 FROM softsim_profiles WHERE sim_id=? AND removed_at IS NULL', (ident,)).fetchone():
+        raise APIError(404, 'SoftSIM profile not found')
+    return {'items':card_updates.latest(settings.card_diagnostics_dir, ident)}
 
 
 def exact_fields(body, required, optional=()):

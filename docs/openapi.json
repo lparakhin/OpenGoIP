@@ -15592,6 +15592,141 @@
         }
       }
     },
+    "/api/v1/software-sims/{id}/file-updates": {
+      "get": {
+        "summary": "Read the latest observed SoftSIM EF writes",
+        "description": "Requires an HTTPS administrator session. Returns the latest confirmed contents per file from the current relay run. It does not update the SoftSIM profile.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 32,
+                      "items": {
+                        "$ref": "#/components/schemas/EFUpdate"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/software-sims/{id}/credentials": {
       "post": {
         "summary": "Replace SoftSIM credentials",
@@ -30992,7 +31127,7 @@
     "/api/v1/lines/{id}/apdu": {
       "get": {
         "summary": "Read recent GoIP card exchanges",
-        "description": "Operator access to the line and the SIM in the exchange is required. The route stores at most 24 entries. Entries can contain APDU headers and status words. The optional wire_hex field contains complete ATR, PPS, procedure bytes, and supported file selection exchanges. If the current assignment has no entries, the response can show the previous assignment for the same SIM and line. If the line has no assignment, the response can show the latest released exchange that the operator can access.",
+        "description": "Operator access to the line and the SIM in the exchange is required. The route stores at most 24 entries. Entries can contain APDU headers and status words. The optional wire_hex field contains complete ATR, PPS, procedure bytes, and supported file selection exchanges. An HTTPS administrator session can also see volatile payloads for confirmed EF writes. If the current assignment has no entries, the response can show the previous assignment for the same SIM and line. If the line has no assignment, the response can show the latest released exchange that the operator can access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -31049,6 +31184,14 @@
                           "wire_hex": {
                             "type": "string",
                             "maxLength": 776
+                          },
+                          "update_id": {
+                            "type": "string",
+                            "maxLength": 32,
+                            "description": ""
+                          },
+                          "ef_update": {
+                            "$ref": "#/components/schemas/EFUpdate"
                           }
                         },
                         "required": [
@@ -33097,6 +33240,77 @@
           "atr",
           "transport",
           "admission"
+        ]
+      },
+      "EFUpdate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "",
+            "minLength": 1
+          },
+          "at": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "",
+            "format": "date-time",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 5,
+            "description": "",
+            "minLength": 1
+          },
+          "file_id": {
+            "type": "string",
+            "maxLength": 4,
+            "description": "",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 256,
+            "description": ""
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 256,
+            "description": ""
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "record": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "written_hex": {
+            "type": "string",
+            "maxLength": 764,
+            "description": "",
+            "minLength": 1
+          },
+          "contents_hex": {
+            "type": "string",
+            "maxLength": 3072,
+            "description": "Complete file contents after a confirmed write, where known."
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "status",
+          "file_id",
+          "length",
+          "written_hex"
         ]
       },
       "BalanceQuery": {

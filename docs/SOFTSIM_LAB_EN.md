@@ -78,3 +78,9 @@ bash tools/test_postgres.sh --ui
 ```
 
 The crypto tests use 3GPP TS 35.208 test set 1 and the GSM-MILENAGE conversion. The PostgreSQL tests use a synthetic identity and verify encrypted storage, write-only metadata, duplicate exchanges, rollback, restart, rebind, and rotation. Gateway inclusion requires separate GST, GHSFVT, and GS evidence for each modem and transport profile. Network-side subscription and actual GSM registration remain outside the offline result. [MILENAGE standard](https://www.etsi.org/deliver/etsi_ts/135200_135299/135206/19.00.00_60/ts_135206v190000p.pdf) · [GSM-MILENAGE standard](https://www.etsi.org/deliver/etsi_ts/155200_155299/155205/19.00.00_60/ts_155205v190000p.pdf)
+
+## Inspect EF writes
+
+Open the SoftSIM details to see **Latest EF updates**. The HTTPS administrator view shows the last successful gateway write for each file path in the current native relay run. It gives the file ID, byte offset or record number, status word, written bytes, and complete file contents after the write. The APDU dialog also shows the written bytes for confirmed writes on a decoded T=0 path. For a physical card it gives complete contents when the write covers the entire reported file. A partial write shows the bytes received for that range.
+
+The native service keeps diagnostic copies in its private runtime directory. The directory is cleared when Remote SIM stops. The diagnostic view does not apply writes to the card, copy them into the virtual profile, or save the payloads in the PostgreSQL trace. Writes from before the update have no available payload in the trace.

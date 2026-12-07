@@ -2,8 +2,10 @@ import asyncio
 from contextlib import AsyncExitStack, suppress
 from errno import ECONNRESET, ETIMEDOUT
 from functools import partial
+from pathlib import Path
 import socket
 import sys
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -35,6 +37,7 @@ WRAPPING_KEY = bytes.fromhex('4a' * 32)
 class RemoteSimRegistrationTests(PostgresCase):
     def setUp(self):
         super().setUp()
+        self.settings.card_diagnostics_dir = Path(self.enterContext(TemporaryDirectory()))
         self.settings.gateway_wrapping_key = SecretStr(WRAPPING_KEY.hex())
         migrate(self.settings, target=16)
         admin = self.seed_user()
@@ -441,12 +444,29 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 (135, 'a0a40000027f20', '9f16'),
                                 (136, 'a0a40000026f20', '9f0f'),
                                 (137, 'a0d6000009010203040506070809', '9000'),
+                                (146, 'a0d6000301ab', '9000'),
+                                (147, 'a0d6000901cd', '9402'),
                             ):
                                 await send(0, sequence, bytes.fromhex(command))
                                 await data(bytes.fromhex(status))
                             writer.close()
                             await writer.wait_closed()
                             await wait_for_closed_exchange(job_id)
+                            files = admin.get(f'/api/v1/software-sims/{card}/file-updates')
+                            self.assertEqual(files.status_code, 200, files.text)
+                            self.assertIn('no-store', files.headers['cache-control'])
+                            update, = files.json()['items']
+                            self.assertEqual((update['file_id'], update['path'], update['offset'], update['written_hex']),
+                                             ('6F20', '3F00/7F20/6F20', 3, 'AB'))
+                            self.assertEqual(update['contents_hex'], '01 02 03 AB 05 06 07 08 09')
+                            trace = admin.get(f'/api/v1/lines/{line}/apdu', params={'sim_id':card}).json()['items']
+                            self.assertEqual([item['ef_update']['written_hex'] for item in trace if 'ef_update' in item],
+                                             ['01 02 03 04 05 06 07 08 09', 'AB'])
+                            with Connection(self.settings) as db:
+                                stored = db.execute('SELECT apdu_trace::text AS trace FROM native_sim_routes WHERE binding_id=?',
+                                                    (binding['id'],)).fetchone()['trace']
+                                self.assertNotIn(update['contents_hex'], stored)
+                                self.assertNotIn('written_hex', stored)
                             await new_session(138)
                             with self.assertRaises(TimeoutError):
                                 await asyncio.wait_for(reader.read(1), 0.15)
@@ -464,7 +484,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             for sequence, command, response in (
                                 (140, 'a0a40000027f20', '9f16'),
                                 (141, 'a0a40000026f20', '9f0f'),
-                                (142, 'a0b0000009', 'b00102030405060708099000'),
+                                (142, 'a0b0000009', 'b0010203ab05060708099000'),
                                 (143, 'a0a40000023f00', '9f16'),
                                 (144, 'a0a40000022fe2', '9f0f'),
                                 (145, 'a0b000000a', 'b0981000000000000000109000'),

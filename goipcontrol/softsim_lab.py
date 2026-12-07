@@ -60,6 +60,7 @@ class CardState:
         self.smsc = smsc
         self._credentials = None
         self.identity_read = False
+        self.file_update = None
 
     def credentials(self):
         if self._credentials is None:
@@ -92,6 +93,7 @@ class CardState:
         self.db.execute('INSERT INTO softsim_files (sim_id,path,nonce,ciphertext) VALUES(?,?,?,?) '
                         'ON CONFLICT (sim_id,path) DO UPDATE SET nonce=EXCLUDED.nonce,ciphertext=EXCLUDED.ciphertext',
                         (self.grant.sim_id, entry.key, *sealed))
+        self.file_update = (entry, data)
 
     def keys(self):
         credentials = self.credentials()
@@ -128,6 +130,7 @@ class SoftSimCard:
         self._selection = None
         self._gsm_selection = None
         self.identity_read = False
+        self.file_update = None
         self._last = 0
         self._epoch = 0
         self._cache = OrderedDict()
@@ -158,6 +161,7 @@ class SoftSimCard:
 
     def _exchange(self, epoch, request, apdu):
         self.identity_read = False
+        self.file_update = None
         if self._selection is None or self._epoch != epoch or type(request) is not int or not 1 <= request < 2**63:
             raise SoftSimError('The SoftSIM exchange is stale')
         if not isinstance(apdu, bytes) or len(apdu) > 261:
@@ -195,6 +199,7 @@ class SoftSimCard:
         else:
             self._selection = updated
         self.identity_read = identity_read
+        self.file_update = state.file_update
         self._cache[request] = digest, response
         if len(self._cache) > 32:
             self._cache.popitem(last=False)

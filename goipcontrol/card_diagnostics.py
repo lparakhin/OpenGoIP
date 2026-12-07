@@ -3,16 +3,18 @@
 from collections import deque
 from datetime import datetime, timezone
 import json
+from uuid import uuid4
 
 from goipcore.card_transport import ATR
 from goipcore.softsim import TEMPLATES
 from portal.permissions import visibility
 from portal.resources import APIError, row
 
+from . import card_updates
 from .simbank_observations import matches_card
 
 
-TRACE_LIMIT = 24
+TRACE_LIMIT = card_updates.TRACE_LIMIT
 DEFAULT_PPS = b'\xff\x00\xff'
 READ = frozenset((0xB0, 0xB2, 0xC0, 0xF2))
 WRITE = frozenset((0xA4, 0x88, 0xD6, 0xDC))
@@ -73,8 +75,9 @@ def card_atr(db, sim):
     return {'atr': None, 'source': None, 'observed_at': None}
 
 
-def line_trace(db, user, line_id, *, sim_id=None):
+def line_trace(db, user, line_id, *, sim_id=None, updates_dir=None):
     line = row(db, 'lines', line_id, user)
+    line_key = f'{line["device_id"]}:{line["ordinal"]}'
     if user['role'] == 'viewer':
         raise APIError(403, 'An operator or administrator is required')
     binding = db.execute(
@@ -95,7 +98,7 @@ def line_trace(db, user, line_id, *, sim_id=None):
             (line['device_id'], line['ordinal'], binding['id'], binding['generation']),
         ).fetchone()
         if route and route['items']:
-            return route
+            return card_updates.apply_to_trace(updates_dir, line_key, route)
     scope, values = visibility(db, user, 'bindings')
     previous = db.execute(
         'SELECT r.apdu_trace AS items FROM native_sim_routes r JOIN bindings ON bindings.id=r.binding_id '
@@ -105,7 +108,8 @@ def line_trace(db, user, line_id, *, sim_id=None):
         (line_id, binding['sim_id'] if binding else None, *values),
     ).fetchone()
     if previous:
-        return {'items': previous['items'], 'connected': False, 'previous_assignment': True}
+        result = {'items': previous['items'], 'connected': False, 'previous_assignment': True}
+        return card_updates.apply_to_trace(updates_dir, line_key, result)
     return route or {'items': [], 'connected': False}
 
 
@@ -116,6 +120,7 @@ def hex_bytes(value):
 class Trace:
     def __init__(self):
         self.items = deque(maxlen=TRACE_LIMIT)
+        self.updates = deque(maxlen=TRACE_LIMIT)
         self.dirty = False
         self.phase = 'opaque'
         self.instruction = None
@@ -123,18 +128,27 @@ class Trace:
         self.pending_select = None
         self.select_result_pending = False
         self.show_response = False
+        self.selected = None
+        self.selected_size = None
+        self.header = b''
+        self.pending_write = None
 
-    def add(self, direction, kind, size, code=None, *, wire_data=None):
+    def add(self, direction, kind, size, code=None, *, wire_data=None, update=None):
         event = {'at': datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
                  'direction': direction, 'kind': kind, 'bytes': size, 'code': code}
         if wire_data is not None:
             event['wire_hex'] = hex_bytes(wire_data)
+        if update is not None:
+            update_id = uuid4().hex
+            event['update_id'] = update_id
+            self.updates.append({**update, 'id':update_id, 'at':event['at'], 'status':code})
         self.items.append(event)
         self.dirty = True
 
     def reset(self):
         self.phase = 'opaque'
         self.pending_select = None
+        self.selected = self.selected_size = self.pending_write = None
         self.select_result_pending = self.show_response = False
         self.add('to_card', 'reset', 0)
 
@@ -154,20 +168,29 @@ class Trace:
             return
         if self.phase == 'write_data' and len(data) == self.width:
             self.phase = 'response'
+            self.track_command_data(self.header + data)
             self.add('to_card', 'fragment', len(data))
             return
         if self.phase == 'response' and data == self.pending_select:
             self.add('to_card', 'command', len(data), hex_bytes(data[:5]), wire_data=data)
             return
         if self.phase in ('startup', 'ready') and self.read_header(data):
-            safe_select = self.instruction == 0xA4 and data[2:5] == b'\x00\x00\x02' and len(data) == 7
-            self.pending_select = data if safe_select else None
-            self.add('to_card', 'command', len(data), hex_bytes(data[:5]), wire_data=self.pending_select)
+            self.header = data[:5]
+            self.pending_select = self.pending_write = None
+            self.track_command_data(data)
+            self.add('to_card', 'command', len(data), hex_bytes(self.header), wire_data=self.pending_select)
             return
         self.phase = 'opaque'
         self.pending_select = None
+        self.selected = self.selected_size = self.pending_write = None
         self.select_result_pending = self.show_response = False
         self.add('to_card', 'fragment', len(data))
+
+    def track_command_data(self, data):
+        if self.instruction == 0xA4 and data[2:5] == b'\x00\x00\x02' and len(data) == 7:
+            self.pending_select = data
+        if self.phase == 'response' and self.selected is not None and self.selected >> 8 not in (0x3F, 0x7F):
+            self.pending_write = write_data(data, self.selected)
 
     def read_header(self, data):
         if len(data) < 5 or data[0] not in (0x00, 0x80, 0xA0):
@@ -197,29 +220,52 @@ class Trace:
             self.add('from_card', 'procedure', 1, wire_data=data)
             return 'procedure'
         if self.phase in ('read', 'response', 'write_header'):
-            exact = len(data) == 2 or (self.phase == 'read' and len(data) == self.width + 3
-                                      and data[0] == self.instruction)
+            exact = (len(data) == 2 or (len(data) == 3 and self.phase == 'response'
+                                       and self.instruction in (0xD6, 0xDC) and data[0] == self.instruction)
+                     or (self.phase == 'read' and len(data) == self.width + 3 and data[0] == self.instruction))
             if exact and data[-2] != 0x60 and data[-2] >> 4 in (6, 9):
                 self.phase = 'ready'
+                success = (data[-2:] == b'\x90\x00' or data[-2] == 0x91 or (data[-2] == 0x92 and data[-1] <= 0x0F))
+                if self.instruction == 0xA4:
+                    selected = success or data[-2] in (0x61, 0x9F)
+                    self.selected = int.from_bytes(self.pending_select[-2:], 'big') if selected and self.pending_select else None
+                    self.selected_size = None
+                if self.show_response and success and self.header[0] == 0xA0:
+                    payload = data[1:-2]
+                    if len(payload) >= 7 and payload[6] == 4 and int.from_bytes(payload[4:6], 'big') == self.selected:
+                        self.selected_size = int.from_bytes(payload[2:4], 'big')
+                update = self.pending_write if success else None
+                if update and update.get('offset') == 0 and update['length'] == self.selected_size:
+                    update['contents_hex'] = update['written_hex']
                 self.pending_select = None
+                self.pending_write = None
                 self.select_result_pending = self.instruction == 0xA4 and data[-2] in (0x61, 0x9F)
                 self.add('from_card', 'status', len(data), hex_bytes(data[-2:]),
-                         wire_data=data if self.show_response else None)
+                         wire_data=data if self.show_response else None, update=update)
                 return 'status'
         self.phase = 'opaque'
         self.pending_select = None
+        self.selected = self.selected_size = self.pending_write = None
         self.select_result_pending = self.show_response = False
         self.add('from_card', 'fragment', len(data))
         return 'fragment'
 
     def local_exchange(self, data, reply, exchange):
         if exchange is not None:
-            size, header, status = exchange
-            select = header == b'\xa0\xa4\x00\x00\x02' and len(data) == 7 and data.startswith(header)
+            apdu, status, file = exchange
+            header = apdu[:5]
+            select = header[0] in (0x00, 0xA0) and header[1:] == b'\xa4\x00\x00\x02' and len(apdu) == 7
             show_response = self.select_result_pending and header[1] == 0xC0
             self.select_result_pending = header[1] == 0xA4 and status[0] in (0x61, 0x9F)
-            self.add('to_card', 'command', size, hex_bytes(header), wire_data=data if select else None)
-            self.add('from_card', 'status', len(reply), hex_bytes(status), wire_data=reply if show_response else None)
+            update = None
+            if file is not None and status == b'\x90\x00':
+                entry, contents = file
+                update = write_data(apdu, entry.path[-1])
+                if update is not None:
+                    update.update(name=entry.name, path=entry.key, contents_hex=hex_bytes(contents))
+            self.add('to_card', 'command', len(apdu), hex_bytes(header), wire_data=apdu if select else None)
+            self.add('from_card', 'status', len(reply), hex_bytes(status), wire_data=reply if show_response else None,
+                     update=update)
         elif reply and data == DEFAULT_PPS and reply == DEFAULT_PPS[1:]:
             self.add('to_card', 'pps', len(data), wire_data=data)
             self.add('from_card', 'pps', len(reply), wire_data=reply)
@@ -237,3 +283,13 @@ class Trace:
              route.line.connection_id,
              route.bank.connection_id if route.bank else None),
         )
+
+
+def write_data(apdu, fid):
+    _, ins, p1, p2, size = apdu[:5]
+    if ins not in (0xD6, 0xDC) or not size or len(apdu) != size + 5:
+        return None
+    if (ins == 0xD6 and p1 & 0x80) or (ins == 0xDC and (p2 != 4 or p1 == 0)):
+        return None
+    target = {'offset': (p1 << 8) | p2} if ins == 0xD6 else {'record':p1}
+    return {'file_id':f'{fid:04X}', 'length':size, 'written_hex':hex_bytes(apdu[5:]), **target}

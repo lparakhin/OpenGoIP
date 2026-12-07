@@ -2,6 +2,7 @@ from hashlib import sha256
 import json
 import unittest
 
+from goipcontrol.card_diagnostics import Trace
 from goipcore.card_transport import ATR, T0Command, response_apdu, short_apdu
 from tools.sim_startup_capture import summarize
 
@@ -83,3 +84,27 @@ class CardTransportTests(unittest.TestCase):
             self.assertNotIn(value, json.dumps(result))
         with self.assertRaisesRegex(ValueError, 'line 2'):
             summarize(raw[:1] + [b'{"hex":"deadbeef"}'], {})
+
+    def test_confirmed_ef_payloads_and_lengths_remain_outside_the_persistent_trace(self):
+        trace = Trace()
+        trace.atr(bytes.fromhex('3b00'), decode_t0=True)
+        trace.command(bytes.fromhex('a0a40000026f20'))
+        trace.response(bytes.fromhex('9f0f'))
+        trace.command(bytes.fromhex('a0c000000f'))
+        trace.response(bytes.fromhex('c0000000096f200400ff4400010000009000'))
+        trace.command(bytes.fromhex('a0d6000009'))
+        trace.response(b'\xd6')
+        trace.command(bytes.fromhex('010203040506070802'))
+        trace.response(b'\x90\x00')
+        update, = trace.updates
+        self.assertEqual(update['file_id'], '6F20')
+        self.assertEqual(update['contents_hex'], '01 02 03 04 05 06 07 08 02')
+        self.assertEqual(trace.items[-1]['update_id'], update['id'])
+        self.assertNotIn(update['contents_hex'], json.dumps(list(trace.items)))
+        trace.command(bytes.fromhex('a0d6000001ff'))
+        trace.response(b'\x98\x04')
+        trace.command(bytes.fromhex('a0d6000301ab'))
+        trace.response(b'\x90\x00')
+        self.assertEqual(len(trace.updates), 2)
+        self.assertEqual(trace.updates[-1]['written_hex'], 'AB')
+        self.assertNotIn('contents_hex', trace.updates[-1])

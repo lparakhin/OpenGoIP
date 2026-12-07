@@ -125,6 +125,8 @@ class SoftSimTests(SimFixture):
         self.assertEqual(response.headers['cache-control'], 'no-store')
         self.assertEqual(self.http.get(reveal).status_code, 405)
         self.assertEqual(self.http.post(reveal, json={'field': 'ki', 'expected_revision': 1}).status_code, 403)
+        updates = f'{path}/{sim}/file-updates'
+        self.assertEqual(self.http.get(updates).json(), {'items': []})
 
         with Connection(self.settings) as db:
             spool = db.execute('SELECT * FROM softsim_credentials WHERE sim_id=?', (sim,)).fetchone()
@@ -151,6 +153,7 @@ class SoftSimTests(SimFixture):
             self.post(f'groups/{self.group}/memberships', {'user_id': operator, 'action': 'grant'})
             self.assertEqual(other.get(path).json()['total'], 1)
             self.assertEqual(other.get(path + '/' + sim).json()['imsi'], payload['imsi'])
+            self.assertEqual(other.get(updates).status_code, 403)
             self.assertEqual(other.post(path, json=payload, headers={**csrf, 'Idempotency-Key': 'denied'}).status_code, 403)
             self.assertEqual(other.post(reveal, json={'field': 'opc', 'expected_revision': 1}, headers=csrf).status_code, 403)
         insecure_settings = self.settings.model_copy(update={'secure_cookie': False})
@@ -159,6 +162,7 @@ class SoftSimTests(SimFixture):
             self.assertEqual(login.status_code, 200, login.text)
             headers = {'X-CSRF-Token': login.json()['csrf'], 'Idempotency-Key': 'http'}
             self.assertEqual(insecure.post(path, json=payload, headers=headers).status_code, 403)
+            self.assertEqual(insecure.get(updates).status_code, 403)
             self.assertEqual(insecure.post(reveal, json={'field': 'opc', 'expected_revision': 1}, headers=headers).status_code, 403)
 
     def test_edit_one_credential_on_an_enabled_softsim(self):
