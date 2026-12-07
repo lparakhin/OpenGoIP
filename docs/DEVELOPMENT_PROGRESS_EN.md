@@ -208,3 +208,5 @@ Summary puts line registration and SIM routes first. It shows current SMS Server
 The HTTPS administrator view shows confirmed EF write payloads in the APDU trace and the last complete contents of updated SoftSIM files. The diagnostics use temporary data from the native relay. [SoftSIM guide](SOFTSIM_LAB_EN.md#inspect-ef-writes)
 
 Schema 48 adds operator and BCCH scans, settings, and modem observations for the admitted GHSFVT GoIP-1 profile. Administrators can use **Radio selection** in a GoIP line to choose Auto or Manual. The checks use the SMS Server UDP transport. Verification on a physical G610 is pending. [Stage 15 report](stage_reports/15_RESULT_EN.md#goip-1-line-radio-selection)
+
+The line view refreshes each scan when its job status changes and shows candidates, empty results, and errors separately from setting readback. [Stage 15 report](stage_reports/15_RESULT_EN.md#goip-1-line-radio-selection)

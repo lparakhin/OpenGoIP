@@ -40,7 +40,10 @@
 .line-radio-fields>label,.line-radio-field,.line-radio-results{display:grid;gap:4px;min-width:0}
 .line-radio-fields label[hidden]{display:none}
 .line-radio-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.line-radio-grid [data-radio-result]{margin-bottom:0}
+.line-radio-scan{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.line-radio-scan [data-radio-scan]{margin-top:8px}
+.line-radio-results select{width:100%;padding:4px}
+.line-radio-grid [data-radio-result],.line-radio-scan p{margin-bottom:0}
 @media(max-width:620px){
     #modal:has(.apdu-diagnostics) .modal-body{padding-inline:16px}
     .card-exchange,.card-exchange tbody{display:block}

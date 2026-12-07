@@ -2440,13 +2440,15 @@ function lineRadioPanel(id){
             <label data-radio-manual hidden>${target==='operator'?'PLMN<input name="value" inputmode="numeric" pattern="[0-9]{5,6}" maxlength="6" disabled>':
               'ARFCN<input name="value" type="number" min="0" max="1023" step="1" disabled>'}</label>
           </div>
-          <div data-radio-scan></div>
           <div class="line-radio-actions">
             <button type="submit" class="small primary">Apply</button>
-            <button type="button" class="small" data-radio-action="scan">${target==='operator'?'Scan operators':'Scan channels'}</button>
             <button type="button" class="small" data-radio-action="read">Read current</button>
           </div>
           <p class="muted" data-radio-result aria-live="polite"></p>
+          <div class="line-radio-scan">
+            <button type="button" class="small" data-radio-action="scan">${target==='operator'?'Scan operators':'Scan channels'}</button>
+            <div data-radio-scan aria-live="polite"></div>
+          </div>
         </fieldset>
       </form>`).join('')}</div>
   </section>`;
@@ -2460,29 +2462,48 @@ function syncRadioMode(form){
 }
 
 function radioScanResult(form,scan){
-  if(form.dataset.radioScan===scan?.id)return;
-  form.dataset.radioScan=scan?.id||'';
+  const state=scan?`${scan.id}:${scan.status}`:'idle';
+  if(form.dataset.radioScan===state)return;
+  form.dataset.radioScan=state;
   const section=form.querySelector('[data-radio-scan]');
   section.replaceChildren();
-  if(scan?.observation?.locked){
-    section.innerHTML='<p class="muted">The modem reports a BCCH lock. Apply Auto to scan available channels.</p>';
+  const operator=form.dataset.radioForm==='operator';
+  const label=operator?'operators':'BCCH channels';
+  const message=(value)=>{
+    const text=document.createElement('p');
+    text.className='muted';
+    text.textContent=value;
+    section.append(text);
+  };
+  if(!scan){
+    message(`Run a scan to list visible ${label}.`);
     return;
   }
-  if(scan?.status!=='succeeded')return;
-  const operator=form.dataset.radioForm==='operator';
-  const options=operator?scan.observation.operators.map(item=>({
+  if(pendingRadioPhases.includes(scan.status)){
+    message(`Scanning for ${label}…`);
+    return;
+  }
+  if(scan?.observation?.locked){
+    message('BCCH is locked. Apply Auto, then scan again.');
+    return;
+  }
+  if(scan.status!=='succeeded'){
+    message(`Scan ${scan.status==='unknown'?'result unavailable':scan.status} · ${scan.reason}`);
+    return;
+  }
+  const options=operator?(scan.observation?.operators||[]).map(item=>({
     value:item.plmn,label:`${item.name} · ${item.plmn}${item.availability===3?' · Forbidden':item.availability===2?' · Current':''}`,
     disabled:item.availability===3,
-  })):scan.observation.channels.map(channel=>({value:channel,label:String(channel)}));
+  })):(scan.observation?.channels||[]).map(channel=>({value:channel,label:String(channel)}));
   if(!options.length){
-    section.innerHTML='<p class="muted">The modem returned no scan results.</p>';
+    message(`The modem reported no ${label}.`);
     return;
   }
   const choice='line-radio-choice-'+form.dataset.radioForm;
-  section.innerHTML=`<div class="line-radio-results"><label for="${choice}">${operator?'Visible operators':'Visible BCCH channels'}</label>
-    <select id="${choice}" data-radio-choice><option value="">Select a result</option>${options.map(item=>
+  section.innerHTML=`<div class="line-radio-results"><label for="${choice}">Visible ${label}</label>
+    <select id="${choice}" size="${Math.max(2,Math.min(options.length,5))}" data-radio-choice>${options.map(item=>
       `<option value="${esc(item.value)}"${item.disabled?' disabled':''}>${esc(item.label)}</option>`).join('')}</select>
-    </div><small class="muted">Scanned ${esc(date(scan.observed_at))}</small>`;
+    </div><small class="muted">${options.length} found · ${esc(date(scan.observed_at))}</small>`;
 }
 
 function showRadioState(section,data){
@@ -2504,9 +2525,9 @@ function showRadioState(section,data){
       syncRadioMode(form);
     }
     radioScanResult(form,operations.find(item=>item.request.action==='scan'));
-    const latest=operations[0];
+    const latest=operations.find(item=>item.request.action!=='scan');
     form.querySelector('[data-radio-result]').textContent=latest?
-      `${statusNames[latest.status]||latest.status} · ${latest.reason}`:'';
+      `${latest.request.action==='read'?'Read current':'Apply'} · ${statusNames[latest.status]||latest.status} · ${latest.reason}`:'';
     form.querySelector('fieldset').disabled=!data.available||busy||section.dataset.radioSending==='yes';
   }
   return busy;
@@ -2536,12 +2557,13 @@ async function submitLineRadio(form,action){
   }
   section.dataset.radioSending='yes';
   for(const fields of section.querySelectorAll('fieldset'))fields.disabled=true;
-  const errorOutput=form.querySelector('[data-radio-result]');
+  const errorOutput=form.querySelector(action==='scan'?'[data-radio-scan]':'[data-radio-result]');
+  if(action==='scan')delete form.dataset.radioScan;
   errorOutput.textContent='Submitting request…';
   try{
     await api('lines/'+encodeURIComponent(section.dataset.lineRadio)+'/radio',
       {method:'POST',body:JSON.stringify(body)});
-    delete form.dataset.radioEdited;
+    if(action==='apply')delete form.dataset.radioEdited;
     delete section.dataset.radioSending;
     await loadLineRadio(section);
   }catch(error){

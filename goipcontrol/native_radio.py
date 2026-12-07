@@ -131,12 +131,19 @@ class NativeRadio:
             result = run.observation
             if result.get('locked'):
                 return self.close(run, 'failed', 'BCCH is locked. Choose Auto before scanning.')
+            if request['action'] == 'scan':
+                key, noun = ('operators', 'operator') if request['target'] == 'operator' else ('channels', 'BCCH channel')
+                count = len(result[key])
+                if count:
+                    return self.close(run, 'succeeded', f'The modem reported {count} {noun}{"s" if count != 1 else ""}.')
+                return self.close(run, 'succeeded', f'The modem reported no {noun}s.')
             if request['action'] == 'apply' and (
                 result.get('mode') != request['mode'] or
                 (request['mode'] == 'manual' and result.get('value') != request['value'])
             ):
                 return self.close(run, 'unknown', 'The modem did not confirm the requested setting.')
-            return self.close(run, 'succeeded', 'The modem returned the radio result.')
+            reason = 'The modem confirmed the requested setting.' if request['action'] == 'apply' else 'The modem reported its current setting.'
+            return self.close(run, 'succeeded', reason)
         run.phase = 'command'
         run.command = run.remaining.popleft()
         run.command_id = new_id(db)
