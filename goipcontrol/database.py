@@ -66,6 +66,7 @@ MIGRATIONS = (
     Migration(45, '045_all_roaming_free_call_numbers.sql'),
     Migration(46, '046_admin_managed_integrations.sql'),
     Migration(47, '047_login_throttles.sql'),
+    Migration(48, '048_line_radio.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

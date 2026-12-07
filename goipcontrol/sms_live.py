@@ -1,4 +1,4 @@
-"""Drive admitted SMS, USSD, and dial jobs through the native UDP listener."""
+"""Drive admitted SMS, USSD, dial, and radio jobs through the native UDP listener."""
 
 import asyncio
 import logging
@@ -12,6 +12,7 @@ from . import gateway_registration as registration
 from . import native_call, sms_profiles
 from .database import Connection
 from .jobs import JobQueue, QueueError, change_status, close_attempt, queue_in_transaction
+from .native_radio import NativeRadio
 from .sms_lab import Admission, SmsLedger, SMS_NATIVE, admitted_session, identity_stamp, lease_for
 
 
@@ -52,6 +53,7 @@ class NativeSms:
         self.queue = JobQueue(settings)
         self.worker = 'native-sms-' + uid()
         self.recover_at = 0
+        self.radio = NativeRadio()
 
     def endpoint(self, db, entry, *, create=False):
         if entry is None:
@@ -72,6 +74,12 @@ class NativeSms:
         return SmsLedger(self.settings, admission), key, peer
 
     def receive(self, payload, peer):
+        if payload.startswith((b'AT:', b'ATSTART ', b'ATCMD ', b'ATALIVE ', b'STOP ', b'ERROR ')):
+            if matched := self.radio.match(payload, peer):
+                with Connection(self.settings) as db, db.write_transaction():
+                    return self.radio.receive(db, matched)
+            if not payload.startswith(b'ERROR '):
+                return ()
         if dial_ack := native_call.parse_ack(payload):
             native_id, kind, value = dial_ack
             with Connection(self.settings) as db, db.write_transaction():
@@ -124,6 +132,7 @@ class NativeSms:
         with Connection(self.settings) as db:
             with db.write_transaction():
                 native_call.expire(db)
+                outgoing.extend(self.radio.tick(db, recover=recover))
                 if recover:
                     db.execute(
                         "UPDATE ussd u SET status=j.status FROM jobs j JOIN job_plans p ON p.job_id=j.id "
@@ -161,6 +170,11 @@ class NativeSms:
             endpoint = self.endpoint(db, entry)
             if endpoint:
                 ledger, key, peer = endpoint
+                if plan['kind'] == 'radio.control':
+                    with db.write_transaction():
+                        outgoing.extend((packet, peer) for packet in
+                                        self.radio.begin(db, lease, ledger.admission, key, peer))
+                    return outgoing
                 if plan['kind'] == 'call.dial':
                     with db.write_transaction():
                         if packet := native_call.begin(db, lease, ledger.admission, key, plan):

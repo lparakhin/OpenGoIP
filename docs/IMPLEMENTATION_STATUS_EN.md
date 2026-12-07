@@ -12,6 +12,8 @@ Stage 03 added sites, device profiles, SIM sources, and group permissions to Pos
 
 Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage 15 connects the ledger to the native UDP listener. Schema 35 adds the GoIP-1 bench profile for gateway-generated multipart SMS and one-shot USSD. The listener saves authenticated incoming SMS and USSD notifications. Hardware acceptance remains pending. [Lab guide](SMS_USSD_LAB_EN.md) · [Stage report](stage_reports/15_RESULT_EN.md#goip-1-sms-and-ussd-bench-profile)
 
+Schema 48 adds typed radio jobs to the admitted GoIP-1 bench profiles. The line view shows the modem's observed setting, operator scan results, and available G610 BCCH channels. Native dispatch uses the registered SMS Server endpoint. [Radio settings](GS_AND_MODEM_AT_REFERENCE_EN.md#goip-1-radio-settings) · [Stage report](stage_reports/15_RESULT_EN.md#goip-1-line-radio-selection)
+
 Stage 05 added the RADMIN duplex codec, scoped PostgreSQL leases, and isolated reverse-web handling for synthetic devices. Stage 15 connects this path to the native TCP listener. [Lab guide](RADMIN_LAB_EN.md) · [Stage report](stage_reports/15_RESULT_EN.md)
 
 Stage 06 added profile-specific network observations, operator resolution, and domain-specific roaming. The portal shows the scoped projection and CSV. See the [network guide](NETWORK_ROAMING_EN.md) and [stage report](stage_reports/06_RESULT_EN.md). Live telemetry and notification delivery remain pending.
