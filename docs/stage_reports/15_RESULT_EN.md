@@ -662,6 +662,8 @@ The GHSFVT GoIP-1 UDP dispatcher supports AT sessions through the SMS Server. Th
 |---|---|
 | ATREF-006, ATREF-007, UI-02 | `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` exercises both scans, Manual and Auto readback, password and endpoint checks, reordered output, and a timeout with no replay. `GOIP_TEST_MODULE=test_foundation bash tools/test_postgres.sh --browser` checks migration and uses Chromium to select results and apply settings. Validation on the physical G610 is pending. |
 
+The browser check waits for each scan to start, then delivers the result with the same job ID. It verifies both visible lists and checks that a current-setting read preserves the prior scan error. The PostgreSQL check verifies the reported result count and an empty operator scan.
+
 ## SoftSIM session file access
 
 The SoftSIM details show the target of each observed SELECT, read, update, and STATUS operation. A rejected SELECT identifies its attempted target. A later READ uses the card's actual selection. The private runtime directory retains summaries for the latest three card sessions. The native relay records metadata only and preserves the card response. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-file-access) · [File diagnostics](../../goipcontrol/card_updates.py)

@@ -109,6 +109,8 @@ Sign in as an administrator over HTTPS. In **GoIP lines**, open a line that uses
 - **Network operator.** **Scan operators** sends `AT+COPS=?` and lists the PLMNs returned by the modem. Scanning can take up to three minutes. In **Manual**, select an available result or enter a 5 or 6 digit PLMN. Use **Auto** to restore automatic operator selection. The result reports the selection mode and, when available, the circuit-switched registration state.
 - **BCCH channel.** **Scan channels** sends `AT+GTBCCH=?`. The G610 can return up to seven channels or report that a lock is active. For a locked modem, apply **Auto** to release the lock, then scan again. In **Manual**, select a result or enter its ARFCN.
 
+The scan pane shows its own progress, result, or error. Select a row in the results to fill the Manual value, then select **Apply** to send the setting to the modem. A scan can complete with an empty list.
+
 **Apply** changes the running modem state. The GoIP firmware can apply its saved profile again after a restart. Manual selection and changes to BCCH can interrupt registration. The job reports the modem readback and its timestamp. [G610 guide, section 8.1](../research/web/Fibocom_G600_G610_AT_ADD.html#p121) · [GoIP-1 UDP dispatcher](../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L831)
 
 ## 6. What to ask for to close the documentation gaps

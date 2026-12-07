@@ -350,6 +350,7 @@ class GatewayRegistrationTests(PostgresCase):
             worker.receive(b'STOP ' + session + b' OK', peer)
             view = admin.get(url).json()
             self.assertEqual(view['operations'][0]['status'], 'succeeded')
+            self.assertEqual(view['operations'][0]['reason'], 'The modem reported 2 operators.')
             self.assertEqual([x['plmn'] for x in view['operations'][0]['observation']['operators']], ['00101', '310260'])
             self.assertNotIn('fixture-sms-key', admin.get(url).text)
 
@@ -361,6 +362,9 @@ class GatewayRegistrationTests(PostgresCase):
             ])
             self.assertEqual(result['status'], 'succeeded')
             self.assertEqual(admin.get(url).json()['observed'][0]['observation']['value'], '00101')
+            empty = exercise(scan, [(b'AT+COPS=?', b'+COPS: ,,(0-4),(0-2)\r\n')])
+            self.assertEqual(empty['reason'], 'The modem reported no operators.')
+            self.assertEqual(admin.get(url).json()['operations'][0]['observation']['operators'], [])
             result = exercise({'target': 'operator', 'action': 'apply', 'mode': 'auto'}, [
                 (b'AT+COPS=0', b''), (b'AT+COPS?', b'+COPS: 0,0,"Auto",0\r\n'),
                 (b'AT+CREG?', b'+CREG: 2,5\r\n'),
