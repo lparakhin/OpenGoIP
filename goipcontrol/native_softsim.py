@@ -104,7 +104,7 @@ class LocalCard:
         command, self.command = self.command, None
         apdu = command.apdu()
         result = command.response(self.card.transmit(apdu))
-        self.last_exchange = (len(apdu), apdu[:5], result[-2:])
+        self.last_exchange = (apdu, result[-2:], self.card.file_update)
         self.identity_read = self.card.identity_read
         # A complete Long command already contains the write data. A split
         # command still gets INS while its body is pending.

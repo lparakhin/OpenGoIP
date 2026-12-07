@@ -309,6 +309,20 @@ operation('get', '/api/v1/software-sims', 'List SoftSIM profiles', params=[
 ])
 operation('post', '/api/v1/software-sims', 'Create a SoftSIM profile', 'SoftSIMCreate', description=softsim_access)
 operation('get', '/api/v1/software-sims/{id}', 'Read SoftSIM profile metadata')
+schemas['EFUpdate'] = request({
+    'id': string(limit=32), 'at': string(format='date-time'), 'status': string(limit=5),
+    'file_id': string(limit=4), 'name': string(), 'path': string(),
+    'length': {'type': 'integer', 'minimum': 1}, 'offset': {'type': 'integer', 'minimum': 0},
+    'record': {'type': 'integer', 'minimum': 1}, 'written_hex': string(limit=764),
+    'contents_hex': string('Complete file contents after a confirmed write, where known.', 3072),
+}, ('id', 'at', 'status', 'file_id', 'length', 'written_hex'))
+softsim_file_updates = '/api/v1/software-sims/{id}/file-updates'
+operation('get', softsim_file_updates, 'Read the latest observed SoftSIM EF writes',
+          description='Requires an HTTPS administrator session. Returns the latest confirmed contents per file '
+                      'from the current relay run. It does not update the SoftSIM profile.')
+paths[softsim_file_updates]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'items': {'type': 'array', 'maxItems': 32, 'items': {'$ref': '#/components/schemas/EFUpdate'}},
+}, ('items',))
 operation('patch', '/api/v1/software-sims/{id}', 'Edit a SoftSIM profile', 'SoftSIMEdit', description=softsim_access)
 operation('delete', '/api/v1/software-sims/{id}', 'Remove a SoftSIM profile from inventory', 'SoftSIMRemove', description=softsim_access)
 operation('post', '/api/v1/software-sims/{id}/credentials', 'Replace SoftSIM credentials', 'SoftSIMCredentials',
@@ -868,6 +882,7 @@ operation('get', '/api/v1/lines/{id}/apdu', 'Read recent GoIP card exchanges',
           description='Operator access to the line and the SIM in the exchange is required. The route stores at most 24 entries. '
                       'Entries can contain APDU headers and status words. The optional wire_hex field contains '
                       'complete ATR, PPS, procedure bytes, and supported file selection exchanges. '
+                      'An HTTPS administrator session can also see volatile payloads for confirmed EF writes. '
                       'If the current assignment has no entries, the response can show the previous assignment for the same SIM and line. '
                       'If the line has no assignment, the response can show the latest released exchange that the operator can access.')
 apdu_fields = {
@@ -882,6 +897,7 @@ paths['/api/v1/lines/{id}/apdu']['get']['responses']['200']['content']['applicat
     'previous_assignment': {'const': True, 'description': 'The entries belong to an earlier assignment.'},
     'items': {'type': 'array', 'maxItems': 24, 'items': request({
         **apdu_fields, 'wire_hex': {'type': 'string', 'maxLength': 776},
+        'update_id': string(limit=32), 'ef_update': {'$ref': '#/components/schemas/EFUpdate'},
     }, apdu_fields)},
 }, ('connected', 'items'))
 

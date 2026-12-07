@@ -171,6 +171,8 @@ install -m 0755 "$native/opengoip-ports" /usr/local/libexec/opengoip-ports
 install -m 0755 "$native/opengoip-admin" /usr/local/sbin/opengoip-admin
 install -m 0644 "$native/"opengoip@.service "$native/"opengoip-{migrate,ports}.service \
     "$native/opengoip.target" "$native/opengoip-prune.timer" /etc/systemd/system/
+install -D -m 0644 "$native/opengoip-remote-sim-diagnostics.conf" \
+    /etc/systemd/system/opengoip@remote-sim-listen.service.d/card-diagnostics.conf
 if [[ $with_pptp == true ]]; then
     if ! id -u opengoip-pptp >/dev/null 2>&1; then
         useradd --system --user-group --home-dir /nonexistent --shell /usr/sbin/nologin opengoip-pptp

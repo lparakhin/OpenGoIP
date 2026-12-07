@@ -233,6 +233,8 @@ try {
   const apdu = lineDetails.locator('.card-diagnostics').filter({has:page.getByRole('heading',{name:'APDU exchange'})});
   await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();
   const fileResponse=['C0',...Array(34).fill('35'),'90','00'].join(' ');
+  const updatedKc={id:'fixture-update',file_id:'6F20',name:'EF_Kc',path:'3F00/7F20/6F20',offset:0,length:9,
+    at:'2026-01-17T10:00:00.060Z',status:'90 00',written_hex:'01 02 03 04 05 06 07 08 02',contents_hex:'01 02 03 04 05 06 07 08 02'};
   await page.route(/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/,request=>request.fulfill({json:{connected:false,previous_assignment:true,items:[
     {at:'2026-01-17T10:00:00.000Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 6F 20'},
     {at:'2026-01-17T10:00:00.024Z',direction:'from_card',kind:'status',code:'9F 22',bytes:2},
@@ -240,7 +242,7 @@ try {
     {at:'2026-01-17T10:00:00.045Z',direction:'to_card',kind:'repeat',code:'A0 C0 00 00 22',bytes:5},
     {at:'2026-01-17T10:00:00.048Z',direction:'from_card',kind:'status',code:'90 00',bytes:37,wire_hex:fileResponse},
     {at:'2026-01-17T10:00:00.056Z',direction:'to_card',kind:'command',code:'A0 D6 00 00 09',bytes:14},
-    {at:'2026-01-17T10:00:00.060Z',direction:'from_card',kind:'status',code:'90 00',bytes:2},
+    {at:'2026-01-17T10:00:00.060Z',direction:'from_card',kind:'status',code:'90 00',bytes:2,ef_update:updatedKc},
     {at:'2026-01-17T10:00:00.072Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 2F E2'},
     {at:'2026-01-17T10:00:06.072Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 2F E2'},
     {at:'2026-01-17T10:01:00.000Z',direction:'to_card',kind:'reset',code:null,bytes:0},
@@ -251,14 +253,16 @@ try {
   await apdu.getByRole('button',{name:'Refresh APDU',exact:true}).click();
   await apdu.getByText('Previous assignment · Newest first',{exact:true}).waitFor();
   await apdu.getByText('A0 A4 00 00 02 6F 20',{exact:true}).waitFor();
-  await apdu.getByText('Selects EF.Kc (6F20).',{exact:true}).waitFor();
+  await apdu.getByText(/^Selects EF.Kc \(6F20\), the GSM ciphering key/).waitFor();
   await apdu.getByText('9F 22',{exact:true}).waitFor();
   await apdu.getByText('34 response bytes are available for GET RESPONSE.',{exact:true}).waitFor();
   await apdu.getByText('Requests up to 34 bytes from the preceding command.',{exact:true}).waitFor();
   await apdu.getByText('GET RESPONSE repeated',{exact:true}).waitFor();
   const updateRow=apdu.getByRole('row').filter({hasText:'UPDATE BINARY'});
   await updateRow.getByText('Writes 9 bytes at offset 0 in EF.Kc (6F20).',{exact:true}).waitFor();
-  assert.equal(await updateRow.locator('code').textContent(),'A0 D6 00 00 09');
+  assert.equal(await updateRow.locator('code').first().textContent(),'A0 D6 00 00 09');
+  await updateRow.getByText(updatedKc.contents_hex,{exact:true}).waitFor();
+  await updateRow.getByText('GSM ciphering key sequence number: 2',{exact:true}).waitFor();
   const responseRow=apdu.getByRole('row').filter({hasText:'APDU response'});
   await responseRow.getByText(fileResponse,{exact:true}).waitFor();
   await responseRow.getByText('Command completed successfully.',{exact:true}).waitFor();
@@ -481,6 +485,12 @@ try {
   await softsimRow.getByRole('button',{name:'Browser SoftSIM',exact:true}).click();
   await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
   await page.locator('#modal').getByText('+12025550123',{exact:true}).waitFor();
+  await page.locator('#modal').getByText('No successful EF write has been observed in this relay run.',{exact:true}).waitFor();
+  const updatesPath=/\/api\/v1\/software-sims\/[^/]+\/file-updates$/;
+  await page.route(updatesPath, request=>request.fulfill({json:{items:[updatedKc]}}));
+  await page.locator('#modal').getByRole('button',{name:'Refresh EF updates'}).click();
+  await page.locator('#modal .ef-file-observation').getByText(updatedKc.contents_hex,{exact:true}).waitFor();
+  await page.unroute(updatesPath);
   await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
   await softsimRow.getByRole('button',{name:'Edit',exact:true}).click();
   const kiInput=softsimForm.locator('[name=ki]');

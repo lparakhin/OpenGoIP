@@ -644,6 +644,10 @@ OpenGoIP closes the slot TCP socket after 35 seconds without a valid frame. The 
 
 ## Readable APDU diagnostics
 
+The APDU4 and SIM9 exports of December 7 show successful writes to EF.Kc and EF.BCCH and the SoftSIM details. For SIM-06 and UI-02, the APDU table adds the confirmed update bytes and the SoftSIM details show the last complete contents per updated EF. Payloads for the HTTPS administrator view come from a private runtime directory. The PostgreSQL trace keeps the status and the diagnostic event reference. The loopback test checks complete and partial writes, rejection of an out-of-range write, and the final file in the SoftSIM view. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-ef-writes)
+
+`python3 tools/check_dev.py` checks the split T=0 write and verifies that the persisted trace contains no EF payload. `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --ui` verifies the authorized view. The Chromium fixture checks the APDU comment and the SoftSIM details. Device acceptance on the VPS remains pending.
+
 The GoIP line PDF of December 4 shows a GSM SELECT of EF.Kc (`6F20`), GET RESPONSE, and UPDATE BINARY with nine data bytes. It also shows status `94 04` after selections of `6F43`, `6FB5`, and `6F74`. The APDU dialog now shows the name and meaning of each recognized operation. It uses the command definitions and status meanings in 3GPP TS 51.011 and ETSI TS 102 221, with the ISO/IEC 7816-4 command and status layouts. The GSM file names and status words were checked against the pySim reference. [3GPP TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [ETSI TS 102 221](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/) · [pySim GSM file and status definitions](https://github.com/osmocom/pysim/blob/master/pySim/ts_51_011.py)
 
 The portal follows the recorded order to find a successful SELECT before it describes a later binary read or update. If the trace has no confirmed selection, it shows the operation without a named file. It displays the latest event first. At narrow viewports the hex uses the full row width.

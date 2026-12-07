@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 from psycopg import ProgrammingError
 from psycopg.conninfo import conninfo_to_dict
@@ -16,6 +17,7 @@ class Settings(BaseSettings):
     integration_wrapping_key: SecretStr | None = None
     gateway_wrapping_key: SecretStr | None = None
     server_ipv4: str | None = None
+    card_diagnostics_dir: Path = Path('/run/opengoip-card-diagnostics')
 
     @field_validator('server_ipv4')
     @classmethod

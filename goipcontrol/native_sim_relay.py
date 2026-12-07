@@ -15,7 +15,7 @@ from psycopg import Error as DatabaseError
 from goipcore import sim_transport as wire
 from portal.db import uid
 
-from . import card_diagnostics, device_connections, jobs, native_simbank, native_softsim, remote_sim_registration
+from . import card_diagnostics, card_updates, device_connections, jobs, native_simbank, native_softsim, remote_sim_registration
 from .database import Connection
 from .simbank_observations import matches_card
 from .softsim_lab import SoftSimError
@@ -468,7 +468,8 @@ class NativeRelay:
             if route.trace.dirty:
                 route.trace.persist(db, route)
             end_route(db, route.binding_id)
-            return bool(notify)
+        self.save_ef_updates(route, tuple(route.trace.updates))
+        return bool(notify)
 
     def candidates(self, session):
         column = 'm' if session.role == wire.MODULE else 'n'
@@ -1307,7 +1308,8 @@ class NativeRelay:
                 LOG.exception('Remote SIM route maintenance failed')
 
     async def flush_card_diagnostics(self, routes):
-        snapshots = [(route, tuple(route.trace.items) if route.trace.dirty else (), route.startup, route.card_report)
+        snapshots = [(route, tuple(route.trace.items) if route.trace.dirty else (), route.startup, route.card_report,
+                      tuple(route.trace.updates))
                      for route in routes if route.trace.dirty or route.card_report is not None]
         events = tuple(self.card_events)
         self.card_events.clear()
@@ -1318,9 +1320,13 @@ class NativeRelay:
         except DatabaseError:
             self.card_events.extendleft(reversed(events))
             raise
-        for route, items, _, report in snapshots:
+        for route, items, _, report, updates in snapshots:
             if items and route.trace.items[-1] is items[-1]:
                 route.trace.dirty = False
+            if updates:
+                saved = {item['id'] for item in updates}
+                route.trace.updates = deque((item for item in route.trace.updates if item['id'] not in saved),
+                                            maxlen=card_diagnostics.TRACE_LIMIT)
             if route.card_report is report:
                 route.card_report = None
 
@@ -1328,13 +1334,20 @@ class NativeRelay:
         with self.connect(self.settings) as db, db.write_transaction():
             for session, peer, command, size, reason, at, result in events:
                 self.write_relay_event(db, session, peer, command, size, reason, at, result)
-            for route, items, startup, report in snapshots:
+            for route, items, startup, report, updates in snapshots:
                 if items:
                     route.trace.persist(db, route, items=items)
                 if startup is not None:
                     self.write_physical_startup(db, route, startup)
                 if report is not None:
                     self.write_physical_card_report(db, route, report)
+        for route, _, _, _, updates in snapshots:
+            self.save_ef_updates(route, updates)
+
+    def save_ef_updates(self, route, updates):
+        sim_id = route.local.card.grant.sim_id if route.local else None
+        line_key = f'{route.line.device_id}:{route.line.ordinal}'
+        card_updates.store(self.settings.card_diagnostics_dir, line_key, sim_id, updates)
 
     async def reset_after_reply(self, route, session, frame, peer, startup, tracked, repeated):
         # Fence previous gateway evidence before resetting a card that replied.

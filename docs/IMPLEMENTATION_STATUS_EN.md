@@ -66,6 +66,8 @@ New physical SIM exchanges require recent authenticated traffic from the selecte
 
 The portal displays the full recorded hex in wrapped APDU rows and interprets known commands and status words. The interpretation uses the recorded command header, file ID, and status. [Stage report](stage_reports/15_RESULT_EN.md#readable-apdu-diagnostics)
 
+An HTTPS administrator can read confirmed EF write payloads and the latest complete contents of updated SoftSIM files during the native relay run. These diagnostic payloads use the private runtime directory. [SoftSIM guide](SOFTSIM_LAB_EN.md#inspect-ef-writes)
+
 New SMBT32 assignments refresh the selected slot and line TCP sessions. The listener sends a C92 enable to each newly authenticated SMBT32 slot. The APDU dialog identifies repeated complete SELECT requests. The physical SIM registration observed on the VPS still requires hardware verification with this sequence. [Stage report](stage_reports/15_RESULT_EN.md#smbt32-reconnect-on-a-new-fixed-assignment)
 
 SoftSIM supports a configured default SMS service centre in EF_SMSP, writable EF_SMSS, and an empty writable GSM EF_BCCH. The native SoftSIM tests cover reading the configured record through Remote SIM. Actual outgoing SMS with this card configuration requires hardware verification. [Stage report](stage_reports/15_RESULT_EN.md#softsim-sms-parameters-and-gsm-startup-files)

@@ -19,7 +19,7 @@ from portal.resources import row
 from portal.openapi import contract
 
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
-from . import channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
+from . import card_diagnostics, channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
 from . import device_connections, device_setup, gateway_registration, network_api, remote_lease, softsim_api, subscription_api
 from . import operations, pptp_api
 from .pcsc_store import metadata as pcsc_metadata
@@ -34,6 +34,7 @@ REMOTE_CONTROL = re.compile(r'/api/v1/remotes/([^/]+)/(lease|revoke)')
 SIM_LAB_STATUS = re.compile(r'/api/v1/bindings/([^/]+)/sim-lab')
 SIMBANK_SLOT_STATUS = re.compile(r'/api/v1/slots/([^/]+)/card')
 USSD_TRANSCRIPT = re.compile(r'/api/v1/ussd/([^/]+)/transcript')
+LINE_APDU = re.compile(r'/api/v1/lines/([^/]+)/apdu')
 STATIC = Path(portal.__file__).resolve().parent
 PORTAL_SCRIPT = '/assets/app-' + sha256((STATIC / 'app.js').read_bytes()).hexdigest()[:16] + '.js'
 JSON_HEADERS = {'Content-Language': 'en', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
@@ -221,6 +222,12 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
         if match := softsim_api.REVEAL.fullmatch(path):
             tls(request)
             return response(softsim_api.reveal(db, settings, user, match[1], body))
+        if match := softsim_api.FILE_UPDATES.fullmatch(path):
+            return response(softsim_api.file_updates(db, settings, user, match[1], request.scope['scheme'] == 'https'))
+        if match := LINE_APDU.fullmatch(path):
+            content = user['role'] == 'admin' and request.scope['scheme'] == 'https'
+            return response(card_diagnostics.line_trace(db, user, match[1], sim_id=query.get('sim_id'),
+                                                        updates_dir=settings.card_diagnostics_dir if content else None))
         if softsim_api.known_route(path):
             if method in ('POST', 'PATCH', 'DELETE'):
                 return response(softsim_api.write(db, settings, user, path, body,

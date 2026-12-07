@@ -616,6 +616,10 @@ const gsmFileNames={
 };
 const cardFilePurposes={
     'EF.ICCID (2FE2)':'the file that stores the card serial number',
+    'EF.Kc (6F20)':'the GSM ciphering key and its ciphering key sequence number',
+    'EF.KcGPRS (6F52)':'the GPRS ciphering key and its sequence number',
+    'EF.LOCI (6F7E)':'the stored circuit-switched location and update status',
+    'EF.FPLMN (6F7B)':'the stored forbidden network list',
     'EF.SMSP (6F42)':'SMS parameters including the service centre address',
     'EF.SMSS (6F43)':'the SMS message reference and memory capacity status',
     'EF.BCCH (6F74)':'the stored GSM broadcast channel list',
@@ -623,6 +627,7 @@ const cardFilePurposes={
 };
 const cardStatusNotes={
     '90 00':'Command completed successfully.',
+    '92 40':'The card could not complete the update because of a memory problem.',
     '62 82':'The end of the file or record was reached before the requested length.',
     '67 00':'Wrong command length.',
     '69 82':'Security status does not satisfy the command requirements.',
@@ -652,6 +657,7 @@ function cardStatusMeaning(code){
     }
     if(sw1==='6C')return `Wrong response length. The card requests ${parseInt(sw2,16)||256} bytes.`;
     if(sw1==='91')return 'Command completed successfully. A proactive SIM command is available for FETCH.';
+    if(sw1==='92'&&sw2[0]==='0')return `The card completed the update after ${parseInt(sw2,16)} internal retries.`;
     if(sw1==='62'||sw1==='63')return 'The card completed the command with a warning.';
     return '';
 }
@@ -666,18 +672,22 @@ function cardSelectFile(item,cla,header){
 }
 
 function describeCardExchange(items){
-    let selected='',pendingSelection=null;
-    return items.map(item=>{
+    let selected='',pendingSelection=null,pendingWrite=null;
+    const writes=new Map();
+    const operations=items.map((item,index)=>{
         if(item.kind==='status'){
             if(pendingSelection!==null){
                 selected=/^(?:90 00|(?:61|91|9F) [0-9A-F]{2})$/.test(item.code)?pendingSelection:'';
                 pendingSelection=null;
             }
+            if(item.ef_update)writes.set(pendingWrite??index,item.ef_update);
+            pendingWrite=null;
             return [item.wire_hex&&item.bytes>2?'APDU response':'Status word',cardStatusMeaning(item.code)];
         }
         if(item.kind==='reset'||item.kind==='atr'||item.kind==='fragment'){
             selected='';
             pendingSelection=null;
+            if(item.kind!=='fragment'||item.direction!=='to_card')pendingWrite=null;
         }
         if(item.kind==='procedure'&&item.wire_hex==='60')return ['Procedure byte','The card requests more processing time.'];
         if(item.kind!=='command')return Object.hasOwn(cardExchangeNotes,item.kind)?cardExchangeNotes[item.kind]:['Card exchange',''];
@@ -687,6 +697,7 @@ function describeCardExchange(items){
         const header=item.code;
         if(!/^(?:A0|00|80)(?: [0-9A-F]{2}){4}$/.test(header||''))return ['APDU command',''];
         const [cla,ins,p1,p2,p3]=header.split(' ');
+        pendingWrite=ins==='D6'||ins==='DC'?index:null;
         const length=parseInt(p3,16);
         const file=selected||'the selected file';
         switch(ins){
@@ -718,6 +729,24 @@ function describeCardExchange(items){
         default: return ['APDU command',`Instruction ${ins}. Its action depends on the card application.`];
         }
     });
+    return operations.map(([label,meaning],index)=>[label,meaning,writes.get(index)]);
+}
+
+function efLabel(update){
+    const name=update.name?.replace(/_/g,'.')||gsmFileNames[update.file_id];
+    return name?`${name} (${update.file_id})`:`EF ${update.file_id}`;
+}
+
+function efUpdateDetails(update,{showFile=true}={}){
+    const location=update.record!==undefined?`record ${update.record}`:`offset ${update.offset}`;
+    const full=update.contents_hex;
+    const same=full===update.written_hex;
+    const cksn=update.file_id==='6F20'&&full?.split(' ').length===9?parseInt(full.slice(-2),16)&7:null;
+    const target=showFile?efLabel(update)+' · ':'';
+    return `<div class="card-update-contents"><small>${esc(`${target}${location} · ${update.length} bytes written · SW ${update.status}`)}</small>
+      ${!same?`<small>Written bytes</small><code>${esc(update.written_hex)}</code>`:''}
+      ${full?`<small>File contents after write</small><code>${esc(full)}</code>`:''}
+      ${cksn!==null?`<small>GSM ciphering key sequence number: ${cksn}${cksn===7?' (no key available)':''}</small>`:''}</div>`;
 }
 
 function atrDetails(atr,source,observedAt){
@@ -750,12 +779,13 @@ async function showCardDiagnostics(pane){
         }
         const descriptions=describeCardExchange(result.items);
         const rows=result.items.map((item,index)=>{
-            const [label,meaning]=descriptions[index];
+            const [label,meaning,update]=descriptions[index];
             const hex=item.wire_hex||item.code;
             return `<tr role="row"><td role="cell"><time datetime="${esc(item.at)}">${esc(cardExchangeTime.format(new Date(item.at)))}</time>
                 <small>${item.direction==='to_card'?'GoIP → SIM':'SIM → GoIP'}</small></td>
                 <td role="cell"><strong>${esc(label)}</strong>${meaning?`<span class="card-exchange-meaning">${esc(meaning)}</span>`:''}</td>
-                <td role="cell">${hex?`<code>${esc(hex)}</code>`:'—'}<small>${esc(item.bytes)} ${item.bytes===1?'byte':'bytes'}</small></td></tr>`;
+                <td role="cell">${hex?`<code>${esc(hex)}</code>`:'—'}<small>${esc(item.bytes)} ${item.bytes===1?'byte':'bytes'}</small>
+                ${update?efUpdateDetails(update):''}</td></tr>`;
         }).reverse().join('');
         const pathState=result.previous_assignment?'Previous assignment':result.connected?'Current SIM path':'Closed SIM path';
         output.innerHTML=rows?'<p class="muted">'+pathState+
@@ -1681,23 +1711,50 @@ async function submitSoftsim(form){
     submit.disabled=false;
   }
 }
+async function showSoftsimFiles(section){
+  const output=section.querySelector('[data-ef-updates-output]');
+  const button=section.querySelector('[data-ef-refresh]');
+  button.disabled=true;
+  try{
+    const data=await api(`software-sims/${encodeURIComponent(section.dataset.softsimEf)}/file-updates`);
+    if(!section.isConnected||!$('#modal').open)return;
+    output.innerHTML=data.items.length?data.items.map(update=>`<div class="ef-file-observation">
+      <strong>${esc(efLabel(update))}</strong><time datetime="${esc(update.at)}">${esc(cardExchangeTime.format(new Date(update.at)))}</time>
+      ${efUpdateDetails(update,{showFile:false})}</div>`).join(''):'<p class="muted">No successful EF write has been observed in this relay run.</p>';
+  }catch(error){
+    if(section.isConnected&&$('#modal').open)output.textContent=error.message;
+  }finally{
+    button.disabled=false;
+  }
+}
 document.addEventListener('click',event=>{
   if(event.target.closest('[data-close]'))clearSoftsimInputs($('#softsim-form'));
+  const refresh=event.target.closest('[data-ef-refresh]');
+  if(refresh){void showSoftsimFiles(refresh.closest('[data-softsim-ef]'));return;}
   const button=event.target.closest('[data-softsim]');
   if(!button)return;
   const card=softsimRows.find(row=>row.id===button.dataset.id);
   if(button.dataset.softsim==='detail'&&card){
+    const canInspect=me?.role==='admin'&&location.protocol==='https:';
     modal(card.label,`<div class="detail-grid"><div><small>Template</small><p>${esc(card.template)}</p></div>
       <div><small>IMSI</small><p>${esc(card.imsi||'—')}</p></div>
       <div><small>Default SMS service centre</small><p>${esc(card.smsc||'—')}</p></div></div>
-      <section class="card-diagnostics"><h3>ATR</h3>${atrDetails(card.atr,'softsim')}</section>`);
+      <section class="card-diagnostics"><h3>ATR</h3>${atrDetails(card.atr,'softsim')}</section>
+      ${canInspect?`<section class="card-diagnostics" data-softsim-ef="${esc(card.id)}"><h3>Latest EF updates</h3>
+        <button type="button" class="small" data-ef-refresh>Refresh EF updates</button>
+        <div data-ef-updates-output aria-live="polite"><p class="muted">Loading…</p></div></section>`:''}`);
+    if(canInspect)void showSoftsimFiles($('#modal-content [data-softsim-ef]'));
     return;
   }
   if(me?.role!=='admin')return;
   if(button.dataset.softsim==='create'||card)softsimForm(button.dataset.softsim,card);
 });
 $('#modal').addEventListener('cancel',()=>clearSoftsimInputs($('#softsim-form')));
-$('#modal').addEventListener('close',()=>clearSoftsimInputs($('#softsim-form')));
+$('#modal').addEventListener('close',()=>{
+  clearSoftsimInputs($('#softsim-form'));
+  if(!$('#modal').open)$('#modal-content').querySelectorAll('.card-update-contents,[data-ef-updates-output]')
+      .forEach(element=>element.replaceChildren());
+});
 document.addEventListener('submit',event=>{
   if(event.target.id==='softsim-form'){
     event.preventDefault();
