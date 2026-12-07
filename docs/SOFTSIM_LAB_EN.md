@@ -92,6 +92,14 @@ bash tools/test_postgres.sh --ui
 
 The crypto tests use 3GPP TS 35.208 test set 1 and the GSM-MILENAGE conversion. The PostgreSQL tests use a synthetic identity and verify encrypted storage, write-only metadata, duplicate exchanges, rollback, restart, rebind, and rotation. Gateway inclusion requires separate GST, GHSFVT, and GS evidence for each modem and transport profile. Network-side subscription and actual GSM registration remain outside the offline result. [MILENAGE standard](https://www.etsi.org/deliver/etsi_ts/135200_135299/135206/19.00.00_60/ts_135206v190000p.pdf) · [GSM-MILENAGE standard](https://www.etsi.org/deliver/etsi_ts/155200_155299/155205/19.00.00_60/ts_155205v190000p.pdf)
 
+## Inspect file access
+
+Open the SoftSIM details and select **Refresh diagnostics** after a test run. **File access by session** lists the targets of the modem's SELECT, READ BINARY, READ RECORD, UPDATE BINARY, UPDATE RECORD, and STATUS commands. Use the card session selector to inspect a session before the latest card reset.
+
+Each row gives the full card file path when it is known. The same file ID in DF_GSM and ADF_USIM has a separate row. **Read** and **Write** show actual read and update commands. A failed SELECT can have only the **Select** label. Each operation gives the number of attempts, the number rejected, and the last status word.
+
+The list includes commands that reach the virtual card through Remote SIM. Some GoIP firmware handles file operations locally. The server cannot observe those commands. The private runtime directory retains metadata for the last three sessions, with up to 1,024 distinct file targets in each session. The portal gives a warning if a session reaches this limit. The access list contains no read or write payloads. [SIM startup evidence](SIM_STARTUP_EVIDENCE_EN.md)
+
 ## Inspect EF writes
 
 Open the SoftSIM details to see **Latest EF updates**. The HTTPS administrator view shows the last successful gateway write for each file path in the current native relay run. The card reset starts a new session. Expand **Earlier session updates** to inspect file updates from before that reset. Each entry gives the file ID, byte offset or record number, status word, written bytes, and complete file contents after the write. The APDU dialog also shows the written bytes for confirmed writes on a decoded T=0 path. For a physical card it gives complete contents when the write covers the entire reported file. A partial write shows the bytes received for that range.

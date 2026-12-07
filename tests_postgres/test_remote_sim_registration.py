@@ -2,6 +2,7 @@ import asyncio
 from contextlib import AsyncExitStack, suppress
 from errno import ECONNRESET, ETIMEDOUT
 from functools import partial
+import json
 from pathlib import Path
 import socket
 import sys
@@ -439,13 +440,17 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await send(50, ID)
                             await data(b'\x3b\x00')
                             self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'dispatching')
-
+                            await send(0, 135, bytes.fromhex('a0a40000027f20'))
+                            await data(bytes.fromhex('9f16'))
+                            for index in range(35):
+                                await send(0, 200 + index, bytes.fromhex(f'a0a4000002{0x6e00 + index:04x}'))
+                                await data(bytes.fromhex('9404'))
                             for sequence, command, status in (
-                                (135, 'a0a40000027f20', '9f16'),
                                 (136, 'a0a40000026f20', '9f0f'),
                                 (137, 'a0d6000009010203040506070809', '9000'),
                                 (146, 'a0d6000301ab', '9000'),
                                 (147, 'a0d6000901cd', '9402'),
+                                (148, 'a0b0000009', 'b0010203ab05060708099000'),
                             ):
                                 await send(0, sequence, bytes.fromhex(command))
                                 await data(bytes.fromhex(status))
@@ -458,6 +463,21 @@ class RemoteSimRegistrationTests(PostgresCase):
                             observed = files.json()
                             update, = observed['items']
                             self.assertEqual(update['session_id'], observed['session']['id'])
+                            access = observed['access_sessions'][0]
+                            self.assertEqual(access['id'], observed['session']['id'])
+                            self.assertFalse(access['truncated'])
+                            operations = {item['path']: item['operations'] for item in access['items']}
+                            self.assertEqual(len(operations), 37)
+                            self.assertEqual(operations['3F00/7F20']['select']['last_status'], '9F 16')
+                            self.assertEqual(operations['3F00/7F20/6E00'], {
+                                'select': {'attempts': 1, 'rejected': 1, 'last_status': '94 04'},
+                            })
+                            self.assertEqual(operations['3F00/7F20/6F20'], {
+                                'select': {'attempts': 1, 'rejected': 0, 'last_status': '9F 0F'},
+                                'read': {'attempts': 1, 'rejected': 0, 'last_status': '90 00'},
+                                'write': {'attempts': 3, 'rejected': 1, 'last_status': '94 02'},
+                            })
+                            self.assertNotIn(update['contents_hex'], json.dumps(access))
                             self.assertEqual((update['file_id'], update['path'], update['offset'], update['written_hex']),
                                              ('6F20', '3F00/7F20/6F20', 3, 'AB'))
                             self.assertEqual(update['contents_hex'], '01 02 03 AB 05 06 07 08 09')
@@ -488,13 +508,15 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 async with asyncio.timeout(6):
                                     while True:
                                         next_session = admin.get(f'/api/v1/software-sims/{card}/file-updates').json()
-                                        if next_session['session']['id'] != observed['session']['id']:
+                                        if next_session['access_sessions'][0]['id'] != access['id']:
                                             break
                                         await asyncio.sleep(0.02)
                             finally:
                                 maintenance.cancel()
                                 await asyncio.gather(maintenance, return_exceptions=True)
                             self.assertEqual(next_session['items'][0]['session_id'], observed['session']['id'])
+                            self.assertEqual(next_session['access_sessions'][0]['items'], [])
+                            self.assertEqual(next_session['access_sessions'][1], access)
                             for sequence, command, response in (
                                 (140, 'a0a40000027f20', '9f16'),
                                 (141, 'a0a40000026f20', '9f0f'),

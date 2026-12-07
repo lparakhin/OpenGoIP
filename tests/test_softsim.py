@@ -77,6 +77,20 @@ class CardEngineTests(unittest.TestCase):
         engine, selection, storage = CardEngine(template), Selection(), MemoryCard()
         return (lambda command: engine.transmit(selection, storage, bytes.fromhex(command) if isinstance(command, str) else command)), storage
 
+    def test_file_access_identifies_the_selected_application_and_attempted_target(self):
+        engine = CardEngine(USIM_TEMPLATE)
+        selection = Selection()
+        access = lambda raw: engine.file_access(selection, bytes.fromhex(raw))
+        self.assertEqual(access('00a4040007a0000000871002'), ('select', '3F00/7FFF', 'ADF_USIM'))
+        self.assertEqual(access('00a4040007a0000000871004'), ('select', 'AID A0000000871004', None))
+        self.assertEqual(access('00a40800047fff6ffe'), ('select', '3F00/7FFF/6FFE', None))
+        self.assertEqual(access('008800812210'), None)
+        selection.current = (0x3f00, 0x7fff, 0x6f7e)
+        self.assertEqual(access('00b000000b'), ('read', '3F00/7FFF/6F7E', 'EF_LOCI'))
+        self.assertEqual(access('00d6000a0100'), ('write', '3F00/7FFF/6F7E', 'EF_LOCI'))
+        self.assertEqual(access('00b2011c20'), ('read', '3F00/7FFF/SFI 03', None))
+        self.assertEqual(access('80f2000000'), ('status', '3F00/7FFF', 'ADF_USIM'))
+
     def test_gsm_sms_status_and_bcch_files(self):
         tx, _ = self.run_card(GSM_TEMPLATE)
         self.assertEqual(tx('a0a40000027f10'), b'\x9f\x16')

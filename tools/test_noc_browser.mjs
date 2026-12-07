@@ -491,13 +491,32 @@ try {
   const updatedLoci={id:'fixture-loci',session_id:session.id,file_id:'6F7E',name:'EF_LOCI',
     path:'3F00/7F20/6F7E',offset:10,length:1,at:'2026-01-17T10:00:01.000Z',status:'90 00',
     written_hex:'00',contents_hex:'12 34 56 78 62 F2 10 01 B3 FF 00'};
-  await page.route(updatesPath, request=>request.fulfill({json:{session,items:[updatedLoci,updatedKc]}}));
-  await page.locator('#modal').getByRole('button',{name:'Refresh EF updates'}).click();
+  const completed={attempts:1,rejected:0,last_status:'90 00'};
+  const access_sessions=[
+    {...session,observed:3,truncated:false,items:[
+      {path:'3F00/7F20/6F7E',name:'EF_LOCI',operations:{read:completed,write:completed}},
+      {path:'3F00/7F20/6FFE',name:null,operations:{select:{attempts:1,rejected:1,last_status:'94 04'}}},
+    ]},
+    {id:'fixture-previous-session',at:'2026-01-17T09:00:00.000Z',observed:1,truncated:false,items:[
+      {path:'3F00/7F20',name:'DF_GSM',operations:{select:{...completed,last_status:'9F 16'}}},
+    ]},
+  ];
+  await page.route(updatesPath, request=>request.fulfill({json:{session,items:[updatedLoci,updatedKc],access_sessions}}));
+  await page.locator('#modal').getByRole('button',{name:'Refresh diagnostics'}).click();
   const loci=page.locator('#modal .ef-file-observation').filter({hasText:'EF.LOCI'});
   await loci.getByText('MCC 262 · MNC 01',{exact:true}).waitFor();
   await loci.getByText('435 (0x01B3)',{exact:true}).waitFor();
   await loci.getByText('Byte 11 · Written',{exact:true}).waitFor();
   await loci.getByText('Updated',{exact:true}).waitFor();
+  const fileAccess=page.locator('#modal .softsim-file-access');
+  const lociAccess=fileAccess.getByRole('row').filter({hasText:'EF.LOCI'});
+  await lociAccess.getByText('Read · 1',{exact:true}).waitFor();
+  await lociAccess.getByText('Write · 1',{exact:true}).waitFor();
+  await fileAccess.getByText('Last SW 94 04 · 1 rejected',{exact:true}).waitFor();
+  const accessSelector=page.locator('#modal').getByLabel('Card session',{exact:true});
+  await accessSelector.selectOption('1');
+  await fileAccess.getByText('DF.GSM',{exact:true}).waitFor();
+  assert.equal(await fileAccess.getByText('EF.LOCI',{exact:true}).count(),0);
   const previous=page.locator('#modal .ef-previous');
   await previous.getByText('Earlier session updates (1)',{exact:true}).click();
   await previous.getByText(updatedKc.contents_hex,{exact:true}).waitFor();

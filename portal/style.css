@@ -24,6 +24,15 @@
 .ef-fields dl{margin:4px 0 0}
 .ef-fields dl>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:4px 12px;padding:5px 0;border-top:1px solid var(--line)}
 .ef-fields dd{margin:0;overflow-wrap:anywhere}
+.softsim-access-session{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
+.softsim-access-session select{width:auto;max-width:100%}
+.softsim-file-access{width:100%;margin-bottom:20px;table-layout:fixed}
+.softsim-file-access th,.softsim-file-access td{vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+.softsim-file-access th:first-child{width:32%}
+.softsim-file-access th[scope="row"] code{display:block;width:fit-content;margin-top:4px;white-space:normal}
+.softsim-file-access ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0}
+.softsim-file-access li{padding:4px 8px;border:1px solid var(--line);border-radius:6px}
+.softsim-file-access li small{display:block;color:var(--muted)}
 @media(max-width:620px){
     #modal:has(.apdu-diagnostics) .modal-body{padding-inline:16px}
     .card-exchange,.card-exchange tbody{display:block}

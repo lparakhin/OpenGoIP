@@ -1,4 +1,4 @@
-"""Volatile EF write diagnostics shared by the native relay and the portal."""
+"""Volatile card-file diagnostics shared by the native relay and the portal."""
 
 from hashlib import sha256
 import json
@@ -11,7 +11,37 @@ from threading import Lock
 LOG = logging.getLogger(__name__)
 TRACE_LIMIT = 24
 FILE_LIMIT = 32
+ACCESS_SESSION_LIMIT = 3
+ACCESS_TARGET_LIMIT = 1024
+ACCESS_BYTES_LIMIT = 4 * 1024 * 1024
 _write_lock = Lock()
+
+
+class FileAccessSession:
+    def __init__(self, session):
+        self.session = session
+        self.files = {}
+        self.truncated = False
+        self.observed = 0
+
+    def record(self, operation, path, name, status):
+        self.observed += 1
+        entry = self.files.get(path)
+        if entry is None and len(self.files) == ACCESS_TARGET_LIMIT:
+            self.truncated = True
+            return
+        operations = entry['operations'] if entry else {}
+        previous = operations.get(operation, {})
+        accepted = (status == b'\x90\x00' or status[0] in (0x61, 0x62, 0x63, 0x9f, 0x91)
+                   or status[0] == 0x92 and status[1] < 16)
+        stats = {'attempts': previous.get('attempts', 0) + 1,
+                 'rejected': previous.get('rejected', 0) + int(not accepted),
+                 'last_status': status.hex(' ').upper()}
+        self.files[path] = {'path': path, 'name': name, 'operations': {**operations, operation: stats}}
+
+    def snapshot(self):
+        return {**self.session, 'observed': self.observed, 'truncated': self.truncated,
+                'items': list(self.files.values())}
 
 
 def location(directory, kind, ident):
@@ -19,11 +49,11 @@ def location(directory, kind, ident):
     return directory / (name + '.json')
 
 
-def read(path):
+def read(path, limit=96 * 1024):
     try:
         with path.open('rb') as stream:
-            data = stream.read(96 * 1024 + 1)
-        if len(data) <= 96 * 1024:
+            data = stream.read(limit + 1)
+        if len(data) <= limit:
             items = json.loads(data)
             if isinstance(items, dict):
                 return items
@@ -60,8 +90,8 @@ def write(path, data):
             temporary.unlink(missing_ok=True)
 
 
-def store(directory, line_key, sim_id, updates, session=None):
-    if not (updates or session) or not directory.is_dir():
+def store(directory, line_key, sim_id, updates, session=None, access_sessions=()):
+    if not (updates or session or access_sessions) or not directory.is_dir():
         return
     try:
         with _write_lock:
@@ -79,8 +109,29 @@ def store(directory, line_key, sim_id, updates, session=None):
                 if files or latest_session != saved['session']:
                     items = merge(saved['items'], files, limit=FILE_LIMIT)
                     write(path, {'session': latest_session, 'items': items})
+                if access_sessions:
+                    save_access(directory, sim_id, access_sessions)
     except OSError:
-        LOG.warning('Could not save volatile EF diagnostics')
+        LOG.warning('Could not save volatile card-file diagnostics')
+
+
+def save_access(directory, sim_id, access_sessions):
+    path = location(directory, 'access', sim_id)
+    records = read(path, ACCESS_BYTES_LIMIT)
+    changed = False
+    for session in access_sessions:
+        previous = records.get(session['id'])
+        if previous is None or session['observed'] > previous['observed']:
+            records[session['id']] = session
+            changed = True
+    if changed:
+        newest = sorted(records.values(), key=lambda item: (item['at'], item['id']), reverse=True)
+        write(path, {session['id']: session for session in newest[:ACCESS_SESSION_LIMIT]})
+
+
+def latest_access(directory, sim_id):
+    records = read(location(directory, 'access', sim_id), ACCESS_BYTES_LIMIT)
+    return sorted(records.values(), key=lambda item: (item['at'], item['id']), reverse=True)
 
 
 def apply_to_trace(directory, line_key, result):

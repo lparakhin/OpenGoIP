@@ -468,7 +468,8 @@ class NativeRelay:
             if route.trace.dirty:
                 route.trace.persist(db, route)
             end_route(db, route.binding_id)
-        self.save_ef_updates(route, tuple(route.trace.updates), route.trace.file_session)
+        self.save_file_diagnostics(route, tuple(route.trace.updates), route.trace.file_session,
+                                   route.trace.access_snapshot())
         return bool(notify)
 
     def candidates(self, session):
@@ -1033,6 +1034,7 @@ class NativeRelay:
                 checkpoint = 'reset', 'softsim_atr'
             elif frame.command == 0:
                 data = await asyncio.to_thread(route.local.process, frame)
+                route.trace.record_file_access(route.local.last_file_access)
                 checkpoint = None
                 if route.local.identity_read and not route.bank_data:
                     route.bank_data = True
@@ -1309,7 +1311,7 @@ class NativeRelay:
 
     async def flush_card_diagnostics(self, routes):
         snapshots = [(route, tuple(route.trace.items) if route.trace.dirty else (), route.startup, route.card_report,
-                      tuple(route.trace.updates), route.trace.file_session)
+                      tuple(route.trace.updates), route.trace.file_session, route.trace.access_snapshot())
                      for route in routes if route.trace.dirty or route.card_report is not None]
         events = tuple(self.card_events)
         self.card_events.clear()
@@ -1320,7 +1322,7 @@ class NativeRelay:
         except DatabaseError:
             self.card_events.extendleft(reversed(events))
             raise
-        for route, items, _, report, updates, _ in snapshots:
+        for route, items, _, report, updates, _, _ in snapshots:
             if items and route.trace.items[-1] is items[-1]:
                 route.trace.dirty = False
             if updates:
@@ -1334,20 +1336,20 @@ class NativeRelay:
         with self.connect(self.settings) as db, db.write_transaction():
             for session, peer, command, size, reason, at, result in events:
                 self.write_relay_event(db, session, peer, command, size, reason, at, result)
-            for route, items, startup, report, _, _ in snapshots:
+            for route, items, startup, report, _, _, _ in snapshots:
                 if items:
                     route.trace.persist(db, route, items=items)
                 if startup is not None:
                     self.write_physical_startup(db, route, startup)
                 if report is not None:
                     self.write_physical_card_report(db, route, report)
-        for route, _, _, _, updates, session in snapshots:
-            self.save_ef_updates(route, updates, session)
+        for route, _, _, _, updates, session, access in snapshots:
+            self.save_file_diagnostics(route, updates, session, access)
 
-    def save_ef_updates(self, route, updates, session):
+    def save_file_diagnostics(self, route, updates, session, access):
         sim_id = route.local.card.grant.sim_id if route.local else None
         line_key = f'{route.line.device_id}:{route.line.ordinal}'
-        card_updates.store(self.settings.card_diagnostics_dir, line_key, sim_id, updates, session)
+        card_updates.store(self.settings.card_diagnostics_dir, line_key, sim_id, updates, session, access)
 
     async def reset_after_reply(self, route, session, frame, peer, startup, tracked, repeated):
         # Fence previous gateway evidence before resetting a card that replied.

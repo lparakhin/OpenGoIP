@@ -654,6 +654,14 @@ The GoIP EF trace includes a request for EF_eMLPP and writes to EF_Kc, EF_LOCI, 
 |---|---|
 | SIM-06, UI-02 | The offline vectors check advertised sizes and read lengths in the GSM SELECT response and USIM FCP. PostgreSQL tests cover the four-byte unprovisioned USIM EF_AD, exact write ranges, and the separation between consecutive card sessions. Chromium checks the location fields of a partial EF_LOCI write and the GSM key sequence field retained in the earlier session. The updated image still requires verification on the physical modem. |
 
+## SoftSIM session file access
+
+The SoftSIM details show the target of each observed SELECT, read, update, and STATUS operation. A rejected SELECT identifies its attempted target. A later READ uses the card's actual selection. The private runtime directory retains summaries for the latest three card sessions. The native relay records metadata only and preserves the card response. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-file-access) · [File diagnostics](../../goipcontrol/card_updates.py)
+
+| Requirements | Verification |
+|---|---|
+| SIM-06, UI-02 | The loopback Remote SIM test observes 37 distinct file targets, including rejected SELECT and UPDATE commands, then checks the summary after reset. The browser test checks Read and Write labels, the rejected SELECT status word, and the session selector. The modem's on-device handling of file commands remains a bench acceptance item. |
+
 `python3 tools/check_dev.py` checks the split T=0 write and verifies that the persisted trace contains no EF payload. `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --ui` verifies the authorized view. The Chromium fixture checks the APDU comment and the SoftSIM details. Device acceptance on the VPS remains pending.
 
 The GoIP line PDF of December 4 shows a GSM SELECT of EF.Kc (`6F20`), GET RESPONSE, and UPDATE BINARY with nine data bytes. It also shows status `94 04` after selections of `6F43`, `6FB5`, and `6F74`. The APDU dialog now shows the name and meaning of each recognized operation. It uses the command definitions and status meanings in 3GPP TS 51.011 and ETSI TS 102 221, with the ISO/IEC 7816-4 command and status layouts. The GSM file names and status words were checked against the pySim reference. [3GPP TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [ETSI TS 102 221](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/) · [pySim GSM file and status definitions](https://github.com/osmocom/pysim/blob/master/pySim/ts_51_011.py)

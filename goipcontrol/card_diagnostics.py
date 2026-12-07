@@ -133,6 +133,7 @@ class Trace:
         self.header = b''
         self.pending_write = None
         self.file_session = None
+        self.file_access_sessions = deque(maxlen=card_updates.ACCESS_SESSION_LIMIT)
 
     def add(self, direction, kind, size, code=None, *, wire_data=None, update=None):
         event = {'at': datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
@@ -153,7 +154,16 @@ class Trace:
         self.select_result_pending = self.show_response = False
         self.add('to_card', 'reset', 0)
         if local:
-            self.file_session = {'id': uuid4().hex, 'at': self.items[-1]['at']}
+            self.file_session = {'id': uuid4().hex, 'at': datetime.now(timezone.utc).isoformat()}
+            self.file_access_sessions.appendleft(card_updates.FileAccessSession(self.file_session))
+
+    def record_file_access(self, access):
+        if access is not None and self.file_access_sessions:
+            self.file_access_sessions[0].record(*access)
+            self.dirty = True
+
+    def access_snapshot(self):
+        return tuple(session.snapshot() for session in self.file_access_sessions)
 
     def atr(self, raw, *, decode_t0=False):
         parsed = valid_atr(raw)

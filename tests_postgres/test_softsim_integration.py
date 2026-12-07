@@ -133,7 +133,7 @@ class SoftSimTests(SimFixture):
         self.assertEqual(self.http.get(reveal).status_code, 405)
         self.assertEqual(self.http.post(reveal, json={'field': 'ki', 'expected_revision': 1}).status_code, 403)
         updates = f'{path}/{sim}/file-updates'
-        self.assertEqual(self.http.get(updates).json(), {'session': None, 'items': []})
+        self.assertEqual(self.http.get(updates).json(), {'session': None, 'items': [], 'access_sessions': []})
 
         with Connection(self.settings) as db:
             spool = db.execute('SELECT * FROM softsim_credentials WHERE sim_id=?', (sim,)).fetchone()
