@@ -188,39 +188,79 @@ class CardEngine:
             return self.file_exchange(state, current, command)
         return b'\x6d\x00'
 
-    def select(self, selection, command):
-        if command.p2 not in ((0,) if self.gsm else (0, 4, 12)):
-            return b'\x6a\x86'
-        cwd = selection.current
-        if not self.template.locate(cwd).directory:
-            cwd = cwd[:-1]
-        if command.p1 == 0:
+    def directory(self, selection):
+        return (selection.current if self.template.locate(selection.current).directory
+                else selection.current[:-1])
+
+    def select_path(self, cwd, command):
+        if command.p1 in (0, 1, 2):
             if len(command.body) != 2:
-                return b'\x67\x00'
+                return None
             fid = int.from_bytes(command.body, 'big')
             if fid == MF[0]:
-                path = MF
-            elif fid == cwd[-1]:
-                path = cwd
-            elif cwd != MF and (target := self.template.locate(cwd[:-1] + (fid,))) and target.directory:
-                path = target.path
-            else:
-                path = cwd + (fid,)
-            if path == USIM and cwd != USIM:
-                return b'\x6a\x82'
-        elif not self.gsm and command.p1 == 4 and command.body:
-            path = USIM if command.body == USIM_AID else ()
-        elif not self.gsm and command.p1 in (8, 9):
+                return MF
+            if fid == cwd[-1]:
+                return cwd
+            if cwd != MF and (target := self.template.locate(cwd[:-1] + (fid,))) and target.directory:
+                return target.path
+            return cwd + (fid,)
+        if command.p1 == 3 and not command.body:
+            return cwd[:-1] or MF
+        if command.p1 == 4 and command.body:
+            return USIM if command.body == USIM_AID else ()
+        if command.p1 in (8, 9):
             if not command.body or len(command.body) % 2:
-                return b'\x67\x00'
+                return None
             segments = tuple(int.from_bytes(command.body[i:i + 2], 'big') for i in range(0, len(command.body), 2))
             if command.p1 == 8 and segments[:1] == MF:
                 segments = segments[1:]
-            path = (MF if command.p1 == 8 else cwd) + segments
-            if path[:2] == USIM and cwd[:2] != USIM:
-                return b'\x6a\x82'
+            return (MF if command.p1 == 8 else cwd) + segments
+        return None
+
+    def file_access(self, selection, raw):
+        if len(raw) < 2 or raw[1] not in (0xA4, 0xB0, 0xB2, 0xD6, 0xDC, 0xF2):
+            return None
+        try:
+            command = APDU.decode(raw)
+        except ValueError:
+            return None
+        cwd = self.directory(selection)
+        if command.ins == 0xA4:
+            path = self.select_path(cwd, command)
+            if path is None:
+                return None
+            if not path:
+                return ('select', 'AID ' + command.body.hex().upper(), None) if len(command.body) <= 16 else None
+            operation = 'select'
+        elif command.ins == 0xF2:
+            path, operation = cwd, 'status'
         else:
+            operation = 'read' if command.ins in (0xB0, 0xB2) else 'write'
+            record = command.ins in (0xB2, 0xDC)
+            if record:
+                sfi = (command.p2 >> 3) or None
+            else:
+                sfi = command.p1 & 31 if command.p1 & 128 else None
+            if sfi is not None:
+                parent = '/'.join(f'{fid:04X}' for fid in cwd)
+                return operation, f'{parent}/SFI {sfi:02X}', None
+            path = selection.current
+        target = self.template.locate(path)
+        name = target.name if target else None
+        return operation, '/'.join(f'{fid:04X}' for fid in path), name
+
+    def select(self, selection, command):
+        if command.p2 not in ((0,) if self.gsm else (0, 4, 12)):
             return b'\x6a\x86'
+        if command.p1 != 0 and (self.gsm or command.p1 not in (4, 8, 9)):
+            return b'\x6a\x86'
+        cwd = self.directory(selection)
+        path = self.select_path(cwd, command)
+        if path is None:
+            return b'\x6a\x86' if command.p1 == 4 else b'\x67\x00'
+        if (command.p1 == 0 and path == USIM and cwd != USIM
+                or command.p1 in (8, 9) and path[:2] == USIM and cwd[:2] != USIM):
+            return b'\x6a\x82'
         target = self.template.locate(path)
         if not target:
             return b'\x94\x04' if self.gsm else b'\x6a\x82'

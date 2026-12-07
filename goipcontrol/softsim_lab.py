@@ -134,6 +134,7 @@ class SoftSimCard:
         self.identity_read = False
         self.file_update = None
         self._last = 0
+        self.file_access = None
         self._epoch = 0
         self._cache = OrderedDict()
         self._lock = Lock()
@@ -164,6 +165,7 @@ class SoftSimCard:
     def _exchange(self, epoch, request, apdu):
         self.identity_read = False
         self.file_update = None
+        self.file_access = None
         if self._selection is None or self._epoch != epoch or type(request) is not int or not 1 <= request < 2**63:
             raise SoftSimError('The SoftSIM exchange is stale')
         if not isinstance(apdu, bytes) or len(apdu) > 261:
@@ -179,7 +181,8 @@ class SoftSimCard:
         self._last = request
         use_gsm = self.gsm_engine is not None and apdu.startswith(b'\xa0')
         engine = self.gsm_engine if use_gsm else self.engine
-        updated = replace(self._gsm_selection if use_gsm else self._selection)
+        selected = self._gsm_selection if use_gsm else self._selection
+        updated = replace(selected)
         try:
             with Connection(self.settings) as db, db.write_transaction():
                 record = current_card(db, self.grant)
@@ -202,6 +205,7 @@ class SoftSimCard:
             self._selection = updated
         self.identity_read = identity_read
         self.file_update = state.file_update
+        self.file_access = engine.file_access(selected, apdu)
         self._cache[request] = digest, response
         if len(self._cache) > 32:
             self._cache.popitem(last=False)

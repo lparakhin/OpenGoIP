@@ -48,6 +48,7 @@ class LocalCard:
         self.header = bytearray()
         self.command = None
         self.last_exchange = None
+        self.last_file_access = None
         self.seen = OrderedDict()
         self.sequence = randbelow(2**31)
         # The native signature format requires a key without NUL bytes.
@@ -69,6 +70,7 @@ class LocalCard:
 
     def process(self, frame):
         self.last_exchange = None
+        self.last_file_access = None
         self.identity_read = False
         timestamp = monotonic()
         if not self.ready or timestamp - self.seen.get(frame.sequence, float('-inf')) < DUPLICATE_SECONDS:
@@ -105,6 +107,8 @@ class LocalCard:
         apdu = command.apdu()
         result = command.response(self.card.transmit(apdu))
         self.last_exchange = (apdu, result[-2:], self.card.file_update)
+        if self.card.file_access is not None:
+            self.last_file_access = (*self.card.file_access, result[-2:])
         self.identity_read = self.card.identity_read
         # A complete Long command already contains the write data. A split
         # command still gets INS while its body is pending.

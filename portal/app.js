@@ -1857,13 +1857,55 @@ async function submitSoftsim(form){
     submit.disabled=false;
   }
 }
+const softsimAccessSessions=new WeakMap();
+const fileAccessOperations={select:'Select',read:'Read',write:'Write',status:'Status'};
+
+function showSoftsimAccessRows(section,index){
+  const session=softsimAccessSessions.get(section)?.[index];
+  const output=section.querySelector('[data-file-access-rows]');
+  if(!session)return;
+  const warning=session.truncated?'<p class="warning">File target limit reached. This session list is incomplete.</p>':'';
+  if(!session.items.length){
+    output.innerHTML='<p class="muted">No file commands have been observed in this session.</p>';
+    return;
+  }
+  const targets=session.items.length;
+  output.innerHTML=`${warning}<p class="muted">${targets} file target${targets===1?'':'s'} ·
+    ${session.observed} command${session.observed===1?'':'s'}</p>
+    <table class="softsim-file-access"><thead><tr><th scope="col">File</th><th scope="col">Operations</th></tr></thead>
+      <tbody>${session.items.map(item=>`<tr><th scope="row">
+        ${item.name?`<strong>${esc(item.name.replaceAll('_','.'))}</strong>`:''}<code>${esc(item.path)}</code>
+      </th><td><ul>${Object.entries(fileAccessOperations).filter(([key])=>item.operations[key]).map(([key,label])=>{
+        const {attempts,rejected,last_status}=item.operations[key];
+        return `<li><strong>${label} · ${attempts}</strong><small>Last SW ${esc(last_status)}${rejected?` · ${rejected} rejected`:''}</small></li>`;
+      }).join('')}</ul></td></tr>`).join('')}</tbody></table>`;
+}
+
+function showSoftsimAccess(section,sessions){
+  const output=section.querySelector('[data-file-access]');
+  const previous=output.querySelector('select');
+  const previousId=previous?.selectedIndex>0?previous.selectedOptions[0].dataset.session:null;
+  softsimAccessSessions.set(section,sessions);
+  if(!sessions.length){
+    output.innerHTML='<p class="muted">No SoftSIM card session has been observed in this relay run.</p>';
+    return;
+  }
+  output.innerHTML=`<div class="softsim-access-session"><label for="softsim-access-session">Card session</label>
+      <select id="softsim-access-session" data-file-access-session>${sessions.map((session,index)=>`<option value="${index}" data-session="${esc(session.id)}"
+        ${session.id===previousId?'selected':''}>${esc(cardExchangeTime.format(new Date(session.at)))}${index===0?' · Latest':''}</option>`).join('')}</select>
+    </div><div data-file-access-rows></div>`;
+  showSoftsimAccessRows(section,output.querySelector('select').selectedIndex);
+}
+
 async function showSoftsimFiles(section){
+  const accessOutput=section.querySelector('[data-file-access]');
   const output=section.querySelector('[data-ef-updates-output]');
   const button=section.querySelector('[data-ef-refresh]');
   button.disabled=true;
   try{
     const data=await api(`software-sims/${encodeURIComponent(section.dataset.softsimEf)}/file-updates`);
     if(!section.isConnected||!$('#modal').open)return;
+    showSoftsimAccess(section,data.access_sessions||[]);
     const render=items=>items.map(update=>`<div class="ef-file-observation">
       <strong>${esc(efLabel(update))}</strong><time datetime="${esc(update.at)}">${esc(cardExchangeTime.format(new Date(update.at)))}</time>
       ${efUpdateDetails(update,{showFile:false,decode:true})}</div>`).join('');
@@ -1878,11 +1920,18 @@ async function showSoftsimFiles(section){
         ${current.length?render(current):'<p class="muted">No successful EF write in this session.</p>'}
         ${earlier.length?`<details class="ef-previous"><summary>Earlier session updates (${earlier.length})</summary>${render(earlier)}</details>`:''}`;
   }catch(error){
-    if(section.isConnected&&$('#modal').open)output.textContent=error.message;
+    if(section.isConnected&&$('#modal').open){
+      accessOutput.textContent=error.message;
+      output.replaceChildren();
+    }
   }finally{
     button.disabled=false;
   }
 }
+document.addEventListener('change',event=>{
+  if(event.target.matches('[data-file-access-session]'))showSoftsimAccessRows(
+    event.target.closest('[data-softsim-ef]'),event.target.selectedIndex);
+});
 document.addEventListener('click',event=>{
   if(event.target.closest('[data-close]'))clearSoftsimInputs($('#softsim-form'));
   const refresh=event.target.closest('[data-ef-refresh]');
@@ -1896,8 +1945,10 @@ document.addEventListener('click',event=>{
       <div><small>IMSI</small><p>${esc(card.imsi||'—')}</p></div>
       <div><small>Default SMS service centre</small><p>${esc(card.smsc||'—')}</p></div></div>
       <section class="card-diagnostics"><h3>ATR</h3>${atrDetails(card.atr,'softsim')}</section>
-      ${canInspect?`<section class="card-diagnostics" data-softsim-ef="${esc(card.id)}"><h3>Latest EF updates</h3>
-        <button type="button" class="small" data-ef-refresh>Refresh EF updates</button>
+      ${canInspect?`<section class="card-diagnostics" data-softsim-ef="${esc(card.id)}"><h3>File access by session</h3>
+        <button type="button" class="small" data-ef-refresh>Refresh diagnostics</button>
+        <div data-file-access aria-live="polite"><p class="muted">Loading…</p></div>
+        <h3>Latest EF updates</h3>
         <div data-ef-updates-output aria-live="polite"><p class="muted">Loading…</p></div></section>`:''}`);
     if(canInspect)void showSoftsimFiles($('#modal-content [data-softsim-ef]'));
     return;

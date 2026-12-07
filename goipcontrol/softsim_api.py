@@ -66,11 +66,12 @@ def project(item):
 
 def file_updates(db, settings, user, ident, secure):
     if user['role'] != 'admin' or not secure:
-        raise APIError(403, 'Use an HTTPS administrator session to view EF contents')
+        raise APIError(403, 'Use an HTTPS administrator session to view card-file diagnostics')
     row(db, 'sims', ident, user)
     if not db.execute('SELECT 1 FROM softsim_profiles WHERE sim_id=? AND removed_at IS NULL', (ident,)).fetchone():
         raise APIError(404, 'SoftSIM profile not found')
-    return card_updates.latest(settings.card_diagnostics_dir, ident)
+    directory = settings.card_diagnostics_dir
+    return {**card_updates.latest(directory, ident), 'access_sessions': card_updates.latest_access(directory, ident)}
 
 
 def exact_fields(body, required, optional=()):

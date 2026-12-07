@@ -318,14 +318,32 @@ schemas['EFUpdate'] = request({
     'contents_hex': string('Complete file contents after a confirmed write, where known.', 3072),
 }, ('id', 'at', 'status', 'file_id', 'length', 'written_hex'))
 softsim_file_updates = '/api/v1/software-sims/{id}/file-updates'
-operation('get', softsim_file_updates, 'Read the latest observed SoftSIM EF writes',
-          description='Requires an HTTPS administrator session. Returns the latest confirmed contents per file '
-                      'and the start of the latest card session from the current relay run.')
+operation('get', softsim_file_updates, 'Read SoftSIM card-file diagnostics',
+          description='Requires an HTTPS administrator session. Returns the latest confirmed writes per file '
+                      'and file access attempts from up to three card sessions in this relay run.')
+file_operation = request({
+    'attempts': {'type': 'integer', 'minimum': 1},
+    'rejected': {'type': 'integer', 'minimum': 0},
+    'last_status': string(limit=5),
+}, ('attempts', 'rejected', 'last_status'))
+schemas['SoftSIMFileAccess'] = request({
+    'path': string('Path, application identifier, or short file identifier targeted by the APDU.', 650),
+    'name': {'anyOf': [string(), {'type': 'null'}]},
+    'operations': request({name: file_operation for name in ('select', 'read', 'write', 'status')}),
+}, ('path', 'name', 'operations'))
+schemas['SoftSIMFileAccessSession'] = request({
+    'id': string(limit=32), 'at': string(format='date-time'),
+    'observed': {'type': 'integer', 'minimum': 0},
+    'truncated': {'type': 'boolean', 'description': 'The session reached the limit of unique file targets.'},
+    'items': {'type': 'array', 'maxItems': 1024, 'items': {'$ref': '#/components/schemas/SoftSIMFileAccess'}},
+}, ('id', 'at', 'observed', 'truncated', 'items'))
 paths[softsim_file_updates]['get']['responses']['200']['content']['application/json']['schema'] = request({
     'session': {'anyOf': [request({'id': string(limit=32), 'at': string(format='date-time')}, ('id', 'at')),
                           {'type': 'null'}]},
     'items': {'type': 'array', 'maxItems': 32, 'items': {'$ref': '#/components/schemas/EFUpdate'}},
-}, ('session', 'items'))
+    'access_sessions': {'type': 'array', 'maxItems': 3,
+                        'items': {'$ref': '#/components/schemas/SoftSIMFileAccessSession'}},
+}, ('session', 'items', 'access_sessions'))
 operation('patch', '/api/v1/software-sims/{id}', 'Edit a SoftSIM profile', 'SoftSIMEdit', description=softsim_access)
 operation('delete', '/api/v1/software-sims/{id}', 'Remove a SoftSIM profile from inventory', 'SoftSIMRemove', description=softsim_access)
 operation('post', '/api/v1/software-sims/{id}/credentials', 'Replace SoftSIM credentials', 'SoftSIMCredentials',

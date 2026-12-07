@@ -15594,8 +15594,8 @@
     },
     "/api/v1/software-sims/{id}/file-updates": {
       "get": {
-        "summary": "Read the latest observed SoftSIM EF writes",
-        "description": "Requires an HTTPS administrator session. Returns the latest confirmed contents per file and the start of the latest card session from the current relay run.",
+        "summary": "Read SoftSIM card-file diagnostics",
+        "description": "Requires an HTTPS administrator session. Returns the latest confirmed writes per file and file access attempts from up to three card sessions in this relay run.",
         "responses": {
           "200": {
             "description": "Success",
@@ -15639,11 +15639,19 @@
                       "items": {
                         "$ref": "#/components/schemas/EFUpdate"
                       }
+                    },
+                    "access_sessions": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "$ref": "#/components/schemas/SoftSIMFileAccessSession"
+                      }
                     }
                   },
                   "required": [
                     "session",
-                    "items"
+                    "items",
+                    "access_sessions"
                   ]
                 }
               }
@@ -33346,6 +33354,176 @@
           "file_id",
           "length",
           "written_hex"
+        ]
+      },
+      "SoftSIMFileAccess": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 650,
+            "description": "Path, application identifier, or short file identifier targeted by the APDU.",
+            "minLength": 1
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "description": ""
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "operations": {
+            "type": "object",
+            "properties": {
+              "select": {
+                "type": "object",
+                "properties": {
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "rejected": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "last_status": {
+                    "type": "string",
+                    "maxLength": 5,
+                    "description": "",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "attempts",
+                  "rejected",
+                  "last_status"
+                ]
+              },
+              "read": {
+                "type": "object",
+                "properties": {
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "rejected": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "last_status": {
+                    "type": "string",
+                    "maxLength": 5,
+                    "description": "",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "attempts",
+                  "rejected",
+                  "last_status"
+                ]
+              },
+              "write": {
+                "type": "object",
+                "properties": {
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "rejected": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "last_status": {
+                    "type": "string",
+                    "maxLength": 5,
+                    "description": "",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "attempts",
+                  "rejected",
+                  "last_status"
+                ]
+              },
+              "status": {
+                "type": "object",
+                "properties": {
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "rejected": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "last_status": {
+                    "type": "string",
+                    "maxLength": 5,
+                    "description": "",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "attempts",
+                  "rejected",
+                  "last_status"
+                ]
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "operations"
+        ]
+      },
+      "SoftSIMFileAccessSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "",
+            "minLength": 1
+          },
+          "at": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "",
+            "format": "date-time",
+            "minLength": 1
+          },
+          "observed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "The session reached the limit of unique file targets."
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 1024,
+            "items": {
+              "$ref": "#/components/schemas/SoftSIMFileAccess"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "observed",
+          "truncated",
+          "items"
         ]
       },
       "BalanceQuery": {
