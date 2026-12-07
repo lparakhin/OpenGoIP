@@ -311,6 +311,7 @@ operation('post', '/api/v1/software-sims', 'Create a SoftSIM profile', 'SoftSIMC
 operation('get', '/api/v1/software-sims/{id}', 'Read SoftSIM profile metadata')
 schemas['EFUpdate'] = request({
     'id': string(limit=32), 'at': string(format='date-time'), 'status': string(limit=5),
+    'session_id': string('SoftSIM card session identifier.', 32),
     'file_id': string(limit=4), 'name': string(), 'path': string(),
     'length': {'type': 'integer', 'minimum': 1}, 'offset': {'type': 'integer', 'minimum': 0},
     'record': {'type': 'integer', 'minimum': 1}, 'written_hex': string(limit=764),
@@ -319,10 +320,12 @@ schemas['EFUpdate'] = request({
 softsim_file_updates = '/api/v1/software-sims/{id}/file-updates'
 operation('get', softsim_file_updates, 'Read the latest observed SoftSIM EF writes',
           description='Requires an HTTPS administrator session. Returns the latest confirmed contents per file '
-                      'from the current relay run. It does not update the SoftSIM profile.')
+                      'and the start of the latest card session from the current relay run.')
 paths[softsim_file_updates]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'session': {'anyOf': [request({'id': string(limit=32), 'at': string(format='date-time')}, ('id', 'at')),
+                          {'type': 'null'}]},
     'items': {'type': 'array', 'maxItems': 32, 'items': {'$ref': '#/components/schemas/EFUpdate'}},
-}, ('items',))
+}, ('session', 'items'))
 operation('patch', '/api/v1/software-sims/{id}', 'Edit a SoftSIM profile', 'SoftSIMEdit', description=softsim_access)
 operation('delete', '/api/v1/software-sims/{id}', 'Remove a SoftSIM profile from inventory', 'SoftSIMRemove', description=softsim_access)
 operation('post', '/api/v1/software-sims/{id}/credentials', 'Replace SoftSIM credentials', 'SoftSIMCredentials',

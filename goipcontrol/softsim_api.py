@@ -70,7 +70,7 @@ def file_updates(db, settings, user, ident, secure):
     row(db, 'sims', ident, user)
     if not db.execute('SELECT 1 FROM softsim_profiles WHERE sim_id=? AND removed_at IS NULL', (ident,)).fetchone():
         raise APIError(404, 'SoftSIM profile not found')
-    return {'items':card_updates.latest(settings.card_diagnostics_dir, ident)}
+    return card_updates.latest(settings.card_diagnostics_dir, ident)
 
 
 def exact_fields(body, required, optional=()):

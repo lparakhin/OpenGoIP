@@ -72,6 +72,13 @@ class SoftSimTests(SimFixture):
         unknown = {**payload, 'label': 'Unknown network', 'imsi': '270020000000001'}
         unknown_id = self.post(path, unknown)['id']
         self.assertIsNone(self.http.get(f'/api/v1/{path}/{unknown_id}').json()['mnc_length'])
+        self.activate(unknown_id)
+        binding, attempt = self.bind(unknown_id)
+        card = self.lab.open(binding['job_id'], attempt=attempt)
+        card.reset()
+        self.assertEqual(card.transmit(bytes.fromhex('00a4040c07a0000000871002')), b'\x90\x00')
+        self.assertEqual(card.transmit(bytes.fromhex('00a4000c026fad')), b'\x90\x00')
+        self.assertEqual(card.transmit(bytes.fromhex('00b0000004')), bytes.fromhex('000000ff9000'))
         self.post('network/operator-registry', {'source': 'fixture', 'networks': [
             {'plmn': '270020', 'name': 'Fixture network', 'source': 'fixture'},
         ]})
@@ -126,7 +133,7 @@ class SoftSimTests(SimFixture):
         self.assertEqual(self.http.get(reveal).status_code, 405)
         self.assertEqual(self.http.post(reveal, json={'field': 'ki', 'expected_revision': 1}).status_code, 403)
         updates = f'{path}/{sim}/file-updates'
-        self.assertEqual(self.http.get(updates).json(), {'items': []})
+        self.assertEqual(self.http.get(updates).json(), {'session': None, 'items': []})
 
         with Connection(self.settings) as db:
             spool = db.execute('SELECT * FROM softsim_credentials WHERE sim_id=?', (sim,)).fetchone()

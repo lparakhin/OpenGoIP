@@ -487,9 +487,21 @@ try {
   await page.locator('#modal').getByText('+12025550123',{exact:true}).waitFor();
   await page.locator('#modal').getByText('No successful EF write has been observed in this relay run.',{exact:true}).waitFor();
   const updatesPath=/\/api\/v1\/software-sims\/[^/]+\/file-updates$/;
-  await page.route(updatesPath, request=>request.fulfill({json:{items:[updatedKc]}}));
+  const session={id:'fixture-current-session',at:'2026-01-17T10:00:00.000Z'};
+  const updatedLoci={id:'fixture-loci',session_id:session.id,file_id:'6F7E',name:'EF_LOCI',
+    path:'3F00/7F20/6F7E',offset:10,length:1,at:'2026-01-17T10:00:01.000Z',status:'90 00',
+    written_hex:'00',contents_hex:'12 34 56 78 62 F2 10 01 B3 FF 00'};
+  await page.route(updatesPath, request=>request.fulfill({json:{session,items:[updatedLoci,updatedKc]}}));
   await page.locator('#modal').getByRole('button',{name:'Refresh EF updates'}).click();
-  await page.locator('#modal .ef-file-observation').getByText(updatedKc.contents_hex,{exact:true}).waitFor();
+  const loci=page.locator('#modal .ef-file-observation').filter({hasText:'EF.LOCI'});
+  await loci.getByText('MCC 262 · MNC 01',{exact:true}).waitFor();
+  await loci.getByText('435 (0x01B3)',{exact:true}).waitFor();
+  await loci.getByText('Byte 11 · Written',{exact:true}).waitFor();
+  await loci.getByText('Updated',{exact:true}).waitFor();
+  const previous=page.locator('#modal .ef-previous');
+  await previous.getByText('Earlier session updates (1)',{exact:true}).click();
+  await previous.getByText(updatedKc.contents_hex,{exact:true}).waitFor();
+  await previous.getByText('Ciphering key sequence number (CKSN)',{exact:true}).waitFor();
   await page.unroute(updatesPath);
   await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
   await softsimRow.getByRole('button',{name:'Edit',exact:true}).click();

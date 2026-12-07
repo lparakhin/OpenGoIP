@@ -132,6 +132,7 @@ class Trace:
         self.selected_size = None
         self.header = b''
         self.pending_write = None
+        self.file_session = None
 
     def add(self, direction, kind, size, code=None, *, wire_data=None, update=None):
         event = {'at': datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
@@ -145,12 +146,14 @@ class Trace:
         self.items.append(event)
         self.dirty = True
 
-    def reset(self):
+    def reset(self, *, local=False):
         self.phase = 'opaque'
         self.pending_select = None
         self.selected = self.selected_size = self.pending_write = None
         self.select_result_pending = self.show_response = False
         self.add('to_card', 'reset', 0)
+        if local:
+            self.file_session = {'id': uuid4().hex, 'at': self.items[-1]['at']}
 
     def atr(self, raw, *, decode_t0=False):
         parsed = valid_atr(raw)
@@ -263,6 +266,8 @@ class Trace:
                 update = write_data(apdu, entry.path[-1])
                 if update is not None:
                     update.update(name=entry.name, path=entry.key, contents_hex=hex_bytes(contents))
+                    if self.file_session is not None:
+                        update['session_id'] = self.file_session['id']
             self.add('to_card', 'command', len(apdu), hex_bytes(header), wire_data=apdu if select else None)
             self.add('from_card', 'status', len(reply), hex_bytes(status), wire_data=reply if show_response else None,
                      update=update)

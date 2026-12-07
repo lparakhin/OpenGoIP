@@ -32,14 +32,23 @@ def read(path):
     return {}
 
 
-def merge(path, items, *, limit):
-    values = read(path)
+def merge(values, items, *, limit):
     for key, item in items.items():
         if key not in values or values[key]['at'] <= item['at']:
             values[key] = item
     newest = sorted(values.values(), key=lambda item: (item['at'], item['id']), reverse=True)[:limit]
     keep = {item['id'] for item in newest}
-    data = {key: item for key, item in values.items() if item['id'] in keep}
+    return {key: item for key, item in values.items() if item['id'] in keep}
+
+
+def read_sim(path):
+    saved = read(path)
+    if 'items' in saved:
+        return saved
+    return {'session': None, 'items': saved}
+
+
+def write(path, data):
     temporary = None
     try:
         with NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent, delete=False) as stream:
@@ -51,17 +60,25 @@ def merge(path, items, *, limit):
             temporary.unlink(missing_ok=True)
 
 
-def store(directory, line_key, sim_id, updates):
-    if not updates or not directory.is_dir():
+def store(directory, line_key, sim_id, updates, session=None):
+    if not (updates or session) or not directory.is_dir():
         return
     try:
         with _write_lock:
-            merge(location(directory, 'line', line_key), {item['id']:item for item in updates}, limit=TRACE_LIMIT)
+            if updates:
+                path = location(directory, 'line', line_key)
+                write(path, merge(read(path), {item['id']: item for item in updates}, limit=TRACE_LIMIT))
             if sim_id is not None:
                 # The path distinguishes the same file identifier in different applications.
                 files = {item['path']:item for item in updates if 'contents_hex' in item}
-                if files:
-                    merge(location(directory, 'sim', sim_id), files, limit=FILE_LIMIT)
+                path = location(directory, 'sim', sim_id)
+                saved = read_sim(path)
+                latest_session = saved['session']
+                if session and (not latest_session or session['at'] > latest_session['at']):
+                    latest_session = session
+                if files or latest_session != saved['session']:
+                    items = merge(saved['items'], files, limit=FILE_LIMIT)
+                    write(path, {'session': latest_session, 'items': items})
     except OSError:
         LOG.warning('Could not save volatile EF diagnostics')
 
@@ -75,4 +92,6 @@ def apply_to_trace(directory, line_key, result):
 
 
 def latest(directory, sim_id):
-    return sorted(read(location(directory, 'sim', sim_id)).values(), key=lambda item: item['at'], reverse=True)
+    saved = read_sim(location(directory, 'sim', sim_id))
+    return {'session': saved['session'],
+            'items': sorted(saved['items'].values(), key=lambda item: item['at'], reverse=True)}

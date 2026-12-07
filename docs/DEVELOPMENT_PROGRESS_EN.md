@@ -23,6 +23,8 @@ The development repository supports FastAPI with PostgreSQL and the legacy stdli
 
 The [hardware acceptance plan](../prompts/15_hardware_acceptance.md) defines the remaining bench evidence.
 
+SoftSIM provides the EF_eMLPP size requested in the GoIP trace and keeps separate GSM and USIM file layouts. The HTTPS administrator view interprets confirmed modem writes by file and card session. [Stage 15 report](stage_reports/15_RESULT_EN.md#softsim-file-sizes-and-session-decoding)
+
 The native installer rebuilds the application on each upgrade. An upgrade test with a populated package cache applies schema 23 to a schema 22 database and starts the portal and RADMIN broker. [Stage 15 report](stage_reports/15_RESULT_EN.md)
 
 Schema 24 stores SMBT32 slot observations. Read the bank in the portal to see confirmed presence, power, and reported card identifiers. The test uses a synthetic bank on a native RADMIN socket. [Stage 15 report](stage_reports/15_RESULT_EN.md)

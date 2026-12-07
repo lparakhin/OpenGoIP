@@ -646,6 +646,14 @@ OpenGoIP closes the slot TCP socket after 35 seconds without a valid frame. The 
 
 The APDU4 and SIM9 exports of December 7 show successful writes to EF.Kc and EF.BCCH and the SoftSIM details. For SIM-06 and UI-02, the APDU table adds the confirmed update bytes and the SoftSIM details show the last complete contents per updated EF. Payloads for the HTTPS administrator view come from a private runtime directory. The PostgreSQL trace keeps the status and the diagnostic event reference. The loopback test checks complete and partial writes, rejection of an out-of-range write, and the final file in the SoftSIM view. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-ef-writes)
 
+## SoftSIM file sizes and session decoding
+
+The GoIP EF trace includes a request for EF_eMLPP and writes to EF_Kc, EF_LOCI, and EF_BCCH. The card now accepts selection of the two-byte EF_eMLPP. The read-only priority masks start empty. The GSM and USIM templates include the respective packet location and key contexts. USIM EF_AD has four bytes when the MNC length is unavailable. The legacy GSM application can omit its fourth byte. [3GPP TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [3GPP TS 31.102](https://www.3gpp.org/dynareport/31102.htm)
+
+| Requirements | Verification |
+|---|---|
+| SIM-06, UI-02 | The offline vectors check advertised sizes and read lengths in the GSM SELECT response and USIM FCP. PostgreSQL tests cover the four-byte unprovisioned USIM EF_AD, exact write ranges, and the separation between consecutive card sessions. Chromium checks the location fields of a partial EF_LOCI write and the GSM key sequence field retained in the earlier session. The updated image still requires verification on the physical modem. |
+
 `python3 tools/check_dev.py` checks the split T=0 write and verifies that the persisted trace contains no EF payload. `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --ui` verifies the authorized view. The Chromium fixture checks the APDU comment and the SoftSIM details. Device acceptance on the VPS remains pending.
 
 The GoIP line PDF of December 4 shows a GSM SELECT of EF.Kc (`6F20`), GET RESPONSE, and UPDATE BINARY with nine data bytes. It also shows status `94 04` after selections of `6F43`, `6FB5`, and `6F74`. The APDU dialog now shows the name and meaning of each recognized operation. It uses the command definitions and status meanings in 3GPP TS 51.011 and ETSI TS 102 221, with the ISO/IEC 7816-4 command and status layouts. The GSM file names and status words were checked against the pySim reference. [3GPP TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [ETSI TS 102 221](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/) · [pySim GSM file and status definitions](https://github.com/osmocom/pysim/blob/master/pySim/ts_51_011.py)

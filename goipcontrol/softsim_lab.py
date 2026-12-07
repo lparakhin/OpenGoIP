@@ -7,7 +7,7 @@ from threading import Lock
 import psycopg
 
 from goipcore.card_transport import CardSessionError
-from goipcore.softsim import ATR, TEMPLATES, CardEngine, Selection, bcd, imsi_file, smsp_record
+from goipcore.softsim import ATR, GSM, TEMPLATES, CardEngine, Selection, bcd, imsi_file, smsp_record
 from portal.resources import row
 
 from .database import Connection
@@ -75,7 +75,9 @@ class CardState:
             self.identity_read = True
             return bcd(self.credentials().iccid).ljust(10, b'\xff')
         if entry.identity == 'mnc':
-            return bytes(3) if self.mnc_length is None else bytes([0, 0, 0, self.mnc_length])
+            if len(entry.data) == 3:
+                return bytes(3)
+            return bytes([0, 0, 0, self.mnc_length if self.mnc_length is not None else 0xff])
         if entry.writable:
             value = self.db.execute('SELECT nonce,ciphertext FROM softsim_files WHERE sim_id=? AND path=?',
                                     (self.grant.sim_id, entry.key)).fetchone()
@@ -114,7 +116,7 @@ class CardState:
 
 
 def engine_for(template, mnc_length):
-    if mnc_length is None:
+    if mnc_length is None and template.application == GSM:
         template = replace(template, files=tuple(
             replace(entry, data=bytes(3)) if entry.identity == 'mnc' else entry for entry in template.files
         ))

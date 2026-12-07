@@ -19,6 +19,11 @@
 .card-update-contents code{white-space:normal;overflow-wrap:anywhere;line-height:1.55}
 .ef-file-observation{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .ef-file-observation time{display:block;color:var(--muted);font-size:12px}
+.ef-fields,.ef-previous{margin-top:8px}
+.ef-fields summary,.ef-previous summary{cursor:pointer}
+.ef-fields dl{margin:4px 0 0}
+.ef-fields dl>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:4px 12px;padding:5px 0;border-top:1px solid var(--line)}
+.ef-fields dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:620px){
     #modal:has(.apdu-diagnostics) .modal-body{padding-inline:16px}
     .card-exchange,.card-exchange tbody{display:block}

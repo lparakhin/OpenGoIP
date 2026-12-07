@@ -609,10 +609,10 @@ const cardExchangeNotes={
 };
 const gsmFileNames={
     '3F00':'MF','7F10':'DF.TELECOM','7F20':'DF.GSM','2FE2':'EF.ICCID','6F07':'EF.IMSI',
-    '6F20':'EF.Kc','6F30':'EF.PLMNsel','6F31':'EF.HPPLMN','6F38':'EF.SST','6F3C':'EF.SMS',
+    '6F20':'EF.Kc','6F30':'EF.PLMNsel','6F31':'EF.HPPLMN','6F38':'EF.SST','6F3B':'EF.FDN','6F3C':'EF.SMS',
     '6F40':'EF.MSISDN','6F42':'EF.SMSP','6F43':'EF.SMSS','6F46':'EF.SPN','6F52':'EF.KcGPRS','6F53':'EF.LOCIGPRS',
     '6F74':'EF.BCCH','6F78':'EF.ACC','6F7B':'EF.FPLMN','6F7E':'EF.LOCI','6FAD':'EF.AD',
-    '6FB5':'EF.eMLPP',
+    '6FAE':'EF.Phase','6FB5':'EF.eMLPP','6FB6':'EF.AAeM',
 };
 const cardFilePurposes={
     'EF.ICCID (2FE2)':'the file that stores the card serial number',
@@ -737,16 +737,162 @@ function efLabel(update){
     return name?`${name} (${update.file_id})`:`EF ${update.file_id}`;
 }
 
-function efUpdateDetails(update,{showFile=true}={}){
+function efHex(bytes){
+    return bytes.map(byte=>byte.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+}
+
+function efPLMN(bytes){
+    if(bytes.every(byte=>byte===0xff))return 'Not set';
+    const [a,b,c]=bytes;
+    const mcc=[a&15,a>>4,b&15];
+    const mnc=[c&15,c>>4];
+    if(b>>4!==15)mnc.push(b>>4);
+    if([...mcc,...mnc].some(digit=>digit>9))return 'Invalid BCD';
+    return `MCC ${mcc.join('')} · MNC ${mnc.join('')}`;
+}
+
+function efAddress(bytes){
+    const [size,ton,...digits]=bytes;
+    if(size<2||size>11)return 'Invalid BCD length';
+    const bcd=digits.slice(0,size-1).flatMap(byte=>[byte&15,byte>>4]);
+    if(bcd.at(-1)===15)bcd.pop();
+    if(bcd.some(digit=>digit>14))return 'Invalid BCD';
+    return `${(ton&0x70)===0x10?'+':''}${bcd.map(digit=>'0123456789*#abc'[digit]).join('')} · TON/NPI ${efHex([ton])}`;
+}
+
+function efAccessTechnologies(bytes){
+    const mask=bytes[0]*256+bytes[1];
+    const names=[[0x8000,'UTRAN'],[0x0800,'NG-RAN'],[0x0040,'GSM COMPACT'],[0x0020,'cdma2000 HRPD'],
+        [0x0010,'cdma2000 1xRTT']].filter(([flag])=>mask&flag).map(([,name])=>name);
+    if(mask&0x4000){
+        if((mask&0x3000)!==0x1000)names.push('E-UTRAN WB-S1');
+        if((mask&0x3000)!==0x2000)names.push('E-UTRAN NB-S1');
+    }
+    if(mask&0x0080){
+        if((mask&0x000c)!==0x0008)names.push('GSM');
+        if((mask&0x000c)!==0x0004)names.push('EC-GSM-IoT');
+    }
+    return names.join(', ')||'None indicated';
+}
+
+function efValidityPeriod(value){
+    if(value<144)return `${(value+1)*5} min`;
+    if(value<168)return `${12+(value-143)/2} h`;
+    if(value<197)return `${value-166} days`;
+    return `${value-192} weeks`;
+}
+
+function smsRecordStatus(byte){
+    if(!(byte&1))return 'Free record';
+    const state=byte&7;
+    if(state===1)return 'Received and read';
+    if(state===3)return 'Received and unread';
+    if(state===7)return 'Outgoing and unsent';
+    return ({5:'Sent without a status report request',13:'Sent, awaiting status report',
+        21:'Sent, status report received',29:'Sent, status report stored in EF.SMSR'})[byte&31]||'Reserved';
+}
+
+function decodeEfFields(file,bytes,usim){
+    const fields=[];
+    const add=(name,start,length,value)=>fields.push({name,start,length,value});
+    const hex=(name,start,length,unset)=>add(name,start,length,
+        unset&&bytes.slice(start,start+length).every(byte=>byte===255)?unset:efHex(bytes.slice(start,start+length)));
+    const sequence=(name,index)=>add(name,index,1,
+        (bytes[index]&7)===7?'7 (no key available)':String(bytes[index]&7));
+    const locationStatus=byte=>['Updated','Not updated','PLMN not allowed','Area not allowed'][byte]||'Reserved';
+    const location=(start,packet)=>{
+        add('Public land mobile network (PLMN)',start,3,efPLMN(bytes.slice(start,start+3)));
+        const lac=bytes[start+3]*256+bytes[start+4];
+        add('Location area code (LAC)',start+3,2,
+            `${lac} (0x${efHex(bytes.slice(start+3,start+5)).replace(' ','')})${lac===0||lac===0xfffe?' · Reserved':''}`);
+        if(packet)add('Routing area code (RAC)',start+5,1,String(bytes[start+5]));
+    };
+    if(['6F20','6F52'].includes(file)&&bytes.length===9){
+        hex(file==='6F20'?'GSM ciphering key (Kc)':'GPRS ciphering key (KcGPRS)',0,8,'Not set');
+        sequence('Ciphering key sequence number (CKSN)',8);
+    }else if(['6F08','6F09'].includes(file)&&usim&&bytes.length===33){
+        sequence('Key set identifier (KSI)',0);
+        hex('Ciphering key (CK)',1,16,'Not set');
+        hex('Integrity key (IK)',17,16,'Not set');
+    }else if(file==='6F7E'&&bytes.length===11){
+        hex('Temporary mobile subscriber identity (TMSI)',0,4,'Not allocated');
+        location(4,false);
+        add(usim?'Reserved octet':'TMSI time',9,1,efHex(bytes.slice(9,10)));
+        add('Location update status',10,1,locationStatus(bytes[10]));
+    }else if(['6F53','6F73'].includes(file)&&bytes.length===14){
+        hex('Packet TMSI (P-TMSI)',0,4,'Not allocated');
+        hex('P-TMSI signature',4,3,'Not set');
+        location(7,true);
+        add('Routing area update status',13,1,locationStatus(bytes[13]));
+    }else if(['6F30','6F7B','6F60'].includes(file)){
+        const width=file==='6F60'?5:3;
+        if(bytes.length%width)return fields;
+        for(let start=0;start<bytes.length;start+=width){
+            const plmn=efPLMN(bytes.slice(start,start+3));
+            const label=`PLMN entry ${start/width+1}`;
+            add(label,start,3,plmn);
+            if(width===5)add('Access technologies',start+3,2,
+                plmn==='Not set'?'Not set':efAccessTechnologies(bytes.slice(start+3,start+5)));
+        }
+    }else if(file==='6F74'&&!usim&&bytes.length===16){
+        if((bytes[0]&0xc0)===0){
+            const channels=[];
+            for(let channel=1;channel<=124;channel++){
+                if(bytes[15-((channel-1)>>3)]&(1<<((channel-1)&7)))channels.push(channel);
+            }
+            add('Stored BCCH channels (bitmap 0)',0,16,channels.length?channels.join(', '):'Empty list');
+        }else{
+            add('Stored BCCH data',0,16,'Raw data for this coding format');
+        }
+    }else if(file==='6F43'&&bytes.length>=2){
+        add('Last used SMS message reference (TP-MR)',0,1,String(bytes[0]));
+        add('SMS memory capacity',1,1,bytes[1]&1?'Available':'Exceeded');
+    }else if(file==='6F42'&&bytes.length>=28){
+        const start=bytes.length-28;
+        if(start)hex('Alpha identifier',0,start,'Not set');
+        add('Parameter indicators',start,1,'A cleared bit means the corresponding parameter is present.');
+        add('Default destination address',start+1,12,bytes[start]&1?'Not set':efAddress(bytes.slice(start+1,start+13)));
+        add('Default SMS service centre (SMSC)',start+13,12,bytes[start]&2?'Not set':efAddress(bytes.slice(start+13,start+25)));
+        add('Protocol identifier (TP-PID)',start+25,1,bytes[start]&4?'Not set':efHex([bytes[start+25]]));
+        add('Data coding scheme (TP-DCS)',start+26,1,bytes[start]&8?'Not set':efHex([bytes[start+26]]));
+        add('Relative validity period (TP-VP)',start+27,1,bytes[start]&16?'Not set':efValidityPeriod(bytes[start+27]));
+    }else if(file==='6F3C'&&bytes.length===176){
+        add('SMS record status',0,1,smsRecordStatus(bytes[0]));
+        add('SMS data and padding',1,175,'SMS information and unused octets');
+    }
+    return fields;
+}
+
+function efFieldDetails(update){
+    // UPDATE RECORD supplies one complete record. UPDATE BINARY can change only part of a field.
+    const record=update.record!==undefined;
+    const source=record?update.written_hex:update.contents_hex;
+    if(!source||!/^(?:[0-9A-F]{2} )*[0-9A-F]{2}$/i.test(source))return '';
+    const bytes=source.split(' ').map(value=>parseInt(value,16));
+    const usim=update.path?.startsWith('3F00/7FFF/');
+    const fields=decodeEfFields(update.file_id,bytes,usim);
+    if(!fields.length)return '';
+    const standard=usim?'3GPP TS 31.102':'3GPP TS 51.011';
+    return `<details class="ef-fields" open><summary>Byte interpretation · ${standard}</summary>
+      <dl>${fields.map(({name,start,length,value})=>{
+        const changed=record||start<update.offset+update.length&&update.offset<start+length;
+        const range=length===1?`Byte ${start+1}`:`Bytes ${start+1}–${start+length}`;
+        return `<div><dt><span>${esc(name)}</span><small>${range}${changed?' · Written':''}</small></dt><dd>${esc(value)}</dd></div>`;
+    }).join('')}</dl></details>`;
+}
+
+function efUpdateDetails(update,{showFile=true,decode=false}={}){
     const location=update.record!==undefined?`record ${update.record}`:`offset ${update.offset}`;
     const full=update.contents_hex;
     const same=full===update.written_hex;
-    const cksn=update.file_id==='6F20'&&full?.split(' ').length===9?parseInt(full.slice(-2),16)&7:null;
+    const cksn=!decode&&update.file_id==='6F20'&&full?.split(' ').length===9?parseInt(full.slice(-2),16)&7:null;
     const target=showFile?efLabel(update)+' · ':'';
-    return `<div class="card-update-contents"><small>${esc(`${target}${location} · ${update.length} bytes written · SW ${update.status}`)}</small>
+    const unit=update.length===1?'byte':'bytes';
+    return `<div class="card-update-contents"><small>${esc(`${target}${location} · ${update.length} ${unit} written · SW ${update.status}`)}</small>
       ${!same?`<small>Written bytes</small><code>${esc(update.written_hex)}</code>`:''}
       ${full?`<small>File contents after write</small><code>${esc(full)}</code>`:''}
-      ${cksn!==null?`<small>GSM ciphering key sequence number: ${cksn}${cksn===7?' (no key available)':''}</small>`:''}</div>`;
+      ${cksn!==null?`<small>GSM ciphering key sequence number: ${cksn}${cksn===7?' (no key available)':''}</small>`:''}
+      ${decode?efFieldDetails(update):''}</div>`;
 }
 
 function atrDetails(atr,source,observedAt){
@@ -1718,9 +1864,19 @@ async function showSoftsimFiles(section){
   try{
     const data=await api(`software-sims/${encodeURIComponent(section.dataset.softsimEf)}/file-updates`);
     if(!section.isConnected||!$('#modal').open)return;
-    output.innerHTML=data.items.length?data.items.map(update=>`<div class="ef-file-observation">
+    const render=items=>items.map(update=>`<div class="ef-file-observation">
       <strong>${esc(efLabel(update))}</strong><time datetime="${esc(update.at)}">${esc(cardExchangeTime.format(new Date(update.at)))}</time>
-      ${efUpdateDetails(update,{showFile:false})}</div>`).join(''):'<p class="muted">No successful EF write has been observed in this relay run.</p>';
+      ${efUpdateDetails(update,{showFile:false,decode:true})}</div>`).join('');
+    if(!data.session){
+      output.innerHTML=data.items.length?render(data.items):'<p class="muted">No successful EF write has been observed in this relay run.</p>';
+      return;
+    }
+    const current=data.items.filter(update=>update.session_id===data.session.id);
+    const earlier=data.items.filter(update=>update.session_id!==data.session.id);
+    const started=cardExchangeTime.format(new Date(data.session.at));
+    output.innerHTML=`<p class="muted">Latest card session started ${esc(started)}</p>
+        ${current.length?render(current):'<p class="muted">No successful EF write in this session.</p>'}
+        ${earlier.length?`<details class="ef-previous"><summary>Earlier session updates (${earlier.length})</summary>${render(earlier)}</details>`:''}`;
   }catch(error){
     if(section.isConnected&&$('#modal').open)output.textContent=error.message;
   }finally{
