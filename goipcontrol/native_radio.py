@@ -1,0 +1,256 @@
+"""Run exclusive radio jobs over the authenticated GoIP SMS Server endpoint."""
+
+from collections import deque
+from dataclasses import dataclass, field
+import hmac
+import json
+from time import monotonic
+
+from goipcore import radio_wire
+
+from .external_auth import dispatch_allowed
+from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
+from .sms_lab import Admission, admitted_session
+
+
+KEEPALIVE_SECONDS = 5
+SESSION_SECONDS = 270
+OUTPUT_WINDOW = 128
+MAX_LINES = 128
+
+
+def new_id(db):
+    return db.execute("SELECT nextval('sms_lab_native_id') AS id").fetchone()['id']
+
+
+@dataclass
+class Run:
+    job_id: str
+    attempt_id: str
+    admission: Admission = field(repr=False)
+    session_key: str = field(repr=False)
+    peer: tuple[str, int]
+    epoch: int
+    session_id: int
+    request: dict
+    remaining: deque
+    end: float
+    deadline: float
+    keepalive: float
+    phase: str = 'starting'
+    command: str = ''
+    command_id: int = 0
+    next_count: int = 1
+    pending: dict = field(default_factory=dict, repr=False)
+    echo: bool = False
+    lines: list = field(default_factory=list, repr=False)
+    observation: dict = field(default_factory=dict)
+    format_changed: bool = False
+    outcome: tuple | None = None
+
+    def packet(self, verb, command=None):
+        ident = self.command_id if verb == b'ATCMD' else self.session_id
+        return radio_wire.packet(verb, ident, self.admission.key, command)
+
+
+class NativeRadio:
+    """Keep AT output in the listener. Only normalized results go to PostgreSQL."""
+
+    def __init__(self):
+        # All methods that touch runs use the native worker write transaction.
+        self.runs = {}
+
+    def begin(self, db, lease, admission, session_key, peer):
+        record = db.execute(
+            "SELECT payload,created_at::timestamptz+interval '60 seconds'>clock_timestamp() AS fresh "
+            'FROM jobs WHERE id=?', (lease.job_id,),
+        ).fetchone()
+        session = admitted_session(db, admission, session_key)
+        if not record['fresh'] or session is None or len(admission.key) > 64:
+            close_attempt(db, lease.attempt_id, 'failed', require_lease=True)
+            change_status(db, lease.job_id, 'failed', 'A fresh SMS Server session with a valid radio password is required.')
+            return ()
+        if not start_attempt(db, lease):
+            return ()
+        db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '285 seconds' WHERE id=?",
+                   (lease.attempt_id,))
+        request = json.loads(record['payload'])
+        now = monotonic()
+        run = Run(lease.job_id, lease.attempt_id, admission, session_key, peer, session['epoch'], new_id(db),
+                  request, deque(radio_wire.commands(request)), now + SESSION_SECONDS,
+                  now + 12, now + KEEPALIVE_SECONDS)
+        self.runs[run.session_id] = run
+        return (run.packet(b'ATSTART'),)
+
+    @staticmethod
+    def still_admitted(db, run):
+        current = db.execute(
+            'SELECT 1 FROM gateway_credentials c JOIN job_attempts a ON a.id=? '
+            "WHERE c.generation=? AND c.protocol='sms' AND c.peer_ip=?::inet AND c.peer_port=? "
+            'AND device_source_allowed(c.device_id,c.source_ip,host(c.peer_ip)) '
+            "AND c.last_seen>clock_timestamp()-interval '60 seconds' "
+            "AND a.phase='dispatching' AND a.lease_until>clock_timestamp()",
+            (run.attempt_id, run.admission.native_generation, *run.peer),
+        ).fetchone()
+        if not current:
+            return False
+        session = admitted_session(db, run.admission, run.session_key)
+        return (session is not None and session['epoch'] == run.epoch and
+                snapshot_matches(db, run.job_id) and dispatch_allowed(db, run.job_id))
+
+    def finalize(self, db, run, outcome, reason):
+        self.runs.pop(run.session_id, None)
+        attempt = db.execute('SELECT phase FROM job_attempts WHERE id=?', (run.attempt_id,)).fetchone()
+        if not attempt or attempt['phase'] != 'dispatching':
+            return ()
+        if run.observation:
+            db.execute('INSERT INTO line_radio_results(job_id,observation) VALUES(?,?::jsonb)',
+                       (run.job_id, json.dumps(run.observation)))
+        close_attempt(db, run.attempt_id, outcome)
+        change_status(db, run.job_id, outcome, reason)
+        return ()
+
+    def close(self, run, outcome, reason):
+        run.phase = 'closing'
+        run.outcome = outcome, reason
+        run.deadline = monotonic() + 4
+        return (run.packet(b'ATSTOP'),)
+
+    def fail(self, db, run, outcome, reason):
+        if run.format_changed and run.command != 'AT+COPS=3,0' and monotonic() + 12 < run.end:
+            run.outcome = outcome, reason
+            run.remaining = deque(('AT+COPS=3,0',))
+            return self.step(db, run)
+        return self.close(run, outcome, reason)
+
+    def step(self, db, run):
+        if not run.remaining:
+            if run.outcome:
+                return self.close(run, *run.outcome)
+            request = run.request
+            result = run.observation
+            if result.get('locked'):
+                return self.close(run, 'failed', 'BCCH is locked. Choose Auto before scanning.')
+            if request['action'] == 'apply' and (
+                result.get('mode') != request['mode'] or
+                (request['mode'] == 'manual' and result.get('value') != request['value'])
+            ):
+                return self.close(run, 'unknown', 'The modem did not confirm the requested setting.')
+            return self.close(run, 'succeeded', 'The modem returned the radio result.')
+        run.phase = 'command'
+        run.command = run.remaining.popleft()
+        run.command_id = new_id(db)
+        run.echo = False
+        run.lines.clear()
+        if run.command == 'AT+COPS=3,2':
+            run.format_changed = True
+        timeout = (180 if run.command == 'AT+COPS=?' else 100 if run.command.startswith(('AT+COPS=1,', 'AT+COPS=0'))
+                   else 30)
+        run.deadline = min(run.end, monotonic() + timeout)
+        return (run.packet(b'ATCMD', run.command),)
+
+    def match(self, payload, peer):
+        event = radio_wire.AT_EVENT.fullmatch(payload)
+        reply = radio_wire.AT_REPLY.fullmatch(payload.rstrip(b'\r\n')) if not event else None
+        if not (event or reply):
+            return None
+        if event:
+            run = self.runs.get(int(event[1]))
+            if run is None or run.peer != peer:
+                return None
+            if event[3] != run.admission.wire_id.encode('ascii') or not hmac.compare_digest(event[4], run.admission.key):
+                return None
+        else:
+            ident = int(reply[2])
+            run = self.runs.get(ident) if reply[1] != b'ATCMD' else None
+            if run is None and reply[1] in (b'ATCMD', b'ERROR'):
+                run = next((item for item in self.runs.copy().values() if item.command_id == ident and ident), None)
+            if run is None or run.peer != peer:
+                return None
+        return run, event, reply
+
+    def receive(self, db, matched):
+        run, event, reply = matched
+        if self.runs.get(run.session_id) is not run:
+            return ()
+        if reply and reply[1] in (b'ATCMD', b'ERROR') and int(reply[2]) not in (run.session_id, run.command_id):
+            return ()
+        if monotonic() >= run.deadline:
+            return ()
+        if not self.still_admitted(db, run):
+            outcome = 'failed' if run.phase == 'starting' else 'unknown'
+            return self.finalize(db, run, outcome, 'The SMS Server session or job authorization changed.')
+        if event:
+            if run.phase == 'closing':
+                return ()
+            return self.output(db, run, int(event[2]), event[5])
+        verb, _, status = reply.groups()
+        if verb == b'STOP' and status == b'OK' and run.phase == 'closing':
+            return self.finalize(db, run, *run.outcome)
+        if verb == b'ATSTART' and status == b'OK' and run.phase == 'starting':
+            return self.step(db, run)
+        if verb == b'ERROR' and status == b'PasswordError' and run.phase != 'closing':
+            return self.finalize(db, run, 'failed', 'The gateway rejected the SMS Server password.')
+        if verb == b'ATALIVE' and status == b'Not_Start' and run.phase == 'command':
+            return self.finalize(db, run, 'unknown', 'The gateway closed the AT session before the result.')
+        return ()
+
+    def output(self, db, run, count, payload):
+        if count < run.next_count:
+            return ()
+        if count - run.next_count >= OUTPUT_WINDOW:
+            return self.fail(db, run, 'unknown', 'The modem output has missing packets.')
+        run.pending.setdefault(count, payload)
+        while run.next_count in run.pending:
+            fragment = run.pending.pop(run.next_count)
+            run.next_count += 1
+            if run.phase != 'command':
+                continue
+            for kind, line in radio_wire.read_lines(run.command, fragment):
+                if kind == 'echo':
+                    run.echo = True
+                elif not run.echo:
+                    continue
+                elif kind == 'data':
+                    if len(run.lines) >= MAX_LINES:
+                        return self.fail(db, run, 'unknown', 'The modem response exceeded the output limit.')
+                    run.lines.append(line)
+                elif kind == 'error':
+                    if run.outcome:
+                        return self.close(run, *run.outcome)
+                    modified = run.request['action'] == 'apply' and run.command != radio_wire.commands(run.request)[0]
+                    return self.fail(db, run, 'unknown' if modified else 'failed', 'The modem rejected a radio command.')
+                else:
+                    if run.command == 'AT+COPS=3,0':
+                        run.format_changed = False
+                    result = radio_wire.observe(run.command, run.lines)
+                    if result is None:
+                        return self.fail(db, run, 'unknown', 'The modem returned no recognized radio result.')
+                    run.observation.update(result)
+                    return self.step(db, run)
+        return ()
+
+    def tick(self, db, *, recover):
+        if recover:
+            expired = db.execute(
+                "SELECT id FROM jobs WHERE kind='radio.control' AND status='queued' "
+                "AND created_at::timestamptz<=clock_timestamp()-interval '60 seconds'"
+            ).fetchall()
+            for job in expired:
+                change_status(db, job['id'], 'failed', 'The radio request expired before transmission.')
+        outgoing = []
+        now = monotonic()
+        for run in tuple(self.runs.values()):
+            if now < run.deadline and (run.phase != 'command' or now < run.keepalive):
+                continue
+            if not self.still_admitted(db, run):
+                self.finalize(db, run, 'unknown', 'The SMS Server session or job authorization changed.')
+            elif now >= run.deadline and run.phase == 'closing':
+                self.finalize(db, run, *run.outcome)
+            elif now >= run.deadline:
+                packets = self.fail(db, run, 'unknown', 'The modem did not return a complete response in time.')
+                outgoing.extend((packet, run.peer) for packet in packets)
+            else:
+                run.keepalive = now + KEEPALIVE_SECONDS
+                outgoing.append((run.packet(b'ATALIVE'), run.peer))
+        return outgoing

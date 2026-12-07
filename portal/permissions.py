@@ -10,6 +10,7 @@ JOB_TARGETS = {
     'device.config_backup': 'devices',
     'activity.call': 'lines',
     'call.dial': 'calls',
+    'radio.control': 'lines',
 }
 
 GROUP_FIELDS = {

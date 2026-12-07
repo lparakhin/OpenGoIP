@@ -102,6 +102,15 @@ The guidelines are provided by direct reference. Their text has not been reprint
 
 **GS-002. portal/API.** Show the installed model/revision modem, sources of values, state bridge and completeness of telemetry. API returns timestamp and reason for unavailable data. SIM bound, modem ready and network registered are separate states. The ability of the engineering team is determined by backend profile and rights, not the presence of a button.
 
+## GoIP-1 radio settings
+
+Sign in as an administrator over HTTPS. In **GoIP lines**, open a line that uses the GHSFVT-1.1-68-2 GoIP-1 with G610 profile. In **Radio selection**, use **Read current** to request the current settings. The line must have a current SMS Server registration.
+
+- **Network operator.** **Scan operators** sends `AT+COPS=?` and lists the PLMNs returned by the modem. Scanning can take up to three minutes. In **Manual**, select an available result or enter a 5 or 6 digit PLMN. Use **Auto** to restore automatic operator selection. The result reports the selection mode and, when available, the circuit-switched registration state.
+- **BCCH channel.** **Scan channels** sends `AT+GTBCCH=?`. The G610 can return up to seven channels or report that a lock is active. For a locked modem, apply **Auto** to release the lock, then scan again. In **Manual**, select a result or enter its ARFCN.
+
+**Apply** changes the running modem state. The GoIP firmware can apply its saved profile again after a restart. Manual selection and changes to BCCH can interrupt registration. The job reports the modem readback and its timestamp. [G610 guide, section 8.1](../research/web/Fibocom_G600_G610_AT_ADD.html#p121) · [GoIP-1 UDP dispatcher](../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L831)
+
 ## 6. What to ask for to close the documentation gaps
 
 A list of documents has been prepared; no requests have been sent to manufacturers:

@@ -137,6 +137,54 @@ operation('post', '/api/v1/remotes/{id}/revoke', 'Revoke a remote web lease',
 
 plmn_field = {'type':'string','pattern':'^[0-9]{5,6}$'}
 plmn_list = {'type':'array','maxItems':500,'items':plmn_field}
+radio_target = {'type': 'string', 'enum': ['operator', 'bcch']}
+radio_channel = {'type': 'integer', 'minimum': 0, 'maximum': 1023}
+radio_value = {'anyOf': [plmn_field, radio_channel, {'type': 'null'}]}
+radio_apply = {'action': {'const': 'apply'}}
+radio_request = [
+    request({'target': radio_target, 'action': {'enum': ['scan', 'read']}}, ('target', 'action')),
+    request({'target': radio_target, **radio_apply, 'mode': {'const': 'auto'}}, ('target', 'action', 'mode')),
+    *[request({'target': {'const': target}, **radio_apply, 'mode': {'const': 'manual'}, 'value': shape},
+              ('target', 'action', 'mode', 'value')) for target, shape in
+      (('operator', plmn_field), ('bcch', radio_channel))],
+]
+for shape in radio_request:
+    shape['additionalProperties'] = False
+schemas['RadioRequest'] = {'oneOf': radio_request}
+schemas['RadioObservation'] = request({
+    'mode': {'type': 'string', 'enum': ['auto', 'manual', 'deregistered', 'fallback', 'unknown']},
+    'value': radio_value, 'registration': {'type': 'integer', 'minimum': 0},
+    'operator_name': {'type': ['string', 'null'], 'maxLength': 64},
+    'channels': {'type': 'array', 'maxItems': 1024, 'items': radio_channel},
+    'locked': {'type': 'boolean'},
+    'operators': {'type': 'array', 'maxItems': 64, 'items': request({
+        'plmn': plmn_field, 'name': string(limit=64), 'availability': {'type': 'integer', 'minimum': 0, 'maximum': 3},
+        'access_technologies': {'type': 'array', 'items': {'type': 'integer'}},
+    }, ('plmn', 'name', 'availability', 'access_technologies'))},
+})
+radio_observation = {'$ref': '#/components/schemas/RadioObservation'}
+radio_path = '/api/v1/lines/{id}/radio'
+operation('get', radio_path, 'Inspect GoIP-1 line radio controls',
+          description='Requires an HTTPS administrator session. Returns recent radio jobs and observed modem settings.')
+operation('post', radio_path, 'Queue a GoIP-1 radio operation', 'RadioRequest',
+          description='Requires an HTTPS administrator session and the matching GHSFVT GoIP-1 with G610 profile. '
+                      'The native SMS Server carries the commands. A BCCH scan preserves the current lock.')
+paths[radio_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'available': {'type': 'boolean'}, 'reason': {'type': ['string', 'null']},
+    'operations': {'type': 'array', 'items': request({
+        'id': string(), 'status': string(), 'reason': string(),
+        'request': {'$ref': '#/components/schemas/RadioRequest'}, 'created_at': string(format='date-time'),
+        'observed_at': {'type': ['string', 'null'], 'format': 'date-time'},
+        'observation': {'anyOf': [radio_observation, {'type': 'null'}]},
+    }, ('id', 'status', 'reason', 'request', 'created_at'))},
+    'observed': {'type': 'array', 'items': request({
+        'target': radio_target, 'observed_at': string(format='date-time'), 'observation': radio_observation,
+    }, ('target', 'observed_at', 'observation'))},
+}, ('available', 'operations', 'observed'))
+paths[radio_path]['post']['responses']['202'] = {
+    'description': 'The radio request was queued for the native listener.',
+    'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},
+}
 network_filters = [{'name':name,'in':'query','schema':schema} for name,schema in (
     ('domain',{'type':'string','enum':['CS','PS','EPS','unspecified'],'default':'CS'}),
     ('site_id',{'type':'string'}), ('home_plmn',plmn_field), ('serving_plmn',plmn_field),

@@ -91,6 +91,8 @@ def plan_snapshot(db, job, *, mode='simulation'):
     actor = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1', (job['actor_id'],)).fetchone()
     if actor is None or actor['role'] not in ('admin', 'operator'):
         raise QueueError('The job actor no longer has permission')
+    if job['kind'] == 'radio.control' and (actor['role'] != 'admin' or mode != 'sms_native'):
+        raise QueueError('Radio control requires an administrator and the native SMS Server')
     target = JOB_TARGETS.get(job['kind'])
     if target is None:
         raise QueueError('The job kind has no worker contract')
@@ -133,6 +135,8 @@ def plan_snapshot(db, job, *, mode='simulation'):
             if mode == 'sms_native':
                 if job['kind'] == 'call.dial' and profile_id not in sms_profiles.GHSFVT_IDS:
                     raise QueueError('Select the GoIP-1 dial test profile')
+                if job['kind'] == 'radio.control' and profile_id not in sms_profiles.GHSFVT_IDS:
+                    raise QueueError('Radio control requires the GHSFVT GoIP-1 with G610 profile')
                 if not db.execute(
                     'SELECT 1 FROM devices d JOIN device_profiles p ON p.id=d.profile_id '
                     f'WHERE d.id=? AND {sms_profiles.ADMITTED}', (device_id,),
@@ -271,7 +275,7 @@ def queue_in_transaction(db, job_id, mode):
     if job['kind'] == 'call.dial' and mode != 'sms_native':
         raise QueueError('The dial test requires the native SMS Server listener')
     allowed = {
-        'sms_lab': ('sms.send', 'ussd.start'), 'sms_native': ('sms.send', 'ussd.start', 'call.dial'),
+        'sms_lab': ('sms.send', 'ussd.start'), 'sms_native': ('sms.send', 'ussd.start', 'call.dial', 'radio.control'),
         'activity_call_lab': ('activity.call',),
         **dict.fromkeys(('sim_lab', 'pcsc_lab', 'softsim_lab', 'sim_native'), SIM_NATIVE_OPERATIONS),
     }

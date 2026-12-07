@@ -224,8 +224,49 @@ try {
   const liveLine=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture carrier'});
   await liveLine.getByText('Registered',{exact:true}).waitFor();
   await liveLine.getByRole('cell',{name:'17',exact:true}).waitFor();
+  const radioPath=/\/api\/v1\/lines\/[^/]+\/radio$/;
+  const radioState={available:true,reason:null,operations:[],observed:[]};
+  const radioRequests=[];
+  await page.route(radioPath,route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:radioState});
+    const request=route.request().postDataJSON();
+    radioRequests.push(request);
+    const id='radio-'+radioRequests.length, at='2026-01-17T10:00:00Z';
+    const observation=request.action==='scan'?(request.target==='operator'?
+      {operators:[{name:'Fixture operator',plmn:'00101',availability:1,access_technologies:[0]}]}:
+      {channels:[113,115],locked:false}):{mode:request.mode,value:request.value??null};
+    radioState.operations=[{id,status:'succeeded',reason:'The modem returned the radio result.',
+      request,created_at:at,observed_at:at,observation},...radioState.operations.filter(item=>
+      item.request.action!==request.action||item.request.target!==request.target)];
+    if(request.action==='apply')radioState.observed=[{target:request.target,observed_at:at,observation},
+      ...radioState.observed.filter(item=>item.target!==request.target)];
+    return route.fulfill({status:202,json:{job_id:id}});
+  });
   await liveLine.getByRole('button',{name:'Open',exact:true}).click();
   const lineDetails=page.locator('#modal');
+  const operatorRadio=lineDetails.getByRole('group',{name:'Network operator',exact:true});
+  await operatorRadio.getByRole('button',{name:'Scan operators',exact:true}).click();
+  await operatorRadio.getByLabel('Visible operators',{exact:true}).selectOption('00101');
+  assert.equal(await operatorRadio.getByLabel('Mode',{exact:true}).inputValue(),'manual');
+  assert.equal(await operatorRadio.getByLabel('PLMN',{exact:true}).inputValue(),'00101');
+  await operatorRadio.getByRole('button',{name:'Apply',exact:true}).click();
+  await operatorRadio.getByText(/^Manual · 00101/).waitFor();
+  const bcchRadio=lineDetails.getByRole('group',{name:'BCCH channel',exact:true});
+  await bcchRadio.getByRole('button',{name:'Scan channels',exact:true}).click();
+  await bcchRadio.getByLabel('Visible BCCH channels',{exact:true}).selectOption('115');
+  await bcchRadio.getByRole('button',{name:'Apply',exact:true}).click();
+  await bcchRadio.getByText(/^Manual · 115/).waitFor();
+  await bcchRadio.getByLabel('Mode',{exact:true}).selectOption('auto');
+  await bcchRadio.getByRole('button',{name:'Apply',exact:true}).click();
+  await bcchRadio.getByText(/^Auto · /).waitFor();
+  assert.deepEqual(radioRequests,[
+    {target:'operator',action:'scan'},
+    {target:'operator',action:'apply',mode:'manual',value:'00101'},
+    {target:'bcch',action:'scan'},
+    {target:'bcch',action:'apply',mode:'manual',value:115},
+    {target:'bcch',action:'apply',mode:'auto'},
+  ]);
+  await page.unroute(radioPath);
   await lineDetails.getByText('LAC:001A,CELL ID:00AB',{exact:true}).waitFor();
   await lineDetails.locator('.network-detail').getByText('Voice (CS)',{exact:true}).waitFor();
   await lineDetails.locator('.network-detail').getByText('Roaming unknown',{exact:true}).waitFor();

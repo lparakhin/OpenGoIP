@@ -296,6 +296,105 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(worker.poll(), [])
             self.assertEqual(admin.get('/api/v1/calls/' + lost['id']).json()['status'], 'unknown')
 
+    def test_native_radio_scans_and_confirms_both_modes(self):
+        with self.client() as admin, self.client() as viewer:
+            line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            path = f'lines/{line}/radio'
+            url = '/api/v1/' + path
+            self.login(viewer, 'viewer')
+            self.assertEqual(viewer.get(url).status_code, 403)
+            self.assertTrue(admin.get(url).json()['available'])
+            write(path, {'target': 'operator', 'action': 'apply', 'mode': 'manual', 'value': 'ATZ'}, expected=422)
+            write(path, {'target': 'bcch', 'action': 'apply', 'mode': 'manual', 'value': True}, expected=422)
+            scan = {'target': 'operator', 'action': 'scan'}
+            request = write(path, scan, expected=202, idem='radio-scan')
+            self.assertEqual(write(path, scan, expected=202, idem='radio-scan')['job_id'], request['job_id'])
+            write(path, scan, expected=409)
+
+            def start():
+                [(packet, address)] = worker.poll()
+                verb, session, password = packet.split()
+                self.assertEqual((verb, password, address), (b'ATSTART', b'fixture-sms-key', peer))
+                [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                return session, command
+
+            def event(session, count, line, key=b'fixture-sms-key'):
+                return (b'AT:' + session + b';count:' + str(count).encode() +
+                        b';id:fixture-line;password:' + key + b';receive:' + line)
+
+            def exercise(body, steps):
+                result = write(path, body, expected=202)
+                session, command = start()
+                count = 1
+                for expected, output in steps:
+                    verb, native_id, at, password = command.split()
+                    self.assertEqual((verb, at, password), (b'ATCMD', expected, b'fixture-sms-key'))
+                    self.assertEqual(worker.receive(b'ATCMD ' + native_id + b' OK', peer), ())
+                    [command] = worker.receive(event(session, count, b'write:' + at + b'\r\n' + output + b'OK'), peer)
+                    count += 1
+                self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
+                self.assertEqual(worker.receive(b'STOP ' + session + b' OK', peer), ())
+                return admin.get('/api/v1/jobs/' + result['job_id']).json()
+
+            session, command = start()
+            self.assertEqual(command.split()[2], b'AT+COPS=?')
+            self.assertEqual(worker.receive(event(session, 1, b'GETCMD:AT+COPS=?\r\nOK\r\nwrite:AT+COPS=?'), peer), ())
+            self.assertEqual(worker.receive(event(session, 3, b'OK'), peer), ())
+            self.assertEqual(worker.receive(event(session, 2, b'+COPS: (2,"Current","C","00101",0)', b'wrong'), peer), ())
+            self.assertEqual(worker.receive(event(session, 2, b'+COPS: (2,"Current","C","00101",0)'),
+                                            (peer[0], peer[1] + 1)), ())
+            [stop] = worker.receive(event(
+                session, 2, b'+COPS: (2,"Current","C","00101",0),(1,"Second","S","310260",0),,(0-4),(0-2)'
+            ), peer)
+            self.assertEqual(stop, b'ATSTOP ' + session + b' fixture-sms-key')
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            view = admin.get(url).json()
+            self.assertEqual(view['operations'][0]['status'], 'succeeded')
+            self.assertEqual([x['plmn'] for x in view['operations'][0]['observation']['operators']], ['00101', '310260'])
+            self.assertNotIn('fixture-sms-key', admin.get(url).text)
+
+            manual = {'target': 'operator', 'action': 'apply', 'mode': 'manual', 'value': '00101'}
+            result = exercise(manual, [
+                (b'AT+COPS=1,2,"00101"', b''), (b'AT+COPS=3,2', b''),
+                (b'AT+COPS?', b'+COPS: 1,2,"00101",0\r\n'), (b'AT+COPS=3,0', b''),
+                (b'AT+CREG?', b'+CREG: 2,1,"0004","0010"\r\n'),
+            ])
+            self.assertEqual(result['status'], 'succeeded')
+            self.assertEqual(admin.get(url).json()['observed'][0]['observation']['value'], '00101')
+            result = exercise({'target': 'operator', 'action': 'apply', 'mode': 'auto'}, [
+                (b'AT+COPS=0', b''), (b'AT+COPS?', b'+COPS: 0,0,"Auto",0\r\n'),
+                (b'AT+CREG?', b'+CREG: 2,5\r\n'),
+            ])
+            self.assertEqual(result['status'], 'succeeded')
+
+            bcch_scan = {'target': 'bcch', 'action': 'scan'}
+            self.assertEqual(exercise(bcch_scan, [(b'AT+GTBCCH=?', b'+BCCH: (0,1,2),LOCKED\r\n')])['status'],
+                             'failed')
+            result = exercise({'target': 'bcch', 'action': 'apply', 'mode': 'auto'}, [
+                (b'AT+GTBCCH=0', b'+BCCH: UNLOCK SUCCESS\r\n'), (b'AT+GTBCCH?', b'+BCCH UNLOCKED\r\n'),
+            ])
+            self.assertEqual(result['status'], 'succeeded')
+            self.assertEqual(exercise(bcch_scan, [(b'AT+GTBCCH=?', b'+BCCH: (0,1,2),115,113,123,0\r\n')])['status'],
+                             'succeeded')
+            self.assertEqual(admin.get(url).json()['operations'][0]['observation']['channels'], [0, 113, 115, 123])
+            result = exercise({'target': 'bcch', 'action': 'apply', 'mode': 'manual', 'value': 115}, [
+                (b'AT+GTBCCH=0', b''), (b'AT+GTBCCH=1,115', b'+BCCH: LOCK SUCCESS\r\n'),
+                (b'AT+GTBCCH?', b'+BCCH: 115,MCC:001,MNC:01,LAC:0004,CELL ID:0010\r\n'),
+            ])
+            self.assertEqual(result['status'], 'succeeded')
+            states = {item['target']: item['observation'] for item in admin.get(url).json()['observed']}
+            self.assertEqual(states['bcch'], {'mode': 'manual', 'value': 115})
+            self.assertEqual(states['operator']['registration'], 5)
+
+            pending = write(path, {'target': 'bcch', 'action': 'apply', 'mode': 'auto'}, expected=202)
+            session, packet = start()
+            self.assertEqual(packet.split()[2], b'AT+GTBCCH=0')
+            worker.radio.runs[int(session)].deadline -= 40
+            self.assertEqual(worker.poll(), [(b'ATSTOP ' + session + b' fixture-sms-key', peer)])
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            self.assertEqual(admin.get('/api/v1/jobs/' + pending['job_id']).json()['status'], 'unknown')
+            self.assertEqual(worker.poll(), [])
+
     def test_native_ussd_lease_expiry_allows_a_new_request(self):
         with self.client() as admin:
             line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)

@@ -12934,6 +12934,411 @@
         }
       }
     },
+    "/api/v1/lines/{id}/radio": {
+      "get": {
+        "summary": "Inspect GoIP-1 line radio controls",
+        "description": "Requires an HTTPS administrator session. Returns recent radio jobs and observed modem settings.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "operations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "minLength": 1
+                          },
+                          "status": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "minLength": 1
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "minLength": 1
+                          },
+                          "request": {
+                            "$ref": "#/components/schemas/RadioRequest"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "date-time",
+                            "minLength": 1
+                          },
+                          "observed_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "observation": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/components/schemas/RadioObservation"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "reason",
+                          "request",
+                          "created_at"
+                        ]
+                      }
+                    },
+                    "observed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target": {
+                            "type": "string",
+                            "enum": [
+                              "operator",
+                              "bcch"
+                            ],
+                            "minLength": 1
+                          },
+                          "observed_at": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "date-time",
+                            "minLength": 1
+                          },
+                          "observation": {
+                            "$ref": "#/components/schemas/RadioObservation"
+                          }
+                        },
+                        "required": [
+                          "target",
+                          "observed_at",
+                          "observation"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "operations",
+                    "observed"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Queue a GoIP-1 radio operation",
+        "description": "Requires an HTTPS administrator session and the matching GHSFVT GoIP-1 with G610 profile. The native SMS Server carries the commands. A BCCH scan preserves the current lock.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The radio request was queued for the native listener.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job_id": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "minLength": 1
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": ""
+                    }
+                  },
+                  "required": [
+                    "job_id"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadioRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/lines/{id}/network": {
       "get": {
         "summary": "Current network observations",
@@ -32081,7 +32486,7 @@
           },
           "capabilities": {
             "type": "array",
-            "maxItems": 9,
+            "maxItems": 10,
             "items": {
               "type": "string",
               "enum": [
@@ -32093,7 +32498,8 @@
                 "device.reboot",
                 "device.config_backup",
                 "activity.call",
-                "call.dial"
+                "call.dial",
+                "radio.control"
               ]
             }
           }
@@ -32312,6 +32718,204 @@
         },
         "required": [],
         "additionalProperties": false
+      },
+      "RadioRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "enum": [
+                  "operator",
+                  "bcch"
+                ],
+                "minLength": 1
+              },
+              "action": {
+                "enum": [
+                  "scan",
+                  "read"
+                ]
+              }
+            },
+            "required": [
+              "target",
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "enum": [
+                  "operator",
+                  "bcch"
+                ],
+                "minLength": 1
+              },
+              "action": {
+                "const": "apply"
+              },
+              "mode": {
+                "const": "auto"
+              }
+            },
+            "required": [
+              "target",
+              "action",
+              "mode"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "const": "operator"
+              },
+              "action": {
+                "const": "apply"
+              },
+              "mode": {
+                "const": "manual"
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^[0-9]{5,6}$",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "target",
+              "action",
+              "mode",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "const": "bcch"
+              },
+              "action": {
+                "const": "apply"
+              },
+              "mode": {
+                "const": "manual"
+              },
+              "value": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1023
+              }
+            },
+            "required": [
+              "target",
+              "action",
+              "mode",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "RadioObservation": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual",
+              "deregistered",
+              "fallback",
+              "unknown"
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]{5,6}$",
+                "minLength": 1
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1023
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "registration": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "operator_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64
+          },
+          "channels": {
+            "type": "array",
+            "maxItems": 1024,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1023
+            }
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "operators": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "properties": {
+                "plmn": {
+                  "type": "string",
+                  "pattern": "^[0-9]{5,6}$",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "",
+                  "minLength": 1
+                },
+                "availability": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3
+                },
+                "access_technologies": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "required": [
+                "plmn",
+                "name",
+                "availability",
+                "access_technologies"
+              ]
+            }
+          }
+        },
+        "required": []
       },
       "RoamingPolicy": {
         "type": "object",

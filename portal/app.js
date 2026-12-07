@@ -2422,6 +2422,155 @@ async function refreshAssignmentSims(){
   return true;
 }
 
+const pendingRadioPhases=['queued','claimed','dispatching'];
+const radioTargets={operator:'Network operator',bcch:'BCCH channel'};
+const registrationDescriptions={0:'Not registered',1:'Registered at home',2:'Searching',3:'Registration denied',
+  4:'Registration unknown',5:'Registered while roaming'};
+
+function lineRadioPanel(id){
+  return `<section class="line-radio card-diagnostics" data-line-radio="${esc(id)}">
+    <h3>Radio selection</h3><p class="muted" data-radio-availability aria-live="polite">Checking SMS Server…</p>
+    <div class="line-radio-grid">${Object.entries(radioTargets).map(([target,label])=>`
+      <form data-radio-form="${target}">
+        <fieldset disabled>
+          <legend>${label}</legend>
+          <p class="muted" data-radio-observed aria-live="polite">Waiting for a modem report.</p>
+          <div class="line-radio-fields">
+            <div class="line-radio-field"><label for="line-radio-mode-${target}">Mode</label><select id="line-radio-mode-${target}" name="mode"><option value="auto">Auto</option><option value="manual">Manual</option></select></div>
+            <label data-radio-manual hidden>${target==='operator'?'PLMN<input name="value" inputmode="numeric" pattern="[0-9]{5,6}" maxlength="6" disabled>':
+              'ARFCN<input name="value" type="number" min="0" max="1023" step="1" disabled>'}</label>
+          </div>
+          <div data-radio-scan></div>
+          <div class="line-radio-actions">
+            <button type="submit" class="small primary">Apply</button>
+            <button type="button" class="small" data-radio-action="scan">${target==='operator'?'Scan operators':'Scan channels'}</button>
+            <button type="button" class="small" data-radio-action="read">Read current</button>
+          </div>
+          <p class="muted" data-radio-result aria-live="polite"></p>
+        </fieldset>
+      </form>`).join('')}</div>
+  </section>`;
+}
+
+function syncRadioMode(form){
+  const manual=form.elements.mode.value==='manual';
+  form.querySelector('[data-radio-manual]').hidden=!manual;
+  form.elements.value.disabled=!manual;
+  form.elements.value.required=manual;
+}
+
+function radioScanResult(form,scan){
+  if(form.dataset.radioScan===scan?.id)return;
+  form.dataset.radioScan=scan?.id||'';
+  const section=form.querySelector('[data-radio-scan]');
+  section.replaceChildren();
+  if(scan?.observation?.locked){
+    section.innerHTML='<p class="muted">The modem reports a BCCH lock. Apply Auto to scan available channels.</p>';
+    return;
+  }
+  if(scan?.status!=='succeeded')return;
+  const operator=form.dataset.radioForm==='operator';
+  const options=operator?scan.observation.operators.map(item=>({
+    value:item.plmn,label:`${item.name} · ${item.plmn}${item.availability===3?' · Forbidden':item.availability===2?' · Current':''}`,
+    disabled:item.availability===3,
+  })):scan.observation.channels.map(channel=>({value:channel,label:String(channel)}));
+  if(!options.length){
+    section.innerHTML='<p class="muted">The modem returned no scan results.</p>';
+    return;
+  }
+  const choice='line-radio-choice-'+form.dataset.radioForm;
+  section.innerHTML=`<div class="line-radio-results"><label for="${choice}">${operator?'Visible operators':'Visible BCCH channels'}</label>
+    <select id="${choice}" data-radio-choice><option value="">Select a result</option>${options.map(item=>
+      `<option value="${esc(item.value)}"${item.disabled?' disabled':''}>${esc(item.label)}</option>`).join('')}</select>
+    </div><small class="muted">Scanned ${esc(date(scan.observed_at))}</small>`;
+}
+
+function showRadioState(section,data){
+  const busy=data.operations.some(item=>pendingRadioPhases.includes(item.status));
+  section.querySelector('[data-radio-availability]').textContent=data.reason||(busy?'Waiting for the modem…':'');
+  for(const form of section.querySelectorAll('[data-radio-form]')){
+    const target=form.dataset.radioForm;
+    const operations=data.operations.filter(item=>item.request.target===target);
+    const observed=data.observed.find(item=>item.target===target);
+    const current=observed?.observation;
+    const mode=({auto:'Auto',manual:'Manual',deregistered:'Deregistered',fallback:'Manual with automatic fallback'})[current?.mode]||'Mode unknown';
+    const registration=registrationDescriptions[current?.registration];
+    form.querySelector('[data-radio-observed]').textContent=current?
+      [mode,current.value??current.operator_name,registration,date(observed.observed_at)].filter(value=>value!=null).join(' · '):
+      'No modem setting has been verified.';
+    if(current&&!form.dataset.radioEdited){
+      form.elements.mode.value=current.mode==='manual'?'manual':'auto';
+      form.elements.value.value=current.mode==='manual'?(current.value??''):'';
+      syncRadioMode(form);
+    }
+    radioScanResult(form,operations.find(item=>item.request.action==='scan'));
+    const latest=operations[0];
+    form.querySelector('[data-radio-result]').textContent=latest?
+      `${statusNames[latest.status]||latest.status} · ${latest.reason}`:'';
+    form.querySelector('fieldset').disabled=!data.available||busy||section.dataset.radioSending==='yes';
+  }
+  return busy;
+}
+
+async function loadLineRadio(section){
+  const path='lines/'+encodeURIComponent(section.dataset.lineRadio)+'/radio';
+  try{
+    const data=await api(path);
+    if(!section.isConnected||!$('#modal').open)return;
+    if(showRadioState(section,data))setTimeout(()=>{
+      if(section.isConnected&&$('#modal').open)void loadLineRadio(section);
+    },1500);
+  }catch(error){
+    if(section.isConnected)section.querySelector('[data-radio-availability]').textContent=error.message;
+  }
+}
+
+async function submitLineRadio(form,action){
+  const section=form.closest('[data-line-radio]');
+  if(section.dataset.radioSending==='yes')return;
+  const target=form.dataset.radioForm;
+  const body={target,action};
+  if(action==='apply'){
+    body.mode=form.elements.mode.value;
+    if(body.mode==='manual')body.value=target==='operator'?form.elements.value.value:Number(form.elements.value.value);
+  }
+  section.dataset.radioSending='yes';
+  for(const fields of section.querySelectorAll('fieldset'))fields.disabled=true;
+  const errorOutput=form.querySelector('[data-radio-result]');
+  errorOutput.textContent='Submitting request…';
+  try{
+    await api('lines/'+encodeURIComponent(section.dataset.lineRadio)+'/radio',
+      {method:'POST',body:JSON.stringify(body)});
+    delete form.dataset.radioEdited;
+    delete section.dataset.radioSending;
+    await loadLineRadio(section);
+  }catch(error){
+    errorOutput.textContent=error.message;
+    delete section.dataset.radioSending;
+    for(const fields of section.querySelectorAll('fieldset'))fields.disabled=false;
+  }
+}
+
+document.addEventListener('change',event=>{
+  const form=event.target.closest('[data-radio-form]');
+  if(!form)return;
+  form.dataset.radioEdited='yes';
+  if(event.target.matches('[data-radio-choice]')&&event.target.value){
+    form.elements.mode.value='manual';
+    form.elements.value.value=event.target.value;
+  }
+  syncRadioMode(form);
+});
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-radio-action]');
+  if(button)void submitLineRadio(button.closest('[data-radio-form]'),button.dataset.radioAction);
+});
+document.addEventListener('submit',event=>{
+  if(!event.target.matches('[data-radio-form]'))return;
+  event.preventDefault();
+  void submitLineRadio(event.target,'apply');
+});
+
 function detail(id){
   const s=specs[route()],r=currentRows.find(x=>x.id===id);
   if(!r)return;
@@ -2429,6 +2578,7 @@ function detail(id){
   const fields=line?lineFields.filter(key=>Object.hasOwn(r,key)&&(r[key]!=null||key==='last_seen')):
     Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment','saved_identifiers'].includes(key));
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
+  const radio=line&&me.role==='admin'&&location.protocol==='https:';
   let diagnostics='';
   if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
   if(s.table==='lines'){
@@ -2441,7 +2591,9 @@ function detail(id){
       diagnostics+=cardDiagnosticsSection(r.line_id,{apdu:true,simId:r.sim_id});
     }
   }
-  modal(title,`${diagnostics}<div class="detail-grid">${fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,r[key])}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);}
+  modal(title,`${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid">${fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,r[key])}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);
+  if(radio)void loadLineRadio($('#modal-content [data-line-radio]'));
+}
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.setupTab){
     selectDeviceSetupPane(button.dataset.setupTab);return;
