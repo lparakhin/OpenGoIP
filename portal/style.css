@@ -43,6 +43,8 @@
 .line-radio-switch span{display:flex;align-items:center;width:34px;height:20px;padding:2px;border:1px solid var(--muted);border-radius:5px;color:var(--muted)}
 .line-radio-switch span::before{content:"";width:12px;height:12px;border-radius:3px;background:currentColor}
 .line-radio-switch input:checked+span{justify-content:flex-end;color:var(--teal);border-color:currentColor}
+.line-radio-switch input:indeterminate+span{justify-content:center;align-items:center}
+.line-radio-switch input:indeterminate+span::before{height:2px}
 .line-radio-switch input:focus-visible+span{outline:2px solid var(--teal);outline-offset:3px}
 .line-radio-switch input:disabled+span{opacity:.6}
 .line-radio-switch:has(input:disabled){cursor:default}

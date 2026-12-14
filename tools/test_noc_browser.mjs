@@ -225,7 +225,8 @@ try {
   await liveLine.getByText('Registered',{exact:true}).waitFor();
   await liveLine.getByRole('cell',{name:'17',exact:true}).waitFor();
   const radioPath=/\/api\/v1\/lines\/[^/]+\/radio$/;
-  const radioState={available:true,reason:null,bcch_manual_available:false,operations:[],gateway_report:null,
+  const radioState={available:true,reason:null,binding_id:'fixture-assignment',binding_generation:1,
+    bcch_manual_available:false,operations:[],gateway_report:null,
     observed:[{target:'operator',observed_at:'2025-01-08T01:00:00Z',observation:{mode:'manual',operator_name:'Old carrier'}}]};
   const radioRequests=[];
   let pendingRadio, nextOperatorRead={mode:'auto',operator_name:'Current carrier',registration:2};
@@ -366,6 +367,12 @@ try {
   await liveLine.getByRole('button',{name:'Open',exact:true}).click();
   await lineDetails.getByText(radioState.reason).waitFor();
   assert.equal(radioRequests.length,beforeReopen);
+  for(const toggle of [automaticOperator,automaticBcch]){
+    assert.ok(await toggle.isDisabled());
+    assert.ok(!await toggle.isChecked());
+  }
+  assert.equal(await lineDetails.locator('[data-radio-observed]').filter({hasText:'Unknown'}).count(),2);
+  assert.equal(await operatorRadio.getByText(/Fixture operator|Registered while roaming/).count(),0);
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
   radioState.available=true;
   radioState.reason=null;
@@ -389,6 +396,31 @@ try {
   await operatorRadio.getByText(/^Automatic · New carrier/).waitFor();
   assert.ok(await automaticOperator.isChecked());
   assert.deepEqual(radioRequests.slice(beforeReopen+4),[{target:'operator',action:'apply',mode:'auto'}]);
+  // A failed read must not leave the earlier Automatic setting or carrier on screen.
+  radioState.operations.unshift({id:'failed-read',status:'unknown',request:{target:'operator',action:'read'},
+    reason:'The modem did not complete AT+COPS? in time.',observation:null});
+  await operatorRadio.getByText('The modem did not complete AT+COPS? in time.').waitFor();
+  await operatorRadio.getByText('Unknown',{exact:true}).waitFor();
+  assert.ok(await automaticOperator.isDisabled());
+  assert.ok(!await automaticOperator.isChecked());
+  assert.equal(await operatorRadio.getByText(/New carrier/).count(),0);
+  const beforeRelease=radioRequests.length;
+  radioState.available=false;
+  radioState.reason='Radio control requires an assigned SIM.';
+  radioState.bcch_manual_available=true;
+  await lineDetails.getByText(radioState.reason).waitFor();
+  assert.ok(await automaticOperator.isDisabled());
+  assert.ok(await automaticBcch.isDisabled());
+  assert.equal(radioRequests.length,beforeRelease);
+  await capture('line-radio-unbound');
+  Object.assign(radioState,{available:true,binding_id:'new-assignment',reason:null,bcch_manual_available:false,
+    gateway_report:null,observed:[],operations:[]});
+  nextOperatorRead={mode:'auto',registration:0};
+  await operatorRadio.getByText('Not registered',{exact:true}).waitFor();
+  await bcchRadio.getByText(/^Automatic · /).waitFor();
+  assert.ok(await automaticOperator.isEnabled());
+  assert.ok(await automaticBcch.isDisabled());
+  assert.deepEqual(radioRequests.slice(beforeRelease),[{target:'operator',action:'read'},{target:'bcch',action:'read'}]);
   await page.unroute(radioPath);
   const apdu = lineDetails.locator('.card-diagnostics').filter({has:page.getByRole('heading',{name:'APDU exchange'})});
   await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();

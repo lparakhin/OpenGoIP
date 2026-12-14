@@ -165,14 +165,17 @@ schemas['RadioObservation'] = request({
 radio_observation = {'$ref': '#/components/schemas/RadioObservation'}
 radio_path = '/api/v1/lines/{id}/radio'
 operation('get', radio_path, 'Inspect GoIP-1 line radio controls',
-          description='Requires an HTTPS administrator session. Returns recent radio jobs, modem settings and the '
-                      'latest valid GSM report from the gateway. This request sends no commands to the modem.')
+          description='Requires an HTTPS administrator session. Returns radio jobs, modem settings and the GSM '
+                      'report for the current confirmed SIM assignment. This request sends no commands to the modem.')
 operation('post', radio_path, 'Queue a GoIP-1 radio operation', 'RadioRequest',
           description='Requires an HTTPS administrator session and the matching GHSFVT GoIP-1 with G610 profile. '
-                      'The native SMS Server carries the commands. BCCH scans and manual locks require a current '
-                      'GSM registration report. A scan preserves the current lock.')
+                      'The gateway must confirm the assigned SIM in a current SMS Server report. '
+                      'BCCH scans and manual locks also require GSM registration. If registration stops, '
+                      'you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.')
 paths[radio_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
-    'available': {'type': 'boolean'}, 'reason': {'type': ['string', 'null']},
+    'available': {'type': 'boolean', 'description': 'The line can read the modem settings.'},
+    'reason': {'type': ['string', 'null']},
+    'binding_id': string(), 'binding_generation': {'type': 'integer', 'minimum': 1},
     'gateway_report': {'anyOf': [request({
         'registration': {'type': 'string', 'enum': ['registered', 'not_registered']},
         'observed_at': string(format='date-time'), 'operator_name': {'type': ['string', 'null']},

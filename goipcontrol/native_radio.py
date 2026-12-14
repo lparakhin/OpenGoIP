@@ -21,26 +21,56 @@ MAX_LINES = 128
 BCCH_REGISTRATION_REQUIRED = 'BCCH selection requires a current GSM registration report.'
 
 
-def needs_bcch_registration(request):
-    return request['target'] == 'bcch' and (request['action'] == 'scan' or request.get('mode') == 'manual')
+def sim_issue(report):
+    if report.get('desired_state') != 'bound':
+        return 'Radio control requires an assigned SIM.'
+    if report['observed_state'] == 'different_sim':
+        return 'The gateway reported a different SIM.'
+    if not report['gateway_report_fresh'] or report['observed_state'] != 'bound':
+        return 'Waiting for the gateway to confirm the assigned SIM.'
+    return None
 
 
-def bcch_registration_ready(db, line_id, report=None):
-    if report is None:
-        report = binding_reports(db, [line_id]).get(line_id, {})
-    if report.get('line_gsm_state') != 'registered':
+def bcch_registration_ready(db, line_id, report):
+    if report.get('registration_state') != 'registered':
         return False
     change = db.execute(
         "SELECT r.observation->>'registration' AS registration FROM jobs j "
-        'LEFT JOIN line_radio_results r ON r.job_id=j.id '
+        'JOIN job_plans p ON p.job_id=j.id LEFT JOIN line_radio_results r ON r.job_id=j.id '
         "WHERE j.target_id=? AND j.kind='radio.control' AND j.payload::jsonb->>'target'='operator' "
+        'AND p.binding_id=? AND p.binding_generation=? '
         "AND COALESCE(r.observed_at,j.created_at::timestamptz)>?::timestamptz "
         "AND ((j.payload::jsonb->>'action'='apply' AND (r.observed_at IS NOT NULL OR j.status='unknown')) "
         "OR (j.payload::jsonb->>'action'='read' AND j.status='succeeded' AND jsonb_exists(r.observation,'registration'))) "
         "ORDER BY j._row_order DESC LIMIT 1",
-        (line_id, report['line_observed_at']),
+        (line_id, report['binding_id'], report['generation'], report['line_observed_at']),
     ).fetchone()
     return change is None or change['registration'] in ('1', '5')
+
+
+def radio_issue(db, line_id, request):
+    report = binding_reports(db, [line_id]).get(line_id, {})
+    issue = sim_issue(report)
+    if issue or request['action'] == 'read':
+        return issue
+    # Allow a new read after a timeout, but do not change an unverified setting.
+    setting = db.execute(
+        "SELECT j.status,r.observation->>'mode' AS mode,r.observation->>'locked' AS locked FROM jobs j "
+        "JOIN job_plans p ON p.job_id=j.id LEFT JOIN line_radio_results r ON r.job_id=j.id "
+        "WHERE j.target_id=? AND j.kind='radio.control' AND j.payload::jsonb->>'target'=? "
+        "AND p.binding_id=? AND p.binding_generation=? "
+        "AND (j.payload::jsonb->>'action' IN ('read','apply') OR r.observation->>'locked'='true') "
+        "AND j.status IN ('succeeded','failed','unknown') ORDER BY j._row_order DESC LIMIT 1",
+        (line_id, request['target'], report['binding_id'], report['generation']),
+    ).fetchone()
+    # A scan can report a lock even if the previous BCCH read reported automatic mode.
+    locked = setting and setting['locked'] == 'true'
+    if setting and not locked and (setting['status'] != 'succeeded' or setting['mode'] in (None, 'unknown')):
+        return 'Open the line again to read the modem setting.'
+    if request['target'] == 'bcch' and not bcch_registration_ready(db, line_id, report):
+        if request.get('mode') != 'auto' or not (locked or (setting and setting['mode'] == 'manual')):
+            return BCCH_REGISTRATION_REQUIRED
+    return None
 
 
 def new_id(db):
@@ -95,9 +125,9 @@ class NativeRadio:
             change_status(db, lease.job_id, 'failed', 'A fresh SMS Server session with a valid radio password is required.')
             return ()
         request = json.loads(record['payload'])
-        if needs_bcch_registration(request) and not bcch_registration_ready(db, admission.line_id):
+        if issue := radio_issue(db, admission.line_id, request):
             close_attempt(db, lease.attempt_id, 'failed', require_lease=True)
-            change_status(db, lease.job_id, 'failed', BCCH_REGISTRATION_REQUIRED)
+            change_status(db, lease.job_id, 'failed', issue)
             return ()
         if not start_attempt(db, lease):
             return ()
@@ -184,6 +214,10 @@ class NativeRadio:
                 return self.close(run, 'unknown', 'The modem did not confirm the requested setting.')
             reason = 'The modem confirmed the requested setting.' if request['action'] == 'apply' else 'The modem reported its current setting.'
             return self.close(run, 'succeeded', reason)
+        # A gateway report can change during ATSTART or between BCCH unlock and lock.
+        if run.phase == 'starting' or run.remaining[0].startswith('AT+GTBCCH=1,'):
+            if issue := radio_issue(db, run.admission.line_id, run.request):
+                return self.close(run, 'failed' if run.phase == 'starting' else 'unknown', issue)
         run.phase = 'command'
         run.command = run.remaining.popleft()
         run.command_id = new_id(db)

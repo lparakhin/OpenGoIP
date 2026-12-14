@@ -104,7 +104,18 @@ The guidelines are provided by direct reference. Their text has not been reprint
 
 ## GoIP-1 radio settings
 
-Sign in as an administrator over HTTPS. In **GoIP lines**, open a line that uses the GHSFVT-1.1-68-2 GoIP-1 with G610 profile. The line must have a current SMS Server registration. When you open the line, **Radio selection** reads the operator mode and GSM registration (`AT+COPS?` and `AT+CREG?`). It then reads the BCCH setting (`AT+GTBCCH?`). These queries preserve the selected network and channel. If a radio job is in progress, the portal waits for it to finish. The portal identifies previous settings as **Last report** if the new reading fails.
+Sign in as an administrator over HTTPS. In **GoIP lines**, open a line that uses the GHSFVT-1.1-68-2 GoIP-1 with G610 profile. The gateway must confirm the assigned SIM in a current SMS Server report. The report must be less than 60 seconds old.
+
+| Line condition | Network operator | BCCH channel |
+|---|---|---|
+| No assignment, release in progress, missing confirmation, or different SIM | Unavailable | Unavailable |
+| Confirmed SIM without GSM registration | Automatic or manual selection | Release an existing lock only |
+| Confirmed SIM with GSM registration | Automatic or manual selection | Automatic or manual selection |
+| Gateway offline or incompatible profile | Unavailable | Unavailable |
+
+When the line is available, **Radio selection** reads the operator mode and GSM registration (`AT+COPS?` and `AT+CREG?`). It then reads the BCCH setting (`AT+GTBCCH?`). These queries preserve the selected network and channel. If a radio job is in progress, the portal waits for it to finish.
+
+If a read fails, the applicable control shows **Unknown** and stays disabled. Open the line again to read the setting. If the gateway confirms a new assignment while the line is open, the portal clears the previous search results and reads both settings again.
 
 - **Network operator.** Turn off **Automatic** to send `AT+COPS=?` and find visible operators. The search can take up to three minutes. Select an available operator to start registration. The result shows the circuit-switched registration state when the modem reports it.
 - **BCCH channel.** After the gateway reports GSM registration, turn off **Automatic** to send `AT+GTBCCH=?` and find visible channels. Select a channel to lock it. If the modem reports an active lock, turn on **Automatic** to release the lock. Turn it off again to start a new search.
