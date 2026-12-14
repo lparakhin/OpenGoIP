@@ -1189,7 +1189,7 @@ The new ATR and cellular registration still need physical checks on M26 and G610
 
 ## SoftSIM file names and session APDU logs
 
-SSIM-04, SSIM-12, SSIM-14, SIM-06, SIM-07, UI-02. The [file dictionary](../../goipcontrol/card_files.py) uses the application and full path to identify each target. The [portal](../../portal/app.js) can identify paths from older reports. The [VPS report](../../deploy/native/remote-sim-report) includes the names that the relay recorded. See the [file assessment](../SOFTSIM_LAB_EN.md#gsm-file-requests-in-sim15) for the 11 paths with failed selections. This change does not add files, enable services, modify authentication or retry an APDU.
+SSIM-04, SSIM-12, SSIM-14, SIM-06, SIM-07, UI-02. The [file dictionary](../../goipcontrol/card_files.py) uses the application and full path to identify each target. The [portal](../../portal/app.js) can identify paths from older reports. The [VPS report](../../deploy/native/remote-sim-report) includes the names that the relay recorded. See the [file assessment](../SOFTSIM_LAB_EN.md#gsm-file-requests-in-sim15-and-sim18) for the 11 paths with failed selections. This change does not add files, enable services, modify authentication or retry an APDU.
 
 The [relay](../../goipcontrol/native_sim_relay.py) gives the [trace](../../goipcontrol/card_diagnostics.py) the source of each successful GET RESPONSE on its logical channel. The [runtime store](../../goipcontrol/card_updates.py) keeps the last 512 command headers and status words per session for the latest three card resets. This covers commands between the first 128 and last 24 line events. The log preserves the initial header time of a split command. The new sequence and download exclude APDU bodies and EF data. The [administrator procedure](../SOFTSIM_LAB_EN.md#inspect-the-apdu-sequence-for-a-card-session) explains how to save the log before a service restart.
 
@@ -1215,3 +1215,26 @@ A local check used synthetic card data to exercise the 34 paths and the 125 file
 | `bash -n deploy/native/remote-sim-report` and local PostgreSQL report checks | Both report forms showed EF.ICCID and its path. The syntax check passed. |
 
 The next M26 hardware check needs the new log from the affected session. A modem or network rejection code would identify the reason if the equipment reports one. Registration remains unverified.
+
+## SIM file selection and GSM results in SIM18
+
+SSIM-04, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07, UI-02. The [SIM template](../../goipcore/softsim.py) supplies the language files, operator records, CPHS files and access conditions in the [file table](../SOFTSIM_LAB_EN.md#gsm-file-requests-in-sim15-and-sim18). The service tables, credentials and authentication algorithms stay unchanged. The [file dictionary](../../goipcontrol/card_files.py) and [portal](../../portal/app.js) distinguish a missing SELECT target from a denied update.
+
+SIM18 and LINE14 show the same card reset at 01:06:40.124 Moscow time. LINE14 shows startup through selection of EF.HPPLMN. The VPS retained 129 of 129 command headers. The supplied extract included all exceptions, authentication commands, their next commands and updates.
+
+* Thirteen SELECT commands for 11 targets returned `94 04`. The modem requested `6F16` three times. No read or update failed.
+* All ten `A0 88 00 00 10` commands returned `9F 0C`. The next command in each case was `A0 C0 00 00 0C` with result type `sim_gsm` and status `90 00`. TS 51.011 clause 9.2.16 specifies four SRES bytes and eight Kc bytes. The extract contains no response data.
+* All 11 UPDATE BINARY commands returned `90 00`. Six updated EF.LOCI, three updated EF.Kc and two updated EF.BCCH. The SIM18 image covers the first seven writes. The later extract includes four more.
+* The gateway reported registration separately. The headers do not give the reason for repeated network challenges. This SIM exchange cannot establish the cause of the earlier M26 registration failure.
+
+A local test issued the 13 previously unsuccessful SELECT requests in order with synthetic data. Ten selections and the corresponding reads succeeded. The two administrative targets and the unspecified ID returned file not found. The test also retrieved the expected GSM result after EF.CFIS selection. No live command or authentication request was replayed.
+
+| Check | Result |
+|---|---|
+| `python3 tools/check_dev.py` | 174 application tests and 60 protocol tests passed. [Card tests](../../tests/test_softsim.py) check sizes, initial contents, access bytes, shared paths, USIM isolation and selection after missing files. [Trace tests](../../tests/test_card_transport.py) cover the search context and historical responses. |
+| `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh --ui` | All 34 [relay tests](../../tests_postgres/test_remote_sim_registration.py) and the PostgreSQL DOM checks passed. The relay selected and read EF.LP after a reconnect. |
+| `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --browser` | All 15 [provider tests](../../tests_postgres/test_softsim_integration.py) and [Chromium checks](../../tools/test_noc_browser.mjs) passed. The browser checks distinguish missing targets and denied writes and identify the GSM result. |
+| `npm ci`, `npm run check:portal`, `npm run test:ui` | Dependency installation, portal checks and the local DOM test passed. |
+| Separate offline check with the 20 public TS 35.208 test sets | All 240 authentication and GET RESPONSE cases passed across SIM GSM, USIM GSM and USIM AKA with short, long, complete and split commands. |
+
+A new hardware session is necessary to verify the modem's next selections. No new issuer files or services are assumed for `6F19`, `7F40` or `7F66`.

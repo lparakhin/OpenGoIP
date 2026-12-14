@@ -250,3 +250,7 @@ SSIM-08, SSIM-09, SSIM-10, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07, UI-02. One
 ## SoftSIM file names and session APDU logs
 
 SSIM-04, SSIM-12, SSIM-14, SIM-06, SIM-07, UI-02. SoftSIM shows file names and purposes by path, filters missing files, and exports up to 512 command headers and status words for each of the latest three sessions. The offline checks, 15 provider tests, six relay tests, runtime OpenAPI and Chromium checks passed. SIM16 showed no rejected file operations. The cause of the missing M26 cellular registration remains unknown. [Evidence, commands and remaining check](stage_reports/15_RESULT_EN.md#softsim-file-names-and-session-apdu-logs)
+
+## SIM file selection and GSM results in SIM18
+
+SSIM-04, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07, UI-02. The SIM interface supplies eight more targets from SIM18. The portal distinguishes a missing file from a denied write. All ten recorded GSM requests had a successful GET RESPONSE. The offline checks, 34 relay tests, 15 provider tests and portal checks passed. Three IDs have no issuer data or standard file definition in this profile. Hardware verification of the new files remains open. [Evidence, commands and results](stage_reports/15_RESULT_EN.md#sim-file-selection-and-gsm-results-in-sim18)

@@ -166,6 +166,10 @@ class CardTransportTests(unittest.TestCase):
             session, = card_updates.latest_access(Path(folder), 'test')
             self.assertEqual(session['observed'], 13)
             self.assertEqual({row['path']: row['name'] for row in session['items']}, labels)
+            descriptions = {row['path']: row['file_description'] for row in session['items']}
+            self.assertIn('Administrative EF', descriptions['3F00/7F20/6F19'])
+            self.assertIn('Administrative DF', descriptions['3F00/7F20/7F40'])
+            self.assertIn('TS 51.011', descriptions['3F00/7F20/7F66'])
             for row in session['items']:
                 self.assertTrue(row['file_description'])
                 count = 3 if row['path'].endswith('/6F16') else 1
@@ -176,12 +180,14 @@ class CardTransportTests(unittest.TestCase):
 
     def test_old_trace_uses_the_full_path_to_resolve_reused_ids(self):
         paths = ('3F00/7F20/6F05', '3F00/7FFF/6F05', '3F00/7F20/6F38', '3F00/7FFF/6F38',
-                 '3F00/7F10/6F05', '3F00/7FFF/SFI 16', 'AID 6F05')
+                 '3F00/7F10/6F05', '3F00/7FFF/SFI 16', 'AID 6F05', '3F00/7F10/7F40', '3F00/7F20/7F40')
         route = {'startup': [{'file_path': path} for path in paths], 'items': []}
         result = card_updates.apply_to_trace(None, 'test', route)
         self.assertEqual([row.get('file_name') for row in result['startup']],
-                         ['EF_LP', 'EF_LI', 'EF_SST', 'EF_UST', None, None, None])
+                         ['EF_LP', 'EF_LI', 'EF_SST', 'EF_UST', None, None, None, None, None])
         self.assertNotEqual(result['startup'][0]['file_description'], result['startup'][1]['file_description'])
+        self.assertIn('DF.TELECOM', result['startup'][-2]['file_description'])
+        self.assertIn('DF.GSM', result['startup'][-1]['file_description'])
         trace = Trace()
         trace.reset(local=True)
         select = bytes.fromhex('00a40400026f05')

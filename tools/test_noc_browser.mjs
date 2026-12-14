@@ -498,6 +498,7 @@ try {
   await apdu.getByText('SoftSIM startup · No full IMSI read in these events',{exact:true}).click();
   await apdu.getByText('TERMINAL PROFILE',{exact:true}).waitFor();
   await apdu.getByText('Selects EF.LP (3F00/7F20/6F05). GSM language preference in one-byte codes',{exact:true}).waitFor();
+  await apdu.getByText('The SIM did not find the requested file or directory.',{exact:true}).waitFor();
   await apdu.getByText('Selects EF.LI (3F00/7FFF/6F05).',{exact:true}).waitFor();
   await apdu.getByText(/^PIN1 attempts remaining · 3/).waitFor();
   await apdu.getByText(/^PUK1 attempts remaining · 10/).waitFor();
@@ -721,7 +722,9 @@ try {
     written_hex:'00',contents_hex:'12 34 56 78 62 F2 10 01 B3 FF 00'};
   const completed={attempts:1,rejected:0,last_status:'90 00'};
   const access_sessions=[
-    {...session,observed:7,truncated:false,apdu_total:5,apdus:[
+    {...session,observed:8,truncated:false,apdu_total:7,apdus:[
+      {at:session.at,header:'A0 88 00 00 10',status:'9F 0C'},
+      {at:session.at,header:'A0 C0 00 00 0C',status:'90 00',response_kind:'sim_gsm'},
       {at:session.at,header:'00 88 00 81 22',status:'61 35'},
       {at:session.at,header:'00 C0 00 00 35',status:'90 00',response_kind:'aka'},
       {at:session.at,header:'A0 A4 00 00 02',status:'94 04',file_path:'3F00/7F20/6F16'},
@@ -731,9 +734,10 @@ try {
       {path:'3F00/7F20/6F7E',name:'EF_LOCI',operations:{read:completed,write:completed}},
       {path:'3F00/7F20/6F16',name:'EF_INFO_CPHS',file_description:'CPHS phase and service table',
         operations:{select:{attempts:3,rejected:3,last_status:'94 04'}}},
-      {path:'3F00/7F20/7F66',name:null,file_description:'Unidentified directory requested from DF.GSM.',
+      {path:'3F00/7F20/7F66',name:null,file_description:'Requested from DF.GSM. 3GPP TS 51.011 does not define a directory with this ID.',
         operations:{select:{attempts:1,rejected:1,last_status:'94 04'}}},
       {path:'3F00/7FFF/6FFE',name:null,operations:{select:{attempts:1,rejected:1,last_status:'6A 82'}}},
+      {path:'3F00/7F20/6F07',name:'EF_IMSI',operations:{write:{attempts:1,rejected:1,last_status:'98 04'}}},
     ]},
     {id:'fixture-previous-session',at:'2026-01-17T09:00:00.000Z',observed:1,truncated:false,items:[
       {path:'3F00/7F20',name:'DF_GSM',operations:{select:{...completed,last_status:'9F 16'}}},
@@ -750,25 +754,30 @@ try {
   const lociAccess=fileAccess.getByRole('row').filter({hasText:'EF.LOCI'});
   await lociAccess.getByText('Read · 1',{exact:true}).waitFor();
   await lociAccess.getByText('Write · 1',{exact:true}).waitFor();
-  await fileAccess.getByText('Last SW 94 04 · 1 rejected',{exact:true}).waitFor();
+  await fileAccess.getByText('Last SW 98 04 · 1 rejected',{exact:true}).waitFor();
+  await fileAccess.getByText('Last SW 6A 82',{exact:true}).waitFor();
   const cphs=fileAccess.getByRole('row').filter({hasText:'EF.INFO.CPHS'});
   await cphs.getByText('CPHS phase and service table',{exact:true}).waitFor();
-  await cphs.getByText('Last SW 94 04 · 3 rejected',{exact:true}).waitFor();
+  await cphs.getByText('Select · 3',{exact:true}).waitFor();
+  await cphs.getByText('Last SW 94 04',{exact:true}).waitFor();
   await cphs.getByText('Not found',{exact:true}).waitFor();
   const onlyMissing=page.getByRole('checkbox',{name:'Only files not found (3)'});
   await onlyMissing.check();
   await lociAccess.waitFor({state:'hidden'});
   assert.equal(await fileAccess.locator('tbody tr:visible').count(),3);
-  await fileAccess.getByText('Unidentified directory requested from DF.GSM.',{exact:true}).waitFor();
+  assert.equal(await fileAccess.getByText(/rejected/).filter({visible:true}).count(),0);
+  await fileAccess.getByText(/3GPP TS 51\.011 does not define a directory/).waitFor();
   await capture('softsim-file-access');
   await onlyMissing.uncheck();
   await lociAccess.waitFor();
   const apduLog=page.locator('#modal .softsim-apdus');
-  await apduLog.getByText('APDU log · 5',{exact:true}).click();
+  await apduLog.getByText('APDU log · 7',{exact:true}).click();
+  await apduLog.getByText('RUN GSM ALGORITHM · GSM result ready',{exact:true}).waitFor();
+  await apduLog.getByText('GET RESPONSE · SIM GSM',{exact:true}).waitFor();
   await apduLog.getByText('GET RESPONSE · AKA',{exact:true}).waitFor();
   await apduLog.getByText('Incomplete',{exact:true}).waitFor();
   await apduLog.getByRole('checkbox').check();
-  assert.equal(await apduLog.locator('li:visible').count(),4);
+  assert.equal(await apduLog.locator('li:visible').count(),6);
   const [exported]=await Promise.all([page.waitForEvent('download'),apduLog.getByText('Download APDU log').click()]);
   const apduText=await readFile(await exported.path(),'utf8');
   assert.ok(apduText.includes('00 C0 00 00 35 | 90 00')&&apduText.includes('EF.INFO.CPHS'));
