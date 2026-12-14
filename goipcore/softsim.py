@@ -276,8 +276,12 @@ class CardEngine:
             if entry.directory:
                 children = [item for item in self.template.files if item.path[:-1] == entry.path]
                 directories = sum(child.directory for child in children)
+                # TS 51.011 section 9.2.1 GSM directory status. CHV1 is disabled.
+                # Report the CHV and unblock status fields and the final RFU byte.
+                characteristics = bytes([0x9B, directories, len(children) - directories, 4, 0,
+                                         0x83, 0x8A, 0x83, 0x8A, 0])
                 return (b'\0\0' + size + fid + bytes([1 if entry.path == MF else 2]) + bytes(5)
-                        + bytes([9, 0x80, directories, len(children) - directories]) + bytes(6))
+                        + bytes([len(characteristics)]) + characteristics)
             access = 0x00 if entry.writable else 0x0F
             return b'\0\0' + size + fid + bytes([4, 0, access, 0xFF, 0xFF, 1, 2, bool(entry.record), entry.record])
         if entry.directory:

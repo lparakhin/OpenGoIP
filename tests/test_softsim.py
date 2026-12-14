@@ -93,7 +93,7 @@ class CardEngineTests(unittest.TestCase):
 
     def test_gsm_sms_status_and_bcch_files(self):
         tx, _ = self.run_card(GSM_TEMPLATE)
-        self.assertEqual(tx('a0a40000027f10'), b'\x9f\x16')
+        self.assertEqual(tx('a0a40000027f10'), b'\x9f\x17')
         self.assertEqual(tx('a0a40000026f43'), b'\x9f\x0f')
         self.assertEqual(tx('a0b0000002'), bytes.fromhex('00ff9000'))
         self.assertEqual(tx('a0d600000201fe'), b'\x90\x00')
@@ -101,7 +101,7 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('a0a40000026f42'), b'\x9f\x0f')
         self.assertEqual(tx('a0c000000f')[-4:], bytes.fromhex('011c9000'))
         self.assertEqual(tx('a0b201041c'), b'\xff' * 28 + b'\x90\x00')
-        self.assertEqual(tx('a0a40000027f20'), b'\x9f\x16')
+        self.assertEqual(tx('a0a40000027f20'), b'\x9f\x17')
         self.assertEqual(tx('a0a40000026f74'), b'\x9f\x0f')
         self.assertEqual(tx('a0b0000010'), bytes(16) + b'\x90\x00')
         for fid, size, initial in (
@@ -121,16 +121,18 @@ class CardEngineTests(unittest.TestCase):
     def test_gsm_directory_read_update_records_and_auth(self):
         tx, state = self.run_card(GSM_TEMPLATE)
         self.assertEqual(tx('a0b0000009'), b'\x94\x00')
-        self.assertEqual(tx('a0a40000027f20'), b'\x9f\x16')
-        self.assertEqual(tx('a0c0000000'), b'\x6c\x16')
-        self.assertEqual(tx('a0c0000016')[4:7], bytes.fromhex('7f2002'))
+        self.assertEqual(tx('a0a40000027f20'), b'\x9f\x17')
+        self.assertEqual(tx('a0c0000016'), b'\x6c\x17')
+        response = bytes.fromhex('000000007f200200000000000a9b000f0400838a838a009000')
+        self.assertEqual(tx('a0c0000017'), response)
+        self.assertEqual(tx('a0f2000017'), response)
         self.assertEqual(tx('a0a40000026f07'), b'\x9f\x0f')
         self.assertEqual(tx('a0b0000009'), bytes.fromhex('0809101010325476989000'))
         self.assertEqual(tx('a0d600000100'), b'\x98\x04')
         self.assertEqual(tx('a0b0000802'), b'\x94\x02')
         self.assertEqual(tx(bytes.fromhex('a088000010') + RAND), b'\x9f\x0c')
         self.assertEqual(tx('a0c000000c'), GSM_RESULT + b'\x90\x00')
-        self.assertEqual(tx('a0a40000027f10'), b'\x9f\x16')
+        self.assertEqual(tx('a0a40000027f10'), b'\x9f\x17')
         self.assertEqual(tx('a0a40000026f3c'), b'\x9f\x0f')
         record = b'\x01' + b'\xf5' * 175
         self.assertEqual(tx('a0b20104b0'), b'\x00' + b'\xff' * 175 + b'\x90\x00')

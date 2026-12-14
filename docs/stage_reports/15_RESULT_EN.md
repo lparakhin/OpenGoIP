@@ -672,6 +672,16 @@ The gateway can use its existing authenticated Remote SIM enrollment for a local
 |---|---|
 | SIM-06, SIM-07, UI-02 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` exercises automatic TCP Long Command with blank equipment fields and encrypted TCP Short Command with GHSFVT-1.1-68-9. It checks PPS and GSM and USIM commands, reconnection, and the scoped assignment. Live exchange and network registration on the new M26 remain pending. |
 
+## M26 GSM directory status
+
+The December 14 APDU5 export shows two SoftSIM exchanges on line 9011301. Each exchange reaches SELECT DF_GSM and GET RESPONSE, then stops before an identity read. The Device connections export shows accepted Remote SIM and SMS Server registrations, repeated A50 requests, GSM logout, and separate RADMIN rejections.
+
+The older physical card capture contains the complete 23-byte DF_GSM status. The gateway sends SELECT MF after that response. The SoftSIM response in APDU5 contains 22 data bytes and all-zero CHV status fields. The GSM engine now returns the full GSM directory status with the CHV, unblock, and final RFU fields. It reports CHV1 disabled and counts the files in the virtual directory. The SELECT length and GET RESPONSE length match. [TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [GSM response encoder](../../goipcore/softsim.py)
+
+| Requirements | Verification |
+|---|---|
+| SIM-06, SIM-07, SSIM-12 | `python3 tools/check_dev.py` checks the GSM directory and STATUS responses. `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` exercises SELECT and GET RESPONSE for DF_GSM and MF, then reads EF_ICCID on the automatic TCP line. The VPS trace gives the point at which the exchange stopped. The new response still requires validation on the physical M26. |
+
 ## SoftSIM session file access
 
 The SoftSIM details show the target of each observed SELECT, read, update, and STATUS operation. A rejected SELECT identifies its attempted target. A later READ uses the card's actual selection. The private runtime directory retains summaries for the latest three card sessions. The native relay records metadata only and preserves the card response. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-file-access) · [File diagnostics](../../goipcontrol/card_updates.py)

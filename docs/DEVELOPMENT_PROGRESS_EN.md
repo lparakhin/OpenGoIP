@@ -212,3 +212,5 @@ Schema 48 adds operator and BCCH scans, settings, and modem observations for the
 The line view refreshes each scan when its job status changes and shows candidates, empty results, and errors separately from setting readback. [Stage 15 report](stage_reports/15_RESULT_EN.md#goip-1-line-radio-selection)
 
 Native SoftSIM can use an enrolled GoIP TCP line with the automatic transport profile. It uses the line's data format and accepts GSM and USIM commands through the same virtual card. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-native-softsim)
+
+The GSM filesystem returns the full directory status with CHV information and the final RFU byte. The automatic TCP regression checks DF_GSM and MF selection before the card identity read. [Stage 15 report](stage_reports/15_RESULT_EN.md#m26-gsm-directory-status)
