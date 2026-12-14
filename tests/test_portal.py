@@ -44,11 +44,17 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(self.get('bindings/'+binding)['observed_state'],'unknown')
         with self.assertRaises(APIError):self.post('bindings',{'sim_id':sim2,'line_id':line})
     def test_release_generation_and_reservation(self):
-        _,line=self.gateway();sim=self.post('sims',{'label':'SIM'})['id'];b=self.post('bindings',{'sim_id':sim,'line_id':line})['id']
+        _,line=self.gateway()
+        self.assertTrue(self.get('lines/'+line)['assignment_available'])
+        sim=self.post('sims',{'label':'SIM'})['id'];b=self.post('bindings',{'sim_id':sim,'line_id':line})['id']
+        self.assertFalse(self.get('lines/'+line)['assignment_available'])
+        self.assertFalse(self.get('sims/'+sim)['assignment_available'])
         with self.assertRaises(APIError):self.post('bindings/'+b+'/actions',{'action':'release','expected_generation':0})
         self.post('bindings/'+b+'/actions',{'action':'release','expected_generation':1})
         self.assertEqual(self.get('bindings/'+b)['desired_state'],'release_requested')
+        self.assertEqual([item['id'] for item in self.get('lines')['items'] if not item['assignment_available']], [line])
         sim2=self.post('sims',{'label':'SIM2'})['id']
+        self.assertEqual([item['id'] for item in self.get('sims')['items'] if item['assignment_available']], [sim2])
         with self.assertRaises(APIError):self.post('bindings',{'sim_id':sim2,'line_id':line})
     def test_sms_waits_not_sent(self):
         _,line=self.gateway();a=self.post('messages',{'line_id':line,'recipient':'+123456','text':'Привет'})

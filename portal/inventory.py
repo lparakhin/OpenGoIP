@@ -214,6 +214,7 @@ def bank_slot_observations(db, user, slot_ids):
         "r.last_seen AS remote_sim_seen_at,"
         f'{slot_connection_status("r", "ns")} AS remote_sim_status,'
         "CASE WHEN a.slot_id IS NOT NULL OR o.presence='present' THEN COALESCE(a.assignment_available,FALSE) "
+        "AND NOT EXISTS (SELECT 1 FROM bindings b WHERE b.sim_id=a.id AND b.desired_state<>'released') "
         "END AS assignment_available "
         'FROM slots s JOIN devices d ON d.id=s.device_id '
         'LEFT JOIN simbank_card_observations o ON o.slot_id=s.id '
@@ -262,6 +263,18 @@ def sim_identity(db, items):
 def inventory_status(db, user, collection, items):
     if not items:
         return
+    if not getattr(db, 'group_scopes', False):
+        # The SQLite portal has no gateway reports. Reservations still apply.
+        if collection in ('lines', 'sims'):
+            key = 'line_id' if collection == 'lines' else 'sim_id'
+            reserved = {row[key] for row in db.execute(
+                f"SELECT {key} FROM bindings WHERE desired_state<>'released'"
+            )}
+            for item in items:
+                if collection == 'sims':
+                    item['assignment_eligible'] = bool(item['enabled'])
+                item['assignment_available'] = item.get('assignment_eligible', True) and item['id'] not in reserved
+        return
     from goipcontrol.gateway_sim import binding_reports
     from .permissions import visibility
 
@@ -282,21 +295,23 @@ def inventory_status(db, user, collection, items):
             'SELECT sim_id FROM softsim_profiles WHERE sim_id=ANY(?)', ([item['id'] for item in items],),
         )}
         sim_identity(db, items)
+        # A hidden gateway still reserves the SIM. Return its line ID only within the operator's scope.
         assignments = db.execute(
-            f"SELECT id,sim_id,line_id FROM bindings WHERE ({scope}) AND desired_state<>'released' AND sim_id=ANY(?)",
+            f"SELECT sim_id,CASE WHEN ({scope}) THEN line_id END AS line_id FROM bindings "
+            "WHERE desired_state<>'released' AND sim_id=ANY(?)",
             (*params, [item['id'] for item in items]),
         )
-        by_sim = {item['sim_id']: item for item in assignments}
-        reports = binding_reports(db, [item['line_id'] for item in by_sim.values()])
+        by_sim = {item['sim_id']: item['line_id'] for item in assignments}
+        reports = binding_reports(db, [line_id for line_id in by_sim.values() if line_id])
         for item in items:
             if slot := bank_slots.get(item.get('slot_id')):
                 item.update(bank_sim_status=slot['remote_sim_status'], bank_sim_seen_at=slot['remote_sim_seen_at'],
                             bank_card_updated_at=slot['observed_at'], bank_card_source=slot['observation_source'])
-            assignment = by_sim.get(item['id'])
-            report = reports.get(assignment['line_id'], {}) if assignment else {}
-            item.update(softsim=item['id'] in profiles, line_id=assignment['line_id'] if assignment else None,
-                        assignment_available=bool(item['enabled']) and
-                        bank_cards.get(item['id'], {}).get('assignment_available', True),
+            line_id = by_sim.get(item['id'])
+            report = reports.get(line_id, {})
+            eligible = bool(item['enabled']) and bank_cards.get(item['id'], {}).get('assignment_available', True)
+            item.update(softsim=item['id'] in profiles, line_id=line_id,
+                        assignment_eligible=eligible, assignment_available=eligible and item['id'] not in by_sim,
                         binding_state=report.get('binding_state', 'unbound'),
                         registration_state=report.get('registration_state', 'unknown'),
                         serving_operator=report.get('serving_operator'))
@@ -345,6 +360,7 @@ def inventory_status(db, user, collection, items):
         for item in items:
             report = reports[item['id']]
             item.update(
+                assignment_available=report['binding_id'] is None,
                 gsm_state=report['line_gsm_state'],
                 signal=report['line_rssi'],
                 cell_info=report['line_cell_info'],

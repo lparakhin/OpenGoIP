@@ -331,6 +331,19 @@ Schema 25 stores native slot evidence and records bounded rejection metadata. Th
 - The listener accepts signed command 200 and signed command 50 on a registered GoIP connection. It records the peer type request and the SIM reset request separately. The native listener still requires a card data path before it can forward these requests. See [the command contracts](../SIM_COMMAND_CONTRACTS_EN.md). Hardware acceptance of the SIM Bank to GoIP data path is open. A portal assignment cannot establish a route by itself.
 - Verification: `python3 tools/check_dev.py` passed. `bash tools/test_postgres.sh` passed 102 tests. The DOM and Chromium checks passed. Chromium checked the SIM identity columns, the assignment form, the USSD line selector, and the SIM Summary contrast. The native socket tests use synthetic devices.
 
+## Available SIMs and GoIP lines
+
+INV-01, SIM-04 and UI-02 apply. The reported **Assign SIM** dialog offered a reserved GoIP line and a SoftSIM with an active assignment. The [inventory](../../portal/inventory.py) now checks reservations for both lists. A hidden assignment still reserves the SIM and the line. The API omits the details of the hidden resource. The [portal](../../portal/app.js) reads all pages of both lists when the dialog opens. **Edit assignment** can retain the current line and an eligible SIM. **Retry** checks card eligibility separately. The server checks for a conflicting assignment again when it saves the change.
+
+The offline checks passed with `python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check` and `npm run check:portal`. The following checks used synthetic devices. They did not change assignments on a live gateway.
+
+| Command | Result |
+|---|---|
+| `GOIP_TEST_MODULE=test_gateway_registration.GatewayRegistrationTests.test_manage_release_requested_without_adapter_dispatch bash tools/test_postgres.sh --ui` | [Reservation checks](../../tests_postgres/test_gateway_registration.py) passed for pending release, conflict rejection, replacement and reuse. The DOM check passed for 25 sections and 17 dialogs. |
+| `GOIP_TEST_MODULE=test_remote_sim_registration.RemoteSimRegistrationTests.test_bank_slot_and_assignment_use_the_same_card_availability bash tools/test_postgres.sh` | The [bank test](../../tests_postgres/test_remote_sim_registration.py) confirmed that a reserved card stays unavailable after its slot goes offline. The line stays reserved. Retry and release passed. |
+| `GOIP_TEST_MODULE=test_inventory_jobs bash tools/test_postgres.sh` | All seven [inventory tests](../../tests_postgres/test_inventory_jobs.py) passed. They include assignments across groups with a hidden SIM or gateway. |
+| `GOIP_TEST_MODULE=test_foundation.SettingsTests bash tools/test_postgres.sh --browser` | [Chromium checks](../../tools/test_noc_browser.mjs) passed for SoftSIM, physical cards, editing, retry, release, paginated choices and empty lists. |
+
 ## Assignment management and equipment reports
 
 - Requirements INV-01, SIM-04, SIM-05, SIM-07, and UI-02 apply.

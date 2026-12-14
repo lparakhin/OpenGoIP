@@ -23,6 +23,8 @@ The development repository supports FastAPI with PostgreSQL and the legacy stdli
 
 The [hardware acceptance plan](../prompts/15_hardware_acceptance.md) defines the remaining bench evidence.
 
+INV-01, SIM-04 and UI-02. **Assign SIM** refreshes both lists each time it opens. It excludes reserved cards and GoIP lines even when the operator cannot see the full assignment. [Assignment checks](stage_reports/15_RESULT_EN.md#available-sims-and-goip-lines)
+
 SoftSIM provides the EF_eMLPP size requested in the GoIP trace and keeps separate GSM and USIM file layouts. The HTTPS administrator view interprets confirmed modem writes by file and card session. [Stage 15 report](stage_reports/15_RESULT_EN.md#softsim-file-sizes-and-session-decoding)
 
 The SoftSIM details show the file targets and operation results observed in the latest three card sessions. The loopback test covers rejected selections and writes and confirms that the file list retains targets after the APDU trace reaches its capacity. [Stage 15 report](stage_reports/15_RESULT_EN.md#softsim-session-file-access)

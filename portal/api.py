@@ -48,7 +48,7 @@ def list_items(db,user,collection,query):
     }
     sql+=' ORDER BY '+order.get(collection, db.list_order+' DESC')
     values=[public_row(x) for x in db.execute(sql,args)]
-    if collection in ('slots','sims','bindings','lines') and getattr(db,'group_scopes',False):
+    if collection in ('slots','sims','bindings','lines'):
         inventory.inventory_status(db,user,collection,values)
     for item in values:
         redact(db,user,collection,item)
@@ -368,7 +368,7 @@ def dispatch(db,user,method,path,body=None,query=None,idem=None):
             collection=tail[0]
             if collection=='users' and user['role']!='admin':raise APIError(403,'Access denied')
             item=row(db,collection,tail[1],user)
-            if collection in ('slots','sims','bindings','lines') and scoped:
+            if collection in ('slots','sims','bindings','lines'):
                 inventory.inventory_status(db,user,collection,[item])
             if collection=='devices' and scoped:
                 item.update(inventory.device_identity_reports(db,[item['id']]).get(item['id'],{}))
