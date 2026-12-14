@@ -38,7 +38,7 @@ def open_card(db, settings, pair, job_id):
     plan = db.execute('SELECT profile_id FROM job_plans WHERE job_id=?', (job_id,)).fetchone()
     automatic = plan['profile_id'] == ENROLLED_SIM_PROFILE
     card = SoftSimCard(settings, vault, card_grant(grant), TEMPLATES[pair['template']], pair['mnc_length'],
-                       legacy_gsm=automatic or pair['bench'])
+                       legacy_gsm=True)
     long_command = pair['data_format'] == 'long' and (automatic or pair['bench'] or
                                                       pair['firmware'].startswith('GHSFVT-'))
     return LocalCard(card, long_command=long_command)
@@ -117,7 +117,9 @@ class LocalCard:
             self.header.clear()
             ins = fragment[1]
             if ins not in READ | WRITE:
-                return b'\x6d\x00'
+                result = b'\x6d\x00'
+                self.last_exchange = (fragment, result, None)
+                return result
             self.command = T0Command('write' if ins in WRITE else 'read')
         procedure = self.command.feed(fragment)
         if not self.command.complete:

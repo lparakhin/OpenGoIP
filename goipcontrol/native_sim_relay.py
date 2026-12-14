@@ -543,7 +543,7 @@ class NativeRelay:
                     return False
             db.execute(
                 'UPDATE native_sim_routes SET line_session=?,bank_session=?,softsim_fence=?,reset_at=NULL,atr_at=NULL,card_at=NULL,'
-                "card_started_at=NULL,closed_at=NULL,observed_at=clock_timestamp() WHERE binding_id=?",
+                "card_started_at=NULL,closed_at=NULL,softsim_startup_trace='[]',observed_at=clock_timestamp() WHERE binding_id=?",
                 (route.line.connection_id, route.bank.connection_id if route.bank else None,
                  route.local.card.grant.fence if route.local else None, route.binding_id),
             )
@@ -578,7 +578,7 @@ class NativeRelay:
                 'reset_at=NULL,atr_at=NULL,card_at=NULL,card_started_at=NULL,'
                 "apdu_trace=CASE WHEN native_sim_routes.generation=EXCLUDED.generation AND EXCLUDED.bank_session IS NOT NULL "
                 "THEN native_sim_routes.apdu_trace ELSE '[]' END,"
-                'observed_at=clock_timestamp(),closed_at=NULL RETURNING apdu_trace',
+                "softsim_startup_trace='[]',observed_at=clock_timestamp(),closed_at=NULL RETURNING apdu_trace",
                 (route.binding_id, route.generation, lease.job_id, lease.attempt_id, route.line.connection_id,
                  route.bank.connection_id if route.bank else None, pair.get('slot_id'),
                  route.local.card.grant.fence if route.local else None),
@@ -1049,7 +1049,7 @@ class NativeRelay:
                 route.trace.reset(local=True)
                 route.trace.atr(data)
             else:
-                route.trace.local_exchange(frame.payload, data, route.local.last_exchange)
+                route.trace.local_exchange(frame.payload, data, route.local.last_exchange, route.local.last_file_access)
             if data and checkpoint:
                 await asyncio.to_thread(self.checkpoint, route, session, peer, frame, *checkpoint)
         except (ValueError, SoftSimError, VaultError):
@@ -1312,7 +1312,8 @@ class NativeRelay:
 
     async def flush_card_diagnostics(self, routes):
         snapshots = [(route, tuple(route.trace.items) if route.trace.dirty else (), route.startup, route.card_report,
-                      tuple(route.trace.updates), route.trace.file_session, route.trace.access_snapshot())
+                      tuple(route.trace.updates), route.trace.file_session, route.trace.access_snapshot(),
+                      tuple(route.trace.softsim_startup))
                      for route in routes if route.trace.dirty or route.card_report is not None]
         events = tuple(self.card_events)
         self.card_events.clear()
@@ -1323,7 +1324,7 @@ class NativeRelay:
         except DatabaseError:
             self.card_events.extendleft(reversed(events))
             raise
-        for route, items, _, report, updates, _, _ in snapshots:
+        for route, items, _, report, updates, _, _, _ in snapshots:
             if items and route.trace.items[-1] is items[-1]:
                 route.trace.dirty = False
             if updates:
@@ -1337,14 +1338,14 @@ class NativeRelay:
         with self.connect(self.settings) as db, db.write_transaction():
             for session, peer, command, size, reason, at, result in events:
                 self.write_relay_event(db, session, peer, command, size, reason, at, result)
-            for route, items, startup, report, _, _, _ in snapshots:
+            for route, items, startup, report, _, _, _, softsim_startup in snapshots:
                 if items:
-                    route.trace.persist(db, route, items=items)
+                    route.trace.persist(db, route, items=items, softsim_startup=softsim_startup)
                 if startup is not None:
                     self.write_physical_startup(db, route, startup)
                 if report is not None:
                     self.write_physical_card_report(db, route, report)
-        for route, _, _, _, updates, session, access in snapshots:
+        for route, _, _, _, updates, session, access, _ in snapshots:
             self.save_file_diagnostics(route, updates, session, access)
 
     def save_file_diagnostics(self, route, updates, session, access):

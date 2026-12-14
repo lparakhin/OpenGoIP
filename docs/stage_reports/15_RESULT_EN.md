@@ -714,6 +714,26 @@ The USIM template provides the empty 16-byte EF_CFIS record from TS 31.102 and k
 |---|---|
 | SIM-06, SIM-07, SSIM-12 | `python3 tools/check_dev.py` checks the PIN status, the corrected STATUS length, and the initial and updated EF_CFIS record. The targeted `test_native_softsim_admits_*` PostgreSQL tests check the STATUS exchange, read EF_CFIS, and continue to EF_IMSI through both enrolled Remote SIM transports. The `test_softsim_integration` tests cover the existing profile, state, and access contracts. The effect on GSM registration requires a new M26 capture. |
 
+## Preserve the M26 startup APDU trace
+
+APDU10, APDU10-1, and the December 14 VPS report show that line 9011301 reads the global phone book, EF_LI, and EF_VMWI_CPHS before radio registration. The card session starts at 19:01:56 Moscow time. The file summary has 33 commands across 12 targets, including six STATUS commands. It shows a SELECT for EF_AD and no EF_IMSI access. At 19:02:19 the last read completes with `90 00`. At 19:02:45 the first recorded `80 F2 00 00 00` asks for the current DF_GSM information and receives `6C 15`. Five further polls use the same command with intervals of about 26 seconds. The line reports `not_registered` at 19:05:10. The start of the exchange is outside the 24-event window in the VPS report.
+
+Schema 49 retains up to 128 startup events from the current SoftSIM reset independently of the 24 recent events. The report includes both sections in order and includes the job outcome. An unsupported instruction records the command header and its response status. SELECT and file access diagnostics give the interpreted path where available. APDU lengths and on-wire responses follow the existing card contract. [Report command](../SOFTSIM_LAB_EN.md#inspect-file-access) · [Native SIM command contracts](../SIM_COMMAND_CONTRACTS_EN.md)
+
+| Requirements | Verification |
+|---|---|
+| SIM-06, SIM-07, SSIM-12 | `python3 tools/check_dev.py` checks that the startup trace is capped and restarts at card reset. The two PostgreSQL `test_native_softsim_admits_*` fixtures test that a series of STATUS polls fills the recent trace while the initial selection and rejected instruction remain available in the startup trace. The SoftSIM migration fixture verifies that an existing recent trace survives the upgrade. A new M26 trace is required to locate the first startup divergence and establish the cause of the missing IMSI read. |
+
+## GSM and UICC command sets on the same SoftSIM
+
+APDU11 shows the same `usim-aka-v1` card marked Registered after GSM startup. SELECT gives `9F 0F` for DF_GSM/EF_IMSI and `9F 17` for DF_TELECOM. Both IMSI reads return `90 00`. The card also accepts updates to EF_LOCI, EF_Kc, and EF_BCCH. SELECT for optional DF_GSM files such as `6FCB` returns `94 04` during this working exchange. These status words and file paths identify the GSM SIM command set. APDU10 shows class `00` with `61xx` staging, FCP on GET RESPONSE, and class `80` for UICC STATUS on the M26. The PDFs record card operations and do not establish the Long or Short Command transport setting.
+
+The native adapter selects the GSM or UICC command set from the command class with any admitted hardware profile. Previously, a selected hardware profile could disable the GSM command set on a USIM. The same subscriber can use either set. Each set has independent selection and pending response state. [SoftSIM guide](../SOFTSIM_LAB_EN.md#assign-softsim-to-an-enrolled-goip-line) · [Native adapter](../../goipcontrol/native_softsim.py)
+
+| Requirements | Verification |
+|---|---|
+| SIM-06, SIM-07, SSIM-12 | The two automatic PostgreSQL fixtures and `test_native_usim_accepts_gsm_and_uicc_classes_with_an_explicit_profile` read the same IMSI through both `A0` and `00` in one card session. They cover plain TCP Long Command, encrypted TCP Short Command, and a selected hardware profile. The M26 capture still needs an IMSI read and a fresh gateway cellular registration report. |
+
 ## SoftSIM session file access
 
 The SoftSIM details show the target of each observed SELECT, read, update, and STATUS operation. A rejected SELECT identifies its attempted target. A later READ uses the card's actual selection. The private runtime directory retains summaries for the latest three card sessions. The native relay records metadata only and preserves the card response. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-file-access) · [File diagnostics](../../goipcontrol/card_updates.py)

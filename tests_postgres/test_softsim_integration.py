@@ -411,14 +411,17 @@ class SoftSimMigrationTests(PostgresCase):
                                "VALUES('job','binding',1,'line','sim',3,1,clock_timestamp(),clock_timestamp()) "
                                "RETURNING fence").fetchone()
             db.execute("INSERT INTO native_sim_routes (binding_id,generation,job_id,attempt_id,line_session,"
-                       "softsim_fence,reset_at,closed_at) VALUES('binding',1,'job','attempt','old',?,"
-                       "clock_timestamp(),clock_timestamp())", (grant['fence'],))
+                       "softsim_fence,reset_at,closed_at,apdu_trace) VALUES('binding',1,'job','attempt','old',?,"
+                       "clock_timestamp(),clock_timestamp(),'[{\"kind\":\"reset\"}]')", (grant['fence'],))
         migrate(self.settings)
         with Connection(self.settings) as db:
             profile = db.execute("SELECT smsc,enabled,revision FROM softsim_profiles WHERE sim_id='sim'").fetchone()
             self.assertEqual(profile, {'smsc': '', 'enabled': True, 'revision': 3})
-            route = db.execute("SELECT card_started_at,reset_at FROM native_sim_routes WHERE binding_id='binding'").fetchone()
+            route = db.execute("SELECT card_started_at,reset_at,apdu_trace,softsim_startup_trace FROM native_sim_routes "
+                               "WHERE binding_id='binding'").fetchone()
             self.assertEqual(route['card_started_at'], route['reset_at'])
+            self.assertEqual(route['apdu_trace'], [{'kind': 'reset'}])
+            self.assertEqual(route['softsim_startup_trace'], [])
 
     def test_migration_from_pcsc_preserves_reader_and_bank_records(self):
         migrate(self.settings, target=9)

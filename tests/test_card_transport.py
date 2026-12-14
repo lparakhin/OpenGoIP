@@ -2,7 +2,7 @@ from hashlib import sha256
 import json
 import unittest
 
-from goipcontrol.card_diagnostics import Trace
+from goipcontrol.card_diagnostics import SOFTSIM_STARTUP_TRACE_LIMIT, Trace
 from goipcore.card_transport import ATR, T0Command, response_apdu, short_apdu
 from tools.sim_startup_capture import summarize
 
@@ -118,3 +118,19 @@ class CardTransportTests(unittest.TestCase):
         directory, missing = session['items']
         self.assertEqual(directory['operations']['status'], {'attempts': 1, 'rejected': 0, 'last_status': '6C 15'})
         self.assertEqual(missing['operations']['select'], {'attempts': 1, 'rejected': 1, 'last_status': '6A 82'})
+
+    def test_softsim_startup_trace_keeps_first_events_and_resets_with_card(self):
+        trace = Trace()
+        trace.reset(local=True)
+        select = bytes.fromhex('00a40804047fff6fad')
+        trace.local_exchange(select, b'\x61\x15', (select, b'\x61\x15', None),
+                             ('select', '3F00/7FFF/6FAD', 'EF_AD', b'\x61\x15'))
+        self.assertEqual(trace.softsim_startup[1]['file_path'], '3F00/7FFF/6FAD')
+        command = bytes.fromhex('80f2000000')
+        for _ in range(SOFTSIM_STARTUP_TRACE_LIMIT):
+            trace.local_exchange(command, b'\x6c\x15', (command, b'\x6c\x15', None))
+        self.assertEqual(len(trace.softsim_startup), SOFTSIM_STARTUP_TRACE_LIMIT)
+        self.assertEqual(trace.softsim_startup[0]['kind'], 'reset')
+        self.assertNotIn('00 A4 08 04 04', [event['code'] for event in trace.items])
+        trace.reset(local=True)
+        self.assertEqual([event['kind'] for event in trace.softsim_startup], ['reset'])

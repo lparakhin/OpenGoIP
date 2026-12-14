@@ -67,6 +67,7 @@ MIGRATIONS = (
     Migration(46, '046_admin_managed_integrations.sql'),
     Migration(47, '047_login_throttles.sql'),
     Migration(48, '048_line_radio.sql'),
+    Migration(49, '049_softsim_startup_trace.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

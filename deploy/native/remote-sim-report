@@ -101,7 +101,8 @@ ORDER BY (b.desired_state='bound') DESC, b._row_order DESC LIMIT 5;
 \echo 'Most recent SoftSIM APDU trace on this GoIP line'
 WITH latest AS (
     SELECT b.desired_state='bound' AND b.generation=r.generation AS current_assignment,
-           r.closed_at, r.apdu_trace
+           r.closed_at, r.apdu_trace,
+           COALESCE(to_jsonb(r)->'softsim_startup_trace', '[]'::jsonb) AS startup_trace
     FROM remote_sim_credentials g
     JOIN lines l ON l.device_id=g.device_id AND l.ordinal=g.ordinal
     JOIN bindings b ON b.line_id=l.id
@@ -112,10 +113,30 @@ WITH latest AS (
 SELECT r.current_assignment, r.closed_at IS NOT NULL AS exchange_closed,
        (e.item->>'at')::timestamptz AS at, e.item->>'direction' AS direction,
        e.item->>'kind' AS kind, e.item->>'bytes' AS bytes,
-       COALESCE(e.item->>'wire_hex',e.item->>'code') AS hex
+       COALESCE(e.item->>'wire_hex',e.item->>'code') AS hex, e.item->>'file_path' AS card_path
 FROM latest r
-CROSS JOIN LATERAL jsonb_array_elements(r.apdu_trace) WITH ORDINALITY AS e(item,pos)
-ORDER BY e.pos;
+CROSS JOIN LATERAL (
+    SELECT 0 AS part, entry.item, entry.pos
+    FROM jsonb_array_elements(r.startup_trace) WITH ORDINALITY AS entry(item,pos)
+    UNION ALL
+    SELECT 1 AS part, entry.item, entry.pos
+    FROM jsonb_array_elements(r.apdu_trace) WITH ORDINALITY AS entry(item,pos)
+    WHERE (r.startup_trace='[]'::jsonb OR entry.item->>'at'>=r.startup_trace->0->>'at')
+      AND NOT r.startup_trace @> jsonb_build_array(entry.item)
+) AS e
+ORDER BY e.part, e.pos;
+
+\echo 'Latest SoftSIM assignment outcome'
+SELECT r.reset_at, r.card_at, r.closed_at, a.lease_until, j.status AS job, j.reason
+FROM remote_sim_credentials g
+JOIN lines l ON l.device_id=g.device_id AND l.ordinal=g.ordinal
+JOIN bindings b ON b.line_id=l.id
+JOIN native_sim_routes r ON r.binding_id=b.id
+JOIN jobs j ON j.id=r.job_id
+JOIN job_attempts a ON a.id=r.attempt_id
+WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint AND r.softsim_fence IS NOT NULL
+ORDER BY (b.desired_state='bound' AND b.generation=r.generation) DESC,
+         COALESCE(r.closed_at,r.observed_at) DESC, r.binding_id LIMIT 1;
 
 \echo 'Last cellular report received from the gateway (may be from an earlier exchange)'
 SELECT o.observed_at, o.registration AS reported_registration
