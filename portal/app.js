@@ -610,6 +610,8 @@ function networkRadio(report){
 
 const cardExchangeTime=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',
     minute:'2-digit',second:'2-digit',fractionalSecondDigits:3,timeZone:'Europe/Moscow'});
+const cardCommandTime=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',
+    fractionalSecondDigits:3,timeZone:'Europe/Moscow'});
 const cardExchangeNotes={
     fragment:['Data fragment','Unclassified bytes in the card exchange.'],
     procedure:['Procedure byte','Controls the T=0 transfer of command or response data.'],
@@ -620,6 +622,8 @@ const cardExchangeNotes={
 };
 const gsmFileNames={
     '3F00':'MF','7F10':'DF.TELECOM','7F20':'DF.GSM','2FE2':'EF.ICCID','6F07':'EF.IMSI',
+    '2F05':'EF.PL','6F05':'EF.LP','6F11':'EF.VMWI.CPHS','6F14':'EF.SPN.CPHS','6F16':'EF.INFO.CPHS',
+    '6F18':'EF.SPN.SHORT.CPHS','6FC6':'EF.OPL','6FCB':'EF.CFIS',
     '6F20':'EF.Kc','6F30':'EF.PLMNsel','6F31':'EF.HPPLMN','6F38':'EF.SST','6F3B':'EF.FDN','6F3C':'EF.SMS',
     '6F40':'EF.MSISDN','6F42':'EF.SMSP','6F43':'EF.SMSS','6F46':'EF.SPN','6F52':'EF.KcGPRS','6F53':'EF.LOCIGPRS',
     '6F74':'EF.BCCH','6F78':'EF.ACC','6F7B':'EF.FPLMN','6F7E':'EF.LOCI','6FAD':'EF.AD',
@@ -691,7 +695,7 @@ function cardSelectFile(item,cla,header){
         !item.wire_hex.startsWith(header+' '))return '';
     const fid=item.wire_hex.slice(-5).replace(' ','');
     // The GSM names apply to the legacy A0 class. A UICC can reuse a file ID.
-    const known=Object.hasOwn(gsmFileNames,fid)&&(cla==='A0'||['3F00','2FE2','6F3C','6F42','6F43'].includes(fid));
+    const known=Object.hasOwn(gsmFileNames,fid)&&(cla==='A0'||['3F00','2FE2','2F05','6F3C','6F42','6F43'].includes(fid));
     return known?`${gsmFileNames[fid]} (${fid})`:`file ${fid}`;
 }
 
@@ -731,7 +735,8 @@ function describeCardExchange(items){
         pendingWrite=ins==='D6'||ins==='DC'?index:null;
         const length=parseInt(p3,16);
         channel=cla==='A0'?'SIM':cla[1];
-        const file=item.file_path||selections.get(channel)||'the selected file';
+        const path=item.file_path&&item.file_name?`${item.file_name.replaceAll('_','.')} (${item.file_path})`:item.file_path;
+        const file=path||selections.get(channel)||'the selected file';
         if((cla==='80'||cla==='A0')&&ins==='10')return ['TERMINAL PROFILE',`Reports ${length} bytes of terminal capabilities to the card.`];
         if(/^0[0-3] 20 00 01 00$/.test(header))return ['VERIFY PIN','Queries the remaining PIN1 attempts without sending a PIN.'];
         if(/^0[0-3] 2C 00 01 00$/.test(header))return ['UNBLOCK PIN','Queries the remaining PUK1 attempts without sending a PUK.'];
@@ -744,9 +749,10 @@ function describeCardExchange(items){
         }
         switch(ins){
         case 'A4':
-            pendingSelection=item.file_path||cardSelectFile(item,cla,header);
+            pendingSelection=path||cardSelectFile(item,cla,header);
             if(!pendingSelection)return ['SELECT','Selects a file, directory, or application.'];
             if(previousSelection===pendingSelection)return ['SELECT',`Repeats selection of ${pendingSelection} before a status word was observed.`];
+            if(item.file_description)return ['SELECT',`Selects ${pendingSelection}. ${item.file_description}`];
             const purpose=Object.hasOwn(cardFilePurposes,pendingSelection)?`, ${cardFilePurposes[pendingSelection]}`:'';
             return ['SELECT',`Selects ${pendingSelection}${purpose}.`];
         case 'C0': return ['GET RESPONSE',`Requests up to ${length||256} bytes from the preceding command.`];
@@ -755,7 +761,7 @@ function describeCardExchange(items){
             const high=parseInt(p1,16),low=parseInt(p2,16);
             const shortId=cla!=='A0'&&(high&0x80);
             const offset=shortId?low:(high<<8)+low;
-            const target=shortId?`short file ID ${high&0x1f}`:file;
+            const target=shortId&&!path?`short file ID ${high&0x1f}`:file;
             return ins==='B0'?['READ BINARY',`Reads up to ${length||256} bytes at offset ${offset} in ${target}.`]:
                 ['UPDATE BINARY',`Writes ${length} bytes at offset ${offset} in ${target}.`];
         }
@@ -1915,25 +1921,82 @@ async function submitSoftsim(form){
 }
 const softsimAccessSessions=new WeakMap();
 const fileAccessOperations={select:'Select',read:'Read',write:'Write',status:'Status'};
+const missingFile=item=>['94 04','6A 82'].includes(item.operations.select?.last_status);
+
+function sessionApduLog(session){
+  if(!session.apdus?.length)return '';
+  const files=new Map(session.items.map(item=>[item.path,item.name?.replaceAll('_','.')]));
+  const kinds={sim_gsm:'SIM GSM',usim_gsm:'USIM GSM',aka:'AKA',aka_sync:'AUTS',select:'SELECT'};
+  const total=session.apdu_total;
+  const count=session.apdus.length<total?`last ${session.apdus.length} of ${total}`:total;
+  const rows=session.apdus.map(entry=>{
+    const {at,header,status,file_path:path,response_kind:kind}=entry;
+    const ins=header.slice(3,5);
+    const [label]=describeCardExchange([{kind:'command',code:header}])[0];
+    const file=files.get(path);
+    const important=['88','D6','DC'].includes(ins)||(ins==='C0'&&kind!=='select');
+    let result=kind?kinds[kind]:'';
+    if(ins==='88'&&/^0[0-3] 88 00 81 22$/.test(header)){
+      if(status==='61 10')result='AUTS ready';
+      if(status==='61 35')result='AKA ready';
+    }
+    return `<li${important?'':' data-routine'}>
+      <time datetime="${esc(at)}" title="${esc(at)}">${esc(cardCommandTime.format(new Date(at)))}</time>
+      <span><strong>${esc(label)}${file?' · '+esc(file):''}${result?' · '+esc(result):''}</strong>
+        ${path?`<small>${esc(path)}</small>`:''}</span>
+      <code>${esc(header)}</code>
+      ${status?`<code title="${esc(cardStatusMeaning(status,header))}">${esc(status)}</code>`:'<span class="badge warn">Incomplete</span>'}
+    </li>`;
+  }).join('');
+  return `<details class="softsim-startup softsim-apdus"><summary>APDU log · ${count}</summary>
+    <div class="softsim-file-summary">
+      <label><input type="checkbox" data-apdu-focus>Authentication, writes and failed GET RESPONSE</label>
+      <button type="button" class="small" data-download-apdus>Download APDU log</button>
+    </div>
+    <p>Oldest first · Moscow time · Command · Header · Status word</p>
+    <ol>${rows}</ol><p class="muted" hidden>No matching commands in this log.</p>
+    <small>Download includes all retained commands for this session without command or response data.</small></details>`;
+}
+
+function downloadSessionApdus(session){
+  const names=new Map(session.items.map(item=>[item.path,item.name?.replaceAll('_','.')]));
+  // Export only command metadata. EF updates in the same API response can contain keys.
+  const lines=[`SoftSIM reset ${session.at} | ${session.apdus.length} of ${session.apdu_total} commands`,
+    'Time | Header | SW | File path | File | GET RESPONSE source | Split command started'];
+  for(const entry of session.apdus){
+    lines.push([entry.at,entry.header,entry.status??'incomplete',entry.file_path,names.get(entry.file_path),
+      entry.response_kind,entry.started_at].join(' | '));
+  }
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));
+  link.download=`softsim-apdu-${new Date(session.at).toISOString().replaceAll(':','-')}.txt`;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
 
 function showSoftsimAccessRows(section,index){
   const session=softsimAccessSessions.get(section)?.[index];
   const output=section.querySelector('[data-file-access-rows]');
   if(!session)return;
-  const warning=session.truncated?'<p class="warning">File target limit reached. This session list is incomplete.</p>':'';
+  const log=sessionApduLog(session);
   if(!session.items.length){
-    output.innerHTML='<p class="muted">No file commands have been observed in this session.</p>';
+    output.innerHTML=log+'<p class="muted">No file commands have been observed in this session.</p>';
     return;
   }
+  const warning=session.truncated?'<p class="warning">File target limit reached. This session list is incomplete.</p>':'';
   const targets=session.items.length;
-  output.innerHTML=`${warning}<p class="muted">${targets} file target${targets===1?'':'s'} ·
-    ${session.observed} command${session.observed===1?'':'s'}</p>
+  const missing=session.items.filter(missingFile).length;
+  output.innerHTML=`${log}${warning}<div class="softsim-file-summary"><span class="muted">${targets} file target${targets===1?'':'s'} ·
+    ${session.observed} file operation${session.observed===1?'':'s'}</span>
+    ${missing?`<label><input type="checkbox" data-missing-files>Only files not found (${missing})</label>`:''}</div>
     <table class="softsim-file-access"><thead><tr><th scope="col">File</th><th scope="col">Operations</th></tr></thead>
-      <tbody>${session.items.map(item=>`<tr><th scope="row">
+      <tbody>${session.items.map(item=>`<tr${missingFile(item)?' data-not-found':''}><th scope="row">
         ${item.name?`<strong>${esc(item.name.replaceAll('_','.'))}</strong>`:''}<code>${esc(item.path)}</code>
+        ${item.file_description?`<small>${esc(item.file_description)}</small>`:''}
       </th><td><ul>${Object.entries(fileAccessOperations).filter(([key])=>item.operations[key]).map(([key,label])=>{
         const {attempts,rejected,last_status}=item.operations[key];
-        return `<li><strong>${label} · ${attempts}</strong><small>Last SW ${esc(last_status)}${rejected?` · ${rejected} rejected`:''}</small></li>`;
+        const badge=key==='select'&&missingFile(item)?' <span class="badge warn">Not found</span>':'';
+        return `<li><strong>${label} · ${attempts}</strong>${badge}<small>Last SW ${esc(last_status)}${rejected?` · ${rejected} rejected`:''}</small></li>`;
       }).join('')}</ul></td></tr>`).join('')}</tbody></table>`;
 }
 
@@ -1987,8 +2050,22 @@ async function showSoftsimFiles(section){
 document.addEventListener('change',event=>{
   if(event.target.matches('[data-file-access-session]'))showSoftsimAccessRows(
     event.target.closest('[data-softsim-ef]'),event.target.selectedIndex);
+  if(event.target.matches('[data-missing-files]')){
+    const rows=event.target.closest('[data-file-access-rows]').querySelectorAll('tbody tr:not([data-not-found])');
+    for(const row of rows)row.hidden=event.target.checked;
+  }
+  if(event.target.matches('[data-apdu-focus]')){
+    const log=event.target.closest('.softsim-apdus');
+    for(const row of log.querySelectorAll('[data-routine]'))row.hidden=event.target.checked;
+    log.querySelector('ol + p').hidden=!!log.querySelector('li:not([hidden])');
+  }
 });
 document.addEventListener('click',event=>{
+  if(event.target.closest('[data-download-apdus]')){
+    const section=event.target.closest('[data-softsim-ef]');
+    const index=section.querySelector('[data-file-access-session]').selectedIndex;
+    downloadSessionApdus(softsimAccessSessions.get(section)[index]);
+  }
   if(event.target.closest('[data-close]'))clearSoftsimInputs($('#softsim-form'));
   const refresh=event.target.closest('[data-ef-refresh]');
   if(refresh){void showSoftsimFiles(refresh.closest('[data-softsim-ef]'));return;}

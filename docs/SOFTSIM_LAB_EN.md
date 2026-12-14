@@ -207,9 +207,38 @@ Open the SoftSIM details and select **Refresh diagnostics** after a test run. **
 
 Each row gives the full card file path when it is known. The same file ID in DF_GSM and ADF_USIM has a separate row. **Read** and **Write** show actual read and update commands. A failed SELECT can have only the **Select** label. Each operation gives the number of attempts, the number rejected, and the last status word. The status `6C xx` gives the expected response length and does not increase the rejection count.
 
+Use **Only files not found** to show targets whose last SELECT returned `94 04` or `6A 82`. The count gives the number of paths. Three failed attempts at one path count as one target. The filter excludes errors for access conditions, record numbers and response lengths. A name describes the requested path even when the file is absent. A failed relative SELECT shows the search directory. It cannot prove where the file exists.
+
+The APDU view uses the full path to resolve names, including reads with a short file ID. For example, `6F05` is EF.LP under DF.GSM and EF.LI under ADF.USIM. The VPS report gives the path and the name recorded with a new command. The portal can also identify a known path in an older trace. A trace without a recorded path can have less detail.
+
 The list includes commands that reach the virtual card through Remote SIM. Some GoIP firmware handles file operations locally. The server cannot observe those commands. The private runtime directory retains metadata for the last three sessions, with up to 1,024 distinct file targets in each session. The portal gives a warning if a session reaches this limit. The access list contains no read or write payloads. [SIM startup evidence](SIM_STARTUP_EVIDENCE_EN.md)
 
+### Inspect the APDU sequence for a card session
+
+1. In **SoftSIM**, open the card and select **Refresh diagnostics**. Select **Card session** by reset time. Each reset starts a session, even if the binding stays the same.
+2. Expand **APDU log**. The oldest retained command appears first. The portal shows Moscow time. A split T=0 command has one row. **Incomplete** means the card requested data and the log has no final status for this command.
+3. Use **Authentication, writes and failed GET RESPONSE** to check the sequence around an authentication request. A result marked **AKA ready** or **AUTS ready** is available on the card. Look for a successful GET RESPONSE on the same logical channel. Its label identifies the result. Check the cellular report separately for registration.
+4. Select **Download APDU log** before you restart Remote SIM or install an update. The text file contains all retained commands for the selected session, even with the filter on. It gives UTC timestamps, headers, status words, known paths and names, and the source of each identified GET RESPONSE. It excludes command bodies, response bodies and EF contents.
+
+The private runtime directory holds the last 512 commands per session for the latest three sessions per card. The log shows the retained and total counts if older commands have expired. The file table counts file operations across the session. It excludes authentication and GET RESPONSE. The APDU sequence does not change the virtual profile. A Remote SIM service restart removes the sequence.
+
 Run `bash deploy/native/remote-sim-report <GoIP line wire ID> <SIM Bank slot wire ID>` to see the startup APDU trace and the latest exchange events for the SoftSIM assignment. The startup trace keeps the first 128 events from the current card reset. Periodic STATUS commands cannot overwrite these events. The trace gives the APDU headers, known target paths, and card status words, including `6D 00` for an unsupported instruction. It does not include PIN data, authentication payloads, or subscriber file data. The report also gives the assignment outcome and closing time. The slot ID selects the physical SIM Bank section of the report.
+
+### GSM file requests in SIM15
+
+The SIM15 capture had 13 unsuccessful selections of 11 targets. Three requests used `6F16`. The other ten targets had one request each. The table gives implementation options. Diagnostic labels do not change the virtual card or its service tables.
+
+| Target | Meaning and implementation option |
+|---|---|
+| `3F00/7F20/6F05` | EF.LP is mandatory for SIM. Give this file first priority. Use a transparent file with at least one one-byte language code. Start with `FF` for an unused entry. Permit READ always and UPDATE with CHV1. Keep the two-byte USIM language codes in EF.LI separate. |
+| `3F00/2F05` | EF.PL is optional for SIM and mandatory for UICC. The UICC tree already has it. Share that path with the SIM tree. Each unused entry is `FF FF`. Permit READ always and UPDATE with PIN. |
+| `3F00/7F20/6F11` | EF.VMWI.CPHS gives the voice message indicators. The UICC tree already exposes this path. The SIM interface can use the same one-byte file with the initial value `55`. |
+| `3F00/7F20/6F14`, `6F18`, `6F16` | CPHS operator name, short name and service information. Confirm the CPHS phase and issuer data before enabling services. CPHS is separate from the mandatory 3GPP SIM files. |
+| `3F00/7F20/6FC6` | EF.OPL is optional. It requires EF.PNN (`6FC5`). Use fixed records of at least eight bytes for OPL and three for PNN. Check services 51 and 52 and the issuer's name references. Permit READ always and UPDATE with ADM. |
+| `3F00/7F20/6FCB` | EF.CFIS is optional. Check service 55. Use one fixed 16-byte record per profile. For profile 1 without forwarding, use `01 00` and 14 bytes of `FF`. READ and UPDATE require CHV1. |
+| `6F19`, `7F66`, `7F40` from DF.GSM | The identification of `6F19` as CPHS information numbers is uncertain. The two directory IDs have no confirmed application in this trace. Obtain a file description and access rules before implementation. |
+
+See [3GPP TS 51.011, sections 10.1.2, 10.3.1, 10.3.41, 10.3.42, 10.3.46 and Annex D](https://www.3gpp.org/dynareport/51011.htm), [ETSI TS 102 221, section 13.3](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/17.00.00_60/ts_102221v170000p.pdf) and the [Android CPHS file identifiers](https://github.com/LineageOS/android_frameworks_opt_telephony/blob/lineage-22.2/src/java/com/android/internal/telephony/uicc/IccConstants.java).
 
 ## Inspect EF writes
 

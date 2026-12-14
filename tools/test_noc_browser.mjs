@@ -483,7 +483,9 @@ try {
     {...startupCommand('80 10 00 00 12'),bytes:23},startupStatus('90 00'),
     startupCommand('00 20 00 01 00'),startupStatus('63 C3'),
     startupCommand('00 2C 00 01 00'),startupStatus('63 CA'),
-    startupCommand('00 A4 08 04 04','3F00/7FFF/6F07'),startupStatus('61 18'),
+    {...startupCommand('A0 A4 00 00 02','3F00/7F20/6F05'),file_name:'EF_LP',file_description:'GSM language preference in one-byte codes'},startupStatus('94 04'),
+    {...startupCommand('00 A4 08 04 04','3F00/7FFF/6F05'),file_name:'EF_LI'},startupStatus('61 16'),
+    {...startupCommand('00 A4 08 04 04','3F00/7FFF/6F07'),file_name:'EF_IMSI'},startupStatus('61 18'),
   ];
   const startupPath=/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/;
   await page.route(startupPath,route=>route.fulfill({json:{connected:true,startup,items:[
@@ -495,15 +497,17 @@ try {
   await refreshTrace.click();
   await apdu.getByText('SoftSIM startup · No full IMSI read in these events',{exact:true}).click();
   await apdu.getByText('TERMINAL PROFILE',{exact:true}).waitFor();
+  await apdu.getByText('Selects EF.LP (3F00/7F20/6F05). GSM language preference in one-byte codes',{exact:true}).waitFor();
+  await apdu.getByText('Selects EF.LI (3F00/7FFF/6F05).',{exact:true}).waitFor();
   await apdu.getByText(/^PIN1 attempts remaining · 3/).waitFor();
   await apdu.getByText(/^PUK1 attempts remaining · 10/).waitFor();
   await apdu.getByText(/^STATUS length probe/).waitFor();
   await apdu.getByText('UPDATE BINARY header',{exact:true}).waitFor();
   await apdu.getByText(/^SoftSIM requested the command data/).waitFor();
-  startup.push(startupCommand('00 B0 00 00 09','3F00/7FFF/6F07'),{...startupStatus('90 00'),bytes:12});
+  startup.push({...startupCommand('00 B0 87 00 09','3F00/7FFF/6F07'),file_name:'EF_IMSI'},{...startupStatus('90 00'),bytes:12});
   await refreshTrace.click();
   await apdu.getByText('SoftSIM startup · IMSI read confirmed',{exact:true}).click();
-  await apdu.getByText('Reads up to 9 bytes at offset 0 in 3F00/7FFF/6F07.',{exact:true}).waitFor();
+  await apdu.getByText('Reads up to 9 bytes at offset 0 in EF.IMSI (3F00/7FFF/6F07).',{exact:true}).waitFor();
   await page.unroute(startupPath);
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
   const assignedLine=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture gateway'}).filter({
@@ -706,7 +710,7 @@ try {
   await softsimRow.getByRole('button',{name:'Disable',exact:true}).waitFor();
   await softsimRow.getByText('SIM / USIM',{exact:true}).waitFor();
   await softsimRow.getByRole('button',{name:'Browser SoftSIM',exact:true}).click();
-  await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
+  await page.locator('#modal').getByText('3B 07 80 31 E0 73 F6 21 13',{exact:true}).waitFor();
   await page.locator('#modal').getByText('+12025550123',{exact:true}).waitFor();
   await page.locator('#modal').getByText('SIM / USIM',{exact:true}).waitFor();
   await page.locator('#modal').getByText('No successful EF write has been observed in this relay run.',{exact:true}).waitFor();
@@ -717,9 +721,19 @@ try {
     written_hex:'00',contents_hex:'12 34 56 78 62 F2 10 01 B3 FF 00'};
   const completed={attempts:1,rejected:0,last_status:'90 00'};
   const access_sessions=[
-    {...session,observed:3,truncated:false,items:[
+    {...session,observed:7,truncated:false,apdu_total:5,apdus:[
+      {at:session.at,header:'00 88 00 81 22',status:'61 35'},
+      {at:session.at,header:'00 C0 00 00 35',status:'90 00',response_kind:'aka'},
+      {at:session.at,header:'A0 A4 00 00 02',status:'94 04',file_path:'3F00/7F20/6F16'},
+      {at:updatedLoci.at,header:'A0 D6 00 0A 01',status:'90 00',file_path:updatedLoci.path},
+      {at:updatedLoci.at,header:'00 88 00 81 22',status:null},
+    ],items:[
       {path:'3F00/7F20/6F7E',name:'EF_LOCI',operations:{read:completed,write:completed}},
-      {path:'3F00/7F20/6FFE',name:null,operations:{select:{attempts:1,rejected:1,last_status:'94 04'}}},
+      {path:'3F00/7F20/6F16',name:'EF_INFO_CPHS',file_description:'CPHS phase and service table',
+        operations:{select:{attempts:3,rejected:3,last_status:'94 04'}}},
+      {path:'3F00/7F20/7F66',name:null,file_description:'Unidentified directory requested from DF.GSM.',
+        operations:{select:{attempts:1,rejected:1,last_status:'94 04'}}},
+      {path:'3F00/7FFF/6FFE',name:null,operations:{select:{attempts:1,rejected:1,last_status:'6A 82'}}},
     ]},
     {id:'fixture-previous-session',at:'2026-01-17T09:00:00.000Z',observed:1,truncated:false,items:[
       {path:'3F00/7F20',name:'DF_GSM',operations:{select:{...completed,last_status:'9F 16'}}},
@@ -737,8 +751,32 @@ try {
   await lociAccess.getByText('Read · 1',{exact:true}).waitFor();
   await lociAccess.getByText('Write · 1',{exact:true}).waitFor();
   await fileAccess.getByText('Last SW 94 04 · 1 rejected',{exact:true}).waitFor();
+  const cphs=fileAccess.getByRole('row').filter({hasText:'EF.INFO.CPHS'});
+  await cphs.getByText('CPHS phase and service table',{exact:true}).waitFor();
+  await cphs.getByText('Last SW 94 04 · 3 rejected',{exact:true}).waitFor();
+  await cphs.getByText('Not found',{exact:true}).waitFor();
+  const onlyMissing=page.getByRole('checkbox',{name:'Only files not found (3)'});
+  await onlyMissing.check();
+  await lociAccess.waitFor({state:'hidden'});
+  assert.equal(await fileAccess.locator('tbody tr:visible').count(),3);
+  await fileAccess.getByText('Unidentified directory requested from DF.GSM.',{exact:true}).waitFor();
+  await capture('softsim-file-access');
+  await onlyMissing.uncheck();
+  await lociAccess.waitFor();
+  const apduLog=page.locator('#modal .softsim-apdus');
+  await apduLog.getByText('APDU log · 5',{exact:true}).click();
+  await apduLog.getByText('GET RESPONSE · AKA',{exact:true}).waitFor();
+  await apduLog.getByText('Incomplete',{exact:true}).waitFor();
+  await apduLog.getByRole('checkbox').check();
+  assert.equal(await apduLog.locator('li:visible').count(),4);
+  const [exported]=await Promise.all([page.waitForEvent('download'),apduLog.getByText('Download APDU log').click()]);
+  const apduText=await readFile(await exported.path(),'utf8');
+  assert.ok(apduText.includes('00 C0 00 00 35 | 90 00')&&apduText.includes('EF.INFO.CPHS'));
+  assert.ok(!apduText.includes(updatedLoci.contents_hex)&&!apduText.includes(updatedKc.contents_hex));
+  await capture('softsim-apdu-history');
   const accessSelector=page.locator('#modal').getByLabel('Card session',{exact:true});
   await accessSelector.selectOption('1');
+  assert.equal(await apduLog.count(),0);
   await fileAccess.getByText('DF.GSM',{exact:true}).waitFor();
   assert.equal(await fileAccess.getByText('EF.LOCI',{exact:true}).count(),0);
   const previous=page.locator('#modal .ef-previous');

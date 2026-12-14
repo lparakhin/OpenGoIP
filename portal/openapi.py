@@ -386,16 +386,31 @@ file_operation = request({
     'rejected': {'type': 'integer', 'minimum': 0},
     'last_status': string(limit=5),
 }, ('attempts', 'rejected', 'last_status'))
+file_description = string('Diagnostic purpose of the requested path. A label does not confirm file access.', 160)
 schemas['SoftSIMFileAccess'] = request({
     'path': string('Path, application identifier, or short file identifier targeted by the APDU.', 650),
     'name': {'anyOf': [string(), {'type': 'null'}]},
+    'file_description': file_description,
     'operations': request({name: file_operation for name in ('select', 'read', 'write', 'status')}),
 }, ('path', 'name', 'operations'))
+schemas['SoftSIMSessionAPDU'] = request({
+    'at': string('Time the card processed the command or requested its data.', format='date-time'),
+    'started_at': string('Time the card requested the body of a split command.', format='date-time'),
+    'header': string('Command header without its body.', 14),
+    'status': {'type': ['string', 'null'], 'maxLength': 5,
+               'description': 'Card status word. Null if the card is waiting for the command data.'},
+    'file_path': string(limit=650),
+    'response_kind': {'enum': ['select', 'sim_gsm', 'usim_gsm', 'aka', 'aka_sync'],
+                      'description': 'Origin of a successful GET RESPONSE on this channel.'},
+}, ('at', 'header', 'status'))
 schemas['SoftSIMFileAccessSession'] = request({
     'id': string(limit=32), 'at': string(format='date-time'),
     'observed': {'type': 'integer', 'minimum': 0},
     'truncated': {'type': 'boolean', 'description': 'The session reached the limit of unique file targets.'},
     'items': {'type': 'array', 'maxItems': 1024, 'items': {'$ref': '#/components/schemas/SoftSIMFileAccess'}},
+    'apdu_total': {'type': 'integer', 'minimum': 0, 'description': 'Command count including a pending header.'},
+    'apdus': {'type': 'array', 'maxItems': 512, 'items': {'$ref': '#/components/schemas/SoftSIMSessionAPDU'},
+              'description': 'Most recent commands in order. Excludes command and response bodies.'},
 }, ('id', 'at', 'observed', 'truncated', 'items'))
 paths[softsim_file_updates]['get']['responses']['200']['content']['application/json']['schema'] = request({
     'session': {'anyOf': [request({'id': string(limit=32), 'at': string(format='date-time')}, ('id', 'at')),
@@ -981,14 +996,19 @@ apdu_fields = {
     'bytes': {'type': 'integer', 'minimum': 0},
     'code': {'type': ['string', 'null'], 'maxLength': 14},
 }
+apdu_file_fields = {
+    'file_path': string(limit=1024),
+    'file_name': string('Name for the complete card path, including known files that failed selection.', 64),
+    'file_description': file_description,
+}
 paths['/api/v1/lines/{id}/apdu']['get']['responses']['200']['content']['application/json']['schema'] = request({
     'connected': {'type': 'boolean'},
     'previous_assignment': {'const': True, 'description': 'The entries belong to an earlier assignment.'},
     'startup': {'type': 'array', 'maxItems': 128, 'description': 'First events after the latest SoftSIM reset on this assignment. '
                 'Only headers, procedure bytes, status words, metadata and file paths are included.',
-                'items': request({**apdu_fields, 'file_path': string(limit=1024)}, apdu_fields)},
+                'items': request({**apdu_fields, **apdu_file_fields}, apdu_fields)},
     'items': {'type': 'array', 'maxItems': 24, 'items': request({
-        **apdu_fields, 'wire_hex': {'type': 'string', 'maxLength': 776},
+        **apdu_fields, **apdu_file_fields, 'wire_hex': {'type': 'string', 'maxLength': 776},
         'update_id': string(limit=32), 'ef_update': {'$ref': '#/components/schemas/EFUpdate'},
     }, apdu_fields)},
 }, ('connected', 'items'))

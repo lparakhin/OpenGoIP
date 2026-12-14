@@ -495,6 +495,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 await send(0, 200 + index, bytes.fromhex(f'a0a4000002{0x6e00 + index:04x}'))
                                 await data(bytes.fromhex('9404'))
                             for sequence, command, status in (
+                                (235, 'a0a40000026f05', '9404'),
+                                (236, 'a0a40000027f66', '9404'),
                                 (136, 'a0a40000026f20', '9f0f'),
                                 (137, 'a0d6000009010203040506070809', '9000'),
                                 (146, 'a0d6000301ab', '9000'),
@@ -516,7 +518,16 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual(access['id'], observed['session']['id'])
                             self.assertFalse(access['truncated'])
                             operations = {item['path']: item['operations'] for item in access['items']}
-                            self.assertEqual(len(operations), 37)
+                            self.assertEqual(len(operations), 39)
+                            missing = next(item for item in access['items'] if item['path'] == '3F00/7F20/6F05')
+                            self.assertEqual(missing['name'], 'EF_LP')
+                            self.assertIn('language preference', missing['file_description'])
+                            self.assertEqual(missing['operations'], {
+                                'select': {'attempts': 1, 'rejected': 1, 'last_status': '94 04'},
+                            })
+                            directory = next(item for item in access['items'] if item['path'] == '3F00/7F20/7F66')
+                            self.assertIsNone(directory['name'])
+                            self.assertIn('Unidentified directory', directory['file_description'])
                             self.assertEqual(operations['3F00/7F20']['select']['last_status'], '9F 17')
                             self.assertEqual(operations['3F00/7F20/6E00'], {
                                 'select': {'attempts': 1, 'rejected': 1, 'last_status': '94 04'},
@@ -530,7 +541,12 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual((update['file_id'], update['path'], update['offset'], update['written_hex']),
                                              ('6F20', '3F00/7F20/6F20', 3, 'AB'))
                             self.assertEqual(update['contents_hex'], '01 02 03 AB 05 06 07 08 09')
-                            trace = admin.get(f'/api/v1/lines/{line}/apdu', params={'sim_id':card}).json()['items']
+                            report = admin.get(f'/api/v1/lines/{line}/apdu', params={'sim_id':card}).json()
+                            trace = report['items']
+                            for window in (report['startup'], trace):
+                                request = next(item for item in window if item.get('file_path') == missing['path'])
+                                self.assertEqual(request['file_name'], missing['name'])
+                                self.assertEqual(request['file_description'], missing['file_description'])
                             self.assertEqual([item['ef_update']['written_hex'] for item in trace if 'ef_update' in item],
                                              ['01 02 03 04 05 06 07 08 09', 'AB'])
                             with Connection(self.settings) as db:
@@ -729,6 +745,18 @@ class RemoteSimRegistrationTests(PostgresCase):
                                              'softsim_gsm_auth_staged', 'softsim_aka_staged'} <= reasons, reasons)
                             self.assertNotIn(gsm.hex(' ').upper(), json.dumps(trace))
                             self.assertNotIn(ck.hex(' ').upper(), json.dumps(trace))
+                            history = admin.get(f'/api/v1/software-sims/{card}/file-updates').json()['access_sessions'][0]
+                            log = history['apdus']
+                            self.assertEqual(history['apdu_total'], len(log))
+                            self.assertEqual([row['response_kind'] for row in log
+                                              if row.get('response_kind', 'select') != 'select'],
+                                             ['usim_gsm', 'sim_gsm', 'aka'])
+                            self.assertEqual([row['file_path'] for row in log if row['header'] == '00 B0 87 00 09'],
+                                             ['3F00/7FFF/6F07'])
+                            self.assertEqual([(row['header'], row['status']) for row in log[-2:]],
+                                             [('00 88 00 81 22', '61 35'), ('00 C0 00 00 35', '90 00')])
+                            for secret in (challenge, autn, ck, ik, gsm, res, bytes.fromhex('31323334')):
+                                self.assertNotIn(secret.hex(' ').upper(), json.dumps(log))
                             # A new command with an unsupported class must not
                             # request a data block or repeat the last response.
                             for seq, request, reply in (
