@@ -54,20 +54,19 @@ An administrator can open **Edit** and select the eye button for Ki or OPc over 
 
 Use **Edit** to change the label, group, identifiers, MSISDN, or MNC length after you release the binding. An identity change creates a credential revision and clears the mutable card files. The SQN retains its last accepted value. Use **Remove** to take the profile out of inventory. If the gateway has already started the binding, release it first. Removal retains the authentication history and prevents reuse of the IMSI in a new SoftSIM profile.
 
-## Use a tested GoIP gateway
+## Assign SoftSIM to an enrolled GoIP line
 
 1. Enroll the gateway line for Remote SIM over TCP with RC4 or TCP with the long data format. Use the existing enrollment if it meets these conditions.
-2. Use the built-in profile for the GoIP-1 configuration below. For other gateways, select a profile for the exact model and firmware with **Use SoftSIM with direct T=0** in **Hardware profile**.
-3. In **SIM bindings**, assign the enabled SoftSIM to the enrolled gateway line in the same group.
-4. Open the binding. **Remote SIM path** shows the gateway profile or connection requirement, the reset result, and the gateway's card report. **Device connections** records the reset and first card response. **Cellular registration** uses the gateway's current GSM report for the assigned card.
+2. In **SIM bindings**, assign the enabled SoftSIM to the enrolled gateway line in the same group. The native listener uses the authenticated Remote SIM connection and its configured data format. **Automatic** in **Hardware profile** works with an empty model and firmware.
+3. Open the binding. **Remote SIM path** shows the connection requirement, the reset result, and the gateway's card report. **Device connections** records the reset and first card response. **Cellular registration** uses the gateway's current GSM report for the assigned card.
 
-A local SoftSIM uses the authenticated GoIP connection without a SIM Bank slot. The adapter implements direct-convention T=0 with full-block INS procedure bytes. Hardware acceptance must cover the gateway's ATR handling, APDU transport, and firmware for this profile. [Native SIM command contracts](SIM_COMMAND_CONTRACTS_EN.md)
+A local SoftSIM uses the authenticated GoIP connection in place of a SIM Bank slot. The native adapter implements direct-convention T=0 with full-block INS procedure bytes. An automatic USIM profile accepts GSM commands with class `A0` and USIM commands in the same card session. A matching tested hardware profile can supply existing gateway-specific behavior. [Native SIM command contracts](SIM_COMMAND_CONTRACTS_EN.md)
 
-For enrolled GHSFVT firmware with **Long Command**, the adapter handles the startup exchange seen on GoIP-1 with the G610 modem. After ATR, it answers the default T=0 `FF 00 FF` request with `00 FF`. For a write command that includes its full body, it returns the status word. For a write header that still needs a body, it sends INS to request the body. [Captured exchange](stage_reports/15_RESULT_EN.md#ghsfvt-long-command-review)
+In **Long Command**, the adapter answers the default T=0 PPS request `FF 00 FF` with `00 FF`. A complete write returns the status word. A write header that still needs a body receives INS. With encrypted TCP and **Short Command**, the adapter uses the T=0 procedure bytes and returns the full PPS reply. Exact modem timing and cellular registration require verification on the installed hardware. [Captured exchange](stage_reports/15_RESULT_EN.md#ghsfvt-long-command-review)
 
 ## Assign SoftSIM on a GHSFVT GoIP-1
 
-Use **Assign SIM** on a one-line GoIP-1 with GHSFVT-1.1-68-2 and G610_V0C.58.0D_T1B. Set **Long Command** on the gateway and in the portal's Remote SIM settings. Use an enrolled TCP line. The server selects the built-in profile from the firmware in inventory or from a successful legacy test on the same line if the firmware field is empty.
+For a one-line GoIP-1 with GHSFVT-1.1-68-2 and G610_V0C.58.0D_T1B, set **Long Command** on the gateway and in the portal's Remote SIM settings. Use an enrolled TCP line. When the firmware is known, the server can use the built-in GoIP-1 startup sequence.
 
 1. Assign the card in **SIM bindings**. If an A200 peer type request is in progress, the server replies with C201 before it sends the modem restart command C40. Otherwise, it sends C91 followed by C40. The SoftSIM sends its ATR in response to A50. The gateway can send A50 after the restart without repeating A200.
 2. Check **IMSI reported by gateway** and **Gateway report timing**. A report before the current card exchange can contain the previous IMSI. The active SoftSIM supplies confirmation after the modem reads EF_IMSI or EF_ICCID. Cellular registration remains a separate report.

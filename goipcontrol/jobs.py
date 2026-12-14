@@ -194,7 +194,7 @@ def plan_snapshot(db, job, *, mode='simulation'):
                                              softsim_bench_confirmed(db, line_id)):
                         profile_id = GHSFVT_BENCH_PROFILE
                     else:
-                        raise QueueError('The gateway needs a tested SoftSIM T=0 profile for its model and firmware')
+                        profile_id = ENROLLED_SIM_PROFILE
     except APIError as error:
         raise QueueError('The job target is unavailable to its actor') from error
     except (TypeError, ValueError) as error:
@@ -207,9 +207,15 @@ def snapshot_matches(db, job_id):
     job = row(db, 'jobs', job_id)
     plan = db.execute('SELECT * FROM job_plans WHERE job_id=?', (job_id,)).fetchone()
     try:
-        return plan_snapshot(db, job, mode=plan['execution_mode']) == tuple(plan[field] for field in PLAN_FIELDS)
+        snapshot = plan_snapshot(db, job, mode=plan['execution_mode'])
     except QueueError:
         return False
+    expected = tuple(plan[field] for field in PLAN_FIELDS)
+    if (plan['execution_mode'] == 'sim_native' and plan['profile_id'] == ENROLLED_SIM_PROFILE
+            and snapshot[1] == GHSFVT_BENCH_PROFILE):
+        # A later firmware report can identify the gateway without replacing its active SoftSIM adapter.
+        return snapshot[0] == expected[0] and snapshot[2:] == expected[2:]
+    return snapshot == expected
 
 
 def check_seconds(seconds):

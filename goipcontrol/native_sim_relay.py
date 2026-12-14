@@ -87,7 +87,7 @@ LIVE_SOFTSIM = (
     'JOIN sim_sources src ON src.id=s.source_id AND src.enabled=1 '
     'JOIN softsim_profiles p ON p.sim_id=s.id AND p.source_id=src.id AND p.enabled AND p.removed_at IS NULL '
     f'JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 AND {jobs.SIM_LINE_TCP} '
-    f"WHERE b.desired_state='bound' AND ({jobs.SOFTSIM_HARDWARE} OR {GHSFVT_SOFTSIM}) "
+    "WHERE b.desired_state='bound' AND f.evidence_kind IS DISTINCT FROM 'synthetic' "
     "AND m.tcp_connection_id IS NOT NULL "
 )
 
@@ -526,7 +526,7 @@ class NativeRelay:
             if not self.valid_pair(pair, route):
                 return False
             previous = db.execute(
-                'SELECT r.job_id,r.apdu_trace FROM native_sim_routes r,job_attempts a,job_plans p,devices d,device_profiles f '
+                'SELECT r.job_id,r.apdu_trace,p.profile_id FROM native_sim_routes r,job_attempts a,job_plans p,devices d,device_profiles f '
                 'WHERE r.binding_id=? AND r.generation=? AND r.slot_id IS NOT DISTINCT FROM ? AND r.closed_at IS NOT NULL '
                 "AND a.id=r.attempt_id AND a.phase='succeeded' AND p.job_id=r.job_id "
                 f'AND d.id=p.device_id AND f.id=p.profile_id AND {jobs.SIM_ROUTE_PROFILE}',
@@ -550,7 +550,8 @@ class NativeRelay:
             if route.bank:
                 route.bank_identity_fields = self.bank_identity_fields(pair)
             route.trace.items.extend(previous['apdu_trace'])
-            route.restart_after_peer = needs_modem_restart(db, pair)
+            route.restart_after_peer = (needs_modem_restart(db, pair) or
+                                        (route.local is not None and previous['profile_id'] == jobs.ENROLLED_SIM_PROFILE))
             return True
 
     def start(self, lease, route):

@@ -61,11 +61,12 @@ class RemoteSimRegistrationTests(PostgresCase):
     def path(device):
         return '/api/v1/devices/' + device + '/registration'
 
-    def provision(self, client, headers, device, transport, *, source='127.0.0.1', base_id=BASE_ID, cipher=CIPHER):
+    def provision(self, client, headers, device, transport, *, source='127.0.0.1', base_id=BASE_ID, cipher=CIPHER,
+                  data_format='long'):
         result = client.post(self.path(device), headers={**headers, 'Idempotency-Key': uuid4().hex}, json={
             'protocol': 'sim', 'line': 0, 'source_ip': source, 'base_id': base_id,
             'transport': transport, 'secret': PASSWORD, 'encryption_key': cipher if transport.endswith('_rc4') else '',
-            'data_format': 'long' if device == self.gateway else '',
+            'data_format': data_format if device == self.gateway else '',
         })
         self.assertEqual(result.status_code, 200, result.text)
 
@@ -272,13 +273,19 @@ class RemoteSimRegistrationTests(PostgresCase):
                 with self.subTest(mode=mode):
                     self.exercise_native_softsim(mode, revision)
 
+    def test_native_softsim_admits_enrolled_gateways_without_hardware_profiles(self):
+        self.exercise_native_softsim('tcp', 1, automatic=True)
+
+    def test_native_softsim_admits_encrypted_short_commands_without_hardware_profiles(self):
+        self.exercise_native_softsim('tcp_rc4', 1, automatic=True)
+
     def test_ghsfvt_switch_from_softsim_to_a_physical_slot(self):
         self.exercise_native_softsim('tcp', 1, bench=True)
 
     def test_softsim_restarts_after_a_read_only_startup_and_fences_writes(self):
         self.exercise_native_softsim('tcp', 1, bench=True, startup_recovery=True)
 
-    def exercise_native_softsim(self, mode, revision, *, bench=False, startup_recovery=False):
+    def exercise_native_softsim(self, mode, revision, *, bench=False, startup_recovery=False, automatic=False):
         self.settings.softsim_wrapping_key = SecretStr('fa' * 32)
         with self.client() as admin:
             csrf = self.login(admin)
@@ -289,15 +296,20 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertLess(result.status_code, 300, result.text)
                 return result.json()
 
-            if bench:
-                self.gateway = write('POST', 'devices', {'name': 'Bench GoIP-1', 'kind': 'gateway', 'capacity': 1})['id']
+            if bench or automatic:
+                body = {'name': 'GoIP-1 fixture', 'kind': 'gateway', 'capacity': 1}
+                if automatic and mode == 'tcp_rc4':
+                    body.update(model='GoIP-1 with M26', firmware='GHSFVT-1.1-68-9')
+                self.gateway = write('POST', 'devices', body)['id']
                 write('POST', 'devices/' + self.gateway + '/registration', {
                     'protocol': 'sms', 'line': 1, 'wire_id': 'bench-sms', 'secret': 'fixture-bench-sms',
                 })
-            self.provision(admin, csrf, self.gateway, mode)
+            data_format = 'short' if automatic and mode == 'tcp_rc4' else 'long'
+            self.provision(admin, csrf, self.gateway, mode, data_format=data_format)
             imsi = f'27002000000000{revision}'
             card = write('POST', 'software-sims', {
-                'label': 'Native test card', 'template': 'usim-aka-v1' if bench else 'gsm-milenage-v1', 'imsi': imsi,
+                'label': 'Native test card', 'template': 'usim-aka-v1' if bench or automatic else 'gsm-milenage-v1',
+                'imsi': imsi,
                 'iccid': '89010000000000000001', 'ki': '01' * 16, 'opc': '02' * 16, 'enabled': True,
                 'mnc_length': 2, 'smsc': '+12025550123',
             })['id']
@@ -307,20 +319,31 @@ class RemoteSimRegistrationTests(PostgresCase):
                         if r['ordinal'] == 1)
             binding = write('POST', 'bindings', {'sim_id': card, 'line_id': line})
             path = '/api/v1/bindings/' + binding['id']
-            write('PATCH', 'devices/' + self.gateway, {'profile_id': None})
-            self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_profile_required')
             ghsfvt_long = mode == 'tcp'
             firmware = 'GHSFVT-1.1-68-2' if ghsfvt_long else 'Fixture v1'
-            profile = write('POST', 'device-profiles', {
-                'code': 'native-sim-framed', 'model': 'Fixture', 'firmware': firmware, 'device_kind': 'gateway',
-                'evidence_kind': 'hardware', 'evidence_ref': 'Synthetic test of the hardware policy',
-                'capabilities': ['softsim.t0'], 'revision': revision,
-            })['id']
+
             def admit_profile():
+                profile = write('POST', 'device-profiles', {
+                    'code': 'native-sim-framed', 'model': 'Fixture', 'firmware': firmware, 'device_kind': 'gateway',
+                    'evidence_kind': 'hardware', 'evidence_ref': 'Synthetic test of the hardware policy',
+                    'capabilities': ['softsim.t0'], 'revision': revision,
+                })['id']
                 write('PATCH', 'devices/' + self.gateway,
                       {'model': 'Fixture', 'firmware': firmware, 'profile_id': profile})
 
-            if not ghsfvt_long:
+            if automatic:
+                self.assertIsNone(admin.get('/api/v1/devices/' + self.gateway).json()['profile_id'])
+                self.assertEqual(admin.get(path).json()['remote_sim_path'], 'gateway_sim_registration_missing')
+            elif ghsfvt_long:
+                lab_profile = write('POST', 'device-profiles', {
+                    'code': 'synthetic-softsim-t0', 'model': 'Fixture', 'firmware': 'Lab', 'device_kind': 'gateway',
+                    'evidence_kind': 'synthetic', 'evidence_ref': 'Synthetic profile fixture',
+                    'capabilities': ['sim.bind'], 'revision': revision,
+                })['id']
+                write('PATCH', 'devices/' + self.gateway,
+                      {'model': 'Fixture', 'firmware': 'Lab', 'profile_id': lab_profile})
+                self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_profile_required')
+            else:
                 admit_profile()
 
             def gateway_report(sequence, reported_imsi, status):
@@ -348,8 +371,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await writer.drain()
                         return raw
 
-                    async def receive(plain_size=12):
-                        async with asyncio.timeout(3):
+                    async def receive(plain_size=12, *, timeout=3):
+                        async with asyncio.timeout(timeout):
                             if mode == 'tcp':
                                 return await reader.readexactly(plain_size)
                             header = await reader.readexactly(8)
@@ -376,7 +399,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                     try:
                         job_id, generation = binding['job_id'], 1
                         self.assertEqual(await send(3, 10), await receive(32))
-                        if ghsfvt_long:
+                        if ghsfvt_long and not automatic:
                             await send(200, ID)
                             async with asyncio.timeout(3):
                                 while not admin.get('/api/v1/device-connections', params={
@@ -390,7 +413,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 self.assertEqual(report['observed_state'], 'unknown')
                                 self.assertEqual(report['gateway_imsi'], '250020000000001')
                                 write('PATCH', 'devices/' + self.gateway,
-                                      {'model': 'GoIP-1 with G610', 'firmware': firmware})
+                                      {'model': 'GoIP-1 with G610', 'firmware': firmware, 'profile_id': None})
                                 self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_route_wait')
                             else:
                                 admit_profile()
@@ -413,11 +436,19 @@ class RemoteSimRegistrationTests(PostgresCase):
                                                '/api/v1/device-connections', params={'device_id': self.gateway},
                                            ).json()['items']]]))
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_atr_sent')
-                        if ghsfvt_long:
+                        if ghsfvt_long and not automatic:
                             # The bench sends this before its first SELECT in Long mode.
                             await send(0, 100, bytes.fromhex('ff00ff'))
                             await data(bytes.fromhex('00ff'))
                             self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_atr_sent')
+                        if automatic:
+                            with Connection(self.settings) as db:
+                                plan = db.execute('SELECT profile_id FROM job_plans WHERE job_id=?', (job_id,)).fetchone()
+                            self.assertEqual(plan['profile_id'], jobs.ENROLLED_SIM_PROFILE)
+                            if data_format == 'short':
+                                await send(0, 98, b'\xff\x10')
+                                await send(0, 99, b'\x11\xfe')
+                                await data(b'\xff\x10\x11\xfe')
                         if bench:
                             await send(0, 125, bytes.fromhex('a0a40000027f20'))
                             await data(bytes.fromhex('9f16'))
@@ -547,9 +578,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await data(bytes.fromhex('9f0f' if ghsfvt_long else 'a49f0f'))
                         await send(0, 17, bytes.fromhex('a0b0000003'))
                         await data(bytes.fromhex('b00000009000'))
-                        if bench:
+                        if bench or automatic:
                             await send(0, 101, bytes.fromhex('00a4040c07a0000000871002'))
-                            await data(bytes.fromhex('9000'))
+                            await data(bytes.fromhex('9000' if ghsfvt_long else 'a49000'))
                         gateway_report(17 + revision, imsi, 'LOGIN')
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
                         self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')
@@ -627,11 +658,32 @@ class RemoteSimRegistrationTests(PostgresCase):
                             recovered = admin.get(path).json()
                             self.assertEqual((recovered['observed_state'], recovered['registration_state']),
                                              ('bound', 'registered'))
-                        write('POST', path.removeprefix('/api/v1/') + '/actions',
-                              {'action': 'release', 'expected_generation': generation})
+                        if automatic:
+                            if mode == 'tcp':
+                                write('PATCH', 'devices/' + self.gateway,
+                                      {'model': 'GoIP-1 with G610', 'firmware': 'GHSFVT-1.1-68-2'})
+                            await new_session(2000)
+                            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
+                            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
+                            await send(50, ID)
+                            await data(b'\x3b\x00')
+                            await send(0, 2001, bytes.fromhex('a0a40000022fe2'))
+                            await data(bytes.fromhex('9f0f' if ghsfvt_long else 'a49f0f'))
+                            await send(0, 2002, bytes.fromhex('a0b000000a'))
+                            await data(bytes.fromhex('b0981000000000000000109000'))
+                            self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')
+                            async with asyncio.timeout(3):
+                                while admin.get(path).json()['remote_sim_path'] != 'relay_confirming':
+                                    await asyncio.sleep(0.02)
+                            gateway_report(2003, imsi, 'LOGIN')
+                        release = write('POST', path.removeprefix('/api/v1/') + '/actions',
+                                        {'action': 'release', 'expected_generation': generation})
                         maintenance = asyncio.create_task(listener.relay.maintenance())
                         try:
-                            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
+                            try:
+                                self.assertEqual(wire.ControlFrame.decode(await receive(timeout=8)), wire.ControlFrame(ID, 90))
+                            except TimeoutError:
+                                self.fail(str(admin.get('/api/v1/jobs/' + release['job_id']).json()))
                             self.assertEqual(admin.get(path).json()['desired_state'], 'released')
                             if bench:
                                 history = admin.get(line_path + '/apdu').json()
