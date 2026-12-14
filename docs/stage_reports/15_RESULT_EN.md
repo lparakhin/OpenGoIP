@@ -682,6 +682,14 @@ The older physical card capture contains the complete 23-byte DF_GSM status. The
 |---|---|
 | SIM-06, SIM-07, SSIM-12 | `python3 tools/check_dev.py` checks the GSM directory and STATUS responses. `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` exercises SELECT and GET RESPONSE for DF_GSM and MF, then reads EF_ICCID on the automatic TCP line. The VPS trace gives the point at which the exchange stopped. The new response still requires validation on the physical M26. |
 
+## M26 USIM startup files
+
+The December 14 APDU7 session on line 9011301 shows successful reads of EF_ICCID and EF_DIR and successful selection of ADF_USIM and EF_AD. SELECT returned `6A 82` for EF_PL, EF_LI, EF_ECC, and the optional CPHS, mailbox extension, and phonebook files. The session summary contains no EF_IMSI read. The USIM template now includes the two language files and a linear fixed EF_ECC with one unused record. The test expects `6A 82` for the optional USIM PBR and EXT6 probes. [Card engine](../../goipcore/softsim.py) · [SoftSIM guide](../SOFTSIM_LAB_EN.md#initial-files-and-evidence)
+
+| Requirements | Verification |
+|---|---|
+| SIM-06, SIM-07, SSIM-12 | `python3 tools/check_dev.py` checks the file paths, sizes, record descriptor, and read results. The PostgreSQL Remote SIM fixtures exercise selection by path and reads of the three files and EF_IMSI through the automatic TCP Long Command and encrypted Short Command profiles. Network registration on the physical M26 remains pending. |
+
 ## SoftSIM session file access
 
 The SoftSIM details show the target of each observed SELECT, read, update, and STATUS operation. A rejected SELECT identifies its attempted target. A later READ uses the card's actual selection. The private runtime directory retains summaries for the latest three card sessions. The native relay records metadata only and preserves the card response. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-file-access) · [File diagnostics](../../goipcontrol/card_updates.py)

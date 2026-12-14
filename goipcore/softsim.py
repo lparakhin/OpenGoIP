@@ -113,7 +113,9 @@ GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
 ))
 USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
     File(MF + (0x2F00,), 'EF_DIR', tlv(0x61, tlv(0x4F, USIM_AID)).ljust(32, b'\xff'), record=32),
+    File(MF + (0x2F05,), 'EF_PL', b'\xff\xff'),
     File(USIM, 'ADF_USIM'), *identity_files(USIM),
+    File(USIM + (0x6F05,), 'EF_LI', b'\xff\xff'),
     File(USIM + (0x6F08,), 'EF_Keys', USIM_KEY_CONTEXT, writable=True),
     File(USIM + (0x6F09,), 'EF_KeysPS', USIM_KEY_CONTEXT, writable=True),
     File(USIM + (0x6F31,), 'EF_HPPLMN', b'\x0a'),
@@ -122,6 +124,7 @@ USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
     File(USIM + (0x6F73,), 'EF_PSLOCI', PACKET_LOCATION, writable=True),
     File(USIM + (0x6FB5,), 'EF_eMLPP', bytes(2)),
     File(USIM + (0x6FB6,), 'EF_AAeM', bytes(1)),
+    File(USIM + (0x6FB7,), 'EF_ECC', b'\xff' * 4, record=4),
     *sms_files(USIM),
 ))
 TEMPLATES = {template.id: template for template in (GSM_TEMPLATE, USIM_TEMPLATE)}

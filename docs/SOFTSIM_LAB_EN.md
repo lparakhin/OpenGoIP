@@ -20,7 +20,7 @@ These files are the initial laboratory image. A complete minimum image for a bas
 | MF | EF_ICCID `2FE2`. The SMBT32 discovery table and reader establish a bank-side identity read. [Bank file table](../research/implementation_spec/evidence/smb_card_file_table.json) |
 | DF_GSM | EF_IMSI `6F07`, EF_AD `6FAD`, EF_ACC `6F78`, EF_FPLMN `6F7B`, EF_LOCI `6F7E`, EF_Kc `6F20`, EF_PLMNsel `6F30`, EF_HPPLMN `6F31`, EF_BCCH `6F74`, EF_KcGPRS `6F52`, EF_LOCIGPRS `6F53`, EF_Phase `6FAE`, EF_eMLPP `6FB5`, EF_AAeM `6FB6`, and EF_SST `6F38`. EF_SST advertises local SMS storage and SMS parameters. [Card minimum and evidence](SOFTSIM_CARD_MINIMUM_EN.md) |
 | DF_TELECOM | EF_SMS `6F3C` holds two writable records. EF_SMSP `6F42` holds one 28-byte record with the default SMS service centre when configured. EF_SMSS `6F43` holds the last message reference and the memory capacity flag. GHSFVT and GST firmware can intercept some related modem operations locally. [GHSFVT patterns](../research/implementation_spec/evidence/v0_13/g1_local_select_patterns.json) |
-| MF and ADF_USIM | EF_DIR `2F00` advertises AID `A0000000871002`. ADF_USIM contains the identity and location files in the template, EF_Keys `6F08`, EF_KeysPS `6F09`, EF_HPPLMN `6F31`, EF_UST `6F38`, EF_PLMNwAcT `6F60`, EF_PSLOCI `6F73`, EF_eMLPP, EF_AAeM, and EF_SMS, EF_SMSP, and EF_SMSS. EF_UST enables SMS storage and SMS parameters. [USIM candidate files](SOFTSIM_CARD_MINIMUM_EN.md#6-proposed-initial-set-of-files) |
+| MF and ADF_USIM | EF_DIR `2F00` advertises AID `A0000000871002`. The USIM template includes EF_PL `2F05` under MF and EF_LI `6F05` and EF_ECC `6FB7` under ADF_USIM. ADF_USIM also contains the identity and location files, EF_Keys `6F08`, EF_KeysPS `6F09`, EF_HPPLMN `6F31`, EF_UST `6F38`, EF_PLMNwAcT `6F60`, EF_PSLOCI `6F73`, EF_eMLPP, EF_AAeM, EF_SMS, EF_SMSP, and EF_SMSS. EF_UST enables SMS storage and SMS parameters. [USIM candidate files](SOFTSIM_CARD_MINIMUM_EN.md#6-proposed-initial-set-of-files) |
 
 | File | Size in bytes |
 |---|---|
@@ -32,8 +32,9 @@ These files are the initial laboratory image. A complete minimum image for a bas
 | EF_eMLPP, EF_AAeM, EF_Phase | 2, 1, 1 |
 | EF_SMS, EF_SMSP, EF_SMSS | 176 per SMS record, 28 per SMSP record, 2 for SMS status |
 | EF_DIR, EF_SST, EF_UST | 32 per EF_DIR record, 8, 16 in these templates |
+| EF_PL, EF_LI, EF_ECC | 2, 2, 4 per EF_ECC record |
 
-The GSM BCCH bitmap starts empty. The eMLPP level and automatic answer masks start at zero. These files are readable for modem startup. The optional eMLPP service bits stay clear. [3GPP TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [3GPP TS 31.102](https://www.3gpp.org/dynareport/31102.htm)
+The GSM BCCH bitmap starts empty. The eMLPP level and automatic answer masks start at zero. The optional eMLPP service bits stay clear. The two language files and the single emergency code record start unused, with `FF` in each byte. [3GPP TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [3GPP TS 31.102](https://www.3gpp.org/dynareport/31102.htm)
 
 The initial image uses unused PLMN entries and an invalid location state. `UPDATE BINARY` and `UPDATE RECORD` preserve the exact mutable file bytes. Reset and rebind preserve these files. Cell identity and serving network remain separate observations. The bridge preserves card bytes and leaves the gateway's local conversions to its firmware. [Native transport behavior](NATIVE_SIM_PROTOCOL_SPEC_EN.md)
 

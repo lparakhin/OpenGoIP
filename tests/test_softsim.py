@@ -175,3 +175,25 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx(AUTH_COMMAND), b'\x61\x10')
         self.assertEqual(tx('00c0000010')[:2], b'\xdc\x0e')
         self.assertEqual(tx('00c0000010'), b'\x69\x85')
+
+    def test_usim_startup_language_and_emergency_files(self):
+        tx, _ = self.run_card(USIM_TEMPLATE)
+        for path, read, descriptor, contents in (
+            ('2f05', '00b0000002', '82024121', 'ffff'),
+            ('7fff6f05', '00b0000002', '82024121', 'ffff'),
+            ('7fff6fb7', '00b2010404', '82054221000401', 'ffffffff'),
+        ):
+            with self.subTest(path=path):
+                if path.startswith('7fff'):
+                    self.assertEqual(tx('00a4040c07a0000000871002'), b'\x90\x00')
+                response = tx(f'00a40804{len(path) // 2:02x}' + path)
+                self.assertEqual(response[0], 0x61)
+                fcp = tx(bytes([0, 0xc0, 0, 0, response[1]]))
+                self.assertIn(bytes.fromhex(descriptor), fcp)
+                self.assertIn(bytes.fromhex(f'800200{len(contents) // 2:02x}'), fcp)
+                self.assertEqual(tx(read), bytes.fromhex(contents + '9000'))
+        self.assertEqual(tx('00b2020404'), b'\x6a\x83')
+        self.assertEqual(tx('00a40804067fff5f3a4f30'), b'\x6a\x82')
+        self.assertEqual(tx('00a40804047fff6fc8'), b'\x6a\x82')
+        self.assertEqual(tx('00a40804047fff6f07')[0], 0x61)
+        self.assertEqual(tx('00b0000009'), bytes.fromhex('0809101010325476989000'))
