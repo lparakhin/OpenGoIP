@@ -279,14 +279,19 @@ class RemoteSimRegistrationTests(PostgresCase):
     def test_native_softsim_admits_encrypted_short_commands_without_hardware_profiles(self):
         self.exercise_native_softsim('tcp_rc4', 1, automatic=True)
 
+    def test_native_usim_accepts_gsm_and_uicc_classes_with_an_explicit_profile(self):
+        self.exercise_native_softsim('tcp_rc4', 1, explicit_profile=True)
+
     def test_ghsfvt_switch_from_softsim_to_a_physical_slot(self):
         self.exercise_native_softsim('tcp', 1, bench=True)
 
     def test_softsim_restarts_after_a_read_only_startup_and_fences_writes(self):
         self.exercise_native_softsim('tcp', 1, bench=True, startup_recovery=True)
 
-    def exercise_native_softsim(self, mode, revision, *, bench=False, startup_recovery=False, automatic=False):
+    def exercise_native_softsim(self, mode, revision, *, bench=False, startup_recovery=False, automatic=False,
+                                explicit_profile=False):
         self.settings.softsim_wrapping_key = SecretStr('fa' * 32)
+        mixed_classes = automatic or explicit_profile
         with self.client() as admin:
             csrf = self.login(admin)
 
@@ -296,7 +301,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertLess(result.status_code, 300, result.text)
                 return result.json()
 
-            if bench or automatic:
+            if bench or mixed_classes:
                 body = {'name': 'GoIP-1 fixture', 'kind': 'gateway', 'capacity': 1}
                 if automatic and mode == 'tcp_rc4':
                     body.update(model='GoIP-1 with M26', firmware='GHSFVT-1.1-68-9')
@@ -304,11 +309,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                 write('POST', 'devices/' + self.gateway + '/registration', {
                     'protocol': 'sms', 'line': 1, 'wire_id': 'bench-sms', 'secret': 'fixture-bench-sms',
                 })
-            data_format = 'short' if automatic and mode == 'tcp_rc4' else 'long'
+            data_format = 'short' if mixed_classes and mode == 'tcp_rc4' else 'long'
             self.provision(admin, csrf, self.gateway, mode, data_format=data_format)
             imsi = f'27002000000000{revision}'
             card = write('POST', 'software-sims', {
-                'label': 'Native test card', 'template': 'usim-aka-v1' if bench or automatic else 'gsm-milenage-v1',
+                'label': 'Native test card', 'template': 'usim-aka-v1' if bench or mixed_classes else 'gsm-milenage-v1',
                 'imsi': imsi,
                 'iccid': '89010000000000000001', 'ki': '01' * 16, 'opc': '02' * 16, 'enabled': True,
                 'mnc_length': 2, 'smsc': '+12025550123',
@@ -330,8 +335,12 @@ class RemoteSimRegistrationTests(PostgresCase):
                 })['id']
                 write('PATCH', 'devices/' + self.gateway,
                       {'model': 'Fixture', 'firmware': firmware, 'profile_id': profile})
+                return profile
 
-            if automatic:
+            explicit_profile_id = None
+            if explicit_profile:
+                explicit_profile_id = admit_profile()
+            elif automatic:
                 self.assertIsNone(admin.get('/api/v1/devices/' + self.gateway).json()['profile_id'])
                 self.assertEqual(admin.get(path).json()['remote_sim_path'], 'gateway_sim_registration_missing')
             elif ghsfvt_long:
@@ -583,10 +592,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await data(bytes.fromhex('9f0f' if ghsfvt_long else 'a49f0f'))
                         await send(0, 17, bytes.fromhex('a0b0000003'))
                         await data(bytes.fromhex('b00000009000'))
-                        if bench or automatic:
+                        if bench or mixed_classes:
                             await send(0, 101, bytes.fromhex('00a4040c07a0000000871002'))
                             await data(bytes.fromhex('9000' if ghsfvt_long else 'a49000'))
-                        if automatic:
+                        if mixed_classes:
                             pbr_record = 'b2a804c0024f3a' + 'ff' * 26 + '9000'
                             for sequence, command, response in (
                                 (180, '00a40804022f05', '6116'),
@@ -619,12 +628,37 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 (207, '00b2010410', 'b20100' + 'ff' * 14 + '9000'),
                                 (208, '00a40804047fff6f07', '6115'),
                                 (209, '00b0000009', 'b00829072000000000109000'),
+                                (210, 'a0a40000026f07', '9f0f'),
+                                (211, 'a0b0000009', 'b00829072000000000109000'),
+                                (212, '00b0000009', 'b00829072000000000109000'),
                             ):
                                 await send(0, sequence, bytes.fromhex(command))
                                 ins = command[2:4]
                                 if data_format == 'short' and ins in ('a4', 'd6'):
                                     response = ins + response
                                 await data(bytes.fromhex(response))
+                            await send(0, 213, bytes.fromhex('002000010831323334ffffffff'))
+                            await data(b'\x6d\x00')
+                            for sequence in range(214, 227):
+                                await send(0, sequence, bytes.fromhex('80f2000000'))
+                                await data(b'\x6c\x1e')
+                            async with listener.relay.lock:
+                                await listener.relay.flush_card_diagnostics(list(listener.relay.routes.values()))
+                            with Connection(self.settings) as db:
+                                stored = db.execute('SELECT apdu_trace,softsim_startup_trace FROM native_sim_routes '
+                                                    'WHERE binding_id=?', (binding['id'],)).fetchone()
+                                if explicit_profile_id:
+                                    plan = db.execute('SELECT profile_id FROM job_plans WHERE job_id=?', (job_id,)).fetchone()
+                                    self.assertEqual(plan['profile_id'], explicit_profile_id)
+                            self.assertEqual(len(stored['apdu_trace']), 24)
+                            self.assertEqual(stored['apdu_trace'][0]['code'], '80 F2 00 00 00')
+                            startup = stored['softsim_startup_trace']
+                            self.assertEqual([event['kind'] for event in startup[:2]], ['reset', 'atr'])
+                            self.assertIn('3F00/7FFF/6F07', [event.get('file_path') for event in startup])
+                            self.assertEqual([event['code'] for event in startup if event['code'] == '00 20 00 01 08'],
+                                             ['00 20 00 01 08'])
+                            self.assertIn('6D 00', [event['code'] for event in startup])
+                            self.assertNotIn('31 32 33 34', json.dumps(startup))
                         gateway_report(17 + revision, imsi, 'LOGIN')
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
                         self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')

@@ -78,6 +78,10 @@ The USIM template includes EF_PL, EF_LI, and EF_ECC from the M26 startup trace. 
 
 The USIM template supplies the EF_CFIS record from the next M26 trace. UICC directory responses report the disabled PIN1 state. File diagnostics distinguish a response length request from a rejection. [Stage report](stage_reports/15_RESULT_EN.md#m26-call-forwarding-file-and-directory-status)
 
+Schema 49 preserves the first 128 SoftSIM exchange events for the current card reset. The VPS report combines this trace with recent events and shows the assignment outcome. [Stage report](stage_reports/15_RESULT_EN.md#preserve-the-m26-startup-apdu-trace)
+
+Each admitted native SoftSIM connection can use the GSM and UICC command sets with `usim-aka-v1`. A selected hardware profile can supply the transport behavior. [Stage report](stage_reports/15_RESULT_EN.md#gsm-and-uicc-command-sets-on-the-same-softsim)
+
 The HTTPS administrator view lists the file access attempts that reach SoftSIM in each of the latest three card sessions. It gives the target path, operation, attempt count, rejection count, and last status word. [File access diagnostics](SOFTSIM_LAB_EN.md#inspect-file-access)
 
 New SMBT32 assignments refresh the selected slot and line TCP sessions. The listener sends a C92 enable to each newly authenticated SMBT32 slot. The APDU dialog identifies repeated complete SELECT requests. The physical SIM registration observed on the VPS still requires hardware verification with this sequence. [Stage report](stage_reports/15_RESULT_EN.md#smbt32-reconnect-on-a-new-fixed-assignment)

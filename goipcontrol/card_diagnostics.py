@@ -15,6 +15,7 @@ from .simbank_observations import matches_card
 
 
 TRACE_LIMIT = card_updates.TRACE_LIMIT
+SOFTSIM_STARTUP_TRACE_LIMIT = 128
 DEFAULT_PPS = b'\xff\x00\xff'
 READ = frozenset((0xB0, 0xB2, 0xC0, 0xF2))
 WRITE = frozenset((0xA4, 0x88, 0xD6, 0xDC))
@@ -133,9 +134,10 @@ class Trace:
         self.header = b''
         self.pending_write = None
         self.file_session = None
+        self.softsim_startup = []
         self.file_access_sessions = deque(maxlen=card_updates.ACCESS_SESSION_LIMIT)
 
-    def add(self, direction, kind, size, code=None, *, wire_data=None, update=None):
+    def add(self, direction, kind, size, code=None, *, wire_data=None, update=None, file_path=None):
         event = {'at': datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
                  'direction': direction, 'kind': kind, 'bytes': size, 'code': code}
         if wire_data is not None:
@@ -145,6 +147,8 @@ class Trace:
             event['update_id'] = update_id
             self.updates.append({**update, 'id':update_id, 'at':event['at'], 'status':code})
         self.items.append(event)
+        if self.file_session and len(self.softsim_startup) < SOFTSIM_STARTUP_TRACE_LIMIT:
+            self.softsim_startup.append({**event, 'file_path': file_path} if file_path is not None else event)
         self.dirty = True
 
     def reset(self, *, local=False):
@@ -152,10 +156,11 @@ class Trace:
         self.pending_select = None
         self.selected = self.selected_size = self.pending_write = None
         self.select_result_pending = self.show_response = False
-        self.add('to_card', 'reset', 0)
         if local:
             self.file_session = {'id': uuid4().hex, 'at': datetime.now(timezone.utc).isoformat()}
             self.file_access_sessions.appendleft(card_updates.FileAccessSession(self.file_session))
+            self.softsim_startup.clear()
+        self.add('to_card', 'reset', 0)
 
     def record_file_access(self, access):
         if access is not None and self.file_access_sessions:
@@ -263,7 +268,7 @@ class Trace:
         self.add('from_card', 'fragment', len(data))
         return 'fragment'
 
-    def local_exchange(self, data, reply, exchange):
+    def local_exchange(self, data, reply, exchange, access=None):
         if exchange is not None:
             apdu, status, file = exchange
             header = apdu[:5]
@@ -278,7 +283,8 @@ class Trace:
                     update.update(name=entry.name, path=entry.key, contents_hex=hex_bytes(contents))
                     if self.file_session is not None:
                         update['session_id'] = self.file_session['id']
-            self.add('to_card', 'command', len(apdu), hex_bytes(header), wire_data=apdu if select else None)
+            self.add('to_card', 'command', len(apdu), hex_bytes(header), wire_data=apdu if select else None,
+                     file_path=access[1] if access is not None else None)
             self.add('from_card', 'status', len(reply), hex_bytes(status), wire_data=reply if show_response else None,
                      update=update)
         elif reply and data == DEFAULT_PPS and reply == DEFAULT_PPS[1:]:
@@ -290,11 +296,14 @@ class Trace:
             if reply:
                 self.add('from_card', 'fragment', len(reply))
 
-    def persist(self, db, route, *, items=None):
+    def persist(self, db, route, *, items=None, softsim_startup=None):
         db.execute(
-            'UPDATE native_sim_routes SET apdu_trace=?::jsonb WHERE binding_id=? AND generation=? '
+            'UPDATE native_sim_routes SET apdu_trace=?::jsonb, softsim_startup_trace=?::jsonb '
+            'WHERE binding_id=? AND generation=? '
             'AND line_session=? AND bank_session IS NOT DISTINCT FROM ? AND closed_at IS NULL',
-            (json.dumps(list(self.items) if items is None else items), route.binding_id, route.generation,
+            (json.dumps(list(self.items) if items is None else items),
+             json.dumps(self.softsim_startup if softsim_startup is None else softsim_startup),
+             route.binding_id, route.generation,
              route.line.connection_id,
              route.bank.connection_id if route.bank else None),
         )
