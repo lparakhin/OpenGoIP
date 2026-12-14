@@ -40,6 +40,16 @@ install_nginx() {
     fi
 }
 
+acme_certificate_usable() {
+    local directory=$1 address=$2 certificate_key public_from_key
+    [[ -s $directory/fullchain.pem && -s $directory/privkey.pem ]] || return 1
+    openssl verify -purpose sslserver -verify_ip "$address" \
+        -untrusted "$directory/fullchain.pem" "$directory/fullchain.pem" >/dev/null 2>&1 || return 1
+    certificate_key=$(openssl x509 -in "$directory/fullchain.pem" -pubkey -noout 2>/dev/null) || return 1
+    public_from_key=$(openssl pkey -in "$directory/privkey.pem" -passin pass: -pubout 2>/dev/null) || return 1
+    [[ $certificate_key == "$public_from_key" ]]
+}
+
 while (( $# )); do
     case "$1" in
         --local-cert) tls_mode=local; shift ;;
@@ -194,6 +204,96 @@ if [[ $with_pptp == true ]]; then
 fi
 systemctl daemon-reload
 
+install -d -m 0755 "$webroot"
+cat > "$scratch/http.conf" <<NGINX
+server {
+    listen $server_ip:80;
+    server_name $server_ip;
+    location ^~ /.well-known/acme-challenge/ {
+        root $webroot;
+        try_files \$uri =404;
+    }
+    location / { return 308 https://$server_ip\$request_uri; }
+}
+NGINX
+install_nginx "$scratch/http.conf" /etc/nginx/conf.d/opengoip-ip-http.conf
+systemctl enable nginx.service
+
+if [[ $tls_mode == acme ]]; then
+    cert_dir="/etc/letsencrypt/live/$cert_name"
+    if [[ ! -x $certbot ]]; then
+        python3 -m venv /opt/opengoip-certbot
+        /opt/opengoip-certbot/bin/python -m pip install --disable-pip-version-check 'certbot==5.10.0'
+    fi
+    if acme_certificate_usable "$cert_dir" "$server_ip"; then
+        printf '%s\n' "Reuse the installed Let's Encrypt certificate."
+    else
+        # Open the challenge port without stopping the firewall unit used by PPTP.
+        GOIP_SERVER_IPV4="$server_ip" /usr/local/libexec/opengoip-ports
+        # A reload can keep the old wildcard socket when the listener moves to one address.
+        systemctl restart nginx.service
+        "$certbot" certonly --non-interactive --agree-tos --register-unsafely-without-email \
+            --webroot -w "$webroot" --preferred-profile shortlived --cert-name "$cert_name" \
+            --ip-address "$server_ip" --force-renewal ||
+            fail "Certbot could not obtain the certificate for $server_ip. Check its output above."
+        acme_certificate_usable "$cert_dir" "$server_ip" ||
+            fail "The certificate and key for $server_ip did not pass validation."
+    fi
+    install -m 0644 "$native/"opengoip-ip-renew.{service,timer} /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable --now opengoip-ip-renew.timer
+else
+    cert_dir="$config/tls"
+    install -d -m 0700 "$cert_dir"
+    if [[ ! -s $cert_dir/fullchain.pem || ! -s $cert_dir/privkey.pem ]] ||
+        ! openssl x509 -in "$cert_dir/fullchain.pem" -noout -checkip "$server_ip" | grep -Fq 'does match'; then
+        openssl req -new -newkey rsa:3072 -x509 -nodes -days 365 -subj "/CN=$server_ip" \
+            -addext "subjectAltName=IP:$server_ip" -keyout "$cert_dir/privkey.pem" -out "$cert_dir/fullchain.pem"
+    fi
+fi
+
+cat > "$scratch/https.conf" <<NGINX
+server {
+    listen $server_ip:443 ssl;
+    server_name $server_ip;
+    ssl_certificate $cert_dir/fullchain.pem;
+    ssl_certificate_key $cert_dir/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 1000000;
+    access_log off;
+    proxy_read_timeout 65s;
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $server_ip;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_buffering off;
+    }
+}
+server {
+    listen $server_ip:8443 ssl;
+    server_name $server_ip;
+    ssl_certificate $cert_dir/fullchain.pem;
+    ssl_certificate_key $cert_dir/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 64k;
+    access_log off;
+    error_log /var/log/nginx/error.log crit;
+    proxy_read_timeout 25s;
+    location / {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Host $server_ip:8443;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_buffering off;
+    }
+}
+NGINX
+install_nginx "$scratch/https.conf" /etc/nginx/conf.d/opengoip-ip-https.conf
+
+# Finish certificate setup before switching the running application.
 if systemctl is-active --quiet opengoip.target; then
     stamp=$(date -u +%Y%m%dT%H%M%SZ)
     opengoip-admin postgres-backup create "$state/backups/$stamp"
@@ -251,85 +351,6 @@ fi
 
 systemctl restart opengoip-ports.service
 
-install -d -m 0755 "$webroot"
-cat > "$scratch/http.conf" <<NGINX
-server {
-    listen $server_ip:80;
-    server_name $server_ip;
-    location ^~ /.well-known/acme-challenge/ {
-        root $webroot;
-        try_files \$uri =404;
-    }
-    location / { return 308 https://$server_ip\$request_uri; }
-}
-NGINX
-install_nginx "$scratch/http.conf" /etc/nginx/conf.d/opengoip-ip-http.conf
-# A reload can keep the old wildcard socket when the listener moves to one address.
-systemctl enable nginx.service
-systemctl restart nginx.service
-
-if [[ $tls_mode == acme ]]; then
-    cert_dir="/etc/letsencrypt/live/$cert_name"
-    if [[ ! -x $certbot ]]; then
-        python3 -m venv /opt/opengoip-certbot
-        /opt/opengoip-certbot/bin/python -m pip install --disable-pip-version-check 'certbot==5.10.0'
-    fi
-    "$certbot" certonly --non-interactive --agree-tos --register-unsafely-without-email \
-        --webroot -w "$webroot" --preferred-profile shortlived --cert-name "$cert_name" \
-        --ip-address "$server_ip" --keep-until-expiring
-    install -m 0644 "$native/"opengoip-ip-renew.{service,timer} /etc/systemd/system/
-    systemctl daemon-reload
-    systemctl enable --now opengoip-ip-renew.timer
-else
-    cert_dir="$config/tls"
-    install -d -m 0700 "$cert_dir"
-    if [[ ! -s $cert_dir/fullchain.pem || ! -s $cert_dir/privkey.pem ]] ||
-        ! openssl x509 -in "$cert_dir/fullchain.pem" -noout -checkip "$server_ip" | grep -Fq 'does match'; then
-        openssl req -new -newkey rsa:3072 -x509 -nodes -days 365 -subj "/CN=$server_ip" \
-            -addext "subjectAltName=IP:$server_ip" -keyout "$cert_dir/privkey.pem" -out "$cert_dir/fullchain.pem"
-    fi
-fi
-
-cat > "$scratch/https.conf" <<NGINX
-server {
-    listen $server_ip:443 ssl;
-    server_name $server_ip;
-    ssl_certificate $cert_dir/fullchain.pem;
-    ssl_certificate_key $cert_dir/privkey.pem;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    client_max_body_size 1000000;
-    access_log off;
-    proxy_read_timeout 65s;
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_http_version 1.1;
-        proxy_set_header Host $server_ip;
-        proxy_set_header X-Forwarded-For \$remote_addr;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_buffering off;
-    }
-}
-server {
-    listen $server_ip:8443 ssl;
-    server_name $server_ip;
-    ssl_certificate $cert_dir/fullchain.pem;
-    ssl_certificate_key $cert_dir/privkey.pem;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    client_max_body_size 64k;
-    access_log off;
-    error_log /var/log/nginx/error.log crit;
-    proxy_read_timeout 25s;
-    location / {
-        proxy_pass http://127.0.0.1:8081;
-        proxy_http_version 1.1;
-        proxy_set_header Host $server_ip:8443;
-        proxy_set_header X-Forwarded-For \$remote_addr;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_buffering off;
-    }
-}
-NGINX
-install_nginx "$scratch/https.conf" /etc/nginx/conf.d/opengoip-ip-https.conf
 if [[ $with_pptp == true ]]; then
     pptp_preference=$(
         set -a

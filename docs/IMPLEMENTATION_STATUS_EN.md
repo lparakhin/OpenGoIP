@@ -6,6 +6,8 @@ Stage 01 defined the [architecture decisions](ARCHITECTURE_DECISIONS_EN.md) and 
 
 Stage 02 added a FastAPI backend with PostgreSQL, migrations, a SQLite import, and compatible portal routes. See the [development guide](POSTGRESQL_DEVELOPMENT_EN.md) and [stage report](stage_reports/02_RESULT_EN.md). Production deployment and hardware admission are pending. Device requests remain in `waiting_adapter`.
 
+The native installer checks the IPv4 certificate and HTTPS configuration before it stops the running OpenGoIP release. It reuses a valid Let's Encrypt certificate on upgrade. [Native deployment guide](NATIVE_DEPLOYMENT_EN.md#verify-the-installation)
+
 A signed cookie gives a previously recognized browser its own sign-in limits. The audit log records username delays for attempts from unrecognized browsers. [Security guide](SECURITY_AND_REMOTE_ACCESS_EN.md#8-portal-sign-in-limits)
 
 Stage 03 added sites, device profiles, SIM sources, and group permissions to PostgreSQL. A synthetic worker verifies durable attempts, leases, fencing, outbox events, and restart recovery. See the [inventory and jobs guide](INVENTORY_AND_JOBS_EN.md) and [stage report](stage_reports/03_RESULT_EN.md).

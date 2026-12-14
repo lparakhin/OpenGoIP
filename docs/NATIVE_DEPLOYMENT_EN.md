@@ -55,7 +55,7 @@ The installer adds the required allow rules to the host firewall. It supports fi
 | Remote SIM with RC4 | UDP | 56211 |
 | Remote SIM with RC4 | TCP | 56212 |
 
-The default installation requests and renews a short-lived Let's Encrypt IPv4 certificate. The ACME service must reach TCP 80 from the Internet. For an isolated bench, run `sudo bash deploy/install-native.sh --local-cert` and trust the local certificate at `/etc/opengoip/tls/fullchain.pem`.
+The default installation requests a short-lived Let's Encrypt IPv4 certificate. It reuses the installed certificate when the chain is trusted, the IPv4 address matches, and the private key matches. The renewal timer checks the certificate separately. Issuance requires outbound HTTPS to Let's Encrypt and public access to TCP 80. For an isolated bench, run `sudo bash deploy/install-native.sh --local-cert` and trust the local certificate at `/etc/opengoip/tls/fullchain.pem`.
 
 The native firmware protocols have their own security properties. The legacy SMS password and the Auto-provision response travel in plaintext. The portal passwords, setup, and connection log use HTTPS.
 
@@ -258,6 +258,8 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
    For an installation with a local certificate, use `bash deploy/install-native.sh --local-cert`. The default command uses Let's Encrypt.
 
    The installer keeps the existing database and wrapping keys and applies any pending migrations. Use the existing portal account. The installer supports `--restore` for an empty recovery database.
+
+   Certificate setup and Nginx configuration validation run before the installer stops OpenGoIP and switches the application release. If certificate issuance fails, correct the ACME connectivity and run the installer again. A valid installed certificate allows an upgrade during an ACME outage.
 
    The installer compares the portal assets in the Python package with the checkout before it switches releases. It reads the HTTPS entry page and compares the script at the URL in that page with the checkout. The script file name includes part of its SHA-256 hash. The installer prints the script URL and the full hash. Reload any portal tabs that were open during the upgrade.
 
