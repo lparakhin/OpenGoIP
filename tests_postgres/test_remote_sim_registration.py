@@ -468,17 +468,17 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await send(0, 125, bytes.fromhex('a0a40000027f20'))
                             await data(bytes.fromhex('9f17'))
                             await send(0, 126, bytes.fromhex('a0c0000017'))
-                            await data(bytes.fromhex('c0000000007f200200000000000a9b000f0400838a838a009000'))
+                            await data(bytes.fromhex('c0000000007f200200000000000a9b00180400838a838a009000'))
                             await send(0, 128, bytes.fromhex('a0a40000023f00'))
                             await data(bytes.fromhex('9f17'))
                             if automatic:
                                 await send(0, 129, bytes.fromhex('a0c0000017'))
-                                await data(bytes.fromhex('c0000000003f000100000000000a9b02010400838a838a009000'))
+                                await data(bytes.fromhex('c0000000003f000100000000000a9b02020400838a838a009000'))
                         if startup_recovery:
                             await send(0, 131, bytes.fromhex('a0a40000023f00'))
                             await data(bytes.fromhex('9f17'))
                             await send(0, 132, bytes.fromhex('a0c0000017'))
-                            await data(bytes.fromhex('c0000000003f000100000000000a9b02010400838a838a009000'))
+                            await data(bytes.fromhex('c0000000003f000100000000000a9b02020400838a838a009000'))
                             with patch('goipcontrol.remote_sim_listener.GATEWAY_TCP_IDLE_SECONDS', 0.3):
                                 self.assertEqual(await send(1, 133), await receive(32))
                                 self.assertEqual(await asyncio.wait_for(reader.read(1), 3), b'')
@@ -495,7 +495,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 await send(0, 200 + index, bytes.fromhex(f'a0a4000002{0x6e00 + index:04x}'))
                                 await data(bytes.fromhex('9404'))
                             for sequence, command, status in (
-                                (235, 'a0a40000026f05', '9404'),
+                                (235, 'a0a40000026f05', '9f0f'),
+                                (237, 'a0b0000001', 'b0ff9000'),
                                 (236, 'a0a40000027f66', '9404'),
                                 (136, 'a0a40000026f20', '9f0f'),
                                 (137, 'a0d6000009010203040506070809', '9000'),
@@ -519,15 +520,16 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertFalse(access['truncated'])
                             operations = {item['path']: item['operations'] for item in access['items']}
                             self.assertEqual(len(operations), 39)
-                            missing = next(item for item in access['items'] if item['path'] == '3F00/7F20/6F05')
-                            self.assertEqual(missing['name'], 'EF_LP')
-                            self.assertIn('language preference', missing['file_description'])
-                            self.assertEqual(missing['operations'], {
-                                'select': {'attempts': 1, 'rejected': 1, 'last_status': '94 04'},
+                            language = next(item for item in access['items'] if item['path'] == '3F00/7F20/6F05')
+                            self.assertEqual(language['name'], 'EF_LP')
+                            self.assertIn('language preference', language['file_description'])
+                            self.assertEqual(language['operations'], {
+                                'select': {'attempts': 1, 'rejected': 0, 'last_status': '9F 0F'},
+                                'read': {'attempts': 1, 'rejected': 0, 'last_status': '90 00'},
                             })
                             directory = next(item for item in access['items'] if item['path'] == '3F00/7F20/7F66')
                             self.assertIsNone(directory['name'])
-                            self.assertIn('Unidentified directory', directory['file_description'])
+                            self.assertIn('3GPP TS 51.011', directory['file_description'])
                             self.assertEqual(operations['3F00/7F20']['select']['last_status'], '9F 17')
                             self.assertEqual(operations['3F00/7F20/6E00'], {
                                 'select': {'attempts': 1, 'rejected': 1, 'last_status': '94 04'},
@@ -544,9 +546,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                             report = admin.get(f'/api/v1/lines/{line}/apdu', params={'sim_id':card}).json()
                             trace = report['items']
                             for window in (report['startup'], trace):
-                                request = next(item for item in window if item.get('file_path') == missing['path'])
-                                self.assertEqual(request['file_name'], missing['name'])
-                                self.assertEqual(request['file_description'], missing['file_description'])
+                                request = next(item for item in window if item.get('file_path') == language['path'])
+                                self.assertEqual(request['file_name'], language['name'])
+                                self.assertEqual(request['file_description'], language['file_description'])
                             self.assertEqual([item['ef_update']['written_hex'] for item in trace if 'ef_update' in item],
                                              ['01 02 03 04 05 06 07 08 09', 'AB'])
                             with Connection(self.settings) as db:

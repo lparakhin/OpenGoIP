@@ -623,7 +623,7 @@ const cardExchangeNotes={
 const gsmFileNames={
     '3F00':'MF','7F10':'DF.TELECOM','7F20':'DF.GSM','2FE2':'EF.ICCID','6F07':'EF.IMSI',
     '2F05':'EF.PL','6F05':'EF.LP','6F11':'EF.VMWI.CPHS','6F14':'EF.SPN.CPHS','6F16':'EF.INFO.CPHS',
-    '6F18':'EF.SPN.SHORT.CPHS','6FC6':'EF.OPL','6FCB':'EF.CFIS',
+    '6F13':'EF.CFF.CPHS','6F18':'EF.SPN.SHORT.CPHS','6FC5':'EF.PNN','6FC6':'EF.OPL','6FCB':'EF.CFIS',
     '6F20':'EF.Kc','6F30':'EF.PLMNsel','6F31':'EF.HPPLMN','6F38':'EF.SST','6F3B':'EF.FDN','6F3C':'EF.SMS',
     '6F40':'EF.MSISDN','6F42':'EF.SMSP','6F43':'EF.SMSS','6F46':'EF.SPN','6F52':'EF.KcGPRS','6F53':'EF.LOCIGPRS',
     '6F74':'EF.BCCH','6F78':'EF.ACC','6F7B':'EF.FPLMN','6F7E':'EF.LOCI','6FAD':'EF.AD',
@@ -666,6 +666,8 @@ const cardStatusNotes={
 };
 
 function cardStatusMeaning(code,command){
+    if(code==='94 04'&&command==='A0 A4 00 00 02')return 'The SIM did not find the requested file or directory.';
+    if(code==='9F 0C'&&command==='A0 88 00 00 10')return 'The SIM prepared a 12-byte GSM result for GET RESPONSE (4 bytes of SRES and 8 bytes of Kc).';
     if(/^0[0-3] 88 00 81 22$/.test(command)){
         if(code==='61 10')return 'The USIM requests SQN resynchronization. GET RESPONSE can retrieve the 16-byte AUTS response.';
         if(code==='61 35')return 'The USIM prepared a 53-byte AKA result for GET RESPONSE. Network registration requires a separate report.';
@@ -1936,6 +1938,7 @@ function sessionApduLog(session){
     const file=files.get(path);
     const important=['88','D6','DC'].includes(ins)||(ins==='C0'&&kind!=='select');
     let result=kind?kinds[kind]:'';
+    if(header==='A0 88 00 00 10'&&status==='9F 0C')result='GSM result ready';
     if(ins==='88'&&/^0[0-3] 88 00 81 22$/.test(header)){
       if(status==='61 10')result='AUTS ready';
       if(status==='61 35')result='AKA ready';
@@ -1989,14 +1992,18 @@ function showSoftsimAccessRows(section,index){
   output.innerHTML=`${log}${warning}<div class="softsim-file-summary"><span class="muted">${targets} file target${targets===1?'':'s'} ·
     ${session.observed} file operation${session.observed===1?'':'s'}</span>
     ${missing?`<label><input type="checkbox" data-missing-files>Only files not found (${missing})</label>`:''}</div>
+    ${missing?'<p class="muted">The modem can check for optional files during startup. A missing file does not indicate network rejection.</p>':''}
     <table class="softsim-file-access"><thead><tr><th scope="col">File</th><th scope="col">Operations</th></tr></thead>
       <tbody>${session.items.map(item=>`<tr${missingFile(item)?' data-not-found':''}><th scope="row">
         ${item.name?`<strong>${esc(item.name.replaceAll('_','.'))}</strong>`:''}<code>${esc(item.path)}</code>
         ${item.file_description?`<small>${esc(item.file_description)}</small>`:''}
       </th><td><ul>${Object.entries(fileAccessOperations).filter(([key])=>item.operations[key]).map(([key,label])=>{
         const {attempts,rejected,last_status}=item.operations[key];
-        const badge=key==='select'&&missingFile(item)?' <span class="badge warn">Not found</span>':'';
-        return `<li><strong>${label} · ${attempts}</strong>${badge}<small>Last SW ${esc(last_status)}${rejected?` · ${rejected} rejected`:''}</small></li>`;
+        const notFound=key==='select'&&missingFile(item);
+        const badge=notFound?' <span class="badge">Not found</span>':'';
+        let failures=rejected?` · ${rejected} rejected`:'';
+        if(notFound)failures=rejected===attempts?'':` · ${rejected} unsuccessful`;
+        return `<li><strong>${label} · ${attempts}</strong>${badge}<small>Last SW ${esc(last_status)}${failures}</small></li>`;
       }).join('')}</ul></td></tr>`).join('')}</tbody></table>`;
 }
 

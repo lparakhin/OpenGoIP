@@ -6,22 +6,15 @@ from goipcore.softsim import USIM_TEMPLATE
 # The UICC tree includes the GSM tree. A known path may still fail SELECT
 # on the SIM interface. Never use a matching suffix from a different DF.
 NAMES = {entry.key: entry.name for entry in USIM_TEMPLATE.files}
-NAMES.update({
-    '3F00/7F20/6F05': 'EF_LP',
-    '3F00/7F20/6F14': 'EF_SPN_CPHS',
-    '3F00/7F20/6F16': 'EF_INFO_CPHS',
-    '3F00/7F20/6F18': 'EF_SPN_SHORT_CPHS',
-    '3F00/7F20/6FC5': 'EF_PNN',
-    '3F00/7F20/6FC6': 'EF_OPL',
-    '3F00/7F20/6FCB': 'EF_CFIS',
-})
 
-# A failed relative SELECT records the search context. It does not prove
-# that either directory exists below DF_GSM or identify its application.
-UNCONFIRMED = {
-    '3F00/7F20/6F19': 'Possible CPHS information numbers. The purpose is unconfirmed.',
-    '3F00/7F20/7F40': 'Unidentified directory requested from DF.GSM.',
-    '3F00/7F20/7F66': 'Unidentified directory requested from DF.GSM.',
+# TS 31.101 refers to ETSI TS 102 221, clauses 8.4 and 8.6. A relative
+# SELECT can also address a sibling DF. Keep the recorded search context.
+PROBES = {
+    '3F00/7F20/6F19': 'Administrative EF in the 6F1x range. The card issuer defines its format and access rules.',
+    '3F00/7FFF/6F19': 'Administrative EF in the USIM 6F1x range. The card issuer defines its format and access rules.',
+    '3F00/7F10/7F40': 'Administrative DF in the 7F4x range. Requested from DF.TELECOM.',
+    '3F00/7F20/7F40': 'Administrative DF in the 7F4x range. Requested from DF.GSM.',
+    '3F00/7F20/7F66': 'Requested from DF.GSM. 3GPP TS 51.011 does not define a directory with this ID.',
 }
 
 PURPOSES = {
@@ -95,6 +88,6 @@ def describe(item, *, path_key, name_key):
     name = item.get(name_key) or NAMES.get(path)
     if name:
         item[name_key] = name
-    purpose = PURPOSES.get(name) if name else UNCONFIRMED.get(path)
+    purpose = PURPOSES.get(name) if name else PROBES.get(path)
     if purpose:
         item['file_description'] = purpose

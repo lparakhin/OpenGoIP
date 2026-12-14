@@ -64,6 +64,7 @@ class File:
     writable: bool = False
     record: int = 0
     confidential: bool = False
+    sim_access: bytes = b''
 
     @property
     def directory(self):
@@ -139,10 +140,37 @@ def nas_context(path, name, size):
     return File(path, name, b'\xff' * size, writable=True, record=size, confidential=True)
 
 
+# TS 51.011, table 10. READ and UPDATE share the first byte. Only
+# the issuer can activate or deactivate these files. CHV1 is disabled.
+ALW_CHV1 = b'\x01\xff\x44'
+CHV1_CHV1 = b'\x11\xff\x44'
+ALW_ADM = b'\x04\xff\x44'
+CHV1_ADM = b'\x14\xff\x44'
+
+
+def operator_files(parent):
+    # Keep optional services inactive. No operator names or PLMN mappings
+    # are provisioned. Profile 1 has no active forwarding or destination.
+    return (
+        File(parent + (0x6F14,), 'EF_SPN_CPHS', b'\xff' * 16, sim_access=CHV1_ADM),
+        File(parent + (0x6F18,), 'EF_SPN_SHORT_CPHS', b'\xff' * 8, sim_access=CHV1_ADM),
+        File(parent + (0x6FC5,), 'EF_PNN', b'\xff' * 160, record=16, sim_access=ALW_ADM),
+        File(parent + (0x6FC6,), 'EF_OPL', b'\xff' * 40, record=8, sim_access=ALW_ADM),
+        File(parent + (0x6FCB,), 'EF_CFIS', b'\x01\x00' + b'\xff' * 14, writable=True, record=16,
+             sim_access=CHV1_CHV1),
+    )
+
+
 # TS 51.011 sections 10.3 and 10.5, and TS 31.102 section 4.2.
 # Optional files start with empty data or the structure required by their service.
 GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
+    File(MF + (0x2F05,), 'EF_PL', b'\xff\xff', writable=True, sim_access=ALW_CHV1),
     File(GSM, 'DF_GSM'), File(TELECOM, 'DF_TELECOM'), *identity_files(GSM),
+    File(GSM + (0x6F05,), 'EF_LP', b'\xff', writable=True, sim_access=ALW_CHV1),
+    File(GSM + (0x6F11,), 'EF_VMWI_CPHS', b'\x55', writable=True, sim_access=CHV1_CHV1),
+    File(GSM + (0x6F13,), 'EF_CFF_CPHS', b'\x55', writable=True, sim_access=CHV1_CHV1),
+    File(GSM + (0x6F16,), 'EF_INFO_CPHS', b'\x02\x00\x00', sim_access=CHV1_ADM),
+    *operator_files(GSM),
     File(GSM + (0x6F20,), 'EF_Kc', GSM_KEY_CONTEXT, writable=True),
     File(GSM + (0x6F30,), 'EF_PLMNsel', b'\xff' * 24, writable=True),
     File(GSM + (0x6F31,), 'EF_HPPLMN', b'\x0a'),
@@ -159,9 +187,6 @@ GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
 # separate paths for application-specific files with the same identifier.
 USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, GSM_TEMPLATE.files + (
     File(MF + (0x2F00,), 'EF_DIR', tlv(0x61, tlv(0x4F, USIM_AID)).ljust(32, b'\xff'), record=32),
-    File(MF + (0x2F05,), 'EF_PL', b'\xff\xff', writable=True),
-    File(GSM + (0x6F11,), 'EF_VMWI_CPHS', b'\x55', writable=True),
-    File(GSM + (0x6F13,), 'EF_CFF_CPHS', b'\x55', writable=True),
     File(TELECOM + (0x6F3A,), 'EF_ADN', ADN_RECORD, writable=True, record=len(ADN_RECORD)),
     *phonebook_files(TELECOM),
     File(USIM, 'ADF_USIM'), *identity_files(USIM),
@@ -186,15 +211,10 @@ USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, GSM_TEMPLATE.files
     File(USIM + (0x6FC4,), 'EF_NETPAR', b'\xff' * 128, writable=True),
     # M26 also probes optional name and network lists with the service bits
     # clear. Keep the records unused until the issuer supplies values.
-    File(USIM + (0x6FC5,), 'EF_PNN', b'\xff' * 160, record=16),
-    File(USIM + (0x6FC6,), 'EF_OPL', b'\xff' * 40, record=8),
+    *operator_files(USIM),
     File(USIM + (0x6FCD,), 'EF_SPDI', b'\xff' * 17),
     File(USIM + (0x6FD9,), 'EF_EHPLMN', b'\xff' * 15),
-    File(USIM + (0x6F14,), 'EF_SPN_CPHS', b'\xff' * 16),
-    File(USIM + (0x6F18,), 'EF_SPN_SHORT_CPHS', b'\xff' * 8),
     File(USIM + (0x6FC8,), 'EF_EXT6', b'\x00' + b'\xff' * 12, writable=True, record=13),
-    # TS 31.102 EF_CFIS. Profile 1 has no active forwarding or destination.
-    File(USIM + (0x6FCB,), 'EF_CFIS', b'\x01\x00' + b'\xff' * 14, writable=True, record=16),
     # TS 31.102 4.2.91-92 and 4.4.11.2-5. The two access types have
     # separate location and security state. Each NSC has one record.
     File(USIM + (0x6FE3,), 'EF_EPSLOCI', EPS_LOCATION, identity='tai', writable=True),
@@ -520,8 +540,8 @@ class CardEngine:
                                          0x83, 0x8A, 0x83, 0x8A, 0])
                 return (b'\0\0' + size + fid + bytes([1 if entry.path == MF else 2]) + bytes(5)
                         + bytes([len(characteristics)]) + characteristics)
-            access = 0x00 if entry.writable else 0x0F
-            return b'\0\0' + size + fid + bytes([4, 0, access, 0xFF, 0xFF, 1, 2, bool(entry.record), entry.record])
+            access = entry.sim_access or (b'\x00\xff\xff' if entry.writable else b'\x0f\xff\xff')
+            return b'\0\0' + size + fid + b'\x04\x00' + access + bytes([1, 2, bool(entry.record), entry.record])
         if entry.directory:
             value = tlv(0x82, b'\x78\x21') + tlv(0x83, fid) + tlv(0x8A, b'\x05')
             if entry.path == USIM:

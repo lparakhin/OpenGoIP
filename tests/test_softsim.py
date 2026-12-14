@@ -229,7 +229,7 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('a0b0000009'), b'\x94\x00')
         self.assertEqual(tx('a0a40000027f20'), b'\x9f\x17')
         self.assertEqual(tx('a0c0000016'), b'\x6c\x17')
-        response = bytes.fromhex('000000007f200200000000000a9b000f0400838a838a009000')
+        response = bytes.fromhex('000000007f200200000000000a9b00180400838a838a009000')
         self.assertEqual(tx('a0c0000017'), response)
         self.assertEqual(tx('a0f2000017'), response)
         self.assertEqual(tx('a0a40000026f07'), b'\x9f\x0f')
@@ -381,6 +381,72 @@ class CardApplicationsTests(unittest.TestCase):
         self.applications, result, self.kind, self.access = self.applications.exchange(
             self.gsm, self.usim, self.state, packet)
         return result
+
+    def test_sim_language_files_are_shared_by_path_but_distinct_from_usim_li(self):
+        tx, h = self.tx, bytes.fromhex
+        self.assertEqual(tx('a0a40000022f05'), h('9f0f'))
+        self.assertEqual(tx('a0c000000f'), h('000000022f05040001ff44010200009000'))
+        self.assertEqual(tx('a0b0000002'), b'\xff\xff' + OK)
+        self.assertEqual(tx('a0d6000002656e'), OK)
+        self.assertEqual(tx('00a4080c022f05'), OK)
+        self.assertEqual(tx('00b0000002'), b'en' + OK)
+        self.assertEqual(tx('a0a40000027f20'), h('9f17'))
+        self.assertEqual(tx('a0a40000026f05'), h('9f0f'))
+        self.assertEqual(tx('a0c000000f'), h('000000016f05040001ff44010200009000'))
+        self.assertEqual(tx('a0b0000001'), b'\xff' + OK)
+        self.assertEqual(tx('00a4080c047f206f05'), OK)
+        self.assertEqual(tx('00d600000101'), OK)
+        self.assertEqual(tx('a0b0000001'), b'\x01' + OK)
+        self.assertEqual(tx('00a4040c07a0000000871002'), OK)
+        self.assertEqual(tx('00a4080c047fff6f05'), OK)
+        self.assertEqual(tx('00b0000002'), b'\xff\xff' + OK)
+
+    def test_gsm_operator_file_probes_and_access_conditions(self):
+        tx, h = self.tx, bytes.fromhex
+        self.assertEqual(tx('a0a40000027f20'), h('9f17'))
+        for fid, first, records, access in (
+            ('6f11', h('55'), 0, '11'), ('6f13', h('55'), 0, '11'),
+            ('6f14', b'\xff' * 16, 0, '14'), ('6f16', h('020000'), 0, '14'),
+            ('6f18', b'\xff' * 8, 0, '14'), ('6fc5', b'\xff' * 16, 10, '04'),
+            ('6fc6', b'\xff' * 8, 5, '04'), ('6fcb', h('0100') + b'\xff' * 14, 1, '11'),
+        ):
+            with self.subTest(fid=fid):
+                self.assertEqual(tx('a0a4000002' + fid), h('9f0f'))
+                size = len(first) * (records or 1)
+                structure = bytes([bool(records), len(first) if records else 0])
+                self.assertEqual(tx('a0c000000f'), h(f'0000{size:04x}{fid}0400{access}ff440102') + structure + OK)
+                read = h('a0b20104' if records else 'a0b00000') + bytes([len(first)])
+                write = h('a0dc0104' if records else 'a0d60000') + bytes([len(first)])
+                self.assertEqual(tx(read), first + OK)
+                changed = bytes([first[0] ^ 3]) + first[1:]
+                writable = access == '11'
+                self.assertEqual(tx(write + changed), OK if writable else h('9804'))
+                self.assertEqual(tx(read), (changed if writable else first) + OK)
+                self.assertEqual(tx('00a4080c047f20' + fid), OK)
+                self.assertEqual(tx(b'\0' + read[1:]), (changed if writable else first) + OK)
+
+    def test_unprovisioned_fids_keep_the_selected_file_on_both_interfaces(self):
+        tx, h = self.tx, bytes.fromhex
+        # A relative SELECT can address a sibling DF. The failed lookup
+        # records the directory in use without creating a child there.
+        for cla, missing in (('a0', '9404'), ('00', '6a82')):
+            for df, fid, probes in (('7f10', '6f43', ('7f40',)), ('7f20', '6f05', ('6f19', '7f66', '7f40'))):
+                select = cla + ('a4000002' if cla == 'a0' else 'a4000c02')
+                self.assertEqual(tx(select + df), h('9f17') if cla == 'a0' else OK)
+                self.assertEqual(tx(select + fid), h('9f0f') if cla == 'a0' else OK)
+                before = tx(cla + 'b0000001')
+                self.assertEqual(before[-2:], OK)
+                for probe in probes:
+                    with self.subTest(cla=cla, df=df, fid=probe):
+                        self.assertEqual(tx(select + probe), h(missing))
+                        self.assertEqual(self.access, ('select', f'3F00/{df}/{probe}'.upper(), None))
+                        self.assertEqual(tx(cla + 'b0000001'), before)
+        self.assertEqual(tx('00a4040c07a0000000871002'), OK)
+        self.assertEqual(tx('00a40804047fff6f19'), h('6a82'))
+        self.assertEqual(tx('a0a40000026fcb'), h('9f0f'))
+        self.assertEqual(tx(h('a088000010') + RAND), h('9f0c'))
+        self.assertEqual(tx('a0c000000c'), GSM_RESULT + OK)
+        self.assertEqual(self.kind, 'sim_gsm')
 
     def test_class_probes_and_authentication_do_not_switch_or_downgrade(self):
         tx, h = self.tx, bytes.fromhex
