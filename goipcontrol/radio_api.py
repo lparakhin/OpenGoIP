@@ -10,6 +10,7 @@ from portal.resources import APIError, row
 
 from . import sms_profiles
 from .jobs import QueueError, queue_in_transaction
+from .native_radio import BCCH_REGISTRATION_REQUIRED, bcch_registration_ready, needs_bcch_registration
 from .network_store import fingerprint
 
 
@@ -81,7 +82,8 @@ def read(db, settings, user, line_id):
     for record in (*history, *observed):
         if stamp := record['observed_at']:
             record['observed_at'] = stamp.isoformat()
-    return {'available': reason is None, 'reason': reason, 'operations': history, 'observed': observed}
+    return {'available': reason is None, 'reason': reason, 'operations': history, 'observed': observed,
+            'bcch_manual_available': reason is None and bcch_registration_ready(db, line_id)}
 
 
 def write(db, settings, user, line_id, body, idem):
@@ -107,6 +109,8 @@ def write(db, settings, user, line_id, body, idem):
         if db.execute("SELECT id FROM jobs WHERE target_id=? AND kind='radio.control' AND status=ANY(?)",
                       (line_id, list(PENDING))).fetchone():
             raise APIError(409, 'A radio operation is already pending on this line.')
+        if needs_bcch_registration(validated) and not bcch_registration_ready(db, line_id):
+            raise APIError(409, BCCH_REGISTRATION_REQUIRED)
         ident = job(db, actor, 'radio.control', line_id, validated)
         try:
             queue_in_transaction(db, ident, 'sms_native')

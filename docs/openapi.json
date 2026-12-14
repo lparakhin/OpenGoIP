@@ -12955,6 +12955,10 @@
                         "null"
                       ]
                     },
+                    "bcch_manual_available": {
+                      "type": "boolean",
+                      "description": "The line can scan or select BCCH channels."
+                    },
                     "operations": {
                       "type": "array",
                       "items": {
@@ -13049,6 +13053,7 @@
                   },
                   "required": [
                     "available",
+                    "bcch_manual_available",
                     "operations",
                     "observed"
                   ]
@@ -13165,7 +13170,7 @@
       },
       "post": {
         "summary": "Queue a GoIP-1 radio operation",
-        "description": "Requires an HTTPS administrator session and the matching GHSFVT GoIP-1 with G610 profile. The native SMS Server carries the commands. A BCCH scan preserves the current lock.",
+        "description": "Requires an HTTPS administrator session and the matching GHSFVT GoIP-1 with G610 profile. The native SMS Server carries the commands. BCCH scans and manual locks require a current GSM registration report. A scan preserves the current lock.",
         "responses": {
           "200": {
             "description": "Success",

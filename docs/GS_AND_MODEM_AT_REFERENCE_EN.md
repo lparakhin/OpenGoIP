@@ -104,14 +104,14 @@ The guidelines are provided by direct reference. Their text has not been reprint
 
 ## GoIP-1 radio settings
 
-Sign in as an administrator over HTTPS. In **GoIP lines**, open a line that uses the GHSFVT-1.1-68-2 GoIP-1 with G610 profile. In **Radio selection**, use **Read current** to request the current settings. The line must have a current SMS Server registration.
+Sign in as an administrator over HTTPS. In **GoIP lines**, open a line that uses the GHSFVT-1.1-68-2 GoIP-1 with G610 profile. The line must have a current SMS Server registration. **Radio selection** shows **Automatic** by default and shows a manual setting when the modem has confirmed it. Use **Read current** to request the current setting.
 
-- **Network operator.** **Scan operators** sends `AT+COPS=?` and lists the PLMNs returned by the modem. Scanning can take up to three minutes. In **Manual**, select an available result or enter a 5 or 6 digit PLMN. Use **Auto** to restore automatic operator selection. The result reports the selection mode and, when available, the circuit-switched registration state.
-- **BCCH channel.** **Scan channels** sends `AT+GTBCCH=?`. The G610 can return up to seven channels or report that a lock is active. For a locked modem, apply **Auto** to release the lock, then scan again. In **Manual**, select a result or enter its ARFCN.
+- **Network operator.** Turn off **Automatic** to send `AT+COPS=?` and find visible operators. The search can take up to three minutes. Select an available operator to start registration. The result shows the circuit-switched registration state when the modem reports it.
+- **BCCH channel.** After the gateway reports GSM registration, turn off **Automatic** to send `AT+GTBCCH=?` and find visible channels. Select a channel to lock it. If the modem reports an active lock, turn on **Automatic** to release the lock. Turn it off again to start a new search.
 
-The scan pane shows its own progress, result, or error. Select a row in the results to fill the Manual value, then select **Apply** to send the setting to the modem. A scan can complete with an empty list.
+Use **Search again** to repeat a scan. Turn on **Automatic** to return selection to the modem. The BCCH control can release a lock after loss of GSM registration.
 
-**Apply** changes the running modem state. The GoIP firmware can apply its saved profile again after a restart. Manual selection and changes to BCCH can interrupt registration. The job reports the modem readback and its timestamp. [G610 guide, section 8.1](../research/web/Fibocom_G600_G610_AT_ADD.html#p121) · [GoIP-1 UDP dispatcher](../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L831)
+These controls change the running modem state. The GoIP firmware can apply its saved profile again after a restart. Manual selection and changes to BCCH can interrupt registration. The job reports the modem readback and its timestamp. [G610 guide, section 8.1](../research/web/Fibocom_G600_G610_AT_ADD.html#p121) · [GoIP-1 UDP dispatcher](../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L831)
 
 ## 6. What to ask for to close the documentation gaps
 

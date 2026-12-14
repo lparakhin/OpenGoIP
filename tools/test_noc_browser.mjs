@@ -225,79 +225,104 @@ try {
   await liveLine.getByText('Registered',{exact:true}).waitFor();
   await liveLine.getByRole('cell',{name:'17',exact:true}).waitFor();
   const radioPath=/\/api\/v1\/lines\/[^/]+\/radio$/;
-  const radioState={available:true,reason:null,operations:[],observed:[]};
+  const radioState={available:true,reason:null,bcch_manual_available:false,operations:[],observed:[]};
   const radioRequests=[];
-  let pendingScan;
-  const finishScan=(result={})=>{
-    radioState.operations=radioState.operations.map(item=>
-      item.id===pendingScan.id?{...pendingScan,...result}:item);
-  };
+  let pendingRadio;
+  function observeRadio(result){
+    if(result.observation?.mode)radioState.observed=[
+      {target:result.request.target,observed_at:result.observed_at,observation:result.observation},
+      ...radioState.observed.filter(item=>item.target!==result.request.target),
+    ];
+  }
+  function finishRadio(result={}){
+    const completed={...pendingRadio,...result};
+    radioState.operations=radioState.operations.map(item=>item.id===completed.id?completed:item);
+    observeRadio(completed);
+  }
   await page.route(radioPath,route=>{
     if(route.request().method()==='GET')return route.fulfill({json:radioState});
     const request=route.request().postDataJSON();
     radioRequests.push(request);
-    const id='radio-'+radioRequests.length, at='2026-01-17T10:00:00Z';
-    const observation=request.action==='scan'?(request.target==='operator'?
-      {operators:[{name:'Fixture operator',plmn:'00101',availability:1,access_technologies:[0]}]}:
-      {channels:[113,115],locked:false}):{mode:request.mode??'auto',value:request.value??null};
+    const id='radio-'+radioRequests.length, at=new Date(1768644000000+1000*radioRequests.length).toISOString();
+    const operator=request.target==='operator';
+    const observation=request.action==='scan'?(operator?{operators:[
+      {name:'Fixture operator',plmn:'00101',availability:1,access_technologies:[0]},
+      {name:'Forbidden operator',plmn:'00102',availability:3,access_technologies:[0]},
+    ]}:{channels:[113,115],locked:false}):request.action==='read'?
+      radioState.observed.find(item=>item.target===request.target)?.observation??{mode:'auto'}:
+      {mode:request.mode,value:request.value??null,...(operator?{registration:2}:{})};
     const completed={id,status:'succeeded',reason:'The modem returned the radio result.',
       request,created_at:at,observed_at:at,observation};
-    radioState.operations=[request.action==='scan'?
+    const deferred=request.action==='scan'||(operator&&request.mode==='manual');
+    radioState.operations=[deferred?
       {...completed,status:'dispatching',observation:null,observed_at:null}:completed,...radioState.operations.filter(item=>
       item.request.action!==request.action||item.request.target!==request.target)];
-    if(request.action==='scan')pendingScan=completed;
-    else radioState.observed=[{target:request.target,observed_at:at,observation},
-      ...radioState.observed.filter(item=>item.target!==request.target)];
+    if(deferred)pendingRadio=completed;
+    else observeRadio(completed);
     return route.fulfill({status:202,json:{job_id:id}});
   });
   await liveLine.getByRole('button',{name:'Open',exact:true}).click();
   const lineDetails=page.locator('#modal');
   const operatorRadio=lineDetails.getByRole('group',{name:'Network operator',exact:true});
-  await operatorRadio.getByRole('button',{name:'Read current',exact:true}).click();
-  await operatorRadio.getByText(/^Read current · Completed/).waitFor();
-  await operatorRadio.getByText('Run a scan to list visible operators.',{exact:true}).waitFor();
-  assert.equal(await operatorRadio.getByLabel('Visible operators',{exact:true}).count(),0);
-  await operatorRadio.getByRole('button',{name:'Scan operators',exact:true}).click();
-  await operatorRadio.getByText('Scanning for operators…',{exact:true}).waitFor();
-  finishScan();
-  await operatorRadio.getByRole('option',{name:'Fixture operator · 00101',exact:true}).waitFor();
-  await operatorRadio.getByLabel('Visible operators',{exact:true}).selectOption('00101');
-  assert.equal(await operatorRadio.getByLabel('Mode',{exact:true}).inputValue(),'manual');
-  assert.equal(await operatorRadio.getByLabel('PLMN',{exact:true}).inputValue(),'00101');
-  await operatorRadio.getByRole('button',{name:'Apply',exact:true}).click();
-  await operatorRadio.getByText(/^Manual · 00101/).waitFor();
   const bcchRadio=lineDetails.getByRole('group',{name:'BCCH channel',exact:true});
-  await bcchRadio.getByRole('button',{name:'Scan channels',exact:true}).click();
-  await bcchRadio.getByText('Scanning for BCCH channels…',{exact:true}).waitFor();
-  finishScan();
-  await bcchRadio.getByRole('option',{name:'115',exact:true}).waitFor();
-  await bcchRadio.getByLabel('Visible BCCH channels',{exact:true}).selectOption('115');
-  await bcchRadio.getByRole('button',{name:'Apply',exact:true}).click();
-  await bcchRadio.getByText(/^Manual · 115/).waitFor();
-  await bcchRadio.getByLabel('Mode',{exact:true}).selectOption('auto');
-  await bcchRadio.getByRole('button',{name:'Apply',exact:true}).click();
-  await bcchRadio.getByText(/^Auto · /).waitFor();
-  await operatorRadio.getByRole('button',{name:'Scan operators',exact:true}).click();
-  await operatorRadio.getByText('Scanning for operators…',{exact:true}).waitFor();
-  finishScan({observation:{operators:[]}});
-  await operatorRadio.getByText('The modem reported no operators.',{exact:true}).waitFor();
-  await bcchRadio.getByRole('button',{name:'Scan channels',exact:true}).click();
-  await bcchRadio.getByText('Scanning for BCCH channels…',{exact:true}).waitFor();
-  finishScan({status:'unknown',reason:'The modem did not return a complete response in time.',observation:null});
-  await bcchRadio.getByText('Scan result unavailable · The modem did not return a complete response in time.').waitFor();
-  await bcchRadio.getByRole('button',{name:'Read current',exact:true}).click();
-  await bcchRadio.getByText(/^Read current · Completed/).waitFor();
-  await bcchRadio.getByText('Scan result unavailable · The modem did not return a complete response in time.').waitFor();
+  const automaticOperator=operatorRadio.getByRole('switch',{name:'Automatic',exact:true});
+  const automaticBcch=bcchRadio.getByRole('switch',{name:'Automatic',exact:true});
+  await bcchRadio.getByText('Waiting for GSM registration to allow manual BCCH selection.').waitFor();
+  assert.ok(await automaticOperator.isChecked());
+  assert.ok(await automaticBcch.isChecked());
+  assert.ok(await automaticBcch.isDisabled());
+  assert.ok(!await operatorRadio.getByRole('list',{name:'Visible operators',exact:true}).isVisible());
+  assert.equal(radioRequests.length,0);
+  await automaticOperator.click();
+  await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
+  finishRadio();
+  const operatorChoice=operatorRadio.getByRole('button',{name:'Fixture operator · 00101',exact:true});
+  await operatorChoice.waitFor();
+  assert.ok(await operatorRadio.getByRole('button',{name:'Forbidden operator · 00102 Forbidden',exact:true}).isDisabled());
+  await operatorChoice.click();
+  await operatorRadio.getByText('Registering on network 00101…',{exact:true}).waitFor();
+  finishRadio();
+  await operatorRadio.getByRole('status').getByText('Searching for a network',{exact:true}).waitFor();
+  assert.ok(await automaticBcch.isDisabled());
+  radioState.bcch_manual_available=true;
+  await bcchRadio.getByText('Waiting for GSM registration to allow manual BCCH selection.').waitFor({state:'hidden'});
+  await automaticBcch.click();
+  await bcchRadio.getByText('Searching for BCCH channels…',{exact:true}).waitFor();
+  finishRadio();
+  await bcchRadio.getByRole('button',{name:'115',exact:true}).click();
+  await bcchRadio.getByText('Channel 115 selected.',{exact:true}).waitFor();
+  await capture('line-radio-selection');
+  radioState.bcch_manual_available=false;
+  await bcchRadio.getByText('Waiting for GSM registration to allow manual BCCH selection.').waitFor();
+  assert.ok(!await automaticBcch.isDisabled());
+  await automaticBcch.click();
+  await bcchRadio.getByText('BCCH lock released.',{exact:true}).waitFor();
+  assert.ok(await automaticBcch.isChecked());
+  assert.ok(!await bcchRadio.getByRole('list',{name:'Visible BCCH channels',exact:true}).isVisible());
+
+  const searchAgain=operatorRadio.getByRole('button',{name:'Search again',exact:true});
+  await searchAgain.click();
+  await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
+  assert.ok(!await operatorChoice.isVisible());
+  finishRadio({observation:{operators:[]}});
+  await operatorRadio.getByText('No operators found.',{exact:true}).waitFor();
+  await searchAgain.click();
+  await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
+  finishRadio({status:'unknown',reason:'The modem did not return a complete response in time.',observation:null});
+  await operatorRadio.getByText('The modem did not return a complete response in time.').waitFor();
+  await automaticOperator.click();
+  await operatorRadio.getByText(/^Automatic · /).waitFor();
+  assert.ok(await automaticOperator.isChecked());
+  assert.ok(!await searchAgain.isVisible());
   assert.deepEqual(radioRequests,[
-    {target:'operator',action:'read'},
     {target:'operator',action:'scan'},
     {target:'operator',action:'apply',mode:'manual',value:'00101'},
     {target:'bcch',action:'scan'},
     {target:'bcch',action:'apply',mode:'manual',value:115},
     {target:'bcch',action:'apply',mode:'auto'},
     {target:'operator',action:'scan'},
-    {target:'bcch',action:'scan'},
-    {target:'bcch',action:'read'},
+    {target:'operator',action:'scan'},
+    {target:'operator',action:'apply',mode:'auto'},
   ]);
   await page.unroute(radioPath);
   await lineDetails.getByText('LAC:001A,CELL ID:00AB',{exact:true}).waitFor();
