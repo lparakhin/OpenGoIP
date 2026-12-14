@@ -155,6 +155,7 @@ class CardEngineTests(unittest.TestCase):
         fcp = tx(bytes([0, 0xc0, 0, 0, response[1]]))
         self.assertEqual(fcp[0], 0x62)
         self.assertIn(bytes.fromhex('8407a0000000871002'), fcp)
+        self.assertIn(bytes.fromhex('c606900100830101'), fcp)
         self.assertEqual(tx(bytes([0x80, 0xf2, 0, 0, response[1]])), fcp)
         for fid, size in (('6fad', 4), ('6f08', 33), ('6f09', 33), ('6f73', 14), ('6f7e', 11),
                           ('6f7b', 12), ('6f60', 40), ('6fb5', 2)):
@@ -206,6 +207,7 @@ class CardEngineTests(unittest.TestCase):
         for path, read, contents in (
             ('7f206f13', '00b0000001', b'\x55'),
             ('7fff6fc8', '00b201040d', extension),
+            ('7fff6fcb', '00b2010410', b'\x01\x00' + b'\xff' * 14),
             ('7f105f3a4f30', '00b2010420', pbr),
             ('7fff5f3a4f30', '00b2010420', pbr),
             ('7f106f3a', '00b201041e', adn),
@@ -231,6 +233,12 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('00b0000001'), b'\x5a\x90\x00')
         self.assertEqual(tx('00a4080c047f206f13'), b'\x90\x00')
         self.assertEqual(tx('00b0000001'), b'\x55\x90\x00')
+        self.assertEqual(tx('80f2000000'), b'\x6c\x15')
+        self.assertEqual(tx('80f2000015'), bytes.fromhex('62138202382183027f208a0105c6069001008301019000'))
+        self.assertEqual(tx('00a4080c047fff6fcb'), b'\x90\x00')
+        cfis = b'\x01\x03' + b'\xff' * 14
+        self.assertEqual(tx(bytes.fromhex('00dc010410') + cfis), b'\x90\x00')
+        self.assertEqual(tx('00b2010410'), cfis + b'\x90\x00')
         self.assertEqual(tx('00a4080c047fff6f38'), b'\x90\x00')
         self.assertEqual(tx('00b0000010'), b'\x01\x0a' + bytes(14) + b'\x90\x00')
         self.assertEqual(tx('00a4000c023f00'), b'\x90\x00')

@@ -704,6 +704,16 @@ The December 14 APDU8 session shows that EF_PL, EF_LI, and EF_ECC read successfu
 |---|---|
 | SIM-06, SIM-07, SSIM-12 | The offline and PostgreSQL fixtures select all six paths, read their contents, check access to the PBR and ADN records, and continue to EF_IMSI through TCP Long Command and encrypted Short Command. GSM registration on the physical M26 remains a hardware check. |
 
+## M26 call forwarding file and directory status
+
+The December 14 APDU9 session started at 18:50:49 Moscow time on line 9011301. It shows 24 file commands and 13 targets. The modem reads EF_ICCID, EF_DIR, EF_PL, EF_ECC, EF_LI, the global EF_PBR, and EF_VMWI_CPHS. SELECT of ADF_USIM/EF_CFIS returns `6A 82`. STATUS on DF_GSM returns `6C 0D`, the length of the previous directory response. The file summary gives no evidence of an EF_IMSI read. The separate device connection report shows an accepted Remote SIM connection for 9011301. Its visible unavailable path events refer to line 9011101.
+
+The USIM template provides the empty 16-byte EF_CFIS record from TS 31.102 and keeps service 49 disabled. UICC directory FCP includes the disabled PIN1 state in the TS 102 221 PIN Status Template. The file diagnostics retain the `6C xx` status word and count it as a length negotiation. [File table](../SOFTSIM_LAB_EN.md#m26-startup-file-access) · [Card engine](../../goipcore/softsim.py) · [Reference SELECT and STATUS responses](https://github.com/onomondo/onomondo-uicc/blob/master/tests/select/select_test.ok)
+
+| Requirements | Verification |
+|---|---|
+| SIM-06, SIM-07, SSIM-12 | `python3 tools/check_dev.py` checks the PIN status, the corrected STATUS length, and the initial and updated EF_CFIS record. The targeted `test_native_softsim_admits_*` PostgreSQL tests check the STATUS exchange, read EF_CFIS, and continue to EF_IMSI through both enrolled Remote SIM transports. The `test_softsim_integration` tests cover the existing profile, state, and access contracts. The effect on GSM registration requires a new M26 capture. |
+
 ## SoftSIM session file access
 
 The SoftSIM details show the target of each observed SELECT, read, update, and STATUS operation. A rejected SELECT identifies its attempted target. A later READ uses the card's actual selection. The private runtime directory retains summaries for the latest three card sessions. The native relay records metadata only and preserves the card response. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-file-access) · [File diagnostics](../../goipcontrol/card_updates.py)
