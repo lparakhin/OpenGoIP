@@ -18,6 +18,14 @@ from .softsim_secrets import SoftSimVault, VaultError
 READ_ONLY_STARTUP_INSTRUCTIONS = frozenset((0xA4, 0xB0, 0xB2, 0xC0, 0xF2))
 
 
+def read_only_startup(apdu):
+    # TERMINAL PROFILE only sets volatile capabilities. Never apply this
+    # exception to PIN commands with data, authentication or an EF update.
+    return (len(apdu) >= 2 and apdu[1] in READ_ONLY_STARTUP_INSTRUCTIONS
+            or apdu.startswith(b'\x80\x10')
+            or apdu in (b'\x00\x20\x00\x01\x00', b'\x00\x2c\x00\x01\x00'))
+
+
 class SoftSimError(CardSessionError):
     pass
 
@@ -189,7 +197,7 @@ class SoftSimCard:
                 state = CardState(db, self.vault, self.grant, record['mnc_length'], record['smsc'])
                 response = engine.transmit(updated, state, apdu)
                 identity_read = state.identity_read and len(response) > 2 and response[-2:] == b'\x90\x00'
-                if identity_read or len(apdu) < 2 or apdu[1] not in READ_ONLY_STARTUP_INSTRUCTIONS:
+                if identity_read or not read_only_startup(apdu):
                     # Fence recovery in the transaction that can change card state.
                     db.execute('UPDATE native_sim_routes SET card_started_at=clock_timestamp() '
                                'WHERE softsim_fence=? AND card_started_at IS NULL AND closed_at IS NULL',

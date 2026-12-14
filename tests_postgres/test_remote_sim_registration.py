@@ -22,6 +22,7 @@ from goipcontrol.database import CONNECTION_OPTIONS, Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH
 from goipcore import sim_transport as wire
+from goipcore.milenage import Milenage
 from portal.api import dispatch
 from tools.protocol_reference_v0_13 import sim_wire_reference as reference
 
@@ -596,16 +597,31 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await send(0, 101, bytes.fromhex('00a4040c07a0000000871002'))
                             await data(bytes.fromhex('9000' if ghsfvt_long else 'a49000'))
                         if mixed_classes:
+                            # M26 startup. The profile data is a separate signed frame.
+                            await send(0, 170, bytes.fromhex('8010000012'))
+                            await data(b'\x10')
+                            await send(0, 171, bytes.fromhex('ffffffff7f') + bytes(13))
+                            await data(b'\x90\x00')
+                            await send(0, 172, bytes.fromhex('8010000012ffffffff7f') + bytes(13))
+                            await data(b'\x90\x00' if ghsfvt_long else b'\x10\x90\x00')
                             pbr_record = 'b2a804c0024f3a' + 'ff' * 26 + '9000'
                             for sequence, command, response in (
-                                (180, '00a40804022f05', '6116'),
+                                (180, '00a40804022f05', '6119'),
                                 (181, '00b0000002', 'b0ffff9000'),
                                 (182, '00a4040c07a0000000871002', '9000'),
-                                (183, '00a40804047fff6fb7', '6118'),
-                                (184, '00c0000018', 'c062168205422100040183026fb7800200048a01058c0201009000'),
+                                (183, '00a40804047fff6fb7', '611b'),
+                                (184, '00c000001b', 'c062198205422100040183026fb7800200048a01058c0201008801089000'),
                                 (185, '00b2010404', 'b2ffffffff9000'),
-                                (186, '00a40804047fff6f05', '6116'),
+                                (186, '00a40804047fff6f05', '6119'),
                                 (187, '00b0000002', 'b0ffff9000'),
+                                (260, '00a40004027fff', '611e'),
+                                (261, '00c000001e', 'c0621c8202382183027fff8a01058407a0000000871002c6069001008301019000'),
+                                (262, '00a40804047fff6fad', '6118'),
+                                (263, '00c0000018', 'c062168202412183026fad800200048a01058c0201008801189000'),
+                                (264, '0020000100', '63c3'),
+                                (265, '002c000100', '63ca'),
+                                (266, '00b0000004', 'b0000000029000'),
+                                (267, '00b0870009', 'b00829072000000000109000'),
                                 (188, '00a40804047f206f13', '6116'),
                                 (189, '00b0000001', 'b0559000'),
                                 (190, '00a40804047fff6fc8', '6119'),
@@ -626,7 +642,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 (205, '80f2000015', 'f262138202382183027f208a0105c6069001008301019000'),
                                 (206, '00a40804047fff6fcb', '6119'),
                                 (207, '00b2010410', 'b20100' + 'ff' * 14 + '9000'),
-                                (208, '00a40804047fff6f07', '6115'),
+                                (208, '00a40804047fff6f07', '6118'),
                                 (209, '00b0000009', 'b00829072000000000109000'),
                                 (210, 'a0a40000026f07', '9f0f'),
                                 (211, 'a0b0000009', 'b00829072000000000109000'),
@@ -637,6 +653,12 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 if data_format == 'short' and ins in ('a4', 'd6'):
                                     response = ins + response
                                 await data(bytes.fromhex(response))
+                            challenge = bytes(range(16))
+                            gsm = Milenage(b'\x01' * 16, b'\x02' * 16, challenge).gsm()
+                            await send(0, 268, bytes.fromhex('008800801110') + challenge)
+                            await data(b'\x61\x0e' if ghsfvt_long else b'\x88\x61\x0e')
+                            await send(0, 269, bytes.fromhex('00c000000e'))
+                            await data(b'\xc0\x04' + gsm[:4] + b'\x08' + gsm[4:] + b'\x90\x00')
                             await send(0, 213, bytes.fromhex('002000010831323334ffffffff'))
                             await data(b'\x6d\x00')
                             for sequence in range(214, 227):
@@ -657,8 +679,18 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertIn('3F00/7FFF/6F07', [event.get('file_path') for event in startup])
                             self.assertEqual([event['code'] for event in startup if event['code'] == '00 20 00 01 08'],
                                              ['00 20 00 01 08'])
-                            self.assertIn('6D 00', [event['code'] for event in startup])
+                            codes = [event['code'] for event in startup]
+                            for command, status in (('80 10 00 00 12', '90 00'), ('00 20 00 01 00', '63 C3'),
+                                                    ('00 2C 00 01 00', '63 CA'), ('00 20 00 01 08', '6D 00')):
+                                self.assertEqual(codes[codes.index(command) + 1], status)
+                            self.assertNotIn('FF FF FF FF 7F', json.dumps(startup))
+                            self.assertNotIn(gsm[4:].hex(' ').upper(), json.dumps(startup))
                             self.assertNotIn('31 32 33 34', json.dumps(startup))
+                            view = admin.get(f'/api/v1/lines/{line}/apdu', params={'sim_id': card}).json()
+                            self.assertEqual(len(view['items']), 24)
+                            self.assertEqual([entry['code'] for entry in view['startup']], codes)
+                            self.assertNotIn('wire_hex', json.dumps(view['startup']))
+                            self.assertIn('3F00/7FFF/6F07', [entry.get('file_path') for entry in view['startup']])
                         gateway_report(17 + revision, imsi, 'LOGIN')
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
                         self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')

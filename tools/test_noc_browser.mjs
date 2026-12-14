@@ -445,6 +445,30 @@ try {
   }
   await page.setViewportSize({width:1366,height:768});
   await page.unroute(/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/);
+  const startupCommand=(code,file_path)=>({at:updatedKc.at,kind:'command',direction:'to_card',code,bytes:5,file_path});
+  const startupStatus=code=>({at:updatedKc.at,kind:'status',direction:'from_card',code,bytes:2});
+  const startup=[
+    {...startupCommand('80 10 00 00 12'),bytes:23},startupStatus('90 00'),
+    startupCommand('00 20 00 01 00'),startupStatus('63 C3'),
+    startupCommand('00 2C 00 01 00'),startupStatus('63 CA'),
+    startupCommand('00 A4 08 04 04','3F00/7FFF/6F07'),startupStatus('61 18'),
+  ];
+  const startupPath=/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/;
+  await page.route(startupPath,route=>route.fulfill({json:{connected:true,startup,items:[
+    startupCommand('80 F2 00 00 00'),startupStatus('6C 15'),
+  ]}}));
+  const refreshTrace=apdu.getByRole('button',{name:'Refresh APDU',exact:true});
+  await refreshTrace.click();
+  await apdu.getByText('SoftSIM startup · No full IMSI read in these events',{exact:true}).click();
+  await apdu.getByText('TERMINAL PROFILE',{exact:true}).waitFor();
+  await apdu.getByText(/^PIN1 attempts remaining · 3/).waitFor();
+  await apdu.getByText(/^PUK1 attempts remaining · 10/).waitFor();
+  await apdu.getByText(/^STATUS length probe/).waitFor();
+  startup.push(startupCommand('00 B0 00 00 09','3F00/7FFF/6F07'),{...startupStatus('90 00'),bytes:12});
+  await refreshTrace.click();
+  await apdu.getByText('SoftSIM startup · IMSI read confirmed',{exact:true}).click();
+  await apdu.getByText('Reads up to 9 bytes at offset 0 in 3F00/7FFF/6F07.',{exact:true}).waitFor();
+  await page.unroute(startupPath);
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
   const assignedLine=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture gateway'}).filter({
     has:page.getByRole('cell',{name:'1',exact:true}),

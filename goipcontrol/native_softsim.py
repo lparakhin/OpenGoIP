@@ -115,12 +115,20 @@ class LocalCard:
                 return b''
             fragment = bytes(self.header)
             self.header.clear()
-            ins = fragment[1]
-            if ins not in READ | WRITE:
+            cla, ins, _, _, p3 = fragment[:5]
+            if (cla, ins) == (0x80, 0x10) and p3:
+                # The M26 sends the header and terminal capabilities separately.
+                direction = 'write'
+            elif ins in WRITE:
+                direction = 'write'
+            elif ins in READ or (cla == 0 and ins in (0x20, 0x2C) and p3 == 0):
+                # Keep the five-byte header in diagnostics for T=0 counter queries.
+                direction = 'read'
+            else:
                 result = b'\x6d\x00'
                 self.last_exchange = (fragment, result, None)
                 return result
-            self.command = T0Command('write' if ins in WRITE else 'read')
+            self.command = T0Command(direction)
         procedure = self.command.feed(fragment)
         if not self.command.complete:
             return procedure

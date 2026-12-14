@@ -33,6 +33,8 @@ APDU10 shows six identical STATUS requests after the M26 card startup reads. The
 
 APDU11 shows cellular registration with a GSM SIM command sequence on the same `usim-aka-v1` profile. The loopback tests check that a selected hardware profile can read the same IMSI through either command set. [Stage 15 report](stage_reports/15_RESULT_EN.md#gsm-and-uicc-command-sets-on-the-same-softsim)
 
+SIM-06, SIM-07, SSIM-12 and UI-02. The APDU13 startup trace from the VPS shows three unsupported instructions before any IMSI read. SoftSIM now accepts the terminal capabilities and answers the PIN1 and PUK1 counter queries. The line view shows the startup sequence separately from the latest APDUs. The PostgreSQL loopback tests cover the startup commands, file access by short identifier and GSM authentication through the USIM. A fresh registration report from the M26 is still required. [Commands and evidence](stage_reports/15_RESULT_EN.md#m26-terminal-profile-and-pin-status)
+
 The native installer rebuilds the application on each upgrade. An upgrade test with a populated package cache applies schema 23 to a schema 22 database and starts the portal and RADMIN broker. [Stage 15 report](stage_reports/15_RESULT_EN.md)
 
 Schema 24 stores SMBT32 slot observations. Read the bank in the portal to see confirmed presence, power, and reported card identifiers. The test uses a synthetic bank on a native RADMIN socket. [Stage 15 report](stage_reports/15_RESULT_EN.md)

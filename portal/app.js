@@ -635,6 +635,7 @@ const cardStatusNotes={
     '6A 82':'File or application not found.',
     '6A 83':'Record not found.',
     '6A 86':'Incorrect command parameters P1 or P2.',
+    '6A 88':'The referenced data was not found.',
     '6B 00':'Wrong parameters P1 or P2.',
     '6D 00':'Instruction code is not supported.',
     '6E 00':'Command class is not supported.',
@@ -646,7 +647,7 @@ const cardStatusNotes={
     '98 04':'An access condition was not met, or verification or authentication failed.',
 };
 
-function cardStatusMeaning(code){
+function cardStatusMeaning(code,command){
     if(Object.hasOwn(cardStatusNotes,code))return cardStatusNotes[code];
     const [sw1,sw2]=String(code).split(' ');
     if(!/^[0-9A-F]{2}$/.test(sw2))return '';
@@ -655,7 +656,12 @@ function cardStatusMeaning(code){
         return remaining?`${remaining} response bytes are available for GET RESPONSE.`:
             'Response data is available for GET RESPONSE.';
     }
+    if(sw1==='6C'&&command==='80 F2 00 00 00')return `STATUS length probe. The card offers ${parseInt(sw2,16)||256} bytes of directory information.`;
     if(sw1==='6C')return `Wrong response length. The card requests ${parseInt(sw2,16)||256} bytes.`;
+    if(sw1==='63'&&sw2[0]==='C'&&/^00 (20|2C) 00 01 00$/.test(command)){
+        const counter=command.startsWith('00 20')?'PIN1':'PUK1';
+        return `${counter} attempts remaining · ${parseInt(sw2[1],16)}. This query does not use an attempt.`;
+    }
     if(sw1==='91')return 'Command completed successfully. A proactive SIM command is available for FETCH.';
     if(sw1==='92'&&sw2[0]==='0')return `The card completed the update after ${parseInt(sw2,16)} internal retries.`;
     if(sw1==='62'||sw1==='63')return 'The card completed the command with a warning.';
@@ -682,7 +688,7 @@ function describeCardExchange(items){
             }
             if(item.ef_update)writes.set(pendingWrite??index,item.ef_update);
             pendingWrite=null;
-            return [item.wire_hex&&item.bytes>2?'APDU response':'Status word',cardStatusMeaning(item.code)];
+            return [item.wire_hex&&item.bytes>2?'APDU response':'Status word',cardStatusMeaning(item.code,items[index-1]?.code)];
         }
         if(item.kind==='reset'||item.kind==='atr'||item.kind==='fragment'){
             selected='';
@@ -699,10 +705,14 @@ function describeCardExchange(items){
         const [cla,ins,p1,p2,p3]=header.split(' ');
         pendingWrite=ins==='D6'||ins==='DC'?index:null;
         const length=parseInt(p3,16);
-        const file=selected||'the selected file';
+        const file=item.file_path||selected||'the selected file';
+        if(cla==='80'&&ins==='10')return ['TERMINAL PROFILE',`Reports ${length} bytes of terminal capabilities to the card.`];
+        if(header==='00 20 00 01 00')return ['VERIFY PIN','Queries the remaining PIN1 attempts without sending a PIN.'];
+        if(header==='00 2C 00 01 00')return ['UNBLOCK PIN','Queries the remaining PUK1 attempts without sending a PUK.'];
+        if(header==='00 88 00 80 11')return ['AUTHENTICATE','Requests GSM authentication from the USIM application.'];
         switch(ins){
         case 'A4':
-            pendingSelection=cardSelectFile(item,cla,header);
+            pendingSelection=item.file_path||cardSelectFile(item,cla,header);
             if(!pendingSelection)return ['SELECT','Selects a file, directory, or application.'];
             if(previousSelection===pendingSelection)return ['SELECT',`Repeats selection of ${pendingSelection} before a status word was observed.`];
             const purpose=Object.hasOwn(cardFilePurposes,pendingSelection)?`, ${cardFilePurposes[pendingSelection]}`:'';
@@ -807,8 +817,8 @@ function decodeEfFields(file,bytes,usim){
             `${lac} (0x${efHex(bytes.slice(start+3,start+5)).replace(' ','')})${lac===0||lac===0xfffe?' · Reserved':''}`);
         if(packet)add('Routing area code (RAC)',start+5,1,String(bytes[start+5]));
     };
-    if(['6F20','6F52'].includes(file)&&bytes.length===9){
-        hex(file==='6F20'?'GSM ciphering key (Kc)':'GPRS ciphering key (KcGPRS)',0,8,'Not set');
+    if((['6F20','6F52'].includes(file)||usim&&['4F20','4F52'].includes(file))&&bytes.length===9){
+        hex(file.endsWith('20')?'GSM ciphering key (Kc)':'GPRS ciphering key (KcGPRS)',0,8,'Not set');
         sequence('Ciphering key sequence number (CKSN)',8);
     }else if(['6F08','6F09'].includes(file)&&usim&&bytes.length===33){
         sequence('Key set identifier (KSI)',0);
@@ -909,6 +919,34 @@ function cardDiagnosticsSection(id,{apdu=false,simId=''}={}){
       <div data-diagnostics-output aria-live="polite"><p class="muted">Loading…</p></div></section>`;
 }
 
+function cardExchangeTable(items,newestFirst){
+    const descriptions=describeCardExchange(items);
+    const rows=items.map((item,index)=>{
+        const [label,meaning,update]=descriptions[index];
+        const hex=item.wire_hex||item.code;
+        return `<tr role="row"><td role="cell"><time datetime="${esc(item.at)}">${esc(cardExchangeTime.format(new Date(item.at)))}</time>
+            <small>${item.direction==='to_card'?'GoIP → SIM':'SIM → GoIP'}</small></td>
+            <td role="cell"><strong>${esc(label)}</strong>${meaning?`<span class="card-exchange-meaning">${esc(meaning)}</span>`:''}</td>
+            <td role="cell">${hex?`<code>${esc(hex)}</code>`:'—'}<small>${esc(item.bytes)} ${item.bytes===1?'byte':'bytes'}</small>
+            ${update?efUpdateDetails(update):''}</td></tr>`;
+    });
+    if(newestFirst)rows.reverse();
+    return '<table class="card-exchange" role="table"><thead role="rowgroup"><tr role="row">'+
+            '<th scope="col" role="columnheader">Time / Direction</th><th scope="col" role="columnheader">Operation</th>'+
+            '<th scope="col" role="columnheader">Hex</th></tr></thead><tbody role="rowgroup">'+rows.join('')+
+            '</tbody></table>';
+}
+
+function softsimStartup(items){
+    if(!items?.length)return '';
+    const imsi=items.some((entry,i)=>entry.kind==='command'&&entry.file_path?.endsWith('/6F07')&&
+        /^(A0|00) B0 (00|87) 00 09$/.test(entry.code)&&items[i+1]?.kind==='status'&&items[i+1].code==='90 00');
+    const status=imsi?'IMSI read confirmed':'No full IMSI read in these events';
+    return '<details class="softsim-startup"><summary>SoftSIM startup · '+status+'</summary>'+
+        '<p class="muted">First '+items.length+' events after reset · Oldest first · Headers and status words only</p>'+
+        cardExchangeTable(items,false)+'</details>';
+}
+
 async function showCardDiagnostics(pane){
     const output=pane.querySelector('[data-diagnostics-output]');
     const refresh=pane.querySelector('[data-card-diagnostics-refresh]');
@@ -923,22 +961,10 @@ async function showCardDiagnostics(pane){
             output.innerHTML=atrDetails(result.atr,result.source,result.observed_at);
             return;
         }
-        const descriptions=describeCardExchange(result.items);
-        const rows=result.items.map((item,index)=>{
-            const [label,meaning,update]=descriptions[index];
-            const hex=item.wire_hex||item.code;
-            return `<tr role="row"><td role="cell"><time datetime="${esc(item.at)}">${esc(cardExchangeTime.format(new Date(item.at)))}</time>
-                <small>${item.direction==='to_card'?'GoIP → SIM':'SIM → GoIP'}</small></td>
-                <td role="cell"><strong>${esc(label)}</strong>${meaning?`<span class="card-exchange-meaning">${esc(meaning)}</span>`:''}</td>
-                <td role="cell">${hex?`<code>${esc(hex)}</code>`:'—'}<small>${esc(item.bytes)} ${item.bytes===1?'byte':'bytes'}</small>
-                ${update?efUpdateDetails(update):''}</td></tr>`;
-        }).reverse().join('');
         const pathState=result.previous_assignment?'Previous assignment':result.connected?'Current SIM path':'Closed SIM path';
-        output.innerHTML=rows?'<p class="muted">'+pathState+
-            ' · Newest first</p><table class="card-exchange" role="table"><thead role="rowgroup"><tr role="row">'+
-            '<th scope="col" role="columnheader">Time / Direction</th><th scope="col" role="columnheader">Operation</th>'+
-            '<th scope="col" role="columnheader">Hex</th></tr></thead><tbody role="rowgroup">'+rows+
-            '</tbody></table>':'<p class="muted">No APDU exchange has been recorded for this assignment.</p>';
+        output.innerHTML=softsimStartup(result.startup)+(result.items.length?
+            '<p class="muted">'+pathState+' · Newest first</p>'+cardExchangeTable(result.items,true):
+            '<p class="muted">No APDU exchange has been recorded for this assignment.</p>');
     }catch(error){
         if(pane.isConnected)output.textContent=error.status===404?
             'Card diagnostics are unavailable for this record.':error.message;

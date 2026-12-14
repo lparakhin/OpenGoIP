@@ -9,10 +9,21 @@ MF = (0x3F00,)
 GSM = MF + (0x7F20,)
 TELECOM = MF + (0x7F10,)
 USIM = MF + (0x7FFF,)
+GSM_ACCESS = USIM + (0x5F3B,)
 USIM_AID = bytes.fromhex('A0000000871002')
 ATR = b'\x3b\x00'
 SQN_WINDOW = 1 << 20
 OK = b'\x90\x00'
+
+# A short file identifier is local to the selected UICC directory.
+SHORT_FILES = {
+    MF: {0x1E: 0x2F00, 0x05: 0x2F05},
+    USIM: {0x01: 0x6FB7, 0x02: 0x6F05, 0x03: 0x6FAD, 0x04: 0x6F38, 0x06: 0x6F78,
+           0x07: 0x6F07, 0x08: 0x6F08, 0x09: 0x6F09, 0x0A: 0x6F60, 0x0B: 0x6F7E,
+           0x0C: 0x6F73, 0x0D: 0x6F7B, 0x12: 0x6F31},
+    GSM_ACCESS: {0x01: 0x4F20, 0x02: 0x4F52},
+}
+SHORT_IDS = {parent + (fid,): sfi for parent, files in SHORT_FILES.items() for sfi, fid in files.items()}
 
 
 def bcd(digits):
@@ -109,6 +120,9 @@ COMMON = (File(MF, 'MF'), File(MF + (0x2FE2,), 'EF_ICCID', bytes(10), identity='
 PACKET_LOCATION = b'\xff' * 13 + b'\x01'
 GSM_KEY_CONTEXT = b'\xff' * 8 + b'\x07'
 USIM_KEY_CONTEXT = b'\x07' + b'\xff' * 32
+# TS 31.102, EF_UST. Local phone book, SMS and SMSP (1, 10, 12),
+# GSM access (27), the required bit 33 and GSM security context (38).
+USIM_SERVICES = bytes.fromhex('01 0A 00 04 21') + bytes(11)
 
 # TS 51.011 sections 10.3 and 10.5, and TS 31.102 section 4.2.
 # Optional files start with empty data or the structure required by their service.
@@ -141,7 +155,10 @@ USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
     File(USIM + (0x6F08,), 'EF_Keys', USIM_KEY_CONTEXT, writable=True),
     File(USIM + (0x6F09,), 'EF_KeysPS', USIM_KEY_CONTEXT, writable=True),
     File(USIM + (0x6F31,), 'EF_HPPLMN', b'\x0a'),
-    File(USIM + (0x6F38,), 'EF_UST', b'\x01\x0a' + bytes(14)),
+    File(USIM + (0x6F38,), 'EF_UST', USIM_SERVICES),
+    File(GSM_ACCESS, 'DF_GSM_ACCESS'),
+    File(GSM_ACCESS + (0x4F20,), 'EF_Kc', GSM_KEY_CONTEXT, writable=True),
+    File(GSM_ACCESS + (0x4F52,), 'EF_KcGPRS', GSM_KEY_CONTEXT, writable=True),
     File(USIM + (0x6F60,), 'EF_PLMNwAcT', b'\xff\xff\xff\x00\x00' * 8, writable=True),
     File(USIM + (0x6F73,), 'EF_PSLOCI', PACKET_LOCATION, writable=True),
     File(USIM + (0x6FB5,), 'EF_eMLPP', bytes(2)),
@@ -166,6 +183,15 @@ class APDU:
     body: bytes
     le: int | None
 
+    @property
+    def short_id(self):
+        if self.cla == 0:
+            if self.ins in (0xB0, 0xD6) and self.p1 & 0x80:
+                return self.p1 & 31
+            if self.ins in (0xB2, 0xDC):
+                return (self.p2 >> 3) or None
+        return None
+
     @classmethod
     def decode(cls, raw):
         raw = short_apdu(raw)
@@ -183,6 +209,7 @@ class Selection:
     current: tuple[int, ...] = MF
     pending: bytes = field(default=b'', repr=False)
     usim_selected: bool = False
+    terminal_profile: bytes = field(default=b'', repr=False)
 
 
 class CardEngine:
@@ -198,10 +225,30 @@ class CardEngine:
             return b'\x67\x00'
         if command.ins != 0xC0:
             selection.pending = b''
+        if not self.gsm and (command.cla, command.ins) == (0x80, 0x10):
+            # TS 102 223 TERMINAL PROFILE. No proactive command is pending.
+            if command.p1 or command.p2:
+                return b'\x6a\x86'
+            if not command.body or command.le is not None:
+                return b'\x67\x00'
+            selection.terminal_profile = command.body
+            return OK
         if command.cla != (0xA0 if self.gsm else 0) and not (
             not self.gsm and command.cla == 0x80 and command.ins == 0xF2
         ):
             return b'\x6e\x00'
+        if not self.gsm and command.ins in (0x20, 0x2C):
+            # TS 102 221, 11.1.9 and 11.1.13. A zero P3 requests only the
+            # retry counter. This profile has PIN1 disabled and no PIN editor.
+            if command.body:
+                return b'\x6d\x00'
+            if command.le not in (None, 256):
+                return b'\x67\x00'
+            if command.p1:
+                return b'\x6a\x86'
+            if command.p2 != 1:
+                return b'\x6a\x88'
+            return b'\x63\xc3' if command.ins == 0x20 else b'\x63\xca'
         if command.ins == 0xA4:
             return self.select(selection, command)
         if command.ins == 0xC0:
@@ -214,8 +261,23 @@ class CardEngine:
         if command.ins == 0x88:
             return self.authenticate(selection, state, current, command)
         if command.ins in (0xB0, 0xD6, 0xB2, 0xDC):
+            sfi = command.short_id
+            if sfi is not None:
+                if sfi in (0, 31) or (command.ins in (0xB0, 0xD6) and command.p1 & 0x60):
+                    return b'\x6a\x86'
+                current = self.short_file(self.directory(selection), sfi)
+                if current is None:
+                    return b'\x6a\x82'
+                response = self.file_exchange(state, current, command)
+                if response.endswith(OK):
+                    selection.current = current.path
+                return response
             return self.file_exchange(state, current, command)
         return b'\x6d\x00'
+
+    def short_file(self, cwd, sfi):
+        fid = SHORT_FILES.get(cwd, {}).get(sfi)
+        return self.template.locate(cwd + (fid,)) if fid is not None else None
 
     def directory(self, selection):
         return (selection.current if self.template.locate(selection.current).directory
@@ -265,12 +327,10 @@ class CardEngine:
             path, operation = cwd, 'status'
         else:
             operation = 'read' if command.ins in (0xB0, 0xB2) else 'write'
-            record = command.ins in (0xB2, 0xDC)
-            if record:
-                sfi = (command.p2 >> 3) or None
-            else:
-                sfi = command.p1 & 31 if command.p1 & 128 else None
+            sfi = command.short_id
             if sfi is not None:
+                if target := self.short_file(cwd, sfi):
+                    return operation, target.key, target.name
                 parent = '/'.join(f'{fid:04X}' for fid in cwd)
                 return operation, f'{parent}/SFI {sfi:02X}', None
             path = selection.current
@@ -330,6 +390,8 @@ class CardEngine:
             # PIN1 is disabled and administrative commands are unavailable.
             access = b'\x03\x00\x00' if entry.writable else b'\x01\x00'
             value = tlv(0x82, descriptor) + tlv(0x83, fid) + tlv(0x80, size) + tlv(0x8A, b'\x05') + tlv(0x8C, access)
+            if entry.path in SHORT_IDS:
+                value += tlv(0x88, bytes([SHORT_IDS[entry.path] << 3]))
         return tlv(0x62, value)
 
     def stage(self, selection, data):
@@ -369,15 +431,19 @@ class CardEngine:
             return b'\x67\x00'
         length = len(command.body) if writing else command.le
         if record:
-            if command.p2 != 4 or not command.p1:
+            mode = command.p2 & 7 if command.short_id is not None else command.p2
+            if mode != 4 or not command.p1:
                 return b'\x6a\x86'
             offset = (command.p1 - 1) * entry.record
             if length != entry.record:
                 return bytes([0x6C, entry.record])
         else:
-            if command.p1 & 0x80:
+            if command.short_id is not None:
+                offset = command.p2
+            elif command.p1 & 0x80:
                 return b'\x6a\x86'
-            offset = (command.p1 << 8) | command.p2
+            else:
+                offset = (command.p1 << 8) | command.p2
         if offset + length > len(entry.data):
             return b'\x94\x02' if self.gsm else (b'\x6a\x83' if record else b'\x6b\x00')
         data = state.contents(entry)
@@ -390,23 +456,32 @@ class CardEngine:
         application_selected = current.path[:2] == GSM if self.gsm else selection.usim_selected
         if not application_selected:
             return b'\x98\x08' if self.gsm else b'\x69\x85'
-        if (command.p1, command.p2) != (0, 0 if self.gsm else 0x81):
+        if command.p1 or command.p2 not in ((0,) if self.gsm else (0x80, 0x81)):
             return b'\x6a\x86'
         if command.le not in (None, 256):
             return b'\x67\x00'
         if self.gsm and len(command.body) != 16:
             return b'\x67\x00'
-        if not self.gsm and (len(command.body) != 34 or command.body[0] != 16 or command.body[17] != 16):
+        if command.p2 == 0x80 and (len(command.body) != 17 or command.body[0] != 16):
+            return b'\x67\x00'
+        if command.p2 == 0x81 and (len(command.body) != 34 or command.body[0] != 16 or command.body[17] != 16):
             return b'\x67\x00'
         key, opc = state.keys()
         rand = command.body if self.gsm else command.body[1:17]
         algorithm = Milenage(key, opc, rand)
         if self.gsm:
             return self.stage(selection, algorithm.gsm())
+        if command.p2 == 0x80:
+            # TS 31.102 7.1.2.1 GSM context: two length-prefixed fields.
+            # This operation has no AUTN and does not consume an AKA SQN.
+            result = algorithm.gsm()
+            return self.stage(selection, b'\x04' + result[:4] + b'\x08' + result[4:])
         last = state.sqn()
         response, advanced = algorithm.usim(command.body[18:], last, SQN_WINDOW)
         if response is None:
             return b'\x98\x62'
         if advanced is not None:
             state.advance(last, advanced)
+            # Service 27 also supplies Kc on successful 3G authentication.
+            response += b'\x08' + algorithm.gsm()[4:]
         return self.stage(selection, response)
