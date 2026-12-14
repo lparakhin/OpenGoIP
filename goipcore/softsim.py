@@ -1,5 +1,5 @@
 """Versioned SIM and USIM filesystem and short T=0 APDU profiles."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .card_transport import short_apdu
 from .milenage import Milenage
@@ -10,8 +10,11 @@ GSM = MF + (0x7F20,)
 TELECOM = MF + (0x7F10,)
 USIM = MF + (0x7FFF,)
 GSM_ACCESS = USIM + (0x5F3B,)
+FIVE_GS = USIM + (0x5FC0,)
 USIM_AID = bytes.fromhex('A0000000871002')
-ATR = b'\x3b\x00'
+# Direct T=0. Historical bytes advertise full/partial AID, EF_DIR,
+# path, FID, SFI, record numbers and four card-assigned logical channels.
+ATR = bytes.fromhex('3B 07 80 31 E0 73 F6 21 13')
 SQN_WINDOW = 1 << 20
 OK = b'\x90\x00'
 
@@ -21,7 +24,8 @@ SHORT_FILES = {
     USIM: {0x01: 0x6FB7, 0x02: 0x6F05, 0x03: 0x6FAD, 0x04: 0x6F38, 0x05: 0x6F56, 0x06: 0x6F78,
            0x07: 0x6F07, 0x08: 0x6F08, 0x09: 0x6F09, 0x0A: 0x6F60, 0x0B: 0x6F7E,
            0x0C: 0x6F73, 0x0D: 0x6F7B, 0x0F: 0x6F5B, 0x10: 0x6F5C, 0x12: 0x6F31,
-           0x19: 0x6FC5, 0x1A: 0x6FC6, 0x1B: 0x6FCD, 0x1D: 0x6FD9},
+           0x18: 0x6FE4, 0x19: 0x6FC5, 0x1A: 0x6FC6, 0x1B: 0x6FCD, 0x1D: 0x6FD9, 0x1E: 0x6FE3},
+    FIVE_GS: {0x01: 0x4F01, 0x02: 0x4F02, 0x03: 0x4F03, 0x04: 0x4F04},
     GSM_ACCESS: {0x01: 0x4F20, 0x02: 0x4F52},
 }
 SHORT_IDS = {parent + (fid,): sfi for parent, files in SHORT_FILES.items() for sfi, fid in files.items()}
@@ -59,6 +63,7 @@ class File:
     identity: str = ''
     writable: bool = False
     record: int = 0
+    confidential: bool = False
 
     @property
     def directory(self):
@@ -80,7 +85,7 @@ class Template:
         return next((entry for entry in self.files if entry.path == path), None)
 
     def metadata(self):
-        return {'id': self.id, 'revision': 1, 'algorithm': self.algorithm, 'atr': ATR.hex().upper(),
+        return {'id': self.id, 'revision': 2, 'algorithm': self.algorithm, 'atr': ATR.hex().upper(),
                 'applications': ['SIM', 'USIM'], 'transport': 'T=0', 'admission': 'not_admitted'}
 
 
@@ -123,7 +128,16 @@ GSM_KEY_CONTEXT = b'\xff' * 8 + b'\x07'
 USIM_KEY_CONTEXT = b'\x07' + b'\xff' * 32
 # TS 31.102, EF_UST. Local phone book, SMS and SMSP (1, 10, 12),
 # GSM access (27), the required bit 33 and GSM security context (38).
-USIM_SERVICES = bytes.fromhex('01 0A 00 04 21') + bytes(11)
+# Services 85 and 122 provide EPS and 5GS mobility files. No on-card
+# SUCI calculation, key derivation or multi-registration is advertised.
+USIM_SERVICES = bytes.fromhex('01 0A 00 04 21 00 00 00 00 00 10 00 00 00 00 02')
+EPS_LOCATION = b'\xff' * 15 + b'\x00\x00\x01'
+FIVE_GS_LOCATION = b'\xff' * 16 + b'\x00\x00\x00\x01'
+
+
+def nas_context(path, name, size):
+    return File(path, name, b'\xff' * size, writable=True, record=size, confidential=True)
+
 
 # TS 51.011 sections 10.3 and 10.5, and TS 31.102 section 4.2.
 # Optional files start with empty data or the structure required by their service.
@@ -181,6 +195,15 @@ USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, GSM_TEMPLATE.files
     File(USIM + (0x6FC8,), 'EF_EXT6', b'\x00' + b'\xff' * 12, writable=True, record=13),
     # TS 31.102 EF_CFIS. Profile 1 has no active forwarding or destination.
     File(USIM + (0x6FCB,), 'EF_CFIS', b'\x01\x00' + b'\xff' * 14, writable=True, record=16),
+    # TS 31.102 4.2.91-92 and 4.4.11.2-5. The two access types have
+    # separate location and security state. Each NSC has one record.
+    File(USIM + (0x6FE3,), 'EF_EPSLOCI', EPS_LOCATION, identity='tai', writable=True),
+    nas_context(USIM + (0x6FE4,), 'EF_EPSNSC', 54),
+    File(FIVE_GS, 'DF_5GS'),
+    File(FIVE_GS + (0x4F01,), 'EF_5GS3GPPLOCI', FIVE_GS_LOCATION, identity='tai', writable=True),
+    File(FIVE_GS + (0x4F02,), 'EF_5GSN3GPPLOCI', FIVE_GS_LOCATION, identity='tai', writable=True),
+    nas_context(FIVE_GS + (0x4F03,), 'EF_5GS3GPPNSC', 57),
+    nas_context(FIVE_GS + (0x4F04,), 'EF_5GSN3GPPNSC', 57),
     *sms_files(USIM),
 ))
 TEMPLATES = {template.id: template for template in (GSM_TEMPLATE, USIM_TEMPLATE)}
@@ -230,6 +253,82 @@ class Selection:
         self.pending_kind = ''
 
 
+@dataclass
+class CardApplications:
+    """One SIM context and independent UICC channel selections on one card."""
+    sim: Selection = field(default_factory=Selection)
+    channels: dict[int, Selection] = field(default_factory=lambda: {0: Selection()})
+
+    def resolve(self, cla):
+        if cla == 0xA0:
+            return self.sim, None
+        if cla & 0xF0 in (0x00, 0x80):
+            if cla & 0x0C:
+                return None, b'\x68\x82'  # Secure messaging
+            selected = self.channels.get(cla & 3)
+            return selected, None if selected else b'\x68\x81'
+        if cla & 0x50 == 0x40:
+            return None, b'\x68\x81'  # Extended logical channel
+        return None, b'\x6e\x00'
+
+    def exchange(self, gsm, uicc, state, raw):
+        # Copy only the affected selection. Publish it after the provider commits.
+        if len(raw) < 4:
+            return self, b'\x67\x00', '', None
+        cla, ins = raw[:2]
+        previous, error = self.resolve(cla)
+        if error:
+            return self, error, '', None
+        legacy = cla == 0xA0
+        channel = cla & 3
+        selection = replace(previous)
+        if legacy:
+            updated = replace(self, sim=selection)
+            engine = gsm
+        else:
+            updated = replace(self, channels={**self.channels, channel: selection})
+            engine = uicc
+            if cla < 4 and ins == 0x70:
+                selection.clear_pending()
+                return updated, updated.manage_channel(uicc, channel, raw), '', None
+            if cla >= 0x80 and ins != 0xF2 and (cla, ins) != (0x80, 0x10):
+                selection.clear_pending()
+                return updated, b'\x6d\x00', '', None
+            # Only the two channel bits are removed. A0 and 00 commands
+            # keep their own class, data layout and response status.
+            raw = bytes([cla & 0xFC]) + raw[1:]
+        response = engine.transmit(selection, state, raw)
+        kind = previous.pending_kind if ins == 0xC0 and response.endswith(OK) else ''
+        return updated, response, kind, engine.file_access(previous, raw)
+
+    def manage_channel(self, engine, source, raw):
+        # TS 102 221, table 8.3 and 11.1.17. Neither the current EF nor
+        # a staged GET RESPONSE is inherited on a newly opened channel.
+        if len(raw) not in (4, 5):
+            return b'\x67\x00'
+        p1, p2 = raw[2:4]
+        if p1 == 0 and p2 == 0:
+            if raw[4:] != b'\x01':
+                return b'\x6c\x01'
+            for number in range(1, 4):
+                if number not in self.channels:
+                    child = Selection()
+                    if source:
+                        parent = self.channels[source]
+                        child = Selection(engine.directory(parent), usim_selected=parent.usim_selected)
+                    self.channels[number] = child
+                    return bytes([number]) + OK
+            return b'\x6a\x81'
+        if p1 != 0x80 or not 1 <= p2 <= 19:
+            return b'\x6a\x86'
+        if raw[4:] not in (b'', b'\x00'):
+            return b'\x67\x00'
+        if p2 not in self.channels:
+            return b'\x68\x81'
+        del self.channels[p2]
+        return OK
+
+
 class CardEngine:
     def __init__(self, template):
         self.template = template
@@ -243,7 +342,7 @@ class CardEngine:
             return b'\x67\x00'
         if command.ins != 0xC0:
             selection.clear_pending()
-        if not self.gsm and (command.cla, command.ins) == (0x80, 0x10):
+        if (command.cla, command.ins) == (0xA0 if self.gsm else 0x80, 0x10):
             # TS 102 223 TERMINAL PROFILE. No proactive command is pending.
             if command.p1 or command.p2:
                 return b'\x6a\x86'
@@ -315,7 +414,11 @@ class CardEngine:
                 else selection.current[:-1])
 
     def select_path(self, cwd, command):
-        if command.p1 in (0, 1, 2):
+        if not self.gsm and command.p1 == 0 and command.p2 == 12 and not command.body:
+            return MF
+        if command.p1 == 1 and len(command.body) == 2:
+            return cwd + (int.from_bytes(command.body, 'big'),)
+        if command.p1 == 0:
             if len(command.body) != 2:
                 return None
             fid = int.from_bytes(command.body, 'big')
@@ -327,13 +430,15 @@ class CardEngine:
                 return USIM
             if fid == cwd[-1]:
                 return cwd
+            if not self.gsm and len(cwd) > 1 and fid == cwd[-2]:
+                return cwd[:-1]
             if cwd != MF and (target := self.template.locate(cwd[:-1] + (fid,))) and target.directory:
                 return target.path
             return cwd + (fid,)
         if command.p1 == 3 and not command.body:
             return cwd[:-1] or MF
         if command.p1 == 4 and command.body:
-            return USIM if command.body == USIM_AID else ()
+            return USIM if USIM_AID.startswith(command.body) and (command.p2 & 3) < 2 else ()
         if command.p1 in (8, 9):
             if not command.body or len(command.body) % 2:
                 return None
@@ -374,9 +479,11 @@ class CardEngine:
         return operation, '/'.join(f'{fid:04X}' for fid in path), name
 
     def select(self, selection, command):
-        if command.p2 not in ((0,) if self.gsm else (0, 4, 12)):
+        by_name = not self.gsm and command.p1 == 4
+        mode = command.p2 & ~0x43 if by_name else command.p2
+        if mode not in ((0,) if self.gsm else (0, 4, 12)):
             return b'\x6a\x86'
-        if command.p1 != 0 and (self.gsm or command.p1 not in (4, 8, 9)):
+        if command.p1 != 0 and (self.gsm or command.p1 not in (1, 3, 4, 8, 9)):
             return b'\x6a\x86'
         cwd = self.directory(selection)
         path = self.select_path(cwd, command)
@@ -385,12 +492,18 @@ class CardEngine:
         if command.p1 != 4 and path[:2] == USIM and not selection.usim_selected:
             return b'\x6a\x82'
         target = self.template.locate(path)
-        if not target:
+        if not target or (command.p1 == 1 and not target.directory):
             return b'\x94\x04' if self.gsm else b'\x6a\x82'
-        selection.current = path
-        if command.p1 == 4:
-            selection.usim_selected = True
-        if command.p2 == 12:
+        if by_name and command.p2 & 0x40:
+            if not selection.usim_selected:
+                return b'\x69\x85'
+            selection.current = MF
+            selection.usim_selected = False
+        else:
+            selection.current = path
+            if by_name:
+                selection.usim_selected = True
+        if mode == 12:
             return OK
         return self.stage(selection, self.describe(target), 'select')
 
@@ -410,7 +523,7 @@ class CardEngine:
             access = 0x00 if entry.writable else 0x0F
             return b'\0\0' + size + fid + bytes([4, 0, access, 0xFF, 0xFF, 1, 2, bool(entry.record), entry.record])
         if entry.directory:
-            value = tlv(0x82, b'\x38\x21') + tlv(0x83, fid) + tlv(0x8A, b'\x05')
+            value = tlv(0x82, b'\x78\x21') + tlv(0x83, fid) + tlv(0x8A, b'\x05')
             if entry.path == USIM:
                 value += tlv(0x84, USIM_AID)
             # TS 102 221 PIN Status Template. The first status bit is clear
@@ -488,12 +601,15 @@ class CardEngine:
         return data[offset:offset + length] + OK
 
     def authenticate(self, selection, state, current, command):
-        application_selected = current.path[:2] == GSM if self.gsm else selection.usim_selected
+        application_selected = current.path[:2] == GSM if self.gsm else (
+            selection.usim_selected and current.path[:2] == USIM)
         if not application_selected:
             return b'\x98\x08' if self.gsm else b'\x69\x85'
         if command.p1 or command.p2 not in ((0,) if self.gsm else (0x80, 0x81)):
             return b'\x6a\x86'
-        if command.le not in (None, 256):
+        # A complete USIM case 4S APDU can specify a maximum Le.
+        # T=0 omits it and retrieves the staged result with GET RESPONSE.
+        if command.le not in (None, 256) and (self.gsm or command.le < (53 if command.p2 == 0x81 else 14)):
             return b'\x67\x00'
         if self.gsm and len(command.body) != 16:
             return b'\x67\x00'
@@ -511,8 +627,8 @@ class CardEngine:
             # This operation has no AUTN and does not consume an AKA SQN.
             result = algorithm.gsm()
             return self.stage(selection, b'\x04' + result[:4] + b'\x08' + result[4:], 'usim_gsm')
-        last = state.sqn()
-        response, advanced = algorithm.usim(command.body[18:], last, SQN_WINDOW)
+        last, by_ind = state.sqn()
+        response, advanced = algorithm.usim(command.body[18:], last, SQN_WINDOW, by_ind=by_ind)
         if response is None:
             return b'\x98\x62'
         if advanced is not None:

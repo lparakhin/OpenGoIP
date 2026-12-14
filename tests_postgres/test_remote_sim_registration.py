@@ -16,12 +16,14 @@ from psycopg import OperationalError
 from psycopg_pool import ConnectionPool
 
 from goipcontrol import (
-    card_diagnostics, gateway_registration, gateway_sim, jobs, native_softsim, remote_sim_listener, simbank_observations,
+    card_diagnostics, gateway_registration, gateway_sim, jobs, native_sim_relay, native_softsim, remote_sim_listener,
+    simbank_observations,
 )
 from goipcontrol.database import CONNECTION_OPTIONS, Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH
 from goipcore import sim_transport as wire
+from goipcore.softsim import ATR as SOFTSIM_ATR
 from goipcore.milenage import Milenage, xor
 from portal.api import dispatch
 from tools.protocol_reference_v0_13 import sim_wire_reference as reference
@@ -320,7 +322,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                 'mnc_length': 2, 'smsc': '+12025550123',
             })['id']
             self.assertEqual(admin.get(f'/api/v1/sims/{card}/atr').json(),
-                             {'atr': '3B00', 'source': 'softsim', 'observed_at': None})
+                             {'atr': SOFTSIM_ATR.hex().upper(), 'source': 'softsim', 'observed_at': None})
             line = next(r['id'] for r in admin.get('/api/v1/lines', params={'device_id': self.gateway}).json()['items']
                         if r['ordinal'] == 1)
             binding = write('POST', 'bindings', {'sim_id': card, 'line_id': line})
@@ -439,7 +441,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
                         await send(50, ID)
                         try:
-                            await data(b'\x3b\x00')
+                            await data(SOFTSIM_ATR)
                         except TimeoutError:
                             self.fail(str([admin.get(path).json()['remote_sim_path'],
                                            admin.get('/api/v1/jobs/' + job_id).json()['status'],
@@ -485,7 +487,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await new_session(134)
                             self.assertEqual(await receive(24), controls)
                             await send(50, ID)
-                            await data(b'\x3b\x00')
+                            await data(SOFTSIM_ATR)
                             self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'dispatching')
                             await send(0, 135, bytes.fromhex('a0a40000027f20'))
                             await data(bytes.fromhex('9f17'))
@@ -549,7 +551,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual(await send(1, 139), await receive(32))
                             self.assertEqual(await receive(24), controls)
                             await send(50, ID)
-                            await data(b'\x3b\x00')
+                            await data(SOFTSIM_ATR)
                             maintenance = asyncio.create_task(listener.relay.maintenance())
                             try:
                                 async with asyncio.timeout(6):
@@ -618,7 +620,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 (186, '00a40804047fff6f05', '6119'),
                                 (187, '00b0000002', 'b0ffff9000'),
                                 (260, '00a40004027fff', '611e'),
-                                (261, '00c000001e', 'c0621c8202382183027fff8a01058407a0000000871002c6069001008301019000'),
+                                (261, '00c000001e', 'c0621c8202782183027fff8a01058407a0000000871002c6069001008301019000'),
                                 (262, '00a40804047fff6fad', '6118'),
                                 (263, '00c0000018', 'c062168202412183026fad800200048a01058c0201008801189000'),
                                 (264, '0020000100', '63c3'),
@@ -645,7 +647,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 (202, '00d60000015a', '9000'),
                                 (203, '00b0000001', 'b05a9000'),
                                 (204, '80f2000000', '6c15'),
-                                (205, '80f2000015', 'f262138202382183027f208a0105c6069001008301019000'),
+                                (205, '80f2000015', 'f262138202782183027f208a0105c6069001008301019000'),
                                 (206, '00a40804047fff6fcb', '6119'),
                                 (207, '00b2010410', 'b20100' + 'ff' * 14 + '9000'),
                                 (208, '00a40804047fff6f07', '6118'),
@@ -727,6 +729,32 @@ class RemoteSimRegistrationTests(PostgresCase):
                                              'softsim_gsm_auth_staged', 'softsim_aka_staged'} <= reasons, reasons)
                             self.assertNotIn(gsm.hex(' ').upper(), json.dumps(trace))
                             self.assertNotIn(ck.hex(' ').upper(), json.dumps(trace))
+                            # A new command with an unsupported class must not
+                            # request a data block or repeat the last response.
+                            for seq, request, reply in (
+                                (340, '1088008110', '6e00'),
+                                (341, 'a010000003', '10'),
+                                (342, '112233', '9000'),
+                                (343, '0070000001', '70019000'),
+                                (344, '01a4040c05a000000087', '9000' if ghsfvt_long else 'a49000'),
+                                (345, '81f2000109', 'f28407a00000008710029000'),
+                                (346, '01b09e0012', 'b0' + 'ff' * 12 + '72f0200000019000'),
+                                (347, '0188008011', '88'),
+                                (348, '10' + challenge.hex(), '610e'),
+                                (349, '00c000000e', '6985'),
+                                (350, '01c000000e', 'c004' + gsm[:4].hex() + '08' + gsm[4:].hex() + '9000'),
+                                (351, '0070800100', '9000'),
+                                (352, '01c000000e', '6881'),
+                                (353, '00a4000c00', '9000'),
+                                (354, 'a010000000', '6700'),
+                                (355, '0188008122', '6881'),
+                                (356, 'a088000010', '88'),
+                                (357, challenge.hex(), '9f0c'),
+                                (358, 'a088000000', '6700'),
+                                (359, 'a0c000000c', '9400'),
+                            ):
+                                await send(0, seq, bytes.fromhex(request))
+                                await data(bytes.fromhex(reply))
                         gateway_report(17 + revision, imsi, 'LOGIN')
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
                         self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')
@@ -789,7 +817,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await send(200, 11)
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
                             await send(50, ID)
-                            await data(b'\x3b\x00')
+                            await data(SOFTSIM_ATR)
                             self.assertEqual(admin.get(path).json()['gateway_report_phase'], 'before_exchange')
                             await send(0, 12, bytes.fromhex('a0a4000002'))
                             await data(b'\xa4')
@@ -833,7 +861,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 self.assertIn('softsim_procedure_tcp_acked', reasons)
                                 self.assertIn('softsim_gsm_auth_staged', reasons)
                             await send(50, ID)
-                            await data(b'\x3b\x00')
+                            await data(SOFTSIM_ATR)
                             await send(0, 2001, bytes.fromhex('a0a40000022fe2'))
                             await data(bytes.fromhex('9f0f' if ghsfvt_long else 'a49f0f'))
                             await send(0, 2002, bytes.fromhex('a0b000000a'))
@@ -888,7 +916,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                                  wire.ControlFrame(ID, 40).encode())
                                 # GoIP can suppress a duplicate A200 on the fresh TCP session.
                                 await send(50, ID)
-                                await data(b'\x3b\x00')
+                                await data(SOFTSIM_ATR)
                                 await send(0, 23, bytes.fromhex('a0a40000022fe2'))
                                 await data(bytes.fromhex('9f0f'))
                                 await send(0, 24, bytes.fromhex('a0b000000a'))
@@ -2188,6 +2216,27 @@ class RemoteSimRegistrationTests(PostgresCase):
         with self.client() as client:
             self.provision(client, self.login(client), self.bank, 'tcp', base_id=1)
             asyncio.run(self.exercise_idle_bank(client, 'tcp', unacknowledged=True))
+
+    def test_softsim_procedure_keeps_last_sample_after_socket_close(self):
+        if sys.platform != 'linux':
+            self.skipTest('The Remote SIM TCP send-queue check uses Linux socket information')
+
+        async def exercise():
+            relay = native_sim_relay.NativeRelay(self.settings)
+            async with await asyncio.start_server(lambda r, w: w.close(), '127.0.0.1', 0) as server:
+                _, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                writer.close()
+                await writer.wait_closed()
+                self.assertEqual(writer.get_extra_info('socket').fileno(), -1)
+                line = native_sim_relay.Session('session', 'generation', ID, wire.MODULE,
+                                               self.gateway, 1, 'tcp', b'', writer)
+                route = native_sim_relay.Route('binding', 1, line, None)
+                for previous in (None, False):
+                    route.procedure = native_sim_relay.PendingProcedure(('127.0.0.1', 1234), 33, previous)
+                    await relay.flush_card_diagnostics([route])
+                    self.assertIs(route.procedure.acknowledged, previous)
+
+        asyncio.run(exercise())
 
     def test_gateway_tcp_idle_expiry_resets_only_with_pending_output(self):
         if sys.platform != 'linux':

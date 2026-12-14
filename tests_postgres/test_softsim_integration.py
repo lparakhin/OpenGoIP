@@ -13,6 +13,8 @@ from goipcontrol.database import Connection, migrate
 from goipcontrol.jobs import QueueError
 from goipcontrol.softsim_lab import CardState, SoftSimError, SoftSimLab
 from goipcontrol.softsim_secrets import SoftSimVault, VaultError
+from goipcore.softsim import ATR as SOFTSIM_ATR
+from goipcore.milenage import Milenage, xor
 from goipcore.pcsc_bridge import GoIPSimBridge
 from tests.test_softsim import AUTH_COMMAND, AKA_WITH_KC, GSM_RESULT, KEY, OPC, RAND, WATERMARK
 
@@ -245,7 +247,7 @@ class SoftSimTests(SimFixture):
         with ThreadPoolExecutor(max_workers=4) as workers:
             card, = [card for card in workers.map(reserve, range(4)) if card is not None]
         bridge = GoIPSimBridge(card, profile='synthetic-t0')
-        self.assertEqual(bridge.reset(), b'\x3b\x00')
+        self.assertEqual(bridge.reset(), SOFTSIM_ATR)
         command = bridge.command('write')
         self.assertEqual(command.feed(SELECT_USIM[:3]), b'')
         self.assertEqual(command.feed(SELECT_USIM[3:8]), b'\xa4')
@@ -269,7 +271,7 @@ class SoftSimTests(SimFixture):
         restarted = SoftSimLab(self.settings)
         replacement = restarted.open(job)
         self.assertGreater(replacement.grant.fence, card.grant.fence)
-        self.assertEqual(replacement.reset(), b'\x3b\x00')
+        self.assertEqual(replacement.reset(), SOFTSIM_ATR)
         with self.assertRaisesRegex(SoftSimError, 'stale'):
             card.exchange(card.epoch, 50, AUTH_COMMAND)
         self.assertEqual(replacement.transmit(bytes.fromhex('00c0000035')), b'\x69\x85')
@@ -369,6 +371,101 @@ class SoftSimTests(SimFixture):
         self.lab.release(self.lab.claim(release['job_id']))
         self.assertEqual(self.http.get(f"/api/v1/bindings/{binding['id']}").json()['desired_state'], 'released')
 
+    def test_sqn_indices_allow_unused_vectors_and_reject_replay_across_channels_and_reset(self):
+        sim = self.post('software-sims', self.payload())['id']
+        self.activate(sim)
+        binding, attempt = self.bind(sim)
+        card = self.lab.open(binding['job_id'], attempt=attempt)
+        self.addCleanup(card.close)
+        card.reset()
+        tx = card.transmit
+        h = bytes.fromhex
+        self.assertEqual(tx(SELECT_USIM), h('9000'))
+        self.assertEqual(tx(h('0070000001')), h('019000'))
+        self.assertEqual(tx(b'\x01' + SELECT_USIM[1:]), h('9000'))
+
+        def challenge(value, channel):
+            sqn = value.to_bytes(6, 'big')
+            rand = bytes([channel + 1]) * 16
+            crypto = Milenage(KEY, OPC, rand)
+            ak = crypto.response()[3]
+            amf = b'\x80\x00'
+            autn = xor(ak, sqn) + amf + crypto.mac(sqn, amf)[0]
+            return bytes([channel]) + h('8800812210') + rand + b'\x10' + autn
+
+        high = WATERMARK + 31
+        self.assertEqual(tx(challenge(high, 0)), h('6135'))
+        self.assertEqual(tx(b'\x01' + AUTH_COMMAND[1:]), h('6135'))
+        self.assertEqual(tx(h('01c0000035')), AKA_WITH_KC + h('9000'))
+        self.assertEqual(tx(h('00c0000035'))[:2], h('db08'))
+        self.assertEqual(self.auth_row(sim), {'last_sqn': high, 'state_version': 2})
+        self.assertEqual(tx(challenge(WATERMARK, 0)), h('6110'))
+        self.assertEqual(tx(h('00c0000010'))[:2], h('dc0e'))
+        # A bad MAC cannot consume a free index. The old maximum cannot
+        # be reused, even with a different challenge on another channel.
+        valid = challenge(WATERMARK + 1, 1)
+        self.assertEqual(tx(valid[:-1] + bytes([valid[-1] ^ 1])), h('9862'))
+        self.assertEqual(tx(h('01c0000035')), h('6985'))
+        self.assertEqual(tx(valid), h('6135'))
+        self.assertEqual(tx(challenge(high, 1)), h('6110'))
+        card.reset()
+        self.assertEqual(tx(h('01c0000010')), h('6881'))
+        self.assertEqual(tx(SELECT_USIM), h('9000'))
+        self.assertEqual(tx(AUTH_COMMAND), h('6110'))
+        crypto = Milenage(KEY, OPC, RAND)
+        highest = high.to_bytes(6, 'big')
+        auts = xor(highest, crypto.response()[4]) + crypto.mac(highest, bytes(2))[1]
+        self.assertEqual(tx(h('00c0000010')), h('dc0e') + auts + h('9000'))
+        self.assertEqual(self.auth_row(sim), {'last_sqn': high, 'state_version': 3})
+        self.assertEqual(tx(challenge(high + 1, 0)), h('6135'))
+        self.assertEqual(self.auth_row(sim), {'last_sqn': high + 1, 'state_version': 4})
+        with Connection(self.settings) as db:
+            for update in ('sqn_by_ind[1]=0', 'sqn_by_ind[1]=last_sqn+1', 'sqn_by_ind=ARRAY[0::bigint]'):
+                with self.assertRaises(psycopg.IntegrityError):
+                    db.execute('UPDATE softsim_auth_state SET state_version=state_version+1,' + update +
+                               ' WHERE sim_id=?', (sim,))
+
+    def test_mobility_files_are_shared_and_nas_keys_stay_out_of_diagnostics(self):
+        sim = self.post('software-sims', self.payload())['id']
+        self.activate(sim)
+        binding, attempt = self.bind(sim)
+        card = self.lab.open(binding['job_id'], attempt=attempt)
+        self.addCleanup(card.close)
+        card.reset()
+        tx = card.transmit
+        h = bytes.fromhex
+        ok = h('9000')
+        self.assertEqual(tx(SELECT_USIM), ok)
+        self.assertEqual(tx(h('00b09e0012')), b'\xff' * 12 + h('00f110000001') + ok)
+        self.assertFalse(card.identity_read)
+        self.assertEqual(tx(h('00d69e110100')), ok)
+        self.assertEqual(tx(h('0070000001')), h('019000'))
+        self.assertEqual(tx(h('01a4040c05a000000087')), ok)
+        self.assertEqual(tx(h('01b09e1101')), h('009000'))
+        self.assertEqual(card.file_access, ('read', '3F00/7FFF/6FE3', 'EF_EPSLOCI'))
+        self.assertEqual(tx(h('01a4010c025fc0')), ok)
+        self.assertEqual(tx(h('01b0810014')), b'\xff' * 13 + h('00f11000000001') + ok)
+        self.assertEqual(tx(h('01d681130100')), ok)
+        self.assertEqual(tx(h('01b0821301')), h('019000'))
+        for command, path, size in (('00dc01c436', '6FE4', 54), ('01dc011c39', '5FC0/4F03', 57),
+                                    ('01dc012439', '5FC0/4F04', 57)):
+            self.assertEqual(tx(h(command) + bytes(range(size))), ok)
+            self.assertEqual(card.file_access[:2], ('write', '3F00/7FFF/' + path))
+            self.assertIsNone(card.file_update)
+        card.reset()
+        self.assertEqual(tx(SELECT_USIM), ok)
+        self.assertEqual(tx(h('00b201c436')), bytes(range(54)) + ok)
+        self.assertEqual(tx(h('00a4010c025fc0')), ok)
+        self.assertEqual(tx(h('00b2011c39')), bytes(range(57)) + ok)
+        self.assertEqual(tx(h('00b2012439')), bytes(range(57)) + ok)
+        self.assertEqual(tx(h('00b0811301')), h('009000'))
+        self.assertEqual(self.auth_row(sim)['state_version'], 0)
+        with Connection(self.settings) as db:
+            files = list(db.execute('SELECT ciphertext FROM softsim_files WHERE sim_id=?', (sim,)))
+            self.assertEqual(len(files), 5)
+            for record in files:
+                self.assertNotIn(bytes(range(32)), record['ciphertext'])
+
     def test_one_card_supports_interleaved_sim_and_usim_and_keeps_one_watermark(self):
         payload = self.payload()
         del payload['template']
@@ -467,7 +564,9 @@ class SoftSimMigrationTests(PostgresCase):
                        (bytes(12), bytes(27)))
         migrate(self.settings)
         with Connection(self.settings) as db:
-            rows = db.execute("SELECT * FROM softsim_auth_state")
+            rows = list(db.execute("SELECT * FROM softsim_auth_state"))
+            for entry in rows:
+                self.assertEqual(entry['sqn_by_ind'], [entry['last_sqn']] * 32)
             self.assertEqual({r['sim_id']: (r['last_sqn'], r['state_version']) for r in rows},
                              {'legacy': (0, 0), 'existing': (876, 4), 'usim': (999, 6)})
             self.assertEqual(db.execute("SELECT ciphertext FROM softsim_files WHERE sim_id='legacy'").fetchone(),

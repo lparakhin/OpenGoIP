@@ -59,7 +59,7 @@ class Milenage:
         res, ck, ik, _, _ = self.response()
         return xor(res[:4], res[4:]) + xor(xor(ck[:8], ck[8:]), xor(ik[:8], ik[8:]))
 
-    def usim(self, autn, last_sqn, window):
+    def usim(self, autn, last_sqn, window, *, by_ind=None):
         """Validate AUTN and return the response and an optional new watermark."""
         if len(autn) != 16 or not 0 <= last_sqn < 2**48 or not 1 <= window < 2**48:
             raise ValueError('Invalid USIM authentication input')
@@ -68,7 +68,12 @@ class Milenage:
         if not compare_digest(self.mac(sqn, autn[6:8])[0], autn[8:]):
             return None, None
         value = int.from_bytes(sqn, 'big')
-        if not last_sqn < value <= last_sqn + window:
+        # TS 33.102 Annex C.2. IND is the low five bits. Compare with
+        # the previous value for that index, but use SQNms for AUTS and
+        # both distance limits. A bare initial watermark covers all INDs.
+        floor = last_sqn if by_ind is None else by_ind[value & 31]
+        too_old = (last_sqn >> 5) - (value >> 5) >= 32
+        if not floor < value <= last_sqn + window or too_old:
             current = last_sqn.to_bytes(6, 'big')
             auts = xor(current, ak_star) + self.mac(current, b'\0\0')[1]
             return b'\xdc\x0e' + auts, None

@@ -106,6 +106,22 @@ try {
   form.elements.password.value = fixture.password;
   form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 25 : 20), 'navigation');
+  const authOperations = window.describeCardExchange([
+    {kind:'command',code:'A0 88 00 00 10'}, {kind:'status',code:'9F 0C'},
+    {kind:'command',code:'00 88 00 80 11'}, {kind:'status',code:'61 0E'},
+    {kind:'command',code:'01 88 00 81 22'}, {kind:'status',code:'61 10'},
+    {kind:'command',code:'00 88 00 81 22'}, {kind:'status',code:'61 35'},
+    {kind:'command',code:'00 88 00 81 22'}, {kind:'status',code:'98 62'},
+  ]);
+  assert.equal(authOperations[0][0], 'RUN GSM ALGORITHM');
+  assert.match(authOperations[2][1], /without SQN/);
+  assert.match(authOperations[4][1], /RAND and AUTN/);
+  assert.match(authOperations[5][1], /resynchronization/);
+  assert.match(authOperations[7][1], /53-byte AKA result/);
+  assert.match(authOperations[9][1], /rejected.*MAC/);
+  const tracking = window.decodeEfFields('4F01', [...Array(13).fill(255), 0x00,0xf1,0x10,0,0,0,1], true);
+  assert.equal(tracking[1].value, 'MCC 001 · MNC 01');
+  assert.equal(tracking[3].value, 'Not updated');
   const routes = [...document.querySelectorAll('#nav a')].map(a => [a.getAttribute('href'), a.textContent]);
   let dialogs = 0;
   let network = false;

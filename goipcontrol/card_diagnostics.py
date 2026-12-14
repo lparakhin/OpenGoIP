@@ -327,7 +327,7 @@ def write_data(apdu, fid, *, resolved=False):
     if ins not in (0xD6, 0xDC) or not size or len(apdu) != size + 5:
         return None
     # Only the local card engine can confirm the target of an SFI update.
-    if resolved and cla == 0:
+    if resolved and cla < 4:
         if ins == 0xD6 and p1 & 0x80:
             p1 = 0
         if ins == 0xDC:

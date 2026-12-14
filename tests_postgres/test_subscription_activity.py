@@ -12,6 +12,7 @@ from goipcontrol.sms_worker import Datagram, OfflineSmsWorker
 from goipcontrol.softsim_api import create as create_softsim, change as change_softsim
 from goipcontrol.softsim_lab import SoftSimLab
 from goipcontrol.softsim_secrets import SoftSimVault
+from goipcore.softsim import ATR as SOFTSIM_ATR
 from goipcore.sms_wire import Profile
 from tests.test_free_calls import MTS_WELCOME, MTN_WELCOME
 from tests.test_subscription import PROFILE
@@ -459,7 +460,7 @@ class SubscriptionTests(NetworkFixture):
         self.assertFalse(self.scheduler.attachment_ready(hold['run_id'],hold['binding_id']))
         provider=SoftSimLab(settings)
         card=provider.open(hold['attach_job'],attempt=provider.claim(hold['attach_job']))
-        self.assertEqual(card.reset(),b'\x3b\x00')
+        self.assertEqual(card.reset(),SOFTSIM_ATR)
         self.assertTrue(self.scheduler.attachment_ready(hold['run_id'],hold['binding_id']))
 
         async def execute():

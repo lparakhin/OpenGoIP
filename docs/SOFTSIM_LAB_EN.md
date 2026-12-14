@@ -11,9 +11,23 @@ The `software_sim` provider supplies one card with SIM and USIM applications. Th
 
 The API accepts the original template identifiers `gsm-milenage-v1` and `usim-aka-v1`. Both support the two applications. Schema 50 adds an initial AKA watermark of zero to retained GSM profiles that have no watermark. It preserves existing watermarks, file contents, identifiers, and credentials. Do not recreate a profile or reset its SQN when moving the card to another gateway.
 
-Both templates use direct-convention T=0 and the generated ATR `3B00`. They support short APDUs, basic-channel selection, `GET RESPONSE`, `STATUS`, transparent reads and writes, and absolute record reads and writes for the files that allow them. The card returns status words for an unknown file or command, a wrong offset or length, and an update to a read-only file. The templates do not support PIN verification or changes, logical channels, secure messaging, proactive SIM Toolkit, extended APDUs, or T=1. The bridge uses the explicit `synthetic-t0` profile until device admission establishes the actual modem behavior.
+### Modem selection and authentication
 
-The USIM accepts `TERMINAL PROFILE` in one block or as a T=0 header followed by the terminal capabilities. Reset clears these capabilities. PIN1 is disabled. The empty `VERIFY PIN` and `UNBLOCK PIN` queries for reference 01 return `63 C3` and `63 CA`. These values indicate three PIN1 attempts and ten PUK1 attempts. The queries do not consume an attempt. A command with a PIN or PUK value cannot unlock the card.
+Template revision 2 uses direct-convention T=0 with ATR `3B 07 80 31 E0 73 F6 21 13`. The historical bytes identify EF_DIR, application selection and four logical channels. The modem sends the class byte on each command. A modem can try another class without a reset. The server never converts an unsuccessful authentication command into another authentication request.
+
+| Command header on the basic channel | Request | Result available through GET RESPONSE |
+|---|---|---|
+| `A0 88 00 00 10` | SIM GSM in DF_GSM | `9F 0C` gives 12 bytes of SRES and Kc |
+| `00 88 00 80 11` | USIM GSM with RAND | `61 0E` gives 14 bytes with separate lengths for SRES and Kc |
+| `00 88 00 81 22` | USIM AKA with RAND and AUTN | `61 35` gives 53 bytes starting with `DB`. `61 10` gives a 16-byte synchronization response starting with `DC 0E` |
+
+For USIM authentication, activate ADF_USIM by AID and stay in the application directory or a subdirectory. File ID `7FFF` returns to the active application. A GSM radio connection can use AKA if the serving equipment supplies a 3G authentication vector. Only the AKA command uses SQN. A successful response from the card does not confirm cellular registration. See [3GPP TS 31.102, section 7.1](https://www.3gpp.org/dynareport/31102.htm) and [3GPP TS 51.011, section 9.2.16](https://www.3gpp.org/dynareport/51011.htm).
+
+The basic UICC channel stays open. MANAGE CHANNEL assigns channels 1 to 3. Each has its own current file, active application and pending response. A channel opened from the basic channel starts at MF. A channel opened from another channel inherits its directory and active application. Closing a channel discards its pending result. Reset closes all additional channels. The SIM application has its own selection and pending response. All channels use one card lease and one durable authentication state.
+
+Both templates support short APDUs, GET RESPONSE, STATUS, transparent reads and writes, and absolute record reads and writes where permitted. The modem can send TERMINAL PROFILE with `A0 10` or `80 10` in one block or as a T=0 header followed by the terminal capabilities. Reset clears these capabilities. PIN1 is disabled. The empty `VERIFY PIN` and `UNBLOCK PIN` queries for reference 01 return `63 C3` and `63 CA`. These values indicate three PIN1 attempts and ten PUK1 attempts. The queries do not consume an attempt. A command with a PIN or PUK value cannot unlock the card.
+
+The templates do not support PIN changes, secure messaging, proactive SIM Toolkit, extended APDUs or T=1. These tests cover the card interface. LTE and 5G require a compatible modem, subscription and network. The template does not advertise on-card SUCI calculation, 5G key storage service 123 or multiple registration contexts.
 
 ## Initial files and evidence
 
@@ -27,7 +41,7 @@ These files are the initial laboratory image. A complete minimum image for a bas
 | MF and ADF_USIM | EF_DIR `2F00` advertises AID `A0000000871002`. The USIM template includes EF_PL `2F05` under MF and EF_LI `6F05` and EF_ECC `6FB7` under ADF_USIM. ADF_USIM also contains the identity and location files, EF_Keys `6F08`, EF_KeysPS `6F09`, EF_HPPLMN `6F31`, EF_UST `6F38`, EF_PLMNwAcT `6F60`, EF_PSLOCI `6F73`, EF_eMLPP, EF_AAeM, EF_SMS, EF_SMSP, and EF_SMSS. EF_UST enables SMS storage and SMS parameters. [USIM candidate files](SOFTSIM_CARD_MINIMUM_EN.md#6-proposed-initial-set-of-files) |
 | ADF_USIM/DF_GSM_ACCESS `5F3B` | EF_Kc `4F20` and EF_KcGPRS `4F52` are writable. Each starts with eight `FF` bytes and sequence number `07`. |
 
-EF_UST starts with `01 0A 00 04 21` and eleven zero bytes. It sets services 1, 10, 12, 27 and 38 and the required bit 33. Services 27 and 38 indicate GSM access and GSM security context. File control parameters give the short file identifier in tag `88` when available. Resolve the identifier in the current directory. For example, in ADF_USIM the identifier `03` selects EF_AD and `07` selects EF_IMSI. The same access rules apply to both file addressing methods.
+EF_UST contains `01 0A 00 04 21 00 00 00 00 00 10 00 00 00 00 02`. It sets services 1, 10, 12, 27, 38, 85 and 122 and the required bit 33. Services 27 and 38 indicate GSM access and GSM security context. File control parameters give the short file identifier in tag `88` when available. Resolve the identifier in the current directory. For example, in ADF_USIM the identifier `03` selects EF_AD and `07` selects EF_IMSI. The same access rules apply to both file addressing methods.
 
 | File | Size in bytes |
 |---|---|
@@ -44,6 +58,19 @@ EF_UST starts with `01 0A 00 04 21` and eleven zero bytes. It sets services 1, 1
 The GSM BCCH bitmap starts empty. The eMLPP level and automatic answer masks start at zero. The optional eMLPP service bits stay clear. The two language files and the single emergency code record start unused, with `FF` in each byte. [3GPP TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [3GPP TS 31.102](https://www.3gpp.org/dynareport/31102.htm)
 
 The initial image uses unused PLMN entries and an invalid location state. `UPDATE BINARY` and `UPDATE RECORD` preserve the exact mutable file bytes. Reset and rebind preserve these files. Cell identity and serving network remain separate observations. The bridge preserves card bytes and leaves the gateway's local conversions to its firmware. [Native transport behavior](NATIVE_SIM_PROTOCOL_SPEC_EN.md)
+
+### LTE and 5GS mobility files
+
+These optional services require the following files when their service bits are set. The files permit READ and UPDATE with PIN1 disabled. [3GPP TS 31.102 V16.8.0, sections 4.2.91, 4.2.92, 4.4.11 and Annex E](https://www.etsi.org/deliver/etsi_ts/131100_131199/131102/16.08.00_60/ts_131102v160800p.pdf)
+
+| Service | Directory | File and SFI | Structure |
+|---|---|---|---|
+| 85 | ADF_USIM | EF_EPSLOCI `6FE3` SFI `1E` | 18 bytes |
+| 85 | ADF_USIM | EF_EPSNSC `6FE4` SFI `18` | One 54-byte record |
+| 122 | ADF_USIM/DF_5GS `5FC0` | EF_5GS3GPPLOCI `4F01` SFI `01` and EF_5GSN3GPPLOCI `4F02` SFI `02` | 20 bytes each |
+| 122 | ADF_USIM/DF_5GS `5FC0` | EF_5GS3GPPNSC `4F03` SFI `03` and EF_5GSN3GPPNSC `4F04` SFI `04` | One 57-byte record each |
+
+Location files start with no temporary identity, a zero tracking area code and status `01` (not updated). The initial PLMN uses the IMSI and known MNC length. An unknown MNC length leaves the PLMN unset. NAS security records start with all bytes set to `FF`. The provider encrypts updates in the EF store. Diagnostics show the file access and status without the NAS key material.
 
 ### M26 startup file access
 
@@ -128,9 +155,11 @@ The legacy GSM command set uses the provisioned identity and keys with the GSM-M
 
 The lab grants one active session per card and line. Each session fixes the binding generation, profile revision, and credential version. Reset clears file selection, pending response, and the duplicate exchange cache. A duplicate request ID with the same APDU can use a cached response only in the current card epoch and active lease. The cache has a fixed size. An evicted ID is stale.
 
-The USIM profile uses one monotonic SQN watermark and a forward window of `2^20`. Bad MAC-A returns `9862`. A valid MAC-A outside the window returns AUTS using the current watermark and AMF `0000`. Only a successful fresh AKA advances the watermark. A database transaction commits the update before the provider releases the response. Failure before commit leaves the old watermark. A lost response after commit cannot make that SQN fresh again.
+The USIM checks MAC-A before it accepts an SQN. A wrong MAC returns `98 62`. Schema 51 stores 32 sequence values per card. The five low bits of SQN select the index (IND). The remaining bits give SEQ. Each index can only advance. A fresh request for a different index can have a lower SQN than the card maximum. The profile keeps the previous forward limit of `2^20` SQN units and rejects SEQ values 32 or more steps behind the maximum SEQ. A replay or a value outside these limits with a valid MAC returns AUTS using the highest accepted SQN and AMF `0000`. See [3GPP TS 33.102, Annex C.2](https://www.3gpp.org/dynareport/33102.htm).
 
-After a worker failure, wait for the lease to expire or explicitly end it, then acquire a new lease and reset. Recovery does not replay an unknown APDU. This lab policy uses no SEQ/IND arrays. Restore of an older database image requires reconciliation of the SQN and credential revision before a future live admission. A database snapshot by itself cannot establish the current network-side SQN.
+The upgrade initializes each index with the saved maximum as a lower bound. Earlier releases did not record individual indices. No value at or below that bound becomes eligible again. The database commits the accepted index, maximum and state version before the card releases the result. A lost response after commit cannot make that SQN fresh again.
+
+After a worker failure, wait for the lease to expire or explicitly end it, then acquire a new lease and reset. Recovery does not replay an unknown APDU. Restore of an older database image requires reconciliation of the SQN and credential revision before a future live admission. A database snapshot by itself cannot establish the current network-side SQN.
 
 ## Verify offline and on the bench
 
