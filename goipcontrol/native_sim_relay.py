@@ -164,6 +164,13 @@ class PhysicalStartup:
 
 
 @dataclass
+class PendingProcedure:
+    peer: tuple[str, int]
+    end_offset: int
+    acknowledged: bool | None = None
+
+
+@dataclass
 class Route:
     binding_id: str
     generation: int
@@ -191,6 +198,7 @@ class Route:
     bank_refreshing: bool = False
     pending_atr: tuple[wire.SignedFrame, tuple[str, int]] | None = field(default=None, repr=False)
     local: native_softsim.LocalCard | None = field(default=None, repr=False)
+    procedure: PendingProcedure | None = None
     ghsfvt_long: bool = False
     authorized_until: float = 0
     revoked: bool = False
@@ -467,6 +475,11 @@ class NativeRelay:
                 self.write_physical_card_report(db, route, route.card_report)
             if route.trace.dirty:
                 route.trace.persist(db, route)
+            if route.procedure is not None:
+                sample = route.procedure.acknowledged
+                state = 'unknown' if sample is None else 'acked' if sample else 'pending'
+                self.write_relay_event(db, route.line, route.procedure.peer, 0, 1, 'softsim_procedure_tcp_' + state,
+                                       datetime.now(timezone.utc), 'observed')
             end_route(db, route.binding_id)
         self.save_file_diagnostics(route, tuple(route.trace.updates), route.trace.file_session,
                                    route.trace.access_snapshot())
@@ -1042,6 +1055,8 @@ class NativeRelay:
                     checkpoint = 'card', 'softsim_data'
             else:
                 return
+            if frame.command == 50 or route.local.last_exchange is not None:
+                route.procedure = None
             if data and not session.send(route.local.frame(session.wire_id, data)):
                 await self.close_route(session)
                 return
@@ -1049,7 +1064,23 @@ class NativeRelay:
                 route.trace.reset(local=True)
                 route.trace.atr(data)
             else:
-                route.trace.local_exchange(frame.payload, data, route.local.last_exchange, route.local.last_file_access)
+                header = route.local.last_procedure_header
+                if header is not None:
+                    route.procedure = PendingProcedure(peer, session.bytes_written)
+                route.trace.local_exchange(frame.payload, data, route.local.last_exchange, route.local.last_file_access,
+                                           procedure_header=header)
+                # The challenge can fall between the startup and recent trace
+                # windows. Record the card outcome without the challenge or keys.
+                exchange = route.local.last_exchange
+                if exchange is not None and exchange[0][1] == 0x88:
+                    apdu, status, _ = exchange
+                    if status[0] not in (0x61, 0x9F):
+                        reason = 'softsim_auth_rejected'
+                    elif apdu[3] == 0x81:
+                        reason = 'softsim_aka_sync' if status[1] == 16 else 'softsim_aka_staged'
+                    else:
+                        reason = 'softsim_gsm_auth_staged'
+                    self.note_event(session, peer, 0, len(apdu), reason)
             if data and checkpoint:
                 await asyncio.to_thread(self.checkpoint, route, session, peer, frame, *checkpoint)
         except (ValueError, SoftSimError, VaultError):
@@ -1311,6 +1342,14 @@ class NativeRelay:
                 LOG.exception('Remote SIM route maintenance failed')
 
     async def flush_card_diagnostics(self, routes):
+        # A reset socket no longer has a usable send queue. Sample while
+        # connected, also on quiet intervals with no new APDU events.
+        for route in routes:
+            pending = route.procedure
+            if pending is not None and pending.acknowledged is not True:
+                sample = route.line.tcp_acknowledged(pending.end_offset)
+                if sample is not None:
+                    pending.acknowledged = sample
         snapshots = [(route, tuple(route.trace.items) if route.trace.dirty else (), route.startup, route.card_report,
                       tuple(route.trace.updates), route.trace.file_session, route.trace.access_snapshot(),
                       tuple(route.trace.softsim_startup))

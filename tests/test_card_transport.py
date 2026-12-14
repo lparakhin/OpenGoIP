@@ -135,6 +135,17 @@ class CardTransportTests(unittest.TestCase):
         self.assertEqual(directory['operations']['status'], {'attempts': 1, 'rejected': 0, 'last_status': '6C 15'})
         self.assertEqual(missing['operations']['select'], {'attempts': 1, 'rejected': 1, 'last_status': '6A 82'})
 
+    def test_incomplete_softsim_procedure_never_records_command_data(self):
+        trace = Trace()
+        trace.reset(local=True)
+        header = bytes.fromhex('0088008011')
+        trace.local_exchange(header + b'\x10\xaa', b'\x88', None, procedure_header=header)
+        trace.local_exchange(b'\xbb' * 8, b'', None)
+        for window in (trace.items, trace.softsim_startup):
+            self.assertEqual([(i['kind'], i['code']) for i in window if i['kind'] != 'reset'],
+                             [('fragment', '00 88 00 80 11'), ('procedure', '88'), ('fragment', None)])
+            self.assertFalse(any('wire_hex' in item or 'update_id' in item for item in window))
+
     def test_softsim_startup_trace_keeps_first_events_and_resets_with_card(self):
         trace = Trace()
         trace.reset(local=True)

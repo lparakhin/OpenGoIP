@@ -456,6 +456,8 @@ try {
   const startupPath=/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/;
   await page.route(startupPath,route=>route.fulfill({json:{connected:true,startup,items:[
     startupCommand('80 F2 00 00 00'),startupStatus('6C 15'),
+    {...startupCommand('00 D6 00 00 09'),kind:'fragment'},
+    {...startupStatus('D6'),kind:'procedure',bytes:1},
   ]}}));
   const refreshTrace=apdu.getByRole('button',{name:'Refresh APDU',exact:true});
   await refreshTrace.click();
@@ -464,6 +466,8 @@ try {
   await apdu.getByText(/^PIN1 attempts remaining · 3/).waitFor();
   await apdu.getByText(/^PUK1 attempts remaining · 10/).waitFor();
   await apdu.getByText(/^STATUS length probe/).waitFor();
+  await apdu.getByText('UPDATE BINARY header',{exact:true}).waitFor();
+  await apdu.getByText(/^SoftSIM requested the command data/).waitFor();
   startup.push(startupCommand('00 B0 00 00 09','3F00/7FFF/6F07'),{...startupStatus('90 00'),bytes:12});
   await refreshTrace.click();
   await apdu.getByText('SoftSIM startup · IMSI read confirmed',{exact:true}).click();

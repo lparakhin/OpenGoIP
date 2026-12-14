@@ -38,7 +38,7 @@ def open_card(db, settings, pair, job_id):
     plan = db.execute('SELECT profile_id FROM job_plans WHERE job_id=?', (job_id,)).fetchone()
     automatic = plan['profile_id'] == ENROLLED_SIM_PROFILE
     card = SoftSimCard(settings, vault, card_grant(grant), TEMPLATES[pair['template']], pair['mnc_length'],
-                       legacy_gsm=True)
+                       legacy_gsm=True, pool=db.pool)
     long_command = pair['data_format'] == 'long' and (automatic or pair['bench'] or
                                                       pair['firmware'].startswith('GHSFVT-'))
     return LocalCard(card, long_command=long_command)
@@ -70,6 +70,7 @@ class LocalCard:
         self.header = bytearray()
         self.command = None
         self.last_exchange = None
+        self.last_procedure_header = None
         self.last_file_access = None
         self.seen = OrderedDict()
         self.sequence = randbelow(2**31)
@@ -92,6 +93,7 @@ class LocalCard:
 
     def process(self, frame):
         self.last_exchange = None
+        self.last_procedure_header = None
         self.last_file_access = None
         self.identity_read = False
         timestamp = monotonic()
@@ -131,6 +133,10 @@ class LocalCard:
             self.command = T0Command(direction)
         procedure = self.command.feed(fragment)
         if not self.command.complete:
+            # Only the initial feed can request data. A later fragment may
+            # consist entirely of sensitive command data.
+            if procedure:
+                self.last_procedure_header = fragment[:5]
             return procedure
         command, self.command = self.command, None
         apdu = command.apdu()

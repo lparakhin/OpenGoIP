@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 2 ]] || [[ ! $1 =~ ^[0-9]{1,10}$ || ! $2 =~ ^[0-9]{1,10}$ ]] ||
-   (( 10#$1 < 1 || 10#$1 > 4294967295 || 10#$2 < 1 || 10#$2 > 4294967295 )); then
+valid_wire_id() {
+    [[ $1 =~ ^[0-9]{1,10}$ ]] && (( 10#$1 >= 1 && 10#$1 <= 4294967295 ))
+}
+
+if [[ $# == 2 && $1 == --softsim ]] && valid_wire_id "$2"; then
+    softsim_only=true
+    line_wire=$2
+    slot_wire=''
+elif [[ $# == 2 ]] && valid_wire_id "$1" && valid_wire_id "$2"; then
+    softsim_only=false
+    line_wire=$1
+    slot_wire=$2
+else
     printf 'Usage: %s <GoIP line wire ID> <SIM Bank slot wire ID>\n' "$0" >&2
+    printf '       %s --softsim <GoIP line wire ID>\n' "$0" >&2
     exit 2
 fi
 
@@ -43,7 +55,8 @@ if [[ -r $nginx_config ]]; then
     fi
 fi
 
-runuser -u postgres -- psql -X -d opengoip -P pager=off -v ON_ERROR_STOP=1 -v line_wire="$1" -v slot_wire="$2" <<'SQL'
+runuser -u postgres -- psql -X -d opengoip -P pager=off -v ON_ERROR_STOP=1 \
+    -v line_wire="$line_wire" -v slot_wire="$slot_wire" -v softsim_only="$softsim_only" <<'SQL'
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET LOCAL TIME ZONE 'Europe/Moscow';
 SET LOCAL statement_timeout = '5s';
@@ -51,6 +64,12 @@ SELECT max(version) AS schema_version, max(version) >= 41 AS has_card_diagnostic
 \echo Database schema :schema_version
 SELECT transaction_timestamp() AS snapshot_at;
 
+\if :softsim_only
+\echo 'Selected SoftSIM line (Moscow time)'
+SELECT wire_id, transport, data_format, last_seen AS last_registration, last_command,
+       tcp_connection_id IS NOT NULL AS tcp_connected
+FROM remote_sim_credentials WHERE role=2 AND wire_id=:'line_wire'::bigint;
+\else
 \echo 'Selected endpoints (Moscow time)'
 SELECT c.role, c.wire_id, c.transport, c.last_seen AS last_registration, c.last_command,
        COALESCE(c.tcp_connection_id, n.connection_id) IS NOT NULL AS tcp_connected,
@@ -75,6 +94,7 @@ SELECT last_at, wire_id, peer_port, result, native_command AS cmd, native_payloa
 FROM device_connections
 WHERE service='sim' AND native_role=1 AND wire_id=:'slot_wire'::bigint AND last_at>=now()-interval '1 day'
 ORDER BY last_at DESC, id DESC LIMIT 25;
+\endif
 
 \echo 'Most recent GoIP line events'
 SELECT last_at, wire_id, peer_port, result, native_command AS cmd, native_payload_bytes AS bytes, reason, count
@@ -113,7 +133,8 @@ WITH latest AS (
 SELECT r.current_assignment, r.closed_at IS NOT NULL AS exchange_closed,
        (e.item->>'at')::timestamptz AS at, e.item->>'direction' AS direction,
        e.item->>'kind' AS kind, e.item->>'bytes' AS bytes,
-       COALESCE(e.item->>'wire_hex',e.item->>'code') AS hex, e.item->>'file_path' AS card_path
+       CASE WHEN :'softsim_only'::boolean THEN e.item->>'code'
+            ELSE COALESCE(e.item->>'wire_hex',e.item->>'code') END AS hex, e.item->>'file_path' AS card_path
 FROM latest r
 CROSS JOIN LATERAL (
     SELECT 0 AS part, entry.item, entry.pos
@@ -145,6 +166,25 @@ JOIN lines l ON l.device_id=g.device_id AND l.ordinal=g.ordinal
 JOIN gateway_sim_observations o ON o.line_id=l.id
 WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint;
 
+\if :softsim_only
+\echo 'SoftSIM and disconnect events on this line near the latest exchange (time correlation only)'
+WITH latest AS (
+    SELECT r.reset_at, COALESCE(r.closed_at, transaction_timestamp()) AS end_at
+    FROM remote_sim_credentials g
+    JOIN lines l ON l.device_id=g.device_id AND l.ordinal=g.ordinal
+    JOIN bindings b ON b.line_id=l.id
+    JOIN native_sim_routes r ON r.binding_id=b.id
+    WHERE g.role=2 AND g.wire_id=:'line_wire'::bigint AND r.softsim_fence IS NOT NULL
+    ORDER BY (b.desired_state='bound' AND b.generation=r.generation) DESC,
+             COALESCE(r.closed_at,r.observed_at) DESC, r.binding_id LIMIT 1
+)
+SELECT e.last_at, e.peer_port, e.result, e.native_command AS cmd, e.native_payload_bytes AS bytes, e.reason, e.count
+FROM device_connections e CROSS JOIN latest r
+WHERE e.service='sim' AND e.native_role=2 AND e.wire_id=:'line_wire'::bigint
+  AND e.last_at BETWEEN COALESCE(r.reset_at,r.end_at-interval '60 seconds') AND r.end_at+interval '30 seconds'
+  AND (e.result IN ('closed','rejected') OR starts_with(e.reason, 'softsim_'))
+ORDER BY e.last_at DESC, e.id DESC LIMIT 40;
+\else
 \echo 'Physical SIM assignment history on this GoIP line'
 SELECT b.created_at::timestamptz AS assigned_at, c.wire_id AS slot_wire, b.desired_state, b.observed_state,
        j.status AS job, r.reset_at, r.atr_at, r.card_started_at, r.card_at, r.closed_at,
@@ -234,7 +274,10 @@ JOIN sim_atrs a ON a.sim_id=i.id
           AND NOT COALESCE(NULLIF(a.imsi,'')<>NULLIF(i.imsi,''),FALSE)))
 WHERE c.role=1 AND c.wire_id=:'slot_wire'::bigint;
 \endif
+\endif
 
+\if :softsim_only
+\else
 \echo 'Message and USSD history for the selected SIM on this line'
 WITH selected AS (
     SELECT l.id AS line_id, i.id AS sim_id
@@ -254,5 +297,6 @@ FROM selected x JOIN job_plans p USING (line_id, sim_id)
 JOIN jobs j ON j.id=p.job_id
 JOIN ussd u ON u.id=j.target_id AND u.line_id=p.line_id
 WHERE j.kind='ussd.start' AND j.status='succeeded' AND p.execution_mode='sms_native' AND u.response IS NOT NULL;
+\endif
 COMMIT;
 SQL

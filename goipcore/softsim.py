@@ -18,9 +18,10 @@ OK = b'\x90\x00'
 # A short file identifier is local to the selected UICC directory.
 SHORT_FILES = {
     MF: {0x1E: 0x2F00, 0x05: 0x2F05},
-    USIM: {0x01: 0x6FB7, 0x02: 0x6F05, 0x03: 0x6FAD, 0x04: 0x6F38, 0x06: 0x6F78,
+    USIM: {0x01: 0x6FB7, 0x02: 0x6F05, 0x03: 0x6FAD, 0x04: 0x6F38, 0x05: 0x6F56, 0x06: 0x6F78,
            0x07: 0x6F07, 0x08: 0x6F08, 0x09: 0x6F09, 0x0A: 0x6F60, 0x0B: 0x6F7E,
-           0x0C: 0x6F73, 0x0D: 0x6F7B, 0x12: 0x6F31},
+           0x0C: 0x6F73, 0x0D: 0x6F7B, 0x0F: 0x6F5B, 0x10: 0x6F5C, 0x12: 0x6F31,
+           0x19: 0x6FC5, 0x1A: 0x6FC6, 0x1B: 0x6FCD, 0x1D: 0x6FD9},
     GSM_ACCESS: {0x01: 0x4F20, 0x02: 0x4F52},
 }
 SHORT_IDS = {parent + (fid,): sfi for parent, files in SHORT_FILES.items() for sfi, fid in files.items()}
@@ -156,6 +157,10 @@ USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
     File(USIM + (0x6F09,), 'EF_KeysPS', USIM_KEY_CONTEXT, writable=True),
     File(USIM + (0x6F31,), 'EF_HPPLMN', b'\x0a'),
     File(USIM + (0x6F38,), 'EF_UST', USIM_SERVICES),
+    File(USIM + (0x6F56,), 'EF_EST', b'\x00'),
+    # TS 31.102 4.2.51 and 4.2.52. CS and PS each have a 20-bit START.
+    File(USIM + (0x6F5B,), 'EF_START-HFN', bytes.fromhex('F00000 F00000'), writable=True),
+    File(USIM + (0x6F5C,), 'EF_THRESHOLD', b'\xff' * 3),
     File(GSM_ACCESS, 'DF_GSM_ACCESS'),
     File(GSM_ACCESS + (0x4F20,), 'EF_Kc', GSM_KEY_CONTEXT, writable=True),
     File(GSM_ACCESS + (0x4F52,), 'EF_KcGPRS', GSM_KEY_CONTEXT, writable=True),
@@ -164,6 +169,15 @@ USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
     File(USIM + (0x6FB5,), 'EF_eMLPP', bytes(2)),
     File(USIM + (0x6FB6,), 'EF_AAeM', bytes(1)),
     File(USIM + (0x6FB7,), 'EF_ECC', b'\xff' * 4, record=4),
+    File(USIM + (0x6FC4,), 'EF_NETPAR', b'\xff' * 128, writable=True),
+    # M26 also probes optional name and network lists with the service bits
+    # clear. Keep the records unused until the issuer supplies values.
+    File(USIM + (0x6FC5,), 'EF_PNN', b'\xff' * 160, record=16),
+    File(USIM + (0x6FC6,), 'EF_OPL', b'\xff' * 40, record=8),
+    File(USIM + (0x6FCD,), 'EF_SPDI', b'\xff' * 17),
+    File(USIM + (0x6FD9,), 'EF_EHPLMN', b'\xff' * 15),
+    File(USIM + (0x6F14,), 'EF_SPN_CPHS', b'\xff' * 16),
+    File(USIM + (0x6F18,), 'EF_SPN_SHORT_CPHS', b'\xff' * 8),
     File(USIM + (0x6FC8,), 'EF_EXT6', b'\x00' + b'\xff' * 12, writable=True, record=13),
     # TS 31.102 EF_CFIS. Profile 1 has no active forwarding or destination.
     File(USIM + (0x6FCB,), 'EF_CFIS', b'\x01\x00' + b'\xff' * 14, writable=True, record=16),
@@ -255,7 +269,20 @@ class CardEngine:
             return self.get_response(selection, command)
         current = self.template.locate(selection.current)
         if command.ins == 0xF2:
-            if command.p1 or command.p2:
+            # TS 102 221 11.1.2. The terminal can signal initialization or
+            # termination without changing the selected file on this channel.
+            if command.cla == 0x80:
+                if command.p1 not in (0, 1, 2) or command.p2 not in (0, 1, 0x0C):
+                    return b'\x6a\x86'
+                if command.body:
+                    return b'\x67\x00'
+                if command.p2 == 0x0C:
+                    return OK if command.le in (None, 256) else b'\x67\x00'
+                if command.p2 == 1:
+                    if not selection.usim_selected:
+                        return b'\x69\x86'
+                    return self.output(command, tlv(0x84, USIM_AID))
+            elif command.p1 or command.p2:
                 return b'\x6a\x86'
             return self.output(command, self.describe(current if current.directory else self.template.locate(current.path[:-1])))
         if command.ins == 0x88:

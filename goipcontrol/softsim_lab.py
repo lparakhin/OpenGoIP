@@ -132,8 +132,9 @@ def engine_for(template, mnc_length):
 
 
 class SoftSimCard:
-    def __init__(self, settings, vault, grant, template, mnc_length, *, legacy_gsm=False):
+    def __init__(self, settings, vault, grant, template, mnc_length, *, legacy_gsm=False, pool=None):
         self.settings, self.vault, self.grant = settings, vault, grant
+        self.pool = pool
         self.engine = engine_for(template, mnc_length)
         self.gsm_engine = (engine_for(TEMPLATES['gsm-milenage-v1'], mnc_length)
                            if legacy_gsm and not self.engine.gsm else None)
@@ -153,7 +154,7 @@ class SoftSimCard:
 
     def reset(self):
         with self._lock:
-            with Connection(self.settings) as db, db.write_transaction():
+            with Connection(self.settings, pool=self.pool) as db, db.write_transaction():
                 current_card(db, self.grant)
             self._epoch += 1
             self._cache.clear()
@@ -180,7 +181,7 @@ class SoftSimCard:
             raise SoftSimError('Invalid SoftSIM APDU size')
         digest = sha256(apdu).digest()
         if request <= self._last:
-            with Connection(self.settings) as db, db.write_transaction():
+            with Connection(self.settings, pool=self.pool) as db, db.write_transaction():
                 current_card(db, self.grant)
                 cached = self._cache.get(request)
                 if cached is None or cached[0] != digest:
@@ -192,7 +193,7 @@ class SoftSimCard:
         selected = self._gsm_selection if use_gsm else self._selection
         updated = replace(selected)
         try:
-            with Connection(self.settings) as db, db.write_transaction():
+            with Connection(self.settings, pool=self.pool) as db, db.write_transaction():
                 record = current_card(db, self.grant)
                 state = CardState(db, self.vault, self.grant, record['mnc_length'], record['smsc'])
                 response = engine.transmit(updated, state, apdu)
@@ -223,7 +224,7 @@ class SoftSimCard:
         with self._lock:
             self._selection = None
             self._cache.clear()
-            with Connection(self.settings) as db, db.write_transaction():
+            with Connection(self.settings, pool=self.pool) as db, db.write_transaction():
                 db.execute('UPDATE softsim_sessions SET ended_at=clock_timestamp() WHERE fence=? AND ended_at IS NULL',
                            (self.grant.fence,))
 

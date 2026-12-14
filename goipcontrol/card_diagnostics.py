@@ -276,7 +276,7 @@ class Trace:
         self.add('from_card', 'fragment', len(data))
         return 'fragment'
 
-    def local_exchange(self, data, reply, exchange, access=None):
+    def local_exchange(self, data, reply, exchange, access=None, *, procedure_header=None):
         if exchange is not None:
             apdu, status, file = exchange
             header = apdu[:5]
@@ -295,6 +295,10 @@ class Trace:
                      file_path=access[1] if access is not None else None)
             self.add('from_card', 'status', len(reply), hex_bytes(status), wire_data=reply if show_response else None,
                      update=update)
+        elif procedure_header is not None:
+            self.select_result_pending = False
+            self.add('to_card', 'fragment', len(data), hex_bytes(procedure_header))
+            self.add('from_card', 'procedure', len(reply), hex_bytes(reply))
         elif reply and data == DEFAULT_PPS and reply == DEFAULT_PPS[1:]:
             self.add('to_card', 'pps', len(data), wire_data=data)
             self.add('from_card', 'pps', len(reply), wire_data=reply)

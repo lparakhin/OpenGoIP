@@ -35,6 +35,8 @@ APDU11 shows cellular registration with a GSM SIM command sequence on the same `
 
 SIM-06, SIM-07, SSIM-12 and UI-02. The APDU13 startup trace from the VPS shows three unsupported instructions before any IMSI read. SoftSIM now accepts the terminal capabilities and answers the PIN1 and PUK1 counter queries. The line view shows the startup sequence separately from the latest APDUs. The PostgreSQL loopback tests cover the startup commands, file access by short identifier and GSM authentication through the USIM. A fresh registration report from the M26 is still required. [Commands and evidence](stage_reports/15_RESULT_EN.md#m26-terminal-profile-and-pin-status)
 
+SIM-06, SIM-07, SSIM-12 and UI-02. APDU14 and APDU14-1 show that the M26 read EF_IMSI and wrote EF data. The VPS reported a TCP reset before the assignment lease timestamp. The USIM now answers the remaining file probes and supports additional STATUS modes. The native card uses the Remote SIM connection pool. The line view and the SoftSIM report identify a split command and its procedure byte. A new gateway report must confirm cellular registration. [Files, checks and limits](stage_reports/15_RESULT_EN.md#m26-network-files-and-interrupted-command-data)
+
 The native installer rebuilds the application on each upgrade. An upgrade test with a populated package cache applies schema 23 to a schema 22 database and starts the portal and RADMIN broker. [Stage 15 report](stage_reports/15_RESULT_EN.md)
 
 Schema 24 stores SMBT32 slot observations. Read the bank in the portal to see confirmed presence, power, and reported card identifiers. The test uses a synthetic bank on a native RADMIN socket. [Stage 15 report](stage_reports/15_RESULT_EN.md)

@@ -66,6 +66,24 @@ The APDU8 session shows the initial USIM reads and probes for phone book, mailbo
 
 PIN and CHV1 conditions for these files permit access in the default SoftSIM profile with PIN1 disabled. UICC directory responses carry the PIN Status Template with the disabled PIN1 state. ADM updates return `69 82` in this profile. The USIM service table enables local phone book service 1. EF_EXT6 and EF_CFIS are available as compatibility records with services 47 and 49 left disabled. Each ADN record has its own file path and storage. CPHS defines CFF and VMWI separately from the 3GPP file tables. [3GPP TS 31.102, sections 4.2 and 4.4.2](https://www.3gpp.org/dynareport/31102.htm) · [3GPP TS 51.011, section 10.5.1](https://www.3gpp.org/dynareport/51011.htm) · [ETSI TS 102 221, sections 11 and 13](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/18.00.00_60/ts_102221v180000p.pdf) · [TCA profile access rules in pySim](https://github.com/osmocom/pysim/blob/master/pySim/esim/saip/templates.py) · [Android CPHS flag handling](https://github.com/LineageOS/android_frameworks_opt_telephony/blob/lineage-22.2/src/java/com/android/internal/telephony/uicc/SIMRecords.java)
 
+### M26 network files
+
+The APDU14 capture shows successful reads of EF_IMSI and EF_UST. The modem also requested the files below in ADF_USIM. A short file identifier (SFI) selects the same file as its full path. The file sizes for the optional lists and the initial values are profile choices. They do not specify an operator, a serving network, or a cell.
+
+| File in ADF_USIM | Presence and service | Initial contents | READ / UPDATE |
+|---|---|---|---|
+| EF_EST `6F56`, SFI `05` | Conditional on services 2, 6, 34 or 35 | 1 byte `00`, no enabled service | PIN / PIN2. This profile has no PIN2 verification and rejects updates. |
+| EF_START-HFN `6F5B`, SFI `0F` | Mandatory for the USIM profile | 6 bytes `F0 00 00 F0 00 00`. The two 20-bit START values for CS and PS are zero. | PIN / PIN |
+| EF_THRESHOLD `6F5C`, SFI `10` | Mandatory for the USIM profile | 3 bytes `FF FF FF` | PIN / ADM |
+| EF_NETPAR `6FC4` | Network parameters in the base USIM profile | 128 bytes of `FF`, no saved parameters | PIN / PIN |
+| EF_PNN `6FC5`, SFI `19` | Service 45, PLMN network name | 10 unused records of 16 bytes | ALWAYS / ADM |
+| EF_OPL `6FC6`, SFI `1A` | Service 46, operator PLMN list | 5 unused records of 8 bytes | ALWAYS / ADM |
+| EF_SPDI `6FCD`, SFI `1B` | Service 51, service provider display information | 17 bytes of `FF` | PIN / ADM |
+| EF_EHPLMN `6FD9`, SFI `1D` | Service 71, equivalent home PLMNs | 5 unused entries of 3 bytes | PIN / ADM |
+| CPHS names `6F14`, `6F18` | Legacy compatibility probes | 16 and 8 bytes of `FF` | Read only in this profile |
+
+An unused record or entry contains only `FF`. The optional services remain disabled in EF_UST. The two CPHS names are compatibility files outside the USIM service table. TS 31.102 specifies the USIM file structures. The [TCA profile templates and access rule records](https://github.com/osmocom/pysim/blob/master/pySim/esim/saip/templates.py) give the reference values for this profile. See also [TS 31.102](https://www.3gpp.org/dynareport/31102.htm) and [CPHS file identifiers](https://github.com/LineageOS/android_frameworks_opt_telephony/blob/lineage-22.2/src/java/com/android/internal/telephony/uicc/IccConstants.java).
+
 ## Provision a laboratory card
 
 1. Apply the PostgreSQL migrations. On a native installation, the installer adds `GOIP_SOFTSIM_WRAPPING_KEY` when the SoftSIM store is empty and the key is absent. On other installations, give the portal and offline worker the same separate 256-bit hexadecimal key through the deployment secret store. Keep a private copy of the key separately from the database backup.
@@ -119,6 +137,25 @@ bash tools/test_postgres.sh --ui
 ```
 
 The crypto tests use 3GPP TS 35.208 test set 1 and the GSM-MILENAGE conversion. The PostgreSQL tests use a synthetic identity and verify encrypted storage, write-only metadata, duplicate exchanges, rollback, restart, rebind, and rotation. Gateway inclusion requires separate GST, GHSFVT, and GS evidence for each modem and transport profile. Network-side subscription and actual GSM registration remain outside the offline result. [MILENAGE standard](https://www.etsi.org/deliver/etsi_ts/135200_135299/135206/19.00.00_60/ts_135206v190000p.pdf) · [GSM-MILENAGE standard](https://www.etsi.org/deliver/etsi_ts/155200_155299/155205/19.00.00_60/ts_155205v190000p.pdf)
+
+## Inspect an interrupted SoftSIM exchange
+
+Run the report before a new reset replaces the trace. Use the Remote SIM line ID. The command needs no bank slot ID.
+
+```bash
+cd /srv/opengoip
+bash deploy/native/remote-sim-report --softsim 9011301
+```
+
+The report uses a read-only transaction. It shows the first 128 and latest 24 events, without duplicate events in the overlap. It omits command bodies, file contents and authentication data. There can be a gap between the two windows. The last section gives time-correlated line events. Compare the peer ports and times when the line reconnects.
+
+For a split T=0 command, a **fragment** can show the five-byte header. The **procedure** byte requests command data. A subsequent **command** and **status** give the outcome. If the exchange closes before all the data arrives, check the last TCP sample for the procedure byte.
+
+* `softsim_procedure_tcp_acked` means the remote TCP stack acknowledged the bytes. This does not establish that the modem processed the command.
+* `softsim_procedure_tcp_pending` means the last usable sample still showed bytes pending. Delivery after that sample is unknown.
+* `softsim_procedure_tcp_unknown` means no usable sample was available before closure.
+
+The `softsim_gsm_auth_staged` and `softsim_aka_staged` events indicate a prepared response. `softsim_aka_sync` indicates a request for sequence number resynchronization. `softsim_auth_rejected` indicates a card command error. Only a separate cellular report can confirm registration. Do not retry an interrupted write or authentication command from the trace.
 
 ## Inspect file access
 

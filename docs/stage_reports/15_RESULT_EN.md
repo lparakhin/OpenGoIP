@@ -758,6 +758,26 @@ For later registration steps the USIM supports directory-specific short file ide
 
 Use a fresh card reset to check these changes on the M26. Check for the full IMSI read and a subsequent gateway registration report separately. The offline checks do not establish cellular registration.
 
+## M26 network files and interrupted command data
+
+The operator supplied APDU14, APDU14-1 and two VPS reports for the same line on 14 December 2026. All times below are Moscow time. The checkout was `4eed1f30`. A reset at 20:15:17 led to an identity read at 20:15:22 and a successful assignment. EF_IMSI and EF_UST reads succeeded. The location status was not updated. The last visible completed updates included EF_KeysPS and EF_PSLOCI. A SELECT and GET RESPONSE for EF_KcGPRS succeeded. The last visible pair at 20:17:57 contained five bytes from the line and one byte from the card. The old trace did not identify this instruction.
+
+The route closed at 20:18:21.860. The [listener](../../goipcontrol/remote_sim_listener.py) recorded `tcp_peer_reset` at 20:18:21.876 on the same TCP connection. The attempt lease timestamp was 20:18:22.928. The [relay](../../goipcontrol/native_sim_relay.py) accepts a succeeded attempt independently of the dispatch lease. The cellular report at 20:19:12 indicated no registration. Neither the origin of the reset nor a rejection by a mobile network can be established from these observations.
+
+The [USIM template](../../goipcore/softsim.py) now includes the ten additional EF paths. SFI 0F and 10 select EF_START-HFN and EF_THRESHOLD. [Initial values and access conditions](../SOFTSIM_LAB_EN.md#m26-network-files) distinguish empty optional files from enabled services. STATUS supports initialization and termination indications, a request for the active AID and a status-only response. The previous report does not include the parameters of the failed STATUS.
+
+The [native card](../../goipcontrol/native_softsim.py) passes the listener's PostgreSQL pool to the [card engine adapter](../../goipcontrol/softsim_lab.py). Each exchange still verifies the card session and assignment in its transaction. The [trace](../../goipcontrol/card_diagnostics.py) identifies the first header of a split command and the procedure byte. Later data fragments cannot supply another header. The relay samples TCP delivery on its maintenance cycle. At close it reports the last available sample for an incomplete command. Authentication events record only the card result category and frame metadata. The relay does not repeat the APDU.
+
+| Requirements | Checks |
+|---|---|
+| SIM-06, SSIM-12 | `python3 tools/check_dev.py` runs the [file and STATUS tests](../../tests/test_softsim.py) and the [split command privacy check](../../tests/test_card_transport.py). |
+| SIM-06, SIM-07, SSIM-12 | [PostgreSQL and TCP tests](../../tests_postgres/test_remote_sim_registration.py) cover plain Long Command, encrypted Short Command, an explicit hardware profile, split commands, reset protection and reconnect. Run `GOIP_TEST_MODULE=test_remote_sim_registration.RemoteSimRegistrationTests.test_native_softsim_admits_enrolled_gateways_without_hardware_profiles bash tools/test_postgres.sh --ui` and `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh`. |
+| UI-02 | `npm ci`, `npm run check:portal`, `python3 tools/build_openapi.py --check` and `GOIP_TEST_MODULE=test_foundation.SettingsTests bash tools/test_postgres.sh --browser`. The [Chromium test](../../tools/test_noc_browser.mjs) identifies the UPDATE BINARY header and the request for data. Both modes of the [VPS report](../../deploy/native/remote-sim-report) ran against PostgreSQL 17 test schemas. |
+
+Two loopback tests initially exceeded a three-second response deadline during concurrent test runs. The plain TCP test also passed alone before the pool change. With the shared pool and the same deadlines, all six native SoftSIM tests passed, including the switch to a physical slot. The ten SoftSIM integration tests and the portal contract test passed. The offline checks passed 163 application tests and 60 reference tests. The browser, DOM and OpenAPI checks passed. These results do not establish the cause of the TCP reset on the VPS.
+
+Use the [SoftSIM report](../SOFTSIM_LAB_EN.md#inspect-an-interrupted-softsim-exchange) after a new reset. Check the latest cellular observation and the command sequence separately. Hardware registration with these changes remains unverified.
+
 ## SoftSIM session file access
 
 The SoftSIM details show the target of each observed SELECT, read, update, and STATUS operation. A rejected SELECT identifies its attempted target. A later READ uses the card's actual selection. The private runtime directory retains summaries for the latest three card sessions. The native relay records metadata only and preserves the card response. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-file-access) · [File diagnostics](../../goipcontrol/card_updates.py)

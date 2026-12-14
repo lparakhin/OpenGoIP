@@ -5,6 +5,7 @@ from goipcore.milenage import Milenage, operator_variant, xor
 from goipcore.softsim import GSM_TEMPLATE, USIM_TEMPLATE, CardEngine, Selection, imsi_file
 
 
+OK = bytes.fromhex('9000')
 KEY = bytes.fromhex('465b5ce8b199b49faa5f0a2ee238a6bc')
 OP = bytes.fromhex('cdc202d5123e20f62b6d676ac72cb318')
 OPC = bytes.fromhex('cd63cb71954a9f4e48a5994e37a02baf')
@@ -139,6 +140,32 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('00b0000801'), b'\x02\x90\x00')
         self.assertEqual(tx('00b0820801'), b'\x07\x90\x00')
         self.assertEqual(list(state.files), ['3F00/7FFF/5F3B/4F20'])
+
+    def test_m26_usim_network_parameters_by_path_and_short_id(self):
+        tx, state = self.run_card(USIM_TEMPLATE)
+        self.assertEqual(tx('00a4040c07a0000000871002'), OK)
+        self.assertEqual(tx('00b0850001'), b'\x00' + OK)
+        self.assertEqual(tx('00d685000101'), b'\x69\x82')
+        self.assertEqual(tx('00b08f0006'), bytes.fromhex('f00000f00000') + OK)
+        self.assertEqual(tx('00d68f0006f00001f00002'), OK)
+        self.assertEqual(tx('00a4080c047fff6f5b'), OK)
+        self.assertEqual(tx('80f2010c00'), OK)
+        self.assertEqual(tx('80f2000109'), bytes.fromhex('8407a0000000871002') + OK)
+        self.assertEqual(tx('80f2030c00'), b'\x6a\x86')
+        self.assertEqual(tx('00b0000006'), bytes.fromhex('f00001f00002') + OK)
+        self.assertEqual(tx('00b0900003'), b'\xff' * 3 + OK)
+        self.assertEqual(tx('00d690000100'), b'\x69\x82')
+        for fid, size in (('6fc4', 128), ('6fcd', 17), ('6fd9', 15), ('6f14', 16), ('6f18', 8)):
+            with self.subTest(file=fid):
+                self.assertEqual(tx('00a4080c047fff' + fid), OK)
+                self.assertEqual(tx(f'00b00000{size:02x}'), b'\xff' * size + OK)
+                self.assertEqual(tx('00d600000100'), OK if fid == '6fc4' else b'\x69\x82')
+        for fid, size, count in (('6fc5', 16, 10), ('6fc6', 8, 5)):
+            with self.subTest(file=fid):
+                self.assertEqual(tx('00a4080c047fff' + fid), OK)
+                self.assertEqual(tx(f'00b2{count:02x}04{size:02x}'), b'\xff' * size + OK)
+                self.assertEqual(tx(f'00dc0104{size:02x}' + 'ff' * size), b'\x69\x82')
+        self.assertEqual(set(state.files), {'3F00/7FFF/6F5B', '3F00/7FFF/6FC4'})
 
     def test_usim_gsm_context_challenge_uses_lengths_and_does_not_change_sqn(self):
         tx, state = self.run_card(USIM_TEMPLATE)

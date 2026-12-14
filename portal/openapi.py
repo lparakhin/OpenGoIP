@@ -956,7 +956,9 @@ operation('get', '/api/v1/lines/{id}/apdu', 'Read recent GoIP card exchanges',
           params=[{'name': 'sim_id', 'in': 'query', 'schema': {'type': 'string'},
                    'description': 'Return conflict if this SIM is no longer assigned to the line.'}],
           description='Operator access to the line and the SIM in the exchange is required. The recent trace has at most 24 entries. '
-                      'Entries can contain APDU headers and status words. The optional wire_hex field contains '
+                      'Entries can contain APDU headers and status words. For a split SoftSIM command, the fragment code '
+                      'can contain the header and the procedure code can contain the instruction byte. '
+                      'Only the subsequent status confirms the command outcome. The optional wire_hex field contains '
                       'complete ATR, PPS, procedure bytes, and supported file selection exchanges. '
                       'An HTTPS administrator session can also see volatile payloads for confirmed EF writes. '
                       'If the current assignment has no entries, the response can show the previous assignment for the same SIM and line. '
@@ -972,7 +974,7 @@ paths['/api/v1/lines/{id}/apdu']['get']['responses']['200']['content']['applicat
     'connected': {'type': 'boolean'},
     'previous_assignment': {'const': True, 'description': 'The entries belong to an earlier assignment.'},
     'startup': {'type': 'array', 'maxItems': 128, 'description': 'First events after the latest SoftSIM reset on this assignment. '
-                'Only headers, status words, metadata and file paths are included.',
+                'Only headers, procedure bytes, status words, metadata and file paths are included.',
                 'items': request({**apdu_fields, 'file_path': string(limit=1024)}, apdu_fields)},
     'items': {'type': 'array', 'maxItems': 24, 'items': request({
         **apdu_fields, 'wire_hex': {'type': 'string', 'maxLength': 776},

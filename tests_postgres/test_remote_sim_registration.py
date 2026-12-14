@@ -368,7 +368,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                                                      'CGATT': 'Y'}), peer)
 
             async def exercise():
-                listener = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'))
+                listener = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'),
+                                                               connect=partial(Connection, pool=pool))
                 async with await asyncio.start_server(
                     lambda reader, writer: listener.handle(reader, writer, mode), '127.0.0.1', 0,
                 ) as server:
@@ -597,6 +598,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await send(0, 101, bytes.fromhex('00a4040c07a0000000871002'))
                             await data(bytes.fromhex('9000' if ghsfvt_long else 'a49000'))
                         if mixed_classes:
+                            route, = listener.relay.routes.values()
+                            self.assertIs(route.local.card.pool, pool)
                             # M26 startup. The profile data is a separate signed frame.
                             await send(0, 170, bytes.fromhex('8010000012'))
                             await data(b'\x10')
@@ -622,6 +625,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 (265, '002c000100', '63ca'),
                                 (266, '00b0000004', 'b0000000029000'),
                                 (267, '00b0870009', 'b00829072000000000109000'),
+                                (270, '80f2010c00', '9000'),
+                                (271, '00b08f0006', 'b0f00000f000009000'),
+                                (272, '00b0900003', 'b0ffffff9000'),
                                 (188, '00a40804047f206f13', '6116'),
                                 (189, '00b0000001', 'b0559000'),
                                 (190, '00a40804047fff6fc8', '6119'),
@@ -679,7 +685,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertIn('3F00/7FFF/6F07', [event.get('file_path') for event in startup])
                             self.assertEqual([event['code'] for event in startup if event['code'] == '00 20 00 01 08'],
                                              ['00 20 00 01 08'])
-                            codes = [event['code'] for event in startup]
+                            self.assertIn(('fragment', '80 10 00 00 12'), [(e['kind'], e['code']) for e in startup])
+                            self.assertIn(('procedure', '10'), [(e['kind'], e['code']) for e in startup])
+                            codes = [event['code'] for event in startup if event['kind'] in ('command', 'status')]
                             for command, status in (('80 10 00 00 12', '90 00'), ('00 20 00 01 00', '63 C3'),
                                                     ('00 2C 00 01 00', '63 CA'), ('00 20 00 01 08', '6D 00')):
                                 self.assertEqual(codes[codes.index(command) + 1], status)
@@ -688,7 +696,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertNotIn('31 32 33 34', json.dumps(startup))
                             view = admin.get(f'/api/v1/lines/{line}/apdu', params={'sim_id': card}).json()
                             self.assertEqual(len(view['items']), 24)
-                            self.assertEqual([entry['code'] for entry in view['startup']], codes)
+                            self.assertEqual([entry['code'] for entry in view['startup']], [e['code'] for e in startup])
                             self.assertNotIn('wire_hex', json.dumps(view['startup']))
                             self.assertIn('3F00/7FFF/6F07', [entry.get('file_path') for entry in view['startup']])
                         gateway_report(17 + revision, imsi, 'LOGIN')
@@ -769,12 +777,33 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual((recovered['observed_state'], recovered['registration_state']),
                                              ('bound', 'registered'))
                         if automatic:
+                            # Leave a T=0 write unfinished. The procedure byte has
+                            # reached the client's TCP stack, but no body follows.
+                            await send(0, 300, bytes.fromhex('00a4080c067fff5f3b4f52'))
+                            await data(bytes.fromhex('9000' if ghsfvt_long else 'a49000'))
+                            await send(0, 301, bytes.fromhex('00d6000009'))
+                            await data(b'\xd6')
+                            async with asyncio.timeout(3):
+                                async with listener.relay.lock:
+                                    route, = listener.relay.routes.values()
+                                    while not route.procedure.acknowledged:
+                                        await asyncio.sleep(0.02)
+                                        await listener.relay.flush_card_diagnostics([route])
+                            trace = admin.get(f'/api/v1/lines/{line}/apdu', params={'sim_id': card}).json()
+                            self.assertEqual([(e['kind'], e['code']) for e in trace['items'][-2:]],
+                                             [('fragment', '00 D6 00 00 09'), ('procedure', 'D6')])
                             if mode == 'tcp':
                                 write('PATCH', 'devices/' + self.gateway,
                                       {'model': 'GoIP-1 with G610', 'firmware': 'GHSFVT-1.1-68-2'})
                             await new_session(2000)
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
+                            with Connection(self.settings) as db:
+                                reasons = {e['reason'] for e in db.execute(
+                                    "SELECT reason FROM device_connections WHERE service='sim' AND wire_id=?", (ID,)
+                                ).fetchall()}
+                                self.assertIn('softsim_procedure_tcp_acked', reasons)
+                                self.assertIn('softsim_gsm_auth_staged', reasons)
                             await send(50, ID)
                             await data(b'\x3b\x00')
                             await send(0, 2001, bytes.fromhex('a0a40000022fe2'))
@@ -863,7 +892,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                         writer.close()
                         await writer.wait_closed()
 
-            asyncio.run(exercise())
+            with ConnectionPool(self.settings.database_url.get_secret_value(), kwargs=CONNECTION_OPTIONS,
+                                min_size=1, max_size=2, open=True) as pool:
+                asyncio.run(exercise())
+                self.assertLessEqual(pool.get_stats()['connections_num'], 2)
 
     async def switch_to_bank(self, admin, csrf, server, relay, send, receive, write, line, gateway_report):
         self.provision(admin, csrf, self.bank, 'tcp', source=None, base_id=1)
