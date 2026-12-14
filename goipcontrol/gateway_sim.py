@@ -83,12 +83,11 @@ def binding_reports(db, line_ids):
         '(c.generation IS NOT NULL) AS has_report,s.label AS sim_alias,'
         's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,s.iccid,s.imsi,'
         '(s.group_id IS NOT DISTINCT FROM d.group_id) AS same_group,'
-        f'{jobs.SOFTSIM_HARDWARE} AS softsim_admitted,'
+        "(f.evidence_kind IS DISTINCT FROM 'synthetic') AS softsim_admitted,"
         f"EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id AND {sms_profiles.ADMITTED} "
         "AND jsonb_exists(p.capabilities,'ussd.start')) AS ussd_admitted,"
         f"EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id AND {sms_profiles.ADMITTED} "
         f"AND {sms_profiles.GHSFVT_ID_SQL} AND jsonb_exists(p.capabilities,'call.dial')) AS dial_admitted,"
-        f'COALESCE({jobs.ghsfvt_softsim_ready("module_sim")},FALSE) AS softsim_ghsfvt_ready,'
         'module_sim.wire_id AS gateway_sim_wire_id,bank_sim.wire_id AS bank_sim_wire_id,'
         'module_sim.transport AS gateway_sim_transport,module_sim.data_format AS gateway_sim_format,'
         'bank_sim.transport AS bank_sim_transport,'
@@ -216,10 +215,10 @@ def remote_sim_path(report, matched):
             return 'softsim_group_mismatch'
         if report['relay_closed']:
             return 'relay_reconnecting' if report['relay_can_resume'] else 'relay_closed'
-        if not (report['softsim_admitted'] or report['softsim_ghsfvt_ready']):
-            return 'softsim_profile_required'
         if not report['gateway_sim_wire_id']:
             return 'remote_sim_setup_required'
+        if not report['softsim_admitted']:
+            return 'softsim_profile_required'
         if not (report['gateway_sim_transport'] == 'tcp_rc4' or
                 (report['gateway_sim_transport'] == 'tcp' and report['gateway_sim_format'] == 'long')):
             return 'relay_transport_unsupported'

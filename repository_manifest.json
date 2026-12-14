@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository_version": "0.18-en",
-  "generated_on": "2026-12-08",
+  "generated_on": "2026-12-14",
   "files": [
     {
       "path": ".github/workflows/postgres-release.yml",
@@ -300,8 +300,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 33971,
-      "sha256": "0361c36c605ee7dc01c6b1f8660ade829613776f7c7eaec75636c1ad28bb54d6"
+      "bytes": 34229,
+      "sha256": "565f748b0ca4bc354622f828985d4712457820d2873fcdf303f6209791d556bb"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -380,8 +380,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 30303,
-      "sha256": "ef9e4f9a56da9f1def58ef48abcc7470b167f2a3e3d0aa946b127c0759ddc003"
+      "bytes": 30332,
+      "sha256": "d2118d15651469c73b945e3b31fc3d31979af79bec08f16f33bcbb6ff405e7a1"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -545,8 +545,8 @@
     },
     {
       "path": "docs/SOFTSIM_LAB_EN.md",
-      "bytes": 16398,
-      "sha256": "8b43d4c010f5ec385b1dd0352a7b9d9925b4fda10ce50fa994e1225ffabc3165"
+      "bytes": 16422,
+      "sha256": "a0e311279611d36336bdf45500d6c3cbc418c4bf7c6223ca4c5b4a26eb6b1f63"
     },
     {
       "path": "docs/SOFTSIM_REQUIREMENTS_EN.md",
@@ -735,8 +735,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 164472,
-      "sha256": "cc4448e6ba3c9772cc115746607e9975203d8f1cbfcd9a9e863c04745d7854cb"
+      "bytes": 165755,
+      "sha256": "760168578d95209095352aa0366d9bf92fae2cca18a8afbd1caa4227304a2ed8"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -865,8 +865,8 @@
     },
     {
       "path": "goipcontrol/gateway_sim.py",
-      "bytes": 18519,
-      "sha256": "f952f0c9fa7c765cb25c8a8b86f37ac852bb128d3c4c77584af4099bff77875d"
+      "bytes": 18411,
+      "sha256": "c71a16172eed6f5393eb4a8aad8a728df8158143fc542b35e14c139d510ae562"
     },
     {
       "path": "goipcontrol/integration_api.py",
@@ -890,8 +890,8 @@
     },
     {
       "path": "goipcontrol/jobs.py",
-      "bytes": 21872,
-      "sha256": "4d6a24ec2a9b90240246b49fce5b54f15a590d70c27bf72904fb54aa94045417"
+      "bytes": 22188,
+      "sha256": "ffef7de649d7a8daee3574b38901ffb5eaa6f2df0e328a2560f0508816f10e58"
     },
     {
       "path": "goipcontrol/legacy_import.py",
@@ -1155,8 +1155,8 @@
     },
     {
       "path": "goipcontrol/native_sim_relay.py",
-      "bytes": 82277,
-      "sha256": "4db590c8954a557966f331a761b7cbcd7e554d3a076c5f9322dd8afcf98d415f"
+      "bytes": 82415,
+      "sha256": "8e4135817148f1ae11134155c10f850794f0ae5c7005c9a70938de9ce8e107b6"
     },
     {
       "path": "goipcontrol/native_simbank.py",
@@ -1170,8 +1170,8 @@
     },
     {
       "path": "goipcontrol/native_softsim.py",
-      "bytes": 4948,
-      "sha256": "3f814612830c38f5a57ad0cd2953ca93878af91d4da17dc3c31074f43da91435"
+      "bytes": 5703,
+      "sha256": "edaee5deb4069ed93b8874eb482535d6273f2aa6168c2c1380b81f25d57c560f"
     },
     {
       "path": "goipcontrol/network_api.py",
@@ -1485,8 +1485,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 202438,
-      "sha256": "729bc291796582ce6296e43bdd2c561cccb9af7602097521e5b98a518c17f8b3"
+      "bytes": 202422,
+      "sha256": "3a3bc12f46a338a90b48ca0f05efe943200523bf1eacf5c8b0d017acc945d5ca"
     },
     {
       "path": "portal/auth.py",
@@ -131285,8 +131285,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 155761,
-      "sha256": "1c2fcd264238bc1ed33f4a9ae8aa46faceed41390ab2adbb423f1df12c66ff54"
+      "bytes": 159447,
+      "sha256": "dc9d9609002b9d2d10dade3d64403634f9a1a00f1f0db2840241d80634ef9939"
     },
     {
       "path": "tests_postgres/test_sim_control.py",

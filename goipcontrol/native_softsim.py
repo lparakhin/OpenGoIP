@@ -1,5 +1,7 @@
 """Local T=0 card endpoint for an admitted Remote SIM route."""
 from collections import OrderedDict
+from functools import reduce
+from operator import xor
 from secrets import randbelow, token_bytes
 from time import monotonic
 
@@ -8,6 +10,7 @@ from goipcore.card_transport import T0Command
 from goipcore.softsim import TEMPLATES
 
 from .card_diagnostics import DEFAULT_PPS as DEFAULT_T0_PPS, READ, WRITE
+from .jobs import ENROLLED_SIM_PROFILE
 from .softsim_lab import SoftSimCard, SoftSimError, card_grant
 from .softsim_secrets import SoftSimVault
 
@@ -32,16 +35,35 @@ def open_card(db, settings, pair, job_id):
     ).fetchone()
     if not grant:
         raise SoftSimError('The SoftSIM already has a card or line owner')
+    plan = db.execute('SELECT profile_id FROM job_plans WHERE job_id=?', (job_id,)).fetchone()
+    automatic = plan['profile_id'] == ENROLLED_SIM_PROFILE
     card = SoftSimCard(settings, vault, card_grant(grant), TEMPLATES[pair['template']], pair['mnc_length'],
-                       legacy_gsm=pair['bench'])
-    ghsfvt = pair['bench'] or pair['firmware'].startswith('GHSFVT-')
-    return LocalCard(card, ghsfvt_long=ghsfvt and pair['data_format'] == 'long')
+                       legacy_gsm=automatic or pair['bench'])
+    long_command = pair['data_format'] == 'long' and (automatic or pair['bench'] or
+                                                      pair['firmware'].startswith('GHSFVT-'))
+    return LocalCard(card, long_command=long_command)
+
+
+def t0_pps_reply(request):
+    if len(request) < 2:
+        return b''
+    parameters = request[1]
+    if parameters & 0x8f:
+        raise ValueError('SoftSIM supports T=0 PPS')
+    size = 3 + (parameters >> 4).bit_count()
+    if len(request) < size:
+        return b''
+    if len(request) != size or reduce(xor, request):
+        raise ValueError('Invalid T=0 PPS request')
+    # TA1 is absent in the ATR. Keep the default rate and accept an explicit
+    # request for the default Fi/Di. Omit other optional parameters in the reply.
+    return bytes.fromhex('ff1011fe') if request == b'\xff\x10\x11\xfe' else DEFAULT_T0_PPS
 
 
 class LocalCard:
-    def __init__(self, card, *, ghsfvt_long=False):
+    def __init__(self, card, *, long_command):
         self.card = card
-        self.ghsfvt_long = ghsfvt_long
+        self.long_command = long_command
         self.ready = False
         self.pps_allowed = False
         self.identity_read = False
@@ -65,7 +87,7 @@ class LocalCard:
         self.identity_read = False
         atr = self.card.reset()
         self.ready = True
-        self.pps_allowed = self.ghsfvt_long
+        self.pps_allowed = True
         return atr
 
     def process(self, frame):
@@ -83,14 +105,11 @@ class LocalCard:
         if self.command is None:
             self.header.extend(fragment)
             if self.pps_allowed and self.header.startswith(DEFAULT_T0_PPS[:1]):
-                if self.header == DEFAULT_T0_PPS:
+                reply = t0_pps_reply(self.header)
+                if reply:
                     self.pps_allowed = False
                     self.header.clear()
-                    # The GHSFVT Long exchange carries PPS0 and PCK back from the bank.
-                    return DEFAULT_T0_PPS[1:]
-                if DEFAULT_T0_PPS.startswith(self.header):
-                    return b''
-                raise ValueError('Unsupported GHSFVT PPS request')
+                return reply[1:] if self.long_command else reply
             self.pps_allowed = False
             if len(self.header) < 5:
                 return b''
@@ -112,4 +131,4 @@ class LocalCard:
         self.identity_read = self.card.identity_read
         # A complete Long command already contains the write data. A split
         # command still gets INS while its body is pending.
-        return result if self.ghsfvt_long else procedure + result
+        return result if self.long_command else procedure + result

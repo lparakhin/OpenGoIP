@@ -210,3 +210,5 @@ The HTTPS administrator view shows confirmed EF write payloads in the APDU trace
 Schema 48 adds operator and BCCH scans, settings, and modem observations for the admitted GHSFVT GoIP-1 profile. Administrators can use **Radio selection** in a GoIP line to choose Auto or Manual. The checks use the SMS Server UDP transport. Verification on a physical G610 is pending. [Stage 15 report](stage_reports/15_RESULT_EN.md#goip-1-line-radio-selection)
 
 The line view refreshes each scan when its job status changes and shows candidates, empty results, and errors separately from setting readback. [Stage 15 report](stage_reports/15_RESULT_EN.md#goip-1-line-radio-selection)
+
+Native SoftSIM can use an enrolled GoIP TCP line with the automatic transport profile. It uses the line's data format and accepts GSM and USIM commands through the same virtual card. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-native-softsim)

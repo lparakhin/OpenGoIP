@@ -664,6 +664,14 @@ The GHSFVT GoIP-1 UDP dispatcher supports AT sessions through the SMS Server. Th
 
 The browser check waits for each scan to start, then delivers the result with the same job ID. It verifies both visible lists and checks that a current-setting read preserves the prior scan error. The PostgreSQL check verifies the reported result count and an empty operator scan.
 
+## Automatic native SoftSIM
+
+The gateway can use its existing authenticated Remote SIM enrollment for a local T=0 SoftSIM. Ordinary TCP uses Long Command. TCP with RC4 supplies frame lengths and also supports Short Command. The screenshot of the new one-line gateway shows GHSFVT-1.1-68-9 with the M26FBR03A01_RSIM modem. The corresponding firmware includes an M26 branch that handles the ATR locally. A server reset response and an identity read are separate events. The cellular registration badge still uses the gateway's network report. [Firmware modem selection](../../research/firmware_analysis/results/g1_smb_module/annotated/0000e01c_FUN_0000e01c.c#L72) · [Firmware ATR handling](../../research/firmware_analysis/results/g1_smb_module/annotated/0000c548_FUN_0000c548.c#L13) · [SoftSIM guide](../SOFTSIM_LAB_EN.md#assign-softsim-to-an-enrolled-goip-line)
+
+| Requirements | Verification |
+|---|---|
+| SIM-06, SIM-07, UI-02 | `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` exercises automatic TCP Long Command with blank equipment fields and encrypted TCP Short Command with GHSFVT-1.1-68-9. It checks PPS and GSM and USIM commands, reconnection, and the scoped assignment. Live exchange and network registration on the new M26 remain pending. |
+
 ## SoftSIM session file access
 
 The SoftSIM details show the target of each observed SELECT, read, update, and STATUS operation. A rejected SELECT identifies its attempted target. A later READ uses the card's actual selection. The private runtime directory retains summaries for the latest three card sessions. The native relay records metadata only and preserves the card response. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-file-access) · [File diagnostics](../../goipcontrol/card_updates.py)
