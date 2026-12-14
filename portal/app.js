@@ -2435,12 +2435,10 @@ function lineRadioPanel(id){
       <fieldset data-radio-target="${target}" disabled>
         <legend>${label}</legend>
         <label class="line-radio-switch">Automatic <input type="checkbox" role="switch" data-radio-auto checked><span aria-hidden="true"></span></label>
-        <div class="line-radio-observed">
-          <p class="muted" data-radio-observed>Waiting for a modem report.</p>
-          <button type="button" class="small" data-radio-read>Read current</button>
-        </div>
+        <p class="muted line-radio-observed" data-radio-observed>Waiting for a modem report.</p>
+        ${target==='operator'?'<p class="muted" data-radio-network hidden></p>':''}
         <p class="muted" data-radio-result role="status" hidden></p>
-        <p class="muted" data-radio-registration hidden>Waiting for GSM registration to allow manual BCCH selection.</p>
+        <p class="muted" data-radio-registration hidden>Manual BCCH requires a current GSM registration report from the gateway.</p>
         <div class="line-radio-scan" data-radio-manual hidden>
           <div data-radio-scan-message role="status"></div>
           <ul class="line-radio-results" data-radio-choices aria-label="${target==='operator'?'Visible operators':'Visible BCCH channels'}" hidden></ul>
@@ -2487,9 +2485,25 @@ function showRadioScan(card,scan,pending,current){
     </button></li>`).join('');
 }
 
+function pendingRadio(data){
+  return data?.operations.find(item=>pendingRadioPhases.includes(item.status));
+}
+
+function showRadioNetwork(card,gateway,observed){
+  const output=card.querySelector('[data-radio-network]');
+  if(!output)return;
+  const newer=gateway&&(!observed||Date.parse(gateway.observed_at)>Date.parse(observed.observed_at));
+  const registration=registrationDescriptions[observed?.observation.registration];
+  const text=newer?['Gateway',gateway.registration==='registered'?'Registered':'Not registered',
+    gateway.operator_name,date(gateway.observed_at)].filter(Boolean).join(' · '):registration||'';
+  setRadioText(output,text);
+  output.hidden=!text;
+}
+
 function showRadioState(section,state){
   const {data,sending,loadError}=state;
-  const busy=sending||data?.operations.find(item=>pendingRadioPhases.includes(item.status))?.request;
+  const job=pendingRadio(data);
+  const busy=sending||job?.request;
   setRadioText(section.querySelector('[data-radio-availability]'),loadError||data?.reason||(data?'':'Checking SMS Server…'));
   for(const card of section.querySelectorAll('[data-radio-target]')){
     const target=card.dataset.radioTarget;
@@ -2499,48 +2513,81 @@ function showRadioState(section,state){
     const current=observed?.observation;
     const scan=operations.find(item=>item.id===panel.scanId);
     const pending=busy?.target===target?busy:null;
-    const locked=scan?.observation?.locked && (!observed || scan.observed_at>observed.observed_at);
-    const manual=pending?.action==='apply'?pending.mode==='manual':
-      panel.manual||locked||['manual','fallback'].includes(current?.mode);
+    const locked=scan?.observation?.locked && (!observed || Date.parse(scan.observed_at)>Date.parse(observed.observed_at));
+    const checking=pending?pending.action==='read':state.reads.has(target);
+    const setting=operations.find(item=>item.request.action!=='scan');
+    const verified=data?.available&&!checking&&!panel.error&&!loadError&&pending?.action!=='apply'&&
+      setting?.status==='succeeded'&&current;
+    const manual=pending?.mode==='manual'||panel.manual||locked||['manual','fallback','deregistered'].includes(current?.mode);
     const allowed=target==='operator'||Boolean(data?.bcch_manual_available);
     const latest=operations[0];
-    const mode=({auto:'Automatic',manual:'Manual',deregistered:'Deregistered',fallback:'Manual with automatic fallback'})[current?.mode];
-    const showRegistration=latest?.request.action!=='apply'||latest.status!=='succeeded';
-    const currentLabel=current?[mode,current.operator_name||current.value,showRegistration?registrationDescriptions[current.registration]:null,
-      date(observed.observed_at)].filter(value=>value!=null).join(' · '):'No modem setting has been verified.';
-    setRadioText(card.querySelector('[data-radio-observed]'),currentLabel);
+    const mode=({auto:'Automatic',manual:'Manual',deregistered:'Deregistered',fallback:'Manual with automatic fallback',
+      unknown:'Unknown mode'})[current?.mode];
+    const summary=[mode,current?.operator_name||current?.value,date(observed?.observed_at)].filter(value=>value!=null).join(' · ');
+    const label=verified?summary:current?'Last report · '+summary:'No modem setting has been verified.';
+    setRadioText(card.querySelector('[data-radio-observed]'),checking&&data?.available?'':label);
+    showRadioNetwork(card,pending?.action==='apply'||loadError?null:data?.gateway_report,verified?observed:null);
     const toggle=card.querySelector('[data-radio-auto]');
     toggle.checked=!manual;
     toggle.disabled=!allowed&&!manual;
-    card.disabled=!data?.available||Boolean(busy)||Boolean(loadError);
-    card.querySelector('[data-radio-registration]').hidden=target!=='bcch'||!data?.available||allowed;
-    card.querySelector('[data-radio-manual]').hidden=!manual||!allowed;
+    card.disabled=!data?.available||Boolean(busy)||Boolean(loadError)||state.reads.size>0;
+    card.querySelector('[data-radio-registration]').hidden=target!=='bcch'||!data?.available||allowed||checking;
+    card.querySelector('[data-radio-manual]').hidden=!manual||!allowed||checking||pending?.mode==='auto';
     showRadioScan(card,scan,pending?.action==='scan',current);
 
     let result=panel.error||'';
     const operation=pending||latest?.request;
-    if(!result && operation?.action==='read'){
-      result=pending?'Reading modem settings…':latest.status==='succeeded'?'':latest.reason;
+    if(checking&&data?.available){
+      result=pending?(panel.unconfirmed?'Checking the modem after an unconfirmed change…':'Reading modem settings…'):
+        'Waiting to read modem settings…';
+    }else if(!result && operation?.action==='read'){
+      if(latest.status!=='succeeded')result=latest.reason;
+      else if(panel.unconfirmed){
+        const change=panel.unconfirmed;
+        const matches=current?.mode===change.request.mode&&(current.mode==='auto'||current.value===change.request.value);
+        result=matches?'The modem now confirms the requested setting.':change.reason;
+      }
     }else if(!result && operation?.action==='apply'){
       if(pending){
         result=operation.mode==='auto'?'Restoring Automatic…':target==='operator'?
           `Registering on network ${operation.value}…`:`Selecting channel ${operation.value}…`;
       }else if(latest.status==='succeeded'){
-        result=target==='operator'?(registrationDescriptions[latest.observation?.registration]||'Registration status unavailable.'):
-          operation.mode==='auto'?'BCCH lock released.':`Channel ${operation.value} selected.`;
+        result=target==='operator'?'':operation.mode==='auto'?'BCCH lock released.':`Channel ${operation.value} selected.`;
       }else{
         result=latest.reason;
       }
     }
+    if(!sending&&pending&&job.status==='queued')result='Waiting for the SMS Server to start the operation…';
     const output=card.querySelector('[data-radio-result]');
     output.hidden=!result;
+    output.classList.toggle('line-radio-searching',Boolean(pending&&result));
     setRadioText(output,result);
   }
-  return Boolean(busy);
+}
+
+// The gateway has one AT session per line. Consume each read once and wait for the job
+// to finish before starting the next one. Polling the history must never replay a change.
+function nextRadioRead(state){
+  const active=pendingRadio(state.data);
+  if(active){
+    if(active.request.action==='read')state.reads.delete(active.request.target);
+    return;
+  }
+  for(const target of Object.keys(radioTargets)){
+    const panel=state[target];
+    if(!panel.changeId)continue;
+    const change=state.data.operations.find(item=>item.id===panel.changeId);
+    delete panel.changeId;
+    if(change?.status==='unknown'){
+      panel.unconfirmed=change;
+      state.reads.add(target);
+    }
+  }
+  if(state.data.available)return state.reads.values().next().value;
 }
 
 async function loadLineRadio(section){
-  if(!radioPanels.has(section))radioPanels.set(section,{operator:{},bcch:{},ticket:0});
+  if(!radioPanels.has(section))radioPanels.set(section,{operator:{},bcch:{},ticket:0,reads:new Set(Object.keys(radioTargets))});
   const state=radioPanels.get(section);
   clearTimeout(state.timer);
   const ticket=++state.ticket;
@@ -2550,7 +2597,10 @@ async function loadLineRadio(section){
     if(ticket!==state.ticket||!section.isConnected||!$('#modal').open)return;
     state.data=data;
     state.loadError='';
-    if(showRadioState(section,state))delay=1500;
+    const target=nextRadioRead(state);
+    if(target)return submitLineRadio(section.querySelector(`[data-radio-target="${target}"]`),{action:'read'});
+    showRadioState(section,state);
+    if(pendingRadio(data))delay=1500;
   }catch(error){
     if(ticket!==state.ticket||!section.isConnected||!$('#modal').open)return;
     state.loadError=error.message;
@@ -2566,7 +2616,20 @@ async function submitLineRadio(card,request){
   const state=radioPanels.get(section);
   const target=card.dataset.radioTarget;
   const panel=state[target];
-  if(card.disabled||state.sending)return;
+  if(state.sending||pendingRadio(state.data)||!state.data?.available||state.loadError)return;
+  if(request.action==='read')state.reads.delete(target);
+  else if(card.disabled)return;
+  else delete panel.unconfirmed;
+  if(request.mode==='auto'&&panel.manual){
+    // Leaving an uncommitted search must not force a new network registration.
+    const setting=state.data.operations.find(item=>item.request.target===target&&item.request.action!=='scan');
+    const scan=state.data.operations.find(item=>item.id===panel.scanId);
+    if(!panel.error&&setting?.status==='succeeded'&&setting.observation?.mode==='auto'&&!scan?.observation?.locked){
+      delete panel.manual;
+      showRadioState(section,state);
+      return;
+    }
+  }
   clearTimeout(state.timer);
   ++state.ticket;
   state.sending={target,...request};
@@ -2574,16 +2637,19 @@ async function submitLineRadio(card,request){
   if(request.action==='scan'){
     panel.manual=true;
     panel.scanId=null;
-  }else if(request.mode==='auto'){
-    delete panel.manual;
   }
   showRadioState(section,state);
   try{
     const response=await api('lines/'+encodeURIComponent(section.dataset.lineRadio)+'/radio',
       {method:'POST',body:JSON.stringify(state.sending)});
     if(request.action==='scan')panel.scanId=response.job_id;
+    if(request.action==='apply'){
+      panel.changeId=response.job_id;
+      delete panel.manual;
+    }
   }catch(error){
     panel.error=error.message;
+    if(request.action==='apply'&&(!error.status||error.status>=500))state.reads.add(target);
   }finally{
     delete state.sending;
     if(section.isConnected&&$('#modal').open)await loadLineRadio(section);
@@ -2599,7 +2665,6 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('button');
   const card=button?.closest('[data-radio-target]');
   if(!card)return;
-  if(button.hasAttribute('data-radio-read'))void submitLineRadio(card,{action:'read'});
   if(button.hasAttribute('data-radio-rescan'))void submitLineRadio(card,{action:'scan'});
   if(button.hasAttribute('data-radio-choice')){
     const value=button.dataset.radioChoice;

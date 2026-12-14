@@ -9,6 +9,7 @@ from portal.inventory import require_admin
 from portal.resources import APIError, row
 
 from . import sms_profiles
+from .gateway_sim import binding_reports
 from .jobs import QueueError, queue_in_transaction
 from .native_radio import BCCH_REGISTRATION_REQUIRED, bcch_registration_ready, needs_bcch_registration
 from .network_store import fingerprint
@@ -82,8 +83,13 @@ def read(db, settings, user, line_id):
     for record in (*history, *observed):
         if stamp := record['observed_at']:
             record['observed_at'] = stamp.isoformat()
+    report = binding_reports(db, [line_id]).get(line_id, {}) if reason is None else {}
+    gateway = None
+    if report.get('line_gsm_state') in ('registered', 'not_registered'):
+        gateway = {'registration': report['line_gsm_state'], 'observed_at': report['line_observed_at'],
+                   'operator_name': report['line_operator'] if report['line_gsm_state'] == 'registered' else None}
     return {'available': reason is None, 'reason': reason, 'operations': history, 'observed': observed,
-            'bcch_manual_available': reason is None and bcch_registration_ready(db, line_id)}
+            'gateway_report': gateway, 'bcch_manual_available': bcch_registration_ready(db, line_id, report)}
 
 
 def write(db, settings, user, line_id, body, idem):

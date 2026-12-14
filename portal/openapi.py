@@ -165,13 +165,18 @@ schemas['RadioObservation'] = request({
 radio_observation = {'$ref': '#/components/schemas/RadioObservation'}
 radio_path = '/api/v1/lines/{id}/radio'
 operation('get', radio_path, 'Inspect GoIP-1 line radio controls',
-          description='Requires an HTTPS administrator session. Returns recent radio jobs and observed modem settings.')
+          description='Requires an HTTPS administrator session. Returns recent radio jobs, modem settings and the '
+                      'latest valid GSM report from the gateway. This request sends no commands to the modem.')
 operation('post', radio_path, 'Queue a GoIP-1 radio operation', 'RadioRequest',
           description='Requires an HTTPS administrator session and the matching GHSFVT GoIP-1 with G610 profile. '
                       'The native SMS Server carries the commands. BCCH scans and manual locks require a current '
                       'GSM registration report. A scan preserves the current lock.')
 paths[radio_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
     'available': {'type': 'boolean'}, 'reason': {'type': ['string', 'null']},
+    'gateway_report': {'anyOf': [request({
+        'registration': {'type': 'string', 'enum': ['registered', 'not_registered']},
+        'observed_at': string(format='date-time'), 'operator_name': {'type': ['string', 'null']},
+    }, ('registration', 'observed_at')), {'type': 'null'}]},
     'bcch_manual_available': {'type': 'boolean', 'description': 'The line can scan or select BCCH channels.'},
     'operations': {'type': 'array', 'items': request({
         'id': string(), 'status': string(), 'reason': string(),
@@ -182,7 +187,7 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     'observed': {'type': 'array', 'items': request({
         'target': radio_target, 'observed_at': string(format='date-time'), 'observation': radio_observation,
     }, ('target', 'observed_at', 'observation'))},
-}, ('available', 'bcch_manual_available', 'operations', 'observed'))
+}, ('available', 'bcch_manual_available', 'gateway_report', 'operations', 'observed'))
 paths[radio_path]['post']['responses']['202'] = {
     'description': 'The radio request was queued for the native listener.',
     'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},

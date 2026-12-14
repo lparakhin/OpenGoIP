@@ -225,9 +225,10 @@ try {
   await liveLine.getByText('Registered',{exact:true}).waitFor();
   await liveLine.getByRole('cell',{name:'17',exact:true}).waitFor();
   const radioPath=/\/api\/v1\/lines\/[^/]+\/radio$/;
-  const radioState={available:true,reason:null,bcch_manual_available:false,operations:[],observed:[]};
+  const radioState={available:true,reason:null,bcch_manual_available:false,operations:[],gateway_report:null,
+    observed:[{target:'operator',observed_at:'2025-01-08T01:00:00Z',observation:{mode:'manual',operator_name:'Old carrier'}}]};
   const radioRequests=[];
-  let pendingRadio;
+  let pendingRadio, nextOperatorRead={mode:'auto',operator_name:'Current carrier',registration:2};
   function observeRadio(result){
     if(result.observation?.mode)radioState.observed=[
       {target:result.request.target,observed_at:result.observed_at,observation:result.observation},
@@ -249,11 +250,11 @@ try {
       {name:'Fixture operator',plmn:'00101',availability:1,access_technologies:[0]},
       {name:'Forbidden operator',plmn:'00102',availability:3,access_technologies:[0]},
     ]}:{channels:[113,115],locked:false}):request.action==='read'?
-      radioState.observed.find(item=>item.target===request.target)?.observation??{mode:'auto'}:
+      (operator?nextOperatorRead:{mode:'auto'}):
       {mode:request.mode,value:request.value??null,...(operator?{registration:2}:{})};
     const completed={id,status:'succeeded',reason:'The modem returned the radio result.',
       request,created_at:at,observed_at:at,observation};
-    const deferred=request.action==='scan'||(operator&&request.mode==='manual');
+    const deferred=request.action==='scan'||(operator&&request.action==='apply')||radioRequests.length===1;
     radioState.operations=[deferred?
       {...completed,status:'dispatching',observation:null,observed_at:null}:completed,...radioState.operations.filter(item=>
       item.request.action!==request.action||item.request.target!==request.target)];
@@ -263,16 +264,29 @@ try {
   });
   await liveLine.getByRole('button',{name:'Open',exact:true}).click();
   const lineDetails=page.locator('#modal');
+  // Check the live gateway report before the simulated modem timeouts can age it out.
+  await lineDetails.getByText('LAC:001A,CELL ID:00AB',{exact:true}).waitFor();
+  await lineDetails.locator('.network-detail').getByText('Voice (CS)',{exact:true}).waitFor();
+  await lineDetails.locator('.network-detail').getByText('Roaming unknown',{exact:true}).waitFor();
+  assert.equal(await lineDetails.locator('.network-detail').getByText('LTE (EPS)',{exact:true}).count(),0);
   const operatorRadio=lineDetails.getByRole('group',{name:'Network operator',exact:true});
   const bcchRadio=lineDetails.getByRole('group',{name:'BCCH channel',exact:true});
   const automaticOperator=operatorRadio.getByRole('switch',{name:'Automatic',exact:true});
   const automaticBcch=bcchRadio.getByRole('switch',{name:'Automatic',exact:true});
-  await bcchRadio.getByText('Waiting for GSM registration to allow manual BCCH selection.').waitFor();
+  await operatorRadio.getByText('Reading modem settings…').waitFor();
+  assert.equal(await lineDetails.getByText('Read current').count(),0);
+  assert.equal(await operatorRadio.getByText(/Old carrier/).count(),0);
+  assert.ok(await automaticOperator.isDisabled());
+  assert.deepEqual(radioRequests,[{target:'operator',action:'read'}]);
+  finishRadio();
+  await operatorRadio.getByText(/^Automatic · Current carrier/).waitFor();
+  await bcchRadio.getByText(/^Automatic · /).waitFor();
+  await bcchRadio.getByText('Manual BCCH requires a current GSM registration report from the gateway.').waitFor();
   assert.ok(await automaticOperator.isChecked());
   assert.ok(await automaticBcch.isChecked());
   assert.ok(await automaticBcch.isDisabled());
   assert.ok(!await operatorRadio.getByRole('list',{name:'Visible operators',exact:true}).isVisible());
-  assert.equal(radioRequests.length,0);
+  assert.deepEqual(radioRequests,[{target:'operator',action:'read'},{target:'bcch',action:'read'}]);
   await automaticOperator.click();
   await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
   finishRadio();
@@ -282,10 +296,13 @@ try {
   await operatorChoice.click();
   await operatorRadio.getByText('Registering on network 00101…',{exact:true}).waitFor();
   finishRadio();
-  await operatorRadio.getByRole('status').getByText('Searching for a network',{exact:true}).waitFor();
+  await operatorRadio.getByText('Searching for a network',{exact:true}).waitFor();
+  await operatorRadio.getByText(/^Manual · 00101/).waitFor();
   assert.ok(await automaticBcch.isDisabled());
   radioState.bcch_manual_available=true;
-  await bcchRadio.getByText('Waiting for GSM registration to allow manual BCCH selection.').waitFor({state:'hidden'});
+  radioState.gateway_report={observed_at:'2026-01-17T10:00:05Z',registration:'registered',operator_name:'Fixture operator'};
+  await operatorRadio.getByText(/^Gateway · Registered · Fixture operator/).waitFor();
+  await bcchRadio.getByText('Manual BCCH requires a current GSM registration report from the gateway.').waitFor({state:'hidden'});
   await automaticBcch.click();
   await bcchRadio.getByText('Searching for BCCH channels…',{exact:true}).waitFor();
   finishRadio();
@@ -293,7 +310,7 @@ try {
   await bcchRadio.getByText('Channel 115 selected.',{exact:true}).waitFor();
   await capture('line-radio-selection');
   radioState.bcch_manual_available=false;
-  await bcchRadio.getByText('Waiting for GSM registration to allow manual BCCH selection.').waitFor();
+  await bcchRadio.getByText('Manual BCCH requires a current GSM registration report from the gateway.').waitFor();
   assert.ok(!await automaticBcch.isDisabled());
   await automaticBcch.click();
   await bcchRadio.getByText('BCCH lock released.',{exact:true}).waitFor();
@@ -311,10 +328,26 @@ try {
   finishRadio({status:'unknown',reason:'The modem did not return a complete response in time.',observation:null});
   await operatorRadio.getByText('The modem did not return a complete response in time.').waitFor();
   await automaticOperator.click();
+  await operatorRadio.getByText('Restoring Automatic…').waitFor();
+  assert.ok(!await automaticOperator.isChecked());
+  assert.ok(await automaticOperator.isDisabled());
+  nextOperatorRead={mode:'auto',operator_name:'Fixture operator',registration:5};
+  finishRadio({status:'unknown',reason:'The modem did not confirm automatic operator selection in time.',observation:null});
   await operatorRadio.getByText(/^Automatic · /).waitFor();
+  await operatorRadio.getByText('The modem now confirms the requested setting.').waitFor();
+  await operatorRadio.getByText('Registered while roaming').waitFor();
   assert.ok(await automaticOperator.isChecked());
   assert.ok(!await searchAgain.isVisible());
+  await capture('line-radio-automatic');
+  await automaticOperator.click();
+  await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
+  finishRadio();
+  await operatorChoice.waitFor();
+  await automaticOperator.click();
+  await searchAgain.waitFor({state:'hidden'});
   assert.deepEqual(radioRequests,[
+    {target:'operator',action:'read'},
+    {target:'bcch',action:'read'},
     {target:'operator',action:'scan'},
     {target:'operator',action:'apply',mode:'manual',value:'00101'},
     {target:'bcch',action:'scan'},
@@ -323,12 +356,40 @@ try {
     {target:'operator',action:'scan'},
     {target:'operator',action:'scan'},
     {target:'operator',action:'apply',mode:'auto'},
+    {target:'operator',action:'read'},
+    {target:'operator',action:'scan'},
   ]);
+  await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
+  const beforeReopen=radioRequests.length;
+  radioState.available=false;
+  radioState.reason='Waiting for the line to register with the SMS Server.';
+  await liveLine.getByRole('button',{name:'Open',exact:true}).click();
+  await lineDetails.getByText(radioState.reason).waitFor();
+  assert.equal(radioRequests.length,beforeReopen);
+  await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
+  radioState.available=true;
+  radioState.reason=null;
+  nextOperatorRead={mode:'manual',operator_name:'Reopened carrier',registration:1};
+  await liveLine.getByRole('button',{name:'Open',exact:true}).click();
+  await operatorRadio.getByText(/^Manual · Reopened carrier/).waitFor();
+  await bcchRadio.getByText(/^Automatic · /).waitFor();
+  assert.ok(!await automaticOperator.isChecked());
+  assert.deepEqual(radioRequests.slice(beforeReopen),[{target:'operator',action:'read'},{target:'bcch',action:'read'}]);
+  await automaticOperator.click();
+  await operatorRadio.getByText('Restoring Automatic…').waitFor();
+  finishRadio({status:'unknown',reason:'Automatic mode was not confirmed.',observation:null});
+  await operatorRadio.getByText('Automatic mode was not confirmed.').waitFor();
+  assert.ok(!await automaticOperator.isChecked());
+  assert.deepEqual(radioRequests.slice(beforeReopen+2),[
+    {target:'operator',action:'apply',mode:'auto'},{target:'operator',action:'read'},
+  ]);
+  await automaticOperator.click();
+  await operatorRadio.getByText('Restoring Automatic…').waitFor();
+  finishRadio({observation:{mode:'auto',operator_name:'New carrier',registration:1}});
+  await operatorRadio.getByText(/^Automatic · New carrier/).waitFor();
+  assert.ok(await automaticOperator.isChecked());
+  assert.deepEqual(radioRequests.slice(beforeReopen+4),[{target:'operator',action:'apply',mode:'auto'}]);
   await page.unroute(radioPath);
-  await lineDetails.getByText('LAC:001A,CELL ID:00AB',{exact:true}).waitFor();
-  await lineDetails.locator('.network-detail').getByText('Voice (CS)',{exact:true}).waitFor();
-  await lineDetails.locator('.network-detail').getByText('Roaming unknown',{exact:true}).waitFor();
-  assert.equal(await lineDetails.locator('.network-detail').getByText('LTE (EPS)',{exact:true}).count(),0);
   const apdu = lineDetails.locator('.card-diagnostics').filter({has:page.getByRole('heading',{name:'APDU exchange'})});
   await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();
   const fileResponse=['C0',...Array(34).fill('35'),'90','00'].join(' ');
