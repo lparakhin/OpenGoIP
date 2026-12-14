@@ -214,3 +214,5 @@ The line view refreshes each scan when its job status changes and shows candidat
 Native SoftSIM can use an enrolled GoIP TCP line with the automatic transport profile. It uses the line's data format and accepts GSM and USIM commands through the same virtual card. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-native-softsim)
 
 The GSM filesystem returns the full directory status with CHV information and the final RFU byte. The automatic TCP regression checks DF_GSM and MF selection before the card identity read. [Stage 15 report](stage_reports/15_RESULT_EN.md#m26-gsm-directory-status)
+
+The USIM template includes EF_PL, EF_LI, and EF_ECC for the startup requests in the M26 file-access trace. The Remote SIM fixtures read the new files and EF_IMSI through both enrolled TCP profiles. GSM registration on the physical M26 remains pending. [Stage 15 report](stage_reports/15_RESULT_EN.md#m26-usim-startup-files)

@@ -300,8 +300,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 34558,
-      "sha256": "662b830f59b61851d487cd2b161a2cfdf07690bc548dbbf19b9856511ead49db"
+      "bytes": 34883,
+      "sha256": "5fb4026f1d83ea6baafcf69ad36797fd79edce7437a02b592892e6d82c7de2e1"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -380,8 +380,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 30367,
-      "sha256": "9a40c5639aee33ae3c1e795d9f152d0e8c4cafd8d4533b638c7dfb88ed74c940"
+      "bytes": 30578,
+      "sha256": "5d82def79e2a51837e7d2ce848b81db0e213c463c7713dd1ca4bafe387d217ab"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -545,8 +545,8 @@
     },
     {
       "path": "docs/SOFTSIM_LAB_EN.md",
-      "bytes": 16422,
-      "sha256": "a0e311279611d36336bdf45500d6c3cbc418c4bf7c6223ca4c5b4a26eb6b1f63"
+      "bytes": 16614,
+      "sha256": "5dc955d8f6dc12f7c18971a39f09861b5333f4556649aa3219781772222db3e9"
     },
     {
       "path": "docs/SOFTSIM_REQUIREMENTS_EN.md",
@@ -735,8 +735,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 167229,
-      "sha256": "70d71cb130e9729cf3924e85bffb6465e6f0a906543f0ec0908640a3c0823c97"
+      "bytes": 168244,
+      "sha256": "68ad276601d94720da166bd9f2714a6faf7381f1cdd9181681a2a46154618734"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1445,8 +1445,8 @@
     },
     {
       "path": "goipcore/softsim.py",
-      "bytes": 14950,
-      "sha256": "7133a419b9610a288362b1de755e311d1751a8c65ede47e83f5037785242e23a"
+      "bytes": 15109,
+      "sha256": "69b9605ca4d4720603fb961be5e4dfe1930a7d16ca9974df7dd477320d393873"
     },
     {
       "path": "goipcore/store.py",
@@ -131200,8 +131200,8 @@
     },
     {
       "path": "tests/test_softsim.py",
-      "bytes": 9382,
-      "sha256": "7e5c3eb9c8f9cac50804ff5de6a225f1c1ba6e102b35bcdb730f5aa2045ca627"
+      "bytes": 10645,
+      "sha256": "600f26170c6b16045716ff1e07442e8f480a4ac4f0a072d3d666edbaf75f8fc3"
     },
     {
       "path": "tests/test_subscription.py",
@@ -131285,8 +131285,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 159718,
-      "sha256": "7496cf34949cf74c07ebfef7d5a0a0d7ea8fd4e9f20a53150fe3c9d0b1c2b6e3"
+      "bytes": 161005,
+      "sha256": "697833f804716912b2368225288689a6262b2c5f4847e5f842b82234671c099d"
     },
     {
       "path": "tests_postgres/test_sim_control.py",

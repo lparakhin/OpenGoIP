@@ -435,7 +435,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                                            [(e['native_command'], e['reason']) for e in admin.get(
                                                '/api/v1/device-connections', params={'device_id': self.gateway},
                                            ).json()['items']]]))
-                        self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_atr_sent')
+                        async with asyncio.timeout(3):
+                            while admin.get(path).json()['remote_sim_path'] != 'softsim_atr_sent':
+                                await asyncio.sleep(0.02)
                         if ghsfvt_long and not automatic:
                             # The bench sends this before its first SELECT in Long mode.
                             await send(0, 100, bytes.fromhex('ff00ff'))
@@ -584,6 +586,23 @@ class RemoteSimRegistrationTests(PostgresCase):
                         if bench or automatic:
                             await send(0, 101, bytes.fromhex('00a4040c07a0000000871002'))
                             await data(bytes.fromhex('9000' if ghsfvt_long else 'a49000'))
+                        if automatic:
+                            for sequence, command, response in (
+                                (180, '00a40804022f05', '6115'),
+                                (181, '00b0000002', 'b0ffff9000'),
+                                (182, '00a4040c07a0000000871002', '9000'),
+                                (183, '00a40804047fff6fb7', '6118'),
+                                (184, '00c0000018', 'c062168205422100040183026fb7800200048a01058c0201009000'),
+                                (185, '00b2010404', 'b2ffffffff9000'),
+                                (186, '00a40804047fff6f05', '6115'),
+                                (187, '00b0000002', 'b0ffff9000'),
+                                (188, '00a40804047fff6f07', '6115'),
+                                (189, '00b0000009', 'b00829072000000000109000'),
+                            ):
+                                await send(0, sequence, bytes.fromhex(command))
+                                if data_format == 'short' and command.startswith('00a4'):
+                                    response = 'a4' + response
+                                await data(bytes.fromhex(response))
                         gateway_report(17 + revision, imsi, 'LOGIN')
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
                         self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')
