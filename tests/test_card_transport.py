@@ -108,3 +108,13 @@ class CardTransportTests(unittest.TestCase):
         self.assertEqual(len(trace.updates), 2)
         self.assertEqual(trace.updates[-1]['written_hex'], 'AB')
         self.assertNotIn('contents_hex', trace.updates[-1])
+
+    def test_file_access_distinguishes_length_negotiation_from_missing_file(self):
+        trace = Trace()
+        trace.reset(local=True)
+        trace.record_file_access(('status', '3F00/7F20', 'DF_GSM', b'\x6c\x15'))
+        trace.record_file_access(('select', '3F00/7FFF/6FFF', None, b'\x6a\x82'))
+        session, = trace.access_snapshot()
+        directory, missing = session['items']
+        self.assertEqual(directory['operations']['status'], {'attempts': 1, 'rejected': 0, 'last_status': '6C 15'})
+        self.assertEqual(missing['operations']['select'], {'attempts': 1, 'rejected': 1, 'last_status': '6A 82'})

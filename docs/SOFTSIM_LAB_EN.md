@@ -40,7 +40,7 @@ The initial image uses unused PLMN entries and an invalid location state. `UPDAT
 
 ### M26 startup file access
 
-The APDU8 session lists 13 targets. The modem reads EF_ICCID, EF_DIR, EF_PL, EF_ECC, and EF_LI. It selects EF_AD and probes the two phone books, legacy EF_ADN, EF_EXT6, and the CPHS flags. The trace also shows STATUS on ADF_USIM. EF_IMSI is included below for follow-up after the startup reads.
+The APDU8 session shows the initial USIM reads and probes for phone book, mailbox, and CPHS files. The APDU9 session confirms reads of EF_ICCID, EF_DIR, EF_PL, EF_ECC, EF_LI, the global EF_PBR, and EF_VMWI_CPHS. It also shows an EF_CFIS probe and STATUS on DF_GSM. The session summary shows selection of EF_AD and has no read of EF_AD or EF_IMSI.
 
 | Target | Presence rule | SoftSIM initial contents | Standard READ / UPDATE |
 |---|---|---|---|
@@ -56,9 +56,10 @@ The APDU8 session lists 13 targets. The modem reads EF_ICCID, EF_DIR, EF_PL, EF_
 | EF_ADN `4F3A` in each DF_PHONEBOOK | Required by the PBR reference in this profile | One 30-byte empty record, all `FF`. A populated record has a 16-byte alpha field and 14 bytes for number and metadata | PIN / PIN |
 | DF_TELECOM/EF_ADN `7F10/6F3A` | Optional legacy SIM ADN service | One separate 30-byte empty record, all `FF` | CHV1 / CHV1 for active ADN |
 | ADF_USIM/EF_EXT6 `6FC8` | Conditional on the mailbox dialling number service, USIM service 47 | One 13-byte unused extension record, `00` followed by 12 bytes of `FF` | PIN / PIN |
+| ADF_USIM/EF_CFIS `6FCB` | Conditional on the Call Forwarding Indication Status service, USIM service 49 | One 16-byte record. Byte 1 selects profile 1, byte 2 clears all forwarding indicators, and 14 bytes of `FF` leave the destination and references unset | PIN / PIN |
 | DF_GSM/EF_CFF_CPHS `7F20/6F13` and EF_VMWI_CPHS `7F20/6F11` | CPHS compatibility files | 1 byte `55` in each file. Each nibble starts with its indicator clear | PIN1 / PIN1 in this compatibility profile |
 
-PIN and CHV1 conditions for these files permit access in the default SoftSIM profile with PIN1 disabled. ADM updates return `69 82` in this profile. The USIM service table enables local phone book service 1. EF_EXT6 is available as an empty compatibility record and service 47 stays disabled. Each ADN record has its own file path and storage. CPHS defines CFF and VMWI separately from the 3GPP file tables. [3GPP TS 31.102, sections 4.2 and 4.4.2](https://www.3gpp.org/dynareport/31102.htm) · [3GPP TS 51.011, section 10.5.1](https://www.3gpp.org/dynareport/51011.htm) · [ETSI TS 102 221, sections 11 and 13](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/18.00.00_60/ts_102221v180000p.pdf) · [TCA profile access rules in pySim](https://github.com/osmocom/pysim/blob/master/pySim/esim/saip/templates.py) · [Android CPHS flag handling](https://github.com/LineageOS/android_frameworks_opt_telephony/blob/lineage-22.2/src/java/com/android/internal/telephony/uicc/SIMRecords.java)
+PIN and CHV1 conditions for these files permit access in the default SoftSIM profile with PIN1 disabled. UICC directory responses carry the PIN Status Template with the disabled PIN1 state. ADM updates return `69 82` in this profile. The USIM service table enables local phone book service 1. EF_EXT6 and EF_CFIS are available as compatibility records with services 47 and 49 left disabled. Each ADN record has its own file path and storage. CPHS defines CFF and VMWI separately from the 3GPP file tables. [3GPP TS 31.102, sections 4.2 and 4.4.2](https://www.3gpp.org/dynareport/31102.htm) · [3GPP TS 51.011, section 10.5.1](https://www.3gpp.org/dynareport/51011.htm) · [ETSI TS 102 221, sections 11 and 13](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/18.00.00_60/ts_102221v180000p.pdf) · [TCA profile access rules in pySim](https://github.com/osmocom/pysim/blob/master/pySim/esim/saip/templates.py) · [Android CPHS flag handling](https://github.com/LineageOS/android_frameworks_opt_telephony/blob/lineage-22.2/src/java/com/android/internal/telephony/uicc/SIMRecords.java)
 
 ## Provision a laboratory card
 
@@ -118,7 +119,7 @@ The crypto tests use 3GPP TS 35.208 test set 1 and the GSM-MILENAGE conversion. 
 
 Open the SoftSIM details and select **Refresh diagnostics** after a test run. **File access by session** lists the targets of the modem's SELECT, READ BINARY, READ RECORD, UPDATE BINARY, UPDATE RECORD, and STATUS commands. Use the card session selector to inspect a session before the latest card reset.
 
-Each row gives the full card file path when it is known. The same file ID in DF_GSM and ADF_USIM has a separate row. **Read** and **Write** show actual read and update commands. A failed SELECT can have only the **Select** label. Each operation gives the number of attempts, the number rejected, and the last status word.
+Each row gives the full card file path when it is known. The same file ID in DF_GSM and ADF_USIM has a separate row. **Read** and **Write** show actual read and update commands. A failed SELECT can have only the **Select** label. Each operation gives the number of attempts, the number rejected, and the last status word. The status `6C xx` gives the expected response length and does not increase the rejection count.
 
 The list includes commands that reach the virtual card through Remote SIM. Some GoIP firmware handles file operations locally. The server cannot observe those commands. The private runtime directory retains metadata for the last three sessions, with up to 1,024 distinct file targets in each session. The portal gives a warning if a session reaches this limit. The access list contains no read or write payloads. [SIM startup evidence](SIM_STARTUP_EVIDENCE_EN.md)
 

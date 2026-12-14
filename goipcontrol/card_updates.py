@@ -32,10 +32,11 @@ class FileAccessSession:
             return
         operations = entry['operations'] if entry else {}
         previous = operations.get(operation, {})
-        accepted = (status == b'\x90\x00' or status[0] in (0x61, 0x62, 0x63, 0x9f, 0x91)
-                   or status[0] == 0x92 and status[1] < 16)
+        # 6C gives the expected Le for a repeat of the same read or STATUS.
+        rejected = (status != b'\x90\x00' and status[0] not in (0x61, 0x62, 0x63, 0x6C, 0x9F, 0x91)
+                    and not (status[0] == 0x92 and status[1] < 16))
         stats = {'attempts': previous.get('attempts', 0) + 1,
-                 'rejected': previous.get('rejected', 0) + int(not accepted),
+                 'rejected': previous.get('rejected', 0) + int(rejected),
                  'last_status': status.hex(' ').upper()}
         self.files[path] = {'path': path, 'name': name, 'operations': {**operations, operation: stats}}
 

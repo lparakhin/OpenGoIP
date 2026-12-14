@@ -148,6 +148,8 @@ USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
     File(USIM + (0x6FB6,), 'EF_AAeM', bytes(1)),
     File(USIM + (0x6FB7,), 'EF_ECC', b'\xff' * 4, record=4),
     File(USIM + (0x6FC8,), 'EF_EXT6', b'\x00' + b'\xff' * 12, writable=True, record=13),
+    # TS 31.102 EF_CFIS. Profile 1 has no active forwarding or destination.
+    File(USIM + (0x6FCB,), 'EF_CFIS', b'\x01\x00' + b'\xff' * 14, writable=True, record=16),
     *sms_files(USIM),
 ))
 TEMPLATES = {template.id: template for template in (GSM_TEMPLATE, USIM_TEMPLATE)}
@@ -317,6 +319,9 @@ class CardEngine:
             value = tlv(0x82, b'\x38\x21') + tlv(0x83, fid) + tlv(0x8A, b'\x05')
             if entry.path == USIM:
                 value += tlv(0x84, USIM_AID)
+            # TS 102 221 PIN Status Template. The first status bit is clear
+            # for the disabled application PIN with key reference 01.
+            value += tlv(0xC6, tlv(0x90, b'\x00') + tlv(0x83, b'\x01'))
         else:
             descriptor = b'\x41\x21'
             if entry.record:
