@@ -218,3 +218,5 @@ The GSM filesystem returns the full directory status with CHV information and th
 The USIM template includes EF_PL, EF_LI, and EF_ECC for the startup requests in the M26 file-access trace. The Remote SIM fixtures read the new files and EF_IMSI through both enrolled TCP profiles. GSM registration on the physical M26 remains pending. [Stage 15 report](stage_reports/15_RESULT_EN.md#m26-usim-startup-files)
 
 The USIM template includes the six paths from the later M26 phone book, EXT6, and CPHS probes. The local and global phone books use separate ADN files and keep their PBR references protected. [Stage 15 report](stage_reports/15_RESULT_EN.md#m26-phone-book-and-cphs-file-probes)
+
+The native installer reuses a valid IPv4 certificate and checks the HTTPS configuration before it switches the running application release. The renewal timer handles scheduled certificate renewal. [Native deployment guide](NATIVE_DEPLOYMENT_EN.md#verify-the-installation)

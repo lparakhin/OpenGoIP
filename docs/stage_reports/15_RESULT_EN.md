@@ -260,6 +260,12 @@ Migration 020 permits device setup without a server address. Auto-provision uses
 
 ## Native deployment and protocol review
 
+The VPS installation of commit `5bc1de9e` stopped at Certbot when the ACME directory was unreachable. The previous installer had already stopped OpenGoIP and switched the application symlink. The installer now checks the installed certificate chain, IPv4 address, and key before it calls Certbot. It completes HTTPS configuration validation before it stops the application and switches releases. The renewal timer checks expiration independently of upgrades. [Native deployment guide](../NATIVE_DEPLOYMENT_EN.md#verify-the-installation)
+
+| Requirements | Verification |
+|---|---|
+| Native deployment and portal HTTPS | The TLS test uses a local CA and simulates ACME failure. It checks reuse of a valid certificate, attempts to obtain a certificate for a missing or invalid pair, and verifies that the application switch follows the TLS checks. |
+
 The installer uses the public IPv4 address from the host route. It starts PostgreSQL, Nginx, and the native application services through systemd. It applies host firewall rules for the listener ports. Schema 21 stores listener events. Schema 22 adds the native SMS and USSD execution mode.
 
 | Requirement | Current result | Evidence still required |
