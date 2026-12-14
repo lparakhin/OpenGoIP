@@ -488,6 +488,13 @@ async function connectionPage(spec,ticket){
     gateway_sim_frame_rejected:'GoIP line TCP session closed after a rejected frame',
     softsim_atr:'SoftSIM answered the reset request',softsim_data:'SoftSIM sent a SIM identifier',
     softsim_exchange_closed:'The SoftSIM exchange closed. Check the gateway transport profile.',
+    softsim_procedure_tcp_acked:'The command data was incomplete at close. TCP acknowledged the procedure byte.',
+    softsim_procedure_tcp_pending:'The command data was incomplete at close. The last TCP check still showed the procedure byte in the send queue.',
+    softsim_procedure_tcp_unknown:'The command data was incomplete at close. No TCP acknowledgement sample was available.',
+    softsim_auth_rejected:'SoftSIM rejected the authentication command.',
+    softsim_gsm_auth_staged:'SoftSIM prepared a GSM authentication response for GET RESPONSE.',
+    softsim_aka_staged:'SoftSIM prepared a USIM authentication response for GET RESPONSE.',
+    softsim_aka_sync:'SoftSIM requested resynchronization of the authentication sequence number.',
     bank_slot_idle_timeout:'The server closed the idle SIM Bank TCP session',
     bank_startup_data_ignored:'SIM Bank sent card data before slot registration',
     bank_startup_data_observed:'SIM Bank sent card data before slot registration',
@@ -695,6 +702,12 @@ function describeCardExchange(items){
             pendingSelection=null;
             if(item.kind!=='fragment'||item.direction!=='to_card')pendingWrite=null;
         }
+        if(item.kind==='fragment'&&item.direction==='to_card'&&/^(?:[0-9A-F]{2} ){4}[0-9A-F]{2}$/.test(item.code||'')){
+            const [,ins,,,size]=item.code.split(' ');
+            const name=({D6:'UPDATE BINARY',DC:'UPDATE RECORD',A4:'SELECT','88':'Authentication','10':'TERMINAL PROFILE'})[ins]||'T=0';
+            return [name+' header',`The command specifies ${parseInt(size,16)} bytes of data. The card needs more data to complete it.`];
+        }
+        if(item.kind==='procedure'&&item.code)return ['Procedure byte','SoftSIM requested the command data. This byte does not confirm completion.'];
         if(item.kind==='procedure'&&item.wire_hex==='60')return ['Procedure byte','The card requests more processing time.'];
         if(item.kind!=='command')return Object.hasOwn(cardExchangeNotes,item.kind)?cardExchangeNotes[item.kind]:['Card exchange',''];
 
@@ -733,7 +746,10 @@ function describeCardExchange(items){
             return ins==='B2'?['READ RECORD',`Reads up to ${length||256} bytes from ${record} in ${file}.`]:
                 ['UPDATE RECORD',`Writes ${length} bytes to ${record} in ${file}.`];
         }
-        case 'F2': return ['STATUS','Requests status information for the current card application or directory.'];
+        case 'F2':
+            if(cla==='80'&&p2==='0C')return ['STATUS','Requests a status word without response data.'];
+            if(cla==='80'&&p2==='01')return ['STATUS','Requests the identifier of the active application.'];
+            return ['STATUS','Requests status information for the current card application or directory.'];
         case '88': return cla==='A0'?['RUN GSM ALGORITHM','Processes a network challenge for GSM authentication.']:
             ['AUTHENTICATE','Passes a network challenge to the selected card application.'];
         default: return ['APDU command',`Instruction ${ins}. Its action depends on the card application.`];
@@ -943,7 +959,7 @@ function softsimStartup(items){
         /^(A0|00) B0 (00|87) 00 09$/.test(entry.code)&&items[i+1]?.kind==='status'&&items[i+1].code==='90 00');
     const status=imsi?'IMSI read confirmed':'No full IMSI read in these events';
     return '<details class="softsim-startup"><summary>SoftSIM startup · '+status+'</summary>'+
-        '<p class="muted">First '+items.length+' events after reset · Oldest first · Headers and status words only</p>'+
+        '<p class="muted">First '+items.length+' events after reset · Oldest first · Headers, procedure bytes and status words</p>'+
         cardExchangeTable(items,false)+'</details>';
 }
 
