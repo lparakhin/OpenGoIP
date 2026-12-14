@@ -449,18 +449,21 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 await send(0, 98, b'\xff\x10')
                                 await send(0, 99, b'\x11\xfe')
                                 await data(b'\xff\x10\x11\xfe')
-                        if bench:
+                        if bench or (automatic and ghsfvt_long):
                             await send(0, 125, bytes.fromhex('a0a40000027f20'))
-                            await data(bytes.fromhex('9f16'))
-                            await send(0, 126, bytes.fromhex('a0c0000016'))
-                            await data(bytes.fromhex('c0000000007f200200000000000980000f0000000000009000'))
+                            await data(bytes.fromhex('9f17'))
+                            await send(0, 126, bytes.fromhex('a0c0000017'))
+                            await data(bytes.fromhex('c0000000007f200200000000000a9b000f0400838a838a009000'))
                             await send(0, 128, bytes.fromhex('a0a40000023f00'))
-                            await data(bytes.fromhex('9f16'))
+                            await data(bytes.fromhex('9f17'))
+                            if automatic:
+                                await send(0, 129, bytes.fromhex('a0c0000017'))
+                                await data(bytes.fromhex('c0000000003f000100000000000a9b02010400838a838a009000'))
                         if startup_recovery:
                             await send(0, 131, bytes.fromhex('a0a40000023f00'))
-                            await data(bytes.fromhex('9f16'))
-                            await send(0, 132, bytes.fromhex('a0c0000016'))
-                            await data(bytes.fromhex('c0000000003f00010000000000098002010000000000009000'))
+                            await data(bytes.fromhex('9f17'))
+                            await send(0, 132, bytes.fromhex('a0c0000017'))
+                            await data(bytes.fromhex('c0000000003f000100000000000a9b02010400838a838a009000'))
                             with patch('goipcontrol.remote_sim_listener.GATEWAY_TCP_IDLE_SECONDS', 0.3):
                                 self.assertEqual(await send(1, 133), await receive(32))
                                 self.assertEqual(await asyncio.wait_for(reader.read(1), 3), b'')
@@ -472,7 +475,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await data(b'\x3b\x00')
                             self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'dispatching')
                             await send(0, 135, bytes.fromhex('a0a40000027f20'))
-                            await data(bytes.fromhex('9f16'))
+                            await data(bytes.fromhex('9f17'))
                             for index in range(35):
                                 await send(0, 200 + index, bytes.fromhex(f'a0a4000002{0x6e00 + index:04x}'))
                                 await data(bytes.fromhex('9404'))
@@ -499,7 +502,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertFalse(access['truncated'])
                             operations = {item['path']: item['operations'] for item in access['items']}
                             self.assertEqual(len(operations), 37)
-                            self.assertEqual(operations['3F00/7F20']['select']['last_status'], '9F 16')
+                            self.assertEqual(operations['3F00/7F20']['select']['last_status'], '9F 17')
                             self.assertEqual(operations['3F00/7F20/6E00'], {
                                 'select': {'attempts': 1, 'rejected': 1, 'last_status': '94 04'},
                             })
@@ -549,10 +552,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual(next_session['access_sessions'][0]['items'], [])
                             self.assertEqual(next_session['access_sessions'][1], access)
                             for sequence, command, response in (
-                                (140, 'a0a40000027f20', '9f16'),
+                                (140, 'a0a40000027f20', '9f17'),
                                 (141, 'a0a40000026f20', '9f0f'),
                                 (142, 'a0b0000009', 'b0010203ab05060708099000'),
-                                (143, 'a0a40000023f00', '9f16'),
+                                (143, 'a0a40000023f00', '9f17'),
                                 (144, 'a0a40000022fe2', '9f0f'),
                                 (145, 'a0b000000a', 'b0981000000000000000109000'),
                             ):
@@ -573,7 +576,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await send(0, 14, bytes.fromhex('a0b000000a'))
                         await data(bytes.fromhex('b0981000000000000000109000'))
                         await send(0, 15, bytes.fromhex('a0a40000027f20'))
-                        await data(bytes.fromhex('9f16' if ghsfvt_long else 'a49f16'))
+                        await data(bytes.fromhex('9f17' if ghsfvt_long else 'a49f17'))
                         await send(0, 16, bytes.fromhex('a0a40000026fad'))
                         await data(bytes.fromhex('9f0f' if ghsfvt_long else 'a49f0f'))
                         await send(0, 17, bytes.fromhex('a0b0000003'))
@@ -585,7 +588,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
                         self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')
                         await send(0, 121, bytes.fromhex('a0a40000027f10'))
-                        await data(bytes.fromhex('9f16' if ghsfvt_long else 'a49f16'))
+                        await data(bytes.fromhex('9f17' if ghsfvt_long else 'a49f17'))
                         await send(0, 122, bytes.fromhex('a0a40000026f42'))
                         await data(bytes.fromhex('9f0f' if ghsfvt_long else 'a49f0f'))
                         await send(0, 123, bytes.fromhex('a0b201041c'))
@@ -593,7 +596,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                    b'\xff' * 7 + b'\x90\x00')
                         if bench:
                             await send(0, 151, bytes.fromhex('a0a40000027f20'))
-                            await data(bytes.fromhex('9f16'))
+                            await data(bytes.fromhex('9f17'))
                             await send(0, 152, bytes.fromhex('a0a40000026f74'))
                             await data(bytes.fromhex('9f0f'))
                             await send(0, 153, bytes.fromhex('a0c000000f'))
