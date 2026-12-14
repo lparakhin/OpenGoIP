@@ -1310,13 +1310,15 @@ async function openRemoteWeb(deviceId, view='web'){
     throw error;
   }
 }
-function selectOptions(kind,current,filter=()=>true){
+function selectOptions(kind,current){
   if(kind==='kind')return [['gateway','GoIP gateway'],['simbank','SIM Bank']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');
   if(kind==='role')return [['viewer','Viewer'],['operator','Operator'],['admin','Administrator']].map(([id,n])=>`<option value="${id}" ${current===id?'selected':''}>${n}</option>`).join('');
-  const showSlot=kind==='sims'&&route()==='bindings';
-  return '<option value="">Select...</option>'+Object.values(cache[kind]||{}).filter(
-    item=>filter(item)&&(!showSlot||item.assignment_available!==false)
-  ).map(item=>{
+  const assignment=route()==='bindings'&&['sims','lines'].includes(kind);
+  const showSlot=assignment&&kind==='sims';
+  return '<option value="">Select...</option>'+Object.values(cache[kind]||{}).filter(item=>{
+    if(!assignment||item.assignment_available===true)return true;
+    return item.id===current&&(!showSlot||item.assignment_eligible===true);
+  }).map(item=>{
     const simName=entityName(kind,item.id);
     const label=showSlot&&cache.slots?.[item.slot_id]?`${entityName('slots',item.slot_id)} · ${simName}`:simName;
     return `<option value="${esc(item.id)}" ${current===item.id?'selected':''}>${esc(label)}</option>`;
@@ -2198,6 +2200,17 @@ function newNativeProfile(id){
 }
 function createForm(){
   const {create,table}=specs[route()];
+  if(table==='bindings'){
+    const available=kind=>Object.values(cache[kind]).some(item=>item.assignment_available===true);
+    const hints=[];
+    if(!available('lines'))hints.push('No free GoIP lines. Release an assignment or add a gateway.');
+    if(!available('sims'))hints.push('No SIM cards available. Release an assignment or check the SIM inventory.');
+    if(hints.length){
+      modal(create,hints.map(hint=>`<p>${hint}</p>`).join('')+
+        '<div class="modal-actions"><button type="button" data-close>OK</button></div>');
+      return;
+    }
+  }
   const createsJob=['messages','ussd','remotes','bindings'].includes(table);
   const communications=summaryEnabled&&['messages','ussd'].includes(table);
   const managed=summaryEnabled&&table==='devices';
@@ -2435,10 +2448,10 @@ function bindingDialog(record,operation){
   const line=entityName('lines',record.line_id);
   const labels={replace:'Edit assignment',retry:'Retry assignment',discard:'Remove assignment'};
   const fields=operation==='replace'?
-    `<label>SIM<select name="sim_id" required>${selectOptions('sims',record.sim_id,item=>item.enabled)}</select></label>
+    `<label>SIM<select name="sim_id" required>${selectOptions('sims',record.sim_id)}</select></label>
       <label>GoIP line<select name="line_id" required>${selectOptions('lines',record.line_id)}</select></label>`:
     `<p><strong>${esc(name)}</strong> · ${esc(line)}</p>`;
-  const unavailable=operation==='retry'&&cache.sims[record.sim_id]?.assignment_available===false;
+  const unavailable=operation==='retry'&&cache.sims[record.sim_id]?.assignment_eligible!==true;
   const retryHint=record.can_restart_assignment?
     'This starts a new exchange with the same SIM and GoIP line. The closed exchange stays in history.':
     'A new assignment request replaces the previous pending request.';
@@ -2451,16 +2464,22 @@ function bindingDialog(record,operation){
     </form>`);
 }
 
-async function refreshAssignmentSims(){
+async function refreshAssignmentChoices({includeLines=true}={}){
   const ticket=requestSerial;
-  const items=[];
-  while(true){
-    const page=await api(`sims?limit=500&offset=${items.length}`,{cache:'no-store'});
-    if(ticket!==requestSerial||route()!=='bindings')return false;
-    items.push(...page.items);
-    if(!page.items.length||items.length>=page.total)break;
+  const current=()=>ticket===requestSerial&&route()==='bindings';
+  async function readAll(kind){
+    const items=[];
+    while(current()){
+      const page=await api(`${kind}?limit=500&offset=${items.length}`,{cache:'no-store'});
+      items.push(...page.items);
+      if(!page.items.length||items.length>=page.total)break;
+    }
+    return Object.fromEntries(items.map(item=>[item.id,item]));
   }
-  cache.sims=Object.fromEntries(items.map(sim=>[sim.id,sim]));
+  const [sims,lines]=await Promise.all([readAll('sims'),includeLines&&readAll('lines')]);
+  if(!current())return false;
+  cache.sims=sims;
+  if(includeLines)cache.lines=lines;
   return true;
 }
 
@@ -2727,7 +2746,7 @@ function detail(id){
   if(!r)return;
   const line=s.table==='lines'&&summaryEnabled;
   const fields=line?lineFields.filter(key=>Object.hasOwn(r,key)&&(r[key]!=null||key==='last_seen')):
-    Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment','saved_identifiers'].includes(key));
+    Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment','assignment_eligible','saved_identifiers'].includes(key));
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
   const radio=line&&me.role==='admin'&&location.protocol==='https:';
   let diagnostics='';
@@ -2771,7 +2790,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     await api('remotes/'+encodeURIComponent(button.dataset.id)+'/revoke',{method:'POST',body:'{}'});
     await load();toast('Remote session closed.');return;
   }if(route()==='bindings'&&['replace','retry','discard'].includes(button.dataset.op)){
-    if(button.dataset.op!=='discard'&&!await refreshAssignmentSims())return;
+    if(button.dataset.op!=='discard'&&!await refreshAssignmentChoices({includeLines:button.dataset.op==='replace'}))return;
     const record=currentRows.find(item=>item.id===button.dataset.id);
     if(record)bindingDialog(record,button.dataset.op);
     return;
@@ -2796,7 +2815,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     }finally{button.disabled=false;}
     return;
   }if(button.dataset.action==='refresh'){await load();return;}if(button.dataset.action==='create'){
-    if(route()==='bindings'&&!await refreshAssignmentSims())return;
+    if(route()==='bindings'&&!await refreshAssignmentChoices())return;
     if(summaryEnabled&&route()==='ussd'){
       const ticket=requestSerial;
       const {items}=await api('lines?limit=500');

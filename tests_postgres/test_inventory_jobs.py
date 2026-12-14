@@ -151,6 +151,20 @@ class InventoryJobsTests(PostgresCase):
             dashboard = operator.get('/api/v1/dashboard').json()
             self.assertEqual((dashboard['counts']['devices'], dashboard['counts']['jobs']), (1, 1))
             self.assertEqual(dashboard['recent_audit'], [])
+            self.post(admin, root, 'bindings', {'line_id': lines[0]['id'], 'sim_id': foreign_sim}, status=202)
+            self.assertEqual(operator.get('/api/v1/bindings?active=1').json()['total'], 0)
+            reserved = operator.get('/api/v1/lines/' + lines[0]['id']).json()
+            self.assertIs(reserved['assignment_available'], False)
+            self.assertNotIn('sim_id', reserved)
+            self.assertNotIn('sim_alias', reserved)
+            local_sim = self.post(admin, root, 'sims', {'label': 'Local SIM', 'group_id': a})['id']
+            hidden_line = admin.get('/api/v1/lines', params={'device_id': hidden}).json()['items'][0]['id']
+            self.post(admin, root, 'bindings', {'line_id': hidden_line, 'sim_id': local_sim}, status=202)
+            self.assertEqual(operator.get('/api/v1/bindings?active=1').json()['total'], 0)
+            reserved_card = operator.get('/api/v1/sims/' + local_sim).json()
+            self.assertIs(reserved_card['assignment_available'], False)
+            self.assertIsNone(reserved_card['line_id'])
+            self.assertIsNone(reserved_card['serving_operator'])
             self.post(admin, root, f'groups/{a}/memberships', {'user_id': operator_id, 'action': 'revoke'})
             self.backup(operator, member, own, status=404, key='operator-job')
 

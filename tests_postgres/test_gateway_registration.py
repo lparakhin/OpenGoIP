@@ -780,9 +780,20 @@ class GatewayRegistrationTests(PostgresCase):
 
             first = write('sims', {'label':'First fixture'})['id']
             second = write('sims', {'label':'Second fixture'})['id']
+
+            def check_choices(line_available, *available_sims):
+                lines = admin.get('/api/v1/lines').json()['items']
+                self.assertIs(next(item['assignment_available'] for item in lines if item['id'] == line), line_available)
+                cards = admin.get('/api/v1/sims').json()['items']
+                self.assertEqual({card['id'] for card in cards if card['id'] in (first, second)
+                                  and card['assignment_available']}, set(available_sims))
+
+            check_choices(True, first, second)
             original = write('bindings', {'sim_id':first,'line_id':line}, 202)
+            check_choices(False, second)
             path = 'bindings/' + original['id']
             release = write(path + '/actions', {'action':'release','expected_generation':1}, 202)
+            check_choices(False, second)
             invalid = write('bindings', {'sim_id':second,'line_id':line}, 409)
             self.assertIn('already has an assignment', invalid['error'])
             self.assertTrue(admin.get('/api/v1/' + path).json()['can_manage_assignment'])
@@ -791,6 +802,7 @@ class GatewayRegistrationTests(PostgresCase):
             replacement = write(path + '/actions', {
                 'action':'replace','expected_generation':3,'sim_id':second,'line_id':line,
             }, 202, 'replace-fixture')
+            check_choices(False, first)
             self.assertEqual(write(path + '/actions', {
                 'action':'replace','expected_generation':3,'sim_id':second,'line_id':line,
             }, 202, 'replace-fixture'), replacement)
@@ -804,6 +816,7 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute("UPDATE bindings SET observed_state='unknown' WHERE id=?", (replacement['id'],))
             write(replace_path + '/actions', {'action':'discard','expected_generation':1})
             self.assertEqual(admin.get('/api/v1/bindings?active=1').json()['total'], 0)
+            check_choices(True, first, second)
             items = admin.get('/api/v1/bindings').json()['items']
             self.assertEqual({item['desired_state'] for item in items}, {'released'})
             write('bindings', {'sim_id':first,'line_id':line}, 202)

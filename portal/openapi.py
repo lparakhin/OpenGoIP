@@ -727,10 +727,16 @@ paths['/api/v1/messages']['post']['description'] = (
 )
 for path in ('/api/v1/sims', '/api/v1/sims/{id}'):
     paths[path]['get']['description'] += (
-        ' assignment_available indicates whether the SIM can be selected for an assignment. '
-        'An eligible SIM Bank card can be selected while its slot is offline.'
+        ' assignment_eligible reports whether the SIM passes the card and slot checks for an edit or retry. '
+        'assignment_available also requires that no assignment reserves the SIM. '
+        'A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline.'
     )
 paths['/api/v1/sims']['get']['description'] += ' The list includes the home network and visible gateway assignment.'
+for path in ('/api/v1/lines', '/api/v1/lines/{id}'):
+    paths[path]['get']['description'] += (
+        ' assignment_available is true only when no assignment reserves this line. '
+        'An offline device, a pending confirmation or a pending release keeps the line reserved.'
+    )
 for path in ('/api/v1/sims', '/api/v1/bindings', '/api/v1/lines'):
     for endpoint in (path, path + '/{id}'):
         paths[endpoint]['get']['description'] += (

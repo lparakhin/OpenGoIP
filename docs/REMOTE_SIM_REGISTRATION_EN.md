@@ -63,7 +63,9 @@ After a slot registers, the bank's IMSI and ICCID reports add or update the card
 
 Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. Select **Assign SIM** to save an assignment. You can select an eligible card while its bank slot is offline. An empty-slot report or a conflicting card identifier prevents a new assignment, edit, or retry. The relay waits for both authenticated TCP sessions and a matching report from the slot session before it sends card commands.
 
-In **SIM Bank slots**, **Can queue assignment** shows which cards appear in **Assign SIM** and **Edit assignment**. A physical SIM option starts with the bank name and the physical slot number when the user can see that slot. Physical slot 3 uses Remote SIM ID 103 on a bank with base ID 1.
+**Assign SIM** shows only free GoIP lines and eligible SIMs that have no assignment. An assignment reserves both the SIM and the line immediately. This includes SoftSIM. The reservation continues while the slot is offline, while the gateway confirms the card, and while a release is pending. **Edit assignment** also shows the current line and its SIM if the card is still eligible. After release, reopen **Assign SIM** to select the SIM or line again.
+
+In **SIM Bank slots**, **Can queue assignment** shows which cards are available for a new assignment. A physical SIM option starts with the bank name and the physical slot number when the user can see that slot. Physical slot 3 uses Remote SIM ID 103 on a bank with base ID 1.
 
 For a new SMBT32 assignment, the server closes the selected slot and line connections if they registered before the assignment. The next authenticated TCP session for that slot receives C92 with flag 0 before its first A1 acknowledgment. Use **Device connections** to see the connection refresh and C92 events. The GoIP sends A50 when it requests the card reset. [Original Scheduler and firmware](stage_reports/15_RESULT_EN.md#smbt32-reconnect-on-a-new-fixed-assignment)
 

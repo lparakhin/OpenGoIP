@@ -2097,6 +2097,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                         radmin_observation()
                         check_availability(True, 'waiting_registration')
                         pending = post('bindings', requested, 202)['id']
+                        check_availability(False, 'waiting_registration')
                         post(f'bindings/{pending}/actions', {'action': 'discard', 'expected_generation': 1}, 200)
                         await send_and_check_in()
                         check_availability(True, 'online')
@@ -2112,13 +2113,14 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await send_and_check_in(report)
                         check_availability(True, 'online')
                         binding = post('bindings', requested, 202)['id']
+                        check_availability(False, 'online')
                     finally:
                         writer.close()
                         await writer.wait_closed()
                     async with asyncio.timeout(3):
                         while client.get(f'/api/v1/slots/{slot}').json()['remote_sim_status'] != 'offline':
                             await asyncio.sleep(0.02)
-                    check_availability(True, 'offline')
+                    check_availability(False, 'offline')
                     saved_slot = client.get(f'/api/v1/slots/{slot}').json()
                     records = (client.get(sim_path).json(), client.get(f'/api/v1/bindings/{binding}').json(),
                                client.get(f'/api/v1/lines/{line}').json())
@@ -2128,14 +2130,18 @@ class RemoteSimRegistrationTests(PostgresCase):
                                          ('offline', saved_slot['remote_sim_seen_at'], saved_slot['observed_at'],
                                           saved_slot['observation_source']))
                     self.assertIsNone(records[1]['bank_card_reported_at'])
+                    self.assertIs(records[0]['assignment_eligible'], True)
+                    self.assertIs(records[2]['assignment_available'], False)
                     post(f'bindings/{binding}/actions', {'action': 'retry', 'expected_generation': 1}, 202)
                     current = client.get(f'/api/v1/bindings/{binding}').json()
                     self.assertEqual((current['generation'], current['desired_state']), (2, 'bound'))
                     replacement = post(f'bindings/{binding}/actions',
                                        {**requested, 'action': 'replace', 'expected_generation': 2}, 202)
                     post(f"bindings/{replacement['id']}/actions", {'action': 'discard', 'expected_generation': 1}, 200)
+                    check_availability(True, 'offline')
                     radmin_observation('absent')
                     check_availability(False, 'offline')
+                    self.assertIs(client.get(sim_path).json()['assignment_eligible'], False)
                     unavailable()
 
             asyncio.run(exercise())
