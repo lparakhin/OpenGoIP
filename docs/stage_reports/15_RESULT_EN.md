@@ -742,6 +742,22 @@ The native adapter selects the GSM or UICC command set from the command class wi
 |---|---|
 | SIM-06, SIM-07, SSIM-12 | The two automatic PostgreSQL fixtures and `test_native_usim_accepts_gsm_and_uicc_classes_with_an_explicit_profile` read the same IMSI through both `A0` and `00` in one card session. They cover plain TCP Long Command, encrypted TCP Short Command, and a selected hardware profile. The M26 capture still needs an IMSI read and a fresh gateway cellular registration report. |
 
+## M26 terminal profile and PIN status
+
+The operator supplied APDU13, APDU13-1, the device connection report (control21) and the filtered VPS startup trace for the M26. The gateway reached reset, read EF_ICCID, EF_DIR and EF_PL, and sent `80 10 00 00 12`. The server returned `6D 00` and interpreted the next block starting with `FF FF FF FF 7F` as a command. After the gateway selected the USIM and EF_AD, the empty `00 20 00 01 00` and `00 2C 00 01 00` queries also returned `6D 00`. The captured commands contain no EF_IMSI read or AUTHENTICATE. The subsequent `6C 15` responses give the length of the DF_GSM STATUS data. This sequence does not establish a network rejection.
+
+The [native adapter](../../goipcontrol/native_softsim.py) accepts a complete TERMINAL PROFILE or requests the rest of the block with procedure byte `10`. The [USIM engine](../../goipcore/softsim.py) clears the terminal capabilities at reset. It returns `63 C3` and `63 CA` for the two counter queries. No PIN or PUK value is accepted. These startup operations do not change a file or authentication state. The [provider](../../goipcontrol/softsim_lab.py) still stops automatic recovery after an identity read, authentication or update.
+
+For later registration steps the USIM supports directory-specific short file identifiers, DF_GSM_ACCESS and GSM authentication with P2 `80`. The tests supply these commands after the recorded queries. The hardware trace does not show them. [SoftSIM guide](../SOFTSIM_LAB_EN.md#profiles-and-commands) · [TS 31.102, sections 4 and 7](https://www.3gpp.org/dynareport/31102.htm) · [TS 102 221 counter query examples](https://github.com/onomondo/onomondo-uicc/blob/master/tests/pin/pin_test.ok) · [USIM service table and file references](https://github.com/osmocom/pysim/blob/master/pySim/ts_31_102.py)
+
+| Requirements | Verification |
+|---|---|
+| SIM-06, SIM-07, SSIM-12 | `python3 tools/check_dev.py` passed 161 offline tests and 60 reference tests. [Card engine tests](../../tests/test_softsim.py) cover the startup sequence, repeated counter queries, file access rights, GSM authentication and AKA. `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` passed 10 tests including SQN persistence and response loss. |
+| SIM-06, SIM-07, SSIM-12 | Run `GOIP_TEST_MODULE=test_remote_sim_registration.RemoteSimRegistrationTests.test_native_softsim_admits_enrolled_gateways_without_hardware_profiles bash tools/test_postgres.sh`. This test and the encrypted Short Command and explicit profile variants passed. The [loopback fixtures](../../tests_postgres/test_remote_sim_registration.py) check T=0 framing, IMSI reads, GSM authentication and the startup trace. |
+| UI-02 | The [APDU endpoint](../../goipcontrol/card_diagnostics.py) returns startup metadata for the current assignment only. The [browser checks](../../tools/test_noc_browser.mjs) passed with `GOIP_TEST_MODULE=test_foundation.SettingsTests bash tools/test_postgres.sh --browser`. They distinguish a SELECT from a successful read and check the counter labels. |
+
+Use a fresh card reset to check these changes on the M26. Check for the full IMSI read and a subsequent gateway registration report separately. The offline checks do not establish cellular registration.
+
 ## SoftSIM session file access
 
 The SoftSIM details show the target of each observed SELECT, read, update, and STATUS operation. A rejected SELECT identifies its attempted target. A later READ uses the card's actual selection. The private runtime directory retains summaries for the latest three card sessions. The native relay records metadata only and preserves the card response. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-file-access) · [File diagnostics](../../goipcontrol/card_updates.py)

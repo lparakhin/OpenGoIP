@@ -31613,7 +31613,7 @@
     "/api/v1/lines/{id}/apdu": {
       "get": {
         "summary": "Read recent GoIP card exchanges",
-        "description": "Operator access to the line and the SIM in the exchange is required. The route stores at most 24 entries. Entries can contain APDU headers and status words. The optional wire_hex field contains complete ATR, PPS, procedure bytes, and supported file selection exchanges. An HTTPS administrator session can also see volatile payloads for confirmed EF writes. If the current assignment has no entries, the response can show the previous assignment for the same SIM and line. If the line has no assignment, the response can show the latest released exchange that the operator can access.",
+        "description": "Operator access to the line and the SIM in the exchange is required. The recent trace has at most 24 entries. Entries can contain APDU headers and status words. The optional wire_hex field contains complete ATR, PPS, procedure bytes, and supported file selection exchanges. An HTTPS administrator session can also see volatile payloads for confirmed EF writes. If the current assignment has no entries, the response can show the previous assignment for the same SIM and line. If the line has no assignment, the response can show the latest released exchange that the operator can access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -31628,6 +31628,60 @@
                     "previous_assignment": {
                       "const": true,
                       "description": "The entries belong to an earlier assignment."
+                    },
+                    "startup": {
+                      "type": "array",
+                      "maxItems": 128,
+                      "description": "First events after the latest SoftSIM reset on this assignment. Only headers, status words, metadata and file paths are included.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "minLength": 1
+                          },
+                          "direction": {
+                            "enum": [
+                              "to_card",
+                              "from_card"
+                            ]
+                          },
+                          "kind": {
+                            "enum": [
+                              "reset",
+                              "atr",
+                              "pps",
+                              "command",
+                              "status",
+                              "procedure",
+                              "fragment",
+                              "repeat"
+                            ]
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "code": {
+                            "type": "string",
+                            "maxLength": 14,
+                            "minLength": 1
+                          },
+                          "file_path": {
+                            "type": "string",
+                            "maxLength": 1024,
+                            "description": ""
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "direction",
+                          "kind",
+                          "bytes",
+                          "code"
+                        ]
+                      }
                     },
                     "items": {
                       "type": "array",

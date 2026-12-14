@@ -7,9 +7,11 @@ SoftSIM is an offline `software_sim` provider. The lab uses the same card transp
 | Template revision 1 | Supported behavior |
 |---|---|
 | `gsm-milenage-v1` | GSM SIM filesystem, CLA `A0`, `9Fxx` response staging, and GSM-MILENAGE. `RUN GSM ALGORITHM` accepts a 16-byte RAND. `GET RESPONSE` returns 4-byte SRES and 8-byte Kc. The GSM profile has no SQN state. |
-| `usim-aka-v1` | USIM application selection by AID, file control parameters, and `61xx` response staging. `AUTHENTICATE` accepts the 3G context with RAND and AUTN. It validates MAC-A and SQN. `GET RESPONSE` returns the AKA result or AUTS. |
+| `usim-aka-v1` | USIM application selection by AID, file control parameters, and `61xx` response staging. For the GSM context (`P2=80`), `AUTHENTICATE` takes a length-prefixed RAND and returns length-prefixed SRES and Kc through `GET RESPONSE`. SQN stays unchanged. For the 3G context (`P2=81`), the card validates MAC-A and SQN with RAND and AUTN. A successful response includes Kc for GSM access. A synchronization failure returns AUTS. |
 
-Both templates use direct-convention T=0 and the generated ATR `3B00`. They support short APDUs, basic-channel selection, `GET RESPONSE`, `STATUS`, transparent reads and writes, and absolute record reads and writes for the files that allow them. The card returns status words for an unknown file or command, a wrong offset or length, and an update to a read-only file. The template implements no PIN, logical channels, secure messaging, proactive SIM Toolkit, extended APDUs, or T=1. The bridge uses the explicit `synthetic-t0` profile until device admission establishes the actual modem behavior.
+Both templates use direct-convention T=0 and the generated ATR `3B00`. They support short APDUs, basic-channel selection, `GET RESPONSE`, `STATUS`, transparent reads and writes, and absolute record reads and writes for the files that allow them. The card returns status words for an unknown file or command, a wrong offset or length, and an update to a read-only file. The templates do not support PIN verification or changes, logical channels, secure messaging, proactive SIM Toolkit, extended APDUs, or T=1. The bridge uses the explicit `synthetic-t0` profile until device admission establishes the actual modem behavior.
+
+The USIM accepts `TERMINAL PROFILE` in one block or as a T=0 header followed by the terminal capabilities. Reset clears these capabilities. PIN1 is disabled. The empty `VERIFY PIN` and `UNBLOCK PIN` queries for reference 01 return `63 C3` and `63 CA`. These values indicate three PIN1 attempts and ten PUK1 attempts. The queries do not consume an attempt. A command with a PIN or PUK value cannot unlock the card.
 
 ## Initial files and evidence
 
@@ -21,6 +23,9 @@ These files are the initial laboratory image. A complete minimum image for a bas
 | DF_GSM | EF_IMSI `6F07`, EF_AD `6FAD`, EF_ACC `6F78`, EF_FPLMN `6F7B`, EF_LOCI `6F7E`, EF_Kc `6F20`, EF_PLMNsel `6F30`, EF_HPPLMN `6F31`, EF_BCCH `6F74`, EF_KcGPRS `6F52`, EF_LOCIGPRS `6F53`, EF_Phase `6FAE`, EF_eMLPP `6FB5`, EF_AAeM `6FB6`, and EF_SST `6F38`. EF_SST advertises local SMS storage and SMS parameters. [Card minimum and evidence](SOFTSIM_CARD_MINIMUM_EN.md) |
 | DF_TELECOM | EF_SMS `6F3C` holds two writable records. EF_SMSP `6F42` holds one 28-byte record with the default SMS service centre when configured. EF_SMSS `6F43` holds the last message reference and the memory capacity flag. GHSFVT and GST firmware can intercept some related modem operations locally. [GHSFVT patterns](../research/implementation_spec/evidence/v0_13/g1_local_select_patterns.json) |
 | MF and ADF_USIM | EF_DIR `2F00` advertises AID `A0000000871002`. The USIM template includes EF_PL `2F05` under MF and EF_LI `6F05` and EF_ECC `6FB7` under ADF_USIM. ADF_USIM also contains the identity and location files, EF_Keys `6F08`, EF_KeysPS `6F09`, EF_HPPLMN `6F31`, EF_UST `6F38`, EF_PLMNwAcT `6F60`, EF_PSLOCI `6F73`, EF_eMLPP, EF_AAeM, EF_SMS, EF_SMSP, and EF_SMSS. EF_UST enables SMS storage and SMS parameters. [USIM candidate files](SOFTSIM_CARD_MINIMUM_EN.md#6-proposed-initial-set-of-files) |
+| ADF_USIM/DF_GSM_ACCESS `5F3B` | EF_Kc `4F20` and EF_KcGPRS `4F52` are writable. Each starts with eight `FF` bytes and sequence number `07`. |
+
+EF_UST starts with `01 0A 00 04 21` and eleven zero bytes. It sets services 1, 10, 12, 27 and 38 and the required bit 33. Services 27 and 38 indicate GSM access and GSM security context. File control parameters give the short file identifier in tag `88` when available. Resolve the identifier in the current directory. For example, in ADF_USIM the identifier `03` selects EF_AD and `07` selects EF_IMSI. The same access rules apply to both file addressing methods.
 
 | File | Size in bytes |
 |---|---|
@@ -116,6 +121,8 @@ bash tools/test_postgres.sh --ui
 The crypto tests use 3GPP TS 35.208 test set 1 and the GSM-MILENAGE conversion. The PostgreSQL tests use a synthetic identity and verify encrypted storage, write-only metadata, duplicate exchanges, rollback, restart, rebind, and rotation. Gateway inclusion requires separate GST, GHSFVT, and GS evidence for each modem and transport profile. Network-side subscription and actual GSM registration remain outside the offline result. [MILENAGE standard](https://www.etsi.org/deliver/etsi_ts/135200_135299/135206/19.00.00_60/ts_135206v190000p.pdf) · [GSM-MILENAGE standard](https://www.etsi.org/deliver/etsi_ts/155200_155299/155205/19.00.00_60/ts_155205v190000p.pdf)
 
 ## Inspect file access
+
+Open the line and expand **APDU exchange → SoftSIM startup**. The first 128 events from the current card reset appear in time order. The table shows headers, file paths and status words. **IMSI read confirmed** requires a successful nine-byte read of EF_IMSI at offset zero. A SELECT alone cannot confirm the read. Check the latest cellular registration report separately. Use **Refresh APDU** to update the view. [M26 startup evidence](stage_reports/15_RESULT_EN.md#m26-terminal-profile-and-pin-status)
 
 Open the SoftSIM details and select **Refresh diagnostics** after a test run. **File access by session** lists the targets of the modem's SELECT, READ BINARY, READ RECORD, UPDATE BINARY, UPDATE RECORD, and STATUS commands. Use the card session selector to inspect a session before the latest card reset.
 

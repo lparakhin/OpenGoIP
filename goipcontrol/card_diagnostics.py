@@ -90,7 +90,7 @@ def line_trace(db, user, line_id, *, sim_id=None, updates_dir=None):
     if binding:
         row(db, 'sims', binding['sim_id'], user)
         route = db.execute(
-            'SELECT r.apdu_trace AS items, r.closed_at IS NULL '
+            'SELECT r.apdu_trace AS items, r.softsim_startup_trace AS startup, r.closed_at IS NULL '
             'AND EXISTS (SELECT 1 FROM remote_sim_credentials c WHERE c.device_id=? AND c.ordinal=? '
             'AND c.role=2 AND c.tcp_connection_id=r.line_session) '
             'AND (r.bank_session IS NULL OR EXISTS (SELECT 1 FROM simbank_native_slots n '
@@ -98,8 +98,16 @@ def line_trace(db, user, line_id, *, sim_id=None, updates_dir=None):
             'FROM native_sim_routes r WHERE r.binding_id=? AND r.generation=?',
             (line['device_id'], line['ordinal'], binding['id'], binding['generation']),
         ).fetchone()
-        if route and route['items']:
-            return card_updates.apply_to_trace(updates_dir, line_key, route)
+        if route:
+            startup = route.pop('startup')
+            if startup:
+                # Expose headers, status words and file paths only. Never copy
+                # command bodies, authentication data or saved EF updates.
+                fields = ('at', 'direction', 'kind', 'bytes', 'code', 'file_path')
+                route['startup'] = [{k: entry[k] for k in fields if k in entry}
+                                    for entry in startup[:SOFTSIM_STARTUP_TRACE_LIMIT]]
+            if route['items'] or startup:
+                return card_updates.apply_to_trace(updates_dir, line_key, route)
     scope, values = visibility(db, user, 'bindings')
     previous = db.execute(
         'SELECT r.apdu_trace AS items FROM native_sim_routes r JOIN bindings ON bindings.id=r.binding_id '
@@ -278,7 +286,7 @@ class Trace:
             update = None
             if file is not None and status == b'\x90\x00':
                 entry, contents = file
-                update = write_data(apdu, entry.path[-1])
+                update = write_data(apdu, entry.path[-1], resolved=True)
                 if update is not None:
                     update.update(name=entry.name, path=entry.key, contents_hex=hex_bytes(contents))
                     if self.file_session is not None:
@@ -309,10 +317,16 @@ class Trace:
         )
 
 
-def write_data(apdu, fid):
-    _, ins, p1, p2, size = apdu[:5]
+def write_data(apdu, fid, *, resolved=False):
+    cla, ins, p1, p2, size = apdu[:5]
     if ins not in (0xD6, 0xDC) or not size or len(apdu) != size + 5:
         return None
+    # Only the local card engine can confirm the target of an SFI update.
+    if resolved and cla == 0:
+        if ins == 0xD6 and p1 & 0x80:
+            p1 = 0
+        if ins == 0xDC:
+            p2 &= 7
     if (ins == 0xD6 and p1 & 0x80) or (ins == 0xDC and (p2 != 4 or p1 == 0)):
         return None
     target = {'offset': (p1 << 8) | p2} if ins == 0xD6 else {'record':p1}

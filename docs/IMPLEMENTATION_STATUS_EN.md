@@ -82,6 +82,8 @@ Schema 49 preserves the first 128 SoftSIM exchange events for the current card r
 
 Each admitted native SoftSIM connection can use the GSM and UICC command sets with `usim-aka-v1`. A selected hardware profile can supply the transport behavior. [Stage report](stage_reports/15_RESULT_EN.md#gsm-and-uicc-command-sets-on-the-same-softsim)
 
+The USIM accepts the terminal profile and reports the remaining PIN1 and PUK1 attempts. It supports short file identifiers and the GSM authentication context. The line APDU view shows the first 128 startup events and indicates a full IMSI read when the trace confirms it. Registration on the M26 still requires a new hardware test. [Stage report](stage_reports/15_RESULT_EN.md#m26-terminal-profile-and-pin-status)
+
 The HTTPS administrator view lists the file access attempts that reach SoftSIM in each of the latest three card sessions. It gives the target path, operation, attempt count, rejection count, and last status word. [File access diagnostics](SOFTSIM_LAB_EN.md#inspect-file-access)
 
 New SMBT32 assignments refresh the selected slot and line TCP sessions. The listener sends a C92 enable to each newly authenticated SMBT32 slot. The APDU dialog identifies repeated complete SELECT requests. The physical SIM registration observed on the VPS still requires hardware verification with this sequence. [Stage report](stage_reports/15_RESULT_EN.md#smbt32-reconnect-on-a-new-fixed-assignment)

@@ -14,7 +14,7 @@ from goipcontrol.jobs import QueueError
 from goipcontrol.softsim_lab import CardState, SoftSimError, SoftSimLab
 from goipcontrol.softsim_secrets import SoftSimVault, VaultError
 from goipcore.pcsc_bridge import GoIPSimBridge
-from tests.test_softsim import AUTH_COMMAND, AKA_RESPONSE, KEY, OPC, WATERMARK
+from tests.test_softsim import AUTH_COMMAND, AKA_WITH_KC, KEY, OPC, WATERMARK
 
 from test_foundation import PostgresCase
 from test_sim_control import SimFixture
@@ -252,8 +252,8 @@ class SoftSimTests(SimFixture):
         self.assertEqual(bridge.transmit(SELECT_FPLMN), b'\x90\x00')
         self.assertEqual(bridge.transmit(UPDATE_FPLMN), b'\x90\x00')
         self.assertEqual(bridge.transmit(READ_FPLMN), bytes.fromhex('0302019000'))
-        self.assertEqual(card.exchange(card.epoch, 50, AUTH_COMMAND), b'\x61\x2c')
-        self.assertEqual(card.exchange(card.epoch, 50, AUTH_COMMAND), b'\x61\x2c')
+        self.assertEqual(card.exchange(card.epoch, 50, AUTH_COMMAND), b'\x61\x35')
+        self.assertEqual(card.exchange(card.epoch, 50, AUTH_COMMAND), b'\x61\x35')
         self.assertEqual(self.auth_row(sim), {'last_sqn': WATERMARK, 'state_version': 1})
         with Connection(self.settings) as db, self.assertRaises(psycopg.IntegrityError):
             db.execute('UPDATE softsim_auth_state SET last_sqn=last_sqn-1,state_version=state_version+1 WHERE sim_id=?', (sim,))
@@ -270,7 +270,7 @@ class SoftSimTests(SimFixture):
         self.assertEqual(replacement.reset(), b'\x3b\x00')
         with self.assertRaisesRegex(SoftSimError, 'stale'):
             card.exchange(card.epoch, 50, AUTH_COMMAND)
-        self.assertEqual(replacement.transmit(bytes.fromhex('00c000002c')), b'\x69\x85')
+        self.assertEqual(replacement.transmit(bytes.fromhex('00c0000035')), b'\x69\x85')
         self.assertEqual(replacement.transmit(SELECT_USIM), b'\x90\x00')
         self.assertEqual(replacement.transmit(AUTH_COMMAND), b'\x61\x10')
         self.assertEqual(replacement.transmit(bytes.fromhex('00c0000010'))[:2], b'\xdc\x0e')
@@ -354,8 +354,8 @@ class SoftSimTests(SimFixture):
             card.transmit(AUTH_COMMAND)
         card.reset()
         card.transmit(SELECT_USIM)
-        self.assertEqual(card.transmit(AUTH_COMMAND), b'\x61\x2c')
-        self.assertEqual(card.transmit(bytes.fromhex('00c000002c')), AKA_RESPONSE + b'\x90\x00')
+        self.assertEqual(card.transmit(AUTH_COMMAND), b'\x61\x35')
+        self.assertEqual(card.transmit(bytes.fromhex('00c0000035')), AKA_WITH_KC + b'\x90\x00')
         self.post(f'software-sims/{sim}/credentials', {'expected_revision': 2, 'ki': '01' * 16, 'opc': '02' * 16}, status=409)
         self.post(f'software-sims/{sim}/actions', {'action': 'disable', 'expected_revision': 2})
         self.post(f'software-sims/{sim}/credentials', {'expected_revision': 3, 'ki': '01' * 16, 'opc': '02' * 16})

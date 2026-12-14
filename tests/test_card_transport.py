@@ -2,8 +2,9 @@ from hashlib import sha256
 import json
 import unittest
 
-from goipcontrol.card_diagnostics import SOFTSIM_STARTUP_TRACE_LIMIT, Trace
+from goipcontrol.card_diagnostics import SOFTSIM_STARTUP_TRACE_LIMIT, Trace, write_data
 from goipcore.card_transport import ATR, T0Command, response_apdu, short_apdu
+from goipcore.softsim import GSM_ACCESS, USIM_TEMPLATE
 from tools.sim_startup_capture import summarize
 
 
@@ -108,6 +109,21 @@ class CardTransportTests(unittest.TestCase):
         self.assertEqual(len(trace.updates), 2)
         self.assertEqual(trace.updates[-1]['written_hex'], 'AB')
         self.assertNotIn('contents_hex', trace.updates[-1])
+
+    def test_only_a_resolved_softsim_sfi_write_reports_the_file_offset(self):
+        trace = Trace()
+        trace.reset(local=True)
+        entry = USIM_TEMPLATE.locate(GSM_ACCESS + (0x4F20,))
+        command = bytes.fromhex('00d681080102')
+        self.assertIsNone(write_data(command, 0x6F07))
+        value = entry.data[:8] + b'\x02'
+        ok = b'\x90\x00'
+        trace.local_exchange(command, ok, (command, ok, (entry, value)), ('write', entry.key, entry.name, ok))
+        update, = trace.updates
+        self.assertEqual(update['offset'], 8)
+        self.assertEqual(update['path'], '3F00/7FFF/5F3B/4F20')
+        self.assertEqual(update['contents_hex'], 'FF FF FF FF FF FF FF FF 02')
+        self.assertNotIn(update['contents_hex'], json.dumps(trace.softsim_startup))
 
     def test_file_access_distinguishes_length_negotiation_from_missing_file(self):
         trace = Trace()
