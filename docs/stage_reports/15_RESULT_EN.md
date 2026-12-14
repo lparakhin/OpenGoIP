@@ -670,6 +670,14 @@ The GHSFVT GoIP-1 UDP dispatcher supports AT sessions through the SMS Server. Th
 
 The browser check verifies the default switches, scan progress and results with the same job ID, selection directly from each list, an empty or failed search, and return to **Automatic**. The registration check blocks manual BCCH selection until a current GSM report confirms registration. The PostgreSQL test checks that loss of registration blocks a queued BCCH scan before transmission and still permits unlock.
 
+### Automatic selection and current settings
+
+APDU12 shows a December 8 result next to a pending December 14 request. The screenshot does not establish the final modem response. The [GoIP-1 registration handler](../../research/firmware_analysis/results/g1_ata/annotated/00015f9c_FUN_00015f9c.c#L104) uses `AT+COPS=0` for automatic operator selection. The [Fibocom AT reference](../../research/modems/documents/Fibocom_G600_AT_manual.pdf#page=148) describes selection and registration in sections 9.1.5 and 9.1.3.
+
+ATREF-006, ATREF-007, UI-02. The HTTPS administrator view sends one read per control when the line opens. It waits for the exclusive radio job on that line before the next request. Regular status polls read the database. Returning from a search with no selection preserves a confirmed automatic setting. After an uncertain change, the view requests a fresh reading once. A more recent GSM report from the gateway updates the displayed registration. A newer modem report of a network search blocks manual BCCH selection until registration resumes.
+
+`GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh --ui` passed 15 PostgreSQL tests and the portal DOM check. The Chromium radio tests in `GOIP_TEST_MODULE=test_foundation.SettingsTests bash tools/test_postgres.sh --browser` verified both possible modes after a lost reply. They also verified manual selection, return to automatic selection, cancellation of a search, and opening an offline line. `python3 tools/check_dev.py` and `npm run check:portal` passed. Verification on a physical G610 is pending.
+
 ## Automatic native SoftSIM
 
 The gateway can use its existing authenticated Remote SIM enrollment for a local T=0 SoftSIM. Ordinary TCP uses Long Command. TCP with RC4 supplies frame lengths and also supports Short Command. The screenshot of the new one-line gateway shows GHSFVT-1.1-68-9 with the M26FBR03A01_RSIM modem. The corresponding firmware includes an M26 branch that handles the ATR locally. A server reset response and an identity read are separate events. The cellular registration badge still uses the gateway's network report. [Firmware modem selection](../../research/firmware_analysis/results/g1_smb_module/annotated/0000e01c_FUN_0000e01c.c#L72) · [Firmware ATR handling](../../research/firmware_analysis/results/g1_smb_module/annotated/0000c548_FUN_0000c548.c#L13) · [SoftSIM guide](../SOFTSIM_LAB_EN.md#assign-softsim-to-an-enrolled-goip-line)

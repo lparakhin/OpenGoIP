@@ -104,12 +104,14 @@ The guidelines are provided by direct reference. Their text has not been reprint
 
 ## GoIP-1 radio settings
 
-Sign in as an administrator over HTTPS. In **GoIP lines**, open a line that uses the GHSFVT-1.1-68-2 GoIP-1 with G610 profile. The line must have a current SMS Server registration. **Radio selection** shows **Automatic** by default and shows a manual setting when the modem has confirmed it. Use **Read current** to request the current setting.
+Sign in as an administrator over HTTPS. In **GoIP lines**, open a line that uses the GHSFVT-1.1-68-2 GoIP-1 with G610 profile. The line must have a current SMS Server registration. When you open the line, **Radio selection** reads the operator mode and GSM registration (`AT+COPS?` and `AT+CREG?`). It then reads the BCCH setting (`AT+GTBCCH?`). These queries preserve the selected network and channel. If a radio job is in progress, the portal waits for it to finish. The portal identifies previous settings as **Last report** if the new reading fails.
 
 - **Network operator.** Turn off **Automatic** to send `AT+COPS=?` and find visible operators. The search can take up to three minutes. Select an available operator to start registration. The result shows the circuit-switched registration state when the modem reports it.
 - **BCCH channel.** After the gateway reports GSM registration, turn off **Automatic** to send `AT+GTBCCH=?` and find visible channels. Select a channel to lock it. If the modem reports an active lock, turn on **Automatic** to release the lock. Turn it off again to start a new search.
 
-Use **Search again** to repeat a scan. Turn on **Automatic** to return selection to the modem. The BCCH control can release a lock after loss of GSM registration.
+Use **Search again** to repeat a scan. If you opened a list in automatic mode and did not select an item, turn on **Automatic** to close the list. If the modem has a manual setting, turning on **Automatic** sends `AT+COPS=0` for the network or `AT+GTBCCH=0` for the channel. The BCCH control can release a lock after loss of GSM registration.
+
+The switch shows the confirmed mode after a change. The modem can stay on the same operator in automatic mode. Check GSM registration separately. A newer **Gateway** report updates the registration status while the line is open. If the outcome of a change is unknown, the open line requests one more reading. It does not repeat the selection command.
 
 These controls change the running modem state. The GoIP firmware can apply its saved profile again after a restart. Manual selection and changes to BCCH can interrupt registration. The job reports the modem readback and its timestamp. [G610 guide, section 8.1](../research/web/Fibocom_G600_G610_AT_ADD.html#p121) · [GoIP-1 UDP dispatcher](../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L831)
 

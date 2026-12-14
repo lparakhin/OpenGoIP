@@ -12937,7 +12937,7 @@
     "/api/v1/lines/{id}/radio": {
       "get": {
         "summary": "Inspect GoIP-1 line radio controls",
-        "description": "Requires an HTTPS administrator session. Returns recent radio jobs and observed modem settings.",
+        "description": "Requires an HTTPS administrator session. Returns recent radio jobs, modem settings and the latest valid GSM report from the gateway. This request sends no commands to the modem.",
         "responses": {
           "200": {
             "description": "Success",
@@ -12953,6 +12953,43 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "gateway_report": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "registration": {
+                              "type": "string",
+                              "enum": [
+                                "registered",
+                                "not_registered"
+                              ],
+                              "minLength": 1
+                            },
+                            "observed_at": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "format": "date-time",
+                              "minLength": 1
+                            },
+                            "operator_name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "registration",
+                            "observed_at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "bcch_manual_available": {
@@ -13054,6 +13091,7 @@
                   "required": [
                     "available",
                     "bcch_manual_available",
+                    "gateway_report",
                     "operations",
                     "observed"
                   ]

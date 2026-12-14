@@ -25,16 +25,19 @@ def needs_bcch_registration(request):
     return request['target'] == 'bcch' and (request['action'] == 'scan' or request.get('mode') == 'manual')
 
 
-def bcch_registration_ready(db, line_id):
-    report = binding_reports(db, [line_id]).get(line_id, {})
+def bcch_registration_ready(db, line_id, report=None):
+    if report is None:
+        report = binding_reports(db, [line_id]).get(line_id, {})
     if report.get('line_gsm_state') != 'registered':
         return False
     change = db.execute(
         "SELECT r.observation->>'registration' AS registration FROM jobs j "
         'LEFT JOIN line_radio_results r ON r.job_id=j.id '
         "WHERE j.target_id=? AND j.kind='radio.control' AND j.payload::jsonb->>'target'='operator' "
-        "AND j.payload::jsonb->>'action'='apply' AND COALESCE(r.observed_at,j.created_at::timestamptz)>?::timestamptz "
-        "AND (r.observed_at IS NOT NULL OR j.status='unknown') ORDER BY j._row_order DESC LIMIT 1",
+        "AND COALESCE(r.observed_at,j.created_at::timestamptz)>?::timestamptz "
+        "AND ((j.payload::jsonb->>'action'='apply' AND (r.observed_at IS NOT NULL OR j.status='unknown')) "
+        "OR (j.payload::jsonb->>'action'='read' AND j.status='succeeded' AND jsonb_exists(r.observation,'registration'))) "
+        "ORDER BY j._row_order DESC LIMIT 1",
         (line_id, report['line_observed_at']),
     ).fetchone()
     return change is None or change['registration'] in ('1', '5')
@@ -147,6 +150,18 @@ class NativeRadio:
             run.remaining = deque(('AT+COPS=3,0',))
             return self.step(db, run)
         return self.close(run, outcome, reason)
+
+    @staticmethod
+    def timeout_reason(run):
+        if run.phase == 'starting':
+            return 'The gateway did not confirm the AT session in time.'
+        if run.pending:
+            return 'The modem output has missing packets.'
+        if run.command == 'AT+COPS=0':
+            return 'The modem did not confirm automatic operator selection in time.'
+        if run.command in ('AT+COPS?', 'AT+CREG?', 'AT+GTBCCH?'):
+            return f'The modem did not complete {run.command} in time.'
+        return 'The modem did not return a complete response in time.'
 
     def step(self, db, run):
         if not run.remaining:
@@ -280,7 +295,7 @@ class NativeRadio:
             elif now >= run.deadline and run.phase == 'closing':
                 self.finalize(db, run, *run.outcome)
             elif now >= run.deadline:
-                packets = self.fail(db, run, 'unknown', 'The modem did not return a complete response in time.')
+                packets = self.fail(db, run, 'unknown', self.timeout_reason(run))
                 outgoing.extend((packet, run.peer) for packet in packets)
             else:
                 run.keepalive = now + KEEPALIVE_SECONDS
