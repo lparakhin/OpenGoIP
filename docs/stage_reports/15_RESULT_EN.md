@@ -662,7 +662,7 @@ The GHSFVT GoIP-1 UDP dispatcher supports AT sessions through the SMS Server. Th
 |---|---|
 | ATREF-006, ATREF-007, UI-02 | `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` exercises both scans, Manual and Auto readback, password and endpoint checks, reordered output, and a timeout with no replay. `GOIP_TEST_MODULE=test_foundation bash tools/test_postgres.sh --browser` checks migration and uses Chromium to select results and apply settings. Validation on the physical G610 is pending. |
 
-The browser check waits for each scan to start, then delivers the result with the same job ID. It verifies both visible lists and checks that a current-setting read preserves the prior scan error. The PostgreSQL check verifies the reported result count and an empty operator scan.
+The browser check verifies the default switches, scan progress and results with the same job ID, selection directly from each list, an empty or failed search, and return to **Automatic**. The registration check blocks manual BCCH selection until a current GSM report confirms registration. The PostgreSQL test checks that loss of registration blocks a queued BCCH scan before transmission and still permits unlock.
 
 ## Automatic native SoftSIM
 

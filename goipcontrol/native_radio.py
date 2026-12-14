@@ -9,6 +9,7 @@ from time import monotonic
 from goipcore import radio_wire
 
 from .external_auth import dispatch_allowed
+from .gateway_sim import binding_reports
 from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
 from .sms_lab import Admission, admitted_session
 
@@ -17,6 +18,26 @@ KEEPALIVE_SECONDS = 5
 SESSION_SECONDS = 270
 OUTPUT_WINDOW = 128
 MAX_LINES = 128
+BCCH_REGISTRATION_REQUIRED = 'BCCH selection requires a current GSM registration report.'
+
+
+def needs_bcch_registration(request):
+    return request['target'] == 'bcch' and (request['action'] == 'scan' or request.get('mode') == 'manual')
+
+
+def bcch_registration_ready(db, line_id):
+    report = binding_reports(db, [line_id]).get(line_id, {})
+    if report.get('line_gsm_state') != 'registered':
+        return False
+    change = db.execute(
+        "SELECT r.observation->>'registration' AS registration FROM jobs j "
+        'LEFT JOIN line_radio_results r ON r.job_id=j.id '
+        "WHERE j.target_id=? AND j.kind='radio.control' AND j.payload::jsonb->>'target'='operator' "
+        "AND j.payload::jsonb->>'action'='apply' AND COALESCE(r.observed_at,j.created_at::timestamptz)>?::timestamptz "
+        "AND (r.observed_at IS NOT NULL OR j.status='unknown') ORDER BY j._row_order DESC LIMIT 1",
+        (line_id, report['line_observed_at']),
+    ).fetchone()
+    return change is None or change['registration'] in ('1', '5')
 
 
 def new_id(db):
@@ -70,11 +91,15 @@ class NativeRadio:
             close_attempt(db, lease.attempt_id, 'failed', require_lease=True)
             change_status(db, lease.job_id, 'failed', 'A fresh SMS Server session with a valid radio password is required.')
             return ()
+        request = json.loads(record['payload'])
+        if needs_bcch_registration(request) and not bcch_registration_ready(db, admission.line_id):
+            close_attempt(db, lease.attempt_id, 'failed', require_lease=True)
+            change_status(db, lease.job_id, 'failed', BCCH_REGISTRATION_REQUIRED)
+            return ()
         if not start_attempt(db, lease):
             return ()
         db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '285 seconds' WHERE id=?",
                    (lease.attempt_id,))
-        request = json.loads(record['payload'])
         now = monotonic()
         run = Run(lease.job_id, lease.attempt_id, admission, session_key, peer, session['epoch'], new_id(db),
                   request, deque(radio_wire.commands(request)), now + SESSION_SECONDS,

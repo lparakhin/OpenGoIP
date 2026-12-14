@@ -306,6 +306,24 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertTrue(admin.get(url).json()['available'])
             write(path, {'target': 'operator', 'action': 'apply', 'mode': 'manual', 'value': 'ATZ'}, expected=422)
             write(path, {'target': 'bcch', 'action': 'apply', 'mode': 'manual', 'value': True}, expected=422)
+            bcch_scan = {'target': 'bcch', 'action': 'scan'}
+            bcch_manual = {'target': 'bcch', 'action': 'apply', 'mode': 'manual', 'value': 115}
+
+            def keepalive(sequence, status):
+                packet = (f'req:{sequence};id:fixture-line;pass:fixture-sms-key;'
+                          f'imsi:250010123456789;gsm_status:{status};').encode()
+                self.assertIsNotNone(gateway_listener.sms_registration(
+                    self.settings, bytes.fromhex('a1' * 32), packet, *peer))
+
+            self.assertTrue(admin.get(url).json()['bcch_manual_available'])
+            blocked = write(path, bcch_scan, expected=202)
+            keepalive(72, 'LOGOUT')
+            self.assertEqual(worker.poll(), [])
+            self.assertEqual(admin.get('/api/v1/jobs/' + blocked['job_id']).json()['status'], 'failed')
+            self.assertFalse(admin.get(url).json()['bcch_manual_available'])
+            write(path, bcch_scan, expected=409)
+            write(path, bcch_manual, expected=409)
+            keepalive(73, 'LOGIN')
             scan = {'target': 'operator', 'action': 'scan'}
             request = write(path, scan, expected=202, idem='radio-scan')
             self.assertEqual(write(path, scan, expected=202, idem='radio-scan')['job_id'], request['job_id'])
@@ -358,10 +376,14 @@ class GatewayRegistrationTests(PostgresCase):
             result = exercise(manual, [
                 (b'AT+COPS=1,2,"00101"', b''), (b'AT+COPS=3,2', b''),
                 (b'AT+COPS?', b'+COPS: 1,2,"00101",0\r\n'), (b'AT+COPS=3,0', b''),
-                (b'AT+CREG?', b'+CREG: 2,1,"0004","0010"\r\n'),
+                (b'AT+CREG?', b'+CREG: 2,2\r\n'),
             ])
             self.assertEqual(result['status'], 'succeeded')
             self.assertEqual(admin.get(url).json()['observed'][0]['observation']['value'], '00101')
+            self.assertFalse(admin.get(url).json()['bcch_manual_available'])
+            write(path, bcch_scan, expected=409)
+            keepalive(74, 'LOGIN')
+            self.assertTrue(admin.get(url).json()['bcch_manual_available'])
             empty = exercise(scan, [(b'AT+COPS=?', b'+COPS: ,,(0-4),(0-2)\r\n')])
             self.assertEqual(empty['reason'], 'The modem reported no operators.')
             self.assertEqual(admin.get(url).json()['operations'][0]['observation']['operators'], [])
@@ -371,7 +393,6 @@ class GatewayRegistrationTests(PostgresCase):
             ])
             self.assertEqual(result['status'], 'succeeded')
 
-            bcch_scan = {'target': 'bcch', 'action': 'scan'}
             self.assertEqual(exercise(bcch_scan, [(b'AT+GTBCCH=?', b'+BCCH: (0,1,2),LOCKED\r\n')])['status'],
                              'failed')
             result = exercise({'target': 'bcch', 'action': 'apply', 'mode': 'auto'}, [
@@ -381,7 +402,7 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(exercise(bcch_scan, [(b'AT+GTBCCH=?', b'+BCCH: (0,1,2),115,113,123,0\r\n')])['status'],
                              'succeeded')
             self.assertEqual(admin.get(url).json()['operations'][0]['observation']['channels'], [0, 113, 115, 123])
-            result = exercise({'target': 'bcch', 'action': 'apply', 'mode': 'manual', 'value': 115}, [
+            result = exercise(bcch_manual, [
                 (b'AT+GTBCCH=0', b''), (b'AT+GTBCCH=1,115', b'+BCCH: LOCK SUCCESS\r\n'),
                 (b'AT+GTBCCH?', b'+BCCH: 115,MCC:001,MNC:01,LAC:0004,CELL ID:0010\r\n'),
             ])
@@ -390,6 +411,8 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(states['bcch'], {'mode': 'manual', 'value': 115})
             self.assertEqual(states['operator']['registration'], 5)
 
+            keepalive(75, 'LOGOUT')
+            self.assertFalse(admin.get(url).json()['bcch_manual_available'])
             pending = write(path, {'target': 'bcch', 'action': 'apply', 'mode': 'auto'}, expected=202)
             session, packet = start()
             self.assertEqual(packet.split()[2], b'AT+GTBCCH=0')
