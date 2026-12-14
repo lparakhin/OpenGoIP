@@ -90,13 +90,28 @@ def sms_files(parent):
     )
 
 
+ADN_RECORD = b'\xff' * 30
+
+
+def phonebook_files(parent):
+    directory = parent + (0x5F3A,)
+    adn = 0x4F3A
+    # A Type 1 reference links each PBR set to its ADN file in this directory.
+    pbr = tlv(0xA8, tlv(0xC0, adn.to_bytes(2, 'big'))).ljust(32, b'\xff')
+    return (
+        File(directory, 'DF_PHONEBOOK'),
+        File(directory + (0x4F30,), 'EF_PBR', pbr, record=len(pbr)),
+        File(directory + (adn,), 'EF_ADN', ADN_RECORD, writable=True, record=len(ADN_RECORD)),
+    )
+
+
 COMMON = (File(MF, 'MF'), File(MF + (0x2FE2,), 'EF_ICCID', bytes(10), identity='iccid'))
 PACKET_LOCATION = b'\xff' * 13 + b'\x01'
 GSM_KEY_CONTEXT = b'\xff' * 8 + b'\x07'
 USIM_KEY_CONTEXT = b'\x07' + b'\xff' * 32
 
 # TS 51.011 sections 10.3 and 10.5, and TS 31.102 section 4.2.
-# Optional files have neutral defaults. Their service flags remain disabled.
+# Optional files start with empty data or the structure required by their service.
 GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
     File(GSM, 'DF_GSM'), File(TELECOM, 'DF_TELECOM'), *identity_files(GSM),
     File(GSM + (0x6F20,), 'EF_Kc', GSM_KEY_CONTEXT, writable=True),
@@ -113,18 +128,26 @@ GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
 ))
 USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
     File(MF + (0x2F00,), 'EF_DIR', tlv(0x61, tlv(0x4F, USIM_AID)).ljust(32, b'\xff'), record=32),
-    File(MF + (0x2F05,), 'EF_PL', b'\xff\xff'),
+    File(MF + (0x2F05,), 'EF_PL', b'\xff\xff', writable=True),
+    File(GSM, 'DF_GSM'),
+    File(GSM + (0x6F11,), 'EF_VMWI_CPHS', b'\x55', writable=True),
+    File(GSM + (0x6F13,), 'EF_CFF_CPHS', b'\x55', writable=True),
+    File(TELECOM, 'DF_TELECOM'),
+    File(TELECOM + (0x6F3A,), 'EF_ADN', ADN_RECORD, writable=True, record=len(ADN_RECORD)),
+    *phonebook_files(TELECOM),
     File(USIM, 'ADF_USIM'), *identity_files(USIM),
-    File(USIM + (0x6F05,), 'EF_LI', b'\xff\xff'),
+    *phonebook_files(USIM),
+    File(USIM + (0x6F05,), 'EF_LI', b'\xff\xff', writable=True),
     File(USIM + (0x6F08,), 'EF_Keys', USIM_KEY_CONTEXT, writable=True),
     File(USIM + (0x6F09,), 'EF_KeysPS', USIM_KEY_CONTEXT, writable=True),
     File(USIM + (0x6F31,), 'EF_HPPLMN', b'\x0a'),
-    File(USIM + (0x6F38,), 'EF_UST', b'\x00\x0a' + bytes(14)),
+    File(USIM + (0x6F38,), 'EF_UST', b'\x01\x0a' + bytes(14)),
     File(USIM + (0x6F60,), 'EF_PLMNwAcT', b'\xff\xff\xff\x00\x00' * 8, writable=True),
     File(USIM + (0x6F73,), 'EF_PSLOCI', PACKET_LOCATION, writable=True),
     File(USIM + (0x6FB5,), 'EF_eMLPP', bytes(2)),
     File(USIM + (0x6FB6,), 'EF_AAeM', bytes(1)),
     File(USIM + (0x6FB7,), 'EF_ECC', b'\xff' * 4, record=4),
+    File(USIM + (0x6FC8,), 'EF_EXT6', b'\x00' + b'\xff' * 12, writable=True, record=13),
     *sms_files(USIM),
 ))
 TEMPLATES = {template.id: template for template in (GSM_TEMPLATE, USIM_TEMPLATE)}
@@ -157,6 +180,7 @@ class APDU:
 class Selection:
     current: tuple[int, ...] = MF
     pending: bytes = field(default=b'', repr=False)
+    usim_selected: bool = False
 
 
 class CardEngine:
@@ -262,12 +286,14 @@ class CardEngine:
         if path is None:
             return b'\x6a\x86' if command.p1 == 4 else b'\x67\x00'
         if (command.p1 == 0 and path == USIM and cwd != USIM
-                or command.p1 in (8, 9) and path[:2] == USIM and cwd[:2] != USIM):
+                or command.p1 in (8, 9) and path[:2] == USIM and not selection.usim_selected):
             return b'\x6a\x82'
         target = self.template.locate(path)
         if not target:
             return b'\x94\x04' if self.gsm else b'\x6a\x82'
         selection.current = path
+        if command.p1 == 4:
+            selection.usim_selected = True
         if command.p2 == 12:
             return OK
         return self.stage(selection, self.describe(target))
@@ -295,7 +321,9 @@ class CardEngine:
             descriptor = b'\x41\x21'
             if entry.record:
                 descriptor = b'\x42\x21' + entry.record.to_bytes(2, 'big') + bytes([len(entry.data) // entry.record])
-            access = b'\x03\x00' if entry.writable else b'\x01\x00'
+            # Compact access conditions use one security byte per operation.
+            # PIN1 is disabled and administrative commands are unavailable.
+            access = b'\x03\x00\x00' if entry.writable else b'\x01\x00'
             value = tlv(0x82, descriptor) + tlv(0x83, fid) + tlv(0x80, size) + tlv(0x8A, b'\x05') + tlv(0x8C, access)
         return tlv(0x62, value)
 
@@ -354,7 +382,8 @@ class CardEngine:
         return data[offset:offset + length] + OK
 
     def authenticate(self, selection, state, current, command):
-        if current.path[:2] != self.template.application:
+        application_selected = current.path[:2] == GSM if self.gsm else selection.usim_selected
+        if not application_selected:
             return b'\x98\x08' if self.gsm else b'\x69\x85'
         if (command.p1, command.p2) != (0, 0 if self.gsm else 0x81):
             return b'\x6a\x86'

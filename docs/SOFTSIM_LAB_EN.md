@@ -38,6 +38,28 @@ The GSM BCCH bitmap starts empty. The eMLPP level and automatic answer masks sta
 
 The initial image uses unused PLMN entries and an invalid location state. `UPDATE BINARY` and `UPDATE RECORD` preserve the exact mutable file bytes. Reset and rebind preserve these files. Cell identity and serving network remain separate observations. The bridge preserves card bytes and leaves the gateway's local conversions to its firmware. [Native transport behavior](NATIVE_SIM_PROTOCOL_SPEC_EN.md)
 
+### M26 startup file access
+
+The APDU8 session lists 13 targets. The modem reads EF_ICCID, EF_DIR, EF_PL, EF_ECC, and EF_LI. It selects EF_AD and probes the two phone books, legacy EF_ADN, EF_EXT6, and the CPHS flags. The trace also shows STATUS on ADF_USIM. EF_IMSI is included below for follow-up after the startup reads.
+
+| Target | Presence rule | SoftSIM initial contents | Standard READ / UPDATE |
+|---|---|---|---|
+| MF/EF_ICCID `2FE2` | Mandatory on a UICC | 10-byte packed decimal ICCID from the profile, with `F` padding as applicable | ALWAYS / NEVER |
+| MF/EF_DIR `2F00` | Required for a UICC that contains a selectable USIM | One 32-byte application template record for the configured USIM AID, with `FF` padding | ALWAYS / ADM |
+| MF/EF_PL `2F05` | Optional UICC file | 2 bytes `FF FF`, an unused language entry | ALWAYS / PIN |
+| ADF_USIM `7FFF` | Required for USIM | Application AID `A0000000871002`. Select the application by name | Directory selection and status |
+| ADF_USIM/EF_ECC `6FB7` | Mandatory USIM file | One 4-byte unused record `FF FF FF FF` | ALWAYS / ADM |
+| ADF_USIM/EF_LI `6F05` | Optional USIM file | 2 bytes `FF FF`, an unused language entry | ALWAYS / PIN |
+| ADF_USIM/EF_AD `6FAD` | Mandatory USIM file | 4 bytes `00 00 00 nn`. The last byte gives the configured MNC length or `FF` when unset | ALWAYS / ADM |
+| ADF_USIM/EF_IMSI `6F07` | Mandatory USIM file | 9 bytes with the IMSI from the profile, including the length and parity fields | PIN / ADM |
+| DF_TELECOM/DF_PHONEBOOK/EF_PBR and ADF_USIM/DF_PHONEBOOK/EF_PBR `5F3A/4F30` | Mandatory within each implemented phone book | One 32-byte record. The Type 1 object `A8 04 C0 02 4F 3A` references the ADN in the same directory. Remaining bytes are `FF` | PIN / ADM |
+| EF_ADN `4F3A` in each DF_PHONEBOOK | Required by the PBR reference in this profile | One 30-byte empty record, all `FF`. A populated record has a 16-byte alpha field and 14 bytes for number and metadata | PIN / PIN |
+| DF_TELECOM/EF_ADN `7F10/6F3A` | Optional legacy SIM ADN service | One separate 30-byte empty record, all `FF` | CHV1 / CHV1 for active ADN |
+| ADF_USIM/EF_EXT6 `6FC8` | Conditional on the mailbox dialling number service, USIM service 47 | One 13-byte unused extension record, `00` followed by 12 bytes of `FF` | PIN / PIN |
+| DF_GSM/EF_CFF_CPHS `7F20/6F13` and EF_VMWI_CPHS `7F20/6F11` | CPHS compatibility files | 1 byte `55` in each file. Each nibble starts with its indicator clear | PIN1 / PIN1 in this compatibility profile |
+
+PIN and CHV1 conditions for these files permit access in the default SoftSIM profile with PIN1 disabled. ADM updates return `69 82` in this profile. The USIM service table enables local phone book service 1. EF_EXT6 is available as an empty compatibility record and service 47 stays disabled. Each ADN record has its own file path and storage. CPHS defines CFF and VMWI separately from the 3GPP file tables. [3GPP TS 31.102, sections 4.2 and 4.4.2](https://www.3gpp.org/dynareport/31102.htm) · [3GPP TS 51.011, section 10.5.1](https://www.3gpp.org/dynareport/51011.htm) · [ETSI TS 102 221, sections 11 and 13](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/18.00.00_60/ts_102221v180000p.pdf) · [TCA profile access rules in pySim](https://github.com/osmocom/pysim/blob/master/pySim/esim/saip/templates.py) · [Android CPHS flag handling](https://github.com/LineageOS/android_frameworks_opt_telephony/blob/lineage-22.2/src/java/com/android/internal/telephony/uicc/SIMRecords.java)
+
 ## Provision a laboratory card
 
 1. Apply the PostgreSQL migrations. On a native installation, the installer adds `GOIP_SOFTSIM_WRAPPING_KEY` when the SoftSIM store is empty and the key is absent. On other installations, give the portal and offline worker the same separate 256-bit hexadecimal key through the deployment secret store. Keep a private copy of the key separately from the database backup.

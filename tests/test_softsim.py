@@ -193,7 +193,45 @@ class CardEngineTests(unittest.TestCase):
                 self.assertIn(bytes.fromhex(f'800200{len(contents) // 2:02x}'), fcp)
                 self.assertEqual(tx(read), bytes.fromhex(contents + '9000'))
         self.assertEqual(tx('00b2020404'), b'\x6a\x83')
-        self.assertEqual(tx('00a40804067fff5f3a4f30'), b'\x6a\x82')
-        self.assertEqual(tx('00a40804047fff6fc8'), b'\x6a\x82')
         self.assertEqual(tx('00a40804047fff6f07')[0], 0x61)
         self.assertEqual(tx('00b0000009'), bytes.fromhex('0809101010325476989000'))
+
+    def test_usim_compatibility_files_and_update_access(self):
+        tx, state = self.run_card(USIM_TEMPLATE)
+        pbr = bytes.fromhex('a804c0024f3a').ljust(32, b'\xff')
+        adn = b'\xff' * 30
+        extension = b'\x00' + b'\xff' * 12
+        self.assertEqual(tx('00a40804067fff5f3a4f30'), b'\x6a\x82')
+        self.assertEqual(tx('00a4040c07a0000000871002'), b'\x90\x00')
+        for path, read, contents in (
+            ('7f206f13', '00b0000001', b'\x55'),
+            ('7fff6fc8', '00b201040d', extension),
+            ('7f105f3a4f30', '00b2010420', pbr),
+            ('7fff5f3a4f30', '00b2010420', pbr),
+            ('7f106f3a', '00b201041e', adn),
+            ('7f206f11', '00b0000001', b'\x55'),
+        ):
+            with self.subTest(path=path):
+                response = tx(f'00a40804{len(path) // 2:02x}' + path)
+                self.assertEqual(response[0], 0x61)
+                fcp = tx(bytes([0, 0xc0, 0, 0, response[1]]))
+                self.assertIn(bytes([0x80, 2, 0, len(contents)]), fcp)
+                self.assertEqual(tx(read), contents + b'\x90\x00')
+        for path in ('7f105f3a', '7fff5f3a'):
+            self.assertEqual(tx('00a4080c06' + path + '4f30'), b'\x90\x00')
+            self.assertEqual(tx(bytes.fromhex('00dc010420') + bytes(32)), b'\x69\x82')
+            self.assertEqual(tx('00a4000c024f3a'), b'\x90\x00')
+            self.assertEqual(tx('00b201041e'), adn + b'\x90\x00')
+        self.assertEqual(tx(bytes.fromhex('00dc01041e') + b'A' + adn[1:]), b'\x90\x00')
+        self.assertEqual(tx('00a4080c067f105f3a4f3a'), b'\x90\x00')
+        self.assertEqual(tx('00b201041e'), adn + b'\x90\x00')
+        self.assertIn('3F00/7FFF/5F3A/4F3A', state.files)
+        self.assertEqual(tx('00a4080c047f206f11'), b'\x90\x00')
+        self.assertEqual(tx('00d60000015a'), b'\x90\x00')
+        self.assertEqual(tx('00b0000001'), b'\x5a\x90\x00')
+        self.assertEqual(tx('00a4080c047f206f13'), b'\x90\x00')
+        self.assertEqual(tx('00b0000001'), b'\x55\x90\x00')
+        self.assertEqual(tx('00a4080c047fff6f38'), b'\x90\x00')
+        self.assertEqual(tx('00b0000010'), b'\x01\x0a' + bytes(14) + b'\x90\x00')
+        self.assertEqual(tx('00a4000c023f00'), b'\x90\x00')
+        self.assertEqual(tx(AUTH_COMMAND), b'\x61\x2c')

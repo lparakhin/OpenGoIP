@@ -690,6 +690,14 @@ The December 14 APDU7 session on line 9011301 shows successful reads of EF_ICCID
 |---|---|
 | SIM-06, SIM-07, SSIM-12 | `python3 tools/check_dev.py` checks the file paths, sizes, record descriptor, and read results. The PostgreSQL Remote SIM fixtures exercise selection by path and reads of the three files and EF_IMSI through the automatic TCP Long Command and encrypted Short Command profiles. Network registration on the physical M26 remains pending. |
 
+## M26 phone book and CPHS file probes
+
+The December 14 APDU8 session shows that EF_PL, EF_LI, and EF_ECC read successfully. Six SELECT probes returned `6A 82`. They targeted EF_CFF_CPHS, EF_VMWI_CPHS, EF_EXT6, two EF_PBR files, and legacy EF_ADN. The USIM filesystem adds those paths. Each PBR references a separate empty ADN record. The selected application remains active when the modem visits a shared directory and returns to a path under `7FFF`. The file table describes the defaults and access rules. [File table](../SOFTSIM_LAB_EN.md#m26-startup-file-access) · [Card engine](../../goipcore/softsim.py)
+
+| Requirements | Verification |
+|---|---|
+| SIM-06, SIM-07, SSIM-12 | The offline and PostgreSQL fixtures select all six paths, read their contents, check access to the PBR and ADN records, and continue to EF_IMSI through TCP Long Command and encrypted Short Command. GSM registration on the physical M26 remains a hardware check. |
+
 ## SoftSIM session file access
 
 The SoftSIM details show the target of each observed SELECT, read, update, and STATUS operation. A rejected SELECT identifies its attempted target. A later READ uses the card's actual selection. The private runtime directory retains summaries for the latest three card sessions. The native relay records metadata only and preserves the card response. [SoftSIM guide](../SOFTSIM_LAB_EN.md#inspect-file-access) · [File diagnostics](../../goipcontrol/card_updates.py)

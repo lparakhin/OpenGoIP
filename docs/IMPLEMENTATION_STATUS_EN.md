@@ -72,7 +72,7 @@ An HTTPS administrator can read confirmed EF write payloads and the latest compl
 
 SoftSIM reports the GSM and USIM file sizes in the card selection responses. The startup templates include EF_eMLPP and the packet location and key files. The SoftSIM details show the standard fields present in confirmed writes and identify the latest card session. [SoftSIM guide](SOFTSIM_LAB_EN.md#initial-files-and-evidence)
 
-The USIM template includes EF_PL, EF_LI, and EF_ECC from the M26 startup trace. The native fixtures read the three files through Remote SIM. [Stage report](stage_reports/15_RESULT_EN.md#m26-usim-startup-files)
+The USIM template includes EF_PL, EF_LI, and EF_ECC from the M26 startup trace. It also supplies local and global phone book references, legacy ADN, EXT6, and the CPHS flags from the later trace. The native fixtures read these files through Remote SIM. [Stage report](stage_reports/15_RESULT_EN.md#m26-phone-book-and-cphs-file-probes)
 
 The HTTPS administrator view lists the file access attempts that reach SoftSIM in each of the latest three card sessions. It gives the target path, operation, attempt count, rejection count, and last status word. [File access diagnostics](SOFTSIM_LAB_EN.md#inspect-file-access)
 

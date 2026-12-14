@@ -587,21 +587,39 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await send(0, 101, bytes.fromhex('00a4040c07a0000000871002'))
                             await data(bytes.fromhex('9000' if ghsfvt_long else 'a49000'))
                         if automatic:
+                            pbr_record = 'b2a804c0024f3a' + 'ff' * 26 + '9000'
                             for sequence, command, response in (
-                                (180, '00a40804022f05', '6115'),
+                                (180, '00a40804022f05', '6116'),
                                 (181, '00b0000002', 'b0ffff9000'),
                                 (182, '00a4040c07a0000000871002', '9000'),
                                 (183, '00a40804047fff6fb7', '6118'),
                                 (184, '00c0000018', 'c062168205422100040183026fb7800200048a01058c0201009000'),
                                 (185, '00b2010404', 'b2ffffffff9000'),
-                                (186, '00a40804047fff6f05', '6115'),
+                                (186, '00a40804047fff6f05', '6116'),
                                 (187, '00b0000002', 'b0ffff9000'),
-                                (188, '00a40804047fff6f07', '6115'),
-                                (189, '00b0000009', 'b00829072000000000109000'),
+                                (188, '00a40804047f206f13', '6116'),
+                                (189, '00b0000001', 'b0559000'),
+                                (190, '00a40804047fff6fc8', '6119'),
+                                (191, '00b201040d', 'b200' + 'ff' * 12 + '9000'),
+                                (192, '00a40804067f105f3a4f30', '6118'),
+                                (193, '00b2010420', pbr_record),
+                                (194, '00a40804067fff5f3a4f30', '6118'),
+                                (195, '00b2010420', pbr_record),
+                                (196, '00a40004024f3a', '6119'),
+                                (197, '00b201041e', 'b2' + 'ff' * 30 + '9000'),
+                                (198, '00a40804047f106f3a', '6119'),
+                                (199, '00b201041e', 'b2' + 'ff' * 30 + '9000'),
+                                (200, '00a40804047f206f11', '6116'),
+                                (201, '00b0000001', 'b0559000'),
+                                (202, '00d60000015a', '9000'),
+                                (203, '00b0000001', 'b05a9000'),
+                                (204, '00a40804047fff6f07', '6115'),
+                                (205, '00b0000009', 'b00829072000000000109000'),
                             ):
                                 await send(0, sequence, bytes.fromhex(command))
-                                if data_format == 'short' and command.startswith('00a4'):
-                                    response = 'a4' + response
+                                ins = command[2:4]
+                                if data_format == 'short' and ins in ('a4', 'd6'):
+                                    response = ins + response
                                 await data(bytes.fromhex(response))
                         gateway_report(17 + revision, imsi, 'LOGIN')
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
