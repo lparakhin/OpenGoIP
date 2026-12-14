@@ -1083,7 +1083,7 @@ class NativeRelay:
                 got_response = exchange and exchange[0][1] == 0xC0 and exchange[1] == b'\x90\x00'
                 response_kind = route.local.card.response_kind if got_response else ''
                 route.trace.local_exchange(frame.payload, data, exchange, route.local.last_file_access,
-                                           procedure_header=header, select_response=response_kind == 'select')
+                                           procedure_header=header, response_kind=response_kind)
                 # The challenge can fall between the startup and recent trace
                 # windows. Record the card outcome without the challenge or keys.
                 if response_kind in AUTH_RESPONSE_EVENTS:

@@ -246,3 +246,7 @@ SIM-06, SIM-07, SSIM-12. The M26 requested four AKA results in one card session.
 ## SIM and USIM authentication across logical channels
 
 SSIM-08, SSIM-09, SSIM-10, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07, UI-02. One SoftSIM now keeps independent channel selections and a shared AKA replay history. Schema 51 preserves the existing SQN. The offline checks, 33 final PostgreSQL tests, portal checks and a separate run of 20 public 3GPP sets passed. The M26 log shows retrieval of five AKA results without a cellular login. Physical registration remains unverified. [Tests and limits](stage_reports/15_RESULT_EN.md#sim-and-usim-authentication-across-logical-channels)
+
+## SoftSIM file names and session APDU logs
+
+SSIM-04, SSIM-12, SSIM-14, SIM-06, SIM-07, UI-02. SoftSIM shows file names and purposes by path, filters missing files, and exports up to 512 command headers and status words for each of the latest three sessions. The offline checks, 15 provider tests, six relay tests, runtime OpenAPI and Chromium checks passed. SIM16 showed no rejected file operations. The cause of the missing M26 cellular registration remains unknown. [Evidence, commands and remaining check](stage_reports/15_RESULT_EN.md#softsim-file-names-and-session-apdu-logs)

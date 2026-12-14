@@ -1186,3 +1186,32 @@ The [card engine](../../goipcore/softsim.py) selects the SIM or USIM command for
 An additional local check used all 20 public sets in [3GPP TS 35.208, section 4.3](https://www.etsi.org/deliver/etsi_ts/135200_135299/135208/16.00.00_60/ts_135208v160000p.pdf). It verified OPc, the Milenage outputs and the GSM conversions. All 240 authentication and GET RESPONSE exchanges passed across the three contexts, both command modes and two fragmentation patterns. For each set, the PostgreSQL provider returned matching GSM results, rejected an invalid MAC, accepted a fresh AKA vector once and returned AUTS on replay after reset. This extended check used a separate test harness.
 
 The new ATR and cellular registration still need physical checks on M26 and G610. The T=0 tests do not establish LTE or 5G network access or compatibility with every modem.
+
+## SoftSIM file names and session APDU logs
+
+SSIM-04, SSIM-12, SSIM-14, SIM-06, SIM-07, UI-02. The [file dictionary](../../goipcontrol/card_files.py) uses the application and full path to identify each target. The [portal](../../portal/app.js) can identify paths from older reports. The [VPS report](../../deploy/native/remote-sim-report) includes the names that the relay recorded. See the [file assessment](../SOFTSIM_LAB_EN.md#gsm-file-requests-in-sim15) for the 11 paths with failed selections. This change does not add files, enable services, modify authentication or retry an APDU.
+
+The [relay](../../goipcontrol/native_sim_relay.py) gives the [trace](../../goipcontrol/card_diagnostics.py) the source of each successful GET RESPONSE on its logical channel. The [runtime store](../../goipcontrol/card_updates.py) keeps the last 512 command headers and status words per session for the latest three card resets. This covers commands between the first 128 and last 24 line events. The log preserves the initial header time of a split command. The new sequence and download exclude APDU bodies and EF data. The [administrator procedure](../SOFTSIM_LAB_EN.md#inspect-the-apdu-sequence-for-a-card-session) explains how to save the log before a service restart.
+
+### Observations from the December 15 captures
+
+| Evidence | Observation |
+|---|---|
+| SIM15 at 00:18 Moscow time | The SIM view showed 28 targets and 75 file operations. Thirteen SELECT requests for 11 targets returned `94 04`. Eight paths have known names. The identification of `6F19`, `7F66` and `7F40` remains uncertain. |
+| LINE12 and SIM16 at 00:32 | The M26 selected USIM and read nine bytes of EF.IMSI with `00 B0 87 00 09`. The table showed 34 targets and 125 file operations without a recorded rejection. There were five writes each to EF.KcGPRS and EF.KeysPS. The last update status in EF.LOCI and EF.PSLOCI was 1 (not updated). |
+| VPS relay events | At 00:33:28 the card prepared a synchronization response and the modem requested it. The relay then recorded six normal AKA preparations and five successful GET RESPONSE events for AKA. These counts come from minute summaries. They cannot identify the command that lacked a matching result. The last observed key pair had matching KSI and CKSN and passed the c3 conversion check. |
+| TCP and cellular status | The server observed a TCP reset at 00:35:18. The interval had no cellular login. Neither the file writes nor the TCP reset identify the network rejection cause. The lookup by reset time returned no trace rows for this attempt. A new reset can replace the timestamps and startup trace of the same route. |
+
+A local check used synthetic card data to exercise the 34 paths and the 125 file operations from SIM16. All paths resolved and the card accepted these operations. The summary did not give the original order or all APDU parameters. The check cannot reproduce network registration.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `python3 tools/check_dev.py` | 171 application and 60 protocol tests passed. The [transport tests](../../tests/test_card_transport.py) cover the SIM15 failures, reused identifiers, split commands, out-of-order snapshots, log limits and secret exclusion. |
+| `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --ui` | All 15 [provider tests](../../tests_postgres/test_softsim_integration.py) passed. The PostgreSQL DOM check covered 25 sections and 17 dialogs. |
+| Targeted PostgreSQL run with the runtime OpenAPI test and six [Remote SIM tests](../../tests_postgres/test_remote_sim_registration.py) | Seven tests passed. The relay checks include SIM GSM, USIM GSM and USIM AKA, short and long commands, file labels, and session separation. Run the authentication case with `GOIP_TEST_MODULE=test_remote_sim_registration.RemoteSimRegistrationTests.test_native_usim_accepts_gsm_and_uicc_classes_with_an_explicit_profile bash tools/test_postgres.sh`. |
+| `npm ci`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_MODULE=test_foundation.PostgresTests.test_runtime_openapi_and_english_portal bash tools/test_postgres.sh --browser` | The [Chromium checks](../../tools/test_noc_browser.mjs) covered the two names for `6F05`, short file IDs, the missing file filter, session selection and a download without EF contents. |
+| `bash -n deploy/native/remote-sim-report` and local PostgreSQL report checks | Both report forms showed EF.ICCID and its path. The syntax check passed. |
+
+The next M26 hardware check needs the new log from the affected session. A modem or network rejection code would identify the reason if the equipment reports one. Registration remains unverified.

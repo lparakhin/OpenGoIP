@@ -10,7 +10,7 @@ from goipcore.softsim import TEMPLATES
 from portal.permissions import visibility
 from portal.resources import APIError, row
 
-from . import card_updates
+from . import card_files, card_updates
 from .simbank_observations import matches_card
 
 
@@ -154,6 +154,12 @@ class Trace:
             update_id = uuid4().hex
             event['update_id'] = update_id
             self.updates.append({**update, 'id':update_id, 'at':event['at'], 'status':code})
+        # Keep the resolved path in both windows. An unrecognized AID is
+        # command data, so do not extend its retention to the rolling trace.
+        if file_path and not file_path.startswith('AID '):
+            event['file_path'] = file_path
+            if name := card_files.NAMES.get(file_path):
+                event['file_name'] = name
         self.items.append(event)
         if self.file_session and len(self.softsim_startup) < SOFTSIM_STARTUP_TRACE_LIMIT:
             self.softsim_startup.append({**event, 'file_path': file_path} if file_path is not None else event)
@@ -276,14 +282,14 @@ class Trace:
         self.add('from_card', 'fragment', len(data))
         return 'fragment'
 
-    def local_exchange(self, data, reply, exchange, access=None, *, procedure_header=None, select_response=False):
+    def local_exchange(self, data, reply, exchange, access=None, *, procedure_header=None, response_kind=''):
         if exchange is not None:
             apdu, status, file = exchange
             header = apdu[:5]
             select = header[0] in (0x00, 0xA0) and header[1:] == b'\xa4\x00\x00\x02' and len(apdu) == 7
             # A SELECT in one application can immediately precede the other
             # application's authentication response. Only the card knows its origin.
-            show_response = select_response and header[1] == 0xC0
+            show_response = response_kind == 'select' and header[1] == 0xC0
             update = None
             if file is not None and status == b'\x90\x00':
                 entry, contents = file
@@ -294,11 +300,20 @@ class Trace:
                         update['session_id'] = self.file_session['id']
             self.add('to_card', 'command', len(apdu), hex_bytes(header), wire_data=apdu if select else None,
                      file_path=access[1] if access is not None else None)
+            if self.file_access_sessions:
+                # The per-session log has no wire data, EF contents or update references.
+                command = self.items[-1]
+                self.file_access_sessions[0].record_apdu(
+                    command['at'], command['code'], hex_bytes(status), file_path=command.get('file_path'),
+                    response_kind=response_kind,
+                )
             self.add('from_card', 'status', len(reply), hex_bytes(status), wire_data=reply if show_response else None,
                      update=update)
         elif procedure_header is not None:
             self.select_result_pending = False
             self.add('to_card', 'fragment', len(data), hex_bytes(procedure_header))
+            if self.file_access_sessions:
+                self.file_access_sessions[0].record_apdu(self.items[-1]['at'], self.items[-1]['code'])
             self.add('from_card', 'procedure', len(reply), hex_bytes(reply))
         elif reply and data == DEFAULT_PPS and reply == DEFAULT_PPS[1:]:
             self.add('to_card', 'pps', len(data), wire_data=data)

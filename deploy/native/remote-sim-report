@@ -134,7 +134,8 @@ SELECT r.current_assignment, r.closed_at IS NOT NULL AS exchange_closed,
        (e.item->>'at')::timestamptz AS at, e.item->>'direction' AS direction,
        e.item->>'kind' AS kind, e.item->>'bytes' AS bytes,
        CASE WHEN :'softsim_only'::boolean THEN e.item->>'code'
-            ELSE COALESCE(e.item->>'wire_hex',e.item->>'code') END AS hex, e.item->>'file_path' AS card_path
+            ELSE COALESCE(e.item->>'wire_hex',e.item->>'code') END AS hex, e.item->>'file_path' AS card_path,
+       replace(e.item->>'file_name', '_', '.') AS card_file
 FROM latest r
 CROSS JOIN LATERAL (
     SELECT 0 AS part, entry.item, entry.pos

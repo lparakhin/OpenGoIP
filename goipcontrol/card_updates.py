@@ -1,5 +1,6 @@
 """Volatile card-file diagnostics shared by the native relay and the portal."""
 
+from collections import deque
 from hashlib import sha256
 import json
 import logging
@@ -7,13 +8,16 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Lock
 
+from . import card_files
+
 
 LOG = logging.getLogger(__name__)
 TRACE_LIMIT = 24
 FILE_LIMIT = 32
 ACCESS_SESSION_LIMIT = 3
 ACCESS_TARGET_LIMIT = 1024
-ACCESS_BYTES_LIMIT = 4 * 1024 * 1024
+SESSION_APDU_LIMIT = 512
+ACCESS_BYTES_LIMIT = 6 * 1024 * 1024
 _write_lock = Lock()
 
 
@@ -23,6 +27,23 @@ class FileAccessSession:
         self.files = {}
         self.truncated = False
         self.observed = 0
+        self.apdus = deque(maxlen=SESSION_APDU_LIMIT)
+        self.apdu_total = 0
+
+    def record_apdu(self, at, header, status=None, *, file_path=None, response_kind=''):
+        # A T=0 procedure byte requests the body of this same command.
+        # Replace the pending header without mutating an earlier snapshot.
+        item = {'at': at, 'header': header, 'status': status}
+        if file_path and not file_path.startswith('AID '):
+            item['file_path'] = file_path
+        if response_kind in ('sim_gsm', 'usim_gsm', 'aka', 'aka_sync', 'select'):
+            item['response_kind'] = response_kind
+        if (status and self.apdus and self.apdus[-1]['status'] is None
+                and self.apdus[-1]['header'] == header):
+            item['started_at'] = self.apdus.pop()['at']
+        else:
+            self.apdu_total += 1
+        self.apdus.append(item)
 
     def record(self, operation, path, name, status):
         self.observed += 1
@@ -42,7 +63,7 @@ class FileAccessSession:
 
     def snapshot(self):
         return {**self.session, 'observed': self.observed, 'truncated': self.truncated,
-                'items': list(self.files.values())}
+                'items': list(self.files.values()), 'apdu_total': self.apdu_total, 'apdus': list(self.apdus)}
 
 
 def location(directory, kind, ident):
@@ -116,13 +137,21 @@ def store(directory, line_key, sim_id, updates, session=None, access_sessions=()
         LOG.warning('Could not save volatile card-file diagnostics')
 
 
+def access_progress(session):
+    # Authentication and GET RESPONSE do not advance the file counter.
+    # A split command also changes when its status becomes available.
+    events = session.get('apdus')
+    pending = bool(events and events[-1]['status'] is None)
+    return session.get('apdu_total', 0), not pending, session['observed']
+
+
 def save_access(directory, sim_id, access_sessions):
     path = location(directory, 'access', sim_id)
     records = read(path, ACCESS_BYTES_LIMIT)
     changed = False
     for session in access_sessions:
         previous = records.get(session['id'])
-        if previous is None or session['observed'] > previous['observed']:
+        if previous is None or access_progress(session) > access_progress(previous):
             records[session['id']] = session
             changed = True
     if changed:
@@ -132,10 +161,16 @@ def save_access(directory, sim_id, access_sessions):
 
 def latest_access(directory, sim_id):
     records = read(location(directory, 'access', sim_id), ACCESS_BYTES_LIMIT)
+    for session in records.values():
+        for item in session['items']:
+            card_files.describe(item, path_key='path', name_key='name')
     return sorted(records.values(), key=lambda item: (item['at'], item['id']), reverse=True)
 
 
 def apply_to_trace(directory, line_key, result):
+    for window in ('items', 'startup'):
+        for item in result.get(window, ()):
+            card_files.describe(item, path_key='file_path', name_key='file_name')
     if directory is not None and result['items']:
         updates = read(location(directory, 'line', line_key))
         result['items'] = [{**item, 'ef_update': updates[item['update_id']]}

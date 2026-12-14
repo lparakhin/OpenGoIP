@@ -31682,6 +31682,16 @@
                             "type": "string",
                             "maxLength": 1024,
                             "description": ""
+                          },
+                          "file_name": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "description": "Name for the complete card path, including known files that failed selection."
+                          },
+                          "file_description": {
+                            "type": "string",
+                            "maxLength": 160,
+                            "description": "Diagnostic purpose of the requested path. A label does not confirm file access."
                           }
                         },
                         "required": [
@@ -31730,6 +31740,21 @@
                             "type": "string",
                             "maxLength": 14,
                             "minLength": 1
+                          },
+                          "file_path": {
+                            "type": "string",
+                            "maxLength": 1024,
+                            "description": ""
+                          },
+                          "file_name": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "description": "Name for the complete card path, including known files that failed selection."
+                          },
+                          "file_description": {
+                            "type": "string",
+                            "maxLength": 160,
+                            "description": "Diagnostic purpose of the requested path. A label does not confirm file access."
                           },
                           "wire_hex": {
                             "type": "string",
@@ -34088,6 +34113,11 @@
               }
             ]
           },
+          "file_description": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Diagnostic purpose of the requested path. A label does not confirm file access."
+          },
           "operations": {
             "type": "object",
             "properties": {
@@ -34197,6 +34227,56 @@
           "operations"
         ]
       },
+      "SoftSIMSessionAPDU": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "Time the card processed the command or requested its data.",
+            "format": "date-time",
+            "minLength": 1
+          },
+          "started_at": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "Time the card requested the body of a split command.",
+            "format": "date-time"
+          },
+          "header": {
+            "type": "string",
+            "maxLength": 14,
+            "description": "Command header without its body.",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 5,
+            "description": "Card status word. Null if the card is waiting for the command data.",
+            "minLength": 1
+          },
+          "file_path": {
+            "type": "string",
+            "maxLength": 650,
+            "description": ""
+          },
+          "response_kind": {
+            "enum": [
+              "select",
+              "sim_gsm",
+              "usim_gsm",
+              "aka",
+              "aka_sync"
+            ],
+            "description": "Origin of a successful GET RESPONSE on this channel."
+          }
+        },
+        "required": [
+          "at",
+          "header",
+          "status"
+        ]
+      },
       "SoftSIMFileAccessSession": {
         "type": "object",
         "properties": {
@@ -34227,6 +34307,19 @@
             "items": {
               "$ref": "#/components/schemas/SoftSIMFileAccess"
             }
+          },
+          "apdu_total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Command count including a pending header."
+          },
+          "apdus": {
+            "type": "array",
+            "maxItems": 512,
+            "items": {
+              "$ref": "#/components/schemas/SoftSIMSessionAPDU"
+            },
+            "description": "Most recent commands in order. Excludes command and response bodies."
           }
         },
         "required": [
