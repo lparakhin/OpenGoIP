@@ -276,13 +276,14 @@ class Trace:
         self.add('from_card', 'fragment', len(data))
         return 'fragment'
 
-    def local_exchange(self, data, reply, exchange, access=None, *, procedure_header=None):
+    def local_exchange(self, data, reply, exchange, access=None, *, procedure_header=None, select_response=False):
         if exchange is not None:
             apdu, status, file = exchange
             header = apdu[:5]
             select = header[0] in (0x00, 0xA0) and header[1:] == b'\xa4\x00\x00\x02' and len(apdu) == 7
-            show_response = self.select_result_pending and header[1] == 0xC0
-            self.select_result_pending = header[1] == 0xA4 and status[0] in (0x61, 0x9F)
+            # A SELECT in one application can immediately precede the other
+            # application's authentication response. Only the card knows its origin.
+            show_response = select_response and header[1] == 0xC0
             update = None
             if file is not None and status == b'\x90\x00':
                 entry, contents = file

@@ -1,13 +1,15 @@
 # SoftSIM card engine lab
 
-SoftSIM is an offline `software_sim` provider. The lab uses the same card transport contract as the PC/SC provider. It shares the portal SIM inventory, desired binding, gateway profile, and job service. A new SoftSIM is disabled and its hardware admission is `not_admitted`.
+The `software_sim` provider supplies one card with SIM and USIM applications. The lab and the native Remote SIM adapter use the same card engine. Both applications use the same IMSI, ICCID, credentials, and session lease. The modem selects the application with its card commands. The API creates a disabled card unless the request enables it. Hardware admission remains separate.
 
 ## Profiles and commands
 
-| Template revision 1 | Supported behavior |
+| Application | Supported behavior |
 |---|---|
-| `gsm-milenage-v1` | GSM SIM filesystem, CLA `A0`, `9Fxx` response staging, and GSM-MILENAGE. `RUN GSM ALGORITHM` accepts a 16-byte RAND. `GET RESPONSE` returns 4-byte SRES and 8-byte Kc. The GSM profile has no SQN state. |
-| `usim-aka-v1` | USIM application selection by AID, file control parameters, and `61xx` response staging. For the GSM context (`P2=80`), `AUTHENTICATE` takes a length-prefixed RAND and returns length-prefixed SRES and Kc through `GET RESPONSE`. SQN stays unchanged. For the 3G context (`P2=81`), the card validates MAC-A and SQN with RAND and AUTN. A successful response includes Kc for GSM access. A synchronization failure returns AUTS. |
+| SIM | Select DF_GSM with CLA `A0`. The card stages a response with `9Fxx`. `RUN GSM ALGORITHM` accepts a 16-byte RAND. `GET RESPONSE` returns 4-byte SRES and 8-byte Kc. GSM authentication does not change SQN. |
+| USIM | Select the USIM by AID with CLA `00`. The card stages a response with `61xx`. For the GSM context (`P2=80`), `AUTHENTICATE` takes a length-prefixed RAND and returns length-prefixed SRES and Kc through `GET RESPONSE`. SQN stays unchanged. For the 3G context (`P2=81`), the card validates MAC-A and SQN with RAND and AUTN. A successful response includes Kc for GSM access. A synchronization failure returns AUTS. |
+
+The API accepts the original template identifiers `gsm-milenage-v1` and `usim-aka-v1`. Both support the two applications. Schema 50 adds an initial AKA watermark of zero to retained GSM profiles that have no watermark. It preserves existing watermarks, file contents, identifiers, and credentials. Do not recreate a profile or reset its SQN when moving the card to another gateway.
 
 Both templates use direct-convention T=0 and the generated ATR `3B00`. They support short APDUs, basic-channel selection, `GET RESPONSE`, `STATUS`, transparent reads and writes, and absolute record reads and writes for the files that allow them. The card returns status words for an unknown file or command, a wrong offset or length, and an update to a read-only file. The templates do not support PIN verification or changes, logical channels, secure messaging, proactive SIM Toolkit, extended APDUs, or T=1. The bridge uses the explicit `synthetic-t0` profile until device admission establishes the actual modem behavior.
 
@@ -87,7 +89,7 @@ An unused record or entry contains only `FF`. The optional services remain disab
 ## Provision a laboratory card
 
 1. Apply the PostgreSQL migrations. On a native installation, the installer adds `GOIP_SOFTSIM_WRAPPING_KEY` when the SoftSIM store is empty and the key is absent. On other installations, give the portal and offline worker the same separate 256-bit hexadecimal key through the deployment secret store. Keep a private copy of the key separately from the database backup.
-2. In the HTTPS portal, open **SoftSIM**. Select **Add SoftSIM**. Enter a label. Select a template. Enter the IMSI and ICCID, Ki, and OPc. Enter the MSISDN if it is available. Use the eye button to show or hide a key before you submit the form.
+2. In the HTTPS portal, open **SoftSIM**. Select **Add SoftSIM**. Enter a label, IMSI, ICCID, Ki, and OPc. The modem selects SIM or USIM automatically. Enter the MSISDN if it is available. Use the eye button to show or hide a key before you submit the form.
    - The first three IMSI digits give the MCC. The server selects the MNC length if exactly one PLMN prefix matches in the network catalog. If there is no unique match, the server omits the optional fourth byte of GSM EF_AD. USIM EF_AD keeps four bytes with `FF` in the unprovisioned fourth byte. Use **Advanced options** → **MNC length** to set the length explicitly. The modem uses it to read the home PLMN.
    - Use **Advanced options** → **Group** to give group members access to the profile metadata. Without a group, only administrators can see the profile.
    - Use **Advanced options** → **SMS service centre (SMSC)** to enter the international number supplied by the card provider. The card returns the number in EF_SMSP. Leave the field blank for an empty initial record. An explicit change to the number replaces a saved modem update to that record. GoIP-1 can use a fixed SMSC configured on the line. [SMS startup evidence](stage_reports/15_RESULT_EN.md#softsim-sms-parameters-and-gsm-startup-files)
@@ -107,7 +109,9 @@ Use **Edit** to change the label, group, identifiers, MSISDN, or MNC length afte
 2. In **SIM bindings**, assign the enabled SoftSIM to the enrolled gateway line in the same group. The native listener uses the authenticated Remote SIM connection and its configured data format. **Automatic** in **Hardware profile** works with an empty model and firmware.
 3. Open the binding. **Remote SIM path** shows the connection requirement, the reset result, and the gateway's card report. **Device connections** records the reset and first card response. **Cellular registration** uses the gateway's current GSM report for the assigned card.
 
-A local SoftSIM uses the authenticated GoIP connection in place of a SIM Bank slot. The native adapter implements direct-convention T=0 with full-block INS procedure bytes. The `usim-aka-v1` template accepts GSM `A0` commands and UICC `00` commands in the same card session with either automatic enrollment or a matching hardware profile. GSM selection uses DF_GSM with `9Fxx` response staging. UICC selection uses ADF_USIM with `61xx` staging and uses `80 F2` for STATUS. The selected file and pending response are independent in the GSM and UICC command sets. The `gsm-milenage-v1` template supports GSM `A0` only. Long Command and Short Command apply to the transport procedure bytes with either command set. [Native SIM command contracts](SIM_COMMAND_CONTRACTS_EN.md)
+A local SoftSIM uses the authenticated GoIP connection in place of a SIM Bank slot. The native adapter implements direct-convention T=0 with full-block INS procedure bytes. Each card accepts GSM `A0` commands and UICC `00` commands in the same card session with either automatic enrollment or a matching hardware profile. GSM selection uses DF_GSM with `9Fxx` response staging. UICC selection uses ADF_USIM with `61xx` staging and uses `80 F2` for STATUS. The selected file and pending response are independent in the GSM and UICC command sets. Long Command and Short Command apply to the transport procedure bytes with either command set. [Native SIM command contracts](SIM_COMMAND_CONTRACTS_EN.md)
+
+UICC commands can also address the SIM files under DF_GSM and DF_TELECOM. A file at the same path has the same contents through both command sets. The paths `3F00/7F20/6F7E` and `3F00/7FFF/6F7E` refer to separate location records. Moving the card does not copy a registration state between them. After AID selection, the modem can select the active ADF again with FID `7FFF`, including after it reads a file in DF_GSM. See [ETSI TS 102 221, table 8.1 and section 8.5](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/17.00.00_60/ts_102221v170000p.pdf).
 
 In **Long Command**, the adapter answers the default T=0 PPS request `FF 00 FF` with `00 FF`. A complete write returns the status word. A write header that still needs a body receives INS. With encrypted TCP and **Short Command**, the adapter uses the T=0 procedure bytes and returns the full PPS reply. Exact modem timing and cellular registration require verification on the installed hardware. [Captured exchange](stage_reports/15_RESULT_EN.md#ghsfvt-long-command-review)
 
@@ -155,7 +159,16 @@ For a split T=0 command, a **fragment** can show the five-byte header. The **pro
 * `softsim_procedure_tcp_pending` means the last usable sample still showed bytes pending. Delivery after that sample is unknown.
 * `softsim_procedure_tcp_unknown` means no usable sample was available before closure.
 
-The `softsim_gsm_auth_staged` and `softsim_aka_staged` events indicate a prepared response. `softsim_aka_sync` indicates a request for sequence number resynchronization. `softsim_auth_rejected` indicates a card command error. Only a separate cellular report can confirm registration. Do not retry an interrupted write or authentication command from the trace.
+The `softsim_gsm_auth_staged` and `softsim_aka_staged` events indicate a prepared response. `softsim_aka_sync` indicates a request for sequence number resynchronization. `softsim_auth_rejected` indicates a card command error. A later event shows that the modem requested the result with `GET RESPONSE` and that the server queued the reply on the gateway connection.
+
+| Event | Result sent |
+|---|---|
+| `softsim_sim_gsm_sent` | SIM GSM authentication (`A0 88`) |
+| `softsim_usim_gsm_sent` | USIM GSM context (`00 88 00 80`) |
+| `softsim_aka_sent` | USIM AKA (`00 88 00 81`) |
+| `softsim_aka_sync_sent` | USIM resynchronization request |
+
+A length correction (`6Cxx`) leaves the result pending. The server records only the event type and command metadata. These events cannot establish whether the modem received the reply or the network accepted it. Only a separate cellular report can confirm registration. Do not retry an interrupted write or authentication command from the trace.
 
 ## Inspect file access
 

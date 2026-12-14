@@ -81,7 +81,7 @@ class Template:
 
     def metadata(self):
         return {'id': self.id, 'revision': 1, 'algorithm': self.algorithm, 'atr': ATR.hex().upper(),
-                'transport': 'T=0', 'admission': 'not_admitted'}
+                'applications': ['SIM', 'USIM'], 'transport': 'T=0', 'admission': 'not_admitted'}
 
 
 def identity_files(parent):
@@ -141,13 +141,13 @@ GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
     File(GSM + (0x6FB6,), 'EF_AAeM', bytes(1)),
     *sms_files(TELECOM),
 ))
-USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
+# The UICC file tree also exposes the SIM files under MF. The ADF has
+# separate paths for application-specific files with the same identifier.
+USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, GSM_TEMPLATE.files + (
     File(MF + (0x2F00,), 'EF_DIR', tlv(0x61, tlv(0x4F, USIM_AID)).ljust(32, b'\xff'), record=32),
     File(MF + (0x2F05,), 'EF_PL', b'\xff\xff', writable=True),
-    File(GSM, 'DF_GSM'),
     File(GSM + (0x6F11,), 'EF_VMWI_CPHS', b'\x55', writable=True),
     File(GSM + (0x6F13,), 'EF_CFF_CPHS', b'\x55', writable=True),
-    File(TELECOM, 'DF_TELECOM'),
     File(TELECOM + (0x6F3A,), 'EF_ADN', ADN_RECORD, writable=True, record=len(ADN_RECORD)),
     *phonebook_files(TELECOM),
     File(USIM, 'ADF_USIM'), *identity_files(USIM),
@@ -184,8 +184,7 @@ USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, COMMON + (
     *sms_files(USIM),
 ))
 TEMPLATES = {template.id: template for template in (GSM_TEMPLATE, USIM_TEMPLATE)}
-SMSP_FILE_KEYS = tuple(entry.key for template in TEMPLATES.values() for entry in template.files
-                       if entry.identity == 'smsc')
+SMSP_FILE_KEYS = tuple(entry.key for entry in USIM_TEMPLATE.files if entry.identity == 'smsc')
 
 
 @dataclass(frozen=True, repr=False)
@@ -224,6 +223,11 @@ class Selection:
     pending: bytes = field(default=b'', repr=False)
     usim_selected: bool = False
     terminal_profile: bytes = field(default=b'', repr=False)
+    pending_kind: str = ''
+
+    def clear_pending(self):
+        self.pending = b''
+        self.pending_kind = ''
 
 
 class CardEngine:
@@ -235,10 +239,10 @@ class CardEngine:
         try:
             command = APDU.decode(raw)
         except ValueError:
-            selection.pending = b''
+            selection.clear_pending()
             return b'\x67\x00'
         if command.ins != 0xC0:
-            selection.pending = b''
+            selection.clear_pending()
         if not self.gsm and (command.cla, command.ins) == (0x80, 0x10):
             # TS 102 223 TERMINAL PROFILE. No proactive command is pending.
             if command.p1 or command.p2:
@@ -317,6 +321,10 @@ class CardEngine:
             fid = int.from_bytes(command.body, 'big')
             if fid == MF[0]:
                 return MF
+            # TS 102 221, table 8.1. The active ADF stays addressable by
+            # its implicit FID even after the terminal visits DF_GSM.
+            if not self.gsm and command.p1 == 0 and fid == USIM[-1]:
+                return USIM
             if fid == cwd[-1]:
                 return cwd
             if cwd != MF and (target := self.template.locate(cwd[:-1] + (fid,))) and target.directory:
@@ -374,8 +382,7 @@ class CardEngine:
         path = self.select_path(cwd, command)
         if path is None:
             return b'\x6a\x86' if command.p1 == 4 else b'\x67\x00'
-        if (command.p1 == 0 and path == USIM and cwd != USIM
-                or command.p1 in (8, 9) and path[:2] == USIM and not selection.usim_selected):
+        if command.p1 != 4 and path[:2] == USIM and not selection.usim_selected:
             return b'\x6a\x82'
         target = self.template.locate(path)
         if not target:
@@ -385,7 +392,7 @@ class CardEngine:
             selection.usim_selected = True
         if command.p2 == 12:
             return OK
-        return self.stage(selection, self.describe(target))
+        return self.stage(selection, self.describe(target), 'select')
 
     def describe(self, entry):
         fid = entry.path[-1].to_bytes(2, 'big')
@@ -421,8 +428,9 @@ class CardEngine:
                 value += tlv(0x88, bytes([SHORT_IDS[entry.path] << 3]))
         return tlv(0x62, value)
 
-    def stage(self, selection, data):
+    def stage(self, selection, data, kind):
         selection.pending = data
+        selection.pending_kind = kind
         return bytes([0x9F if self.gsm else 0x61, len(data)])
 
     def get_response(self, selection, command):
@@ -432,7 +440,7 @@ class CardEngine:
             return b'\x94\x00' if self.gsm else b'\x69\x85'
         outcome = self.output(command, selection.pending)
         if outcome.endswith(OK):
-            selection.pending = b''
+            selection.clear_pending()
         return outcome
 
     @staticmethod
@@ -497,12 +505,12 @@ class CardEngine:
         rand = command.body if self.gsm else command.body[1:17]
         algorithm = Milenage(key, opc, rand)
         if self.gsm:
-            return self.stage(selection, algorithm.gsm())
+            return self.stage(selection, algorithm.gsm(), 'sim_gsm')
         if command.p2 == 0x80:
             # TS 31.102 7.1.2.1 GSM context: two length-prefixed fields.
             # This operation has no AUTN and does not consume an AKA SQN.
             result = algorithm.gsm()
-            return self.stage(selection, b'\x04' + result[:4] + b'\x08' + result[4:])
+            return self.stage(selection, b'\x04' + result[:4] + b'\x08' + result[4:], 'usim_gsm')
         last = state.sqn()
         response, advanced = algorithm.usim(command.body[18:], last, SQN_WINDOW)
         if response is None:
@@ -511,4 +519,4 @@ class CardEngine:
             state.advance(last, advanced)
             # Service 27 also supplies Kc on successful 3G authentication.
             response += b'\x08' + algorithm.gsm()[4:]
-        return self.stage(selection, response)
+        return self.stage(selection, response, 'aka' if advanced is not None else 'aka_sync')

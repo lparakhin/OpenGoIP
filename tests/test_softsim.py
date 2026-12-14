@@ -246,6 +246,19 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('a0dc010405aa'), b'\x67\x00')
         self.assertEqual(state.last, WATERMARK - 1)
 
+    def test_active_usim_can_be_reselected_after_access_to_the_gsm_files(self):
+        tx, _ = self.run_card(USIM_TEMPLATE)
+        self.assertEqual(tx('00a4080c047f206f07'), OK)
+        self.assertEqual(tx('00a4000c027fff'), b'\x6a\x82')
+        self.assertEqual(tx('00a4040c07a0000000871002'), OK)
+        for path in ('7f206f07', '7f106f42', '7fff5f3b4f20'):
+            with self.subTest(path=path):
+                self.assertEqual(tx(f'00a4080c{len(path) // 2:02x}' + path), OK)
+                self.assertEqual(tx('00a40004027fff'), b'\x61\x1e')
+                self.assertIn(bytes.fromhex('8407a0000000871002'), tx('00c000001e'))
+                self.assertEqual(tx('00a4000c026f07'), OK)
+        self.assertEqual(len({entry.path for entry in USIM_TEMPLATE.files}), len(USIM_TEMPLATE.files))
+
     def test_usim_aid_fcp_status_and_aka_fail_closed(self):
         tx, state = self.run_card(USIM_TEMPLATE)
         self.assertEqual(tx(AUTH_COMMAND), b'\x69\x85')

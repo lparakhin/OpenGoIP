@@ -4,7 +4,7 @@ import json
 import re
 
 from goipcore.sim_identity import reference, single
-from goipcore.softsim import SMSP_FILE_KEYS, TEMPLATES
+from goipcore.softsim import SMSP_FILE_KEYS, TEMPLATES, USIM_TEMPLATE
 from portal.db import now, uid
 from portal.inventory import inventory_status
 from portal.permissions import visibility
@@ -57,11 +57,11 @@ def read(db, user, path, query):
 
 
 def project(item):
-    template = TEMPLATES[item['template']]
+    metadata = TEMPLATES[item['template']].metadata()
     item.pop('operator')
     item.pop('softsim')
-    return {**item, 'algorithm': template.algorithm, 'atr': template.metadata()['atr'],
-            'credentials_set': True, 'admission': 'not_admitted'}
+    return {**item, 'algorithm': metadata['algorithm'], 'atr': metadata['atr'],
+            'applications': metadata['applications'], 'credentials_set': True, 'admission': 'not_admitted'}
 
 
 def file_updates(db, settings, user, ident, secure):
@@ -112,14 +112,14 @@ def resolve_mnc_length(db, body, imsi):
 
 
 def create(db, user, vault, body):
-    exact_fields(body, ('label', 'template', 'imsi', 'iccid', 'ki', 'opc'),
-                 ('group_id', 'mcc', 'mnc', 'mnc_length', 'initial_sqn', 'msisdn', 'smsc', 'enabled'))
+    exact_fields(body, ('label', 'imsi', 'iccid', 'ki', 'opc'),
+                 ('template', 'group_id', 'mcc', 'mnc', 'mnc_length', 'initial_sqn', 'msisdn', 'smsc', 'enabled'))
     enabled = body.get('enabled', False)
     if type(enabled) is not bool:
         raise APIError(422, 'Invalid SoftSIM enabled state')
-    template = TEMPLATES.get(text(body, 'template', limit=32))
+    template = TEMPLATES.get(text(body, 'template', limit=32)) if 'template' in body else USIM_TEMPLATE
     if template is None:
-        raise APIError(422, 'Select a SoftSIM template')
+        raise APIError(422, 'Unknown SoftSIM template')
     label = text(body, 'label', required=True)
     group = foreign(db, body, 'group_id', 'groups', optional=True, user=user)
     imsi = digits(body, 'imsi', '[0-9]{5,15}')
@@ -131,12 +131,7 @@ def create(db, user, vault, body):
     imsi_tag = vault.tag(imsi)
     if db.execute('SELECT 1 FROM softsim_profiles WHERE imsi_tag=? AND removed_at IS NOT NULL', (imsi_tag,)).fetchone():
         raise APIError(409, 'A removed SoftSIM already uses this IMSI. Its authentication history is retained.')
-    if template.algorithm == 'milenage-aka':
-        initial = int(digits(body, 'initial_sqn', '[0-9a-fA-F]{12}'), 16) if 'initial_sqn' in body else 0
-    elif 'initial_sqn' in body:
-        raise APIError(422, 'The selected GSM template has no SQN state')
-    else:
-        initial = None
+    initial = int(digits(body, 'initial_sqn', '[0-9a-fA-F]{12}'), 16) if 'initial_sqn' in body else 0
     sim, source = uid(), uid()
     created = now()
     db.execute("INSERT INTO sim_sources (id,name,kind,group_id,created_at) VALUES(?,?,'software_sim',?,?)",
@@ -146,8 +141,7 @@ def create(db, user, vault, body):
     db.execute('INSERT INTO softsim_profiles (sim_id,source_id,template,mnc_length,imsi_tag,enabled,smsc) VALUES(?,?,?,?,?,?,?)',
                (sim, source, template.id, mnc_length, imsi_tag, enabled, smsc))
     vault.save_credentials(db, sim, 1, credentials)
-    if initial is not None:
-        db.execute('INSERT INTO softsim_auth_state (sim_id,last_sqn) VALUES(?,?)', (sim, initial))
+    db.execute('INSERT INTO softsim_auth_state (sim_id,last_sqn) VALUES(?,?)', (sim, initial))
     audit(db, user, 'softsim.created', sim)
     return {'id': sim, 'revision': 1}
 

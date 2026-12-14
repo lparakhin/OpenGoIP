@@ -33543,7 +33543,8 @@
               "gsm-milenage-v1",
               "usim-aka-v1"
             ],
-            "minLength": 1
+            "default": "usim-aka-v1",
+            "description": "Compatibility identifier. Both values support SIM and USIM on the same card."
           },
           "imsi": {
             "type": "string",
@@ -33607,12 +33608,11 @@
             "type": "string",
             "pattern": "^[0-9a-fA-F]{12}$",
             "writeOnly": true,
-            "description": "Optional for USIM. The initial value is 0 if you omit this field."
+            "description": "Initial USIM AKA watermark. The value is 0 if you omit this field."
           }
         },
         "required": [
           "label",
-          "template",
           "imsi",
           "iccid",
           "ki",
@@ -33625,25 +33625,7 @@
           "mnc": [
             "mcc"
           ]
-        },
-        "allOf": [
-          {
-            "if": {
-              "properties": {
-                "template": {
-                  "const": "gsm-milenage-v1"
-                }
-              }
-            },
-            "then": {
-              "not": {
-                "required": [
-                  "initial_sqn"
-                ]
-              }
-            }
-          }
-        ]
+        }
       },
       "SoftSIMCredentials": {
         "type": "object",
@@ -33884,12 +33866,20 @@
               null
             ]
           },
+          "applications": {
+            "type": "array",
+            "const": [
+              "SIM",
+              "USIM"
+            ]
+          },
           "algorithm": {
             "type": "string",
             "enum": [
               "gsm-milenage",
               "milenage-aka"
             ],
+            "description": "Original template algorithm. See applications for runtime support.",
             "minLength": 1
           },
           "atr": {
@@ -33936,6 +33926,7 @@
           "binding_state",
           "registration_state",
           "mnc_length",
+          "applications",
           "algorithm",
           "atr",
           "revision",
@@ -33967,7 +33958,15 @@
               "gsm-milenage",
               "milenage-aka"
             ],
+            "description": "Original template algorithm. See applications for runtime support.",
             "minLength": 1
+          },
+          "applications": {
+            "type": "array",
+            "const": [
+              "SIM",
+              "USIM"
+            ]
           },
           "atr": {
             "type": "string",
@@ -33986,6 +33985,7 @@
           "id",
           "revision",
           "algorithm",
+          "applications",
           "atr",
           "transport",
           "admission"

@@ -1142,3 +1142,20 @@ RADMIN and Remote SIM use separate quotas for pending and authenticated connecti
 `bash tools/test_postgres.sh` passed 65 tests across the gateway registration, native remote web, Remote SIM registration, and PPTP modules. The PostgreSQL portal check and `python3 tools/check_dev.py` also passed.
 
 For SEC-03, SEC-06, and DIST-05, the PostgreSQL loopback test `test_smbt32_startup_reports_release_pending_quota_for_gateway_behind_same_nat` checks 32 signed bank startup sockets and one GoIP line at the same source address. It checks both transport combinations, confirms that startup reports create no relay session, and then verifies GoIP and bank registration. A simultaneous restart on physical devices remains to be verified.
+
+## One SoftSIM with SIM and USIM
+
+SSIM-12, SSIM-13, SIM-06, SIM-07, UI-02. The G610 trace used GSM commands and the operator reported a subsequent network login. The M26 traces used UICC commands. One M26 session showed preparation of an AKA result. The later session ended with a TCP reset and no recorded authentication command. These observations do not identify the cause of the missing registration.
+
+The [provider](../../goipcontrol/softsim_lab.py) uses the same application dispatch for the lab and native adapter. The [card engine](../../goipcore/softsim.py) exposes DF_GSM and DF_TELECOM through UICC paths and permits reselection of the active ADF per ETSI TS 102 221, table 8.1. The modem decides which authentication command to send. [Migration 050](../../goipcontrol/migrations/050_softsim_dual_application.sql) initializes missing GSM profile watermarks once. The server keeps existing SQNs and separate location records.
+
+The [relay](../../goipcontrol/native_sim_relay.py) records when it queues a successful GET RESPONSE for each authentication context. A SELECT in another application cannot expose a pending authentication result in the [trace](../../goipcontrol/card_diagnostics.py). See [event definitions](../SOFTSIM_LAB_EN.md).
+
+| Check | Evidence |
+|---|---|
+| SSIM-12, SSIM-13 | `python3 tools/check_dev.py` passed 164 application and 60 protocol checks. The [card tests](../../tests/test_softsim.py) check AID selection, reselection, file access and public authentication vectors. |
+| SSIM-12, SSIM-13, SIM-06 | `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` covers the [upgrade and card tests](../../tests_postgres/test_softsim_integration.py). The tests passed for a new card and the earlier GSM identifier. They check pending results in both applications, resets, independent location files, and SQN continuity. |
+| SIM-06, SIM-07 | The six SoftSIM cases in [Remote SIM registration](../../tests_postgres/test_remote_sim_registration.py) passed through `bash tools/test_postgres.sh` with the unittest module filter. The cases include plain TCP, encrypted TCP, Long and Short Command, and retrieval of all three authentication results. |
+| UI-02 | `python3 tools/build_openapi.py`, the runtime OpenAPI test, `npm ci`, `npm run test:ui` and the PostgreSQL DOM and Chromium checks passed. The [browser test](../../tools/test_noc_browser.mjs) creates a card without a template selector and verifies the applications in the list and details. |
+
+Physical M26 registration remains unverified. A GET RESPONSE event does not establish a cellular login. Check a fresh gateway report for the same assignment.

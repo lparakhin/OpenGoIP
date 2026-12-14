@@ -691,6 +691,8 @@ try {
   await page.goto(new URL('#softsim',fixture.url).href);
   await page.getByRole('button',{name:'Add SoftSIM',exact:true}).click();
   const softsimForm=page.locator('#softsim-form');
+  await softsimForm.getByText('The modem selects SIM or USIM automatically.',{exact:true}).waitFor();
+  assert.equal(await softsimForm.locator('[name=template]').count(),0);
   await softsimForm.getByLabel('Label',{exact:true}).fill('Browser SoftSIM');
   await softsimForm.getByLabel('IMSI',{exact:true}).fill('001010000000452');
   await softsimForm.getByLabel('ICCID',{exact:true}).fill('89010000000000000452');
@@ -702,9 +704,11 @@ try {
   await softsimForm.getByRole('button',{name:'Save',exact:true}).click();
   const softsimRow=page.getByRole('row').filter({hasText:'Browser SoftSIM'});
   await softsimRow.getByRole('button',{name:'Disable',exact:true}).waitFor();
+  await softsimRow.getByText('SIM / USIM',{exact:true}).waitFor();
   await softsimRow.getByRole('button',{name:'Browser SoftSIM',exact:true}).click();
   await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
   await page.locator('#modal').getByText('+12025550123',{exact:true}).waitFor();
+  await page.locator('#modal').getByText('SIM / USIM',{exact:true}).waitFor();
   await page.locator('#modal').getByText('No successful EF write has been observed in this relay run.',{exact:true}).waitFor();
   const updatesPath=/\/api\/v1\/software-sims\/[^/]+\/file-updates$/;
   const session={id:'fixture-current-session',at:'2026-01-17T10:00:00.000Z'};

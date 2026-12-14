@@ -7,7 +7,6 @@ from time import monotonic
 
 from goipcore import sim_transport as wire
 from goipcore.card_transport import T0Command
-from goipcore.softsim import TEMPLATES
 
 from .card_diagnostics import DEFAULT_PPS as DEFAULT_T0_PPS, READ, WRITE
 from .jobs import ENROLLED_SIM_PROFILE
@@ -37,8 +36,7 @@ def open_card(db, settings, pair, job_id):
         raise SoftSimError('The SoftSIM already has a card or line owner')
     plan = db.execute('SELECT profile_id FROM job_plans WHERE job_id=?', (job_id,)).fetchone()
     automatic = plan['profile_id'] == ENROLLED_SIM_PROFILE
-    card = SoftSimCard(settings, vault, card_grant(grant), TEMPLATES[pair['template']], pair['mnc_length'],
-                       legacy_gsm=True, pool=db.pool)
+    card = SoftSimCard(settings, vault, card_grant(grant), pair['mnc_length'], pool=db.pool)
     long_command = pair['data_format'] == 'long' and (automatic or pair['bench'] or
                                                       pair['firmware'].startswith('GHSFVT-'))
     return LocalCard(card, long_command=long_command)

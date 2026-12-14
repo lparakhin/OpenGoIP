@@ -242,9 +242,8 @@ try {
       assert.equal(provisioning.elements.mcc, undefined);
       assert.equal(provisioning.elements.mnc, undefined);
       assert.equal(provisioning.elements.mnc_length.value, '');
-      assert.equal(provisioning.elements.initial_sqn.disabled, true);
-      provisioning.elements.template.value = 'usim-aka-v1';
-      provisioning.elements.template.dispatchEvent(new window.Event('change', { bubbles: true }));
+      assert.equal(provisioning.elements.template, undefined);
+      assert.match(provisioning.textContent, /modem selects SIM or USIM automatically/);
       assert.equal(provisioning.elements.initial_sqn.disabled, false);
       provisioning.elements.ki.value = '01'.repeat(16);
       provisioning.elements.opc.value = '02'.repeat(16);

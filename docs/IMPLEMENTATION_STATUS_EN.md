@@ -80,7 +80,7 @@ The USIM template supplies the EF_CFIS record from the next M26 trace. UICC dire
 
 Schema 49 preserves the first 128 SoftSIM exchange events for the current card reset. The VPS report combines this trace with recent events and shows the assignment outcome. [Stage report](stage_reports/15_RESULT_EN.md#preserve-the-m26-startup-apdu-trace)
 
-Each admitted native SoftSIM connection can use the GSM and UICC command sets with `usim-aka-v1`. A selected hardware profile can supply the transport behavior. [Stage report](stage_reports/15_RESULT_EN.md#gsm-and-uicc-command-sets-on-the-same-softsim)
+Every SoftSIM supports both SIM and USIM in the lab and on an admitted native Remote SIM line. Schema 50 initializes missing AKA state on older GSM profiles. The modem selects the application. Device connections distinguish preparation of the authentication result from the subsequent GET RESPONSE exchange. [Stage report](stage_reports/15_RESULT_EN.md#one-softsim-with-sim-and-usim)
 
 The USIM accepts the terminal profile and reports the remaining PIN1 and PUK1 attempts. It supports short file identifiers and the GSM authentication context. The line APDU view shows the first 128 startup events and indicates a full IMSI read when the trace confirms it. Registration on the M26 still requires a new hardware test. [Stage report](stage_reports/15_RESULT_EN.md#m26-terminal-profile-and-pin-status)
 
