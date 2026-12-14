@@ -1159,3 +1159,30 @@ The [relay](../../goipcontrol/native_sim_relay.py) records when it queues a succ
 | UI-02 | `python3 tools/build_openapi.py`, the runtime OpenAPI test, `npm ci`, `npm run test:ui` and the PostgreSQL DOM and Chromium checks passed. The [browser test](../../tools/test_noc_browser.mjs) creates a card without a template selector and verifies the applications in the list and details. |
 
 Physical M26 registration remains unverified. A GET RESPONSE event does not establish a cellular login. Check a fresh gateway report for the same assignment.
+
+## M26 authentication and TCP closure
+
+SIM-06, SIM-07, SSIM-12. The December 14 SIM14 and APDU15 exports show the same card reset at 23:55:13 Moscow time. The modem read EF_IMSI. The file access snapshot precedes the end of the session. The VPS event counts on `af3b0bd` show four `softsim_aka_staged` and four `softsim_aka_sent` events. The last GET RESPONSE reply entered the TCP send queue at 23:57:49. The relay recorded an incomplete T=0 exchange and a TCP reset at 23:58:20. The assignment remained active. The next reported cellular state was `not_registered`.
+
+The [relay](../../goipcontrol/native_sim_relay.py) samples the TCP send queue while a procedure byte awaits command data. The event time for `softsim_procedure_tcp_pending` is the route closure time. The last usable sample showed outstanding bytes. It cannot establish the exact time of the last acknowledgment, the identity of the reset sender, or the cause of the missing registration.
+
+On Linux, asyncio can retain a socket wrapper with descriptor `-1` after a reset. A local TCP test reproduced a `ValueError` when the relay queried this descriptor. The relay now skips that sample and preserves the previous result. This change only affects diagnostics after socket closure. It does not retry the command. The physical M26 still requires a network registration check.
+
+Run `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_remote_sim_registration.RemoteSimRegistrationTests.test_softsim_procedure_keeps_last_sample_after_socket_close bash tools/test_postgres.sh`. The offline suite passed 164 application tests and 60 protocol tests. The [closed socket regression](../../tests_postgres/test_remote_sim_registration.py) passed for both an unknown delivery result and a pending delivery result.
+
+## SIM and USIM authentication across logical channels
+
+SSIM-08, SSIM-09, SSIM-10, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07, UI-02. In the next M26 session on December 15, the VPS recorded five `softsim_aka_staged` and five `softsim_aka_sent` events between 00:01 and 00:05 Moscow time. Writes to EF_KcGPRS and EF_KeysPS succeeded. The last observed update status in EF_LOCI and EF_PSLOCI was 1 (not updated). The TCP connection reset at 00:04:46. No `module_login` appeared in the interval. These events do not identify a MAC or SQN failure. They do not give a network rejection cause.
+
+The [card engine](../../goipcore/softsim.py) selects the SIM or USIM command format for each request. It keeps file selection and pending responses separate for SIM and for each open UICC channel. The [T=0 adapter](../../goipcontrol/native_softsim.py) checks the channel before it requests command data. The [provider](../../goipcontrol/softsim_lab.py) uses one authentication state across all channels. [Migration 51](../../goipcontrol/migrations/051_softsim_sqn_indexes.sql) preserves the old maximum SQN as the initial lower bound for all 32 indices. The [freshness check](../../goipcore/milenage.py) accepts unused vectors within the permitted window, even if they arrive out of order on different indices. GSM authentication does not change this state. See [command formats and limits](../SOFTSIM_LAB_EN.md#modem-selection-and-authentication).
+
+| Check | Result |
+|---|---|
+| `python3 tools/check_dev.py` | 167 application and 60 protocol tests passed. The [card tests](../../tests/test_softsim.py) cover application selection, logical channels, GSM and AKA responses, reset, and EPS and 5GS files. |
+| `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` | All 15 [provider tests](../../tests_postgres/test_softsim_integration.py) passed. They cover the upgrade, state continuity, rollback, replay protection, encrypted files and diagnostic output. |
+| `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` | The [relay tests](../../tests_postgres/test_remote_sim_registration.py) passed in a combined run. The final targeted PostgreSQL run passed 33 tests across the provider, relay, [temporary assignments](../../tests_postgres/test_subscription_activity.py) and foundation suites. |
+| `npm ci`, `npm run check:portal`, `npm run test:ui`, and the PostgreSQL run with `--ui` | The build and [DOM checks](../../tools/smoke_english_ui.mjs) passed. The PostgreSQL check covered 25 sections and 17 dialogs. It does not check visual layout. |
+
+An additional local check used all 20 public sets in [3GPP TS 35.208, section 4.3](https://www.etsi.org/deliver/etsi_ts/135200_135299/135208/16.00.00_60/ts_135208v160000p.pdf). It verified OPc, the Milenage outputs and the GSM conversions. All 240 authentication and GET RESPONSE exchanges passed across the three contexts, both command modes and two fragmentation patterns. For each set, the PostgreSQL provider returned matching GSM results, rejected an invalid MAC, accepted a fresh AKA vector once and returned AUTS on replay after reset. This extended check used a separate test harness.
+
+The new ATR and cellular registration still need physical checks on M26 and G610. The T=0 tests do not establish LTE or 5G network access or compatibility with every modem.

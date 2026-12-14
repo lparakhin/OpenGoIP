@@ -7,8 +7,8 @@ from threading import Lock
 import psycopg
 
 from goipcore.card_transport import CardSessionError
-from goipcore.softsim import (ATR, GSM, GSM_TEMPLATE, OK, USIM_TEMPLATE, CardEngine, Selection, bcd,
-                              imsi_file, smsp_record)
+from goipcore.softsim import (ATR, GSM, GSM_TEMPLATE, OK, USIM_TEMPLATE, CardApplications, CardEngine,
+                              bcd, imsi_file, smsp_record)
 from portal.resources import row
 
 from .database import Connection
@@ -20,11 +20,14 @@ READ_ONLY_STARTUP_INSTRUCTIONS = frozenset((0xA4, 0xB0, 0xB2, 0xC0, 0xF2))
 
 
 def read_only_startup(apdu):
-    # TERMINAL PROFILE only sets volatile capabilities. Never apply this
-    # exception to PIN commands with data, authentication or an EF update.
-    return (len(apdu) >= 2 and apdu[1] in READ_ONLY_STARTUP_INSTRUCTIONS
-            or apdu.startswith(b'\x80\x10')
-            or apdu in (b'\x00\x20\x00\x01\x00', b'\x00\x2c\x00\x01\x00'))
+    # Channel management and terminal capabilities are volatile. PIN
+    # queries must have no verification data.
+    if len(apdu) < 2:
+        return False
+    cla, ins = apdu[:2]
+    return (ins in READ_ONLY_STARTUP_INSTRUCTIONS
+            or (cla in (0x80, 0xA0) and ins == 0x10)
+            or (cla < 4 and (ins == 0x70 or (ins in (0x20, 0x2C) and apdu[2:] == b'\x00\x01\x00'))))
 
 
 class SoftSimError(CardSessionError):
@@ -68,6 +71,7 @@ class CardState:
         self.mnc_length = mnc_length
         self.smsc = smsc
         self._credentials = None
+        self._sqn_version = None
         self.identity_read = False
         self.file_update = None
 
@@ -97,6 +101,13 @@ class CardState:
                 return data
         if entry.identity == 'smsc':
             return smsp_record(self.smsc)
+        if entry.identity == 'tai' and self.mnc_length in (2, 3):
+            # TS 31.102 Annex E. Use the home PLMN only when its length
+            # is known. Initialization does not count as an IMSI read.
+            imsi = self.credentials().imsi
+            plmn = bcd(imsi[:3] + (imsi[5] if self.mnc_length == 3 else 'F') + imsi[3:5])
+            start = 12 if len(entry.data) == 18 else 13
+            return entry.data[:start] + plmn + entry.data[start + 3:]
         return entry.data
 
     def write(self, entry, data):
@@ -104,22 +115,28 @@ class CardState:
         self.db.execute('INSERT INTO softsim_files (sim_id,path,nonce,ciphertext) VALUES(?,?,?,?) '
                         'ON CONFLICT (sim_id,path) DO UPDATE SET nonce=EXCLUDED.nonce,ciphertext=EXCLUDED.ciphertext',
                         (self.grant.sim_id, entry.key, *sealed))
-        self.file_update = (entry, data)
+        # NAS contexts contain session keys. Only the encrypted EF store
+        # and the card may see the bytes. Keep the access event for diagnostics.
+        if not entry.confidential:
+            self.file_update = (entry, data)
 
     def keys(self):
         credentials = self.credentials()
         return credentials.ki, credentials.opc
 
     def sqn(self):
-        record = self.db.execute('SELECT last_sqn FROM softsim_auth_state WHERE sim_id=?', (self.grant.sim_id,)).fetchone()
+        record = self.db.execute('SELECT last_sqn,sqn_by_ind,state_version FROM softsim_auth_state '
+                                 'WHERE sim_id=? FOR UPDATE', (self.grant.sim_id,)).fetchone()
         if record is None:
             raise VaultError('The SoftSIM authentication state is unavailable')
-        return record['last_sqn']
+        self._sqn_version = record['state_version']
+        return record['last_sqn'], record['sqn_by_ind']
 
     def advance(self, previous, accepted):
-        update = self.db.execute('UPDATE softsim_auth_state SET last_sqn=?,state_version=state_version+1 '
-                                 'WHERE sim_id=? AND last_sqn=? AND last_sqn<?',
-                                 (accepted, self.grant.sim_id, previous, accepted))
+        update = self.db.execute('UPDATE softsim_auth_state SET last_sqn=greatest(last_sqn,?), '
+                                 'sqn_by_ind[?]=?,state_version=state_version+1 '
+                                 'WHERE sim_id=? AND last_sqn=? AND state_version=?',
+                                 (accepted, (accepted & 31) + 1, accepted, self.grant.sim_id, previous, self._sqn_version))
         if not update.rowcount:
             raise SoftSimError('The SoftSIM authentication state changed')
 
@@ -142,7 +159,6 @@ class SoftSimCard:
         self.gsm_engine = engine_for(GSM_TEMPLATE, mnc_length)
         self.response_kind = ''
         self._selection = None
-        self._gsm_selection = None
         self.identity_read = False
         self.file_update = None
         self._last = 0
@@ -161,11 +177,22 @@ class SoftSimCard:
                 current_card(db, self.grant)
             self._epoch += 1
             self._cache.clear()
-            self._selection = Selection()
-            self._gsm_selection = Selection()
+            self._selection = CardApplications()
             self.response_kind = ''
             self.identity_read = False
+            self.file_update = self.file_access = None
             return ATR
+
+    def begin_tpdu(self, cla, ins):
+        # Reject a closed channel before requesting the data block. Even
+        # an unsupported new instruction ends a pending response on this channel.
+        with self._lock:
+            if self._selection is None:
+                raise SoftSimError('The SoftSIM exchange is stale')
+            selected, error = self._selection.resolve(cla)
+            if selected and ins != 0xC0:
+                selected.clear_pending()
+            return error
 
     def transmit(self, apdu):
         with self._lock:
@@ -193,16 +220,12 @@ class SoftSimCard:
                     raise SoftSimError('The SoftSIM request is stale')
                 return cached[1]
         self._last = request
-        use_gsm = apdu.startswith(b'\xa0')
-        engine = self.gsm_engine if use_gsm else self.engine
-        selected = self._gsm_selection if use_gsm else self._selection
-        updated = replace(selected)
         try:
             with Connection(self.settings, pool=self.pool) as db, db.write_transaction():
                 record = current_card(db, self.grant)
                 state = CardState(db, self.vault, self.grant, record['mnc_length'], record['smsc'])
-                response = engine.transmit(updated, state, apdu)
-                identity_read = state.identity_read and len(response) > 2 and response[-2:] == b'\x90\x00'
+                updated, response, kind, access = self._selection.exchange(self.gsm_engine, self.engine, state, apdu)
+                identity_read = state.identity_read and len(response) > 2 and response.endswith(OK)
                 if identity_read or not read_only_startup(apdu):
                     # Fence recovery in the transaction that can change card state.
                     db.execute('UPDATE native_sim_routes SET card_started_at=clock_timestamp() '
@@ -213,15 +236,11 @@ class SoftSimCard:
             self._selection = None
             self._cache.clear()
             raise SoftSimError('The SoftSIM exchange outcome is unknown') from error
-        if use_gsm:
-            self._gsm_selection = updated
-        else:
-            self._selection = updated
-        if apdu[1:2] == b'\xc0' and response.endswith(OK):
-            self.response_kind = selected.pending_kind
+        self._selection = updated
+        self.response_kind = kind
         self.identity_read = identity_read
         self.file_update = state.file_update
-        self.file_access = engine.file_access(selected, apdu)
+        self.file_access = access
         self._cache[request] = digest, response
         if len(self._cache) > 32:
             self._cache.popitem(last=False)

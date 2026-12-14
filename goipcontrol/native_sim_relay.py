@@ -138,9 +138,13 @@ class Session:
         conn = self.writer.get_extra_info('socket')
         if conn is None:
             return None
-        buffered = self.writer.transport.get_write_buffer_size()
         try:
-            queued, = struct.unpack('=i', ioctl(conn.fileno(), TIOCOUTQ, bytes(4)))
+            # asyncio can retain the socket wrapper after a peer reset.
+            fd = conn.fileno()
+            if fd < 0:
+                return None
+            buffered = self.writer.transport.get_write_buffer_size()
+            queued, = struct.unpack('=i', ioctl(fd, TIOCOUTQ, bytes(4)))
             if conn.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 1) != TCP_ESTABLISHED:
                 return None
         except OSError:
@@ -1074,7 +1078,10 @@ class NativeRelay:
                 if header is not None:
                     route.procedure = PendingProcedure(peer, session.bytes_written)
                 exchange = route.local.last_exchange
-                response_kind = route.local.card.response_kind if exchange is not None else ''
+                # A rejected T=0 header did not call transmit(). It must
+                # never inherit an earlier authentication or SELECT result.
+                got_response = exchange and exchange[0][1] == 0xC0 and exchange[1] == b'\x90\x00'
+                response_kind = route.local.card.response_kind if got_response else ''
                 route.trace.local_exchange(frame.payload, data, exchange, route.local.last_file_access,
                                            procedure_header=header, select_response=response_kind == 'select')
                 # The challenge can fall between the startup and recent trace

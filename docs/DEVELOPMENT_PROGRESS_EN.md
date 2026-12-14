@@ -238,3 +238,11 @@ The native installer reuses a valid IPv4 certificate and checks the HTTPS config
 ## One SoftSIM with SIM and USIM
 
 SSIM-12, SSIM-13, SIM-06, SIM-07, UI-02. The same profile accepts SIM and USIM commands in both card adapters. Schema 50 preserves existing credentials, EF contents and SQN. The portal shows both applications. The relay records a separate event for retrieval of the authentication result. The offline checks, PostgreSQL migration and relay tests, and portal checks passed. M26 cellular registration still needs hardware evidence. [Commands, tests and remaining checks](stage_reports/15_RESULT_EN.md#one-softsim-with-sim-and-usim)
+
+## M26 authentication and TCP closure
+
+SIM-06, SIM-07, SSIM-12. The M26 requested four AKA results in one card session. The gateway did not report a cellular login. The relay now keeps the last TCP delivery sample if the socket closes before the next check. [Evidence and regression test](stage_reports/15_RESULT_EN.md#m26-authentication-and-tcp-closure)
+
+## SIM and USIM authentication across logical channels
+
+SSIM-08, SSIM-09, SSIM-10, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07, UI-02. One SoftSIM now keeps independent channel selections and a shared AKA replay history. Schema 51 preserves the existing SQN. The offline checks, 33 final PostgreSQL tests, portal checks and a separate run of 20 public 3GPP sets passed. The M26 log shows retrieval of five AKA results without a cellular login. Physical registration remains unverified. [Tests and limits](stage_reports/15_RESULT_EN.md#sim-and-usim-authentication-across-logical-channels)

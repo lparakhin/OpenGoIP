@@ -641,6 +641,8 @@ const cardStatusNotes={
     '92 40':'The card could not complete the update because of a memory problem.',
     '62 82':'The end of the file or record was reached before the requested length.',
     '67 00':'Wrong command length.',
+    '68 81':'The logical channel is closed or unavailable.',
+    '68 82':'Secure messaging is unavailable.',
     '69 82':'Security status does not satisfy the command requirements.',
     '69 85':'Conditions of use are not satisfied.',
     '6A 82':'File or application not found.',
@@ -656,9 +658,14 @@ const cardStatusNotes={
     '94 04':'File or search pattern not found.',
     '94 08':'The selected file is incompatible with the command.',
     '98 04':'An access condition was not met, or verification or authentication failed.',
+    '98 62':'Authentication failed. The USIM rejected the network authentication code (MAC).',
 };
 
 function cardStatusMeaning(code,command){
+    if(/^0[0-3] 88 00 81 22$/.test(command)){
+        if(code==='61 10')return 'The USIM requests SQN resynchronization. GET RESPONSE can retrieve the 16-byte AUTS response.';
+        if(code==='61 35')return 'The USIM prepared a 53-byte AKA result for GET RESPONSE. Network registration requires a separate report.';
+    }
     if(Object.hasOwn(cardStatusNotes,code))return cardStatusNotes[code];
     const [sw1,sw2]=String(code).split(' ');
     if(!/^[0-9A-F]{2}$/.test(sw2))return '';
@@ -667,10 +674,10 @@ function cardStatusMeaning(code,command){
         return remaining?`${remaining} response bytes are available for GET RESPONSE.`:
             'Response data is available for GET RESPONSE.';
     }
-    if(sw1==='6C'&&command==='80 F2 00 00 00')return `STATUS length probe. The card offers ${parseInt(sw2,16)||256} bytes of directory information.`;
+    if(sw1==='6C'&&/^8[0-3] F2 00 00 00$/.test(command))return `STATUS length probe. The card offers ${parseInt(sw2,16)||256} bytes of directory information.`;
     if(sw1==='6C')return `Wrong response length. The card requests ${parseInt(sw2,16)||256} bytes.`;
-    if(sw1==='63'&&sw2[0]==='C'&&/^00 (20|2C) 00 01 00$/.test(command)){
-        const counter=command.startsWith('00 20')?'PIN1':'PUK1';
+    if(sw1==='63'&&sw2[0]==='C'&&/^0[0-3] (20|2C) 00 01 00$/.test(command)){
+        const counter=command.slice(3,5)==='20'?'PIN1':'PUK1';
         return `${counter} attempts remaining · ${parseInt(sw2[1],16)}. This query does not use an attempt.`;
     }
     if(sw1==='91')return 'Command completed successfully. A proactive SIM command is available for FETCH.';
@@ -689,12 +696,13 @@ function cardSelectFile(item,cla,header){
 }
 
 function describeCardExchange(items){
-    let selected='',pendingSelection=null,pendingWrite=null;
+    let channel='',pendingSelection=null,pendingWrite=null;
+    const selections=new Map();
     const writes=new Map();
     const operations=items.map((item,index)=>{
         if(item.kind==='status'){
             if(pendingSelection!==null){
-                selected=/^(?:90 00|(?:61|91|9F) [0-9A-F]{2})$/.test(item.code)?pendingSelection:'';
+                selections.set(channel,/^(?:90 00|(?:61|91|9F) [0-9A-F]{2})$/.test(item.code)?pendingSelection:'');
                 pendingSelection=null;
             }
             if(item.ef_update)writes.set(pendingWrite??index,item.ef_update);
@@ -702,7 +710,7 @@ function describeCardExchange(items){
             return [item.wire_hex&&item.bytes>2?'APDU response':'Status word',cardStatusMeaning(item.code,items[index-1]?.code)];
         }
         if(item.kind==='reset'||item.kind==='atr'||item.kind==='fragment'){
-            selected='';
+            selections.clear();
             pendingSelection=null;
             if(item.kind!=='fragment'||item.direction!=='to_card')pendingWrite=null;
         }
@@ -718,15 +726,22 @@ function describeCardExchange(items){
         const previousSelection=pendingSelection;
         pendingSelection=null;
         const header=item.code;
-        if(!/^(?:A0|00|80)(?: [0-9A-F]{2}){4}$/.test(header||''))return ['APDU command',''];
+        if(!/^(?:A0|[08][0-3])(?: [0-9A-F]{2}){4}$/.test(header||''))return ['APDU command',''];
         const [cla,ins,p1,p2,p3]=header.split(' ');
         pendingWrite=ins==='D6'||ins==='DC'?index:null;
         const length=parseInt(p3,16);
-        const file=item.file_path||selected||'the selected file';
-        if(cla==='80'&&ins==='10')return ['TERMINAL PROFILE',`Reports ${length} bytes of terminal capabilities to the card.`];
-        if(header==='00 20 00 01 00')return ['VERIFY PIN','Queries the remaining PIN1 attempts without sending a PIN.'];
-        if(header==='00 2C 00 01 00')return ['UNBLOCK PIN','Queries the remaining PUK1 attempts without sending a PUK.'];
-        if(header==='00 88 00 80 11')return ['AUTHENTICATE','Requests GSM authentication from the USIM application.'];
+        channel=cla==='A0'?'SIM':cla[1];
+        const file=item.file_path||selections.get(channel)||'the selected file';
+        if((cla==='80'||cla==='A0')&&ins==='10')return ['TERMINAL PROFILE',`Reports ${length} bytes of terminal capabilities to the card.`];
+        if(/^0[0-3] 20 00 01 00$/.test(header))return ['VERIFY PIN','Queries the remaining PIN1 attempts without sending a PIN.'];
+        if(/^0[0-3] 2C 00 01 00$/.test(header))return ['UNBLOCK PIN','Queries the remaining PUK1 attempts without sending a PUK.'];
+        if(/^0[0-3] 88 00 80 11$/.test(header))return ['AUTHENTICATE','Requests GSM authentication from the USIM application. The card uses RAND without SQN.'];
+        if(/^0[0-3] 88 00 81 22$/.test(header))return ['AUTHENTICATE','Requests USIM AKA with RAND and AUTN. The card checks the MAC and SQN.'];
+        if(/^0[0-3] 70 00 00 01$/.test(header))return ['MANAGE CHANNEL','Requests a new logical channel from the card.'];
+        if(/^0[0-3] 70 80 0[1-3] 00$/.test(header)){
+            selections.delete(p2[1]);
+            return ['MANAGE CHANNEL',`Requests closure of logical channel ${p2[1]}.`];
+        }
         switch(ins){
         case 'A4':
             pendingSelection=item.file_path||cardSelectFile(item,cla,header);
@@ -751,10 +766,10 @@ function describeCardExchange(items){
                 ['UPDATE RECORD',`Writes ${length} bytes to ${record} in ${file}.`];
         }
         case 'F2':
-            if(cla==='80'&&p2==='0C')return ['STATUS','Requests a status word without response data.'];
-            if(cla==='80'&&p2==='01')return ['STATUS','Requests the identifier of the active application.'];
+            if(cla[0]==='8'&&p2==='0C')return ['STATUS','Requests a status word without response data.'];
+            if(cla[0]==='8'&&p2==='01')return ['STATUS','Requests the identifier of the active application.'];
             return ['STATUS','Requests status information for the current card application or directory.'];
-        case '88': return cla==='A0'?['RUN GSM ALGORITHM','Processes a network challenge for GSM authentication.']:
+        case '88': return cla==='A0'?['RUN GSM ALGORITHM','Requests SIM authentication with RAND. The card returns SRES and Kc without SQN.']:
             ['AUTHENTICATE','Passes a network challenge to the selected card application.'];
         default: return ['APDU command',`Instruction ${ins}. Its action depends on the card application.`];
         }
@@ -854,6 +869,13 @@ function decodeEfFields(file,bytes,usim){
         hex('P-TMSI signature',4,3,'Not set');
         location(7,true);
         add('Routing area update status',13,1,locationStatus(bytes[13]));
+    }else if(usim&&((file==='6FE3'&&bytes.length===18)||(['4F01','4F02'].includes(file)&&bytes.length===20))){
+        const eps=file==='6FE3',start=eps?12:13,last=bytes.length-1;
+        hex(eps?'EPS GUTI':'5G GUTI',0,start,'Not allocated');
+        add('Tracking area PLMN',start,3,efPLMN(bytes.slice(start,start+3)));
+        hex('Tracking area code (TAC)',start+3,last-start-3,'Not set');
+        add(eps?'EPS update status':'5GS update status',last,1,
+            ['Updated','Not updated','Roaming not allowed'][bytes[last]&7]||'Reserved');
     }else if(['6F30','6F7B','6F60'].includes(file)){
         const width=file==='6F60'?5:3;
         if(bytes.length%width)return fields;
@@ -960,7 +982,7 @@ function cardExchangeTable(items,newestFirst){
 function softsimStartup(items){
     if(!items?.length)return '';
     const imsi=items.some((entry,i)=>entry.kind==='command'&&entry.file_path?.endsWith('/6F07')&&
-        /^(A0|00) B0 (00|87) 00 09$/.test(entry.code)&&items[i+1]?.kind==='status'&&items[i+1].code==='90 00');
+        /^(A0|0[0-3]) B0 (00|87) 00 09$/.test(entry.code)&&items[i+1]?.kind==='status'&&items[i+1].code==='90 00');
     const status=imsi?'IMSI read confirmed':'No full IMSI read in these events';
     return '<details class="softsim-startup"><summary>SoftSIM startup · '+status+'</summary>'+
         '<p class="muted">First '+items.length+' events after reset · Oldest first · Headers, procedure bytes and status words</p>'+

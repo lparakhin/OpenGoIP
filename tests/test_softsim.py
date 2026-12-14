@@ -2,7 +2,7 @@
 import unittest
 
 from goipcore.milenage import Milenage, operator_variant, xor
-from goipcore.softsim import GSM_TEMPLATE, USIM_TEMPLATE, CardEngine, Selection, imsi_file
+from goipcore.softsim import ATR, GSM_TEMPLATE, USIM_TEMPLATE, CardApplications, CardEngine, Selection, imsi_file
 
 
 OK = bytes.fromhex('9000')
@@ -56,6 +56,7 @@ class MemoryCard:
     def __init__(self):
         self.files = {}
         self.last = WATERMARK - 1
+        self.by_ind = None
 
     def contents(self, entry):
         return self.files.get(entry.key, imsi_file('001010123456789') if entry.identity == 'imsi' else entry.data)
@@ -67,11 +68,14 @@ class MemoryCard:
         return KEY, OPC
 
     def sqn(self):
-        return self.last
+        if self.by_ind is None:
+            self.by_ind = [self.last] * 32
+        return self.last, self.by_ind
 
     def advance(self, previous, accepted):
         assert previous == self.last
-        self.last = accepted
+        self.by_ind[accepted & 31] = accepted
+        self.last = max(previous, accepted)
 
 
 class CardEngineTests(unittest.TestCase):
@@ -131,7 +135,7 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('00d687000100'), b'\x69\x82')
         self.assertEqual(tx('00b0800009'), b'\x6a\x86')
         self.assertEqual(tx('00b0a70009'), b'\x6a\x86')
-        self.assertEqual(tx('00b09e0009'), b'\x6a\x82')
+        self.assertEqual(tx('00b09c0009'), b'\x6a\x82')
         self.assertEqual(tx('00b0000009'), imsi_file('001010123456789') + b'\x90\x00')
         self.assertEqual(tx('00b0840005'), bytes.fromhex('010a0004219000'))
         self.assertEqual(tx('00a4080c047fff5f3b'), b'\x90\x00')
@@ -349,12 +353,125 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('00a4080c047f206f13'), b'\x90\x00')
         self.assertEqual(tx('00b0000001'), b'\x55\x90\x00')
         self.assertEqual(tx('80f2000000'), b'\x6c\x15')
-        self.assertEqual(tx('80f2000015'), bytes.fromhex('62138202382183027f208a0105c6069001008301019000'))
+        self.assertEqual(tx('80f2000015'), bytes.fromhex('62138202782183027f208a0105c6069001008301019000'))
         self.assertEqual(tx('00a4080c047fff6fcb'), b'\x90\x00')
         cfis = b'\x01\x03' + b'\xff' * 14
         self.assertEqual(tx(bytes.fromhex('00dc010410') + cfis), b'\x90\x00')
         self.assertEqual(tx('00b2010410'), cfis + b'\x90\x00')
         self.assertEqual(tx('00a4080c047fff6f38'), b'\x90\x00')
-        self.assertEqual(tx('00b0000010'), b'\x01\x0a\x00\x04\x21' + bytes(11) + b'\x90\x00')
-        self.assertEqual(tx('00a4000c023f00'), b'\x90\x00')
+        self.assertEqual(tx('00b0000010'), bytes.fromhex('010a0004210000000000100000000002') + b'\x90\x00')
+        self.assertEqual(tx('00a4000c023f00'), OK)
+        # TS 31.102 section 7.1.1 also requires the current DF to be
+        # ADF_USIM or a child. Returning to the active ADF restores access.
+        self.assertEqual(tx(AUTH_COMMAND), b'\x69\x85')
+        self.assertIsNone(state.by_ind)
+        self.assertEqual(tx('00a4000c027fff'), OK)
         self.assertEqual(tx(AUTH_COMMAND), b'\x61\x35')
+
+
+class CardApplicationsTests(unittest.TestCase):
+    def setUp(self):
+        self.applications = CardApplications()
+        self.gsm, self.usim = CardEngine(GSM_TEMPLATE), CardEngine(USIM_TEMPLATE)
+        self.state = MemoryCard()
+
+    def tx(self, packet):
+        if isinstance(packet, str):
+            packet = bytes.fromhex(packet)
+        self.applications, result, self.kind, self.access = self.applications.exchange(
+            self.gsm, self.usim, self.state, packet)
+        return result
+
+    def test_class_probes_and_authentication_do_not_switch_or_downgrade(self):
+        tx, h = self.tx, bytes.fromhex
+        self.assertEqual(ATR, h('3b078031e073f62113'))
+        self.assertEqual(tx('a010000003010203'), OK)
+        self.assertEqual(tx('a0a40000027f20'), h('9f17'))
+        self.assertEqual(tx('a0a40000027fff'), h('9404'))
+        self.assertEqual(tx('00a4040c05a000000087'), OK)
+        self.assertEqual(tx('00a4040c07a0000000871004'), h('6a82'))
+        self.assertEqual(tx('00a4040e05a000000087'), h('6a82'))
+        self.assertEqual(tx(h('a088000010') + RAND), h('9f0c'))
+        self.assertEqual(tx(h('008800801110') + RAND), h('610e'))
+        self.assertEqual(tx('a0c000000c'), GSM_RESULT + OK)
+        self.assertEqual(self.kind, 'sim_gsm')
+        self.assertEqual(tx('00c000000e'), b'\x04' + GSM_RESULT[:4] + b'\x08' + GSM_RESULT[4:] + OK)
+        self.assertEqual(self.kind, 'usim_gsm')
+        self.assertIsNone(self.state.by_ind)
+        for cla, sw in ((0x04, '6882'), (0x40, '6881'), (0x10, '6e00'), (0x80, '6d00'), (0xA0, '6a86')):
+            self.assertEqual(tx(bytes([cla]) + AUTH_COMMAND[1:]), h(sw))
+        self.assertEqual(tx(AUTH_COMMAND[:-1] + b'\x00'), h('9862'))
+        self.assertEqual(tx('00c0000035'), h('6985'))
+        self.assertEqual(tx('a0c000000c'), h('9400'))
+        self.assertEqual(self.state.last, WATERMARK - 1)
+        self.assertEqual(tx(h('008800801110') + RAND + h('0e')), h('610e'))
+        self.assertEqual(tx(AUTH_COMMAND + h('34')), h('6700'))
+        self.assertEqual(self.state.last, WATERMARK - 1)
+        self.assertEqual(tx(AUTH_COMMAND + h('35')), h('6135'))
+        self.assertEqual(tx('00a4044c07a0000000871002'), OK)
+        self.assertEqual(tx(AUTH_COMMAND), h('6985'))
+        self.assertEqual(tx('00a4000c027fff'), h('6a82'))
+        self.assertEqual(tx(h('a088000010') + RAND), h('9f0c'))
+
+    def test_logical_channel_lifecycle_and_independent_get_response(self):
+        tx, h = self.tx, bytes.fromhex
+        self.assertEqual(tx('00a4040c07a0000000871002'), OK)
+        self.assertEqual(tx('0070000000'), h('6c01'))
+        self.assertEqual(tx('0070000101'), h('6a86'))
+        self.assertEqual(tx('0070800000'), h('6a86'))
+        self.assertEqual(tx('0070000001'), h('019000'))
+        self.assertEqual(tx('01a4000c027fff'), h('6a82'))
+        self.assertEqual(tx('01a4040d06a00000008710'), OK)
+        self.assertEqual(tx('01a4010c026f07'), h('6a82'))
+        self.assertEqual(tx('01a4010c025fc0'), OK)
+        self.assertEqual(tx('01b0811301'), h('019000'))
+        self.assertEqual(tx('0170000001'), h('029000'))
+        self.assertEqual(tx('02b0000001'), h('6986'))
+        self.assertEqual(tx('02b0821301'), h('019000'))
+        self.assertEqual(self.access, ('read', '3F00/7FFF/5FC0/4F02', 'EF_5GSN3GPPLOCI'))
+        self.assertEqual(tx('02a4030c00'), OK)
+        self.assertEqual(tx('82f2000109'), h('8407a00000008710029000'))
+        self.assertEqual(tx('0070000001'), h('039000'))
+        self.assertEqual(tx('0070000001'), h('6a81'))
+        self.assertEqual(tx(b'\x01' + AUTH_COMMAND[1:]), h('6135'))
+        self.assertEqual(tx('02c0000035'), h('6985'))
+        self.assertEqual(tx('01c0000010'), h('6c35'))
+        self.assertEqual(tx('00a40004026f07'), h('6118'))
+        self.assertEqual(tx('01c0000035'), AKA_WITH_KC + OK)
+        self.assertEqual(self.kind, 'aka')
+        self.assertEqual(tx('00c0000018')[0], 0x62)
+        self.assertEqual(self.kind, 'select')
+        self.assertEqual(tx(b'\x02' + AUTH_COMMAND[1:]), h('6110'))
+        self.assertEqual(tx('0070800200'), OK)
+        self.assertEqual(tx('02c0000010'), h('6881'))
+        self.assertEqual(tx('0070000001'), h('029000'))
+        self.assertEqual(tx('02c0000010'), h('6985'))
+        self.assertEqual(tx('0270800200'), OK)
+        self.assertEqual(tx('0070800200'), h('6881'))
+
+    def test_ust_and_mobility_files_match_the_advertised_services(self):
+        tx, h = self.tx, bytes.fromhex
+        self.assertEqual(tx('00a4040c07a0000000871002'), OK)
+        ust = tx('00b0840010')[:-2]
+        self.assertEqual({i+1 for i in range(len(ust)*8) if ust[i//8] & (1 << (i%8))},
+                         {1, 10, 12, 27, 33, 38, 85, 122})
+        for path, sfi, size, record in (
+            ('6fe3', 30, 18, False), ('6fe4', 24, 54, True),
+            ('5fc04f01', 1, 20, False), ('5fc04f02', 2, 20, False),
+            ('5fc04f03', 3, 57, True), ('5fc04f04', 4, 57, True),
+        ):
+            with self.subTest(path=path):
+                sw = tx(f'00a40804{len(path)//2 + 2:02x}7fff' + path)
+                self.assertEqual(sw[0], 0x61)
+                fcp = tx(f'00c00000{sw[1]:02x}')
+                self.assertIn(bytes([0x88, 1, sfi << 3]), fcp)
+                self.assertIn(bytes([0x80, 2, 0, size]), fcp)
+                self.assertIn(h('8c03030000'), fcp)
+                if record:
+                    self.assertIn(h('8205422100') + bytes([size, 1]), fcp)
+                    self.assertEqual(tx(f'00b20104{size:02x}'), b'\xff' * size + OK)
+                    self.assertEqual(tx(f'00b20204{size:02x}'), h('6a83'))
+                    self.assertEqual(tx('00b0000001'), h('6981'))
+                else:
+                    self.assertEqual(tx(f'00b00000{size:02x}')[-3:], h('019000'))
+                    self.assertEqual(tx(f'00d600{size:02x}0100'), h('6b00'))

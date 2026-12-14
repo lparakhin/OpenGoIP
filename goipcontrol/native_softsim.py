@@ -58,6 +58,21 @@ def t0_pps_reply(request):
     return bytes.fromhex('ff1011fe') if request == b'\xff\x10\x11\xfe' else DEFAULT_T0_PPS
 
 
+def transfer_direction(cla, ins, p3):
+    if cla in (0x80, 0xA0) and ins == 0x10:
+        return 'write'
+    if 0x80 <= cla <= 0x83 and ins != 0xF2:
+        return None
+    if cla < 4 and (ins == 0x70 or (ins in (0x20, 0x2C, 0xA4) and p3 == 0)):
+        # MANAGE CHANNEL, PIN counter queries and SELECT without data.
+        return 'read'
+    if ins in WRITE:
+        return 'write'
+    if ins in READ:
+        return 'read'
+    return None
+
+
 class LocalCard:
     def __init__(self, card, *, long_command):
         self.card = card
@@ -116,18 +131,15 @@ class LocalCard:
             fragment = bytes(self.header)
             self.header.clear()
             cla, ins, _, _, p3 = fragment[:5]
-            if (cla, ins) == (0x80, 0x10) and p3:
-                # The M26 sends the header and terminal capabilities separately.
-                direction = 'write'
-            elif ins in WRITE:
-                direction = 'write'
-            elif ins in READ or (cla == 0 and ins in (0x20, 0x2C) and p3 == 0):
-                # Keep the five-byte header in diagnostics for T=0 counter queries.
-                direction = 'read'
-            else:
-                result = b'\x6d\x00'
-                self.last_exchange = (fragment, result, None)
-                return result
+            error = self.card.begin_tpdu(cla, ins)
+            direction = transfer_direction(cla, ins, p3)
+            if error is None and direction is None:
+                error = b'\x6d\x00'
+            if error is None and direction == 'write' and p3 == 0:
+                error = b'\x67\x00'
+            if error is not None:
+                self.last_exchange = (fragment, error, None)
+                return error
             self.command = T0Command(direction)
         procedure = self.command.feed(fragment)
         if not self.command.complete:
