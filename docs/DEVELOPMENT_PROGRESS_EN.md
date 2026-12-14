@@ -234,3 +234,7 @@ The USIM template includes EF_PL, EF_LI, and EF_ECC for the startup requests in 
 The USIM template includes the six paths from the later M26 phone book, EXT6, and CPHS probes. The local and global phone books use separate ADN files and keep their PBR references protected. [Stage 15 report](stage_reports/15_RESULT_EN.md#m26-phone-book-and-cphs-file-probes)
 
 The native installer reuses a valid IPv4 certificate and checks the HTTPS configuration before it switches the running application release. The renewal timer handles scheduled certificate renewal. [Native deployment guide](NATIVE_DEPLOYMENT_EN.md#verify-the-installation)
+
+## One SoftSIM with SIM and USIM
+
+SSIM-12, SSIM-13, SIM-06, SIM-07, UI-02. The same profile accepts SIM and USIM commands in both card adapters. Schema 50 preserves existing credentials, EF contents and SQN. The portal shows both applications. The relay records a separate event for retrieval of the authentication result. The offline checks, PostgreSQL migration and relay tests, and portal checks passed. M26 cellular registration still needs hardware evidence. [Commands, tests and remaining checks](stage_reports/15_RESULT_EN.md#one-softsim-with-sim-and-usim)

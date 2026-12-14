@@ -22,7 +22,7 @@ from goipcontrol.database import CONNECTION_OPTIONS, Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH
 from goipcore import sim_transport as wire
-from goipcore.milenage import Milenage
+from goipcore.milenage import Milenage, xor
 from portal.api import dispatch
 from tools.protocol_reference_v0_13 import sim_wire_reference as reference
 
@@ -314,7 +314,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.provision(admin, csrf, self.gateway, mode, data_format=data_format)
             imsi = f'27002000000000{revision}'
             card = write('POST', 'software-sims', {
-                'label': 'Native test card', 'template': 'usim-aka-v1' if bench or mixed_classes else 'gsm-milenage-v1',
+                'label': 'Native test card', 'template': 'usim-aka-v1' if bench or automatic else 'gsm-milenage-v1',
                 'imsi': imsi,
                 'iccid': '89010000000000000001', 'ki': '01' * 16, 'opc': '02' * 16, 'enabled': True,
                 'mnc_length': 2, 'smsc': '+12025550123',
@@ -699,6 +699,34 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual([entry['code'] for entry in view['startup']], [e['code'] for e in startup])
                             self.assertNotIn('wire_hex', json.dumps(view['startup']))
                             self.assertIn('3F00/7FFF/6F07', [entry.get('file_path') for entry in view['startup']])
+                            # Request an A0 authentication result right after a UICC
+                            # SELECT. The trace must not store that result as an FCP.
+                            await send(0, 330, bytes.fromhex('a088000010') + challenge)
+                            await data(b'\x9f\x0c' if ghsfvt_long else b'\x88\x9f\x0c')
+                            await send(0, 331, bytes.fromhex('00a40804047fff6f07'))
+                            await data(b'\x61\x18' if ghsfvt_long else b'\xa4\x61\x18')
+                            await send(0, 332, bytes.fromhex('a0c000000c'))
+                            await data(b'\xc0' + gsm + b'\x90\x00')
+                            alg = Milenage(b'\x01' * 16, b'\x02' * 16, challenge)
+                            res, ck, ik, ak, _ = alg.response()
+                            sqn, amf = (1).to_bytes(6, 'big'), bytes(2)
+                            autn = xor(sqn, ak) + amf + alg.mac(sqn, amf)[0]
+                            await send(0, 333, bytes.fromhex('008800812210') + challenge + b'\x10' + autn)
+                            await data(b'\x61\x35' if ghsfvt_long else b'\x88\x61\x35')
+                            await send(0, 334, bytes.fromhex('00c0000035'))
+                            await data(b'\xc0\xdb\x08' + res + b'\x10' + ck + b'\x10' + ik + b'\x08' + gsm[4:] + b'\x90\x00')
+                            async with listener.relay.lock:
+                                await listener.relay.flush_card_diagnostics(list(listener.relay.routes.values()))
+                            with Connection(self.settings) as db:
+                                reasons = {e['reason'] for e in db.execute(
+                                    "SELECT reason FROM device_connections WHERE service='sim' AND wire_id=?", (ID,)
+                                )}
+                                trace = db.execute('SELECT apdu_trace FROM native_sim_routes WHERE binding_id=?',
+                                                   (binding['id'],)).fetchone()['apdu_trace']
+                            self.assertTrue({'softsim_sim_gsm_sent', 'softsim_usim_gsm_sent', 'softsim_aka_sent',
+                                             'softsim_gsm_auth_staged', 'softsim_aka_staged'} <= reasons, reasons)
+                            self.assertNotIn(gsm.hex(' ').upper(), json.dumps(trace))
+                            self.assertNotIn(ck.hex(' ').upper(), json.dumps(trace))
                         gateway_report(17 + revision, imsi, 'LOGIN')
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
                         self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')

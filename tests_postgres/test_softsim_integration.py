@@ -14,7 +14,7 @@ from goipcontrol.jobs import QueueError
 from goipcontrol.softsim_lab import CardState, SoftSimError, SoftSimLab
 from goipcontrol.softsim_secrets import SoftSimVault, VaultError
 from goipcore.pcsc_bridge import GoIPSimBridge
-from tests.test_softsim import AUTH_COMMAND, AKA_WITH_KC, KEY, OPC, WATERMARK
+from tests.test_softsim import AUTH_COMMAND, AKA_WITH_KC, GSM_RESULT, KEY, OPC, RAND, WATERMARK
 
 from test_foundation import PostgresCase
 from test_sim_control import SimFixture
@@ -60,11 +60,13 @@ class SoftSimTests(SimFixture):
 
     def test_create_with_defaults_and_explicit_mnc_length(self):
         payload = self.payload()
-        for field in ('group_id', 'mcc', 'mnc', 'initial_sqn'):
+        for field in ('template', 'group_id', 'mcc', 'mnc', 'initial_sqn'):
             del payload[field]
         path = 'software-sims'
         auto = self.post(path, {**payload, 'imsi': '250010000000001'})['id']
         metadata = self.http.get(f'/api/v1/{path}/{auto}').json()
+        self.assertEqual(metadata['template'], 'usim-aka-v1')
+        self.assertEqual(metadata['applications'], ['SIM', 'USIM'])
         self.assertEqual(metadata['mnc_length'], 2)
         self.assertIsNone(metadata['group_id'])
         self.assertEqual(self.auth_row(auto)['last_sqn'], 0)
@@ -113,7 +115,7 @@ class SoftSimTests(SimFixture):
         self.post('software-sims', payload, status=409)
         self.post('software-sims', {**payload, 'opc': 'fixture-invalid-sensitive-value'}, status=422)
         self.post('software-sims', {**payload, 'mnc': '11'}, status=422)
-        self.post('software-sims', {**payload, 'template': 'gsm-milenage-v1'}, status=422)
+        self.post('software-sims', {**payload, 'template': 'unknown'}, status=422)
         self.assertEqual(self.http.get(path + '/' + sim).json()['admission'], 'not_admitted')
         self.assertFalse(self.http.get(path + '/' + sim).json()['enabled'])
         for endpoint in (path, '/api/v1/sims'):
@@ -367,10 +369,70 @@ class SoftSimTests(SimFixture):
         self.lab.release(self.lab.claim(release['job_id']))
         self.assertEqual(self.http.get(f"/api/v1/bindings/{binding['id']}").json()['desired_state'], 'released')
 
-    def test_gsm_inventory_has_no_sqn_and_vault_failure_stops_provisioning(self):
+    def test_one_card_supports_interleaved_sim_and_usim_and_keeps_one_watermark(self):
+        payload = self.payload()
+        del payload['template']
+        self.exercise_both_applications(payload)
+
+    def test_legacy_template_supports_both_applications(self):
+        self.exercise_both_applications({**self.payload(), 'template': 'gsm-milenage-v1'})
+
+    def exercise_both_applications(self, payload):
+        sim = self.post('software-sims', payload)['id']
+        self.activate(sim)
+        binding, attempt = self.bind(sim)
+        card = self.lab.open(binding['job_id'], attempt=attempt)
+        self.addCleanup(card.close)
+        card.reset()
+        tx = card.transmit
+        h = bytes.fromhex
+        ok = h('9000')
+        # A0 does not select the USIM. Both applications read the same identity.
+        self.assertEqual(tx(h('a0a40000027f20')), h('9f17'))
+        self.assertEqual(tx(h('a0a40000026f07')), h('9f0f'))
+        identity = tx(h('a0b0000009'))
+        self.assertEqual(len(identity), 11)
+        self.assertEqual(tx(AUTH_COMMAND), h('6985'))
+        self.assertEqual(tx(SELECT_USIM), ok)
+        self.assertEqual(tx(h('00a4000c026f07')), ok)
+        self.assertEqual(tx(h('00b0000009')), identity)
+        # Interleave two results. A wrong Le must not consume either one.
+        self.assertEqual(tx(AUTH_COMMAND), h('6135'))
+        self.assertEqual(tx(h('a088000010') + RAND), h('9f0c'))
+        self.assertEqual(tx(h('00c000000c')), h('6c35'))
+        self.assertEqual(card.response_kind, '')
+        self.assertEqual(tx(h('a0c000000c')), GSM_RESULT + ok)
+        self.assertEqual(card.response_kind, 'sim_gsm')
+        self.assertEqual(tx(h('00c0000035')), AKA_WITH_KC + ok)
+        self.assertEqual(card.response_kind, 'aka')
+        self.assertEqual(tx(h('00c0000035')), h('6985'))
+        self.assertEqual(tx(h('008800801110') + RAND), h('610e'))
+        self.assertEqual(tx(h('00c000000e')), b'\x04' + GSM_RESULT[:4] + b'\x08' + GSM_RESULT[4:] + ok)
+        self.assertEqual(card.response_kind, 'usim_gsm')
+        # A path has one backing record. The two applications' LOCI paths are distinct.
+        self.assertEqual(tx(h('a0a40000026f7e')), h('9f0f'))
+        self.assertEqual(tx(h('a0d6000a0100')), ok)
+        self.assertEqual(tx(h('00a4080c047f206f7e')), ok)
+        self.assertEqual(tx(h('00b0000a01')), h('009000'))
+        self.assertEqual(tx(h('00a4080c047fff6f7e')), ok)
+        self.assertEqual(tx(h('00b0000a01')), h('019000'))
+        self.assertEqual(tx(h('a088000010') + RAND), h('9f0c'))
+        self.assertEqual(tx(AUTH_COMMAND), h('6110'))
+        card.reset()
+        self.assertEqual(tx(h('a0c000000c')), h('9400'))
+        self.assertEqual(tx(h('00c0000010')), h('6985'))
+        self.assertEqual(tx(SELECT_USIM), ok)
+        self.assertEqual(tx(AUTH_COMMAND), h('6110'))
+        self.assertEqual(tx(h('00c0000010'))[0], 0xDC)
+        self.assertEqual(card.response_kind, 'aka_sync')
+        self.assertEqual(self.auth_row(sim), {'last_sqn': WATERMARK, 'state_version': 1})
+
+    def test_gsm_inventory_has_aka_state_and_vault_failure_stops_provisioning(self):
         gsm = self.post('software-sims', self.payload('gsm-milenage-v1'))['id']
-        self.assertIsNone(self.auth_row(gsm))
-        self.assertEqual(self.http.get(f'/api/v1/software-sims/{gsm}').json()['algorithm'], 'gsm-milenage')
+        self.assertEqual(self.auth_row(gsm), {'last_sqn': 0, 'state_version': 0})
+        legacy = self.http.get(f'/api/v1/software-sims/{gsm}').json()
+        self.assertEqual(legacy['algorithm'], 'gsm-milenage')
+        self.assertEqual(legacy['applications'], ['SIM', 'USIM'])
         missing = self.settings.model_copy(update={'softsim_wrapping_key': None})
         with TestClient(create_app(missing), base_url='https://portal.test') as client:
             csrf = self.login(client)
@@ -386,6 +448,32 @@ class SoftSimTests(SimFixture):
 
 
 class SoftSimMigrationTests(PostgresCase):
+    def test_dual_application_upgrade_only_initializes_legacy_cards_without_a_watermark(self):
+        migrate(self.settings, target=49)
+        with Connection(self.settings) as db, db.write_transaction():
+            for n, (sim, template) in enumerate((
+                ('legacy', 'gsm-milenage-v1'), ('existing', 'gsm-milenage-v1'),
+                ('usim', 'usim-aka-v1'), ('missing', 'usim-aka-v1'),
+            )):
+                db.execute("INSERT INTO sim_sources (id,name,kind,created_at) VALUES(?,?,'software_sim','old')", (sim, sim))
+                db.execute("INSERT INTO sims (id,label,source_id,created_at) VALUES(?,?,?,'old')", (sim, sim, sim))
+                db.execute("INSERT INTO softsim_profiles (sim_id,source_id,template,imsi_tag,revision) "
+                           "VALUES(?,?,?,?,2)", (sim, sim, template, bytes([n]) * 32))
+                db.execute("INSERT INTO softsim_credentials (sim_id,version,nonce,ciphertext) VALUES(?,1,?,?)",
+                           (sim, bytes(12), bytes(24)))
+            db.execute("INSERT INTO softsim_auth_state (sim_id,last_sqn,state_version) "
+                       "VALUES('existing',876,4),('usim',999,6)")
+            db.execute("INSERT INTO softsim_files (sim_id,path,nonce,ciphertext) VALUES('legacy','3F00/7F20/6F7E',?,?)",
+                       (bytes(12), bytes(27)))
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            rows = db.execute("SELECT * FROM softsim_auth_state")
+            self.assertEqual({r['sim_id']: (r['last_sqn'], r['state_version']) for r in rows},
+                             {'legacy': (0, 0), 'existing': (876, 4), 'usim': (999, 6)})
+            self.assertEqual(db.execute("SELECT ciphertext FROM softsim_files WHERE sim_id='legacy'").fetchone(),
+                             {'ciphertext': bytes(27)})
+
+
     def test_existing_profile_keeps_its_settings_and_previous_reset_fences_recovery(self):
         migrate(self.settings, target=41)
         actor = self.seed_user()

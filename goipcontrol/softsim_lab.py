@@ -7,7 +7,8 @@ from threading import Lock
 import psycopg
 
 from goipcore.card_transport import CardSessionError
-from goipcore.softsim import ATR, GSM, TEMPLATES, CardEngine, Selection, bcd, imsi_file, smsp_record
+from goipcore.softsim import (ATR, GSM, GSM_TEMPLATE, OK, USIM_TEMPLATE, CardEngine, Selection, bcd,
+                              imsi_file, smsp_record)
 from portal.resources import row
 
 from .database import Connection
@@ -46,7 +47,7 @@ def card_grant(record):
 
 def current_card(db, grant):
     record = db.execute(
-        'SELECT l.*,p.template,p.mnc_length,p.smsc FROM softsim_sessions l JOIN softsim_profiles p ON p.sim_id=l.sim_id '
+        'SELECT l.*,p.mnc_length,p.smsc FROM softsim_sessions l JOIN softsim_profiles p ON p.sim_id=l.sim_id '
         'AND p.credential_version=l.credential_version AND p.revision=l.profile_revision '
         'JOIN bindings b ON b.id=l.binding_id AND b.generation=l.binding_generation AND b.sim_id=l.sim_id '
         "WHERE l.fence=? AND l.ended_at IS NULL AND l.expires_at>clock_timestamp() AND p.enabled "
@@ -124,20 +125,22 @@ class CardState:
 
 
 def engine_for(template, mnc_length):
-    if mnc_length is None and template.application == GSM:
+    if mnc_length is None:
         template = replace(template, files=tuple(
-            replace(entry, data=bytes(3)) if entry.identity == 'mnc' else entry for entry in template.files
+            replace(entry, data=bytes(3)) if entry.path == GSM + (0x6FAD,) else entry for entry in template.files
         ))
     return CardEngine(template)
 
 
 class SoftSimCard:
-    def __init__(self, settings, vault, grant, template, mnc_length, *, legacy_gsm=False, pool=None):
+    def __init__(self, settings, vault, grant, mnc_length, *, pool=None):
         self.settings, self.vault, self.grant = settings, vault, grant
         self.pool = pool
-        self.engine = engine_for(template, mnc_length)
-        self.gsm_engine = (engine_for(TEMPLATES['gsm-milenage-v1'], mnc_length)
-                           if legacy_gsm and not self.engine.gsm else None)
+        # Both applications use the same credentials, card lease and EF store.
+        # Keep the selected file and pending T=0 response specific to each CLA family.
+        self.engine = engine_for(USIM_TEMPLATE, mnc_length)
+        self.gsm_engine = engine_for(GSM_TEMPLATE, mnc_length)
+        self.response_kind = ''
         self._selection = None
         self._gsm_selection = None
         self.identity_read = False
@@ -159,7 +162,8 @@ class SoftSimCard:
             self._epoch += 1
             self._cache.clear()
             self._selection = Selection()
-            self._gsm_selection = Selection() if self.gsm_engine else None
+            self._gsm_selection = Selection()
+            self.response_kind = ''
             self.identity_read = False
             return ATR
 
@@ -175,6 +179,7 @@ class SoftSimCard:
         self.identity_read = False
         self.file_update = None
         self.file_access = None
+        self.response_kind = ''
         if self._selection is None or self._epoch != epoch or type(request) is not int or not 1 <= request < 2**63:
             raise SoftSimError('The SoftSIM exchange is stale')
         if not isinstance(apdu, bytes) or len(apdu) > 261:
@@ -188,7 +193,7 @@ class SoftSimCard:
                     raise SoftSimError('The SoftSIM request is stale')
                 return cached[1]
         self._last = request
-        use_gsm = self.gsm_engine is not None and apdu.startswith(b'\xa0')
+        use_gsm = apdu.startswith(b'\xa0')
         engine = self.gsm_engine if use_gsm else self.engine
         selected = self._gsm_selection if use_gsm else self._selection
         updated = replace(selected)
@@ -212,6 +217,8 @@ class SoftSimCard:
             self._gsm_selection = updated
         else:
             self._selection = updated
+        if apdu[1:2] == b'\xc0' and response.endswith(OK):
+            self.response_kind = selected.pending_kind
         self.identity_read = identity_read
         self.file_update = state.file_update
         self.file_access = engine.file_access(selected, apdu)
@@ -271,8 +278,7 @@ class SoftSimLab:
             if attempt is not None:
                 close_attempt(db, attempt.attempt_id, 'simulated', require_lease=True)
                 change_status(db, job_id, 'simulated', 'The SoftSIM lab reserved a card session')
-            return SoftSimCard(self.settings, self.vault, card_grant(session),
-                               TEMPLATES[card['template']], card['mnc_length'])
+            return SoftSimCard(self.settings, self.vault, card_grant(session), card['mnc_length'])
 
     def release(self, attempt):
         with Connection(self.settings) as db, db.write_transaction():

@@ -16,7 +16,7 @@ const specs={
  slots:{title:'SIM Bank slots',desc:'Cards marked available for assignment appear in the Assign SIM list.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
  sims:{title:'SIM cards',desc:'SIM identifiers, operators, phone numbers, and history.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','home_country','home_operator','phone','slot_id','line_id','binding_state','registration_state','enabled']},
  'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
- softsim:{title:'SoftSIM',desc:'Virtual SIM and USIM profiles.',icon:'sim'},
+ softsim:{title:'SoftSIM',desc:'Each virtual card supports both SIM and USIM.',icon:'sim'},
  bindings:{title:'SIM bindings',desc:'Requested assignment, observed binding, and binding version.',table:'bindings',create:'Assign SIM',icon:'link',cols:['sim_id','line_id','desired_state','binding_state','remote_sim_path','registration_state','gateway_observed_at']},
  groups:{title:'Groups',desc:'Shared groups for devices, SIM and contacts.',table:'groups',create:'Create group',icon:'grid',cols:['name','description']},
  messages:{title:'SMS',desc:'Incoming messages, outgoing requests, and delivery results.',table:'messages',create:'Compose SMS',icon:'message',cols:['created_at','direction','line_id','sender','recipient','text','status','delivery_state']},
@@ -495,6 +495,10 @@ async function connectionPage(spec,ticket){
     softsim_gsm_auth_staged:'SoftSIM prepared a GSM authentication response for GET RESPONSE.',
     softsim_aka_staged:'SoftSIM prepared a USIM authentication response for GET RESPONSE.',
     softsim_aka_sync:'SoftSIM requested resynchronization of the authentication sequence number.',
+    softsim_sim_gsm_sent:'SoftSIM answered GET RESPONSE for SIM authentication (A0 88).',
+    softsim_usim_gsm_sent:'SoftSIM answered GET RESPONSE for USIM authentication in GSM mode (00 88, P2 80).',
+    softsim_aka_sent:'SoftSIM answered GET RESPONSE for USIM AKA (00 88, P2 81).',
+    softsim_aka_sync_sent:'SoftSIM answered GET RESPONSE with the USIM resynchronization request.',
     bank_slot_idle_timeout:'The server closed the idle SIM Bank TCP session',
     bank_startup_data_ignored:'SIM Bank sent card data before slot registration',
     bank_startup_data_observed:'SIM Bank sent card data before slot registration',
@@ -1803,14 +1807,14 @@ async function softsimPage(spec,ticket){
       <td>${esc(card.msisdn||'—')}</td><td>${esc(card.home_country||'—')}</td><td>${esc(card.home_operator||'—')}</td>
       <td>${card.line_id?esc(entityName('lines',card.line_id)):'—'}</td>
       <td>${cell('binding_state',card.binding_state)}</td><td>${cell('registration_state',card.registration_state)}</td>
-      <td>${esc(card.template)}</td><td>${cell('enabled',card.enabled)}</td>
+      <td>${esc(card.applications.join(' / '))}</td><td>${cell('enabled',card.enabled)}</td>
       <td>${card.credential_version}</td><td><div class="softsim-actions">${controls}</div></td></tr>`;
   }).join('');
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
     ${admin?'<div class="panel-title"><button class="primary" data-softsim="create">Add SoftSIM</button></div>':''}
     ${rows?`<div class="table-wrap"><table><thead><tr><th>Label</th><th>ICCID</th><th>IMSI</th><th>MSISDN</th>
       <th>Home country</th><th>Home operator</th><th>GoIP line</th><th>Binding status</th><th>Cellular registration</th>
-      <th>Template</th><th>Enabled</th><th>Credential version</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><h3>No virtual cards</h3></div>'}
+      <th>Applications</th><th>Enabled</th><th>Credential version</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty"><h3>No virtual cards</h3></div>'}
     <div class="pager"><span>${page.total?offset+1:0}–${Math.min(offset+page.items.length,page.total)} of ${page.total}</span><button data-page="prev" ${offset===0?'disabled':''}>Previous</button><button data-page="next" ${offset+50>=page.total?'disabled':''}>Next</button></div></section>`;
 }
 function softsimForm(action,card){
@@ -1820,7 +1824,7 @@ function softsimForm(action,card){
     <label>ICCID<input name="iccid" inputmode="numeric" pattern="[0-9]{18,20}" maxlength="20" required value="${esc(card?.iccid||'')}"></label>
     <label>MSISDN<input type="tel" name="msisdn" maxlength="21" value="${esc(card?.msisdn||'')}"></label>`;
   const fields={
-    create:`<label>Template<select name="template">${softsimTemplates.map(t=>`<option value="${esc(t.id)}">${esc(t.id)}</option>`).join('')}</select></label>${profileFields}`,
+    create:`<p class="field-hint">The modem selects SIM or USIM automatically.</p>${profileFields}`,
     edit:profileFields,
     enable:`<p>Enable ${esc(card?.label)} for assignment.</p>`,
     disable:`<p>Disable ${esc(card?.label)} and end its current SoftSIM session.</p>`,
@@ -1844,27 +1848,13 @@ function softsimForm(action,card){
     <label>SMS service centre (SMSC)<input type="tel" name="smsc" pattern="[+][1-9][0-9]{2,14}" maxlength="16"
       value="${esc(card?.smsc||'')}"></label>
     <div class="field-hint">Use the international number supplied by the card provider. This sets the default in EF.SMSP.</div>
-    ${action==='create'?`<div data-softsim-sqn>${credentialInput('initial_sqn','Initial SQN',12,{pattern:hex+'{12}'})}
-      <div class="field-hint">The default for a new USIM is 0. Enter 12 hexadecimal digits to set a different value.</div>
+    ${action==='create'?`<div>${credentialInput('initial_sqn','Initial SQN',12,{pattern:hex+'{12}'})}
+      <div class="field-hint">USIM authentication starts with SQN 0 by default. Enter 12 hexadecimal digits to set a different value.</div>
     </div>`:''}</details>`:'';
   const titles={create:'Add SoftSIM',edit:'Edit SoftSIM',remove:'Remove SoftSIM',enable:'Enable SoftSIM',disable:'Disable SoftSIM'};
   modal(titles[action],`<form id="softsim-form" autocomplete="off" data-mode="${action}" data-id="${esc(card?.id||'')}" data-revision="${card?.revision||0}">
     ${fields[action]}${credentials}${credentialHint}${advanced}<p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">${action==='remove'?'Remove':'Save'}</button></div></form>`);
-  if(action==='create'){
-    const form=$('#softsim-form'), template=form.elements.template;
-    const setSqnAvailability=()=>{
-      const sqn=form.querySelector('[data-softsim-sqn]');
-      sqn.hidden=template.value!=='usim-aka-v1';
-      form.elements.initial_sqn.disabled=sqn.hidden;
-      if(sqn.hidden){
-        form.elements.initial_sqn.value='';
-        maskCredential(sqn.querySelector('[data-eye]'));
-      }
-    };
-    template.addEventListener('change',setSqnAvailability);
-    setSqnAvailability();
-  }
 }
 function clearSoftsimInputs(form){
   form?.querySelectorAll('[data-eye]').forEach(button=>{
@@ -1985,7 +1975,7 @@ document.addEventListener('click',event=>{
   const card=softsimRows.find(row=>row.id===button.dataset.id);
   if(button.dataset.softsim==='detail'&&card){
     const canInspect=me?.role==='admin'&&location.protocol==='https:';
-    modal(card.label,`<div class="detail-grid"><div><small>Template</small><p>${esc(card.template)}</p></div>
+    modal(card.label,`<div class="detail-grid"><div><small>Applications</small><p>${esc(card.applications.join(' / '))}</p></div>
       <div><small>IMSI</small><p>${esc(card.imsi||'—')}</p></div>
       <div><small>Default SMS service centre</small><p>${esc(card.smsc||'—')}</p></div></div>
       <section class="card-diagnostics"><h3>ATR</h3>${atrDetails(card.atr,'softsim')}</section>

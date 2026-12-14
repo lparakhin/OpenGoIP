@@ -38,6 +38,12 @@ ATTEMPT_SECONDS = 90
 CARD_REPORT_SECONDS = 180
 MAX_ASSIGNMENT_SECONDS = 300
 MAX_SOFTSIM_STARTUP_ATTEMPTS = 3
+AUTH_RESPONSE_EVENTS = {
+    'sim_gsm': 'softsim_sim_gsm_sent',
+    'usim_gsm': 'softsim_usim_gsm_sent',
+    'aka': 'softsim_aka_sent',
+    'aka_sync': 'softsim_aka_sync_sent',
+}
 ROUTE_CHECK_INTERVAL = 2
 ROUTE_AUTHORIZATION_SECONDS = 10
 ROUTE_HANDSHAKE_WAIT_SECONDS = 10
@@ -77,7 +83,7 @@ LIVE_PAIR = (
 GHSFVT_SOFTSIM = (f"({jobs.ghsfvt_softsim_ready('m')} AND "
                   f'({jobs.SOFTSIM_BENCH_REQUEST} OR NOT {jobs.SOFTSIM_HARDWARE}))')
 LIVE_SOFTSIM = (
-    'SELECT b.id,b.generation,b.line_id,b.sim_id,p.template,p.revision,p.credential_version,p.mnc_length,'
+    'SELECT b.id,b.generation,b.line_id,b.sim_id,p.revision,p.credential_version,p.mnc_length,'
     'm.wire_id AS line_wire,m.generation AS line_generation,m.tcp_connection_id AS line_session,m.data_format,d.firmware,'
     f"{jobs.ghsfvt_softsim_ready('m')} AS ghsfvt,"
     f'{GHSFVT_SOFTSIM} AS bench '
@@ -1067,12 +1073,15 @@ class NativeRelay:
                 header = route.local.last_procedure_header
                 if header is not None:
                     route.procedure = PendingProcedure(peer, session.bytes_written)
-                route.trace.local_exchange(frame.payload, data, route.local.last_exchange, route.local.last_file_access,
-                                           procedure_header=header)
+                exchange = route.local.last_exchange
+                response_kind = route.local.card.response_kind if exchange is not None else ''
+                route.trace.local_exchange(frame.payload, data, exchange, route.local.last_file_access,
+                                           procedure_header=header, select_response=response_kind == 'select')
                 # The challenge can fall between the startup and recent trace
                 # windows. Record the card outcome without the challenge or keys.
-                exchange = route.local.last_exchange
-                if exchange is not None and exchange[0][1] == 0x88:
+                if response_kind in AUTH_RESPONSE_EVENTS:
+                    self.note_event(session, peer, 0, len(exchange[0]), AUTH_RESPONSE_EVENTS[response_kind])
+                elif exchange is not None and exchange[0][1] == 0x88:
                     apdu, status, _ = exchange
                     if status[0] not in (0x61, 0x9F):
                         reason = 'softsim_auth_rejected'
