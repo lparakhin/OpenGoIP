@@ -221,6 +221,8 @@ Schema 48 adds operator and BCCH scans, settings, and modem observations for the
 
 The line view reads the current modem settings on open and checks the reported mode after an uncertain change. The registration status follows newer gateway reports. The line view shows scan results and errors separately. PostgreSQL and Chromium tests cover UI-02 and ATREF-006/007. A physical G610 test is pending. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-selection-and-current-settings)
 
+ATREF-006, ATREF-007, UI-02. The portal and SMS Server check the current SIM assignment before radio operations. The line view clears earlier settings when the gateway loses SIM confirmation. The operator can release a confirmed BCCH lock after loss of GSM registration. [Stage 15 report](stage_reports/15_RESULT_EN.md#radio-controls-for-the-confirmed-sim)
+
 Native SoftSIM can use an enrolled GoIP TCP line with the automatic transport profile. It uses the line's data format and accepts GSM and USIM commands through the same virtual card. [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-native-softsim)
 
 The GSM filesystem returns the full directory status with CHV information and the final RFU byte. The automatic TCP regression checks DF_GSM and MF selection before the card identity read. [Stage 15 report](stage_reports/15_RESULT_EN.md#m26-gsm-directory-status)

@@ -296,6 +296,66 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(worker.poll(), [])
             self.assertEqual(admin.get('/api/v1/calls/' + lost['id']).json()['status'], 'unknown')
 
+    def test_radio_requires_current_sim_at_request_and_transmission(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            path = f'lines/{line}/radio'
+            url = '/api/v1/' + path
+            binding = admin.get(url).json()['binding_id']
+            scan = {'target': 'operator', 'action': 'scan'}
+            automatic = {'target': 'operator', 'action': 'apply', 'mode': 'auto'}
+            read = {'target': 'operator', 'action': 'read'}
+            unlock = {'target': 'bcch', 'action': 'apply', 'mode': 'auto'}
+
+            def report(sequence, identity):
+                packet = (f'req:{sequence};id:fixture-line;pass:fixture-sms-key;'
+                          f'{identity}gsm_status:LOGOUT;').encode()
+                self.assertIsNotNone(gateway_listener.sms_registration(
+                    self.settings, bytes.fromhex('a1' * 32), packet, *peer))
+
+            def blocked(reason):
+                view = admin.get(url).json()
+                self.assertFalse(view['available'])
+                self.assertFalse(view['bcch_manual_available'])
+                self.assertIn(reason, view['reason'])
+                self.assertEqual(view['observed'], [])
+                for request in (read, scan, automatic, unlock, {'target': 'bcch', 'action': 'scan'}):
+                    self.assertIn(reason, write(path, request, expected=409)['error'])
+                self.assertEqual(worker.poll(), [])
+
+            matching = 'imsi:250010123456789;'
+            report(72, matching)
+            self.assertTrue(admin.get(url).json()['available'])
+            self.assertFalse(admin.get(url).json()['bcch_manual_available'])
+            write(path, unlock, expected=409)
+            queued = write(path, automatic, expected=202)
+            report(73, '')
+            self.assertEqual(worker.poll(), [])
+            self.assertEqual(admin.get('/api/v1/jobs/' + queued['job_id']).json()['status'], 'failed')
+            blocked('confirm the assigned SIM')
+            report(74, matching)
+            write(path, read, expected=202)
+            [(packet, _)] = worker.poll()
+            session = packet.split()[1]
+            report(75, 'imsi:250010123456780;')
+            self.assertEqual(worker.receive(b'ATSTART ' + session + b' OK', peer),
+                             (b'ATSTOP ' + session + b' fixture-sms-key',))
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            blocked('different SIM')
+            report(76, matching)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE bindings SET observed_state='bound' WHERE id=?", (binding,))
+                db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp()-interval '2 minutes' "
+                           "WHERE line_id=?", (line,))
+            blocked('confirm the assigned SIM')
+            report(77, matching)
+            write(path, read, expected=202)
+            write(f'bindings/{binding}/actions', {'action': 'release', 'expected_generation': 1}, expected=202)
+            blocked('assigned SIM')
+            with Connection(self.settings) as db:
+                db.execute("UPDATE bindings SET desired_state='released' WHERE id=?", (binding,))
+            blocked('assigned SIM')
+
     def test_native_radio_scans_and_confirms_both_modes(self):
         with self.client() as admin, self.client() as viewer:
             line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
@@ -409,9 +469,13 @@ class GatewayRegistrationTests(PostgresCase):
             worker.radio.runs[int(session)].deadline -= 110
             self.assertEqual(worker.poll(), [(b'ATSTOP ' + session + b' fixture-sms-key', peer)])
             worker.receive(b'STOP ' + session + b' OK', peer)
-            last = admin.get(url).json()['operations'][0]
+            view = admin.get(url).json()
+            last = view['operations'][0]
             self.assertEqual(last['status'], 'unknown')
             self.assertIn('automatic operator selection', last['reason'])
+            self.assertNotIn('operator', [item['target'] for item in view['observed']])
+            write(path, automatic, expected=409)
+            write(path, scan, expected=409)
             self.assertEqual(worker.poll(), [])
             result = exercise(operator_read, [
                 (b'AT+COPS?', b'+COPS: 0\r\n'), (b'AT+CREG?', b'+CREG: 2,2\r\n'),
@@ -429,10 +493,12 @@ class GatewayRegistrationTests(PostgresCase):
 
             self.assertEqual(exercise(bcch_scan, [(b'AT+GTBCCH=?', b'+BCCH: (0,1,2),LOCKED\r\n')])['status'],
                              'failed')
+            keepalive(75, 'LOGOUT')
             result = exercise({'target': 'bcch', 'action': 'apply', 'mode': 'auto'}, [
                 (b'AT+GTBCCH=0', b'+BCCH: UNLOCK SUCCESS\r\n'), (b'AT+GTBCCH?', b'+BCCH UNLOCKED\r\n'),
             ])
             self.assertEqual(result['status'], 'succeeded')
+            keepalive(76, 'LOGIN')
             self.assertEqual(exercise(bcch_scan, [(b'AT+GTBCCH=?', b'+BCCH: (0,1,2),115,113,123,0\r\n')])['status'],
                              'succeeded')
             self.assertEqual(admin.get(url).json()['operations'][0]['observation']['channels'], [0, 113, 115, 123])
@@ -445,7 +511,7 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(states['bcch'], {'mode': 'manual', 'value': 115})
             self.assertEqual(states['operator']['registration'], 5)
 
-            keepalive(75, 'LOGOUT')
+            keepalive(77, 'LOGOUT')
             self.assertFalse(admin.get(url).json()['bcch_manual_available'])
             pending = write(path, {'target': 'bcch', 'action': 'apply', 'mode': 'auto'}, expected=202)
             session, packet = start()
@@ -455,6 +521,16 @@ class GatewayRegistrationTests(PostgresCase):
             worker.receive(b'STOP ' + session + b' OK', peer)
             self.assertEqual(admin.get('/api/v1/jobs/' + pending['job_id']).json()['status'], 'unknown')
             self.assertEqual(worker.poll(), [])
+            keepalive(78, 'LOGIN')
+            self.assertEqual(exercise(bcch_read, [(b'AT+GTBCCH?', b'+BCCH UNLOCKED\r\n')])['status'], 'succeeded')
+            interrupted = write(path, bcch_manual, expected=202)
+            session, unlock = start()
+            self.assertEqual(unlock.split()[2], b'AT+GTBCCH=0')
+            keepalive(79, 'LOGOUT')
+            self.assertEqual(worker.receive(event(session, 1, b'write:AT+GTBCCH=0\r\nOK'), peer),
+                             (b'ATSTOP ' + session + b' fixture-sms-key',))
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            self.assertEqual(admin.get('/api/v1/jobs/' + interrupted['job_id']).json()['status'], 'unknown')
             with Connection(self.settings) as db:
                 db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp()-interval '2 minutes' "
                            "WHERE line_id=?", (line,))

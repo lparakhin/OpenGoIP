@@ -12937,7 +12937,7 @@
     "/api/v1/lines/{id}/radio": {
       "get": {
         "summary": "Inspect GoIP-1 line radio controls",
-        "description": "Requires an HTTPS administrator session. Returns recent radio jobs, modem settings and the latest valid GSM report from the gateway. This request sends no commands to the modem.",
+        "description": "Requires an HTTPS administrator session. Returns radio jobs, modem settings and the GSM report for the current confirmed SIM assignment. This request sends no commands to the modem.",
         "responses": {
           "200": {
             "description": "Success",
@@ -12947,13 +12947,23 @@
                   "type": "object",
                   "properties": {
                     "available": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "The line can read the modem settings."
                     },
                     "reason": {
                       "type": [
                         "string",
                         "null"
                       ]
+                    },
+                    "binding_id": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": ""
+                    },
+                    "binding_generation": {
+                      "type": "integer",
+                      "minimum": 1
                     },
                     "gateway_report": {
                       "anyOf": [
@@ -13208,7 +13218,7 @@
       },
       "post": {
         "summary": "Queue a GoIP-1 radio operation",
-        "description": "Requires an HTTPS administrator session and the matching GHSFVT GoIP-1 with G610 profile. The native SMS Server carries the commands. BCCH scans and manual locks require a current GSM registration report. A scan preserves the current lock.",
+        "description": "Requires an HTTPS administrator session and the matching GHSFVT GoIP-1 with G610 profile. The gateway must confirm the assigned SIM in a current SMS Server report. BCCH scans and manual locks also require GSM registration. If registration stops, you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.",
         "responses": {
           "200": {
             "description": "Success",
