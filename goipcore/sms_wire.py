@@ -295,3 +295,56 @@ def segments(text: str, profile: Profile) -> tuple[str, ...]:
     for part in parts:
         encode_text(part, profile)
     return tuple(parts)
+
+
+# GoIP firmware joins the parts of a concatenated SMS before it sends RECEIVE.
+# A part that is absent when the assembly closes becomes " [SMS<n> missed] ".
+# The datagram has no UDH, reference, or part count. [Inbound assembly]
+# research/firmware_analysis/results/gs_ata/annotated/000374fc_save_long_sms.c
+_MISSED_PART = re.compile(r'\s*\[SMS([0-9]{1,3}) missed\]\s*')
+_CHUNK_SUFFIX = re.compile(r' \([0-9]{1,2}\)$')
+
+
+def firmware_parts(text: str) -> tuple | None:
+    """Return the firmware assembly as (part number or None, text) items, or None for complete text."""
+    pieces = _MISSED_PART.split(text)
+    if len(pieces) == 1:
+        return None
+    items = []
+    for index, piece in enumerate(pieces):
+        if index % 2:
+            items.append((int(piece), None))
+        elif piece:
+            items.append((None, piece))
+    return tuple(items)
+
+
+def repeats_assembled_parts(text: str, earlier: str) -> bool:
+    """True when a partial firmware assembly only repeats parts of an earlier complete text.
+
+    The network can deliver a part again after the firmware has emitted the complete
+    message. The firmware then opens a new assembly and reports the earlier parts as
+    missed. Each present fragment must occur in order in the earlier text. A fragment
+    at the start or end of the partial text must also be at the same edge of the
+    earlier text.
+    """
+    items = firmware_parts(text)
+    if items is None or firmware_parts(earlier) is not None:
+        return False
+    if items and items[-1][1] is not None:
+        last = _CHUNK_SUFFIX.sub('', items[-1][1])
+        items = items[:-1] + ((None, last),)
+    fragments = [fragment for _, fragment in items if fragment]
+    if not fragments:
+        return False
+    if items[0][1] is not None and not earlier.startswith(items[0][1]):
+        return False
+    if items[-1][1] is not None and not earlier.endswith(items[-1][1]):
+        return False
+    position = 0
+    for fragment in fragments:
+        found = earlier.find(fragment, position)
+        if found < 0:
+            return False
+        position = found + len(fragment)
+    return True

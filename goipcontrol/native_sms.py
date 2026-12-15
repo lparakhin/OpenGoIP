@@ -4,7 +4,26 @@ import hmac
 
 from portal.db import uid
 
+from goipcore import sms_wire
+
 from . import device_connections, gateway_sim
+
+# The network repeats an unacknowledged part within minutes. Keep the window short so
+# that a later message with the same template text is not taken as a repeat.
+REPEATED_PARTS_WINDOW = '1 hour'
+
+
+def repeated_parts(db, line_id, event):
+    """Find a partial firmware assembly that only repeats a complete message on the same line."""
+    if sms_wire.firmware_parts(event.text) is None:
+        return False
+    earlier = db.execute(
+        "SELECT text FROM messages WHERE direction='incoming' AND line_id=? AND sender=? "
+        f"AND created_at::timestamptz > clock_timestamp() - interval '{REPEATED_PARTS_WINDOW}' "
+        'ORDER BY _row_order DESC LIMIT 20',
+        (line_id, event.metadata['srcnum']),
+    ).fetchall()
+    return any(sms_wire.repeats_assembled_parts(event.text, row['text']) for row in earlier)
 
 
 def receive(db, key, credential, event, peer):
@@ -26,6 +45,10 @@ def receive(db, key, credential, event, peer):
         (credential['generation'], event.sequence, fingerprint),
     )
     if not saved.rowcount:
+        return True
+    if event.kind == 'RECEIVE' and repeated_parts(db, line['id'], event):
+        device_connections.write(db, 'sms', 'udp', 'observed', peer, line['device_id'], line['line'],
+                                 reason='sms_parts_repeated')
         return True
     if event.kind == 'RECEIVE':
         sim = None

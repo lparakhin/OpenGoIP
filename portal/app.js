@@ -506,7 +506,7 @@ async function connectionPage(spec,ticket){
     radmin_registration_invalid:'RADMIN credentials or registration format did not match',
     sms_registration_invalid:'SMS Server credentials or registration format did not match',
     sms_event_invalid:'SMS Server credentials or inbound event format did not match',
-    sms_received:'Incoming SMS saved',ussd_notification:'USSD notification saved'};
+    sms_received:'Incoming SMS saved',sms_parts_repeated:'Repeated SMS parts of a saved message ignored',ussd_notification:'USSD notification saved'};
   const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
     <form class="toolbar" id="connection-filters">
