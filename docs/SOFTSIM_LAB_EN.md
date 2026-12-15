@@ -266,12 +266,14 @@ The SIM interface (`A0`) and UICC interface (`00`) share each exact path below M
 | `7F20/6F05` | EF.LP, mandatory for SIM | One unused language code, `FF` | ALWAYS / CHV1 |
 | `7F20/6F11`, `7F20/6F13` | CPHS voice message and forwarding flags | One byte each, `55` | CHV1 / CHV1 |
 | `7F20/6F16` | CPHS information | `02 00 00` for phase 2 with no active services | CHV1 / ADM |
-| `7F20/6F14`, `7F20/6F18` | CPHS operator name and short name | 16 and 8 bytes of `FF` | CHV1 / ADM |
+| `7F20/6F14`, `7F20/6F18` | CPHS operator name and short name | 16 and 10 bytes of `FF` | CHV1 / ADM |
 | `7F20/6FC5`, `7F20/6FC6` | EF.PNN and EF.OPL, optional. EF.OPL requires EF.PNN. | Ten 16-byte and five 8-byte records, respectively. All bytes are `FF`. | ALWAYS / ADM |
 | `7F20/6FCB` | EF.CFIS, optional | One record with `01 00` and 14 bytes of `FF`. Profile 1 has no active forwarding. | CHV1 / CHV1 |
 | `7F20/6FCD` | EF.SPDI, optional | 17 bytes of `FF`. The issuer has supplied no PLMN list for name display. | CHV1 / ADM |
 
 The M26 requested 2 bytes and then 28 bytes from EF.PL. This profile uses 14 entries. ETSI specifies a size of 2n bytes. If the card has a stored two-byte language code, SoftSIM keeps it and fills the remaining entries with `FF FF`. A read does not change the stored value.
+
+The G610 requests 10 bytes from `7F20/6F18`. The M26 requests the first 8 bytes. Both command classes use the same file under DF.GSM. The separate file under ADF.USIM (`7FFF/6F18`) contains 8 bytes. These sizes are profile choices. ETSI TS 102 221, clause 8.6, reserves `6F1x` under DF.GSM for administrative use.
 
 The SIM service table keeps services 51, 52, 55 and 56 disabled. CPHS is a separate compatibility profile. These initial values do not supply operator data. See the [oFono CPHS information reader](https://github.com/rilmodem/ofono/blob/master/src/sim.c) and [file access table](https://github.com/rilmodem/ofono/blob/master/src/simutil.c).
 

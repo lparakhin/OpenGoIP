@@ -490,13 +490,32 @@ class CardApplicationsTests(unittest.TestCase):
         self.assertEqual(tx('00a4080c047fff6f05'), OK)
         self.assertEqual(tx('00b0000002'), b'\xff\xff' + OK)
 
+    def test_g610_and_m26_read_different_lengths_of_the_short_cphs_name(self):
+        tx, h = self.tx, bytes.fromhex
+        self.assertEqual(tx('a0a40000027f20'), h('9f17'))
+        self.assertEqual(tx('a0a40000026f18'), h('9f0f'))
+        self.assertEqual(tx('a0c000000f')[2:6], h('000a6f18'))
+        self.assertEqual(tx('a0b000000a'), b'\xff' * 10 + OK)
+        self.assertEqual(tx('a0b0000008'), b'\xff' * 8 + OK)
+        self.assertEqual(tx('a0b000000b'), h('670a'))
+
+        # CLA 00 can address the same DF.GSM file or the separate ADF.USIM file.
+        self.assertEqual(tx('00a4040c07a0000000871002'), OK)
+        for parent, size in (('7f20', 10), ('7fff', 8)):
+            with self.subTest(parent=parent):
+                sw = tx('00a4080404' + parent + '6f18')
+                self.assertEqual(sw[0], 0x61)
+                self.assertIn(h('800200') + bytes([size]), tx(h('00c00000') + sw[1:]))
+                self.assertEqual(tx(f'00b00000{size:02x}'), b'\xff' * size + OK)
+                self.assertEqual(tx('00d600000100'), h('6982'))
+
     def test_gsm_operator_file_probes_and_access_conditions(self):
         tx, h = self.tx, bytes.fromhex
         self.assertEqual(tx('a0a40000027f20'), h('9f17'))
         for fid, first, records, access in (
             ('6f11', h('55'), 0, '11'), ('6f13', h('55'), 0, '11'),
             ('6f14', b'\xff' * 16, 0, '14'), ('6f16', h('020000'), 0, '14'),
-            ('6f18', b'\xff' * 8, 0, '14'), ('6fc5', b'\xff' * 16, 10, '04'),
+            ('6f18', b'\xff' * 10, 0, '14'), ('6fc5', b'\xff' * 16, 10, '04'),
             ('6fc6', b'\xff' * 8, 5, '04'), ('6fcb', h('0100') + b'\xff' * 14, 1, '11'),
             ('6fcd', b'\xff' * 17, 0, '14'),
         ):
