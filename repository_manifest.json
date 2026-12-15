@@ -300,8 +300,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 45473,
-      "sha256": "1eb5ec8852ae5eb87875b61c29cc6fa85e399edc139faaf53897e5638ee8925f"
+      "bytes": 46125,
+      "sha256": "929b6e4f4ac93e3833776445207ec70d6a699cc03d4f58c7fd57a009a0165e47"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -380,8 +380,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 35219,
-      "sha256": "31313ca7da2fea668813227373b96641ec2c9093fc8436fcd27bdbf1c31131fd"
+      "bytes": 35563,
+      "sha256": "6a1d7d467d664ce195e437bca12471be1652bf1abded5ea727c4b88bff5e9eb4"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -545,8 +545,8 @@
     },
     {
       "path": "docs/SOFTSIM_LAB_EN.md",
-      "bytes": 44608,
-      "sha256": "d5e2753bebdaad2a8fa55fcad063c3b7d3a2413024242199e41ad8acc6a7005e"
+      "bytes": 45687,
+      "sha256": "1a24d61e17dacf4f49f047757efebc14d1db61e6f46b63f678c305f0cb504e41"
     },
     {
       "path": "docs/SOFTSIM_REQUIREMENTS_EN.md",
@@ -735,8 +735,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 234555,
-      "sha256": "9022f17f92dd53489b68b6324a6899f164cf0e346d87746fea74357b6fdf8bf5"
+      "bytes": 237823,
+      "sha256": "d68f34cb47917af3b9123841f7d4f22d9384f54889118fc38a53f1ddbb6850ea"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1505,8 +1505,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 219826,
-      "sha256": "bbe1f31dcf1641d58bbcab053dd78fb46dedfffe66cd41ecc41656539494eedf"
+      "bytes": 226954,
+      "sha256": "640cc00f7088c78cc36b88f5aa1c216cefcd58b9344cecb7fb8ecd03ec6742c6"
     },
     {
       "path": "portal/auth.py",
@@ -1585,8 +1585,8 @@
     },
     {
       "path": "portal/style.css",
-      "bytes": 24874,
-      "sha256": "ea022d0c179f83ca818c96d9155f9365d46dc1dfaf5c764518c7bbe86e67c6b2"
+      "bytes": 25471,
+      "sha256": "8478642d024d3cd74bf08730fdf1977f5e1ec338e0e60112fc5ae42622706747"
     },
     {
       "path": "portal/summary.css",
@@ -131485,13 +131485,13 @@
     },
     {
       "path": "tools/smoke_english_ui.mjs",
-      "bytes": 22244,
-      "sha256": "9d67f214416b42c16f006ad266f2d8864559f5e3821797b9a1a73279ff918f86"
+      "bytes": 25788,
+      "sha256": "56b29ffcd4aa697cfbdf759abc43bf98c1a4389ba27af1e15e6e783f5220bd67"
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 67987,
-      "sha256": "0f1526589879e699f62db83f1cb384322a98af5e268ceb2de632e92e81b99e0f"
+      "bytes": 69048,
+      "sha256": "2e8a79d1d4434a235ac183e35045d4c0ac5522479a7bb869af17f7898f947060"
     },
     {
       "path": "tools/test_postgres.sh",

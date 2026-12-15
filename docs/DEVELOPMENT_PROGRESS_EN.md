@@ -286,3 +286,7 @@ SEC-03, OPS-04, SIM-06. In two TCP 1723 sessions the client sent FIN immediately
 ## G610 short CPHS name
 
 SSIM-12, SSIM-13, SIM-06, SIM-07. The G610 read EF.IMSI twice. It then requested 10 bytes from the 8-byte file `7F20/6F18` four times. SoftSIM now declares and supplies 10 bytes under DF.GSM. The M26 can still read 8 bytes. The [stage report](stage_reports/15_RESULT_EN.md#g610-short-cphs-name) records the comparison of three sessions. Registration with the revised server still needs a hardware check.
+
+## SoftSIM APDU protocol notes
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. The [portal](../portal/app.js) now marks command errors, sequences to check and file probes in the SoftSIM log, TXT export and line trace. The supplied 163-command session had four errors, two commands to review and one file probe. The [stage report](stage_reports/15_RESULT_EN.md#softsim-apdu-protocol-notes) records the specification clauses, evidence and limits. `python3 tools/check_dev.py`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` with `--ui` and `--browser` passed. Live operation remains unverified.

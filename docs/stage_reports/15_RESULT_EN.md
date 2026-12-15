@@ -1462,3 +1462,32 @@ A synthetic RUN GSM ALGORITHM and GET RESPONSE after the first 10-byte read retu
 * `python3 tools/check_dev.py` passed 191 unit tests, 60 protocol tests and the portal syntax check. The [card tests](../../tests/test_softsim.py) cover both file descriptions, reads of 8 and 10 bytes, a request for 11 bytes and update restrictions.
 * `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` passed 34 tests on PostgreSQL 17. The [Remote SIM test](../../tests_postgres/test_remote_sim_registration.py) checks the file size and the complete 10-byte T=0 read through the server.
 * `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` passed 16 tests on PostgreSQL 17.
+
+## SoftSIM APDU protocol notes
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. The [portal](../../portal/app.js) reviews retained APDU metadata before any display filter or reversal. The [session log](../SOFTSIM_LAB_EN.md#inspect-the-apdu-sequence-for-a-card-session) and TXT export use the same command numbers, response sources and notes. The [line table](../../portal/style.css) shows each note next to its status word. A gap, reset or incomplete command clears the sequence context. Neither view changes the card response or retries a command.
+
+### Checks and limits
+
+* 3GPP TS 51.011 V4.15.0 §§9.1, 9.4.4, 9.4.6 and 10.5.6 cover GSM status words, command parameters and the record structure of EF.SMSP. The checks distinguish a file structure mismatch from a SELECT probe for an absent file.
+* 3GPP TS 51.017 V4.2.0 §6.6.2.18.2 CR2 requires GET RESPONSE to follow the command that supplied the data. A GSM terminal can skip GET RESPONSE after SELECT. An isolated `6F 00` does not identify a cause. The log checks the preceding exchange before it reports a repeated request.
+* ETSI TS 102 221 V17.0.0 §§7.3.1.1.5, 10.2.1 and 12.1.1.1 cover UICC T=0 lengths, status words and GET RESPONSE on the same logical channel. A lone `6C xx` does not trigger a finding. If the next UICC command differs from the requested retry, the note shows the expected header.
+* **Anomaly** identifies a command, response or sequence error. **Review** indicates a sequence or parameter to check. **Info** is outside the flagged count. The checks cannot reconstruct omitted commands, validate data bodies or determine the network outcome. These checks cover the observed patterns. Full conformance testing remains open.
+
+### Trace check
+
+The supplied session started at 2026-12-15 21:00:31 UTC. An offline comparison of the 163 exported rows preserved all seven original fields per command. The source log remains outside the repository.
+
+| Commands | Note | Evidence |
+|---|---|---|
+| 57 | Info | SELECT for `6F19` returned `94 04`. The file was absent. |
+| 84, 85 | Anomaly | Both GET RESPONSE commands returned `6F 00` after command 83 retrieved the response. |
+| 87, 88 | Review | SELECT followed RUN GSM ALGORITHM at 86. The recorded source for the successful GET RESPONSE was SELECT. The later pairs 108–109 and 136–137 returned SIM GSM data. |
+| 95 | Anomaly | READ BINARY on EF.SMSP returned `94 08`. READ RECORD succeeded at 113. |
+| 96 | Anomaly | GET RESPONSE followed the failed READ BINARY. There was no pending response. |
+
+### Verification
+
+* `python3 tools/check_dev.py` passed 191 unit tests, 60 protocol tests and the portal syntax check. `npm run check:portal` passed.
+* `npm run test:ui` and `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --ui` checked the [DOM and TXT output](../../tools/smoke_english_ui.mjs), including retained numbering, file structures, interrupted authentication, channel changes, length corrections and reset boundaries.
+* `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --browser` ran 16 PostgreSQL tests and the [Chromium checks](../../tools/test_noc_browser.mjs). The filtered log showed three flagged commands. The download retained all eleven fixture rows. No live gateway commands were sent.

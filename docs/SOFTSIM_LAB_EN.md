@@ -248,7 +248,16 @@ The list includes commands that reach the virtual card through Remote SIM. Some 
 1. In **SoftSIM**, open the card and select **Refresh diagnostics**. Select **Card session** by reset time. Each reset starts a session, even if the binding stays the same.
 2. Expand **APDU log**. The oldest retained command appears first. The portal shows Moscow time. A split T=0 command has one row. **Incomplete** means the card requested data and the log has no final status for this command.
 3. Use **Authentication, writes and failed GET RESPONSE** to check the sequence around an authentication request. A result marked **GSM result ready**, **AKA ready** or **AUTS ready** is available on the card. Look for a successful GET RESPONSE on the same logical channel. Its label identifies the result. Check the cellular report separately for registration.
-4. Select **Download APDU log** before you restart Remote SIM or install an update. The text file contains all retained commands for the selected session, even with the filter on. It gives UTC timestamps, headers, status words, known paths and names, and the source of each identified GET RESPONSE. It excludes command bodies, response bodies and EF contents.
+4. Select **Only flagged commands** to see command errors and sequences that need review. Clear the filter to inspect the surrounding commands. The command numbers stay the same. The two filters work separately.
+5. Select **Download APDU log** before you restart Remote SIM or install an update. The text file contains all retained commands for the selected session, even with a filter on. It gives UTC timestamps, headers, status words, known paths and names, and the source of each identified GET RESPONSE. The last two columns give the session command number and protocol notes. The file excludes command bodies, response bodies and EF contents.
+
+| Note | How to interpret it |
+|---|---|
+| **Anomaly** | The command, response or sequence has a specific error. For example, READ BINARY on EF.SMSP can return `94 08`. Look for READ RECORD on the same file. |
+| **Review** | Check the sequence. For example, if SELECT intervenes after authentication, a successful GET RESPONSE may return the file description. Check the recorded response source. |
+| **Info** | A SELECT request could not find a file or application. Terminals can probe optional files. These rows do not count as flagged commands. |
+
+The portal also shows notes next to the status in the line APDU table. The checks use the retained headers, status words, paths and available response sources. They cannot validate the contents of a file or establish network registration.
 
 The private runtime directory holds the last 512 commands per session for the latest three sessions per card. The log shows the retained and total counts if older commands have expired. The file table counts file operations across the session. It excludes authentication and GET RESPONSE. The APDU sequence does not change the virtual profile. A Remote SIM service restart removes the sequence.
 

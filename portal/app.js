@@ -648,6 +648,8 @@ const cardStatusNotes={
     '67 00':'Wrong command length.',
     '68 81':'The logical channel is closed or unavailable.',
     '68 82':'Secure messaging is unavailable.',
+    '69 81':'The selected file is incompatible with the command.',
+    '69 86':'No current elementary file.',
     '69 82':'Security status does not satisfy the command requirements.',
     '69 85':'Conditions of use are not satisfied.',
     '6A 82':'File or application not found.',
@@ -695,6 +697,90 @@ function cardStatusMeaning(code,command){
     if(sw1==='92'&&sw2[0]==='0')return `The card completed the update after ${parseInt(sw2,16)} internal retries.`;
     if(sw1==='62'||sw1==='63')return 'The card completed the command with a warning.';
     return '';
+}
+
+// Judge only the retained headers, status words and response sources. A missing
+// file, a PIN counter query or an uncollected GSM SELECT is not a protocol error.
+function reviewApdus(entries,firstNumber){
+    let previousSim,previousUicc;
+    return entries.map((entry,index)=>{
+        const notes=[];
+        const {header,status,file_path:path,response_kind:source}=entry||{};
+        if(!/^(?:A0|[08][0-3])(?: [0-9A-F]{2}){4}$/.test(header)||!status){
+            previousSim=previousUicc=undefined; // Reset, gap or incomplete command.
+            return notes;
+        }
+        const [cla,ins]=header.split(' ');
+        const gsm=cla==='A0';
+        const channel=gsm?'SIM':cla[1];
+        const previous=gsm?previousSim:previousUicc;
+        const last=previous?.channel===channel?previous:null;
+        const fileRule=gsm?'TS 51.011 §9.4.4':'ETSI TS 102 221 §10.2.1';
+        const parameterRule=gsm?'TS 51.011 §9.4.6':'ETSI TS 102 221 §10.2.1';
+        const responseRule=gsm?'TS 51.017 §6.6.2.18':'ETSI TS 102 221 §12.1.1';
+        const note=(level,message,rule)=>notes.push({level,message,rule});
+        const alternative={B0:'READ RECORD',D6:'UPDATE RECORD',B2:'READ BINARY',DC:'UPDATE BINARY'}[ins];
+        if(ins==='A4'&&status===(gsm?'94 04':'6A 82')){
+            note('Info','File or application not found. The terminal can probe optional files.',fileRule);
+        }else if(alternative&&status===(gsm?'94 08':'69 81')){
+            const smsp=/^3F00\/(7F10|7FFF)\/6F42$/.test(path)&&['B0','D6'].includes(ins);
+            const reason=smsp?'EF.SMSP has fixed-length records.':'The command does not match the file structure.';
+            note('Anomaly',reason+' Use '+alternative+' for this file.',
+                smsp&&gsm?'TS 51.011 §10.5.6':fileRule);
+        }else if(alternative&&status===(gsm?'94 00':'69 86')){
+            note('Anomaly','No current EF. Select the target file before accessing it.',fileRule);
+        }else if(ins==='C0'&&(status==='6F 00'||(!gsm&&status==='69 85'))){
+            if(!last||/^(61|9F|6C|67) /.test(last.status)){
+                note('Review','GET RESPONSE failed. Check whether a response was still pending.',responseRule);
+            }else if(last.ins==='C0'){
+                note('Anomaly','Repeated GET RESPONSE. The previous request left no data pending.',responseRule);
+            }else{
+                note('Anomaly','No pending response. GET RESPONSE must immediately follow the command that supplied the data.',responseRule);
+            }
+        }else if(status.startsWith('67 ')||status==='6B 00'||status==='6A 86'){
+            note('Anomaly',cardStatusMeaning(status,header)||'Wrong command length.',parameterRule);
+        }else if(status==='94 02'){
+            note('Review','The offset or record is out of range. Check the file size and addressing mode.',fileRule);
+        }else if(gsm&&/^(61|6C) /.test(status)){
+            note('Anomaly','The GSM SIM interface does not use UICC procedure bytes 61 or 6C.','TS 51.011 §9.1');
+        }
+
+        // A GSM SELECT can be left uncollected. UICC T=0 requires an immediate
+        // GET RESPONSE on the same logical channel, even before a channel switch.
+        const next={channel,ins,status,header};
+        if(!gsm&&previous?.status.startsWith('61 ')&&!last){
+            note('Anomaly',`GET RESPONSE was required on channel ${previous.channel} before using channel ${channel}.`,responseRule);
+        }else if(last?.auth&&ins!=='C0'){
+            note(gsm?'Review':'Anomaly',`This command replaced the pending authentication result${last.auth}. GET RESPONSE must come first to retrieve it.`,responseRule);
+            if(ins==='A4'&&/^(9F|61) /.test(status))next.interruptedSelect=last.auth;
+        }else if(!gsm&&last?.status.startsWith('61 ')&&ins!=='C0'){
+            note('Anomaly','The preceding UICC response required GET RESPONSE before this command.',responseRule);
+        }
+        if(ins==='C0'&&source==='select'&&(last?.interruptedSelect||last?.auth)){
+            note('Review',`GET RESPONSE returned SELECT data. The authentication result${last.interruptedSelect||last.auth} was not retrieved.`,responseRule);
+        }else if(ins==='C0'&&!source&&last?.interruptedSelect&&status==='90 00'){
+            note('Review','GET RESPONSE followed SELECT. The status alone cannot confirm retrieval of the authentication result.',responseRule);
+        }
+        if(!gsm&&previous?.status.startsWith('6C ')){
+            const corrected=previous.header.slice(0,-2)+previous.status.slice(-2);
+            if(header!==corrected)note('Review',`Expected an immediate length correction to ${corrected}.`,'ETSI TS 102 221 §7.3.1.1.5');
+        }
+        if(ins==='C0'&&/^(6C|67) /.test(status)){
+            next.auth=last?.auth;
+            next.interruptedSelect=last?.interruptedSelect;
+        }else if(ins==='88'&&status.startsWith(gsm?'9F ':'61 ')){
+            next.auth=firstNumber?` from #${firstNumber+index}`:' from the preceding command';
+        }
+        if(gsm)previousSim=next;
+        else previousUicc=next;
+        return notes;
+    });
+}
+
+function apduNotes(notes){
+    return notes.map(({level,message,rule})=>
+        `<span class="apdu-note" data-level="${level}"><b>${level}</b> ${esc(message)} <small>${esc(rule)}</small></span>`
+    ).join('');
 }
 
 function cardSelectFile(item,cla,header){
@@ -976,12 +1062,23 @@ function cardDiagnosticsSection(id,{apdu=false,simId=''}={}){
 
 function cardExchangeTable(items,newestFirst){
     const descriptions=describeCardExchange(items);
+    // Pair complete events in wire order before reversing the line view.
+    const pairs=items.flatMap((item,i)=>{
+        if(item.kind==='command'&&items[i+1]?.kind==='status')return [];
+        const command=items[i-1];
+        if(item.kind!=='status'||command?.kind!=='command')return [null];
+        return [{index:i,header:command.code,file_path:command.file_path,status:item.code}];
+    });
+    const findings=new Map();
+    reviewApdus(pairs).forEach((notes,i)=>{
+        if(notes.length)findings.set(pairs[i].index,apduNotes(notes));
+    });
     const rows=items.map((item,index)=>{
         const [label,meaning,update]=descriptions[index];
         const hex=item.wire_hex||item.code;
         return `<tr role="row"><td role="cell"><time datetime="${esc(item.at)}">${esc(cardExchangeTime.format(new Date(item.at)))}</time>
             <small>${item.direction==='to_card'?'GoIP → SIM':'SIM → GoIP'}</small></td>
-            <td role="cell"><strong>${esc(label)}</strong>${meaning?`<span class="card-exchange-meaning">${esc(meaning)}</span>`:''}</td>
+            <td role="cell"><strong>${esc(label)}</strong>${meaning?`<span class="card-exchange-meaning">${esc(meaning)}</span>`:''}${findings.get(index)||''}</td>
             <td role="cell">${hex?`<code>${esc(hex)}</code>`:'—'}<small>${esc(item.bytes)} ${item.bytes===1?'byte':'bytes'}</small>
             ${update?efUpdateDetails(update):''}</td></tr>`;
     });
@@ -1930,55 +2027,71 @@ const softsimAccessSessions=new WeakMap();
 const fileAccessOperations={select:'Select',read:'Read',write:'Write',status:'Status'};
 const missingFile=item=>['94 04','6A 82'].includes(item.operations.select?.last_status);
 
+function sessionApduRows(session){
+  const files=new Map(session.items.map(item=>[item.path,item.name?.replaceAll('_','.')]));
+  const first=session.apdu_total-session.apdus.length+1;
+  const findings=reviewApdus(session.apdus,first);
+  return session.apdus.map((entry,i)=>({
+    entry,number:first+i,file:files.get(entry.file_path),notes:findings[i],
+    flagged:findings[i].some(note=>note.level!=='Info'),
+  }));
+}
+
 function sessionApduLog(session){
   if(!session.apdus?.length)return '';
-  const files=new Map(session.items.map(item=>[item.path,item.name?.replaceAll('_','.')]));
+  const commands=sessionApduRows(session);
+  const flaggedCount=commands.filter(row=>row.flagged).length;
   const kinds={sim_gsm:'SIM GSM',usim_gsm:'USIM GSM',aka:'AKA',aka_sync:'AUTS',select:'SELECT'};
   const total=session.apdu_total;
-  const count=session.apdus.length<total?`last ${session.apdus.length} of ${total}`:total;
-  const rows=session.apdus.map(entry=>{
+  const count=commands.length<total?`last ${commands.length} of ${total}`:total;
+  const rows=commands.map(({entry,number,file,notes,flagged})=>{
     const {at,header,status,file_path:path,response_kind:kind}=entry;
     const ins=header.slice(3,5);
     const [label]=describeCardExchange([{kind:'command',code:header}])[0];
-    const file=files.get(path);
     const important=['88','D6','DC'].includes(ins)||(ins==='C0'&&kind!=='select');
     let result=kind?kinds[kind]:'';
-    if(/^A0 C0 /.test(header)&&status==='6F 00')result='No pending response';
     if(/^A0 F2 00 00 1[67]$/.test(header)&&status==='90 00')result=`${parseInt(header.slice(-2),16)} bytes requested`;
     if(header==='A0 88 00 00 10'&&status==='9F 0C')result='GSM result ready';
     if(ins==='88'&&/^0[0-3] 88 00 81 22$/.test(header)){
       if(status==='61 10')result='AUTS ready';
       if(status==='61 35')result='AKA ready';
     }
-    return `<li${important?'':' data-routine'}>
-      <time datetime="${esc(at)}" title="${esc(at)}">${esc(cardCommandTime.format(new Date(at)))}</time>
+    return `<li${important?'':' data-routine'}${flagged?' data-flagged':''}>
+      <time datetime="${esc(at)}" title="${esc(at)}">#${number}<br>${esc(cardCommandTime.format(new Date(at)))}</time>
       <span><strong>${esc(label)}${file?' · '+esc(file):''}${result?' · '+esc(result):''}</strong>
         ${path?`<small>${esc(path)}</small>`:''}</span>
       <code>${esc(header)}</code>
       ${status?`<code title="${esc(cardStatusMeaning(status,header))}">${esc(status)}</code>`:'<span class="badge warn">Incomplete</span>'}
+      ${apduNotes(notes)}
     </li>`;
   }).join('');
-  return `<details class="softsim-startup softsim-apdus"><summary>APDU log · ${count}</summary>
+  return `<details class="softsim-startup softsim-apdus"><summary>APDU log · ${count}${flaggedCount?` <span class="badge warn">${flaggedCount} flagged</span>`:''}</summary>
     <div class="softsim-file-summary">
       <label><input type="checkbox" data-apdu-focus>Authentication, writes and failed GET RESPONSE</label>
+      ${flaggedCount?'<label><input type="checkbox" data-apdu-flagged>Only flagged commands</label>':''}
       <button type="button" class="small" data-download-apdus>Download APDU log</button>
     </div>
+    ${flaggedCount?'<p class="muted">Anomaly marks a command or response error. Review marks a sequence to check. Info is excluded from the count.</p>':''}
     <p>Oldest first · Moscow time · Command · Header · Status word</p>
     <ol>${rows}</ol><p class="muted" hidden>No matching commands in this log.</p>
-    <small>Download includes all retained commands for this session without command or response data.</small></details>`;
+    <small>Download includes all retained commands and notes without command or response data.</small></details>`;
+}
+
+function sessionApduText(session){
+  // Export only command metadata. EF updates in the same API response can contain keys.
+  const lines=[`SoftSIM reset ${session.at} | ${session.apdus.length} of ${session.apdu_total} commands`,
+    'Time | Header | SW | File path | File | GET RESPONSE source | Split command started | # | Protocol notes'];
+  for(const {entry,number,file,notes} of sessionApduRows(session)){
+    const text=notes.map(({level,message,rule})=>`[${level}] ${message} (${rule})`).join(' / ');
+    lines.push([entry.at,entry.header,entry.status??'incomplete',entry.file_path,file,
+      entry.response_kind,entry.started_at,number,text].join(' | '));
+  }
+  return lines.join('\n')+'\n';
 }
 
 function downloadSessionApdus(session){
-  const names=new Map(session.items.map(item=>[item.path,item.name?.replaceAll('_','.')]));
-  // Export only command metadata. EF updates in the same API response can contain keys.
-  const lines=[`SoftSIM reset ${session.at} | ${session.apdus.length} of ${session.apdu_total} commands`,
-    'Time | Header | SW | File path | File | GET RESPONSE source | Split command started'];
-  for(const entry of session.apdus){
-    lines.push([entry.at,entry.header,entry.status??'incomplete',entry.file_path,names.get(entry.file_path),
-      entry.response_kind,entry.started_at].join(' | '));
-  }
   const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));
+  link.href=URL.createObjectURL(new Blob([sessionApduText(session)],{type:'text/plain;charset=utf-8'}));
   link.download=`softsim-apdu-${new Date(session.at).toISOString().replaceAll(':','-')}.txt`;
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
@@ -2068,9 +2181,13 @@ document.addEventListener('change',event=>{
     const rows=event.target.closest('[data-file-access-rows]').querySelectorAll('tbody tr:not([data-not-found])');
     for(const row of rows)row.hidden=event.target.checked;
   }
-  if(event.target.matches('[data-apdu-focus]')){
+  if(event.target.matches('[data-apdu-focus],[data-apdu-flagged]')){
     const log=event.target.closest('.softsim-apdus');
-    for(const row of log.querySelectorAll('[data-routine]'))row.hidden=event.target.checked;
+    for(const filter of log.querySelectorAll('input[type="checkbox"]')){
+      if(filter!==event.target)filter.checked=false;
+    }
+    const hide=event.target.matches('[data-apdu-focus]')?'[data-routine]':':not([data-flagged])';
+    for(const row of log.querySelectorAll('li'))row.hidden=event.target.checked&&row.matches(hide);
     log.querySelector('ol + p').hidden=!!log.querySelector('li:not([hidden])');
   }
 });

@@ -722,12 +722,16 @@ try {
     written_hex:'00',contents_hex:'12 34 56 78 62 F2 10 01 B3 FF 00'};
   const completed={attempts:1,rejected:0,last_status:'90 00'};
   const access_sessions=[
-    {...session,observed:8,truncated:false,apdu_total:7,apdus:[
+    {...session,observed:8,truncated:false,apdu_total:11,apdus:[
       {at:session.at,header:'A0 88 00 00 10',status:'9F 0C'},
       {at:session.at,header:'A0 C0 00 00 0C',status:'90 00',response_kind:'sim_gsm'},
       {at:session.at,header:'00 88 00 81 22',status:'61 35'},
       {at:session.at,header:'00 C0 00 00 35',status:'90 00',response_kind:'aka'},
       {at:session.at,header:'A0 A4 00 00 02',status:'94 04',file_path:'3F00/7F20/6F16'},
+      {at:session.at,header:'A0 88 00 00 10',status:'9F 0C'},
+      {at:session.at,header:'A0 A4 00 00 02',status:'9F 0F',file_path:'3F00/7F10/6F42'},
+      {at:session.at,header:'A0 C0 00 00 0C',status:'90 00',response_kind:'select'},
+      {at:session.at,header:'A0 B0 00 01 1C',status:'94 08',file_path:'3F00/7F10/6F42'},
       {at:updatedLoci.at,header:'A0 D6 00 0A 01',status:'90 00',file_path:updatedLoci.path},
       {at:updatedLoci.at,header:'00 88 00 81 22',status:null},
     ],items:[
@@ -771,16 +775,26 @@ try {
   await onlyMissing.uncheck();
   await lociAccess.waitFor();
   const apduLog=page.locator('#modal .softsim-apdus');
-  await apduLog.getByText('APDU log · 7',{exact:true}).click();
-  await apduLog.getByText('RUN GSM ALGORITHM · GSM result ready',{exact:true}).waitFor();
+  await apduLog.locator('summary').filter({hasText:'APDU log · 11'}).click();
+  await apduLog.getByText('3 flagged',{exact:true}).waitFor();
+  assert.equal(await apduLog.getByText('RUN GSM ALGORITHM · GSM result ready',{exact:true}).count(),2);
   await apduLog.getByText('GET RESPONSE · SIM GSM',{exact:true}).waitFor();
   await apduLog.getByText('GET RESPONSE · AKA',{exact:true}).waitFor();
   await apduLog.getByText('Incomplete',{exact:true}).waitFor();
-  await apduLog.getByRole('checkbox').check();
-  assert.equal(await apduLog.locator('li:visible').count(),6);
+  const focus=apduLog.getByRole('checkbox',{name:/Authentication, writes/});
+  await focus.check();
+  assert.equal(await apduLog.locator('li:visible').count(),7);
+  await apduLog.getByRole('checkbox',{name:'Only flagged commands'}).check();
+  assert.equal(await focus.isChecked(),false);
+  assert.equal(await apduLog.locator('li:visible').count(),3);
+  await apduLog.getByText(/EF.SMSP has fixed-length records/).waitFor();
+  await apduLog.getByText(/GET RESPONSE returned SELECT data/).waitFor();
+  assert.equal(await apduLog.locator('[data-level="Info"]:visible').count(),0);
   const [exported]=await Promise.all([page.waitForEvent('download'),apduLog.getByText('Download APDU log').click()]);
   const apduText=await readFile(await exported.path(),'utf8');
   assert.ok(apduText.includes('00 C0 00 00 35 | 90 00')&&apduText.includes('EF.INFO.CPHS'));
+  assert.ok(apduText.includes('[Anomaly] EF.SMSP')&&apduText.includes('[Review] GET RESPONSE returned SELECT data'));
+  assert.equal(apduText.trimEnd().split('\n').length,13);
   assert.ok(!apduText.includes(updatedLoci.contents_hex)&&!apduText.includes(updatedKc.contents_hex));
   await capture('softsim-apdu-history');
   const accessSelector=page.locator('#modal').getByLabel('Card session',{exact:true});

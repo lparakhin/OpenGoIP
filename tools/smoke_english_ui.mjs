@@ -127,6 +127,53 @@ try {
   assert.match(gsmLog, /22 bytes requested/);
   assert.match(gsmLog, /No pending response/);
   assert.match(gsmLog, /SIM expects 28 bytes/);
+  const command=(header,status,response_kind,file_path)=>({header,status,response_kind,file_path,at:'2026-01-01T00:00:00Z'});
+  const smsp='3F00/7F10/6F42';
+  const gsmResult=command('A0 88 00 00 10','9F 0C');
+  const select=command('A0 A4 00 00 02','9F 0F','',smsp);
+  const description=command('A0 C0 00 00 0F','90 00','select');
+  const anomalySession={at:select.at,items:[{path:smsp,name:'EF_SMSP'}],apdu_total:92,apdus:[
+    command('A0 A4 00 00 02','94 04',null,'3F00/7F20/6F19'),
+    select,description,command('A0 C0 00 00 0F','6F 00'),command('A0 C0 00 00 0F','6F 00'),
+    gsmResult,select,command('A0 C0 00 00 0C','90 00','select'),
+    command('A0 B0 00 01 1C','94 08','',smsp),command('A0 C0 00 00 0F','6F 00'),
+    select,description,command('A0 B2 01 04 1C','90 00','',smsp),
+  ]};
+  const annotated=window.sessionApduText(anomalySession).trimEnd().split('\n');
+  assert.equal(annotated.length,15);
+  assert.match(annotated[2],/80 \| \[Info\].*optional files/);
+  assert.match(annotated[5],/\[Anomaly\] Repeated GET RESPONSE/);
+  assert.match(annotated[6],/\[Anomaly\] Repeated GET RESPONSE/);
+  assert.match(annotated[8],/\[Review\].*authentication result from #85/);
+  assert.match(annotated[9],/90 00 .*\[Review\].*SELECT data.*#85/);
+  assert.match(annotated[10],/\[Anomaly\].*EF\.SMSP.*READ RECORD.*51\.011/);
+  assert.match(annotated[11],/\[Anomaly\] No pending response/);
+  assert.doesNotMatch(annotated[14],/\[Anomaly\]|\[Review\]/);
+  const notes=(...items)=>window.reviewApdus(items).flat().map(x=>x.message).join(' ');
+  assert.match(notes(command('00 DC 01 04 1C','69 81')),/UPDATE BINARY/);
+  assert.match(notes(command('A0 D6 00 00 01','94 08')),/UPDATE RECORD/);
+  assert.match(notes(command('00 B2 01 04 1C','69 81')),/READ BINARY/);
+  assert.match(notes(command('A0 C0 00 00 17','6C 17')),/UICC procedure/);
+  assert.match(notes(gsmResult,select,command('A0 C0 00 00 0C','90 00')),/status alone cannot confirm/);
+  assert.match(notes(command('A0 C0 00 00 0F','6F 00')),/Check whether/);
+  assert.match(notes(command('80 F2 00 00 00','6C 15'),command('80 F2 00 00 00','6C 15')),/correction/);
+  assert.match(notes(command('01 A4 00 04 02','61 18'),command('00 C0 00 00 18','90 00')),/channel 1 before using channel 0/);
+  assert.match(notes(command('00 A4 00 04 02','61 18'),command('00 B0 00 00 02','90 00')),/required GET RESPONSE/);
+  assert.match(notes(command('00 C0 00 00 19','6C 15'),command('00 C0 00 00 14','6C 15')),/correction to 00 C0 00 00 15/);
+  assert.equal(notes(command('A0 C0 00 00 08','90 00','select'),select,select,description,
+    command('00 20 00 01 00','63 C3'), command('00 2C 00 01 00','63 CA'),
+    command('80 F2 00 00 00','6C 15'),command('80 F2 00 00 15','90 00'),
+    command('01 A4 00 04 02','61 18'),command('01 C0 00 00 18','90 00','select'),
+    command('00 88 00 81 22','61 35'),gsmResult,
+    command('00 C0 00 00 34','6C 35'),command('00 C0 00 00 35','90 00','aka'),
+    command('A0 C0 00 00 0C','90 00','sim_gsm'),command('00 88 00 81 22','98 62')), '');
+  assert.equal(notes(gsmResult,null,select,description,gsmResult,command('A0 A4 00 00 02',null)), '');
+  const lineEvents=[select,description,command('A0 C0 00 00 0F','6F 00')].flatMap(row=>[
+    {kind:'command',code:row.header,at:row.at},{kind:'status',code:row.status,at:row.at},
+  ]);
+  assert.match(window.cardExchangeTable(lineEvents,true),/Repeated GET RESPONSE/);
+  lineEvents.splice(4,0,{kind:'reset',at:select.at});
+  assert.doesNotMatch(window.cardExchangeTable(lineEvents,false),/Repeated GET RESPONSE/);
   assert.equal(window.cardStatusMeaning('67 00','A0 C0 00 00 00'), 'Wrong command length.');
   assert.match(window.cardStatusMeaning('6C 1A','80 F2 00 00 00'), /26 bytes/);
   assert.match(window.describeCardExchange([
