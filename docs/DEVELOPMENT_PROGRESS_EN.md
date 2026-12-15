@@ -278,3 +278,7 @@ SSIM-12, SSIM-13, SIM-06, SIM-07. The VPS replied to all four recorded tunnel pr
 ## M26 GSM file reads and status words
 
 SSIM-12, SSIM-13, SIM-06, SIM-07. The M26 read EF.IMSI. Neither of the two new sessions included an authentication request. SoftSIM now supports the 28-byte read of EF.PL and the optional GSM EF.SPDI. GSM parameter errors and GET RESPONSE after reset use the SIM status rules. The portal explains the requested STATUS length and duplicate GET RESPONSE. All 249 offline and 64 PostgreSQL tests passed. The cause of the new TCP connection and the cellular registration failure remains open. [Evidence and tests](stage_reports/15_RESULT_EN.md#m26-gsm-file-reads-and-status-words)
+
+## GoIP PPTP control Echo timing
+
+SEC-03, OPS-04, SIM-06. In two TCP 1723 sessions the client sent FIN immediately after its second visible Echo Request. The [listener](../goipcontrol/pptp_server.py) now waits five extra seconds before it probes an idle connection with the observed GoIP start fields. The [stage report](stage_reports/15_RESULT_EN.md#pptp-control-echo-timing-for-goip) records the packet sequence and firmware evidence. `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` passed. Tunnel stability and cellular registration still require a gateway test.

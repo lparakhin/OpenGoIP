@@ -116,6 +116,8 @@ The native PPTP systemd units limit Linux capabilities to `CAP_NET_ADMIN` and `C
 
 The PPTP service limits new TCP connections and replaces a tunnel after a new successful login for its account. The PPP session checks tunnel liveness with LCP Echo. [Stage report](stage_reports/15_RESULT_EN.md#pptp-connection-limits-and-session-recovery)
 
+The server waits 65 seconds before it probes an idle PPTP control connection with the observed GoIP start fields. This gives the gateway time to send its own 60-second probe. Other clients keep the 60-second server timer. [Stage report](stage_reports/15_RESULT_EN.md#pptp-control-echo-timing-for-goip)
+
 The PPTP listener uses a dedicated non-root service account with network capabilities. Systemd limits its system calls, socket families, and devices. The listener limits the time before CHAP. It tracks repeated failures by IPv4 address and username and lets other accounts behind the same NAT authenticate. [Stage report](stage_reports/15_RESULT_EN.md#pptp-authentication-behind-nat)
 
 The PPTP listener configures and closes TUN interfaces asynchronously. It limits frequent session replacements and reports both source addresses in Device VPN. [Stage report](stage_reports/15_RESULT_EN.md#pptp-tunnel-setup-and-replacement-rate)

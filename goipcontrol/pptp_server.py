@@ -31,6 +31,10 @@ CALL_TIMEOUT = 10
 CONTROL_TIMEOUT = 10
 IDLE_TIMEOUT = 60
 ECHO_TIMEOUT = 30
+# The GoIP pptpcd client probes every 60 s. Let its request arrive before
+# sending ours. The SCCRQ fields through the host name are only a timing hint.
+GOIP_START_PREFIX = pack('!HHIIHH6s', pptp.VERSION, 0, 2, 1, 5, 0, b'local\0')
+GOIP_ECHO_GRACE = 5
 REORDER_TIMEOUT = 0.20
 ACK_TIMEOUT = 1.0
 
@@ -334,7 +338,10 @@ class ControlConnection:
             version = unpack_from('!H', data)[0]
             await self.reply(pptp.Control.START_REPLY, pptp.start_reply(version))
             if version == pptp.VERSION:
-                await self.run_established()
+                idle_timeout = IDLE_TIMEOUT
+                if data.startswith(GOIP_START_PREFIX):
+                    idle_timeout += GOIP_ECHO_GRACE
+                await self.run_established(idle_timeout)
         except (asyncio.IncompleteReadError, OSError, TimeoutError, pptp.ProtocolError):
             pass
         finally:
@@ -342,7 +349,7 @@ class ControlConnection:
             self.writer.close()
             await self.close_call()
 
-    async def run_established(self):
+    async def run_established(self, idle_timeout):
         echo = None
         loop = asyncio.get_running_loop()
         deadline = loop.time() + CALL_TIMEOUT
@@ -380,7 +387,7 @@ class ControlConnection:
             elif kind not in (pptp.Control.LINK_INFO, pptp.Control.WAN_ERROR):
                 return
             if self.call_id is not None and echo is None:
-                deadline = loop.time() + IDLE_TIMEOUT
+                deadline = loop.time() + idle_timeout
             elif loop.time() >= deadline:
                 return
 
