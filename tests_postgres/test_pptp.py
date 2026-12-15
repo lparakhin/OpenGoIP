@@ -396,6 +396,23 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             self.assertEqual(json.loads((self.runtime / 'accounts.json').read_text()),
                              {'enabled': False, 'peers': {}, 'inactive_usernames': []})
 
+    def test_pppmon_echo_is_local_rate_limited_and_requires_a_live_peer(self):
+        firewall = self.load_host()['firewall']
+        for peers in ((), ((6, '10.243.84.12'),)):
+            with self.subTest(peers=peers):
+                rules = firewall('192.0.2.10', peers)
+                self.assertIn('set pptp_echo_rate {', rules)
+                echo = [line.strip() for line in rules.splitlines() if 'icmp ' in line]
+                self.assertEqual(echo, [
+                    'iif . ip saddr @peers ip daddr 10.243.84.1 ip length <= 256 '
+                    'icmp type echo-request icmp code 0 update @pptp_echo_rate '
+                    '{ ip saddr limit rate 2/second burst 6 packets } counter accept'
+                ])
+                incoming, forwarding = rules.split('chain input {')[1].split('chain forward {')
+                self.assertLess(incoming.index(echo[0]), incoming.index('iifname "ogpptp*" drop'))
+                self.assertIn('iifname "ogpptp*" drop', forwarding)
+                self.assertIn('oifname "ogpptp*" drop', forwarding)
+
     def test_reapplying_firewall_preserves_only_configured_live_tunnels(self):
         host = self.load_host()
         namespace = host['apply_firewall'].__globals__

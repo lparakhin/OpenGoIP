@@ -1326,3 +1326,40 @@ The last STATUS request arrived at 11:42:44.881 UTC. The response `6C 1E` reques
 | Offline replay and template comparison | The previous engine reproduced 137 of 137 status words from the new log. The current engine resolved all 89 recorded paths with adjusted GET RESPONSE lengths. A synthetic STATUS retry with length `26` returned the complete ADF FCP and `90 00`. All 32 SIM descriptors and contents matched the prior release. |
 
 A live registration on the M26 with this revision remains unverified. For the next check, correlate STATUS, AUTHENTICATE, the cellular report and any TCP close on the same connection. No test sent commands to a live gateway.
+
+## M26 short GSM GET RESPONSE and tunnel change
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. The 15 December 2026 capture contains 661 TCP packets on one Remote SIM connection. The first card reset led to two GSM commands. The second led to 139 UICC commands. The following times are Moscow time. The capture and private card data stay outside the repository.
+
+| Time | Frames | Observation |
+|---|---|---|
+| 15:07:40–41 | 25–35 | SELECT DF_GSM returned `9F 17`. The M26 requested 22 bytes with `A0 C0 00 00 16`. SoftSIM returned `6C 17`. The gateway requested another card reset 305 ms later. |
+| 15:07:50–15:08:37 | 93–634 | The modem selected the USIM, read EF_IMSI and reported application initialization. All 28 READ BINARY and 13 READ RECORD requests in the UICC session succeeded. |
+| 15:09:03–09 | 654–659 | STATUS with Le zero returned `6C 26` for the 38-byte ADF. The peer acknowledged the entire TCP segment after 138 ms and sent command 71 with CSQ 26 after 5.299 seconds. The capture has no corrected STATUS, authentication request or network login. |
+| 15:09:54 | 660–661 | The server sent a TCP keepalive 45.167 seconds after the last gateway data. The peer returned RST after 143 ms. The Linux interface index changed from 7053 to 7055 during the gap. The same TCP stream had continued through an earlier change from 7051 to 7053. |
+
+[3GPP TS 51.011](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf), clause 9.1, case 4 permits a shorter GET RESPONSE. Clause 9.2.1 requires the first 22 MF/DF bytes and makes byte 23 optional. The [card engine](../../goipcore/softsim.py) now returns the requested prefix for a GSM SELECT and clears the pending response on success. Authentication responses and UICC commands keep their previous length checks. For STATUS in the USIM session, see [ETSI TS 102 221, clauses 7.3.1.1.5.1 and 11.1.2](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/17.00.00_60/ts_102221v170000p.pdf).
+
+The [PPP server](../../goipcontrol/pptp_ppp.py) creates a TUN interface for each session. The capture excludes PPTP control traffic and ICMP. It cannot establish why the interface changed, whether the modem processed the last STATUS response or why registration stopped. Check the tunnel separately from application initialization. The [TCP keepalive settings](../../goipcontrol/remote_sim_listener.py) remain unchanged.
+
+The GoIP-1 [startup script](../../research/firmware_analysis/extracted/goip1_root/usr/bin/start_pptp) starts `pppmon` for `pptp0`. Static inspection of [pppmon](../../research/firmware_analysis/extracted/goip1_root/usr/bin/pppmon) shows a peer address lookup at `0x958c`, traffic counter checks at `0x8f9c` and 192-byte ICMP Echo requests at `0x9264`. After a failed traffic check, the monitor can stop the client after ten unsuccessful probes (`0x9744` to `0x97fc`). The previous [tunnel input rules](../../deploy/native/opengoip-pptp) dropped ICMP addressed to the local endpoint. Compare the times of the echo requests, replies and changes of interface index before attributing a disconnect to the monitor.
+
+### Verification
+
+* `python3 tools/check_dev.py` passed 184 unit tests, 60 protocol tests and the portal syntax check. [Card tests](../../tests/test_softsim.py) cover short and full SELECT responses, consumption of the pending result, and USIM selection.
+* Offline replay used synthetic card contents and the recorded command sequence. The previous engine reproduced all 141 response lengths and status words. Only the short GSM GET RESPONSE changed. The T=0 response now contains the procedure byte, 22 bytes and `90 00`. The 139 UICC responses retained their lengths and status words. The M26 has yet to run this change.
+* `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` passed 34 tests on PostgreSQL 17. The [native relay test](../../tests_postgres/test_remote_sim_registration.py) checks the 22-byte read on an enrolled line and the 23-byte read in the existing bench scenario. The same command with `test_softsim_integration` and `test_subscription_activity` passed 15 and 14 tests.
+
+## GoIP tunnel monitor echo requests
+
+SEC-03, OPS-04, SIM-06. A separate five-minute trace on 15 December 2026 contained 36 incoming 192-byte ICMP Echo requests with ID and sequence zero. It contained no replies. The trace matches the request format of `pppmon`. It does not show the cause of the earlier TCP reset.
+
+The [PPTP input chain](../../deploy/native/opengoip-pptp) checks the authenticated interface index and assigned source address before it accepts an IPv4 Echo request to the local PPP endpoint. The 256-byte IPv4 length limit includes the header. Each address has its own limit of two packets per second with a burst of six. The rule has a packet counter. Other traffic still reaches the tunnel drop rules. [Deployment check](../NATIVE_DEPLOYMENT_EN.md#add-the-optional-pptp-device-vpn)
+
+| Check | Result |
+|---|---|
+| `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` | All 19 tests passed on PostgreSQL 17. The [host test](../../tests_postgres/test_pptp.py) checks the initial and restored input rules and forwarding isolation. |
+| `nft -c -f` and `nft -f` in isolated Linux network namespaces | With nftables 1.1.3, the old rules returned zero replies to two 192-byte probes. The new rules returned two. Of 20 more immediate probes, four received replies. A second peer still received a reply. The test received no reply for an incorrect interface, the public destination, an oversized packet, a nonzero code or a removed peer. |
+| `python3 tools/check_dev.py` and `bash tools/check_pptp_systemd.sh` | All 244 offline tests and portal syntax passed. The systemd checks passed in Debian 13. |
+
+On the VPS, verify the reply direction and check the tunnel index during a full registration attempt. The test did not use a physical M26 or the VPS firewall.

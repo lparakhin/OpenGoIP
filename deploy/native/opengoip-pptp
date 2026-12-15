@@ -462,6 +462,12 @@ table inet {TABLE} {{
         timeout 1m;
         size 65535;
     }}
+    set pptp_echo_rate {{
+        type ipv4_addr;
+        flags dynamic, timeout;
+        timeout 1m;
+        size 256;
+    }}
     set peers {{
         type iface_index . ipv4_addr;
 {peer_elements}    }}
@@ -474,6 +480,8 @@ table inet {TABLE} {{
         type filter hook input priority filter - 10; policy accept;
         iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} tcp dport {{ 1920, 3977, 56012, 56212 }} accept
         iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} udp dport {{ 44444, 56011, 56211 }} accept
+        # GoIP pppmon checks its PPP peer with 192-byte ICMP echo requests.
+        iif . ip saddr @peers ip daddr {LOCAL} ip length <= 256 icmp type echo-request icmp code 0 update @pptp_echo_rate {{ ip saddr limit rate 2/second burst 6 packets }} counter accept
         iifname "ogpptp*" drop
         {pptp_syn} update @pptp_client_rate {{ ip saddr limit rate over 4/second burst 24 packets }} counter drop
     }}

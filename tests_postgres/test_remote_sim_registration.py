@@ -467,8 +467,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                         if bench or (automatic and ghsfvt_long):
                             await send(0, 125, bytes.fromhex('a0a40000027f20'))
                             await data(bytes.fromhex('9f17'))
-                            await send(0, 126, bytes.fromhex('a0c0000017'))
-                            await data(bytes.fromhex('c0000000007f200200000000000a9b00180400838a838a009000'))
+                            if automatic:
+                                # The M26 requests the mandatory DF_GSM fields only.
+                                await send(0, 126, bytes.fromhex('a0c0000016'))
+                                await data(bytes.fromhex('c0000000007f200200000000000a9b00180400838a838a9000'))
+                            else:
+                                await send(0, 126, bytes.fromhex('a0c0000017'))
+                                await data(bytes.fromhex('c0000000007f200200000000000a9b00180400838a838a009000'))
                             await send(0, 128, bytes.fromhex('a0a40000023f00'))
                             await data(bytes.fromhex('9f17'))
                             if automatic:

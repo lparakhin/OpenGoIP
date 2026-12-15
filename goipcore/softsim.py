@@ -654,7 +654,12 @@ class CardEngine:
             return b'\x6a\x86'
         if not selection.pending:
             return b'\x94\x00' if self.gsm else b'\x69\x85'
-        outcome = self.output(command, selection.pending)
+        data = selection.pending
+        if self.gsm and selection.pending_kind == 'select':
+            # TS 51.011 §9.1, case 4. The ME can request a prefix of the
+            # SELECT response, e.g. only the 22 mandatory MF/DF bytes (§9.2.1).
+            data = data[:command.le]
+        outcome = self.output(command, data)
         if outcome.endswith(OK):
             selection.clear_pending()
         return outcome

@@ -242,7 +242,7 @@ class CardEngineTests(unittest.TestCase):
         tx, state = self.run_card(GSM_TEMPLATE)
         self.assertEqual(tx('a0b0000009'), b'\x94\x00')
         self.assertEqual(tx('a0a40000027f20'), b'\x9f\x17')
-        self.assertEqual(tx('a0c0000016'), b'\x6c\x17')
+        self.assertEqual(tx('a0c0000018'), b'\x6c\x17')
         response = bytes.fromhex('000000007f200200000000000a9b00180400838a838a009000')
         self.assertEqual(tx('a0c0000017'), response)
         self.assertEqual(tx('a0f2000017'), response)
@@ -395,6 +395,18 @@ class CardApplicationsTests(unittest.TestCase):
         self.applications, result, self.kind, self.access = self.applications.exchange(
             self.gsm, self.usim, self.state, packet)
         return result
+
+    def test_m26_reads_mandatory_gsm_directory_bytes_before_usim_selection(self):
+        tx, h = self.tx, bytes.fromhex
+        self.assertEqual(tx('a0a40000027f20'), h('9f17'))
+        self.assertEqual(tx('a0c0000016'), h('000000007f200200000000000a9b00180400838a838a9000'))
+        self.assertEqual(self.kind, 'select')
+        self.assertEqual(tx('a0c0000001'), h('9400'))
+        self.assertEqual(tx('a0a40000026f07'), h('9f0f'))
+        self.assertEqual(tx('a0c0000006'), h('000000096f079000'))
+        self.assertEqual(tx('00a4040c07a0000000871002'), OK)
+        self.assertEqual(tx('80f2000000'), h('6c26'))
+        self.assertEqual(len(tx('80f2000026')), 38 + 2)
 
     def test_sim_language_files_are_shared_by_path_but_distinct_from_usim_li(self):
         tx, h = self.tx, bytes.fromhex

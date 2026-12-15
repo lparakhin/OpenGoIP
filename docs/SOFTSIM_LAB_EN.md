@@ -13,6 +13,8 @@ The API accepts the original template identifiers `gsm-milenage-v1` and `usim-ak
 
 ### Modem selection and authentication
 
+After a SIM SELECT (`A0 A4`), `9F xx` gives the available length. The terminal can request fewer bytes with a single GET RESPONSE. For example, DF_GSM offers 23 bytes. The M26 requests the 22 mandatory bytes with `A0 C0 00 00 16`. SoftSIM returns those bytes and `90 00`. Another GET RESPONSE requires a new selection. See [3GPP TS 51.011, clauses 9.1 (case 4) and 9.2.1](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf).
+
 Template revision 2 uses direct-convention T=0 with ATR `3B 07 80 31 E0 73 F6 21 13`. The historical bytes identify EF_DIR, application selection and four logical channels. The modem sends the class byte on each command. A modem can try another class without a reset. The server never converts an unsuccessful authentication command into another authentication request.
 
 | Command header on the basic channel | Request | Result available through GET RESPONSE |

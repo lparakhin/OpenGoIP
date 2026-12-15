@@ -262,3 +262,11 @@ SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. The UICC now returns an empty tag `88
 ## UICC directory responses and access rules
 
 SSIM-04, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. The UICC template supplies EF_ARR under MF, DF_TELECOM and ADF_USIM. Directory status now includes the MF characteristics and local PIN2 status where applicable. All 85 UICC references passed the offline checks. The 63 PostgreSQL tests and DOM smoke test passed. The M26 trace from 15 December shows application initialization and a later TCP reset before this change. A new network registration check remains open. [Evidence, commands and results](stage_reports/15_RESULT_EN.md#uicc-directory-responses-and-access-rules)
+
+## M26 short GSM GET RESPONSE and tunnel change
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. SoftSIM accepts the M26 request for the first 22 bytes of DF_GSM after SELECT. Offline replay changed one response in 141 commands. All 244 offline and 63 PostgreSQL tests passed. The connection changed tunnel interfaces before a TCP reset. The cause of the tunnel change and registration on hardware remain open. [Evidence and tests](stage_reports/15_RESULT_EN.md#m26-short-gsm-get-response-and-tunnel-change)
+
+## GoIP tunnel monitor echo requests
+
+SEC-03, OPS-04, SIM-06. The PPTP firewall permits rate-limited echo requests to the local PPP endpoint from the assigned tunnel interface and source address. The isolated test reproduced the missing replies and verified replies after the change. All 19 PostgreSQL PPTP tests, the offline checks and the systemd checks passed. The M26 still needs a live tunnel and registration check. [Evidence, commands and results](stage_reports/15_RESULT_EN.md#goip-tunnel-monitor-echo-requests)
