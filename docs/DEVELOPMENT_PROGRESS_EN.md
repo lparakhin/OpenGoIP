@@ -254,3 +254,7 @@ SSIM-04, SSIM-12, SSIM-14, SIM-06, SIM-07, UI-02. SoftSIM shows file names and p
 ## SIM file selection and GSM results in SIM18
 
 SSIM-04, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07, UI-02. The SIM interface supplies eight more targets from SIM18. The portal distinguishes a missing file from a denied write. All ten recorded GSM requests had a successful GET RESPONSE. The offline checks, 34 relay tests, 15 provider tests and portal checks passed. Three IDs have no issuer data or standard file definition in this profile. Hardware verification of the new files remains open. [Evidence, commands and results](stage_reports/15_RESULT_EN.md#sim-file-selection-and-gsm-results-in-sim18)
+
+## UICC class 00 compatibility review
+
+SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. The review compares CLA `A0` and CLA `00` handling in the T=0 adapter, provider and card engine. An EF without a short file identifier now returns an empty tag `88`, and EF_ICCID has SFI `02`. The offline checks and the provider, relay and temporary assignment PostgreSQL tests passed. The new gateway still needs an APDU log and a registration check. [Command table, change and remaining differences](stage_reports/15_RESULT_EN.md#uicc-class-00-compatibility-review)

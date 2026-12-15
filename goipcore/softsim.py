@@ -19,8 +19,9 @@ SQN_WINDOW = 1 << 20
 OK = b'\x90\x00'
 
 # A short file identifier is local to the selected UICC directory.
+# TS 102 221, clause 13 and TS 31.102, clause 4.2.
 SHORT_FILES = {
-    MF: {0x1E: 0x2F00, 0x05: 0x2F05},
+    MF: {0x1E: 0x2F00, 0x05: 0x2F05, 0x02: 0x2FE2},
     USIM: {0x01: 0x6FB7, 0x02: 0x6F05, 0x03: 0x6FAD, 0x04: 0x6F38, 0x05: 0x6F56, 0x06: 0x6F78,
            0x07: 0x6F07, 0x08: 0x6F08, 0x09: 0x6F09, 0x0A: 0x6F60, 0x0B: 0x6F7E,
            0x0C: 0x6F73, 0x0D: 0x6F7B, 0x0F: 0x6F5B, 0x10: 0x6F5C, 0x12: 0x6F31,
@@ -557,8 +558,9 @@ class CardEngine:
             # PIN1 is disabled and administrative commands are unavailable.
             access = b'\x03\x00\x00' if entry.writable else b'\x01\x00'
             value = tlv(0x82, descriptor) + tlv(0x83, fid) + tlv(0x80, size) + tlv(0x8A, b'\x05') + tlv(0x8C, access)
-            if entry.path in SHORT_IDS:
-                value += tlv(0x88, bytes([SHORT_IDS[entry.path] << 3]))
+            # TS 102 221, 11.1.1.4.8. Without tag 88 the terminal uses the five
+            # low FID bits as the SFI. An empty tag 88 means that the EF has no SFI.
+            value += tlv(0x88, bytes([SHORT_IDS[entry.path] << 3]) if entry.path in SHORT_IDS else b'')
         return tlv(0x62, value)
 
     def stage(self, selection, data, kind):
