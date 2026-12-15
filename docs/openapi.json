@@ -25334,55 +25334,161 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "description": "",
-                    "minLength": 1
-                  },
-                  "group_id": {
-                    "type": "string",
-                    "maxLength": 64,
-                    "description": "",
-                    "minLength": 1
-                  },
-                  "principal_id": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 64,
-                    "description": "Optional service identity ID. Null selects the configured group scope directly."
-                  },
-                  "provider": {
-                    "type": "string",
-                    "enum": [
-                      "webhook",
-                      "telegram",
-                      "email"
-                    ],
-                    "minLength": 1
-                  },
-                  "destination": {
-                    "oneOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "url": {
-                            "type": "string",
-                            "maxLength": 2000,
-                            "description": "",
-                            "format": "uri",
-                            "minLength": 1
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "group_id": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "principal_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 64,
+                        "description": "Optional service identity ID. Null selects the configured group scope directly."
+                      },
+                      "provider": {
+                        "type": "string",
+                        "enum": [
+                          "webhook",
+                          "telegram",
+                          "email"
+                        ],
+                        "minLength": 1
+                      },
+                      "destination": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "maxLength": 2000,
+                                "description": "",
+                                "format": "uri",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "url"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "chat_id": {
+                                "type": "string",
+                                "maxLength": 20,
+                                "description": "",
+                                "minLength": 1
+                              },
+                              "thread_id": {
+                                "type": "string",
+                                "maxLength": 10,
+                                "description": ""
+                              }
+                            },
+                            "required": [
+                              "chat_id"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "address": {
+                                "type": "string",
+                                "maxLength": 254,
+                                "description": "",
+                                "format": "email",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "address"
+                            ]
                           }
-                        },
-                        "required": [
-                          "url"
                         ]
                       },
-                      {
+                      "secret_ref": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "description": "",
+                        "writeOnly": true,
+                        "minLength": 1
+                      },
+                      "key_id": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "event_types": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "description": ""
+                        }
+                      },
+                      "enabled": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "inbound_enabled": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "inbound_ref": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "description": "",
+                        "writeOnly": true
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "group_id",
+                      "provider",
+                      "destination",
+                      "secret_ref",
+                      "key_id",
+                      "event_types"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "provider": {
+                        "type": "string",
+                        "enum": [
+                          "telegram"
+                        ],
+                        "minLength": 1
+                      },
+                      "forward_sms": {
+                        "type": "boolean",
+                        "const": true,
+                        "description": "Forward new incoming SMS on every line to this chat."
+                      },
+                      "destination": {
                         "type": "object",
                         "properties": {
                           "chat_id": {
@@ -25401,67 +25507,31 @@
                           "chat_id"
                         ]
                       },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "address": {
-                            "type": "string",
-                            "maxLength": 254,
-                            "description": "",
-                            "format": "email",
-                            "minLength": 1
-                          }
-                        },
-                        "required": [
-                          "address"
-                        ]
+                      "bot_token": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "description": "Write-only Telegram Bot API token. Omit on edit to retain the stored token.",
+                        "writeOnly": true,
+                        "minLength": 1
+                      },
+                      "enabled": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "confirm_full_sms": {
+                        "type": "boolean",
+                        "description": "Required and true when enabling full SMS for this chat."
                       }
-                    ]
-                  },
-                  "secret_ref": {
-                    "type": "string",
-                    "maxLength": 128,
-                    "description": "",
-                    "writeOnly": true,
-                    "minLength": 1
-                  },
-                  "key_id": {
-                    "type": "string",
-                    "maxLength": 64,
-                    "description": "",
-                    "minLength": 1
-                  },
-                  "event_types": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 64,
-                      "description": ""
-                    }
-                  },
-                  "enabled": {
-                    "type": "boolean",
-                    "default": false
-                  },
-                  "inbound_enabled": {
-                    "type": "boolean",
-                    "default": false
-                  },
-                  "inbound_ref": {
-                    "type": "string",
-                    "maxLength": 128,
-                    "description": "",
-                    "writeOnly": true
+                    },
+                    "required": [
+                      "name",
+                      "provider",
+                      "forward_sms",
+                      "destination",
+                      "bot_token"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "name",
-                  "group_id",
-                  "provider",
-                  "destination",
-                  "secret_ref",
-                  "key_id",
-                  "event_types"
                 ]
               }
             }
@@ -25852,6 +25922,22 @@
                     "maxLength": 128,
                     "description": "",
                     "writeOnly": true
+                  },
+                  "forward_sms": {
+                    "type": "boolean",
+                    "const": true,
+                    "description": "Forward new incoming SMS on every line to this chat."
+                  },
+                  "bot_token": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Write-only Telegram Bot API token. Omit on edit to retain the stored token.",
+                    "writeOnly": true,
+                    "minLength": 1
+                  },
+                  "confirm_full_sms": {
+                    "type": "boolean",
+                    "description": "Required and true when enabling full SMS for this chat."
                   },
                   "expected_revision": {
                     "type": "integer",

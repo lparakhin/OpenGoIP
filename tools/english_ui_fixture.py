@@ -118,7 +118,7 @@ def postgres_fixture(password, credentials, tls_dir=None):
         db.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(schema)))
     settings = Settings(database_url=make_conninfo(database_url, options='-c search_path='+schema),
                         secure_cookie=tls_dir is not None, gateway_wrapping_key=secrets.token_hex(32),
-                        softsim_wrapping_key=secrets.token_hex(32))
+                        softsim_wrapping_key=secrets.token_hex(32), integration_wrapping_key=secrets.token_hex(32))
     try:
         migrate(settings)
         with Connection(settings) as connection:

@@ -140,6 +140,7 @@ initialize_database_environment() {
         postgres_password=$(openssl rand -hex 32)
         printf 'POSTGRES_PASSWORD=%s\nGOIP_DB_APP_PASSWORD=%s\n' "$postgres_password" "$app_password" > "$ops/postgres.env"
         printf 'GOIP_DATABASE_URL=postgresql://goip:%s@postgres/goip\nGOIP_SECURE_COOKIE=true\n' "$app_password" > "$ops/portal.env"
+        printf 'GOIP_INTEGRATION_WRAPPING_KEY=%s\n' "$(openssl rand -hex 32)" >> "$ops/portal.env"
     fi
     [[ -f $ops/postgres.env && -f $ops/portal.env ]] || fail 'The two database environment files must be present together.'
     local env_file="$app_dir/.env"
@@ -202,7 +203,7 @@ launch_portal() {
     printf 'FORWARDED_ALLOW_IPS=%s\n' "$gateway" >> "$ops/portal.env.new"
     mv -- "$ops/portal.env.new" "$ops/portal.env"
     printf '==> Run database migrations and start the portal\n'
-    "${compose[@]}" up -d --no-build --wait --wait-timeout 120 portal
+    "${compose[@]}" up -d --no-build --wait --wait-timeout 120 portal telegram-forward
     create_administrator
     curl --noproxy 127.0.0.1 -fsS --max-time 10 "http://127.0.0.1:$loopback_port/ready"
     printf '\n'

@@ -17,6 +17,8 @@ import socket
 import ssl
 from urllib.parse import urlsplit
 
+from goipcore.subscription import fields, string
+
 
 REFERENCE=re.compile(r'GOIP_INTEGRATION_SECRET_[A-Z0-9_]{1,48}')
 ADDRESS=re.compile(r"[A-Za-z0-9][A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{0,63}@[A-Za-z0-9][A-Za-z0-9.-]{0,250}\.[A-Za-z]{2,24}")
@@ -128,7 +130,7 @@ def http_post(host,path,payload,headers,*,read_body=False):
             conn.request('POST',path,body=payload,headers=headers)
             answer=conn.getresponse()
             result=Result(answer.status,delay(answer.getheader('Retry-After')))
-            return result,answer.read(8192) if read_body else b''
+            return result,answer.read(65536) if read_body else b''
         except (OSError,HTTPException):
             return Result(uncertain=True),b''
     finally:
@@ -228,7 +230,21 @@ def smtp_send(identity,recipient,envelope,reply):
             client.close()
 
 
+TELEGRAM_TOKEN = re.compile(r'[0-9]{5,20}:[A-Za-z0-9_-]{15,100}')
+
+
+def telegram_destination(destination):
+    fields(destination,('chat_id',),('thread_id',))
+    if not re.fullmatch(r'-?[1-9][0-9]{0,18}',string(destination['chat_id'],20)):
+        raise ValueError('Select a valid Telegram chat ID')
+    if 'thread_id' in destination and not re.fullmatch(r'[1-9][0-9]{0,9}',string(destination['thread_id'],10)):
+        raise ValueError('Select a valid Telegram topic ID')
+
+
 def deliver(channel,envelope,body,headers,reply):
+    if channel.get('telegram_post') is not None:
+        post=channel['telegram_post']
+        return send_telegram(channel['destination'],post.token,post.text)
     try:
         credential=secret(channel['secret_ref'])
     except ValueError:
@@ -240,9 +256,13 @@ def deliver(channel,envelope,body,headers,reply):
         return http_post(host,path,body,headers)[0]
     if provider=='email':
         return smtp_send(credential,destination['address'],envelope,reply)
-    if not re.fullmatch(r'[0-9]{5,20}:[A-Za-z0-9_-]{15,100}',credential):
-        return Result(403)
     _,text=notification(envelope,reply)
+    return send_telegram(destination,credential,text)
+
+
+def send_telegram(destination,credential,text):
+    if not TELEGRAM_TOKEN.fullmatch(credential):
+        return Result(403)
     data={'chat_id':destination['chat_id'],'text':text,'link_preview_options':{'is_disabled':True}}
     if 'thread_id' in destination:
         data['message_thread_id']=int(destination['thread_id'])
@@ -252,12 +272,14 @@ def deliver(channel,envelope,body,headers,reply):
         return result
     try:
         value=json.loads(payload)
-        if value.get('ok') is True and type(value['result']['message_id']) is int:
+        if result.code==200 and value.get('ok') is True and type(value['result']['message_id']) is int:
             return Result(200,provider_ref=str(value['result']['message_id']))
         code=value.get('error_code',result.code)
-        if type(code) is int:
+        if type(code) is int and 400<=code<=599:
             raw=value.get('parameters') or {}
-            return Result(code,delay(raw.get('retry_after')))
+            return Result(code,delay(raw.get('retry_after')) or result.retry_after)
     except (ValueError,TypeError,KeyError,AttributeError):
         pass
+    if result.code and 400<=result.code<=599:
+        return result
     return Result(uncertain=True)

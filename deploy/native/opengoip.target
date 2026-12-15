@@ -1,6 +1,6 @@
 [Unit]
 Description=OpenGoIP platform
-Wants=opengoip@serve.service opengoip@gateway-listen.service opengoip@remote-sim-listen.service opengoip@provision-listen.service opengoip-prune.timer
+Wants=opengoip@telegram-forward.service opengoip@serve.service opengoip@gateway-listen.service opengoip@remote-sim-listen.service opengoip@provision-listen.service opengoip-prune.timer
 After=opengoip@serve.service opengoip@gateway-listen.service opengoip@remote-sim-listen.service opengoip@provision-listen.service
 
 [Install]

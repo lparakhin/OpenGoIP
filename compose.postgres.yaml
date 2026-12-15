@@ -36,6 +36,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+  telegram-forward:
+    <<: *application
+    command: ["telegram-forward"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
   portal:
     <<: *application
     depends_on:

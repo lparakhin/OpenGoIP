@@ -290,3 +290,7 @@ SSIM-12, SSIM-13, SIM-06, SIM-07. The G610 read EF.IMSI twice. It then requested
 ## SoftSIM APDU protocol notes
 
 SSIM-12, SSIM-13, SIM-06, SIM-07. The [portal](../portal/app.js) now marks command errors, sequences to check and file probes in the SoftSIM log, TXT export and line trace. The supplied 163-command session had four errors, two commands to review and one file probe. The [stage report](stage_reports/15_RESULT_EN.md#softsim-apdu-protocol-notes) records the specification clauses, evidence and limits. `python3 tools/check_dev.py`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` with `--ui` and `--browser` passed. Live operation remains unverified.
+
+## Telegram forwarding for incoming SMS
+
+SMS-01, FWD-01 to FWD-07, TG-01, TG-02, TG-04, INT-T01. Administrators can [forward incoming SMS from all lines](INTEGRATIONS_EN.md#forward-all-incoming-sms-to-telegram) to approved Telegram chats and topics. [Gateway intake](../goipcontrol/native_sms.py) commits the SMS and delivery together. The [forwarder](../goipcontrol/telegram_sms.py) uses the existing delivery queue. Forwarding is off by default. `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh` passed. The [stage report](stage_reports/15_RESULT_EN.md#telegram-forwarding-for-incoming-sms) records the Chromium and PostgreSQL checks. Live gateway and Telegram delivery remain unverified.

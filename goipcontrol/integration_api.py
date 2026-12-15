@@ -110,7 +110,7 @@ def change(db, settings, user, route, body):
         db.execute('DELETE FROM integration_pairings WHERE channel_id=? AND provider_actor=? AND consumed_at IS NULL', (ident, actor))
         audit(db, user, 'integration.identity_revoked', ident)
         return {'revoked': True}
-    return integrations.save(db, user, body, ident)
+    return integrations.save(db, user, body, ident, settings=settings)
 
 
 def write(db, settings, user, path, method, body, idem):

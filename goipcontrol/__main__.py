@@ -33,6 +33,7 @@ def main():
     enqueue.add_argument('job_id')
     commands.add_parser('run-simulation', help='Recover expired attempts and execute one synthetic job')
     commands.add_parser('subscription-tick', help='Plan due balance and activity jobs without transmitting')
+    commands.add_parser('telegram-forward', help='Deliver incoming SMS to administrator-approved Telegram chats')
     commands.add_parser('integration-tick', help='Send one due notification to a configured destination')
     commands.add_parser('prune-device-connections', help='Remove device connection events older than seven days')
     commands.add_parser('sync-pptp-accounts', help='Update native PPTP accounts from device inventory')
@@ -81,6 +82,14 @@ def main():
             with Connection(settings) as db:
                 require_current_schema(db)
             print(json.dumps({'created': len(Scheduler(settings).tick())}))
+        elif args.command == 'telegram-forward':
+            from time import sleep
+
+            with Connection(settings) as db:
+                require_current_schema(db)
+            worker = Worker(settings, forwarding_only=True)
+            while True:
+                sleep(1 if worker.tick() else 2)
         elif args.command == 'integration-tick':
             with Connection(settings) as db:
                 require_current_schema(db)

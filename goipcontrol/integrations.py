@@ -10,7 +10,7 @@ from portal.resources import APIError, audit, row
 from goipcore.subscription import fields, integer, string
 
 from .database import Connection
-from . import external_auth, integration_events as events, integration_transport as transport, network_store
+from . import external_auth, integration_events as events, integration_transport as transport, network_store, telegram_sms
 
 
 CHANNEL_FIELDS=('name','group_id','provider','destination','secret_ref','key_id','event_types')
@@ -41,7 +41,9 @@ def public_channel(channel):
     if result['provider']=='webhook':
         host,_=transport.url_target(result['destination']['url'])
         result['destination']={'host':host}
-    result['secret_configured']=bool(channel['secret_ref'])
+    if channel['telegram_token'] is not None:
+        result['forward_sms']=True
+    result['secret_configured']=bool(channel['secret_ref'] or channel['telegram_token'])
     result['inbound_configured']=bool(channel['inbound_ref'])
     return result
 
@@ -60,11 +62,7 @@ def options(db,body):
         fields(destination,('url',))
         transport.url_target(destination['url'])
     elif provider=='telegram':
-        fields(destination,('chat_id',),('thread_id',))
-        if not re.fullmatch(r'-?[1-9][0-9]{0,18}',string(destination['chat_id'],20)):
-            raise ValueError('Select a valid Telegram chat ID')
-        if 'thread_id' in destination and not re.fullmatch(r'[1-9][0-9]{0,9}',string(destination['thread_id'],10)):
-            raise ValueError('Select a valid Telegram topic ID')
+        transport.telegram_destination(destination)
     elif provider=='email':
         fields(destination,('address',))
         destination={'address':transport.address(destination['address'])}
@@ -109,9 +107,12 @@ def updated_config(old, body):
     return {**saved, **body}
 
 
-def save(db,user,body,ident=None):
+def save(db,user,body,ident=None,*,settings=None):
+    old=channel_row(db,ident) if ident else None
+    if (old and old['telegram_token'] is not None) or (not old and body.get('forward_sms') is True):
+        ident=telegram_sms.save(db,settings,user,body,old)
+        return public_channel(channel_row(db,ident))
     if ident:
-        old=channel_row(db,ident)
         config=updated_config(old,body)
         if integer(config['expected_revision'],1,2**31-2)!=old['revision']:
             raise APIError(409,'The integration revision changed')
@@ -153,9 +154,25 @@ def enqueue(db,channel,event_seq,now,replay_of=None):
                       (ident,channel['id'],event_seq,channel['revision'],now+DELIVERY_WINDOW,replay_of,now)).fetchone()
 
 
+def queue_sms(db, message_id, line_id, sim_id, now):
+    """Called in the same transaction as the authenticated, deduplicated RECEIVE."""
+    channels = db.execute('SELECT id,revision FROM integration_channels '
+                          'WHERE enabled AND telegram_token IS NOT NULL').fetchall()
+    if not channels:
+        return
+    event = db.execute('INSERT INTO integration_events(event_type,resource_type,resource_id,line_id,sim_id,'
+                       "source_key,occurred_at,data) VALUES('sms.received','message',?,?,?,?,?,'{}'::jsonb) "
+                       'RETURNING seq', (message_id, line_id, sim_id, 'message:' + message_id, now)).fetchone()
+    for channel in channels:
+        enqueue(db, channel, event['seq'], now)
+
+
 def event_in_scope(db,channel,event):
     if not event or event['group_id']!=channel['group_id']:
         return False
+    if channel['telegram_token'] is not None:
+        return (event['event_type']=='integration.test' and event['resource_id']==channel['id']
+                or event['event_type']=='sms.received' and event['resource_type']=='message')
     if channel['principal_id'] is None:
         return events.allowed(db,None,event,group_id=channel['group_id'])
     owner=principal(db,channel['principal_id'])
@@ -172,7 +189,7 @@ def authorized_event(db,channel,event):
 
 def test_delivery(db,user,ident,now):
     channel=channel_row(db,ident)
-    if not channel['enabled'] or not channel_owner_available(db,channel):
+    if (not channel['enabled'] and channel['telegram_token'] is None) or not channel_owner_available(db,channel):
         raise APIError(403,'The destination is unavailable')
     pending=db.execute("SELECT COUNT(*) AS total FROM integration_deliveries WHERE channel_id=? "
                        "AND status IN ('pending','retrying','dispatching')",(ident,)).fetchone()['total']
@@ -192,7 +209,8 @@ def replay(db,user,ident,now):
         raise APIError(404,'Delivery not found')
     channel=channel_row(db,old['channel_id'])
     event=db.execute('SELECT * FROM integration_events WHERE seq=?',(old['event_seq'],)).fetchone()
-    if not channel['enabled'] or not authorized_event(db,channel,event):
+    if (channel['telegram_token'] is not None and channel['revision']!=old['revision']
+            or not channel['enabled'] or not authorized_event(db,channel,event)):
         raise APIError(403,'The destination is unavailable to this event')
     if old['status'] not in ('failed_terminal','unknown','expired','suspended','acknowledged'):
         raise APIError(409,'An active delivery cannot be replayed')
@@ -204,7 +222,7 @@ def replay(db,user,ident,now):
 
 
 def fanout(db,now):
-    for channel in db.execute('SELECT * FROM integration_channels WHERE enabled ORDER BY id'):
+    for channel in db.execute('SELECT * FROM integration_channels WHERE enabled AND group_id IS NOT NULL ORDER BY id'):
         active=db.execute("SELECT COUNT(*) AS total FROM integration_deliveries WHERE channel_id=? "
                           "AND status IN ('pending','retrying','dispatching')",(channel['id'],)).fetchone()['total']
         capacity=min(100,MAX_PENDING-active)
@@ -265,13 +283,17 @@ def record_attempt(db,delivery,outcome,code,now,next_at=None,provider_ref=None):
 
 class Worker:
     """The device data plane only appends events. This worker owns provider requests."""
-    def __init__(self,settings,sender=transport.deliver):
+    def __init__(self,settings,sender=transport.deliver,*,forwarding_only=False):
         self.settings=settings
         self.sender=sender
+        self.forwarding_only=forwarding_only
 
     def prepare(self,db,now):
+        # The automatic service must not start unrelated webhook or email deliveries.
+        scope=(" AND channel_id IN (SELECT id FROM integration_channels WHERE telegram_token IS NOT NULL)"
+               if self.forwarding_only else "")
         abandoned=db.execute("SELECT d.*,c.provider FROM integration_deliveries d JOIN integration_channels c ON c.id=d.channel_id "
-                             "WHERE d.status='dispatching' AND d.lease_until<=? ORDER BY d.lease_until LIMIT 100",(now,)).fetchall()
+                             "WHERE d.status='dispatching' AND d.lease_until<=?"+scope+" ORDER BY d.lease_until LIMIT 100",(now,)).fetchall()
         for record in abandoned:
             outcome=('retrying' if record['provider']=='webhook' and record['expires_at']>now else 'unknown')
             if outcome=='retrying':
@@ -281,17 +303,34 @@ class Worker:
                     outcome='suspended'
             record_attempt(db,record,outcome,'worker_lease_expired',now,now+backoff(record['attempts']))
         db.execute("UPDATE integration_deliveries SET status='expired',last_code='delivery_window_expired' "
-                   "WHERE expires_at<=? AND status IN ('pending','retrying')",(now,))
-        fanout(db,now)
-        delivery=db.execute("SELECT * FROM integration_deliveries WHERE status IN ('pending','retrying') AND next_at<=? "
-                            "ORDER BY next_at,id LIMIT 1",(now,)).fetchone()
+                   "WHERE expires_at<=? AND status IN ('pending','retrying')"+scope,(now,))
+        if not self.forwarding_only:
+            fanout(db,now)
+        delivery=db.execute(
+            "SELECT d.* FROM integration_deliveries d WHERE d.status IN ('pending','retrying') AND d.next_at<=? "
+            "AND NOT EXISTS (SELECT 1 FROM integration_deliveries wait JOIN integration_channels c ON c.id=wait.channel_id "
+            "WHERE wait.channel_id=d.channel_id AND c.telegram_token IS NOT NULL AND wait.status='retrying' "
+            "AND wait.last_code='provider_429' AND wait.next_at>?)" + scope + " ORDER BY d.next_at,d.id LIMIT 1",
+            (now, now),
+        ).fetchone()
         if not delivery:
             return None
         channel=channel_row(db,delivery['channel_id'])
         event=db.execute('SELECT * FROM integration_events WHERE seq=?',(delivery['event_seq'],)).fetchone()
-        if not channel['enabled'] or channel['revision']!=delivery['revision'] or not authorized_event(db,channel,event):
+        forwarding = channel['telegram_token'] is not None
+        test = forwarding and event['event_type']=='integration.test'
+        if ((not channel['enabled'] and not test) or channel['revision']!=delivery['revision']
+                or not authorized_event(db,channel,event)):
             db.execute("UPDATE integration_deliveries SET status='suspended',last_code='destination_scope_changed' WHERE id=?",(delivery['id'],))
             return None
+        if forwarding:
+            try:
+                channel['telegram_post']=telegram_sms.prepare(db,self.settings,channel,event,delivery['part_index'])
+            except ValueError as exc:
+                reason='message_unavailable' if str(exc)=='message_unavailable' else 'secret_unavailable'
+                db.execute("UPDATE integration_deliveries SET status='suspended',last_code=? WHERE id=?",
+                           (reason,delivery['id']))
+                return None
         try:
             key=transport.secret(channel['secret_ref']).encode() if channel['provider']=='webhook' else b''
         except ValueError:
@@ -342,6 +381,9 @@ class Worker:
         if reference and not re.fullmatch(r'[A-Za-z0-9._-]{1,128}',reference):
             reference=None
         record_attempt(db,delivery,status,reason,now,when,reference)
+        if status=='acknowledged' and channel.get('telegram_post') and channel['telegram_post'].more:
+            db.execute("UPDATE integration_deliveries SET status='pending',part_index=part_index+1,next_at=? WHERE id=?",
+                       (now+timedelta(seconds=1),ident))
 
     def tick(self,now=None):
         with Connection(self.settings) as db, db.write_transaction():
