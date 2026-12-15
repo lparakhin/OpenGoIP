@@ -178,6 +178,13 @@ class CardTransportTests(unittest.TestCase):
                 })
             self.assertNotIn('file_description', card_updates.location(Path(folder), 'access', 'test').read_text())
 
+    def test_access_rule_and_power_files_have_scoped_diagnostic_labels(self):
+        paths = ('3F00/2F06', '3F00/7FFF/6F06', '3F00/7F10/6F06', '3F00/2F08', '3F00/7F20/6F06')
+        route = {'startup': [{'file_path': path} for path in paths], 'items': []}
+        rows = card_updates.apply_to_trace(None, 'test', route)['startup']
+        self.assertEqual([row.get('file_name') for row in rows], ['EF_ARR'] * 3 + ['EF_UMPC', None])
+        self.assertTrue(all(row['file_description'] for row in rows[:-1]))
+
     def test_old_trace_uses_the_full_path_to_resolve_reused_ids(self):
         paths = ('3F00/7F20/6F05', '3F00/7FFF/6F05', '3F00/7F20/6F38', '3F00/7FFF/6F38',
                  '3F00/7F10/6F05', '3F00/7FFF/SFI 16', 'AID 6F05', '3F00/7F10/7F40', '3F00/7F20/7F40')

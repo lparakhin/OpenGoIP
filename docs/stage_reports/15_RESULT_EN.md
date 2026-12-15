@@ -1241,6 +1241,8 @@ A new hardware session is necessary to verify the modem's next selections. No ne
 
 ## UICC class 00 compatibility review
 
+This section records the behavior at `545aa88e`. See [UICC directory responses and access rules](#uicc-directory-responses-and-access-rules) for the subsequent changes to FCP, PIN2 and EF_ARR.
+
 SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. The M26 uses UICC commands with CLA `00`. The operator reported no cellular registration in SIM19. This review compares the CLA `A0` and CLA `00` paths through the [T=0 adapter](../../goipcontrol/native_softsim.py), the [provider](../../goipcontrol/softsim_lab.py) and the [card engine](../../goipcore/softsim.py).
 
 `CardApplications.resolve` sends CLA `A0` to the SIM application and CLA `00`-`03` and `80`-`83` to the UICC channels. CLA `00` commands use the UICC status words (`61xx`, `6Cxx`, `6A82`, `6985`). The table gives the results for the reviewed commands on the basic channel.
@@ -1299,3 +1301,28 @@ SIM19 does not establish that any of these differences prevented registration.
 | `GOIP_TEST_MODULE=test_subscription_activity bash tools/test_postgres.sh` | 14 tests passed on PostgreSQL 17. |
 
 Registration on the M26 remains unverified. In a new session, check the last selected file, the first AUTHENTICATE request, its GET RESPONSE and the subsequent cellular report separately.
+
+## UICC directory responses and access rules
+
+SSIM-04, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. The [card engine](../../goipcore/softsim.py) returns one referenced security attribute in each UICC FCP. The object order follows ETSI TS 102 221, tables 11.3 and 11.4. The MF and ADF reference rules under MF. The child objects use the applicable parent table. A missing or corrupt table prevents the engine from opening the template. The [profile description](../SOFTSIM_LAB_EN.md#uicc-access-rules-and-directory-status) gives the paths, record numbers, access conditions, power parameters and specification references.
+
+The changes include the MF proprietary template, EF_UMPC, three EF_ARR files, and a local PIN2 status in the USIM branch. The [diagnostic labels](../../goipcontrol/card_files.py) identify these files by full path. The only change to the UPDATE permission of an existing EF is for USIM EF_AAeM, in accordance with TS 31.102, clause 4.2.40. The profile does not implement PIN2 verification with a value, ADM commands or Universal PIN replacement. This revision keeps the existing ATR and seven-byte AID. There is no schema change.
+
+### M26 evidence before this release
+
+The trace from the reset at 11:41:25.711 UTC on 15 December 2026 contains 137 commands. Command 11 selected ADF_USIM by its seven-byte name. Command 31 read EF_IMSI. Command 52 (`80 F2 01 0C 00`) indicates application initialization in the terminal. All 28 READ BINARY and 13 READ RECORD commands returned `90 00`. The trace has no AUTHENTICATE or UPDATE command.
+
+The last STATUS request arrived at 11:42:44.881 UTC. The response `6C 1E` requested the length of the previous ADF FCP. The trace ends before a corrected request. The Remote SIM listener recorded `tcp_peer_reset` at 11:43:31.492 UTC, 120.034 seconds after the first identity event. The supplied event rows contain no network login or authentication event. The [listener](../../goipcontrol/remote_sim_listener.py) records a connection reset separately from an idle timeout. The [relay](../../goipcontrol/native_sim_relay.py) extends the SoftSIM session by at least 180 seconds at the identity checkpoint for a current route. The event times alone do not identify the source of the reset.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| `python3 tools/check_dev.py` | 183 unit tests, 60 protocol tests and the portal syntax check passed. [Card tests](../../tests/test_softsim.py) resolve tag `8B`, read the rule and check access for all 85 UICC objects. [Trace tests](../../tests/test_card_transport.py) cover the new labels. |
+| `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` | 34 tests passed. [Native tests](../../tests_postgres/test_remote_sim_registration.py) include a read of the EF_IMSI access rule by SFI and a subsequent authentication exchange. |
+| `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` | 15 tests passed on PostgreSQL 17. |
+| `GOIP_TEST_MODULE=test_subscription_activity bash tools/test_postgres.sh` | 14 tests passed on PostgreSQL 17. |
+| `npm ci` and `npm run test:ui` in a clean copy | DOM smoke test passed. The file labels have separate trace tests. |
+| Offline replay and template comparison | The previous engine reproduced 137 of 137 status words from the new log. The current engine resolved all 89 recorded paths with adjusted GET RESPONSE lengths. A synthetic STATUS retry with length `26` returned the complete ADF FCP and `90 00`. All 32 SIM descriptors and contents matched the prior release. |
+
+A live registration on the M26 with this revision remains unverified. For the next check, correlate STATUS, AUTHENTICATE, the cellular report and any TCP close on the same connection. No test sent commands to a live gateway.

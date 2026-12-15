@@ -92,6 +92,8 @@ The SIM interface supplies EF.LP, EF.PL, EF.PNN, EF.OPL, EF.CFIS and the CPHS in
 
 The UICC file control parameters identify each EF with an SFI or an empty tag `88`. SFI `02` selects EF.ICCID under MF and EF.LI under ADF.USIM. EF.DIR includes the USIM label. In SIM19 the M26 selected the seven-byte AID and read EF.IMSI. The trace contains no AUTHENTICATE command. Registration with these changes still needs a hardware test. [UICC command table and SIM19 results](stage_reports/15_RESULT_EN.md#uicc-class-00-compatibility-review)
 
+UICC SELECT and STATUS now return EF_ARR references. The card supplies separate rules in MF, DF_TELECOM and ADF_USIM, plus MF power data and the local PIN2 status in the USIM branch. The trace from 15 December at 11:41 UTC predates these changes. The modem indicated application initialization but no authentication request reached SoftSIM in the trace. [Profile and test commands](SOFTSIM_LAB_EN.md#uicc-access-rules-and-directory-status)
+
 New SMBT32 assignments refresh the selected slot and line TCP sessions. The listener sends a C92 enable to each newly authenticated SMBT32 slot. The APDU dialog identifies repeated complete SELECT requests. The physical SIM registration observed on the VPS still requires hardware verification with this sequence. [Stage report](stage_reports/15_RESULT_EN.md#smbt32-reconnect-on-a-new-fixed-assignment)
 
 SoftSIM supports a configured default SMS service centre in EF_SMSP, writable EF_SMSS, and an empty writable GSM EF_BCCH. The native SoftSIM tests cover reading the configured record through Remote SIM. Actual outgoing SMS with this card configuration requires hardware verification. [Stage report](stage_reports/15_RESULT_EN.md#softsim-sms-parameters-and-gsm-startup-files)

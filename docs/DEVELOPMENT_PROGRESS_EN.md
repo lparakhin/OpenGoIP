@@ -258,3 +258,7 @@ SSIM-04, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07, UI-02. The SIM interface sup
 ## UICC class 00 compatibility review
 
 SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. The UICC now returns an empty tag `88` for EFs without a short file identifier. EF_ICCID has SFI `02` under MF. EF_DIR includes the mandatory application label. SIM19 confirms that the M26 selected the seven-byte AID and read EF_IMSI. The trace ends before any AUTHENTICATE request. The offline checks and 63 PostgreSQL tests passed. Hardware registration and the remaining UICC differences are open. [Command table, evidence, test commands and results](stage_reports/15_RESULT_EN.md#uicc-class-00-compatibility-review)
+
+## UICC directory responses and access rules
+
+SSIM-04, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. The UICC template supplies EF_ARR under MF, DF_TELECOM and ADF_USIM. Directory status now includes the MF characteristics and local PIN2 status where applicable. All 85 UICC references passed the offline checks. The 63 PostgreSQL tests and DOM smoke test passed. The M26 trace from 15 December shows application initialization and a later TCP reset before this change. A new network registration check remains open. [Evidence, commands and results](stage_reports/15_RESULT_EN.md#uicc-directory-responses-and-access-rules)

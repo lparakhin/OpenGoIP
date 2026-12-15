@@ -1,5 +1,6 @@
 """Public 3GPP vectors and synthetic virtual card exchanges."""
 import unittest
+from dataclasses import replace
 
 from goipcore.milenage import Milenage, operator_variant, xor
 from goipcore.softsim import ATR, GSM_TEMPLATE, SHORT_IDS, USIM_TEMPLATE, CardApplications, CardEngine, Selection, imsi_file
@@ -110,8 +111,8 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('00b2010404'), b'\xff' * 4 + b'\x90\x00')
         select('7fff6f05')
         self.assertEqual(tx('00b0000002'), b'\xff\xff\x90\x00')
-        self.assertEqual(tx('00a40004027fff'), b'\x61\x1e')
-        self.assertIn(bytes.fromhex('c606900100830101'), tx('00c000001e'))
+        self.assertEqual(tx('00a40004027fff'), b'\x61\x26')
+        self.assertIn(bytes.fromhex('c609900140830101830181'), tx('00c0000026'))
         self.assertIn(bytes.fromhex('880118'), select('7fff6fad'))
         for _ in range(2):
             self.assertEqual(tx('0020000100'), b'\x63\xc3')
@@ -271,8 +272,8 @@ class CardEngineTests(unittest.TestCase):
         for path in ('7f206f07', '7f106f42', '7fff5f3b4f20'):
             with self.subTest(path=path):
                 self.assertEqual(tx(f'00a4080c{len(path) // 2:02x}' + path), OK)
-                self.assertEqual(tx('00a40004027fff'), b'\x61\x1e')
-                self.assertIn(bytes.fromhex('8407a0000000871002'), tx('00c000001e'))
+                self.assertEqual(tx('00a40004027fff'), b'\x61\x26')
+                self.assertIn(bytes.fromhex('8407a0000000871002'), tx('00c0000026'))
                 self.assertEqual(tx('00a4000c026f07'), OK)
         self.assertEqual(len({entry.path for entry in USIM_TEMPLATE.files}), len(USIM_TEMPLATE.files))
 
@@ -287,7 +288,7 @@ class CardEngineTests(unittest.TestCase):
         fcp = tx(bytes([0, 0xc0, 0, 0, response[1]]))
         self.assertEqual(fcp[0], 0x62)
         self.assertIn(bytes.fromhex('8407a0000000871002'), fcp)
-        self.assertIn(bytes.fromhex('c606900100830101'), fcp)
+        self.assertIn(bytes.fromhex('c609900140830101830181'), fcp)
         self.assertEqual(tx(bytes([0x80, 0xf2, 0, 0, response[1]])), fcp)
         for fid, size in (('6fad', 4), ('6f08', 33), ('6f09', 33), ('6f73', 14), ('6f7e', 11),
                           ('6f7b', 12), ('6f60', 40), ('6fb5', 2)):
@@ -365,8 +366,8 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('00b0000001'), b'\x5a\x90\x00')
         self.assertEqual(tx('00a4080c047f206f13'), b'\x90\x00')
         self.assertEqual(tx('00b0000001'), b'\x55\x90\x00')
-        self.assertEqual(tx('80f2000000'), b'\x6c\x15')
-        self.assertEqual(tx('80f2000015'), bytes.fromhex('62138202782183027f208a0105c6069001008301019000'))
+        self.assertEqual(tx('80f2000000'), b'\x6c\x1a')
+        self.assertEqual(tx('80f200001a'), bytes.fromhex('62188202782183027f208a01058b032f0606c6069001008301019000'))
         self.assertEqual(tx('00a4080c047fff6fcb'), b'\x90\x00')
         cfis = b'\x01\x03' + b'\xff' * 14
         self.assertEqual(tx(bytes.fromhex('00dc010410') + cfis), b'\x90\x00')
@@ -515,10 +516,10 @@ class CardApplicationsTests(unittest.TestCase):
         self.assertEqual(tx(b'\x01' + AUTH_COMMAND[1:]), h('6135'))
         self.assertEqual(tx('02c0000035'), h('6985'))
         self.assertEqual(tx('01c0000010'), h('6c35'))
-        self.assertEqual(tx('00a40004026f07'), h('6118'))
+        self.assertEqual(tx('00a40004026f07'), h('6119'))
         self.assertEqual(tx('01c0000035'), AKA_WITH_KC + OK)
         self.assertEqual(self.kind, 'aka')
-        self.assertEqual(tx('00c0000018')[0], 0x62)
+        self.assertEqual(tx('00c0000019')[0], 0x62)
         self.assertEqual(self.kind, 'select')
         self.assertEqual(tx(b'\x02' + AUTH_COMMAND[1:]), h('6110'))
         self.assertEqual(tx('0070800200'), OK)
@@ -545,7 +546,7 @@ class CardApplicationsTests(unittest.TestCase):
                 fcp = tx(f'00c00000{sw[1]:02x}')
                 self.assertIn(bytes([0x88, 1, sfi << 3]), fcp)
                 self.assertIn(bytes([0x80, 2, 0, size]), fcp)
-                self.assertIn(h('8c03030000'), fcp)
+                self.assertIn(h('8b036f0604'), fcp)
                 if record:
                     self.assertIn(h('8205422100') + bytes([size, 1]), fcp)
                     self.assertEqual(tx(f'00b20104{size:02x}'), b'\xff' * size + OK)
@@ -554,6 +555,121 @@ class CardApplicationsTests(unittest.TestCase):
                 else:
                     self.assertEqual(tx(f'00b00000{size:02x}')[-3:], h('019000'))
                     self.assertEqual(tx(f'00d600{size:02x}0100'), h('6b00'))
+
+
+class UiccAccessRuleTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = CardEngine(USIM_TEMPLATE)
+        self.selection = Selection()
+        self.state = MemoryCard()
+
+    def tx(self, packet):
+        raw = bytes.fromhex(packet) if isinstance(packet, str) else packet
+        return self.engine.transmit(self.selection, self.state, raw)
+
+    def select(self, path):
+        target = bytes.fromhex(''.join(path.split('/')[1:]) or '3f00')
+        sw = self.tx(bytes([0, 0xA4, 8, 4, len(target)]) + target)
+        self.assertEqual(sw[0], 0x61)
+        response = self.tx(bytes([0, 0xC0, 0, 0, sw[1]]))
+        self.assertEqual(response[-2:], OK)
+        self.assertEqual(len(response), sw[1] + 2)
+        self.assertEqual(response[:2], bytes([0x62, sw[1] - 2]))
+        return response[:-2]
+
+    def test_mf_and_application_status_and_local_pin_scope(self):
+        self.assertEqual(self.tx('0020008100'), bytes.fromhex('6a88'))
+        mf = self.select('3F00')
+        self.assertEqual(mf, bytes.fromhex('6220 82027821 83023f00 a506800161870100 8a0105 8b032f0606 c606900100830101'))
+        self.assertEqual(self.tx('80f2000022'), mf + OK)
+        self.assertEqual(self.tx('00b0880005'), bytes.fromhex('0a0a0000009000'))
+        self.assertEqual(self.tx('00d688000100'), bytes.fromhex('6982'))
+        self.assertEqual(self.tx('00a4040c07a0000000871002'), OK)
+        adf = self.select('3F00/7FFF')
+        self.assertEqual(adf, bytes.fromhex('6224 82027821 83027fff 8407a0000000871002 8a0105 8b032f0607 '
+                                            'c609900140830101830181'))
+        self.assertEqual(self.tx('80f200001e'), bytes.fromhex('6c26'))
+        self.assertEqual(self.tx('80f2000026'), adf + OK)
+        self.assertEqual(self.tx('0020008100'), bytes.fromhex('63c3'))
+        self.assertEqual(self.tx('002c008100'), bytes.fromhex('63ca'))
+        self.assertEqual(self.tx('0020008108' + '00' * 8), bytes.fromhex('6d00'))
+        self.assertEqual(self.tx('00d685000101'), bytes.fromhex('6982'))
+        self.assertTrue(self.select('3F00/7FFF/5F3B').endswith(bytes.fromhex('c609900140830101830181')))
+        self.assertTrue(self.select('3F00/7F10').endswith(bytes.fromhex('c606900100830101')))
+        self.assertEqual(self.tx('0020008100'), bytes.fromhex('6a88'))
+        self.assertEqual(self.state.files, {})
+
+    def test_access_rules_by_sfi_and_absolute_record(self):
+        public_adm = bytes.fromhex('8001019000 80011aa40683010a950108').ljust(33, b'\xff')
+        self.assertEqual(self.tx('00b2013421'), public_adm + OK)  # MF SFI 06
+        self.assertEqual(self.tx('00b2023421'), bytes.fromhex('8001019000 800118a40683010a950108').ljust(33, b'\xff') + OK)
+        self.assertEqual(self.tx('00b2083421'), bytes.fromhex('6a83'))
+        self.assertEqual(self.tx('00a4040c07a0000000871002'), OK)
+        self.assertEqual(self.tx('00b201bc21'), public_adm + OK)  # ADF SFI 17
+        self.assertEqual(self.tx('00b204bc20'), bytes.fromhex('6c21'))
+        self.assertEqual(self.tx('00b204bc21'), bytes.fromhex('800103a406830101950108 800118a40683010a950108').ljust(33, b'\xff') + OK)
+        self.assertEqual(self.tx('00dc01bc21' + '00' * 33), bytes.fromhex('6982'))
+        self.assertEqual(self.tx('00b207bc21'), bytes.fromhex('6a83'))
+        self.assertEqual(self.tx('00a4080c047f106f06'), OK)
+        self.assertEqual(self.tx('00b2010421'), public_adm + OK)
+        self.assertEqual(self.tx('00b2050421'), bytes.fromhex('6a83'))
+        self.assertEqual(self.tx('00b201bc21'), bytes.fromhex('6a82'))
+
+    def test_every_reference_resolves_and_matches_update_access(self):
+        self.assertEqual(self.tx('00a4040c07a0000000871002'), OK)
+        for entry in USIM_TEMPLATE.files:
+            with self.subTest(path=entry.key):
+                fcp = self.select(entry.key)
+                objects = {}
+                pos = 2
+                while pos < len(fcp):
+                    tag, length = fcp[pos:pos + 2]
+                    self.assertNotIn(tag, objects)
+                    objects[tag] = fcp[pos + 2:pos + 2 + length]
+                    pos += 2 + length
+                self.assertEqual(pos, len(fcp))
+                tags = [0x82, 0x83]
+                if entry.directory:
+                    if entry.name == 'MF':
+                        tags.append(0xA5)
+                    if entry.name == 'ADF_USIM':
+                        tags.append(0x84)
+                    tags += [0x8A, 0x8B, 0xC6]
+                else:
+                    tags += [0x8A, 0x8B, 0x80, 0x88]
+                self.assertEqual(list(objects), tags)
+                hi, lo, number = objects[0x8B]
+                if entry.key.startswith('3F00/7FFF/'):
+                    table = '3F00/7FFF/6F06'
+                elif entry.key.startswith('3F00/7F10/'):
+                    table = '3F00/7F10/6F06'
+                else:
+                    table = '3F00/2F06'
+                self.assertTrue(table.endswith(f'/{hi:02X}{lo:02X}'))
+                self.select(table)
+                rule = self.tx(bytes([0, 0xB2, number, 4, 33]))
+                self.assertEqual(rule[-2:], OK)
+                if entry.directory:
+                    self.assertTrue(rule.startswith(bytes.fromhex('80017fa40683010a950108')))
+                    self.assertEqual(bytes.fromhex('840188a406830101950108') in rule,
+                                     entry.key.startswith('3F00/7FFF'))
+                    continue
+                pin_update = any(bytes.fromhex(code) in rule[:-2] for code in
+                                 ('800102a406830101950108', '800103a406830101950108'))
+                self.select(entry.key)
+                read = (bytes([0, 0xB2, 1, 4, entry.record]) if entry.record else bytes.fromhex('00b0000001'))
+                self.assertEqual(self.tx(read)[-2:], OK)
+                update = (bytes([0, 0xDC, 1, 4, entry.record]) + bytes(entry.record)
+                          if entry.record else bytes.fromhex('00d600000100'))
+                self.assertEqual(self.tx(update), OK if pin_update else bytes.fromhex('6982'))
+
+    def test_incomplete_or_corrupt_rule_table_rejects_the_template(self):
+        files = USIM_TEMPLATE.files
+        table = next(f for f in files if f.key == '3F00/7FFF/6F06')
+        others = tuple(f for f in files if f != table)
+        for bad in (others, others + (replace(table, data=bytes(len(table.data))),)):
+            with self.assertRaisesRegex(ValueError, '3F00/7FFF/6F06'):
+                CardEngine(replace(USIM_TEMPLATE, files=bad))
 
 
 class ShortFileIdentifierTests(unittest.TestCase):
@@ -605,19 +721,18 @@ class ShortFileIdentifierTests(unittest.TestCase):
 
     def test_m26_get_response_after_two_selects_returns_the_last_fcp(self):
         self.assertEqual(self.tx('00a4040c07a0000000871002'), OK)
-        # SIM19 ended with three pairs of SELECTs. The two FCPs in each
-        # pair now have equal lengths. Check the FID in the response.
-        for first, last, length in (
-            ('7f105f3a4f3a', '7fff6fb7', '1b'),
-            ('7fff6fcd', '7fff6f43', '18'),
-            ('7fff6fc6', '7fff6f42', '1b'),
+        # SIM19 asked for the first length after a second SELECT. A wrong
+        # Le must preserve only the last FCP for a corrected GET RESPONSE.
+        for first, last, first_len, last_len in (
+            ('7f105f3a4f3a', '7fff6fb7', '1b', '1c'),
+            ('7fff6fcd', '7fff6f43', '19', '18'),
+            ('7fff6fc6', '7fff6f42', '1c', '1b'),
         ):
             with self.subTest(first=first, last=last):
-                for path in (first, last):
+                for path, length in ((first, first_len), (last, last_len)):
                     sw = self.tx(f'00a40804{len(path) // 2:02x}' + path)
                     self.assertEqual(sw, bytes.fromhex('61' + length))
-                if last == '7fff6fb7':
-                    self.assertEqual(self.tx('00c0000019'), bytes.fromhex('6c1b'))
-                response = self.tx('00c00000' + length)
+                self.assertEqual(self.tx('00c00000' + first_len), bytes.fromhex('6c' + last_len))
+                response = self.tx('00c00000' + last_len)
                 self.assertEqual(response[-2:], OK)
                 self.assertIn(bytes.fromhex('8302' + last[-4:]), response[:-2])
