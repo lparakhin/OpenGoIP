@@ -470,10 +470,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                             if automatic:
                                 # The M26 requests the mandatory DF_GSM fields only.
                                 await send(0, 126, bytes.fromhex('a0c0000016'))
-                                await data(bytes.fromhex('c0000000007f200200000000000a9b00180400838a838a9000'))
+                                await data(bytes.fromhex('c0000000007f200200000000000a9b00190400838a838a9000'))
                             else:
                                 await send(0, 126, bytes.fromhex('a0c0000017'))
-                                await data(bytes.fromhex('c0000000007f200200000000000a9b00180400838a838a009000'))
+                                await data(bytes.fromhex('c0000000007f200200000000000a9b00190400838a838a009000'))
                             await send(0, 128, bytes.fromhex('a0a40000023f00'))
                             await data(bytes.fromhex('9f17'))
                             if automatic:
@@ -793,7 +793,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 (356, 'a088000010', '88'),
                                 (357, challenge.hex(), '9f0c'),
                                 (358, 'a088000000', '6700'),
-                                (359, 'a0c000000c', '9400'),
+                                (359, 'a0c000000c', '6f00'),
                             ):
                                 await send(0, seq, bytes.fromhex(request))
                                 await data(bytes.fromhex(reply))
@@ -807,6 +807,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                         for seq in (360, 361):
                             await send(0, seq, bytes.fromhex('a0f2000016'))
                             await data(bytes.fromhex('f2000000007f100200000000000a9b00030400838a838a9000'))
+                        await send(0, 362, bytes.fromhex('a0c0000005'))
+                        await data(bytes.fromhex('6f00'))
+                        await send(0, 363, bytes.fromhex('a0f2000018'))
+                        await data(bytes.fromhex('6717'))
                         await send(0, 122, bytes.fromhex('a0a40000026f42'))
                         await data(bytes.fromhex('9f0f' if ghsfvt_long else 'a49f0f'))
                         await send(0, 123, bytes.fromhex('a0b201041c'))

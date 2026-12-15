@@ -1382,3 +1382,39 @@ Offline replay used the exported headers and file paths with synthetic card data
 
 * `python3 tools/check_dev.py` passed 185 unit tests, 60 protocol tests and the portal syntax check. The [card tests](../../tests/test_softsim.py) cover repeated polls under MF, DF_GSM and DF_TELECOM with a selected EF, full responses and exact length checks for authentication.
 * `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` passed 34 tests on PostgreSQL 17. The [native relay test](../../tests_postgres/test_remote_sim_registration.py) checks two consecutive 22-byte T=0 reads of DF_TELECOM. The same command with `test_softsim_integration` and `test_subscription_activity` passed 15 and 14 tests.
+
+## M26 GSM file reads and status words
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. The operator supplied the SoftSIM export for 15 December 2026 at 13:02:16 UTC. The VPS supplied the final command counts, selected headers and the Remote SIM events for two sessions. All times below are UTC. The repository excludes subscriber data and capture files.
+
+| Time | Evidence |
+|---|---|
+| 13:02:16–13:03:22 | The first session contained 154 commands. Both GSM STATUS requests succeeded. Command 32 read all nine bytes of EF.IMSI. The modem also read EF.AD, EF.ACC, EF.Kc, EF.LOCI, EF.BCCH and EF.FPLMN. The last read of EF.SPN.SHORT.CPHS succeeded. |
+| 13:04:02 | A new TCP connection supplied a signed startup frame (3). The server then sent commands 91 and 40. The operator reported no manual restart. The events do not identify the cause of the new connection. |
+| 13:04:11–13:05:30 | The second session contained 138 commands. Only SELECT of `6F19` and `6FCD` failed. The last command was GSM STATUS with `90 00`. The latest gateway report indicated no cellular registration. |
+
+Neither session recorded an authentication command or a file update. The second session did not reproduce the EF.PL error or the two additional GET RESPONSE errors. These errors cannot explain both observations. The [relay](../../goipcontrol/native_sim_relay.py) can replace an older socket during registration. When it resumes the same SoftSIM assignment, it can send a modem restart. This change keeps that behavior.
+
+[3GPP TS 51.011 V4.15.0](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf), clauses 5.3, 9.1, 9.2.1, 9.2.2 and 9.4, specifies the GSM response format. Table 11 permits `90 00` after the STATUS data. The [card engine](../../goipcore/softsim.py) keeps the 22 requested bytes. The GSM interface uses `67 xx` for P3 errors. The UICC interface retains `6C xx` for response length correction. [TS 51.017 V4.2.0](https://www.etsi.org/deliver/etsi_ts/151000_151099/151017/04.02.00_60/ts_151017v040200p.pdf), clauses 6.6.2.3.4 and 6.6.2.18, covers an excessive read length, incorrect offset and GET RESPONSE sequencing. A first GET RESPONSE can read the implicit MF description after reset. A consumed result stays unavailable.
+
+### Offline comparison
+
+The replay used the 154 exported headers and file paths, synthetic card data and a synthetic TERMINAL PROFILE body. Revision `716d2b82` reproduced all 154 status words. The revised engine changed four status words in this fixed sequence.
+
+| Command | Previous SW | New SW | Reason |
+|---|---|---|---|
+| 73 | `94 04` | `9F 0F` | DF.GSM now includes optional EF.SPDI. TS 51.011 clause 10.3.50 specifies CHV1 for READ and ADM for UPDATE. The 17-byte profile uses the unused value from Annex D. Service 56 remains inactive. |
+| 89 and 90 | `94 00` | `6F 00` | Command 88 had already retrieved the EF.SMSP description. Neither duplicate can retrieve it again. The record read at command 91 still succeeds. |
+| 121 | `94 02` | `90 00` | The M26 requested 28 bytes from EF.PL. The profile uses 14 language entries under [ETSI TS 102 221, clause 13.3](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/04.16.00_60/ts_102221v041600p.pdf). |
+
+Command 57 still returns `94 04` for the issuer-specific ID `6F19`. The [profile notes](../SOFTSIM_LAB_EN.md#gsm-file-requests-in-sim15-and-sim18) give the file ID rules. The replay of the earlier 51 commands also retained all 19 successful GSM STATUS responses. Each T=0 response had the procedure byte `F2`, 22 directory bytes and `90 00`.
+
+After command 154, separate synthetic challenges checked SIM GSM and USIM AKA on both revisions. The results matched the public test vectors. The gateway did not send these challenges in the recorded session. The tests cannot establish the cause of the reconnect or confirm registration on the M26.
+
+### Verification of GSM errors and file access
+
+* `python3 tools/check_dev.py` passed 189 unit tests, 60 protocol tests and the portal syntax check. The [card tests](../../tests/test_softsim.py) cover the initial MF response, incorrect parameters, repeated GET RESPONSE and both application trees.
+* `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` passed 16 tests. The [storage test](../../tests_postgres/test_softsim_integration.py) verified that a long read preserves the previous encrypted two-byte EF.PL. A partial SIM update survived reset and a UICC read by short file ID.
+* The same command with `test_remote_sim_registration` and `test_subscription_activity` passed 34 and 14 tests on PostgreSQL 17. The [relay tests](../../tests_postgres/test_remote_sim_registration.py) check the DF.GSM file count and T=0 status bytes.
+* `npm ci`, `npm run check:portal` and `npm run test:ui` passed. The [DOM test](../../tools/smoke_english_ui.mjs) checks the requested length, the missing response, the P3 correction and the EF.SPDI label.
+* A separate offline check used all 20 public 3GPP TS 35.208 test sets with the [local card transport](../../goipcontrol/native_softsim.py). The 240 exchanges covered SIM GSM, USIM GSM and USIM AKA with both command formats and both complete and split input. All results matched. Hardware registration remains unverified.

@@ -96,6 +96,9 @@ class CardState:
                                     (self.grant.sim_id, entry.key)).fetchone()
             if value:
                 data = self.vault.unseal(self.grant.sim_id, f'file/{entry.key}', value)
+                if entry.key == '3F00/2F05' and len(data) == 2:
+                    # Preserve the language on cards that stored the old one-entry EF.PL.
+                    return data.ljust(len(entry.data), b'\xff')
                 if len(data) != len(entry.data):
                     raise VaultError('The SoftSIM file has an invalid size')
                 return data
@@ -189,6 +192,9 @@ class SoftSimCard:
         with self._lock:
             if self._selection is None:
                 raise SoftSimError('The SoftSIM exchange is stale')
+            # A rejected header also ends the implicit MF selection response.
+            if (cla, ins) != (0xA0, 0xC0):
+                self._selection.after_reset = False
             selected, error = self._selection.resolve(cla)
             if selected and ins != 0xC0:
                 selected.clear_pending()

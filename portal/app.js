@@ -627,7 +627,7 @@ const gsmFileNames={
     '6F20':'EF.Kc','6F30':'EF.PLMNsel','6F31':'EF.HPPLMN','6F38':'EF.SST','6F3B':'EF.FDN','6F3C':'EF.SMS',
     '6F40':'EF.MSISDN','6F42':'EF.SMSP','6F43':'EF.SMSS','6F46':'EF.SPN','6F52':'EF.KcGPRS','6F53':'EF.LOCIGPRS',
     '6F74':'EF.BCCH','6F78':'EF.ACC','6F7B':'EF.FPLMN','6F7E':'EF.LOCI','6FAD':'EF.AD',
-    '6FAE':'EF.Phase','6FB5':'EF.eMLPP','6FB6':'EF.AAeM',
+    '6FAE':'EF.Phase','6FB5':'EF.eMLPP','6FB6':'EF.AAeM','6FCD':'EF.SPDI',
 };
 const cardFilePurposes={
     'EF.ICCID (2FE2)':'the file that stores the card serial number',
@@ -636,6 +636,7 @@ const cardFilePurposes={
     'EF.LOCI (6F7E)':'the stored circuit-switched location and update status',
     'EF.FPLMN (6F7B)':'the stored forbidden network list',
     'EF.SMSP (6F42)':'SMS parameters including the service centre address',
+    'EF.SPDI (6FCD)':'the list of networks for service provider name display',
     'EF.SMSS (6F43)':'the SMS message reference and memory capacity status',
     'EF.BCCH (6F74)':'the stored GSM broadcast channel list',
     'EF.eMLPP (6FB5)':'the provisioned call priority and fast setup levels',
@@ -656,6 +657,7 @@ const cardStatusNotes={
     '6B 00':'Wrong parameters P1 or P2.',
     '6D 00':'Instruction code is not supported.',
     '6E 00':'Command class is not supported.',
+    '6F 00':'Technical error. The card gave no diagnostic information.',
     '93 00':'The SIM Toolkit is busy. The card did not execute this command.',
     '94 00':'No elementary file is selected.',
     '94 02':'Address is out of range.',
@@ -666,6 +668,8 @@ const cardStatusNotes={
 };
 
 function cardStatusMeaning(code,command){
+    if(code==='90 00'&&/^A0 F2 00 00 1[67]$/.test(command))return `STATUS completed. The modem requested ${parseInt(command.slice(-2),16)} bytes of directory data. The status word shows only the result.`;
+    if(code==='6F 00'&&/^A0 C0 /.test(command))return 'GET RESPONSE failed. Check whether the preceding command still had a response available.';
     if(code==='94 04'&&command==='A0 A4 00 00 02')return 'The SIM did not find the requested file or directory.';
     if(code==='9F 0C'&&command==='A0 88 00 00 10')return 'The SIM prepared a 12-byte GSM result for GET RESPONSE (4 bytes of SRES and 8 bytes of Kc).';
     if(/^0[0-3] 88 00 81 22$/.test(command)){
@@ -675,6 +679,7 @@ function cardStatusMeaning(code,command){
     if(Object.hasOwn(cardStatusNotes,code))return cardStatusNotes[code];
     const [sw1,sw2]=String(code).split(' ');
     if(!/^[0-9A-F]{2}$/.test(sw2))return '';
+    if(sw1==='67'&&/^A0 /.test(command))return `Incorrect length in P3. The SIM expects ${parseInt(sw2,16)} bytes.`;
     if(sw1==='9F'||sw1==='61'){
         const remaining=parseInt(sw2,16);
         return remaining?`${remaining} response bytes are available for GET RESPONSE.`:
@@ -1938,6 +1943,8 @@ function sessionApduLog(session){
     const file=files.get(path);
     const important=['88','D6','DC'].includes(ins)||(ins==='C0'&&kind!=='select');
     let result=kind?kinds[kind]:'';
+    if(/^A0 C0 /.test(header)&&status==='6F 00')result='No pending response';
+    if(/^A0 F2 00 00 1[67]$/.test(header)&&status==='90 00')result=`${parseInt(header.slice(-2),16)} bytes requested`;
     if(header==='A0 88 00 00 10'&&status==='9F 0C')result='GSM result ready';
     if(ins==='88'&&/^0[0-3] 88 00 81 22$/.test(header)){
       if(status==='61 10')result='AUTS ready';
