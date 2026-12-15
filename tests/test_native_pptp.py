@@ -18,6 +18,7 @@ def message(kind, body):
 
 
 START = message(1, struct.pack('!HHIIHH64s64s', 0x100, 0, 3, 3, 1, 0, b'fixture', b'test'))
+GOIP_START = message(1, struct.pack('!HHIIHH64s64s', 0x100, 0, 2, 1, 5, 0, b'local', b''))
 CALL = message(7, struct.pack('!HHIIIIHHHH64s64s', 0x1234, 1, 300, 100000000, 3, 3, 4, 0, 0, 0, b'', b''))
 LCP = bytes.fromhex('ff 03 c0 21 01 07 00 04')
 
@@ -173,10 +174,10 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(finish)
         return reader, writer
 
-    async def open_call(self, reader, writer):
-        writer.write(START[:7])
+    async def open_call(self, reader, writer, start=START):
+        writer.write(start[:7])
         await writer.drain()
-        writer.write(START[7:] + CALL)
+        writer.write(start[7:] + CALL)
         await writer.drain()
         kind, data = await self.read_message(reader)
         self.assertEqual((kind, data[:4]), (2, bytes.fromhex('01 00 01 00')))
@@ -184,6 +185,31 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         call_id, peer_id, result = struct.unpack_from('!HHB', data)
         self.assertEqual((kind, peer_id, result), (8, 0x1234, 1))
         return call_id
+
+    async def test_goip_control_echo_allows_the_client_to_probe_first(self):
+        with (patch.object(pptp_server, 'IDLE_TIMEOUT', 0.04),
+              patch.object(pptp_server, 'GOIP_ECHO_GRACE', 0.4),
+              patch.object(pptp_server, 'ECHO_TIMEOUT', 0.2)):
+            reader, writer = await self.connect()
+            await self.open_call(reader, writer, GOIP_START)
+            # A different host on the same address keeps the ordinary deadline.
+            other, peer = await self.connect()
+            await self.open_call(other, peer, GOIP_START.replace(b'local\0', b'local2'))
+            for ident in (b'ABCD', b'EFGH'):
+                kind, challenge = await self.read_message(other)
+                self.assertEqual(kind, 5)
+                peer.write(message(6, challenge + b'\x01\0\0\0'))
+                writer.write(message(5, ident))
+                self.assertEqual(await self.read_message(reader), (6, ident + b'\x01\0\0\0'))
+
+            # A silent GoIP still gets a probe. An unrelated Echo Reply cannot
+            # satisfy it, even when the peer also sends its own Echo Request.
+            kind, challenge = await self.read_message(reader)
+            self.assertEqual(kind, 5)
+            wrong = bytes([challenge[0] ^ 1]) + challenge[1:]
+            writer.write(message(6, wrong + b'\x01\0\0\0') + message(5, b'IJKL'))
+            self.assertEqual(await self.read_message(reader), (6, b'IJKL\x01\0\0\0'))
+            self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
 
     async def test_real_tcp_fragmentation_gre_isolation_and_call_cleanup(self):
         reader, writer = await self.connect()
