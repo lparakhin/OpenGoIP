@@ -26,7 +26,7 @@ def issue(db, line_id, plan=None):
     if report['registration_state'] != 'registered':
         return 'The assigned SIM must be registered before dialing.'
     if not report['dial_admitted']:
-        return 'Select the GoIP-1 dial test profile in Hardware profile.'
+        return 'Dial tests need a GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26). Check the model and firmware in Hardware profile.'
     return None
 
 

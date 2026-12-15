@@ -70,6 +70,7 @@ MIGRATIONS = (
     Migration(49, '049_softsim_startup_trace.sql'),
     Migration(50, '050_softsim_dual_application.sql'),
     Migration(51, '051_softsim_sqn_indexes.sql'),
+    Migration(52, '052_ghsfvt_m26_messaging.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

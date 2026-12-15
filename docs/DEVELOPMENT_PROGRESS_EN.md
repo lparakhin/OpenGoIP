@@ -290,3 +290,8 @@ SSIM-12, SSIM-13, SIM-06, SIM-07. The G610 read EF.IMSI twice. It then requested
 ## SoftSIM APDU protocol notes
 
 SSIM-12, SSIM-13, SIM-06, SIM-07. The [portal](../portal/app.js) now marks command errors, sequences to check and file probes in the SoftSIM log, TXT export and line trace. The supplied 163-command session had four errors, two commands to review and one file probe. The [stage report](stage_reports/15_RESULT_EN.md#softsim-apdu-protocol-notes) records the specification clauses, evidence and limits. `python3 tools/check_dev.py`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` with `--ui` and `--browser` passed. Live operation remains unverified.
+
+## M26 dial test profile
+
+ACT-11, USSD-01, UI-02. Dial tests were limited to the G610 with firmware GHSFVT-1.1-68-2, and **Hardware profile** could not enable them for other gateways. Schema 52 adds an automatic SMS, USSD and dial profile for the one-line GoIP-1 with an M26 modem and firmware GHSFVT-1.1-68-9, without radio control. The [stage report](stage_reports/15_RESULT_EN.md#m26-dial-test-profile) records the firmware evidence and limits. A call on the M26 still needs a hardware check.
+
