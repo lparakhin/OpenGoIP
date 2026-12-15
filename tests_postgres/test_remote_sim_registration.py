@@ -21,7 +21,7 @@ from goipcontrol import (
 )
 from goipcontrol.database import CONNECTION_OPTIONS, Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
-from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH
+from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH
 from goipcore import sim_transport as wire
 from goipcore.softsim import ATR as SOFTSIM_ATR
 from goipcore.milenage import Milenage, xor
@@ -344,7 +344,9 @@ class RemoteSimRegistrationTests(PostgresCase):
             if explicit_profile:
                 explicit_profile_id = admit_profile()
             elif automatic:
-                self.assertIsNone(admin.get('/api/v1/devices/' + self.gateway).json()['profile_id'])
+                # The M26 messaging profile does not admit SoftSIM routing; the enrolled profile still applies.
+                self.assertEqual(admin.get('/api/v1/devices/' + self.gateway).json()['profile_id'],
+                                 GHSFVT_M26_BENCH if mode == 'tcp_rc4' else None)
                 self.assertEqual(admin.get(path).json()['remote_sim_path'], 'gateway_sim_registration_missing')
             elif ghsfvt_long:
                 lab_profile = write('POST', 'device-profiles', {
