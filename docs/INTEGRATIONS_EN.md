@@ -46,6 +46,24 @@ Read `GET /api/v1/events` with `events.read`. The optional filters are `group_id
 
 Events start after migration 015. This release keeps event history in PostgreSQL. An event contains its ID, type, timestamps, resource reference, correlation reference, and redacted data. The SMS receive event has an empty `data` object. A caller with `messages.read` and `messages.body.read` can read the original body from `GET /api/v1/inbox/{id}` when the event remains in scope.
 
+## Forward all incoming SMS to Telegram
+
+Only administrators can configure this connection. Forwarding starts off. Each enabled connection sends the full text of every new incoming SMS on every line, including lines without a group. Choose a private chat or a group whose members may read sensitive messages and verification codes. Deleting a message in OpenGoIP leaves the Telegram copy in the chat.
+
+1. Create a bot with [@BotFather](https://t.me/BotFather). Start the bot in the destination chat or add it to the group with permission to send messages.
+2. In the HTTPS portal, open **Integrations → Forward SMS to Telegram**. Enter the bot token and the numeric **Chat ID**. Keep the minus sign for a group. For a forum topic, enter its **Topic ID** too.
+3. Leave **Enable forwarding** clear and select **Save connection**. Select **Queue test**. Check **Delivery history** and confirm that the test reached the intended chat and topic. The test contains no SMS data.
+4. Select **Edit**, enable forwarding, confirm who may receive the messages, and save. Leave the token blank during edits to keep the stored token.
+5. To pause delivery, clear **Enable forwarding** and save. Editing a connection suspends its queued deliveries. A send that has already started can still finish.
+
+OpenGoIP queues a delivery when it saves a new incoming SMS. Messages received before activation or while paused stay in the inbox. Each Telegram message includes a short reference, sender, gateway, line, SIM label when available, receipt time in Moscow and plain text. Link previews are off. Long messages use numbered parts with the same reference. A gateway report such as `[SMS1 missed]` that enters the inbox separately also generates a separate delivery.
+
+The worker sends each part through the [Telegram Bot API](https://core.telegram.org/bots/api#sendmessage). It resumes at the first unconfirmed part after a rate limit or server error, within a 24-hour delivery window. An ambiguous timeout produces `unknown`. Check the chat before using **Replay notification**, which can duplicate parts that already arrived. If the original SMS is unavailable, the worker suspends delivery. The queue holds a reference to the inbox record.
+
+The native installer starts `opengoip@telegram-forward.service` and provisions `GOIP_INTEGRATION_WRAPPING_KEY` for installations without encrypted integration data. Back up `/etc/opengoip/platform.env` privately. Existing Compose deployments need the same key in the portal and `telegram-forward` services. For a new key, generate 32 random bytes with `openssl rand -hex 32`. Preserve the original key on upgrades. The server encrypts the bot token and never returns it in API responses. Permit outbound HTTPS to `api.telegram.org`.
+
+For API setup, use `POST /api/v1/integrations` with `provider` set to `telegram`, `forward_sms` set to `true`, a name, a write-only `bot_token` and a `destination` with string `chat_id` and optional string `thread_id`. To enable via `PATCH /api/v1/integrations/{id}`, supply the current `expected_revision` and set both `enabled` and `confirm_full_sms` to `true`. This connection cannot accept inbound commands.
+
 ## Notification connections
 
 1. As an administrator, open **Integrations → Add connection** over HTTPS.
@@ -83,7 +101,7 @@ Use `X-GoIP-Timestamp` as UTC Unix seconds, and select the key with `X-GoIP-Key-
 | Unconfirmed webhook result | Retry with the same event and delivery IDs. |
 | Unconfirmed Telegram or SMTP submission | Record `unknown`. Review the provider result before manual replay. |
 
-A delivery normally has a 24-hour retry window. A connection has a maximum of 1000 pending, retrying, or dispatching deliveries. The worker checks the connection revision, event scope, and current group permissions before a delivery attempt. A notification result leaves the source job and SMS delivery state independent.
+A delivery normally has a 24-hour retry window. A group notification connection has a maximum of 1000 pending, retrying, or dispatching deliveries. The worker checks the connection revision, event scope, and current group permissions before a delivery attempt. A notification result leaves the source job and SMS delivery state independent.
 
 ## Verified inbound SMS replies
 

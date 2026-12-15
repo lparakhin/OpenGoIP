@@ -318,6 +318,19 @@ if [[ $backup ]]; then
 fi
 systemctl restart opengoip-migrate.service
 
+if ! grep -q '^GOIP_INTEGRATION_WRAPPING_KEY=' "$env_file"; then
+    has_integration_secrets=$(runuser -u postgres -- psql -X -d opengoip -v ON_ERROR_STOP=1 -Atc 'SELECT EXISTS (SELECT 1 FROM integration_channels WHERE telegram_token IS NOT NULL)
+             OR EXISTS (SELECT 1 FROM integration_commands)')
+    if [[ $has_integration_secrets == f ]]; then
+        cp "$env_file" "$scratch/platform.env"
+        printf '\nGOIP_INTEGRATION_WRAPPING_KEY=%s\n' "$(openssl rand -hex 32)" >> "$scratch/platform.env"
+        install -m 0600 "$scratch/platform.env" "$env_file.new"
+        mv -Tf "$env_file.new" "$env_file"
+    else
+        printf '%s\n' 'Existing Telegram tokens or reply drafts require the original GOIP_INTEGRATION_WRAPPING_KEY.' >&2
+    fi
+fi
+
 if ! grep -q '^GOIP_SOFTSIM_WRAPPING_KEY=' "$env_file"; then
     softsim_in_use=$(
         set -a
@@ -376,7 +389,7 @@ if [[ $with_pptp == true ]]; then
         printf '%s\n' 'Could not read the PPTP status. Run journalctl -u opengoip-pptp.service -b.' >&2
 fi
 
-for service in serve gateway-listen remote-sim-listen provision-listen; do
+for service in serve gateway-listen remote-sim-listen provision-listen telegram-forward; do
     systemctl is-active --quiet "opengoip@$service.service" || fail "Check journalctl -u opengoip@$service.service."
 done
 readiness=$(curl --noproxy '*' --retry 10 --retry-connrefused --max-time 5 -fsS http://127.0.0.1:8080/ready) ||

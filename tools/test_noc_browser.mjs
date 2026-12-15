@@ -583,6 +583,27 @@ try {
   await page.getByText(/pending · 0 attempts/).waitFor();
   assert.equal(await page.getByText(/fixture-path|GOIP_INTEGRATION_SECRET_BROWSER_FIXTURE/).count(),0);
   await capture('integrations');
+  await page.getByRole('button',{name:'Forward SMS to Telegram'}).click();
+  await connectionForm.getByLabel(/Bot token/).fill('123456:browser_fixture_only');
+  await connectionForm.getByLabel('Chat ID').fill('-123456');
+  await connectionForm.getByLabel('Topic ID (optional)').fill('23');
+  assert.equal(await connectionForm.getByLabel('Enable forwarding').isChecked(),false);
+  await connectionForm.getByRole('button',{name:'Save connection'}).click();
+  const smsChannel=page.locator('.integration-row').filter({hasText:'All incoming SMS'});
+  await smsChannel.getByText(/Full SMS · All lines · Delivery paused/).waitFor();
+  await smsChannel.getByRole('button',{name:'Queue test'}).click();
+  await page.locator('.module-row').filter({hasText:'All incoming SMS'}).filter({hasText:'pending'}).waitFor();
+  await smsChannel.getByRole('button',{name:'Edit'}).click();
+  assert.equal(await connectionForm.getByLabel(/Bot token/).inputValue(),'');
+  assert.equal(await connectionForm.getByLabel('Chat ID').inputValue(),'-123456');
+  await connectionForm.getByLabel('Enable forwarding').check();
+  assert.equal(await connectionForm.evaluate(form=>form.checkValidity()),false);
+  await connectionForm.getByLabel(/I authorize everyone/).check();
+  await checkViewport(390,768);
+  await capture('telegram-sms-forwarding');
+  await connectionForm.getByRole('button',{name:'Save connection'}).click();
+  await smsChannel.getByText(/Full SMS · All lines · Delivery enabled/).waitFor();
+  assert.equal(await page.getByText('123456:browser_fixture_only').count(),0);
   await page.setViewportSize({width:1366,height:768});
 
   await page.goto(new URL('#gateways',fixture.url).href);

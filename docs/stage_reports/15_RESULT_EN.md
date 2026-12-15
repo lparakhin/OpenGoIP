@@ -1491,3 +1491,20 @@ The supplied session started at 2026-12-15 21:00:31 UTC. An offline comparison o
 * `python3 tools/check_dev.py` passed 191 unit tests, 60 protocol tests and the portal syntax check. `npm run check:portal` passed.
 * `npm run test:ui` and `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --ui` checked the [DOM and TXT output](../../tools/smoke_english_ui.mjs), including retained numbering, file structures, interrupted authentication, channel changes, length corrections and reset boundaries.
 * `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --browser` ran 16 PostgreSQL tests and the [Chromium checks](../../tools/test_noc_browser.mjs). The filtered log showed three flagged commands. The download retained all eleven fixture rows. No live gateway commands were sent.
+
+## Telegram forwarding for incoming SMS
+
+* SMS-01, FWD-01, FWD-05, INT-T01. [GoIP RECEIVE](../../goipcontrol/native_sms.py) queues one delivery per enabled forwarding connection in the inbox transaction. A repeated datagram within the existing deduplication window produces one delivery. The worker starts from newly stored messages, including those on ungrouped lines. It preserves any missing-part markers supplied by the gateway. It skips USSD, outgoing SMS and earlier inbox records.
+* FWD-02 to FWD-04, FWD-07, TG-04. The [administrator form](../../portal/app.js) requires explicit approval for full SMS text. The [dedicated connection](../../goipcontrol/telegram_sms.py) encrypts the token with AES-GCM and binds it to the connection ID. [Migration 52](../../goipcontrol/migrations/052_telegram_sms.sql) restricts the all-line scope to outgoing Telegram notifications. The queue stores message references. Editing the configuration suspends pending deliveries. The worker checks the revision and loads each message from the inbox before sending.
+* FWD-06, TG-01, TG-02. The [worker](../../goipcontrol/integrations.py) sends numbered parts through the [Bot API transport](../../goipcontrol/integration_transport.py). Acknowledged parts advance the saved position. Rate limits defer the connection. Unconfirmed submissions require manual review. The [native installer](../../deploy/install-native.sh) and [Compose configuration](../../compose.postgres.yaml) start a dedicated worker. Existing group notification schedules remain separate.
+
+### Verification
+
+* `python3 tools/check_dev.py` passed 191 unit tests and 60 protocol tests. `npm ci`, `npm run check:portal`, `npm run test:ui` and `python3 tools/build_openapi.py --check` passed.
+* `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh` passed [nine PostgreSQL tests](../../tests_postgres/test_telegram_sms.py) with a simulated Bot API, including rollback, duplicate handling, authorization, encrypted credentials, recipient changes, Unicode parts, throttling and uncertain delivery.
+* `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` passed 16 tests. `GOIP_TEST_MODULE=test_foundation bash tools/test_postgres.sh --ui` passed seven tests including schema upgrade and the PostgreSQL portal checks.
+* `GOIP_TEST_MODULE=test_external_integrations bash tools/test_postgres.sh --browser` passed 11 tests and the [Chromium checks](../../tools/test_noc_browser.mjs) for saving a paused destination, queuing a test and enabling forwarding. Shell syntax and Compose service configuration checks passed.
+
+### Remaining checks
+
+A live bot and a physical gateway were unavailable. Verify the destination with **Queue test** before enabling forwarding on the VPS. No previous chat copies are removed when an SMS is deleted. Delivery can repeat after manual replay. The feature preserves inbox records as received and does not infer a shared message from similar text.

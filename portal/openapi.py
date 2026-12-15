@@ -607,6 +607,17 @@ channel_fields = {'name':string(limit=100),'group_id':string(limit=64),
                   'event_types':{'type':'array','items':string(limit=64)},'enabled':{'type':'boolean','default':False},
                   'inbound_enabled':{'type':'boolean','default':False},'inbound_ref':string(limit=128,writeOnly=True)}
 channel_required = ('name','group_id','provider','destination','secret_ref','key_id','event_types')
+telegram_sms_fields = {
+    'name': string(limit=100), 'provider': {'type':'string','enum':['telegram']},
+    'forward_sms': {'type':'boolean','const':True,'description':'Forward new incoming SMS on every line to this chat.'},
+    'destination': channel_fields['destination']['oneOf'][1],
+    'bot_token': string('Write-only Telegram Bot API token. Omit on edit to retain the stored token.',limit=128,writeOnly=True),
+    'enabled': {'type':'boolean','default':False},
+    'confirm_full_sms': {'type':'boolean','description':'Required and true when enabling full SMS for this chat.'},
+}
+telegram_sms_create = request(telegram_sms_fields, ('name','provider','forward_sms','destination','bot_token'))
+telegram_sms_create['additionalProperties']=False
+
 for path, summary in (
     ('integration-principals','List service identities'),('integration-principals/{id}/tokens','List service token metadata'),
     ('integrations','List integration connections'),('integrations/{id}','Read an integration connection'),
@@ -619,9 +630,10 @@ for method, path, summary, spec in (
     ('post','integration-principals','Create a group-scoped service identity',principal_spec),
     ('post','integration-principals/{id}/tokens','Issue or replace an expiring service token',token_spec),
     ('post','integration-tokens/{id}/revoke','Revoke a service token',request({})),
-    ('post','integrations','Create an integration connection',request(channel_fields,channel_required)),
+    ('post','integrations','Create an integration connection',{'oneOf':[
+        {**request(channel_fields,channel_required),'additionalProperties':False},telegram_sms_create]}),
     ('patch','integrations/{id}','Update an integration connection',request(
-        {**channel_fields,'expected_revision':{'type':'integer','minimum':1,
+        {**channel_fields,**{k:v for k,v in telegram_sms_fields.items() if k not in channel_fields},'expected_revision':{'type':'integer','minimum':1,
          'description':'Current revision. A partial update keeps omitted settings. Supply the full configuration for a provider change.'}},
         ('expected_revision',))),
     ('post','integrations/{id}/pair','Issue a one-time provider pairing code',request(

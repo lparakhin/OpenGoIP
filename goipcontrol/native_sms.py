@@ -4,7 +4,7 @@ import hmac
 
 from portal.db import uid
 
-from . import device_connections, gateway_sim
+from . import device_connections, gateway_sim, integrations
 
 
 def receive(db, key, credential, event, peer):
@@ -33,12 +33,13 @@ def receive(db, key, credential, event, peer):
             report = gateway_sim.binding_reports(db, [line['id']])[line['id']]
             if report['observed_state'] == 'bound' and report['gateway_report_fresh']:
                 sim = report['sim_id']
-        db.execute(
+        saved_message = db.execute(
             'INSERT INTO messages (id,direction,line_id,sim_id,sender,text,smsc,sender_timestamp,status,created_at) '
-            "VALUES (?,'incoming',?,?,?,?,?,?,'received',clock_timestamp()::text)",
+            "VALUES (?,'incoming',?,?,?,?,?,?,'received',clock_timestamp()::text) RETURNING id,created_at::timestamptz AS received",
             (uid(), line['id'], sim, event.metadata['srcnum'], event.text,
              event.metadata.get('smscnum'), event.metadata.get('senttime')),
-        )
+        ).fetchone()
+        integrations.queue_sms(db, saved_message['id'], line['id'], sim, saved_message['received'])
     else:
         db.execute(
             "INSERT INTO ussd (id,line_id,command,response,status,created_at) VALUES (?,?,'',?,'notification',clock_timestamp()::text)",
