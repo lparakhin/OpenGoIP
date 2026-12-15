@@ -634,15 +634,15 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 (178, '00b082000a', 'b0981000000000000000109000'),
                                 (179, '00b201f420', 'b2610f4f07a000000087100250045553494d' + 'ff' * 15 + '9000'),
                                 (182, '00a4040c07a0000000871002', '9000'),
-                                (183, '00a40804047fff6fb7', '611b'),
-                                (184, '00c000001b', 'c062198205422100040183026fb7800200048a01058c0201008801089000'),
+                                (183, '00a40804047fff6fb7', '611c'),
+                                (184, '00c000001c', 'c0621a8205422100040183026fb78a01058b036f0601800200048801089000'),
                                 (185, '00b2010404', 'b2ffffffff9000'),
                                 (186, '00a40804047fff6f05', '6119'),
                                 (187, '00b0000002', 'b0ffff9000'),
-                                (260, '00a40004027fff', '611e'),
-                                (261, '00c000001e', 'c0621c8202782183027fff8a01058407a0000000871002c6069001008301019000'),
-                                (262, '00a40804047fff6fad', '6118'),
-                                (263, '00c0000018', 'c062168202412183026fad800200048a01058c0201008801189000'),
+                                (260, '00a40004027fff', '6126'),
+                                (261, '00c0000026', 'c062248202782183027fff8407a00000008710028a01058b032f0607c6099001408301018301819000'),
+                                (262, '00a40804047fff6fad', '6119'),
+                                (263, '00c0000019', 'c062178202412183026fad8a01058b036f0601800200048801189000'),
                                 (264, '0020000100', '63c3'),
                                 (265, '002c000100', '63ca'),
                                 (266, '00b0000004', 'b0000000029000'),
@@ -654,9 +654,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 (189, '00b0000001', 'b0559000'),
                                 (190, '00a40804047fff6fc8', '611b'),
                                 (191, '00b201040d', 'b200' + 'ff' * 12 + '9000'),
-                                (192, '00a40804067f105f3a4f30', '611a'),
+                                (192, '00a40804067f105f3a4f30', '611b'),
                                 (193, '00b2010420', pbr_record),
-                                (194, '00a40804067fff5f3a4f30', '611a'),
+                                (194, '00a40804067fff5f3a4f30', '611b'),
                                 (195, '00b2010420', pbr_record),
                                 (196, '00a40004024f3a', '611b'),
                                 (197, '00b201041e', 'b2' + 'ff' * 30 + '9000'),
@@ -666,11 +666,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 (201, '00b0000001', 'b0559000'),
                                 (202, '00d60000015a', '9000'),
                                 (203, '00b0000001', 'b05a9000'),
-                                (204, '80f2000000', '6c15'),
-                                (205, '80f2000015', 'f262138202782183027f208a0105c6069001008301019000'),
+                                (204, '80f2000000', '6c1a'),
+                                (205, '80f200001a', 'f262188202782183027f208a01058b032f0606c6069001008301019000'),
                                 (206, '00a40804047fff6fcb', '611b'),
                                 (207, '00b2010410', 'b20100' + 'ff' * 14 + '9000'),
-                                (208, '00a40804047fff6f07', '6118'),
+                                (208, '00a40804047fff6f07', '6119'),
                                 (209, '00b0000009', 'b00829072000000000109000'),
                                 (210, 'a0a40000026f07', '9f0f'),
                                 (211, 'a0b0000009', 'b00829072000000000109000'),
@@ -691,7 +691,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             await data(b'\x6d\x00')
                             for sequence in range(214, 227):
                                 await send(0, sequence, bytes.fromhex('80f2000000'))
-                                await data(b'\x6c\x1e')
+                                await data(b'\x6c\x26')
                             async with listener.relay.lock:
                                 await listener.relay.flush_card_diagnostics(list(listener.relay.routes.values()))
                             with Connection(self.settings) as db:
@@ -721,12 +721,15 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual([entry['code'] for entry in view['startup']], [e['code'] for e in startup])
                             self.assertNotIn('wire_hex', json.dumps(view['startup']))
                             self.assertIn('3F00/7FFF/6F07', [entry.get('file_path') for entry in view['startup']])
+                            # Read the access rule referenced by EF_IMSI via USIM SFI 17.
+                            await send(0, 329, bytes.fromhex('00b203bc21'))
+                            await data(bytes.fromhex('b2800101a40683010195010880011aa40683010a950108' + 'ff' * 11 + '9000'))
                             # Request an A0 authentication result right after a UICC
                             # SELECT. The trace must not store that result as an FCP.
                             await send(0, 330, bytes.fromhex('a088000010') + challenge)
                             await data(b'\x9f\x0c' if ghsfvt_long else b'\x88\x9f\x0c')
                             await send(0, 331, bytes.fromhex('00a40804047fff6f07'))
-                            await data(b'\x61\x18' if ghsfvt_long else b'\xa4\x61\x18')
+                            await data(b'\x61\x19' if ghsfvt_long else b'\xa4\x61\x19')
                             await send(0, 332, bytes.fromhex('a0c000000c'))
                             await data(b'\xc0' + gsm + b'\x90\x00')
                             alg = Milenage(b'\x01' * 16, b'\x02' * 16, challenge)
@@ -757,6 +760,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                                              ['usim_gsm', 'sim_gsm', 'aka'])
                             self.assertEqual([row['file_path'] for row in log if row['header'] == '00 B0 87 00 09'],
                                              ['3F00/7FFF/6F07'])
+                            self.assertEqual([row['file_path'] for row in log if row['header'] == '00 B2 03 BC 21'],
+                                             ['3F00/7FFF/6F06'])
                             self.assertEqual([(row['header'], row['status']) for row in log[-2:]],
                                              [('00 88 00 81 22', '61 35'), ('00 C0 00 00 35', '90 00')])
                             for secret in (challenge, autn, ck, ik, gsm, res, bytes.fromhex('31323334')):

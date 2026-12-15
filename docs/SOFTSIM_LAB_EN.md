@@ -78,6 +78,24 @@ Read the first EF_DIR record with `00 B2 01 F4 20` under MF. [3GPP TS 31.101, cl
 
 SELECT by DF name accepts the advertised AID or a prefix of that AID. The current profile uses only the seven-byte USIM prefix. An unlisted longer name returns `6A 82`. A full provider AID also identifies the country and application provider. See the [command table and SIM19 results](stage_reports/15_RESULT_EN.md#uicc-class-00-compatibility-review).
 
+### UICC access rules and directory status
+
+The FCP for each MF, DF, ADF and EF contains one security object. Tag `8B 03` gives the two-byte EF_ARR identifier and a one-based record number. Each EF_ARR has linear fixed records of 33 bytes. Each record contains access modes and their security conditions. Unused bytes are `FF`. All three tables permit READ. UPDATE, ACTIVATE and DEACTIVATE require ADM. The template supplies the tables on each card reset. They contain no subscriber data.
+
+| EF_ARR path | SFI (hex) | Records | Files that reference this table |
+|---|---|---:|---|
+| `3F00/2F06` | `06` | 7 | MF, ADF_USIM itself, MF children and DF_GSM files |
+| `3F00/7F10/6F06` | None | 4 | Files and directories below DF_TELECOM |
+| `3F00/7FFF/6F06` | `17` | 6 | Files and directories below ADF_USIM |
+
+For example, EF_IMSI under ADF_USIM returns `8B 03 6F 06 03`. Read rule 3 with `00 B2 03 BC 21` from the application directory. It requires PIN1 for READ and ADM for UPDATE. PIN1 is disabled. Local PIN2 (reference `81`) protects EF_EST. The USIM and its child DFs report PIN2 as enabled in tag `C6`. Empty counter queries for PIN2 return `63 C3` and `63 CA` in that branch only. PIN verification with a value, universal PIN replacement and administrative changes remain unavailable. USIM EF_AAeM (`6FB6`) permits READ and UPDATE under PIN1. Its initial value remains `00`.
+
+MF tag `A5` contains UICC characteristics `80 01 61` and supported system commands `87 01 00`. The virtual profile specifies classes B and C, clock stop at either level and no request for TERMINAL CAPABILITY. MF/EF_UMPC (`2F08`, SFI `08`) contains `0A 0A 00 00 00`. The template uses 10 mA and a 10-second fallback timeout, with no increased idle current or suspension support. These are profile settings. The ATR is unchanged and does not indicate a voltage class.
+
+Use the response length from the latest SELECT. In this profile STATUS with `80 F2 00 00 00` in ADF_USIM returns `6C 26`. The T=0 terminal repeats STATUS with `80 F2 00 00 26` to receive 38 bytes and `90 00`. This exchange tests the card interface. To confirm cellular registration, check the network report for the same assignment.
+
+See [ETSI TS 102 221, clauses 7.3.1.1.5, 9.2.7, 11.1.1, 13.4 and 13.6](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/17.00.00_60/ts_102221v170000p.pdf), [3GPP TS 31.101, clauses 9.6 and 13](https://www.etsi.org/deliver/etsi_ts/131100_131199/131101/16.02.00_60/ts_131101v160200p.pdf) and [3GPP TS 31.102, clauses 4.2.40, 4.2.55, 4.5.5 and 6.4](https://www.etsi.org/deliver/etsi_ts/131100_131199/131102/16.08.00_60/ts_131102v160800p.pdf).
+
 ### M26 startup file access
 
 The APDU8 session shows the initial USIM reads and probes for phone book, mailbox, and CPHS files. The APDU9 session confirms reads of EF_ICCID, EF_DIR, EF_PL, EF_ECC, EF_LI, the global EF_PBR, and EF_VMWI_CPHS. It also shows an EF_CFIS probe and STATUS on DF_GSM. The session summary shows selection of EF_AD and has no read of EF_AD or EF_IMSI.

@@ -21,11 +21,11 @@ OK = b'\x90\x00'
 # A short file identifier is local to the selected UICC directory.
 # TS 102 221, clause 13 and TS 31.102, clause 4.2.
 SHORT_FILES = {
-    MF: {0x1E: 0x2F00, 0x05: 0x2F05, 0x02: 0x2FE2},
+    MF: {0x1E: 0x2F00, 0x05: 0x2F05, 0x02: 0x2FE2, 0x06: 0x2F06, 0x08: 0x2F08},
     USIM: {0x01: 0x6FB7, 0x02: 0x6F05, 0x03: 0x6FAD, 0x04: 0x6F38, 0x05: 0x6F56, 0x06: 0x6F78,
            0x07: 0x6F07, 0x08: 0x6F08, 0x09: 0x6F09, 0x0A: 0x6F60, 0x0B: 0x6F7E,
            0x0C: 0x6F73, 0x0D: 0x6F7B, 0x0F: 0x6F5B, 0x10: 0x6F5C, 0x12: 0x6F31,
-           0x18: 0x6FE4, 0x19: 0x6FC5, 0x1A: 0x6FC6, 0x1B: 0x6FCD, 0x1D: 0x6FD9, 0x1E: 0x6FE3},
+           0x17: 0x6F06, 0x18: 0x6FE4, 0x19: 0x6FC5, 0x1A: 0x6FC6, 0x1B: 0x6FCD, 0x1D: 0x6FD9, 0x1E: 0x6FE3},
     FIVE_GS: {0x01: 0x4F01, 0x02: 0x4F02, 0x03: 0x4F03, 0x04: 0x4F04},
     GSM_ACCESS: {0x01: 0x4F20, 0x02: 0x4F52},
 }
@@ -162,6 +162,66 @@ def operator_files(parent):
     )
 
 
+# ETSI TS 102 221, 9.2.7 and annexes F/G. Each access mode has a
+# security condition. An omitted operation (e.g. UPDATE on ICCID) is NEVER.
+def _key_condition(reference):
+    return tlv(0xA4, tlv(0x83, bytes([reference])) + tlv(0x95, b'\x08'))
+
+
+def _access(mask, condition):
+    return tlv(0x80, bytes([mask])) + condition
+
+
+_ALWAYS = tlv(0x90, b'')
+_PIN, _PIN2, _ADM = map(_key_condition, (0x01, 0x81, 0x0A))
+_LIFECYCLE = _access(0x18, _ADM)
+_PUBLIC_ADM = _access(0x01, _ALWAYS) + _access(0x1A, _ADM)
+_PUBLIC_NEVER = _access(0x01, _ALWAYS) + _LIFECYCLE
+_PUBLIC_PIN = _access(0x01, _ALWAYS) + _access(0x02, _PIN) + _LIFECYCLE
+_PIN_ADM = _access(0x01, _PIN) + _access(0x1A, _ADM)
+_PIN_PIN = _access(0x03, _PIN) + _LIFECYCLE
+_PIN_PIN2 = _access(0x01, _PIN) + _access(0x02, _PIN2) + _LIFECYCLE
+# DF masks govern management operations. INS 88 is available in the
+# active USIM application and its children with application PIN1 disabled.
+_DIRECTORY = _access(0x7F, _ADM)
+_APPLICATION = _DIRECTORY + tlv(0x84, b'\x88') + _PIN
+_ARR_RECORD_SIZE = 33
+_ARR_RULES = {
+    MF + (0x2F06,): (_PUBLIC_ADM, _PUBLIC_NEVER, _PUBLIC_PIN, _PIN_ADM, _PIN_PIN, _DIRECTORY, _APPLICATION),
+    TELECOM + (0x6F06,): (_PUBLIC_ADM, _PIN_ADM, _PIN_PIN, _DIRECTORY),
+    USIM + (0x6F06,): (_PUBLIC_ADM, _PUBLIC_PIN, _PIN_ADM, _PIN_PIN, _PIN_PIN2, _APPLICATION),
+}
+
+
+def _arr_files():
+    for path, rules in _ARR_RULES.items():
+        data = b''.join(rule.ljust(_ARR_RECORD_SIZE, b'\xff') for rule in rules)
+        yield File(path, 'EF_ARR', data, record=_ARR_RECORD_SIZE)
+
+
+def _access_rule(entry):
+    if entry.directory:
+        return _APPLICATION if entry.path[:2] == USIM else _DIRECTORY
+    if entry.path == MF + (0x2FE2,):
+        return _PUBLIC_NEVER
+    if entry.path == USIM + (0x6F56,):
+        return _PIN_PIN2
+    if entry.writable:
+        return _PUBLIC_PIN if entry.name in ('EF_PL', 'EF_LP', 'EF_LI') else _PIN_PIN
+    if entry.name in ('EF_DIR', 'EF_ARR', 'EF_UMPC', 'EF_AD', 'EF_ECC', 'EF_PNN', 'EF_OPL'):
+        return _PUBLIC_ADM
+    return _PIN_ADM
+
+
+def _arr_reference(entry):
+    # MF and the ADF itself reference 2F06 under MF. Descendants of
+    # DF_TELECOM and ADF_USIM use the 6F06 in their own branch.
+    parent = entry.path[:-1]
+    root = parent[:2] if parent[:2] in (USIM, TELECOM) else MF
+    path = root + (0x2F06 if root == MF else 0x6F06,)
+    return path, _ARR_RULES[path].index(_access_rule(entry)) + 1
+
+
 # TS 51.011 sections 10.3 and 10.5, and TS 31.102 section 4.2.
 # Optional files start with empty data or the structure required by their service.
 GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
@@ -190,6 +250,9 @@ USIM_DIRECTORY_RECORD = tlv(0x61, tlv(0x4F, USIM_AID) + tlv(0x50, b'USIM')).ljus
 # separate paths for application-specific files with the same identifier.
 USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, GSM_TEMPLATE.files + (
     File(MF + (0x2F00,), 'EF_DIR', USIM_DIRECTORY_RECORD, record=32),
+    *_arr_files(),
+    # TS 102 221, 13.6. Virtual profile: 10 mA, T_OP 10 s, no optional features.
+    File(MF + (0x2F08,), 'EF_UMPC', b'\x0a\x0a\x00\x00\x00'),
     File(TELECOM + (0x6F3A,), 'EF_ADN', ADN_RECORD, writable=True, record=len(ADN_RECORD)),
     *phonebook_files(TELECOM),
     File(USIM, 'ADF_USIM'), *identity_files(USIM),
@@ -209,7 +272,7 @@ USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, GSM_TEMPLATE.files
     File(USIM + (0x6F60,), 'EF_PLMNwAcT', b'\xff\xff\xff\x00\x00' * 8, writable=True),
     File(USIM + (0x6F73,), 'EF_PSLOCI', PACKET_LOCATION, writable=True),
     File(USIM + (0x6FB5,), 'EF_eMLPP', bytes(2)),
-    File(USIM + (0x6FB6,), 'EF_AAeM', bytes(1)),
+    File(USIM + (0x6FB6,), 'EF_AAeM', bytes(1), writable=True),
     File(USIM + (0x6FB7,), 'EF_ECC', b'\xff' * 4, record=4),
     File(USIM + (0x6FC4,), 'EF_NETPAR', b'\xff' * 128, writable=True),
     # M26 also probes optional name and network lists with the service bits
@@ -356,6 +419,12 @@ class CardEngine:
     def __init__(self, template):
         self.template = template
         self.gsm = template.application == GSM
+        if not self.gsm:
+            # TS 31.102, 4.2.55 and 4.5.5. Reject an inconsistent template
+            # before any APDU can use its rules. EF_ARR is immutable.
+            for table in _arr_files():
+                if template.locate(table.path) != table:
+                    raise ValueError(f'Invalid access rule file {table.key}')
 
     def transmit(self, selection, state, raw):
         try:
@@ -386,7 +455,8 @@ class CardEngine:
                 return b'\x67\x00'
             if command.p1:
                 return b'\x6a\x86'
-            if command.p2 != 1:
+            local_pin = command.p2 == 0x81 and selection.current[:2] == USIM
+            if command.p2 != 1 and not local_pin:
                 return b'\x6a\x88'
             return b'\x63\xc3' if command.ins == 0x20 else b'\x63\xca'
         if command.ins == 0xA4:
@@ -545,21 +615,30 @@ class CardEngine:
                         + bytes([len(characteristics)]) + characteristics)
             access = entry.sim_access or (b'\x00\xff\xff' if entry.writable else b'\x0f\xff\xff')
             return b'\0\0' + size + fid + b'\x04\x00' + access + bytes([1, 2, bool(entry.record), entry.record])
+        # TS 102 221, tables 11.3 and 11.4. Use exactly one referenced
+        # security attribute and keep the data objects in the specified order.
+        path, number = _arr_reference(entry)
+        security = tlv(0x8B, path[-1].to_bytes(2, 'big') + bytes([number]))
         if entry.directory:
-            value = tlv(0x82, b'\x78\x21') + tlv(0x83, fid) + tlv(0x8A, b'\x05')
+            value = tlv(0x82, b'\x78\x21') + tlv(0x83, fid)
             if entry.path == USIM:
                 value += tlv(0x84, USIM_AID)
-            # TS 102 221 PIN Status Template. The first status bit is clear
-            # for the disabled application PIN with key reference 01.
-            value += tlv(0xC6, tlv(0x90, b'\x00') + tlv(0x83, b'\x01'))
+            if entry.path == MF:
+                # Virtual classes B/C, clock stop at either level. The card
+                # does not request TERMINAL CAPABILITY (11.1.1.4.6).
+                value += tlv(0xA5, tlv(0x80, b'\x61') + tlv(0x87, b'\x00'))
+            # PIN1 is disabled. Local PIN2 protects EF_EST and also appears
+            # in the child DFs of the USIM (9.4.3 and 9.5.2).
+            local = entry.path[:2] == USIM
+            pins = tlv(0x90, b'\x40' if local else b'\x00') + tlv(0x83, b'\x01')
+            if local:
+                pins += tlv(0x83, b'\x81')
+            value += tlv(0x8A, b'\x05') + security + tlv(0xC6, pins)
         else:
             descriptor = b'\x41\x21'
             if entry.record:
                 descriptor = b'\x42\x21' + entry.record.to_bytes(2, 'big') + bytes([len(entry.data) // entry.record])
-            # Compact access conditions use one security byte per operation.
-            # PIN1 is disabled and administrative commands are unavailable.
-            access = b'\x03\x00\x00' if entry.writable else b'\x01\x00'
-            value = tlv(0x82, descriptor) + tlv(0x83, fid) + tlv(0x80, size) + tlv(0x8A, b'\x05') + tlv(0x8C, access)
+            value = tlv(0x82, descriptor) + tlv(0x83, fid) + tlv(0x8A, b'\x05') + security + tlv(0x80, size)
             # TS 102 221, 11.1.1.4.8. Without tag 88 the terminal uses the five
             # low FID bits as the SFI. An empty tag 88 means that the EF has no SFI.
             value += tlv(0x88, bytes([SHORT_IDS[entry.path] << 3]) if entry.path in SHORT_IDS else b'')

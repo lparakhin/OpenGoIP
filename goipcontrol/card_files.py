@@ -27,6 +27,8 @@ PURPOSES = {
     'ADF_USIM': 'USIM application directory',
     'EF_ICCID': 'Card serial number',
     'EF_DIR': 'Application directory records',
+    'EF_ARR': 'Access rules for files and directories',
+    'EF_UMPC': 'Maximum UICC current and command timeout',
     'EF_PL': 'Preferred languages in two-letter codes',
     'EF_LP': 'GSM language preference in one-byte codes',
     'EF_LI': 'USIM language indication',
