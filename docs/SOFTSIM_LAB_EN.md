@@ -13,9 +13,11 @@ The API accepts the original template identifiers `gsm-milenage-v1` and `usim-ak
 
 ### Modem selection and authentication
 
-After a SIM SELECT (`A0 A4`), `9F xx` gives the available length. The terminal can request fewer bytes with a single GET RESPONSE. For example, DF_GSM offers 23 bytes. The M26 requests the 22 mandatory bytes with `A0 C0 00 00 16`. SoftSIM returns those bytes and `90 00`. Another GET RESPONSE requires a new selection. See [3GPP TS 51.011, clauses 9.1 (case 4) and 9.2.1](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf).
+After a SIM SELECT (`A0 A4`), `9F xx` gives the available length. The terminal can request fewer bytes with a single GET RESPONSE. For example, DF_GSM offers 23 bytes. The M26 requests the 22 mandatory bytes with `A0 C0 00 00 16`. SoftSIM returns those bytes and `90 00`. The card supplies the selected file description only once. See [3GPP TS 51.011, clauses 9.1 (case 4) and 9.2.1](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf).
 
-GSM STATUS (`A0 F2 00 00 16`) requests the first 22 bytes of the current directory description. The card returns the same fields as a GSM SELECT of that directory. With an EF selected, STATUS reports its parent and keeps the EF selected. A request for 23 bytes also returns the optional reserved byte. See [3GPP TS 51.011, clauses 9.1, 9.2.1 and 9.2.2](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf). A periodic STATUS can check card presence. Use a fresh gateway report to check network registration.
+GSM STATUS (`A0 F2 00 00 16`) requests the first 22 bytes of the current directory description. The card returns the same fields as a GSM SELECT of that directory. With an EF selected, STATUS reports its parent and keeps the EF selected. A request for 23 bytes also returns the optional reserved byte. See [3GPP TS 51.011, clauses 9.1, 9.2.1 and 9.2.2](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf). With the SoftSIM T=0 transport, the response starts with the procedure byte `F2`. The next 22 bytes contain directory data. The final two bytes are the status word `90 00` (clause 9.4.7, table 11). The SW column shows only these two bytes. A periodic STATUS can check card presence. Use a fresh gateway report to check network registration.
+
+The SIM implicitly selects MF at reset. A first GET RESPONSE can read its description. A subsequent GET RESPONSE with no pending result returns `6F 00`. It does not clear the selected EF. GSM uses `67 xx` for an incorrect P3 and `6B 00` for incorrect P1 or P2. For an out-of-range record the SIM returns `94 02`. See [3GPP TS 51.017, clauses 6.6.2.2, 6.6.2.3 and 6.6.2.18](https://www.etsi.org/deliver/etsi_ts/151000_151099/151017/04.02.00_60/ts_151017v040200p.pdf).
 
 Template revision 2 uses direct-convention T=0 with ATR `3B 07 80 31 E0 73 F6 21 13`. The historical bytes identify EF_DIR, application selection and four logical channels. The modem sends the class byte on each command. A modem can try another class without a reset. The server never converts an unsuccessful authentication command into another authentication request.
 
@@ -40,7 +42,7 @@ These files are the initial laboratory image. A complete minimum image for a bas
 | Path | Files and evidence |
 |---|---|
 | MF | EF_ICCID `2FE2` and EF_PL `2F05`. The SMBT32 discovery table and reader establish a bank-side identity read. [Bank file table](../research/implementation_spec/evidence/smb_card_file_table.json) |
-| DF_GSM | EF_LP `6F05`, EF_IMSI `6F07`, EF_AD `6FAD`, EF_ACC `6F78`, EF_FPLMN `6F7B`, EF_LOCI `6F7E`, EF_Kc `6F20`, EF_PLMNsel `6F30`, EF_HPPLMN `6F31`, EF_BCCH `6F74`, EF_KcGPRS `6F52`, EF_LOCIGPRS `6F53`, EF_Phase `6FAE`, EF_eMLPP `6FB5`, EF_AAeM `6FB6`, and EF_SST `6F38`. EF_SST advertises local SMS storage and SMS parameters. [Card minimum and evidence](SOFTSIM_CARD_MINIMUM_EN.md) |
+| DF_GSM | EF_LP `6F05`, EF_IMSI `6F07`, EF_AD `6FAD`, EF_ACC `6F78`, EF_FPLMN `6F7B`, EF_LOCI `6F7E`, EF_Kc `6F20`, EF_PLMNsel `6F30`, EF_HPPLMN `6F31`, EF_BCCH `6F74`, EF_KcGPRS `6F52`, EF_LOCIGPRS `6F53`, EF_Phase `6FAE`, EF_eMLPP `6FB5`, EF_AAeM `6FB6`, EF_SPDI `6FCD`, and EF_SST `6F38`. EF_SST advertises local SMS storage and SMS parameters. [Card minimum and evidence](SOFTSIM_CARD_MINIMUM_EN.md) |
 | DF_TELECOM | EF_SMS `6F3C` holds two writable records. EF_SMSP `6F42` holds one 28-byte record with the default SMS service centre when configured. EF_SMSS `6F43` holds the last message reference and the memory capacity flag. GHSFVT and GST firmware can intercept some related modem operations locally. [GHSFVT patterns](../research/implementation_spec/evidence/v0_13/g1_local_select_patterns.json) |
 | MF and ADF_USIM | EF_DIR `2F00` advertises AID `A0000000871002` and the application label `USIM`. The USIM template includes EF_LI `6F05` and EF_ECC `6FB7` under ADF_USIM. ADF_USIM also contains the identity and location files, EF_Keys `6F08`, EF_KeysPS `6F09`, EF_HPPLMN `6F31`, EF_UST `6F38`, EF_PLMNwAcT `6F60`, EF_PSLOCI `6F73`, EF_eMLPP, EF_AAeM, EF_SMS, EF_SMSP, and EF_SMSS. EF_UST enables SMS storage and SMS parameters. [USIM candidate files](SOFTSIM_CARD_MINIMUM_EN.md#6-proposed-initial-set-of-files) |
 | ADF_USIM/DF_GSM_ACCESS `5F3B` | EF_Kc `4F20` and EF_KcGPRS `4F52` are writable. Each starts with eight `FF` bytes and sequence number `07`. |
@@ -57,7 +59,7 @@ EF_UST contains `01 0A 00 04 21 00 00 00 00 00 10 00 00 00 00 02`. It sets servi
 | EF_eMLPP, EF_AAeM, EF_Phase | 2, 1, 1 |
 | EF_SMS, EF_SMSP, EF_SMSS | 176 per SMS record, 28 per SMSP record, 2 for SMS status |
 | EF_DIR, EF_SST, EF_UST | 32 per EF_DIR record, 8, 16 in these templates |
-| EF_LP, EF_PL, EF_LI, EF_ECC | 1, 2, 2, 4 per EF_ECC record |
+| EF_LP, EF_PL, EF_LI, EF_ECC | 1, 28, 2, 4 per EF_ECC record |
 
 The GSM BCCH bitmap starts empty. The eMLPP level and automatic answer masks start at zero. The optional eMLPP service bits stay clear. The three language files and the single emergency code record start unused, with `FF` in each byte. [3GPP TS 51.011](https://www.3gpp.org/dynareport/51011.htm) · [3GPP TS 31.102](https://www.3gpp.org/dynareport/31102.htm)
 
@@ -108,7 +110,7 @@ The APDU8 session shows the initial USIM reads and probes for phone book, mailbo
 |---|---|---|---|
 | MF/EF_ICCID `2FE2` | Mandatory on a UICC | 10-byte packed decimal ICCID from the profile, with `F` padding as applicable | ALWAYS / NEVER |
 | MF/EF_DIR `2F00` | Required for a UICC that contains a selectable USIM | One 32-byte record. Template `61` contains AID `4F` and application label `50` (`USIM`). The remaining 15 bytes are `FF`. | ALWAYS / ADM |
-| MF/EF_PL `2F05` | Mandatory for UICC, optional for SIM | 2 bytes `FF FF`, an unused language entry | ALWAYS / PIN |
+| MF/EF_PL `2F05` | Mandatory for UICC, optional for SIM | 28 bytes of `FF` for 14 unused language entries | ALWAYS / PIN |
 | ADF_USIM `7FFF` | Required for USIM | Application AID `A0000000871002`. Select the application by name | Directory selection and status |
 | ADF_USIM/EF_ECC `6FB7` | Mandatory USIM file | One 4-byte unused record `FF FF FF FF` | ALWAYS / ADM |
 | ADF_USIM/EF_LI `6F05` | Optional USIM file | 2 bytes `FF FF`, an unused language entry | ALWAYS / PIN |
@@ -225,7 +227,7 @@ The `softsim_gsm_auth_staged` and `softsim_aka_staged` events indicate a prepare
 | `softsim_aka_sent` | USIM AKA (`00 88 00 81`) |
 | `softsim_aka_sync_sent` | USIM resynchronization request |
 
-A length correction (`6Cxx`) leaves the result pending. The server records only the event type and command metadata. These events cannot establish whether the modem received the reply or the network accepted it. Only a separate cellular report can confirm registration. Do not retry an interrupted write or authentication command from the trace.
+An incorrect GET RESPONSE length leaves the result pending. The expected length follows `67` for SIM and `6C` for UICC. The server records only the event type and command metadata. These events cannot establish whether the modem received the reply or the network accepted it. Only a separate cellular report can confirm registration. Do not retry an interrupted write or authentication command from the trace.
 
 ## Inspect file access
 
@@ -260,15 +262,18 @@ The SIM interface (`A0`) and UICC interface (`00`) share each exact path below M
 
 | Path under MF | File and status | Initial contents | READ / UPDATE |
 |---|---|---|---|
-| `2F05` | EF.PL, optional for SIM and mandatory for UICC | One unused two-byte language code, `FF FF` | ALWAYS / CHV1 |
+| `2F05` | EF.PL, optional for SIM and mandatory for UICC | 14 unused two-byte language codes, each `FF FF` | ALWAYS / CHV1 |
 | `7F20/6F05` | EF.LP, mandatory for SIM | One unused language code, `FF` | ALWAYS / CHV1 |
 | `7F20/6F11`, `7F20/6F13` | CPHS voice message and forwarding flags | One byte each, `55` | CHV1 / CHV1 |
 | `7F20/6F16` | CPHS information | `02 00 00` for phase 2 with no active services | CHV1 / ADM |
 | `7F20/6F14`, `7F20/6F18` | CPHS operator name and short name | 16 and 8 bytes of `FF` | CHV1 / ADM |
 | `7F20/6FC5`, `7F20/6FC6` | EF.PNN and EF.OPL, optional. EF.OPL requires EF.PNN. | Ten 16-byte and five 8-byte records, respectively. All bytes are `FF`. | ALWAYS / ADM |
 | `7F20/6FCB` | EF.CFIS, optional | One record with `01 00` and 14 bytes of `FF`. Profile 1 has no active forwarding. | CHV1 / CHV1 |
+| `7F20/6FCD` | EF.SPDI, optional | 17 bytes of `FF`. The issuer has supplied no PLMN list for name display. | CHV1 / ADM |
 
-The SIM service table still has services 51, 52 and 55 disabled. CPHS is a separate compatibility profile. These initial values do not supply operator data. See the [oFono CPHS information reader](https://github.com/rilmodem/ofono/blob/master/src/sim.c) and [file access table](https://github.com/rilmodem/ofono/blob/master/src/simutil.c).
+The M26 requested 2 bytes and then 28 bytes from EF.PL. This profile uses 14 entries. ETSI specifies a size of 2n bytes. If the card has a stored two-byte language code, SoftSIM keeps it and fills the remaining entries with `FF FF`. A read does not change the stored value.
+
+The SIM service table keeps services 51, 52, 55 and 56 disabled. CPHS is a separate compatibility profile. These initial values do not supply operator data. See the [oFono CPHS information reader](https://github.com/rilmodem/ofono/blob/master/src/sim.c) and [file access table](https://github.com/rilmodem/ofono/blob/master/src/simutil.c).
 
 The profile omits three targets. [3GPP TS 31.101 V4.2.1, clause 4](https://www.etsi.org/deliver/etsi_ts/131100_131199/131101/04.02.01_60/ts_131101v040201p.pdf) applies [ETSI TS 102 221 V4.16.0, clauses 8.4 and 8.6](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/04.16.00_60/ts_102221v041600p.pdf). [3GPP TS 31.101 V16.2.0, clause 8.6](https://www.etsi.org/deliver/etsi_ts/131100_131199/131101/16.02.00_60/ts_131101v160200p.pdf) also refers to the ETSI file ID rules.
 
@@ -280,7 +285,7 @@ The profile omits three targets. [3GPP TS 31.101 V4.2.1, clause 4](https://www.e
 
 For a missing selection the SIM returns `94 04` (TS 51.011 clause 9.4.4). The UICC returns `6A 82` (ETSI TS 102 221 V17.0.0, table 10.14). The previous file stays selected. An administrative ID range does not specify an ADM access condition for every file in that range.
 
-See [3GPP TS 51.011, sections 10.1.2, 10.3.1, 10.3.41, 10.3.42, 10.3.46 and Annex D](https://www.3gpp.org/dynareport/51011.htm), [ETSI TS 102 221, section 13.3](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/17.00.00_60/ts_102221v170000p.pdf) and the [Android CPHS file identifiers](https://github.com/LineageOS/android_frameworks_opt_telephony/blob/lineage-22.2/src/java/com/android/internal/telephony/uicc/IccConstants.java).
+See [3GPP TS 51.011, sections 10.1.2, 10.3.1, 10.3.41, 10.3.42, 10.3.46, 10.3.50 and Annex D](https://www.3gpp.org/dynareport/51011.htm), [ETSI TS 102 221, section 13.3](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/17.00.00_60/ts_102221v170000p.pdf) and the [Android CPHS file identifiers](https://github.com/LineageOS/android_frameworks_opt_telephony/blob/lineage-22.2/src/java/com/android/internal/telephony/uicc/IccConstants.java).
 
 ## Inspect EF writes
 

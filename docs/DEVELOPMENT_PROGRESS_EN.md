@@ -274,3 +274,7 @@ SEC-03, OPS-04, SIM-06. The PPTP firewall permits rate-limited echo requests to 
 ## M26 GSM STATUS length
 
 SSIM-12, SSIM-13, SIM-06, SIM-07. The VPS replied to all four recorded tunnel probes. The M26 read EF_ICCID and kept the Remote SIM connection open. SoftSIM now returns the requested 22 bytes for GSM STATUS. Offline replay changed only the 19 STATUS responses in the 51-command export. All 245 offline and 63 PostgreSQL tests passed. Authentication and cellular registration still need a live M26 check. [Evidence, commands and results](stage_reports/15_RESULT_EN.md#m26-gsm-status-length)
+
+## M26 GSM file reads and status words
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. The M26 read EF.IMSI. Neither of the two new sessions included an authentication request. SoftSIM now supports the 28-byte read of EF.PL and the optional GSM EF.SPDI. GSM parameter errors and GET RESPONSE after reset use the SIM status rules. The portal explains the requested STATUS length and duplicate GET RESPONSE. All 249 offline and 64 PostgreSQL tests passed. The cause of the new TCP connection and the cellular registration failure remains open. [Evidence and tests](stage_reports/15_RESULT_EN.md#m26-gsm-file-reads-and-status-words)

@@ -159,6 +159,7 @@ def operator_files(parent):
         File(parent + (0x6FC6,), 'EF_OPL', b'\xff' * 40, record=8, sim_access=ALW_ADM),
         File(parent + (0x6FCB,), 'EF_CFIS', b'\x01\x00' + b'\xff' * 14, writable=True, record=16,
              sim_access=CHV1_CHV1),
+        File(parent + (0x6FCD,), 'EF_SPDI', b'\xff' * 17, sim_access=CHV1_ADM),
     )
 
 
@@ -225,7 +226,8 @@ def _arr_reference(entry):
 # TS 51.011 sections 10.3 and 10.5, and TS 31.102 section 4.2.
 # Optional files start with empty data or the structure required by their service.
 GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
-    File(MF + (0x2F05,), 'EF_PL', b'\xff\xff', writable=True, sim_access=ALW_CHV1),
+    # TS 102 221 §13.3. The M26 reads up to 14 two-byte language codes.
+    File(MF + (0x2F05,), 'EF_PL', b'\xff' * 28, writable=True, sim_access=ALW_CHV1),
     File(GSM, 'DF_GSM'), File(TELECOM, 'DF_TELECOM'), *identity_files(GSM),
     File(GSM + (0x6F05,), 'EF_LP', b'\xff', writable=True, sim_access=ALW_CHV1),
     File(GSM + (0x6F11,), 'EF_VMWI_CPHS', b'\x55', writable=True, sim_access=CHV1_CHV1),
@@ -278,7 +280,6 @@ USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, GSM_TEMPLATE.files
     # M26 also probes optional name and network lists with the service bits
     # clear. Keep the records unused until the issuer supplies values.
     *operator_files(USIM),
-    File(USIM + (0x6FCD,), 'EF_SPDI', b'\xff' * 17),
     File(USIM + (0x6FD9,), 'EF_EHPLMN', b'\xff' * 15),
     File(USIM + (0x6FC8,), 'EF_EXT6', b'\x00' + b'\xff' * 12, writable=True, record=13),
     # TS 31.102 4.2.91-92 and 4.4.11.2-5. The two access types have
@@ -344,6 +345,7 @@ class CardApplications:
     """One SIM context and independent UICC channel selections on one card."""
     sim: Selection = field(default_factory=Selection)
     channels: dict[int, Selection] = field(default_factory=lambda: {0: Selection()})
+    after_reset: bool = True
 
     def resolve(self, cla):
         if cla == 0xA0:
@@ -360,19 +362,24 @@ class CardApplications:
     def exchange(self, gsm, uicc, state, raw):
         # Copy only the affected selection. Publish it after the provider commits.
         if len(raw) < 4:
-            return self, b'\x67\x00', '', None
+            return replace(self, after_reset=False), b'\x67\x00', '', None
         cla, ins = raw[:2]
         previous, error = self.resolve(cla)
         if error:
-            return self, error, '', None
+            return replace(self, after_reset=False), error, '', None
         legacy = cla == 0xA0
+        # TS 51.011 §9.2.18. Only the first command after activation
+        # can retrieve the implicit MF selection without a SELECT.
+        if self.after_reset and legacy and ins == 0xC0:
+            previous = replace(previous)
+            gsm.stage(previous, gsm.describe(gsm.template.locate(MF)), 'select')
         channel = cla & 3
         selection = replace(previous)
         if legacy:
-            updated = replace(self, sim=selection)
+            updated = replace(self, sim=selection, after_reset=False)
             engine = gsm
         else:
-            updated = replace(self, channels={**self.channels, channel: selection})
+            updated = replace(self, channels={**self.channels, channel: selection}, after_reset=False)
             engine = uicc
             if cla < 4 and ins == 0x70:
                 selection.clear_pending()
@@ -419,6 +426,8 @@ class CardEngine:
     def __init__(self, template):
         self.template = template
         self.gsm = template.application == GSM
+        # TS 51.011 §9.4.6 and TS 102 221 §10.2. Use the application's P1/P2 error.
+        self.parameter_error = b'\x6b\x00' if self.gsm else b'\x6a\x86'
         if not self.gsm:
             # TS 31.102, 4.2.55 and 4.5.5. Reject an inconsistent template
             # before any APDU can use its rules. EF_ARR is immutable.
@@ -437,7 +446,7 @@ class CardEngine:
         if (command.cla, command.ins) == (0xA0 if self.gsm else 0x80, 0x10):
             # TS 102 223 TERMINAL PROFILE. No proactive command is pending.
             if command.p1 or command.p2:
-                return b'\x6a\x86'
+                return self.parameter_error
             if not command.body or command.le is not None:
                 return b'\x67\x00'
             selection.terminal_profile = command.body
@@ -454,7 +463,7 @@ class CardEngine:
             if command.le not in (None, 256):
                 return b'\x67\x00'
             if command.p1:
-                return b'\x6a\x86'
+                return self.parameter_error
             local_pin = command.p2 == 0x81 and selection.current[:2] == USIM
             if command.p2 != 1 and not local_pin:
                 return b'\x6a\x88'
@@ -469,7 +478,7 @@ class CardEngine:
             # termination without changing the selected file on this channel.
             if command.cla == 0x80:
                 if command.p1 not in (0, 1, 2) or command.p2 not in (0, 1, 0x0C):
-                    return b'\x6a\x86'
+                    return self.parameter_error
                 if command.body:
                     return b'\x67\x00'
                 if command.p2 == 0x0C:
@@ -479,10 +488,12 @@ class CardEngine:
                         return b'\x69\x86'
                     return self.output(command, tlv(0x84, USIM_AID))
             elif command.p1 or command.p2:
-                return b'\x6a\x86'
+                return self.parameter_error
             # TS 51.011 §§9.2.1–2. GSM STATUS returns the current MF/DF
             # descriptor. The terminal can read just the 22 mandatory bytes.
             directory = current if current.directory else self.template.locate(current.path[:-1])
+            if self.gsm and command.le is not None and command.le < 22 and not command.body:
+                return b'\x67\x16'
             return self.output(command, self.describe(directory), allow_prefix=self.gsm)
         if command.ins == 0x88:
             return self.authenticate(selection, state, current, command)
@@ -490,7 +501,7 @@ class CardEngine:
             sfi = command.short_id
             if sfi is not None:
                 if sfi in (0, 31) or (command.ins in (0xB0, 0xD6) and command.p1 & 0x60):
-                    return b'\x6a\x86'
+                    return self.parameter_error
                 current = self.short_file(self.directory(selection), sfi)
                 if current is None:
                     return b'\x6a\x82'
@@ -578,14 +589,14 @@ class CardEngine:
         by_name = not self.gsm and command.p1 == 4
         mode = command.p2 & ~0x43 if by_name else command.p2
         if mode not in ((0,) if self.gsm else (0, 4, 12)):
-            return b'\x6a\x86'
+            return self.parameter_error
         if command.p1 != 0 and (self.gsm or command.p1 not in (1, 3, 4, 8, 9)):
-            return b'\x6a\x86'
+            return self.parameter_error
         cwd = self.directory(selection)
         path = self.select_path(cwd, command)
         if path is None:
-            return b'\x6a\x86' if command.p1 == 4 else b'\x67\x00'
-        if command.p1 != 4 and path[:2] == USIM and not selection.usim_selected:
+            return self.parameter_error if command.p1 == 4 else b'\x67\x00'
+        if not self.gsm and command.p1 != 4 and path[:2] == USIM and not selection.usim_selected:
             return b'\x6a\x82'
         target = self.template.locate(path)
         if not target or (command.p1 == 1 and not target.directory):
@@ -654,9 +665,11 @@ class CardEngine:
 
     def get_response(self, selection, command):
         if command.p1 or command.p2:
-            return b'\x6a\x86'
+            return self.parameter_error
         if not selection.pending:
-            return b'\x94\x00' if self.gsm else b'\x69\x85'
+            # TS 51.017 §6.6.2.18.4. No response is pending. The current
+            # EF can still be selected, so "no EF selected" is incorrect.
+            return b'\x6f\x00' if self.gsm else b'\x69\x85'
         # TS 51.011 §9.1, case 4. Only allow a prefix for GSM SELECT.
         outcome = self.output(command, selection.pending,
                               allow_prefix=self.gsm and selection.pending_kind == 'select')
@@ -664,14 +677,18 @@ class CardEngine:
             selection.clear_pending()
         return outcome
 
-    @staticmethod
-    def output(command, data, *, allow_prefix=False):
+    def length_error(self, expected):
+        # TS 51.011 §§5.3 and 9.4.6. Invalid P3 uses 67xx for GSM.
+        # The UICC procedure byte 6C is not available to the GSM SIM.
+        return bytes([0x67 if self.gsm else 0x6C, expected % 256])
+
+    def output(self, command, data, *, allow_prefix=False):
         if command.body or command.le is None:
             return b'\x67\x00'
         if allow_prefix:
             data = data[:command.le]
         if command.le != len(data):
-            return bytes([0x6C, len(data) % 256])
+            return self.length_error(len(data))
         return data + OK
 
     def file_exchange(self, state, entry, command):
@@ -691,18 +708,24 @@ class CardEngine:
         if record:
             mode = command.p2 & 7 if command.short_id is not None else command.p2
             if mode != 4 or not command.p1:
-                return b'\x6a\x86'
+                return self.parameter_error
             offset = (command.p1 - 1) * entry.record
             if length != entry.record:
-                return bytes([0x6C, entry.record])
+                return self.length_error(entry.record)
         else:
             if command.short_id is not None:
                 offset = command.p2
             elif command.p1 & 0x80:
-                return b'\x6a\x86'
+                return self.parameter_error
             else:
                 offset = (command.p1 << 8) | command.p2
         if offset + length > len(entry.data):
+            if self.gsm and command.ins == 0xB0:
+                # TS 51.017 §6.6.2.3.4 h-i. Distinguish invalid P3 from an invalid offset.
+                if offset == 0:
+                    return self.length_error(len(entry.data))
+                if offset >= len(entry.data):
+                    return b'\x6b\x00'
             return b'\x94\x02' if self.gsm else (b'\x6a\x83' if record else b'\x6b\x00')
         data = state.contents(entry)
         if writing:
@@ -716,7 +739,7 @@ class CardEngine:
         if not application_selected:
             return b'\x98\x08' if self.gsm else b'\x69\x85'
         if command.p1 or command.p2 not in ((0,) if self.gsm else (0x80, 0x81)):
-            return b'\x6a\x86'
+            return self.parameter_error
         # A complete USIM case 4S APDU can specify a maximum Le.
         # T=0 omits it and retrieves the staged result with GET RESPONSE.
         if command.le not in (None, 256) and (self.gsm or command.le < (53 if command.p2 == 0x81 else 14)):

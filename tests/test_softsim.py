@@ -242,16 +242,18 @@ class CardEngineTests(unittest.TestCase):
         tx, state = self.run_card(GSM_TEMPLATE)
         self.assertEqual(tx('a0b0000009'), b'\x94\x00')
         self.assertEqual(tx('a0a40000027f20'), b'\x9f\x17')
-        self.assertEqual(tx('a0c0000018'), b'\x6c\x17')
-        response = bytes.fromhex('000000007f200200000000000a9b00180400838a838a009000')
+        self.assertEqual(tx('a0c0000018'), b'\x67\x17')
+        response = bytes.fromhex('000000007f200200000000000a9b00190400838a838a009000')
         self.assertEqual(tx('a0c0000017'), response)
         self.assertEqual(tx('a0f2000017'), response)
         self.assertEqual(tx('a0a40000026f07'), b'\x9f\x0f')
         self.assertEqual(tx('a0b0000009'), bytes.fromhex('0809101010325476989000'))
         self.assertEqual(tx('a0d600000100'), b'\x98\x04')
+        self.assertEqual(tx('a0b000000a'), b'\x67\x09')
+        self.assertEqual(tx('a0b0000a01'), b'\x6b\x00')
         self.assertEqual(tx('a0b0000802'), b'\x94\x02')
         self.assertEqual(tx(bytes.fromhex('a088000010') + RAND), b'\x9f\x0c')
-        self.assertEqual(tx('a0c000000b'), b'\x6c\x0c')
+        self.assertEqual(tx('a0c000000b'), b'\x67\x0c')
         self.assertEqual(tx('a0c000000c'), GSM_RESULT + b'\x90\x00')
         self.assertEqual(tx('a0a40000027f10'), b'\x9f\x17')
         self.assertEqual(tx('a0a40000026f3c'), b'\x9f\x0f')
@@ -259,6 +261,7 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('a0b20104b0'), b'\x00' + b'\xff' * 175 + b'\x90\x00')
         self.assertEqual(tx(bytes.fromhex('a0dc0104b0') + record), b'\x90\x00')
         self.assertEqual(tx('a0b20104b0'), record + b'\x90\x00')
+        self.assertEqual(tx('a0b20104af'), b'\x67\xb0')
         self.assertEqual(tx('a0b20304b0'), b'\x94\x02')
         self.assertEqual(tx('a0200000'), b'\x6d\x00')
         self.assertEqual(tx('00b0000001'), b'\x6e\x00')
@@ -314,7 +317,7 @@ class CardEngineTests(unittest.TestCase):
     def test_usim_startup_language_and_emergency_files(self):
         tx, _ = self.run_card(USIM_TEMPLATE)
         for path, read, descriptor, contents in (
-            ('2f05', '00b0000002', '82024121', 'ffff'),
+            ('2f05', '00b000001c', '82024121', 'ff' * 28),
             ('7fff6f05', '00b0000002', '82024121', 'ffff'),
             ('7fff6fb7', '00b2010404', '82054221000401', 'ffffffff'),
         ):
@@ -400,9 +403,9 @@ class CardApplicationsTests(unittest.TestCase):
     def test_m26_reads_mandatory_gsm_directory_bytes_before_usim_selection(self):
         tx, h = self.tx, bytes.fromhex
         self.assertEqual(tx('a0a40000027f20'), h('9f17'))
-        self.assertEqual(tx('a0c0000016'), h('000000007f200200000000000a9b00180400838a838a9000'))
+        self.assertEqual(tx('a0c0000016'), h('000000007f200200000000000a9b00190400838a838a9000'))
         self.assertEqual(self.kind, 'select')
-        self.assertEqual(tx('a0c0000001'), h('9400'))
+        self.assertEqual(tx('a0c0000001'), h('6f00'))
         self.assertEqual(tx('a0a40000026f07'), h('9f0f'))
         self.assertEqual(tx('a0c0000006'), h('000000096f079000'))
         self.assertEqual(tx('00a4040c07a0000000871002'), OK)
@@ -423,16 +426,56 @@ class CardApplicationsTests(unittest.TestCase):
                     self.assertEqual(self.access[:2], ('status', '3F00' if fid == '3f00' else '3F00/' + fid.upper()))
                 self.assertEqual(tx('a0f2000017'), full)
                 self.assertEqual(self.applications.sim.current[-1], int(ef, 16))
-                self.assertEqual(tx('a0c000000f'), h('9400'))
+                self.assertEqual(tx('a0c000000f'), h('6f00'))
         self.assertEqual(tx('a0f20000'), h('6700'))
-        self.assertEqual(tx('a0f2000018'), h('6c17'))
+        self.assertEqual(tx('a0f2000018'), h('6717'))
         self.assertEqual(tx('80f2000016'), h('6c22'))
+
+    def test_gsm_get_response_after_activation_and_after_status(self):
+        # TS 51.017 6.6.2.18.4, steps b-d. MF is implicit just after reset.
+        tx, h = self.tx, bytes.fromhex
+        self.assertEqual(tx('a0c0000008'), h('000000003f0001009000'))
+        self.assertEqual(self.kind, 'select')
+        self.assertEqual(tx('a0f2000017')[4:7], h('3f0001'))
+        self.assertEqual(tx('a0c0000005'), h('6f00'))
+        self.assertEqual(self.kind, '')
+        self.assertEqual(tx('a0f2000015'), h('6716'))
+        self.assertEqual(tx('a0f2010016'), h('6b00'))
+        self.assertEqual(tx('a0f2000116'), h('6b00'))
+        self.assertEqual(tx('a0c0000108'), h('6b00'))
+
+    def test_first_uicc_command_ends_the_implicit_gsm_mf_response(self):
+        self.assertEqual(self.tx('00a4000c023f00'), OK)
+        self.assertEqual(self.tx('a0c0000008'), bytes.fromhex('6f00'))
+
+    def test_sim_parameters_use_gsm_status_words(self):
+        tx, h = self.tx, bytes.fromhex
+        self.assertEqual(tx('a0a40000027fff'), h('9404'))
+        self.assertEqual(tx('a0a40400023f00'), h('6b00'))
+        self.assertEqual(tx('a01001000101'), h('6b00'))
+        self.assertEqual(tx('a0a40000027f10'), h('9f17'))
+        self.assertEqual(tx('a0a40000026f42'), h('9f0f'))
+        self.assertEqual(tx('a0b201051c'), h('6b00'))
+        self.assertEqual(tx('a0b201041d'), h('671c'))
+        self.assertEqual(tx('a0b201041c')[-2:], OK)
+
+    def test_m26_duplicate_gsm_get_response_keeps_the_ef_selected(self):
+        tx, h = self.tx, bytes.fromhex
+        self.assertEqual(tx('a0a40000027f20'), h('9f17'))
+        self.assertEqual(tx('a0a40000026f11'), h('9f0f'))
+        self.assertEqual(tx('a0c000000f')[4:6], h('6f11'))
+        for _ in range(2):
+            self.assertEqual(tx('a0c000000f'), h('6f00'))
+            self.assertEqual(self.kind, '')
+        self.assertEqual(tx('a0b0000001')[-2:], OK)
+        self.assertEqual(self.access[1], '3F00/7F20/6F11')
 
     def test_sim_language_files_are_shared_by_path_but_distinct_from_usim_li(self):
         tx, h = self.tx, bytes.fromhex
         self.assertEqual(tx('a0a40000022f05'), h('9f0f'))
-        self.assertEqual(tx('a0c000000f'), h('000000022f05040001ff44010200009000'))
+        self.assertEqual(tx('a0c000000f'), h('0000001c2f05040001ff44010200009000'))
         self.assertEqual(tx('a0b0000002'), b'\xff\xff' + OK)
+        self.assertEqual(tx('a0b000001c'), b'\xff' * 28 + OK)
         self.assertEqual(tx('a0d6000002656e'), OK)
         self.assertEqual(tx('00a4080c022f05'), OK)
         self.assertEqual(tx('00b0000002'), b'en' + OK)
@@ -455,6 +498,7 @@ class CardApplicationsTests(unittest.TestCase):
             ('6f14', b'\xff' * 16, 0, '14'), ('6f16', h('020000'), 0, '14'),
             ('6f18', b'\xff' * 8, 0, '14'), ('6fc5', b'\xff' * 16, 10, '04'),
             ('6fc6', b'\xff' * 8, 5, '04'), ('6fcb', h('0100') + b'\xff' * 14, 1, '11'),
+            ('6fcd', b'\xff' * 17, 0, '14'),
         ):
             with self.subTest(fid=fid):
                 self.assertEqual(tx('a0a4000002' + fid), h('9f0f'))
@@ -510,11 +554,11 @@ class CardApplicationsTests(unittest.TestCase):
         self.assertEqual(tx('00c000000e'), b'\x04' + GSM_RESULT[:4] + b'\x08' + GSM_RESULT[4:] + OK)
         self.assertEqual(self.kind, 'usim_gsm')
         self.assertIsNone(self.state.by_ind)
-        for cla, sw in ((0x04, '6882'), (0x40, '6881'), (0x10, '6e00'), (0x80, '6d00'), (0xA0, '6a86')):
+        for cla, sw in ((0x04, '6882'), (0x40, '6881'), (0x10, '6e00'), (0x80, '6d00'), (0xA0, '6b00')):
             self.assertEqual(tx(bytes([cla]) + AUTH_COMMAND[1:]), h(sw))
         self.assertEqual(tx(AUTH_COMMAND[:-1] + b'\x00'), h('9862'))
         self.assertEqual(tx('00c0000035'), h('6985'))
-        self.assertEqual(tx('a0c000000c'), h('9400'))
+        self.assertEqual(tx('a0c000000c'), h('6f00'))
         self.assertEqual(self.state.last, WATERMARK - 1)
         self.assertEqual(tx(h('008800801110') + RAND + h('0e')), h('610e'))
         self.assertEqual(tx(AUTH_COMMAND + h('34')), h('6700'))

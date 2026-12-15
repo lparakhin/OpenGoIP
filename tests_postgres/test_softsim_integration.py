@@ -60,6 +60,28 @@ class SoftSimTests(SimFixture):
         with Connection(self.settings) as db:
             return db.execute('SELECT last_sqn,state_version FROM softsim_auth_state WHERE sim_id=?', (sim,)).fetchone()
 
+    def test_existing_two_byte_preferred_language_survives_long_m26_reads_and_updates(self):
+        sim = self.post('software-sims', self.payload())['id']
+        self.activate(sim)
+        binding, attempt = self.bind(sim)
+        card = self.lab.open(binding['job_id'], attempt=attempt)
+        self.addCleanup(card.close)
+        path = '3F00/2F05'
+        sealed = SoftSimVault(self.settings).seal(sim, 'file/' + path, b'en')
+        with Connection(self.settings) as db, db.write_transaction():
+            db.execute('INSERT INTO softsim_files (sim_id,path,nonce,ciphertext) VALUES(?,?,?,?)',
+                       (sim, path, *sealed))
+        card.reset()
+        self.assertEqual(card.transmit(bytes.fromhex('a0a40000022f05')), b'\x9f\x0f')
+        self.assertEqual(card.transmit(bytes.fromhex('a0b000001c')), b'en' + b'\xff' * 26 + b'\x90\x00')
+        with Connection(self.settings) as db:
+            row = db.execute('SELECT nonce,ciphertext FROM softsim_files WHERE sim_id=? AND path=?',
+                             (sim, path)).fetchone()
+            self.assertEqual((row['nonce'], row['ciphertext']), sealed)
+        self.assertEqual(card.transmit(bytes.fromhex('a0d60002026672')), b'\x90\x00')
+        card.reset()
+        self.assertEqual(card.transmit(bytes.fromhex('00b085001c')), b'enfr' + b'\xff' * 24 + b'\x90\x00')
+
     def test_create_with_defaults_and_explicit_mnc_length(self):
         payload = self.payload()
         for field in ('template', 'group_id', 'mcc', 'mnc', 'initial_sqn'):
@@ -516,7 +538,10 @@ class SoftSimTests(SimFixture):
         self.assertEqual(tx(h('a088000010') + RAND), h('9f0c'))
         self.assertEqual(tx(AUTH_COMMAND), h('6110'))
         card.reset()
-        self.assertEqual(tx(h('a0c000000c')), h('9400'))
+        # The first GET RESPONSE after reset reads MF, never the old GSM result.
+        self.assertEqual(tx(h('a0c000000c')), h('000000003f000100000000009000'))
+        self.assertEqual(card.response_kind, 'select')
+        self.assertEqual(tx(h('a0c000000c')), h('6f00'))
         self.assertEqual(tx(h('00c0000010')), h('6985'))
         self.assertEqual(tx(SELECT_USIM), ok)
         self.assertEqual(tx(AUTH_COMMAND), h('6110'))

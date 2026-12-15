@@ -119,6 +119,19 @@ try {
   assert.match(authOperations[5][1], /resynchronization/);
   assert.match(authOperations[7][1], /53-byte AKA result/);
   assert.match(authOperations[9][1], /rejected.*MAC/);
+  const gsmLog = window.sessionApduLog({items:[], apdu_total:3, apdus:[
+    {at:'2026-01-01T00:00:00Z',header:'A0 F2 00 00 16',status:'90 00'},
+    {at:'2026-01-01T00:00:00Z',header:'A0 C0 00 00 0F',status:'6F 00'},
+    {at:'2026-01-01T00:00:00Z',header:'A0 B0 00 00 1D',status:'67 1C'},
+  ]});
+  assert.match(gsmLog, /22 bytes requested/);
+  assert.match(gsmLog, /No pending response/);
+  assert.match(gsmLog, /SIM expects 28 bytes/);
+  assert.equal(window.cardStatusMeaning('67 00','A0 C0 00 00 00'), 'Wrong command length.');
+  assert.match(window.cardStatusMeaning('6C 1A','80 F2 00 00 00'), /26 bytes/);
+  assert.match(window.describeCardExchange([
+    {kind:'command',code:'A0 A4 00 00 02',wire_hex:'A0 A4 00 00 02 6F CD'},
+  ])[0][1], /EF\.SPDI .*service provider name/);
   const tracking = window.decodeEfFields('4F01', [...Array(13).fill(255), 0x00,0xf1,0x10,0,0,0,1], true);
   assert.equal(tracking[1].value, 'MCC 001 · MNC 01');
   assert.equal(tracking[3].value, 'Not updated');
