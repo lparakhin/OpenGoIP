@@ -79,7 +79,19 @@ The optional Device VPN uses the OpenGoIP PPTP server for the legacy clients in 
 5. When PPTP and Remote SIM are listening, select the device in **SIM Server over VPN**. Enter the displayed private server address, firmware base port, SIM ID and transport in the device's **SIM Server** settings. For a GoIP gateway, set the displayed ID format. Use **Device setup** to view the Remote SIM password and RC4 key. For TCP without RC4, use base port 56012. For TCP with RC4, the firmware still takes 56012 and connects on 56212. For UDP, the base port is 56011 and the RC4 listener uses 56211.
 6. Check **Device connections** for an accepted Remote SIM registration from the assigned device tunnel IP. Keep the same binding and check the ATR, APDU exchange, and cellular registration. Use the same private server address for SMS Server, RADMIN, or the Auto-provision URL host to carry those connections through the VPN.
 
-OpenGoIP uses `10.243.84.0/24` with `10.243.84.1` on the VPS. The listener stops on startup if this subnet overlaps an existing VPS route. The firewall permits connections from the tunnel to Remote SIM on TCP 56012 and 56212 and UDP 56011 and 56211, SMS Server on UDP 44444, and RADMIN on TCP 1920. It drops tunnel forwarding, client-to-client traffic, and access to the portal and other VPS ports.
+OpenGoIP uses `10.243.84.0/24` with `10.243.84.1` on the VPS. The listener stops on startup if this subnet overlaps an existing VPS route. The firewall permits connections from the tunnel to Remote SIM on TCP 56012 and 56212 and UDP 56011 and 56211, SMS Server on UDP 44444, RADMIN on TCP 1920, and Auto-provision on TCP 3977. It drops tunnel forwarding, client-to-client traffic, and access to the portal and other VPS ports.
+
+Some GoIP firmware uses `pppmon` to check the tunnel. OpenGoIP permits ICMP Echo Request (type 8, code 0) to `10.243.84.1` only from a device on its assigned tunnel interface and IPv4 address. The maximum IPv4 packet size for this check is 256 bytes. Each device can send two requests per second with a burst of six. Linux sends the replies. The service does not change the system ICMP settings or other firewall policies.
+
+To check the tunnel, replace the example device address with the address in **Device VPN**. These commands do not send probes.
+
+```bash
+nft list chain inet opengoip_pptp input | grep echo-request
+sysctl net.ipv4.icmp_echo_ignore_all
+timeout -s INT 60 tcpdump -p -i any -nn -tttt 'icmp and host 10.243.84.12 and host 10.243.84.1'
+```
+
+Look for echo requests from the device and replies from `10.243.84.1`. If the rule counter increases without replies, check that `icmp_echo_ignore_all` is zero. Check the other host firewall rules and the route to the device. A reply confirms the local echo path. Check Remote SIM and cellular registration separately.
 
 `opengoip-pptp-sync.timer` updates accounts from device inventory and accepted RADMIN registrations approximately every 15 seconds. The device must be enabled and have a unique serial number. The page shows new accounts during its status refresh. Use **Revoke** or **Restore access** to manage PPTP access for one device. New accounts keep existing tunnels open. A change that invalidates an existing account restarts the listener and disconnects its tunnels.
 
