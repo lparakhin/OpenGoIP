@@ -1431,3 +1431,13 @@ The [listener](../../goipcontrol/pptp_server.py) allows 65 seconds of control in
 * `python3 tools/check_dev.py` passed 190 unit tests, 60 protocol tests and the portal syntax check. `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` passed 19 tests.
 * A loopback check used the listener on TCP 1723, a simulated PPP channel and the normal timers. Three clients each received both replies at 60 and 120 seconds without a simultaneous server request. An idle client with the GoIP fields received a probe at 65 seconds and disconnected at 95 seconds. The other idle client received a probe at 60 seconds and disconnected at 90 seconds.
 * For hardware verification, correlate the tunnel address with the control connection. Check successive Echo replies across at least two 120-second periods. Check the cellular registration report separately.
+
+## CPHS short operator name length
+
+SSIM-12, SIM-07. The SoftSIM APDU log from 15 December 2026 at 20:55:54 UTC came from a second gateway. That gateway started the card in GSM class A0. After `A0 A4 00 00 02` selected `7F20/6F18` and GET RESPONSE returned the 15-byte description, the modem sent `A0 B0 00 00 0A`. The file had 8 bytes, so SoftSIM returned `67 08` under TS 51.011. The modem repeated the same READ BINARY every 6 seconds (commands 54 to 57) and sent no other command.
+
+The CPHS short operator name file `6F18` has 10 bytes. The [profile](../../goipcore/softsim.py) now stores 10 bytes of `FF` there. Reads of 8 bytes from the M26 UICC session still succeed because READ BINARY may return part of a file. The `94 04` answers for `7F20/6F19` and `7F20/7F66` are unchanged: these files are not present and the modem continued after them.
+
+* `python3 -m unittest tests.test_softsim` passed 33 tests. The UICC and GSM operator file tests now read 10 bytes from `6F18`.
+* `python3 tools/check_dev.py` passed.
+* Hardware evidence that the modem continues past `6F18` and reaches authentication is still pending.

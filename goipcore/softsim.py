@@ -154,7 +154,9 @@ def operator_files(parent):
     # are provisioned. Profile 1 has no active forwarding or destination.
     return (
         File(parent + (0x6F14,), 'EF_SPN_CPHS', b'\xff' * 16, sim_access=CHV1_ADM),
-        File(parent + (0x6F18,), 'EF_SPN_SHORT_CPHS', b'\xff' * 8, sim_access=CHV1_ADM),
+        # The CPHS short operator name has 10 bytes. A GSM modem read 10 bytes
+        # and repeated the READ BINARY every 6 s while this file had 8 bytes.
+        File(parent + (0x6F18,), 'EF_SPN_SHORT_CPHS', b'\xff' * 10, sim_access=CHV1_ADM),
         File(parent + (0x6FC5,), 'EF_PNN', b'\xff' * 160, record=16, sim_access=ALW_ADM),
         File(parent + (0x6FC6,), 'EF_OPL', b'\xff' * 40, record=8, sim_access=ALW_ADM),
         File(parent + (0x6FCB,), 'EF_CFIS', b'\x01\x00' + b'\xff' * 14, writable=True, record=16,

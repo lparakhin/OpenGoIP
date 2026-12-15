@@ -282,3 +282,7 @@ SSIM-12, SSIM-13, SIM-06, SIM-07. The M26 read EF.IMSI. Neither of the two new s
 ## GoIP PPTP control Echo timing
 
 SEC-03, OPS-04, SIM-06. In two TCP 1723 sessions the client sent FIN immediately after its second visible Echo Request. The [listener](../goipcontrol/pptp_server.py) now waits five extra seconds before it probes an idle connection with the observed GoIP start fields. The [stage report](stage_reports/15_RESULT_EN.md#pptp-control-echo-timing-for-goip) records the packet sequence and firmware evidence. `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` passed. Tunnel stability and cellular registration still require a gateway test.
+
+## CPHS short operator name length
+
+SSIM-12, SIM-07. A second gateway repeated `A0 B0 00 00 0A` for CPHS `6F18` after SoftSIM returned `67 08`. The profile now stores the 10-byte CPHS short operator name. The SoftSIM unit tests and `python3 tools/check_dev.py` passed. A gateway test must confirm the rest of the startup. [Evidence and tests](stage_reports/15_RESULT_EN.md#cphs-short-operator-name-length)
