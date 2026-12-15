@@ -2,7 +2,7 @@
 import unittest
 
 from goipcore.milenage import Milenage, operator_variant, xor
-from goipcore.softsim import ATR, GSM_TEMPLATE, USIM_TEMPLATE, CardApplications, CardEngine, Selection, imsi_file
+from goipcore.softsim import ATR, GSM_TEMPLATE, SHORT_IDS, USIM_TEMPLATE, CardApplications, CardEngine, Selection, imsi_file
 
 
 OK = bytes.fromhex('9000')
@@ -541,3 +541,45 @@ class CardApplicationsTests(unittest.TestCase):
                 else:
                     self.assertEqual(tx(f'00b00000{size:02x}')[-3:], h('019000'))
                     self.assertEqual(tx(f'00d600{size:02x}0100'), h('6b00'))
+
+
+class ShortFileIdentifierTests(unittest.TestCase):
+    """TS 102 221, 11.1.1.4.8: an absent tag 88 implies the five low FID bits."""
+
+    def setUp(self):
+        engine, selection, state = CardEngine(USIM_TEMPLATE), Selection(), MemoryCard()
+        self.tx = lambda command: engine.transmit(selection, state, bytes.fromhex(command))
+
+    def fcp(self, path):
+        sw = self.tx(f'00a40804{len(path) // 2:02x}' + path)
+        self.assertEqual(sw[0], 0x61)
+        data = self.tx(f'00c00000{sw[1]:02x}')
+        self.assertEqual(data[-2:], OK)
+        return data[:-2]
+
+    def test_every_uicc_ef_declares_its_sfi_or_an_empty_sfi_tag(self):
+        self.assertEqual(self.tx('00a4040c07a0000000871002'), OK)
+        checked = 0
+        for entry in USIM_TEMPLATE.files:
+            if entry.directory:
+                continue
+            with self.subTest(file=entry.name, path=entry.key):
+                fcp = self.fcp(''.join(f'{fid:04x}' for fid in entry.path[1:]))
+                sfi = SHORT_IDS.get(entry.path)
+                # Tag 88 is the last FCP data object for an EF in this profile.
+                self.assertTrue(fcp.endswith(bytes.fromhex('8800') if sfi is None else bytes([0x88, 1, sfi << 3])),
+                                fcp.hex())
+                checked += 1
+        self.assertGreater(checked, 60)
+
+    def test_iccid_by_sfi_and_no_implicit_sfi_collisions(self):
+        # EF_ICCID has SFI 02 under MF.
+        self.assertEqual(self.tx('00b082000a'), bytes(10) + OK)
+        self.assertIn(bytes.fromhex('880110'), self.fcp('2fe2'))
+        self.assertEqual(self.tx('00a4040c07a0000000871002'), OK)
+        # EF_SMSP 6F42, EF_EXT6 6FC8 and EF_CFIS 6FCB would otherwise imply
+        # SFI 02, 08 and 0B, which belong to EF_LI, EF_Keys and EF_LOCI.
+        for path in ('7fff6f42', '7fff6fc8', '7fff6fcb', '7fff6fc4'):
+            with self.subTest(path=path):
+                fcp = self.fcp(path)
+                self.assertTrue(fcp.endswith(bytes.fromhex('8800')), fcp.hex())

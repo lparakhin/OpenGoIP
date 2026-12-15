@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository_version": "0.18-en",
-  "generated_on": "2026-12-14",
+  "generated_on": "2026-12-15",
   "files": [
     {
       "path": ".github/workflows/postgres-release.yml",
@@ -300,8 +300,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 41059,
-      "sha256": "60c770236649debaa031061638ca0726d4d1cfb273dd68d34056aa8811de067f"
+      "bytes": 41610,
+      "sha256": "feeb5db428834752e1702ec69b79ac25ee31bca070ea01abfd04dcabad91f92c"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -545,8 +545,8 @@
     },
     {
       "path": "docs/SOFTSIM_LAB_EN.md",
-      "bytes": 38385,
-      "sha256": "f0869fe123f616a30af1d619da76e28f725442b295e67b5939e683147114c3c3"
+      "bytes": 38632,
+      "sha256": "32ab5a4609f8b9bc1d80d4fa25e685f5f5918e2379829dcdc19204bde0ae364d"
     },
     {
       "path": "docs/SOFTSIM_REQUIREMENTS_EN.md",
@@ -735,8 +735,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 203154,
-      "sha256": "da4194463f768375627658c0c6921d02071c86723cbb550ccddbb54a1fbf1741"
+      "bytes": 207175,
+      "sha256": "d749ed6694ec039d5ecde6d623f6ff10870f96e66176bfb715b54c171f056fca"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1465,8 +1465,8 @@
     },
     {
       "path": "goipcore/softsim.py",
-      "bytes": 29034,
-      "sha256": "4b7f3c3847415290aeacb92eedb75364f58ad52132fbb3b8a9f5314b591a3d51"
+      "bytes": 29256,
+      "sha256": "4ef0e7b7027ca4000674911326589a01ed8b0265f5312a3e9aa152bb72597a2d"
     },
     {
       "path": "goipcore/store.py",
@@ -131220,8 +131220,8 @@
     },
     {
       "path": "tests/test_softsim.py",
-      "bytes": 30474,
-      "sha256": "f947b6ec0e69931863c6758ebac8c1e88264a12a6309918aca83811d41d062fc"
+      "bytes": 32494,
+      "sha256": "32bca96a7d951d2fd4bf3480f82bea4c58436cd0a8a9cd306a320c48fe7b5607"
     },
     {
       "path": "tests/test_subscription.py",
@@ -131306,7 +131306,7 @@
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
       "bytes": 178973,
-      "sha256": "de2887c161e4bbcdb2fe60b4d32565a12aba30c12102b298a4bcdeeb86fb9b3d"
+      "sha256": "19bf88f3ffc1dcba7a86aafcc8ada25488378b3d5f92cc8cf3d9d320ec5666d3"
     },
     {
       "path": "tests_postgres/test_sim_control.py",

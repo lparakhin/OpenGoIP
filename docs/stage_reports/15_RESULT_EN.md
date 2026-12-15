@@ -1238,3 +1238,45 @@ A local test issued the 13 previously unsuccessful SELECT requests in order with
 | Separate offline check with the 20 public TS 35.208 test sets | All 240 authentication and GET RESPONSE cases passed across SIM GSM, USIM GSM and USIM AKA with short, long, complete and split commands. |
 
 A new hardware session is necessary to verify the modem's next selections. No new issuer files or services are assumed for `6F19`, `7F40` or `7F66`.
+
+## UICC class 00 compatibility review
+
+SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. A gateway with a different modem sends UICC commands with CLA `00` and the operator reported no authentication. This review compares the CLA `A0` and CLA `00` paths through the [T=0 adapter](../../goipcontrol/native_softsim.py), the [provider](../../goipcontrol/softsim_lab.py) and the [card engine](../../goipcore/softsim.py). No APDU log from the new gateway was available for this review.
+
+`CardApplications.resolve` sends CLA `A0` to the SIM application and CLA `00`-`03` and `80`-`83` to the UICC channels. CLA `00` commands use the UICC status words (`61xx`, `6Cxx`, `6A82`, `6985`). The table gives the result of each UICC command on the basic channel.
+
+| Command | CLA `00`/`80` result |
+|---|---|
+| SELECT by FID, path from MF or current DF, parent, AID (`P2` `00`, `04`, `0C`) | Supported. FCP through `61xx` and GET RESPONSE. A file under ADF_USIM returns `6A82` until the AID is selected. |
+| SELECT by AID | Supported when the command data is a prefix of the 7-byte AID `A0000000871002` from EF_DIR. A 16-byte AID returns `6A82`. |
+| READ/UPDATE BINARY and RECORD, absolute and by SFI | Supported. Wrong Le gives `6Cxx`. |
+| GET RESPONSE, STATUS (`80 F2`, `P2` `00`, `01`, `0C`) | Supported. Le must equal the staged length, otherwise `6Cxx`. |
+| TERMINAL PROFILE `80 10`, MANAGE CHANNEL `00 70` | Supported. Channels 1 to 3. |
+| VERIFY/UNBLOCK PIN with `P3=00` for reference `01` | `63 C3` and `63 CA`. Other references return `6A88`. A command with PIN data returns `6D 00`. |
+| AUTHENTICATE `00 88 00 80` and `00 88 00 81` | Supported when ADF_USIM is active and the current directory is the ADF or a subdirectory, as TS 31.102 clause 7.1.1 requires. Otherwise `69 85`. |
+| TERMINAL CAPABILITY `80 AA`, ENVELOPE `80 C2`, FETCH, SEARCH RECORD, INCREASE | `6D 00` |
+
+The CLA `A0` path has the same file content, a separate selection and a separate pending response. A modem that uses CLA `00` does not need CLA `A0` for authentication.
+
+### Change
+
+The FCP of an EF that had no short file identifier omitted tag `88`. ETSI TS 102 221 clause 11.1.1.4.8 then gives the five low FID bits as the SFI. A terminal could address the wrong file. For example, EF_SMSP `6F42` implied SFI `02` (EF_LI), EF_EXT6 `6FC8` implied SFI `08` (EF_Keys) and EF_CFIS `6FCB` implied SFI `0B` (EF_LOCI). EF_ICCID did not resolve its standard SFI `02`. The card engine now returns an empty tag `88` for an EF without an SFI and maps SFI `02` under MF to EF_ICCID. SIM responses with CLA `A0` do not change. The FCP of an EF without an SFI is two bytes longer.
+
+### Remaining differences
+
+These differences have no hardware evidence of a failure. They need the APDU log of the affected session.
+
+* The AID is 7 bytes. A modem that selects a full 16-byte USIM AID gets `6A82`.
+* The DF and ADF FCP have no security attribute (`8B`, `8C` or `AB`). The MF FCP has no proprietary template `A5` with UICC characteristics.
+* The ATR has no `T=15` global bytes and no supply voltage class indicator.
+* The PIN status template contains only key reference `01`. A query for PIN2 (`81`) or the universal PIN (`11`) returns `6A88`.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `python3 tools/check_dev.py` | Passed. The two new [card tests](../../tests/test_softsim.py) check tag `88` for every EF of the UICC tree, EF_ICCID by SFI and the former SFI collisions. They fail on the previous card engine. |
+| `GOIP_TEST_MODULE=test_softsim_integration` and `test_subscription_activity` against PostgreSQL 16 | 15 and 14 tests passed. |
+| `GOIP_TEST_MODULE=test_remote_sim_registration` against PostgreSQL 16 | 31 of 34 tests passed in the first run. The three failures expected the shorter FCP length for eight EFs without an SFI. After the expected values were updated, the three tests passed. |
+
+Registration on the new gateway remains unverified. The next check needs the APDU log of a card session from that gateway with the status word of each command.
