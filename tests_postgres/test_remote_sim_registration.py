@@ -802,6 +802,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                         self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')
                         await send(0, 121, bytes.fromhex('a0a40000027f10'))
                         await data(bytes.fromhex('9f17' if ghsfvt_long else 'a49f17'))
+                        # The M26 polls DF_TELECOM with Le=22. Each T=0
+                        # response includes the procedure byte and exact data.
+                        for seq in (360, 361):
+                            await send(0, seq, bytes.fromhex('a0f2000016'))
+                            await data(bytes.fromhex('f2000000007f100200000000000a9b00030400838a838a9000'))
                         await send(0, 122, bytes.fromhex('a0a40000026f42'))
                         await data(bytes.fromhex('9f0f' if ghsfvt_long else 'a49f0f'))
                         await send(0, 123, bytes.fromhex('a0b201041c'))

@@ -270,3 +270,7 @@ SSIM-12, SSIM-13, SIM-06, SIM-07. SoftSIM accepts the M26 request for the first 
 ## GoIP tunnel monitor echo requests
 
 SEC-03, OPS-04, SIM-06. The PPTP firewall permits rate-limited echo requests to the local PPP endpoint from the assigned tunnel interface and source address. The isolated test reproduced the missing replies and verified replies after the change. All 19 PostgreSQL PPTP tests, the offline checks and the systemd checks passed. The M26 still needs a live tunnel and registration check. [Evidence, commands and results](stage_reports/15_RESULT_EN.md#goip-tunnel-monitor-echo-requests)
+
+## M26 GSM STATUS length
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. The VPS replied to all four recorded tunnel probes. The M26 read EF_ICCID and kept the Remote SIM connection open. SoftSIM now returns the requested 22 bytes for GSM STATUS. Offline replay changed only the 19 STATUS responses in the 51-command export. All 245 offline and 63 PostgreSQL tests passed. Authentication and cellular registration still need a live M26 check. [Evidence, commands and results](stage_reports/15_RESULT_EN.md#m26-gsm-status-length)

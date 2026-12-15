@@ -15,6 +15,8 @@ The API accepts the original template identifiers `gsm-milenage-v1` and `usim-ak
 
 After a SIM SELECT (`A0 A4`), `9F xx` gives the available length. The terminal can request fewer bytes with a single GET RESPONSE. For example, DF_GSM offers 23 bytes. The M26 requests the 22 mandatory bytes with `A0 C0 00 00 16`. SoftSIM returns those bytes and `90 00`. Another GET RESPONSE requires a new selection. See [3GPP TS 51.011, clauses 9.1 (case 4) and 9.2.1](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf).
 
+GSM STATUS (`A0 F2 00 00 16`) requests the first 22 bytes of the current directory description. The card returns the same fields as a GSM SELECT of that directory. With an EF selected, STATUS reports its parent and keeps the EF selected. A request for 23 bytes also returns the optional reserved byte. See [3GPP TS 51.011, clauses 9.1, 9.2.1 and 9.2.2](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf). A periodic STATUS can check card presence. Use a fresh gateway report to check network registration.
+
 Template revision 2 uses direct-convention T=0 with ATR `3B 07 80 31 E0 73 F6 21 13`. The historical bytes identify EF_DIR, application selection and four logical channels. The modem sends the class byte on each command. A modem can try another class without a reset. The server never converts an unsuccessful authentication command into another authentication request.
 
 | Command header on the basic channel | Request | Result available through GET RESPONSE |

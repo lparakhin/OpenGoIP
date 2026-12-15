@@ -251,6 +251,7 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('a0d600000100'), b'\x98\x04')
         self.assertEqual(tx('a0b0000802'), b'\x94\x02')
         self.assertEqual(tx(bytes.fromhex('a088000010') + RAND), b'\x9f\x0c')
+        self.assertEqual(tx('a0c000000b'), b'\x6c\x0c')
         self.assertEqual(tx('a0c000000c'), GSM_RESULT + b'\x90\x00')
         self.assertEqual(tx('a0a40000027f10'), b'\x9f\x17')
         self.assertEqual(tx('a0a40000026f3c'), b'\x9f\x0f')
@@ -407,6 +408,25 @@ class CardApplicationsTests(unittest.TestCase):
         self.assertEqual(tx('00a4040c07a0000000871002'), OK)
         self.assertEqual(tx('80f2000000'), h('6c26'))
         self.assertEqual(len(tx('80f2000026')), 38 + 2)
+
+    def test_m26_gsm_status_returns_current_directory_without_changing_the_selected_file(self):
+        tx, h = self.tx, bytes.fromhex
+        for fid, ef in (('3f00', '2fe2'), ('7f20', '6f05'), ('7f10', '6f42')):
+            with self.subTest(directory=fid):
+                self.assertEqual(tx('a0a4000002' + fid), h('9f17'))
+                full = tx('a0c0000017')
+                self.assertEqual((len(full), full[4:6], full[-2:]), (25, h(fid), OK))
+                self.assertEqual(tx('a0f2000016'), full[:22] + OK)
+                self.assertEqual(tx('a0a4000002' + ef), h('9f0f'))
+                for _ in range(2):
+                    self.assertEqual(tx('a0f2000016'), full[:22] + OK)
+                    self.assertEqual(self.access[:2], ('status', '3F00' if fid == '3f00' else '3F00/' + fid.upper()))
+                self.assertEqual(tx('a0f2000017'), full)
+                self.assertEqual(self.applications.sim.current[-1], int(ef, 16))
+                self.assertEqual(tx('a0c000000f'), h('9400'))
+        self.assertEqual(tx('a0f20000'), h('6700'))
+        self.assertEqual(tx('a0f2000018'), h('6c17'))
+        self.assertEqual(tx('80f2000016'), h('6c22'))
 
     def test_sim_language_files_are_shared_by_path_but_distinct_from_usim_li(self):
         tx, h = self.tx, bytes.fromhex
