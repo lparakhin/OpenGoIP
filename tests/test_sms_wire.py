@@ -68,3 +68,30 @@ class SmsWireTests(unittest.TestCase):
         self.assertTrue(wire.gateway_concatenates('x' * 71, gateway))
         with self.assertRaises(ValueError):
             wire.segments('x' * 1501, gateway)
+
+
+class FirmwareAssemblyTests(unittest.TestCase):
+    COMPLETE = ('Welcome to the MTS network! For the number 3526*******3299 Internet and SMS are blocked '
+                'for 24 hours. To unblock it, turn off Wi-Fi, VPN and pass verification using '
+                'http://visit.mts.ru or by phone +79150102243')
+
+    def test_partial_assembly_items(self):
+        self.assertIsNone(wire.firmware_parts(self.COMPLETE))
+        self.assertEqual(wire.firmware_parts(' [SMS1 missed] tail [SMS3 missed] '),
+                         ((1, None), (None, 'tail'), (3, None)))
+
+    def test_repeated_last_part_matches_the_complete_message(self):
+        # Field report: the second RECEIVE repeated only the last part of the first one.
+        repeated = ' [SMS1 missed] ation using http://visit.mts.ru or by phone +79150102243'
+        self.assertTrue(wire.repeats_assembled_parts(repeated, self.COMPLETE))
+        self.assertTrue(wire.repeats_assembled_parts(repeated + ' (2)', self.COMPLETE))
+        self.assertTrue(wire.repeats_assembled_parts('Welcome to the MTS network! [SMS2 missed] ', self.COMPLETE))
+
+    def test_new_or_unrelated_parts_are_not_repeats(self):
+        self.assertFalse(wire.repeats_assembled_parts(self.COMPLETE, self.COMPLETE))
+        self.assertFalse(wire.repeats_assembled_parts(' [SMS1 missed] new text', self.COMPLETE))
+        # A matching fragment that is not at the end of the earlier text is a different last part.
+        self.assertFalse(wire.repeats_assembled_parts(' [SMS1 missed] Internet and SMS', self.COMPLETE))
+        self.assertFalse(wire.repeats_assembled_parts(' [SMS1 missed] [SMS2 missed] ', self.COMPLETE))
+        self.assertFalse(wire.repeats_assembled_parts(' [SMS1 missed] +79150102243',
+                                                      ' [SMS1 missed] +79150102243'))

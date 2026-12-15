@@ -56,6 +56,8 @@ S, server do_recv0804fc42 takes the basic and extended form:
 
 The square brackets here are optional fields, not wire bytes. msg – the remainder datagram. `;`, `:`, LF inside msg are not new metadata. senttime, the device-reported value; keep original timezone/unknown separate from server_received_at. Legacy original parser uses positional fields and optional smsc/senttime; the new parser may be more stable, but must accept confirmed variants without fictitious mandatory fields.
 
+The firmware joins the parts of a concatenated SMS before it sends RECEIVE. A part that is absent when the assembly closes appears as ` [SMS<n> missed] `. The datagram has no UDH, reference or part count, so the server cannot join parts itself. If the network delivers a part again after the firmware sent the complete text, the firmware sends a second RECEIVE with the other parts marked missed. The native receiver does not save such a RECEIVE when every present fragment matches, at the same position, an incoming message from the same line and sender in the last hour. It acknowledges the datagram and records `sms_parts_repeated` in the connection log. [Inbound assembly](../research/firmware_analysis/results/gs_ata/annotated/000374fc_save_long_sms.c) · [Receiver](../goipcontrol/native_sms.py)
+
 Answer: `RECEIVE <seq> OK` or `RECEIVE <seq> ERROR <detail>`. S: GS ACK branch disassembles keyword,seq,status and removes pending item by seq; found branch does not require strictly OK. Requirement R: do not send ERROR in the expectation that the device will necessarily repeat the event. If you can not save the event temporarily, do not give a successful confirmation; at permanent rejection, consider the probability of deletion by device.
 
 S, report_sms_deliver00044288:
