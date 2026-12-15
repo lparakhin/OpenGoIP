@@ -132,6 +132,8 @@ The Linux Remote SIM listener resets an expired bank TCP socket when output is p
 
 SoftSIM can start a new card session after the gateway reconnects during read-only startup. An identity read, authentication, or update ends automatic startup recovery. **Retry** creates a fresh assignment for a closed SoftSIM exchange with an unknown outcome. [Stage report](stage_reports/15_RESULT_EN.md#softsim-recovery-after-a-read-only-startup)
 
+The [SoftSIM APDU log](SOFTSIM_LAB_EN.md#inspect-the-apdu-sequence-for-a-card-session) can filter commands with errors and sequences that need review. The line trace also shows protocol notes. The text export keeps all retained rows, session command numbers and notes. [Stage report](stage_reports/15_RESULT_EN.md#softsim-apdu-protocol-notes)
+
 The listener can close a silent physical slot during a card exchange and wait for a new connection. The USSD form shows the current line and the reason it cannot send. The TCP and UDP checks use simulated equipment. [Stage report](stage_reports/15_RESULT_EN.md#silent-sim-bank-slot-and-ussd-line-selection)
 
 The listener waits 60 seconds for activity on an authenticated GoIP TCP session. On Linux it resets the expired connection if the socket still has unacknowledged output. The VPS report shows active slots, SoftSIM and physical assignment history, and the served portal asset versions. Live SIM registration remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-goip-tcp-data-after-a-timeout)

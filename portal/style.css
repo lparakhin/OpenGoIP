@@ -34,6 +34,13 @@
 .softsim-apdus li[hidden]{display:none}
 .softsim-apdus li time,.softsim-apdus li small{display:block;color:var(--muted);font-variant-numeric:tabular-nums}
 .softsim-apdus li code{width:fit-content;font-size:11px}
+.apdu-note{display:block;grid-column:1/-1;padding:5px 8px;border-left:3px solid var(--amber);background:var(--bg);color:var(--ink);font-size:12px;line-height:1.5}
+.apdu-note b{color:var(--amber);margin-right:4px}
+.apdu-note[data-level="Info"]{border-color:var(--line)}
+.apdu-note[data-level="Info"] b{color:var(--muted)}
+.apdu-note[data-level="Anomaly"]{border-color:#d25a6c}
+.softsim-apdus .apdu-note small,.card-exchange .apdu-note small{display:inline-block;margin:0 0 0 4px;font-size:11px}
+.card-exchange .apdu-note{margin-top:5px}
 @media(max-width:640px){
   .softsim-apdus li{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
   .softsim-apdus li code{max-width:100%}
@@ -41,6 +48,7 @@
 .softsim-file-summary,.softsim-file-summary label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .softsim-file-summary{justify-content:space-between;margin:12px 0}
 .softsim-file-summary label,.softsim-file-summary input{width:auto;margin:0;cursor:pointer}
+.softsim-apdus .softsim-file-summary label{flex-wrap:nowrap}
 .softsim-file-summary input{accent-color:var(--teal)}
 .softsim-file-access{width:100%;margin-bottom:20px;table-layout:fixed}
 .softsim-file-access th,.softsim-file-access td{padding:10px 8px;vertical-align:top;white-space:normal;overflow-wrap:anywhere;background:transparent;border-color:var(--line)}
