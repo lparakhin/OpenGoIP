@@ -282,3 +282,7 @@ SSIM-12, SSIM-13, SIM-06, SIM-07. The M26 read EF.IMSI. Neither of the two new s
 ## GoIP PPTP control Echo timing
 
 SEC-03, OPS-04, SIM-06. In two TCP 1723 sessions the client sent FIN immediately after its second visible Echo Request. The [listener](../goipcontrol/pptp_server.py) now waits five extra seconds before it probes an idle connection with the observed GoIP start fields. The [stage report](stage_reports/15_RESULT_EN.md#pptp-control-echo-timing-for-goip) records the packet sequence and firmware evidence. `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` passed. Tunnel stability and cellular registration still require a gateway test.
+
+## G610 short CPHS name
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. The G610 read EF.IMSI twice. It then requested 10 bytes from the 8-byte file `7F20/6F18` four times. SoftSIM now declares and supplies 10 bytes under DF.GSM. The M26 can still read 8 bytes. The [stage report](stage_reports/15_RESULT_EN.md#g610-short-cphs-name) records the comparison of three sessions. Registration with the revised server still needs a hardware check.

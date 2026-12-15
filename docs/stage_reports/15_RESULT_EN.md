@@ -1431,3 +1431,34 @@ The [listener](../../goipcontrol/pptp_server.py) allows 65 seconds of control in
 * `python3 tools/check_dev.py` passed 190 unit tests, 60 protocol tests and the portal syntax check. `GOIP_TEST_MODULE=test_pptp bash tools/test_postgres.sh` passed 19 tests.
 * A loopback check used the listener on TCP 1723, a simulated PPP channel and the normal timers. Three clients each received both replies at 60 and 120 seconds without a simultaneous server request. An idle client with the GoIP fields received a probe at 65 seconds and disconnected at 95 seconds. The other idle client received a probe at 60 seconds and disconnected at 90 seconds.
 * For hardware verification, correlate the tunnel address with the control connection. Check successive Echo replies across at least two 120-second periods. Check the cellular registration report separately.
+
+## G610 short CPHS name
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. The operator identified the G610 as the source of the SoftSIM export at 20:55:54 UTC on 15 December 2026. All 57 commands used class `A0`. The export and the server events give the following sequence.
+
+| Commands or time (UTC) | Observation |
+|---|---|
+| 28–49 | The G610 continued after two missing SELECT targets, `6F19` and `7F66`. It read EF.IMSI at commands 33 and 42. |
+| 52–53 | The G610 selected `3F00/7F20/6F18` and retrieved the file description. The previous template specified 8 bytes. |
+| 54–57 | Each `A0 B0 00 00 0A` received `67 08`. The G610 repeated the same request at intervals of 5.865 to 5.954 seconds. The export ends here. |
+| 20:57:24–20:57:37 | The TCP reset belonged to the M26. The G610 requested the peer type and a new ATR on its previous port. The supplied events show no intervening GSM authentication or login on the G610. |
+
+[ETSI TS 102 221 V17.0.0](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/17.00.00_60/ts_102221v170000p.pdf), clause 8.6, reserves `6F1x` under DF.GSM for administrative use. [3GPP TS 51.011 V4.15.0](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf), clauses 9.2.3 and 9.4.6, covers READ BINARY and incorrect P3. The response `67 08` indicated the valid length for the previous file. The [card template](../../goipcore/softsim.py) now uses 10 unused bytes (`FF`) for this DF.GSM file. It retains CHV1 read access and ADM update access. The ADF.USIM file stays at 8 bytes. This change requires no migration of stored files.
+
+### Offline comparison
+
+The comparison used exported headers and paths with synthetic card data. Revision `1c7b1b13` reproduced all status words. The table shows changes to the T=0 responses for the same commands.
+
+| Export time (UTC) | Commands | Changes |
+|---|---:|---|
+| G610 20:55:54 | 57 | GET RESPONSE 53 reports size `00 0A`. Responses 54–57 each contain procedure byte `B0`, ten bytes of `FF` and `90 00`. |
+| M26 13:20:05 | 147 | Only the size in GET RESPONSE 145 changed. READ BINARY returned the same eight bytes and status. |
+| M26 20:34:31 | 139 | All UICC responses matched. |
+
+A synthetic RUN GSM ALGORITHM and GET RESPONSE after the first 10-byte read returned the expected public test vector. The gateway must still confirm that it continues past the read and registers on the network.
+
+### Verification
+
+* `python3 tools/check_dev.py` passed 191 unit tests, 60 protocol tests and the portal syntax check. The [card tests](../../tests/test_softsim.py) cover both file descriptions, reads of 8 and 10 bytes, a request for 11 bytes and update restrictions.
+* `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` passed 34 tests on PostgreSQL 17. The [Remote SIM test](../../tests_postgres/test_remote_sim_registration.py) checks the file size and the complete 10-byte T=0 read through the server.
+* `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` passed 16 tests on PostgreSQL 17.

@@ -593,9 +593,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 (140, 'a0a40000027f20', '9f17'),
                                 (141, 'a0a40000026f20', '9f0f'),
                                 (142, 'a0b0000009', 'b0010203ab05060708099000'),
-                                (143, 'a0a40000023f00', '9f17'),
-                                (144, 'a0a40000022fe2', '9f0f'),
-                                (145, 'a0b000000a', 'b0981000000000000000109000'),
+                                # G610 reads ten bytes of the short CPHS name.
+                                (143, 'a0a40000026f18', '9f0f'),
+                                (144, 'a0c000000f', 'c00000000a6f18040014ff44010200009000'),
+                                (145, 'a0b000000a', 'b0' + 'ff' * 10 + '9000'),
+                                (146, 'a0a40000023f00', '9f17'),
+                                (147, 'a0a40000022fe2', '9f0f'),
+                                (148, 'a0b000000a', 'b0981000000000000000109000'),
                             ):
                                 await send(0, sequence, bytes.fromhex(command))
                                 await data(bytes.fromhex(response))
@@ -603,7 +607,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             async with asyncio.timeout(3):
                                 while admin.get(new_path).json()['remote_sim_path'] != 'relay_confirming':
                                     await asyncio.sleep(0.02)
-                            gateway_report(146, imsi, 'LOGIN')
+                            gateway_report(149, imsi, 'LOGIN')
                             self.assertEqual(admin.get(new_path).json()['registration_state'], 'registered')
                             return
                         await send(0, 12, bytes.fromhex('a0a4000002'))

@@ -152,9 +152,11 @@ CHV1_ADM = b'\x14\xff\x44'
 def operator_files(parent):
     # Keep optional services inactive. No operator names or PLMN mappings
     # are provisioned. Profile 1 has no active forwarding or destination.
+    # G610 reads 10 bytes from DF.GSM. M26 reads 8 from either application.
+    short_name_size = 10 if parent == GSM else 8
     return (
         File(parent + (0x6F14,), 'EF_SPN_CPHS', b'\xff' * 16, sim_access=CHV1_ADM),
-        File(parent + (0x6F18,), 'EF_SPN_SHORT_CPHS', b'\xff' * 8, sim_access=CHV1_ADM),
+        File(parent + (0x6F18,), 'EF_SPN_SHORT_CPHS', b'\xff' * short_name_size, sim_access=CHV1_ADM),
         File(parent + (0x6FC5,), 'EF_PNN', b'\xff' * 160, record=16, sim_access=ALW_ADM),
         File(parent + (0x6FC6,), 'EF_OPL', b'\xff' * 40, record=8, sim_access=ALW_ADM),
         File(parent + (0x6FCB,), 'EF_CFIS', b'\x01\x00' + b'\xff' * 14, writable=True, record=16,
