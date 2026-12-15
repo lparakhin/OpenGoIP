@@ -211,7 +211,7 @@ def create(db,user,kind,body):
         create_call(db,user,ident,body)
         extra['job_id']=job(db,user,'call.dial',ident,{})
         if not admit_job(db,extra['job_id']):
-            raise APIError(409,'Select the GoIP-1 dial test profile in Hardware profile.')
+            raise APIError(409,'Dial tests need a GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26). Check the model and firmware in Hardware profile.')
     elif kind=='remotes':
         device=foreign(db,body,'device_id','devices',user=user);db.execute('INSERT INTO remotes(id,device_id,status,created_at) VALUES(?,?,?,?)',(ident,device,'waiting_adapter',created));extra['job_id']=job(db,user,'remote.open',ident,{'device_id':device})
     elif kind=='configs':

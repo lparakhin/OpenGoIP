@@ -8,7 +8,9 @@ from portal.resources import APIError
 
 GHSFVT_SMS_BENCH = 'ghsfvt-68-2-sms-bench'
 GHSFVT_DIAL_BENCH = 'ghsfvt-68-2-dial-bench'
-GHSFVT_IDS = (GHSFVT_SMS_BENCH, GHSFVT_DIAL_BENCH)
+# The same 68-9 SMS Server handlers serve the M26 branch. Radio control is G610 only.
+GHSFVT_M26_BENCH = 'ghsfvt-68-9-m26-bench'
+GHSFVT_IDS = (GHSFVT_SMS_BENCH, GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH)
 GHSFVT_ID_SQL = "p.id IN ('" + "','".join(GHSFVT_IDS) + "')"
 DEFAULT_PROFILE = sms_wire.Profile('native-sms-utf8')
 GHSFVT_PROFILE = sms_wire.Profile(

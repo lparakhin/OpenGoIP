@@ -1491,3 +1491,18 @@ The supplied session started at 2026-12-15 21:00:31 UTC. An offline comparison o
 * `python3 tools/check_dev.py` passed 191 unit tests, 60 protocol tests and the portal syntax check. `npm run check:portal` passed.
 * `npm run test:ui` and `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --ui` checked the [DOM and TXT output](../../tools/smoke_english_ui.mjs), including retained numbering, file structures, interrupted authentication, channel changes, length corrections and reset boundaries.
 * `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh --browser` ran 16 PostgreSQL tests and the [Chromium checks](../../tools/test_noc_browser.mjs). The filtered log showed three flagged commands. The download retained all eleven fixture rows. No live gateway commands were sent.
+
+## M26 dial test profile
+
+The operator's **New call** form for the M26 gateway showed **Select the GoIP-1 dial test profile in Hardware profile**. The built-in dial profile matched only model `GoIP-1 with G610` and firmware GHSFVT-1.1-68-2. **Hardware profile** hides built-in profiles, and a custom tested profile cannot add `call.dial`. A one-line GoIP-1 with firmware GHSFVT-1.1-68-9 and an M26 modem therefore had no way to enable dial tests.
+
+The SMS Server parser, the `DIAL` handler and the SMS and USSD formatters cited in [the dial test section](#physical-sim-registration-and-goip-1-dial-test) were read from the GHSFVT-1.1-68-9 package. They do not depend on the modem branch selected by `GSM_MODULE`. Schema 52 adds the static `ghsfvt-68-9-m26-bench` profile for model `GoIP-1 with M26` and firmware GHSFVT-1.1-68-9 with SMS, USSD and dial capabilities. The database trigger selects it for a one-line gateway with this firmware when the model is empty, `GoIP`, `GoIP-1`, `M26` or `GoIP-1 with M26`. A G610 model on this firmware keeps no automatic profile. The profile has no radio control capability, because those requests use G610 commands. It uses the native SMS code path, so SoftSIM routing keeps the enrolled Remote SIM profile. [Firmware modem selection](../../research/firmware_analysis/results/g1_smb_module/annotated/0000e01c_FUN_0000e01c.c#L72) · [DIAL parser](../../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L802)
+
+The **New call** hint and the `409` reply now name the supported model and firmware. **Hardware profile** shows the same list when a gateway has no profile.
+
+| Requirements | Verification |
+|---|---|
+| ACT-11, USSD-01, UI-02 | `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` passed 17 tests. The new test selects the M26 profile from firmware GHSFVT-1.1-68-9 and model `GoIP-1`, sends `get_gsm_state` and `DIAL`, records the gateway acknowledgment, refuses radio control and removes the profile after a G610 model change. The full PostgreSQL suite passed 190 tests. `test_remote_sim_registration` confirms that SoftSIM on the M26 still uses the enrolled Remote SIM profile. `python3 tools/check_dev.py` and `npm run check:portal` passed. |
+
+The test does not establish call setup on the M26 or acceptance by the mobile network. Confirm that the receiving telephone rings.
+

@@ -9,7 +9,7 @@ from goipcontrol import device_identity, gateway_listener, network_store
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.sms_live import NativeSms
-from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH, GHSFVT_SMS_BENCH
+from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH, GHSFVT_SMS_BENCH
 from goipcore.remote import RC4
 from goipcore.telemetry import EC25, modem_observation
 from portal.api import dispatch
@@ -221,7 +221,7 @@ class GatewayRegistrationTests(PostgresCase):
     def test_goip1_bench_profile_uses_modem_result_deadlines_and_native_multipart(self):
         self.exercise_gateway_communications(bench=True)
 
-    def native_bench(self, admin, profile):
+    def native_bench(self, admin, profile, *, model=None, firmware='GHSFVT-1.1-68-2'):
         headers = self.login(admin)
         self.configure(admin, headers, 'sms', 'fixture-sms-key')
 
@@ -232,7 +232,7 @@ class GatewayRegistrationTests(PostgresCase):
             return reply.json()
 
         write('devices/' + self.device, {
-            'model': 'GoIP-1 with G610' if profile else 'GoIP', 'firmware': 'GHSFVT-1.1-68-2', 'profile_id': profile,
+            'model': model or ('GoIP-1 with G610' if profile else 'GoIP'), 'firmware': firmware, 'profile_id': profile,
         }, expected=200, method='PATCH')
         line = admin.get('/api/v1/lines').json()['items'][0]['id']
         sim = write('sims', {'label': 'Native test SIM', 'imsi': '250010123456789'}, expected=200)['id']
@@ -295,6 +295,29 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute("UPDATE calls SET reply_until=clock_timestamp() WHERE id=?", (lost['id'],))
             self.assertEqual(worker.poll(), [])
             self.assertEqual(admin.get('/api/v1/calls/' + lost['id']).json()['status'], 'unknown')
+
+    def test_m26_firmware_selects_dial_profile_without_radio_control(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, None, model='GoIP-1', firmware='GHSFVT-1.1-68-9')
+            device = admin.get('/api/v1/devices/' + self.device).json()
+            self.assertEqual((device['model'], device['profile_id']), ('GoIP-1 with M26', GHSFVT_M26_BENCH))
+            report = admin.get('/api/v1/lines/' + line).json()
+            self.assertTrue(report['dial_ready'])
+            self.assertTrue(report['ussd_ready'])
+            call = write('calls', {'line_id': line, 'destination': '+79150000000', 'duration_seconds': 5}, expected=202)
+            [(packet, address)] = worker.poll()
+            verb, seq, key = packet.split()
+            self.assertEqual((verb, key, address), (b'get_gsm_state', b'fixture-sms-key', peer))
+            [packet] = worker.receive(b'get_gsm_state ' + seq + b' IDLE', peer)
+            self.assertTrue(packet.startswith(b'DIAL '))
+            worker.receive(b'DIAL ' + packet.split()[1] + b' ok', peer)
+            self.assertEqual(admin.get('/api/v1/calls/' + call['id']).json()['status'], 'accepted')
+            write('lines/' + line + '/radio', {'target': 'operator', 'action': 'scan'}, expected=409)
+
+            write('devices/' + self.device, {'model': 'GoIP-1 with G610'}, expected=200, method='PATCH')
+            device = admin.get('/api/v1/devices/' + self.device).json()
+            self.assertIsNone(device['profile_id'])
+            self.assertFalse(admin.get('/api/v1/lines/' + line).json()['dial_ready'])
 
     def test_radio_requires_current_sim_at_request_and_transmission(self):
         with self.client() as admin:
