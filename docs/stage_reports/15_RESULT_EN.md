@@ -1363,3 +1363,22 @@ The [PPTP input chain](../../deploy/native/opengoip-pptp) checks the authenticat
 | `python3 tools/check_dev.py` and `bash tools/check_pptp_systemd.sh` | All 244 offline tests and portal syntax passed. The systemd checks passed in Debian 13. |
 
 On the VPS, verify the reply direction and check the tunnel index during a full registration attempt. The test did not use a physical M26 or the VPS firewall.
+
+## M26 GSM STATUS length
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. The 15 December 2026 SoftSIM export started at 12:41:02 UTC. All 51 commands used class `A0`. The VPS recorded four echo requests and four outgoing replies. The binding remained active and the latest gateway report at 12:48:32 UTC indicated no cellular registration.
+
+| Commands | Observation |
+|---|---|
+| 1–9 | The M26 read 22 bytes of DF_GSM with GET RESPONSE. STATUS requested the same length and received `6C 17`. The successful read of EF_ICCID accounts for the card identity event. |
+| 19, 28–32 | STATUS again requested 22 bytes of DF_GSM. SELECT of EF_VMWI_CPHS and its GET RESPONSE succeeded. After an 11.932 second gap, two more GET RESPONSE commands found no pending response. READ BINARY succeeded on the selected EF. |
+| 33–51 | The M26 selected DF_TELECOM and read its full 23-byte description. All 17 subsequent STATUS commands requested 22 bytes. There was no EF_IMSI read or RUN GSM ALGORITHM request in the export. |
+
+[3GPP TS 51.011](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf), clauses 9.1 (case 2a), 9.2.1 and 9.2.2 define the data returned for GSM STATUS. The [card engine](../../goipcore/softsim.py) supplies the requested prefix for GSM STATUS and the existing GSM SELECT response. The selected EF stays current. UICC STATUS and authentication still require their own response lengths. The change does not replay a consumed GET RESPONSE.
+
+Offline replay used the exported headers and file paths with synthetic card data. The previous revision matched all 51 status words. The new revision changed only the 19 GSM STATUS responses. Each T=0 response contained `F2`, the 22 requested bytes for the correct directory and `90 00`. The separate replay of 141 commands from the previous capture retained the short GSM GET RESPONSE fix and all 139 UICC response lengths and status words. The capture cannot establish why the two extra GET RESPONSE requests arrived. Check the subsequent identity reads, authentication and registration on hardware.
+
+### Verification
+
+* `python3 tools/check_dev.py` passed 185 unit tests, 60 protocol tests and the portal syntax check. The [card tests](../../tests/test_softsim.py) cover repeated polls under MF, DF_GSM and DF_TELECOM with a selected EF, full responses and exact length checks for authentication.
+* `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` passed 34 tests on PostgreSQL 17. The [native relay test](../../tests_postgres/test_remote_sim_registration.py) checks two consecutive 22-byte T=0 reads of DF_TELECOM. The same command with `test_softsim_integration` and `test_subscription_activity` passed 15 and 14 tests.

@@ -480,7 +480,10 @@ class CardEngine:
                     return self.output(command, tlv(0x84, USIM_AID))
             elif command.p1 or command.p2:
                 return b'\x6a\x86'
-            return self.output(command, self.describe(current if current.directory else self.template.locate(current.path[:-1])))
+            # TS 51.011 §§9.2.1–2. GSM STATUS returns the current MF/DF
+            # descriptor. The terminal can read just the 22 mandatory bytes.
+            directory = current if current.directory else self.template.locate(current.path[:-1])
+            return self.output(command, self.describe(directory), allow_prefix=self.gsm)
         if command.ins == 0x88:
             return self.authenticate(selection, state, current, command)
         if command.ins in (0xB0, 0xD6, 0xB2, 0xDC):
@@ -654,20 +657,19 @@ class CardEngine:
             return b'\x6a\x86'
         if not selection.pending:
             return b'\x94\x00' if self.gsm else b'\x69\x85'
-        data = selection.pending
-        if self.gsm and selection.pending_kind == 'select':
-            # TS 51.011 §9.1, case 4. The ME can request a prefix of the
-            # SELECT response, e.g. only the 22 mandatory MF/DF bytes (§9.2.1).
-            data = data[:command.le]
-        outcome = self.output(command, data)
+        # TS 51.011 §9.1, case 4. Only allow a prefix for GSM SELECT.
+        outcome = self.output(command, selection.pending,
+                              allow_prefix=self.gsm and selection.pending_kind == 'select')
         if outcome.endswith(OK):
             selection.clear_pending()
         return outcome
 
     @staticmethod
-    def output(command, data):
+    def output(command, data, *, allow_prefix=False):
         if command.body or command.le is None:
             return b'\x67\x00'
+        if allow_prefix:
+            data = data[:command.le]
         if command.le != len(data):
             return bytes([0x6C, len(data) % 256])
         return data + OK
