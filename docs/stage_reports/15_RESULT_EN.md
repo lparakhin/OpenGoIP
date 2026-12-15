@@ -1326,3 +1326,33 @@ The last STATUS request arrived at 11:42:44.881 UTC. The response `6C 1E` reques
 | Offline replay and template comparison | The previous engine reproduced 137 of 137 status words from the new log. The current engine resolved all 89 recorded paths with adjusted GET RESPONSE lengths. A synthetic STATUS retry with length `26` returned the complete ADF FCP and `90 00`. All 32 SIM descriptors and contents matched the prior release. |
 
 A live registration on the M26 with this revision remains unverified. For the next check, correlate STATUS, AUTHENTICATE, the cellular report and any TCP close on the same connection. No test sent commands to a live gateway.
+
+## GSM response lengths in the M26 class A0 startup
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. The December 15 capture `M26-9011301.pcap` from line 9011301 contains one plain TCP session from 15:07:12 to 15:09:54 Moscow time. After the first ATR the M26 used GSM commands:
+
+| Time | Gateway | SoftSIM before this change |
+|---|---|---|
+| 15:07:40.482 | `A0 A4 00 00 02 7F20` | `9F 17` |
+| 15:07:41.005 | `A0 C0 00 00 16` | `6C 17` |
+| 15:07:41.505 | Second reset | ATR |
+
+After the second reset the modem used only UICC commands with CLA `00` and `80`. [TS 51.011, clause 9](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf) states that procedure bytes `61` and `6C` are not used with GSM commands. Case 2b permits a GET RESPONSE length that is less than or equal to the length in `9F xx`. Status `67 XX` gives the correct length for an incorrect P3. Status `6B 00` reports an incorrect P1 or P2. The M26 requested the 22 mandatory bytes of the GSM directory response. The card announced 23 bytes because it also returns the final RFU byte.
+
+The [card engine](../../goipcore/softsim.py) now applies these rules to CLA `A0`:
+
+* GET RESPONSE and STATUS with a shorter P3 return the first P3 bytes and `90 00`.
+* A longer P3 returns `67` with the correct length. READ RECORD with a wrong record length returns `67` with the record length.
+* STATUS with P3 `00` stages the directory response with `9F xx`.
+* A P1 or P2 error returns `6B 00`.
+
+UICC commands keep `61xx`, `6Cxx` and `6A 86` as specified in TS 102 221.
+
+The capture also shows the end of the UICC session. The last card command was `80 F2 00 00 00` at 15:09:03.834, and the card returned `6C 26`. The gateway acknowledged that reply and sent a `CSQ 26` module report at 15:09:09.272. It sent no A1 after 15:09:02. At 15:09:54.439 the server sent a TCP keepalive probe, and the gateway returned RST. The gateway sent no FIN in the capture. The module reports in the session (cmd 71) contained only `CSQ`, `operator` and `CCID` values. The capture does not identify why the gateway stopped the SIM client. TS 102 221 clause 7.3.1.1.5.1 requires `6C Luicc` for this UICC STATUS command. APDU10 showed the same response repeated without a disconnect.
+
+| Check | Result |
+|---|---|
+| `python3 tools/check_dev.py` | Passed. The [card tests](../../tests/test_softsim.py) cover the M26 `A0 C0 00 00 16` request, `67 xx`, `6B 00`, STATUS case 2b and the GSM record length. |
+| `test_softsim_integration` and `test_remote_sim_registration` against PostgreSQL 16 | 15 and 34 tests passed. |
+
+The M26 registration with the GSM command set needs a new hardware session.

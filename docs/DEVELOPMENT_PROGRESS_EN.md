@@ -262,3 +262,7 @@ SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. The UICC now returns an empty tag `88
 ## UICC directory responses and access rules
 
 SSIM-04, SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. The UICC template supplies EF_ARR under MF, DF_TELECOM and ADF_USIM. Directory status now includes the MF characteristics and local PIN2 status where applicable. All 85 UICC references passed the offline checks. The 63 PostgreSQL tests and DOM smoke test passed. The M26 trace from 15 December shows application initialization and a later TCP reset before this change. A new network registration check remains open. [Evidence, commands and results](stage_reports/15_RESULT_EN.md#uicc-directory-responses-and-access-rules)
+
+## GSM response lengths in the M26 class A0 startup
+
+SSIM-12, SSIM-13, SIM-06, SIM-07. The M26 capture shows `A0 C0 00 00 16` after `9F 17` and the SoftSIM reply `6C 17`, followed by a card reset and UICC commands. GSM commands no longer get `6C` or `61`. A shorter GET RESPONSE or STATUS returns the requested bytes, a longer P3 returns `67 xx`, and P1 or P2 errors return `6B 00`. The offline checks and the provider and relay PostgreSQL tests passed. Hardware registration remains unverified. [Capture, change and checks](stage_reports/15_RESULT_EN.md#gsm-response-lengths-in-the-m26-class-a0-startup)
