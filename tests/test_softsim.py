@@ -242,10 +242,22 @@ class CardEngineTests(unittest.TestCase):
         tx, state = self.run_card(GSM_TEMPLATE)
         self.assertEqual(tx('a0b0000009'), b'\x94\x00')
         self.assertEqual(tx('a0a40000027f20'), b'\x9f\x17')
-        self.assertEqual(tx('a0c0000016'), b'\x6c\x17')
         response = bytes.fromhex('000000007f200200000000000a9b00180400838a838a009000')
+        # TS 51.011, clause 9: no '6C' for GSM commands. The M26 asks for the
+        # 22 mandatory bytes after '9F 17'. A longer request gets '67 17'.
+        self.assertEqual(tx('a0c0000016'), response[:22] + b'\x90\x00')
+        self.assertEqual(tx('a0c0000017'), b'\x94\x00')
+        self.assertEqual(tx('a0a40000027f20'), b'\x9f\x17')
+        self.assertEqual(tx('a0c0000018'), b'\x67\x17')
         self.assertEqual(tx('a0c0000017'), response)
         self.assertEqual(tx('a0f2000017'), response)
+        self.assertEqual(tx('a0f2000016'), response[:22] + b'\x90\x00')
+        self.assertEqual(tx('a0f2000020'), b'\x67\x17')
+        # Case 2b: P3='00' gives the length with '9F'.
+        self.assertEqual(tx('a0f2000000'), b'\x9f\x17')
+        self.assertEqual(tx('a0c0000017'), response)
+        self.assertEqual(tx('a0f2010000'), b'\x6b\x00')
+        self.assertEqual(tx('a0c0010017'), b'\x6b\x00')
         self.assertEqual(tx('a0a40000026f07'), b'\x9f\x0f')
         self.assertEqual(tx('a0b0000009'), bytes.fromhex('0809101010325476989000'))
         self.assertEqual(tx('a0d600000100'), b'\x98\x04')
@@ -259,6 +271,8 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx(bytes.fromhex('a0dc0104b0') + record), b'\x90\x00')
         self.assertEqual(tx('a0b20104b0'), record + b'\x90\x00')
         self.assertEqual(tx('a0b20304b0'), b'\x94\x02')
+        self.assertEqual(tx('a0b2010410'), b'\x67\xb0')
+        self.assertEqual(tx('a0b2010500'), b'\x6b\x00')
         self.assertEqual(tx('a0200000'), b'\x6d\x00')
         self.assertEqual(tx('00b0000001'), b'\x6e\x00')
         self.assertEqual(tx('a0dc010405aa'), b'\x67\x00')
@@ -478,7 +492,7 @@ class CardApplicationsTests(unittest.TestCase):
         self.assertEqual(tx('00c000000e'), b'\x04' + GSM_RESULT[:4] + b'\x08' + GSM_RESULT[4:] + OK)
         self.assertEqual(self.kind, 'usim_gsm')
         self.assertIsNone(self.state.by_ind)
-        for cla, sw in ((0x04, '6882'), (0x40, '6881'), (0x10, '6e00'), (0x80, '6d00'), (0xA0, '6a86')):
+        for cla, sw in ((0x04, '6882'), (0x40, '6881'), (0x10, '6e00'), (0x80, '6d00'), (0xA0, '6b00')):
             self.assertEqual(tx(bytes([cla]) + AUTH_COMMAND[1:]), h(sw))
         self.assertEqual(tx(AUTH_COMMAND[:-1] + b'\x00'), h('9862'))
         self.assertEqual(tx('00c0000035'), h('6985'))

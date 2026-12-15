@@ -6,7 +6,7 @@ The `software_sim` provider supplies one card with SIM and USIM applications. Th
 
 | Application | Supported behavior |
 |---|---|
-| SIM | Select DF_GSM with CLA `A0`. The card stages a response with `9Fxx`. `RUN GSM ALGORITHM` accepts a 16-byte RAND. `GET RESPONSE` returns 4-byte SRES and 8-byte Kc. GSM authentication does not change SQN. |
+| SIM | Select DF_GSM with CLA `A0`. The card stages a response with `9Fxx`. GSM commands never get `61xx` or `6Cxx` ([TS 51.011, clause 9](https://www.etsi.org/deliver/etsi_ts/151000_151099/151011/04.15.00_60/ts_151011v041500p.pdf)). GET RESPONSE and STATUS with a shorter P3 return the first P3 bytes and `90 00`. A longer P3 returns `67 xx` with the correct length. STATUS with P3 `00` returns `9Fxx`. A P1 or P2 error returns `6B 00`. `RUN GSM ALGORITHM` accepts a 16-byte RAND. `GET RESPONSE` returns 4-byte SRES and 8-byte Kc. GSM authentication does not change SQN. |
 | USIM | Select the USIM by AID with CLA `00`. The card stages a response with `61xx`. For the GSM context (`P2=80`), `AUTHENTICATE` takes a length-prefixed RAND and returns length-prefixed SRES and Kc through `GET RESPONSE`. SQN stays unchanged. For the 3G context (`P2=81`), the card validates MAC-A and SQN with RAND and AUTN. A successful response includes Kc for GSM access. A synchronization failure returns AUTS. |
 
 The API accepts the original template identifiers `gsm-milenage-v1` and `usim-aka-v1`. Both support the two applications. Schema 50 adds an initial AKA watermark of zero to retained GSM profiles that have no watermark. It preserves existing watermarks, file contents, identifiers, and credentials. Do not recreate a profile or reset its SQN when moving the card to another gateway.

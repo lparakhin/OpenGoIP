@@ -419,6 +419,9 @@ class CardEngine:
     def __init__(self, template):
         self.template = template
         self.gsm = template.application == GSM
+        # TS 51.011, 9.4.6 uses '6B' for P1 or P2 errors. ISO/IEC 7816-4 and
+        # TS 102 221 use '6A 86' for the same error with UICC commands.
+        self.bad_p1_p2 = b'\x6b\x00' if self.gsm else b'\x6a\x86'
         if not self.gsm:
             # TS 31.102, 4.2.55 and 4.5.5. Reject an inconsistent template
             # before any APDU can use its rules. EF_ARR is immutable.
@@ -437,7 +440,7 @@ class CardEngine:
         if (command.cla, command.ins) == (0xA0 if self.gsm else 0x80, 0x10):
             # TS 102 223 TERMINAL PROFILE. No proactive command is pending.
             if command.p1 or command.p2:
-                return b'\x6a\x86'
+                return self.bad_p1_p2
             if not command.body or command.le is not None:
                 return b'\x67\x00'
             selection.terminal_profile = command.body
@@ -454,7 +457,7 @@ class CardEngine:
             if command.le not in (None, 256):
                 return b'\x67\x00'
             if command.p1:
-                return b'\x6a\x86'
+                return self.bad_p1_p2
             local_pin = command.p2 == 0x81 and selection.current[:2] == USIM
             if command.p2 != 1 and not local_pin:
                 return b'\x6a\x88'
@@ -469,7 +472,7 @@ class CardEngine:
             # termination without changing the selected file on this channel.
             if command.cla == 0x80:
                 if command.p1 not in (0, 1, 2) or command.p2 not in (0, 1, 0x0C):
-                    return b'\x6a\x86'
+                    return self.bad_p1_p2
                 if command.body:
                     return b'\x67\x00'
                 if command.p2 == 0x0C:
@@ -479,15 +482,20 @@ class CardEngine:
                         return b'\x69\x86'
                     return self.output(command, tlv(0x84, USIM_AID))
             elif command.p1 or command.p2:
-                return b'\x6a\x86'
-            return self.output(command, self.describe(current if current.directory else self.template.locate(current.path[:-1])))
+                return self.bad_p1_p2
+            status = self.describe(current if current.directory else self.template.locate(current.path[:-1]))
+            if self.gsm and command.le == 256 and len(status) < 256:
+                # TS 51.011, clause 9.1, case 2b. P3='00' requests output of
+                # unknown length. '9F' gives the length for GET RESPONSE.
+                return self.stage(selection, status, 'status')
+            return self.output(command, status)
         if command.ins == 0x88:
             return self.authenticate(selection, state, current, command)
         if command.ins in (0xB0, 0xD6, 0xB2, 0xDC):
             sfi = command.short_id
             if sfi is not None:
                 if sfi in (0, 31) or (command.ins in (0xB0, 0xD6) and command.p1 & 0x60):
-                    return b'\x6a\x86'
+                    return self.bad_p1_p2
                 current = self.short_file(self.directory(selection), sfi)
                 if current is None:
                     return b'\x6a\x82'
@@ -575,9 +583,9 @@ class CardEngine:
         by_name = not self.gsm and command.p1 == 4
         mode = command.p2 & ~0x43 if by_name else command.p2
         if mode not in ((0,) if self.gsm else (0, 4, 12)):
-            return b'\x6a\x86'
+            return self.bad_p1_p2
         if command.p1 != 0 and (self.gsm or command.p1 not in (1, 3, 4, 8, 9)):
-            return b'\x6a\x86'
+            return self.bad_p1_p2
         cwd = self.directory(selection)
         path = self.select_path(cwd, command)
         if path is None:
@@ -651,7 +659,7 @@ class CardEngine:
 
     def get_response(self, selection, command):
         if command.p1 or command.p2:
-            return b'\x6a\x86'
+            return self.bad_p1_p2
         if not selection.pending:
             return b'\x94\x00' if self.gsm else b'\x69\x85'
         outcome = self.output(command, selection.pending)
@@ -659,13 +667,19 @@ class CardEngine:
             selection.clear_pending()
         return outcome
 
-    @staticmethod
-    def output(command, data):
+    def output(self, command, data):
         if command.body or command.le is None:
             return b'\x67\x00'
-        if command.le != len(data):
-            return bytes([0x6C, len(data) % 256])
-        return data + OK
+        if command.le == len(data):
+            return data + OK
+        if self.gsm:
+            # TS 51.011, clause 9: '61' and '6C' are not used with GSM
+            # commands. GET RESPONSE can request fewer bytes than '9F'
+            # announced. A longer request gets '67' with the correct length.
+            if command.le < len(data):
+                return data[:command.le] + OK
+            return bytes([0x67, len(data) % 256])
+        return bytes([0x6C, len(data) % 256])
 
     def file_exchange(self, state, entry, command):
         if entry.directory:
@@ -684,15 +698,15 @@ class CardEngine:
         if record:
             mode = command.p2 & 7 if command.short_id is not None else command.p2
             if mode != 4 or not command.p1:
-                return b'\x6a\x86'
+                return self.bad_p1_p2
             offset = (command.p1 - 1) * entry.record
             if length != entry.record:
-                return bytes([0x6C, entry.record])
+                return bytes([0x67 if self.gsm else 0x6C, entry.record])
         else:
             if command.short_id is not None:
                 offset = command.p2
             elif command.p1 & 0x80:
-                return b'\x6a\x86'
+                return self.bad_p1_p2
             else:
                 offset = (command.p1 << 8) | command.p2
         if offset + length > len(entry.data):
@@ -709,7 +723,7 @@ class CardEngine:
         if not application_selected:
             return b'\x98\x08' if self.gsm else b'\x69\x85'
         if command.p1 or command.p2 not in ((0,) if self.gsm else (0x80, 0x81)):
-            return b'\x6a\x86'
+            return self.bad_p1_p2
         # A complete USIM case 4S APDU can specify a maximum Le.
         # T=0 omits it and retrieves the staged result with GET RESPONSE.
         if command.le not in (None, 256) and (self.gsm or command.le < (53 if command.p2 == 0x81 else 14)):
