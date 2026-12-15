@@ -173,7 +173,7 @@ class CardEngineTests(unittest.TestCase):
         self.assertEqual(tx('00b0000006'), bytes.fromhex('f00001f00002') + OK)
         self.assertEqual(tx('00b0900003'), b'\xff' * 3 + OK)
         self.assertEqual(tx('00d690000100'), b'\x69\x82')
-        for fid, size in (('6fc4', 128), ('6fcd', 17), ('6fd9', 15), ('6f14', 16), ('6f18', 8)):
+        for fid, size in (('6fc4', 128), ('6fcd', 17), ('6fd9', 15), ('6f14', 16), ('6f18', 10)):
             with self.subTest(file=fid):
                 self.assertEqual(tx('00a4080c047fff' + fid), OK)
                 self.assertEqual(tx(f'00b00000{size:02x}'), b'\xff' * size + OK)
@@ -496,7 +496,7 @@ class CardApplicationsTests(unittest.TestCase):
         for fid, first, records, access in (
             ('6f11', h('55'), 0, '11'), ('6f13', h('55'), 0, '11'),
             ('6f14', b'\xff' * 16, 0, '14'), ('6f16', h('020000'), 0, '14'),
-            ('6f18', b'\xff' * 8, 0, '14'), ('6fc5', b'\xff' * 16, 10, '04'),
+            ('6f18', b'\xff' * 10, 0, '14'), ('6fc5', b'\xff' * 16, 10, '04'),
             ('6fc6', b'\xff' * 8, 5, '04'), ('6fcb', h('0100') + b'\xff' * 14, 1, '11'),
             ('6fcd', b'\xff' * 17, 0, '14'),
         ):

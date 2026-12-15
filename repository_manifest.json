@@ -300,8 +300,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 45043,
-      "sha256": "6ae7dbb0c65e52fe68b0cbaec1d1aac82185f0216c25abd738fc337c14e08498"
+      "bytes": 45450,
+      "sha256": "49101bf4a67e1d3cc932350bcc536d99802aab555e3482ddb400596c6444aaf5"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -545,8 +545,8 @@
     },
     {
       "path": "docs/SOFTSIM_LAB_EN.md",
-      "bytes": 44292,
-      "sha256": "9421b339d145120f2c3a808bd1c1d9c4f245dff4775448ba9a5748f0767564c3"
+      "bytes": 44294,
+      "sha256": "a5f19c29315cb779a88138eba44b1ab4b5e8c1d335eac6de55cf677ee4cb948e"
     },
     {
       "path": "docs/SOFTSIM_REQUIREMENTS_EN.md",
@@ -735,8 +735,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 231505,
-      "sha256": "f5d4b00a865a67ac9153577e1f007eb82ebe118cb6b4efabe6526e69330c8fd9"
+      "bytes": 232628,
+      "sha256": "9921d25acc1fbdf9f870d7d77d2debc0528a200e3b608ae1412181b372252972"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1465,8 +1465,8 @@
     },
     {
       "path": "goipcore/softsim.py",
-      "bytes": 35038,
-      "sha256": "1d2b4f141d120f5362a3c8294523490ae33e4d4e2706cdc8db1470a877a3afad"
+      "bytes": 35196,
+      "sha256": "c9c8711077aa74b76c1665bbd02adf2afbb990d0fe0db9b7fbfc251a725fa7dd"
     },
     {
       "path": "goipcore/store.py",
@@ -131220,8 +131220,8 @@
     },
     {
       "path": "tests/test_softsim.py",
-      "bytes": 45289,
-      "sha256": "e1d4f26de40660bbc06c176bbc83de3c9bc3fba328ef09ebf371ffcd898ed37b"
+      "bytes": 45291,
+      "sha256": "27a78a3894621c8be5324996f343a185e08303c050bcce483db7a862951b737e"
     },
     {
       "path": "tests/test_subscription.py",
