@@ -286,3 +286,7 @@ SEC-03, OPS-04, SIM-06. In two TCP 1723 sessions the client sent FIN immediately
 ## G610 short CPHS name
 
 SSIM-12, SSIM-13, SIM-06, SIM-07. The G610 read EF.IMSI twice. It then requested 10 bytes from the 8-byte file `7F20/6F18` four times. SoftSIM now declares and supplies 10 bytes under DF.GSM. The M26 can still read 8 bytes. The [stage report](stage_reports/15_RESULT_EN.md#g610-short-cphs-name) records the comparison of three sessions. Registration with the revised server still needs a hardware check.
+
+## Repeated parts of a long incoming SMS
+
+SMS-06, SMS-01. The GoIP firmware joins long SMS parts before RECEIVE. A late copy of part 2 produced a second message `[SMS1 missed] …` after the complete message. The native receiver now ignores a partial RECEIVE whose fragments all repeat a message from the same line and sender in the last hour. It records `sms_parts_repeated`. [Stage report](stage_reports/15_RESULT_EN.md#repeated-parts-of-a-long-incoming-sms)

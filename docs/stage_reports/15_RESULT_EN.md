@@ -1462,3 +1462,13 @@ A synthetic RUN GSM ALGORITHM and GET RESPONSE after the first 10-byte read retu
 * `python3 tools/check_dev.py` passed 191 unit tests, 60 protocol tests and the portal syntax check. The [card tests](../../tests/test_softsim.py) cover both file descriptions, reads of 8 and 10 bytes, a request for 11 bytes and update restrictions.
 * `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` passed 34 tests on PostgreSQL 17. The [Remote SIM test](../../tests_postgres/test_remote_sim_registration.py) checks the file size and the complete 10-byte T=0 read through the server.
 * `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` passed 16 tests on PostgreSQL 17.
+
+## Repeated parts of a long incoming SMS
+
+SMS-06, SMS-01. An M26 line with SoftSIM received a two-part MTS message at 00:02. The portal showed the complete text. At 00:03 the portal showed a second message: `[SMS1 missed] ation using http://visit.mts.ru or by phone +79150102243`. This is the exact last part of the first message.
+
+The firmware assembles concatenated parts in `push_long_sms` and `save_long_sms`. It keys a slot by reference, part count and sender. It frees the slot after it emits the complete text. A late copy of part 2 opens a new slot. When the slot timer expires, the firmware formats the absent part 1 as ` [SMS1 missed] `. The RECEIVE datagram carries only the text, so the server could not see that the second datagram repeated a part. A late network repeat of a part is the probable cause. The cause of the repeat on the radio side is not confirmed. [push_long_sms](../../research/firmware_analysis/results/gs_ata/annotated/0003736c_push_long_sms.c) · [save_long_sms](../../research/firmware_analysis/results/gs_ata/annotated/000374fc_save_long_sms.c)
+
+`sms_wire.repeats_assembled_parts` parses the missed-part markers. A fragment at the start or end of the partial text must be at the same edge of the earlier text, and all fragments must occur in order. The [native receiver](../../goipcontrol/native_sms.py) compares a partial RECEIVE with the last 20 incoming messages from the same line and sender in the last hour. On a match it acknowledges the datagram, saves no message and records `sms_parts_repeated`. A partial text with a new fragment is saved as before. The SMS lab ledger is unchanged.
+
+Commands: `python3 tools/check_dev.py` passed. `tests_postgres.test_gateway_registration` passed on a local PostgreSQL 16 server (17 tests). The new PostgreSQL test fails without the receiver change. Remaining gap: the server still cannot join parts when the firmware itself emits two partial texts, because RECEIVE has no reference.

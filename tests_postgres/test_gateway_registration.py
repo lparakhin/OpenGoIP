@@ -683,6 +683,32 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertEqual(db.execute("SELECT peer_port FROM gateway_credentials WHERE protocol='sms'").fetchone()['peer_port'],
                                  1678)
 
+    def test_repeated_parts_of_a_saved_long_sms_do_not_create_a_message(self):
+        with self.client() as admin:
+            headers = self.login(admin)
+            self.configure(admin, headers, 'sms', 'fixture-sms-key')
+            key = bytes.fromhex('a1' * 32)
+
+            def receive(sequence, sender, text):
+                packet = (f'RECEIVE:{sequence};id:fixture-line;password:fixture-sms-key;'
+                          f'srcnum:{sender};msg:{text}').encode()
+                return gateway_listener.sms_registration(self.settings, key, packet, '127.0.0.1', 1679)
+
+            complete = ('Welcome to the MTS network! Internet and SMS are blocked for 24 hours. '
+                        'Pass verification using http://visit.mts.ru or by phone +79150102243')
+            repeated = ' [SMS1 missed] ation using http://visit.mts.ru or by phone +79150102243'
+            self.assertEqual(receive(30, 'MTS', complete), b'RECEIVE 30 OK')
+            self.assertEqual(receive(31, 'MTS', repeated), b'RECEIVE 31 OK')
+            self.assertEqual(receive(32, 'Other', repeated), b'RECEIVE 32 OK')
+            self.assertEqual(receive(33, 'MTS', ' [SMS1 missed] a different last part'), b'RECEIVE 33 OK')
+            inbox = admin.get('/api/v1/messages?direction=incoming').json()['items']
+            self.assertCountEqual([(item['sender'], item['text']) for item in inbox], [
+                ('MTS', complete), ('Other', repeated), ('MTS', ' [SMS1 missed] a different last part'),
+            ])
+            with Connection(self.settings) as db:
+                self.assertEqual(db.execute("SELECT count FROM device_connections WHERE reason='sms_parts_repeated'")
+                                 .fetchone()['count'], 1)
+
     def exercise_gateway_communications(self, *, bench):
         with self.client() as admin:
             headers = self.login(admin)
