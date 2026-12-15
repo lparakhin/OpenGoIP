@@ -38,7 +38,7 @@ These files are the initial laboratory image. A complete minimum image for a bas
 | MF | EF_ICCID `2FE2` and EF_PL `2F05`. The SMBT32 discovery table and reader establish a bank-side identity read. [Bank file table](../research/implementation_spec/evidence/smb_card_file_table.json) |
 | DF_GSM | EF_LP `6F05`, EF_IMSI `6F07`, EF_AD `6FAD`, EF_ACC `6F78`, EF_FPLMN `6F7B`, EF_LOCI `6F7E`, EF_Kc `6F20`, EF_PLMNsel `6F30`, EF_HPPLMN `6F31`, EF_BCCH `6F74`, EF_KcGPRS `6F52`, EF_LOCIGPRS `6F53`, EF_Phase `6FAE`, EF_eMLPP `6FB5`, EF_AAeM `6FB6`, and EF_SST `6F38`. EF_SST advertises local SMS storage and SMS parameters. [Card minimum and evidence](SOFTSIM_CARD_MINIMUM_EN.md) |
 | DF_TELECOM | EF_SMS `6F3C` holds two writable records. EF_SMSP `6F42` holds one 28-byte record with the default SMS service centre when configured. EF_SMSS `6F43` holds the last message reference and the memory capacity flag. GHSFVT and GST firmware can intercept some related modem operations locally. [GHSFVT patterns](../research/implementation_spec/evidence/v0_13/g1_local_select_patterns.json) |
-| MF and ADF_USIM | EF_DIR `2F00` advertises AID `A0000000871002`. The USIM template includes EF_LI `6F05` and EF_ECC `6FB7` under ADF_USIM. ADF_USIM also contains the identity and location files, EF_Keys `6F08`, EF_KeysPS `6F09`, EF_HPPLMN `6F31`, EF_UST `6F38`, EF_PLMNwAcT `6F60`, EF_PSLOCI `6F73`, EF_eMLPP, EF_AAeM, EF_SMS, EF_SMSP, and EF_SMSS. EF_UST enables SMS storage and SMS parameters. [USIM candidate files](SOFTSIM_CARD_MINIMUM_EN.md#6-proposed-initial-set-of-files) |
+| MF and ADF_USIM | EF_DIR `2F00` advertises AID `A0000000871002` and the application label `USIM`. The USIM template includes EF_LI `6F05` and EF_ECC `6FB7` under ADF_USIM. ADF_USIM also contains the identity and location files, EF_Keys `6F08`, EF_KeysPS `6F09`, EF_HPPLMN `6F31`, EF_UST `6F38`, EF_PLMNwAcT `6F60`, EF_PSLOCI `6F73`, EF_eMLPP, EF_AAeM, EF_SMS, EF_SMSP, and EF_SMSS. EF_UST enables SMS storage and SMS parameters. [USIM candidate files](SOFTSIM_CARD_MINIMUM_EN.md#6-proposed-initial-set-of-files) |
 | ADF_USIM/DF_GSM_ACCESS `5F3B` | EF_Kc `4F20` and EF_KcGPRS `4F52` are writable. Each starts with eight `FF` bytes and sequence number `07`. |
 
 EF_UST contains `01 0A 00 04 21 00 00 00 00 00 10 00 00 00 00 02`. It sets services 1, 10, 12, 27, 38, 85 and 122 and the required bit 33. Services 27 and 38 indicate GSM access and GSM security context. File control parameters give the short file identifier in tag `88`. An EF without a short file identifier has an empty tag `88`, because a terminal uses the five low FID bits when the tag is absent ([ETSI TS 102 221, clause 11.1.1.4.8](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/)). EF_ICCID has SFI `02` under MF. Resolve the identifier in the current directory. For example, in ADF_USIM the identifier `03` selects EF_AD and `07` selects EF_IMSI. The same access rules apply to both file addressing methods.
@@ -72,6 +72,12 @@ These optional services require the following files when their service bits are 
 
 Location files start with no temporary identity, a zero tracking area code and status `01` (not updated). The initial PLMN uses the IMSI and known MNC length. An unknown MNC length leaves the PLMN unset. NAS security records start with all bytes set to `FF`. The provider encrypts updates in the EF store. Diagnostics show the file access and status without the NAS key material.
 
+### USIM application selection
+
+Read the first EF_DIR record with `00 B2 01 F4 20` under MF. [3GPP TS 31.101, clause 13](https://www.etsi.org/deliver/etsi_ts/131100_131199/131101/16.02.00_60/ts_131101v160200p.pdf) requires an AID and a label for each 3GPP application. The card supplies the record from the template on each read. Existing profiles need no data migration.
+
+SELECT by DF name accepts the advertised AID or a prefix of that AID. The current profile uses only the seven-byte USIM prefix. An unlisted longer name returns `6A 82`. A full provider AID also identifies the country and application provider. See the [command table and SIM19 results](stage_reports/15_RESULT_EN.md#uicc-class-00-compatibility-review).
+
 ### M26 startup file access
 
 The APDU8 session shows the initial USIM reads and probes for phone book, mailbox, and CPHS files. The APDU9 session confirms reads of EF_ICCID, EF_DIR, EF_PL, EF_ECC, EF_LI, the global EF_PBR, and EF_VMWI_CPHS. It also shows an EF_CFIS probe and STATUS on DF_GSM. The session summary shows selection of EF_AD and has no read of EF_AD or EF_IMSI.
@@ -79,7 +85,7 @@ The APDU8 session shows the initial USIM reads and probes for phone book, mailbo
 | Target | Presence rule | SoftSIM initial contents | Standard READ / UPDATE |
 |---|---|---|---|
 | MF/EF_ICCID `2FE2` | Mandatory on a UICC | 10-byte packed decimal ICCID from the profile, with `F` padding as applicable | ALWAYS / NEVER |
-| MF/EF_DIR `2F00` | Required for a UICC that contains a selectable USIM | One 32-byte application template record for the configured USIM AID, with `FF` padding | ALWAYS / ADM |
+| MF/EF_DIR `2F00` | Required for a UICC that contains a selectable USIM | One 32-byte record. Template `61` contains AID `4F` and application label `50` (`USIM`). The remaining 15 bytes are `FF`. | ALWAYS / ADM |
 | MF/EF_PL `2F05` | Mandatory for UICC, optional for SIM | 2 bytes `FF FF`, an unused language entry | ALWAYS / PIN |
 | ADF_USIM `7FFF` | Required for USIM | Application AID `A0000000871002`. Select the application by name | Directory selection and status |
 | ADF_USIM/EF_ECC `6FB7` | Mandatory USIM file | One 4-byte unused record `FF FF FF FF` | ALWAYS / ADM |

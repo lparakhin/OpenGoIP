@@ -184,10 +184,12 @@ GSM_TEMPLATE = Template('gsm-milenage-v1', 'gsm-milenage', GSM, COMMON + (
     File(GSM + (0x6FB6,), 'EF_AAeM', bytes(1)),
     *sms_files(TELECOM),
 ))
+# TS 31.101 §13 requires both the AID and the application label in EF_DIR.
+USIM_DIRECTORY_RECORD = tlv(0x61, tlv(0x4F, USIM_AID) + tlv(0x50, b'USIM')).ljust(32, b'\xff')
 # The UICC file tree also exposes the SIM files under MF. The ADF has
 # separate paths for application-specific files with the same identifier.
 USIM_TEMPLATE = Template('usim-aka-v1', 'milenage-aka', USIM, GSM_TEMPLATE.files + (
-    File(MF + (0x2F00,), 'EF_DIR', tlv(0x61, tlv(0x4F, USIM_AID)).ljust(32, b'\xff'), record=32),
+    File(MF + (0x2F00,), 'EF_DIR', USIM_DIRECTORY_RECORD, record=32),
     File(TELECOM + (0x6F3A,), 'EF_ADN', ADN_RECORD, writable=True, record=len(ADN_RECORD)),
     *phonebook_files(TELECOM),
     File(USIM, 'ADF_USIM'), *identity_files(USIM),

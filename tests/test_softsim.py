@@ -125,10 +125,23 @@ class CardEngineTests(unittest.TestCase):
         select('7fff6f07')
         self.assertEqual(tx('00b0000009'), bytes.fromhex('0809101010325476989000'))
 
+    def test_usim_directory_advertises_the_selectable_aid_and_label(self):
+        tx, state = self.run_card(USIM_TEMPLATE)
+        record = tx('00b201f420')
+        self.assertEqual(record, bytes.fromhex('610f4f07a000000087100250045553494d') + b'\xff' * 15 + OK)
+        aid = record[4:4 + record[3]]
+        # A longer, unadvertised DF name is not a prefix of this AID.
+        self.assertEqual(tx(bytes.fromhex('00a4040c10') + aid + bytes(9)), b'\x6a\x82')
+        self.assertEqual(tx('00b0870009'), b'\x6a\x82')
+        self.assertEqual(tx(AUTH_COMMAND), b'\x69\x85')
+        self.assertEqual(state.last, WATERMARK - 1)
+        self.assertEqual(tx(bytes.fromhex('00a4040c07') + aid), OK)
+        self.assertEqual(tx('80f2000109'), b'\x84\x07' + aid + OK)
+        self.assertEqual(tx('00b0870009'), imsi_file('001010123456789') + OK)
+
     def test_usim_short_ids_are_scoped_and_preserve_access_conditions(self):
         tx, state = self.run_card(USIM_TEMPLATE)
         self.assertEqual(tx('00b0870009'), b'\x6a\x82')
-        self.assertEqual(tx('00b201f420')[:4], bytes.fromhex('61094f07'))
         self.assertEqual(tx('00a4040c07a0000000871002'), b'\x90\x00')
         self.assertEqual(tx('00b2010c04'), b'\xff' * 4 + b'\x90\x00')
         self.assertEqual(tx('00b0870009'), imsi_file('001010123456789') + b'\x90\x00')
@@ -267,7 +280,7 @@ class CardEngineTests(unittest.TestCase):
         tx, state = self.run_card(USIM_TEMPLATE)
         self.assertEqual(tx(AUTH_COMMAND), b'\x69\x85')
         self.assertEqual(tx('00a4000c022f00'), b'\x90\x00')
-        self.assertEqual(tx('00b2010420')[:11], bytes.fromhex('61094f07a0000000871002'))
+        self.assertEqual(tx('00b2010420'), tx('00b201f420'))
         self.assertEqual(tx('00a40000027fff'), b'\x6a\x82')
         response = tx('00a4040407a0000000871002')
         self.assertEqual(response[0], 0x61)
@@ -579,7 +592,32 @@ class ShortFileIdentifierTests(unittest.TestCase):
         self.assertEqual(self.tx('00a4040c07a0000000871002'), OK)
         # EF_SMSP 6F42, EF_EXT6 6FC8 and EF_CFIS 6FCB would otherwise imply
         # SFI 02, 08 and 0B, which belong to EF_LI, EF_Keys and EF_LOCI.
-        for path in ('7fff6f42', '7fff6fc8', '7fff6fcb', '7fff6fc4'):
+        for path, read, expected in (
+            ('7fff6f42', '00b0820002', b'\xff\xff'),
+            ('7fff6fc8', '00b0880021', b'\x07' + b'\xff' * 32),
+            ('7fff6fcb', '00b08b000b', b'\xff' * 10 + b'\x01'),
+        ):
             with self.subTest(path=path):
                 fcp = self.fcp(path)
                 self.assertTrue(fcp.endswith(bytes.fromhex('8800')), fcp.hex())
+                self.assertEqual(self.tx(read), expected + OK)
+        self.assertTrue(self.fcp('7fff6fc4').endswith(bytes.fromhex('8800')))
+
+    def test_m26_get_response_after_two_selects_returns_the_last_fcp(self):
+        self.assertEqual(self.tx('00a4040c07a0000000871002'), OK)
+        # SIM19 ended with three pairs of SELECTs. The two FCPs in each
+        # pair now have equal lengths. Check the FID in the response.
+        for first, last, length in (
+            ('7f105f3a4f3a', '7fff6fb7', '1b'),
+            ('7fff6fcd', '7fff6f43', '18'),
+            ('7fff6fc6', '7fff6f42', '1b'),
+        ):
+            with self.subTest(first=first, last=last):
+                for path in (first, last):
+                    sw = self.tx(f'00a40804{len(path) // 2:02x}' + path)
+                    self.assertEqual(sw, bytes.fromhex('61' + length))
+                if last == '7fff6fb7':
+                    self.assertEqual(self.tx('00c0000019'), bytes.fromhex('6c1b'))
+                response = self.tx('00c00000' + length)
+                self.assertEqual(response[-2:], OK)
+                self.assertIn(bytes.fromhex('8302' + last[-4:]), response[:-2])

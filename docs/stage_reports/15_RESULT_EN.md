@@ -1241,9 +1241,9 @@ A new hardware session is necessary to verify the modem's next selections. No ne
 
 ## UICC class 00 compatibility review
 
-SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. A gateway with a different modem sends UICC commands with CLA `00` and the operator reported no authentication. This review compares the CLA `A0` and CLA `00` paths through the [T=0 adapter](../../goipcontrol/native_softsim.py), the [provider](../../goipcontrol/softsim_lab.py) and the [card engine](../../goipcore/softsim.py). No APDU log from the new gateway was available for this review.
+SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. The M26 uses UICC commands with CLA `00`. The operator reported no cellular registration in SIM19. This review compares the CLA `A0` and CLA `00` paths through the [T=0 adapter](../../goipcontrol/native_softsim.py), the [provider](../../goipcontrol/softsim_lab.py) and the [card engine](../../goipcore/softsim.py).
 
-`CardApplications.resolve` sends CLA `A0` to the SIM application and CLA `00`-`03` and `80`-`83` to the UICC channels. CLA `00` commands use the UICC status words (`61xx`, `6Cxx`, `6A82`, `6985`). The table gives the result of each UICC command on the basic channel.
+`CardApplications.resolve` sends CLA `A0` to the SIM application and CLA `00`-`03` and `80`-`83` to the UICC channels. CLA `00` commands use the UICC status words (`61xx`, `6Cxx`, `6A82`, `6985`). The table gives the results for the reviewed commands on the basic channel.
 
 | Command | CLA `00`/`80` result |
 |---|---|
@@ -1256,27 +1256,46 @@ SSIM-12, SSIM-13, SSIM-14, SIM-06, SIM-07. A gateway with a different modem send
 | AUTHENTICATE `00 88 00 80` and `00 88 00 81` | Supported when ADF_USIM is active and the current directory is the ADF or a subdirectory, as TS 31.102 clause 7.1.1 requires. Otherwise `69 85`. |
 | TERMINAL CAPABILITY `80 AA`, ENVELOPE `80 C2`, FETCH, SEARCH RECORD, INCREASE | `6D 00` |
 
-The CLA `A0` path has the same file content, a separate selection and a separate pending response. A modem that uses CLA `00` does not need CLA `A0` for authentication.
+The CLA `A0` path shares the files at common paths. It has a separate selection and a separate pending response. A modem that uses CLA `00` does not need CLA `A0` for authentication.
 
-### Change
+### Changes
 
-The FCP of an EF that had no short file identifier omitted tag `88`. ETSI TS 102 221 clause 11.1.1.4.8 then gives the five low FID bits as the SFI. A terminal could address the wrong file. For example, EF_SMSP `6F42` implied SFI `02` (EF_LI), EF_EXT6 `6FC8` implied SFI `08` (EF_Keys) and EF_CFIS `6FCB` implied SFI `0B` (EF_LOCI). EF_ICCID did not resolve its standard SFI `02`. The card engine now returns an empty tag `88` for an EF without an SFI and maps SFI `02` under MF to EF_ICCID. SIM responses with CLA `A0` do not change. The FCP of an EF without an SFI is two bytes longer.
+The FCP of an EF that had no short file identifier omitted tag `88`. ETSI TS 102 221 clause 11.1.1.4.8 then gives the five low FID bits as the SFI. A terminal could address the wrong file. For example, EF_SMSP `6F42` implied SFI `02` (EF_LI), EF_EXT6 `6FC8` implied SFI `08` (EF_Keys) and EF_CFIS `6FCB` implied SFI `0B` (EF_LOCI). EF_ICCID did not resolve its standard SFI `02`. The card engine now returns an empty tag `88` for an EF without an SFI and maps SFI `02` under MF to EF_ICCID. SIM responses with CLA `A0` do not change. The FCP of an EF without an SFI is two bytes longer. The EF_ICCID FCP is three bytes longer because it includes `88 01 10`.
+
+[3GPP TS 31.101, clause 13](https://www.etsi.org/deliver/etsi_ts/131100_131199/131101/16.02.00_60/ts_131101v160200p.pdf) requires both the AID and the application label in EF_DIR. The application template now contains `4F 07 A0000000871002` and `50 04 5553494D` (USIM). The length of template `61` is `0F`. The 32-byte record ends with 15 bytes of `FF`. It has no path object.
+
+### SIM19 trace before these changes
+
+The operator supplied 85 APDU headers and results for the reset at 22:29:45 UTC on 14 December 2026. Command 11 (`00 A4 04 0C 07`) selected ADF_USIM with `90 00`. The modem read EF_IMSI by SFI `07`. The command `00 B0 88 00 21` read EF_Keys by SFI `08`. The log contains no AUTHENTICATE command (INS `88`) and no file update.
+
+After a gap of 12.221 seconds the modem read EF_SMSP three times by record number. All three reads returned `90 00`. The next three GET RESPONSE requests each followed two SELECT commands. In each pair the requested length matched the first file. The second SELECT replaced the pending response.
+
+| Commands | SELECT order | Recorded GET RESPONSE result |
+|---|---|---|
+| 75–78 | EF_ADN, EF_ECC | `6C 1B`, then `90 00` with the corrected length |
+| 79–82 | EF_SPDI, EF_SMSS | `6C 16`, then `90 00` with the corrected length |
+| 83–85 | EF_OPL, EF_SMSP | `6C 19`. The trace ends here. |
+
+The old engine at `64dd0fd2` reproduced all 85 status words offline. The replay used the recorded paths, the template AID and synthetic terminal profile data. With the new engine, the replay used the latest announced length and omitted unnecessary length retries. All 56 recorded paths matched. Each retrieved FCP identified the last selected file. The two files in each pair now have equal FCP lengths. A successful length check alone cannot establish which file the modem expected.
 
 ### Remaining differences
 
-These differences have no hardware evidence of a failure. They need the APDU log of the affected session.
+SIM19 does not establish that any of these differences prevented registration.
 
-* The AID is 7 bytes. A modem that selects a full 16-byte USIM AID gets `6A82`.
-* The DF and ADF FCP have no security attribute (`8B`, `8C` or `AB`). The MF FCP has no proprietary template `A5` with UICC characteristics.
-* The ATR has no `T=15` global bytes and no supply voltage class indicator.
-* The PIN status template contains only key reference `01`. A query for PIN2 (`81`) or the universal PIN (`11`) returns `6A88`.
+* The template advertises the seven-byte USIM prefix. [ETSI TS 101 220, clause 4.2 and annexes E and F](https://www.etsi.org/deliver/etsi_ts/101200_101299/101220/16.00.00_60/ts_101220v160000p.pdf) defines the country and provider fields of a full identifier. The profile has no provider suffix. [ETSI TS 102 221, clause 8.5.1.2](https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/17.00.00_60/ts_102221v170000p.pdf) permits the terminal to shorten the name on the right. A longer unlisted AID returns `6A82`.
+* The MF, DF and ADF responses lack security attributes. ETSI TS 102 221, table 11.3, requires exactly one of `8B`, `8C` and `AB`. It also puts the ADF name `84` before the life cycle status `8A`. The current engine returns these in reverse order. For MF, the `A5` template must include UICC characteristics `80` and supported system commands `87`. SIM19 shows a successful GET RESPONSE for ADF_USIM at command 19 and further reads. It has no request for the MF FCP.
+* TS 31.101 requires access rule references in tag `8B` for 3GPP files (clause 9.6). It also requires EF_ARR (`2F06`) and EF_UMPC (`2F08`) under MF (clause 13). [TS 31.102, clause 4.2.55](https://www.etsi.org/deliver/etsi_ts/131100_131199/131102/16.08.00_60/ts_131102v160800p.pdf) also requires EF_ARR (`6F06`, SFI `17`) under ADF_USIM. Offline SELECTs for all three files returned `6A 82`. SIM19 contains no such request. The template uses compact attributes on EFs. Adding a reference requires actual records that agree with the access checks.
+* The ATR has no `T=15` global interface bytes or supply voltage class indicator. See ETSI TS 102 221, clauses 6.2.1, 6.3.0 and 6.9. The 85 APDUs show that the modem proceeded past reset. A Remote SIM trace cannot establish the electrical conditions at the modem.
+* The PIN status template reports only reference `01`. TS 31.101, clause 9.6, specifies PIN and PIN2 for a 3GPP application. Universal PIN replacement applies to a multi-verification capable UICC. Offline counter queries for `81` and `11` returned `6A 88`. SIM19 commands 22 and 23 queried only `01` and returned the remaining counts of 3 and 10 (`63 C3`, `63 CA`).
 
 ### Verification
 
 | Check | Result |
 |---|---|
-| `python3 tools/check_dev.py` | Passed. The two new [card tests](../../tests/test_softsim.py) check tag `88` for every EF of the UICC tree, EF_ICCID by SFI and the former SFI collisions. They fail on the previous card engine. |
-| `GOIP_TEST_MODULE=test_softsim_integration` and `test_subscription_activity` against PostgreSQL 16 | 15 and 14 tests passed. |
-| `GOIP_TEST_MODULE=test_remote_sim_registration` against PostgreSQL 16 | 31 of 34 tests passed in the first run. The three failures expected the shorter FCP length for eight EFs without an SFI. After the expected values were updated, the three tests passed. |
+| `python3 tools/check_dev.py` | 178 unit tests, 60 protocol tests and the portal syntax check passed. The [card tests](../../tests/test_softsim.py) cover the directory, AID selection, SFI scope, empty tag `88` and consecutive SELECT commands. |
+| Template comparison with `64dd0fd2` | All 32 SIM descriptors and contents were identical. Of 81 UICC descriptors, 42 grew by two bytes, EF_ICCID grew by three and 38 were unchanged. Only the EF_DIR record content changed. |
+| `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` | 34 tests passed on PostgreSQL 17. |
+| `GOIP_TEST_MODULE=test_softsim_integration bash tools/test_postgres.sh` | 15 tests passed on PostgreSQL 17. |
+| `GOIP_TEST_MODULE=test_subscription_activity bash tools/test_postgres.sh` | 14 tests passed on PostgreSQL 17. |
 
-Registration on the new gateway remains unverified. The next check needs the APDU log of a card session from that gateway with the status word of each command.
+Registration on the M26 remains unverified. In a new session, check the last selected file, the first AUTHENTICATE request, its GET RESPONSE and the subsequent cellular report separately.
