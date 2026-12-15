@@ -139,7 +139,7 @@ The APDU14 capture shows successful reads of EF_IMSI and EF_UST. The modem also 
 | EF_OPL `6FC6`, SFI `1A` | Service 46, operator PLMN list | 5 unused records of 8 bytes | ALWAYS / ADM |
 | EF_SPDI `6FCD`, SFI `1B` | Service 51, service provider display information | 17 bytes of `FF` | PIN / ADM |
 | EF_EHPLMN `6FD9`, SFI `1D` | Service 71, equivalent home PLMNs | 5 unused entries of 3 bytes | PIN / ADM |
-| CPHS names `6F14`, `6F18` | Legacy compatibility probes | 16 and 8 bytes of `FF` | Read only in this profile |
+| CPHS names `6F14`, `6F18` | Legacy compatibility probes | 16 and 10 bytes of `FF` | Read only in this profile |
 
 An unused record or entry contains only `FF`. The optional services remain disabled in EF_UST. The two CPHS names are compatibility files outside the USIM service table. TS 31.102 specifies the USIM file structures. The [TCA profile templates and access rule records](https://github.com/osmocom/pysim/blob/master/pySim/esim/saip/templates.py) give the reference values for this profile. See also [TS 31.102](https://www.3gpp.org/dynareport/31102.htm) and [CPHS file identifiers](https://github.com/LineageOS/android_frameworks_opt_telephony/blob/lineage-22.2/src/java/com/android/internal/telephony/uicc/IccConstants.java).
 
@@ -266,7 +266,7 @@ The SIM interface (`A0`) and UICC interface (`00`) share each exact path below M
 | `7F20/6F05` | EF.LP, mandatory for SIM | One unused language code, `FF` | ALWAYS / CHV1 |
 | `7F20/6F11`, `7F20/6F13` | CPHS voice message and forwarding flags | One byte each, `55` | CHV1 / CHV1 |
 | `7F20/6F16` | CPHS information | `02 00 00` for phase 2 with no active services | CHV1 / ADM |
-| `7F20/6F14`, `7F20/6F18` | CPHS operator name and short name | 16 and 8 bytes of `FF` | CHV1 / ADM |
+| `7F20/6F14`, `7F20/6F18` | CPHS operator name and short name | 16 and 10 bytes of `FF` | CHV1 / ADM |
 | `7F20/6FC5`, `7F20/6FC6` | EF.PNN and EF.OPL, optional. EF.OPL requires EF.PNN. | Ten 16-byte and five 8-byte records, respectively. All bytes are `FF`. | ALWAYS / ADM |
 | `7F20/6FCB` | EF.CFIS, optional | One record with `01 00` and 14 bytes of `FF`. Profile 1 has no active forwarding. | CHV1 / CHV1 |
 | `7F20/6FCD` | EF.SPDI, optional | 17 bytes of `FF`. The issuer has supplied no PLMN list for name display. | CHV1 / ADM |
