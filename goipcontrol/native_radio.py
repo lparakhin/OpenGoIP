@@ -2,6 +2,7 @@
 
 from collections import deque
 from dataclasses import dataclass, field
+from datetime import datetime
 import hmac
 import json
 from time import monotonic
@@ -99,6 +100,7 @@ class Run:
     echo: bool = False
     lines: list = field(default_factory=list, repr=False)
     observation: dict = field(default_factory=dict)
+    registration_at: datetime | None = None
     format_changed: bool = False
     outcome: tuple | None = None
 
@@ -162,8 +164,9 @@ class NativeRadio:
         if not attempt or attempt['phase'] != 'dispatching':
             return ()
         if run.observation:
-            db.execute('INSERT INTO line_radio_results(job_id,observation) VALUES(?,?::jsonb)',
-                       (run.job_id, json.dumps(run.observation)))
+            db.execute('INSERT INTO line_radio_results(job_id,observation,observed_at) '
+                       'VALUES(?,?::jsonb,COALESCE(?,clock_timestamp()))',
+                       (run.job_id, json.dumps(run.observation), run.registration_at))
         close_attempt(db, run.attempt_id, outcome)
         change_status(db, run.job_id, outcome, reason)
         return ()
@@ -276,6 +279,18 @@ class NativeRadio:
             return self.finalize(db, run, 'unknown', 'The gateway closed the AT session before the result.')
         return ()
 
+    def read_failure(self, db, run, reason):
+        # An operator read has two independent queries. Preserve a failed
+        # setting read while letting the scheduled registration query finish.
+        if (run.request['action'] == 'read' and run.command == 'AT+COPS?' and
+                run.remaining and run.remaining[0] == 'AT+CREG?'):
+            run.outcome = ('failed', reason)
+            return self.step(db, run)
+        if run.outcome:
+            return self.close(run, *run.outcome)
+        modified = run.request['action'] == 'apply' and run.command != radio_wire.commands(run.request)[0]
+        return self.fail(db, run, 'unknown' if modified else 'failed', reason)
+
     def output(self, db, run, count, payload):
         if count < run.next_count:
             return ()
@@ -297,16 +312,19 @@ class NativeRadio:
                         return self.fail(db, run, 'unknown', 'The modem response exceeded the output limit.')
                     run.lines.append(line)
                 elif kind == 'error':
-                    if run.outcome:
-                        return self.close(run, *run.outcome)
-                    modified = run.request['action'] == 'apply' and run.command != radio_wire.commands(run.request)[0]
-                    return self.fail(db, run, 'unknown' if modified else 'failed', 'The modem rejected a radio command.')
+                    query = run.command if run.command in ('AT+COPS?', 'AT+CREG?', 'AT+GTBCCH?') else 'The radio command'
+                    return self.read_failure(db, run, f'{query} returned a modem error.')
                 else:
                     if run.command == 'AT+COPS=3,0':
                         run.format_changed = False
                     result = radio_wire.observe(run.command, run.lines)
                     if result is None:
+                        if run.request['action'] == 'read' and run.command == 'AT+COPS?':
+                            return self.read_failure(db, run, 'The modem returned no recognized operator setting.')
                         return self.fail(db, run, 'unknown', 'The modem returned no recognized radio result.')
+                    if 'registration' in result:
+                        run.registration_at = db.execute('SELECT clock_timestamp() AS at').fetchone()['at']
+                        result['_sms_epoch'] = run.epoch
                     run.observation.update(result)
                     return self.step(db, run)
         return ()

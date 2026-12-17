@@ -1408,6 +1408,15 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1, cipher=bank_cipher)
             asyncio.run(self.exercise_relay(client, headers, 'tcp', bank_cipher.encode()))
 
+    def test_m26_long_frames_decode_passively_without_g610_retries(self):
+        with self.client() as client:
+            headers = self.login(client)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE devices SET capacity=1,firmware='GHSFVT-1.1-68-9' WHERE id=?", (self.gateway,))
+            self.provision(client, headers, self.gateway, 'tcp', source=None)
+            self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1)
+            asyncio.run(self.exercise_relay(client, headers, 'tcp', CIPHER.encode(), passive_m26=True))
+
     def test_gateway_reconnect_reuses_idle_bank_after_complete_apdu(self):
         with self.client() as client:
             headers = self.login(client)
@@ -1684,7 +1693,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', CIPHER.encode(), lost_response=True))
 
     async def exercise_relay(self, client, headers, mode, bank_cipher, *, late_reset=False, lost_response=False,
-                             reuse_idle_bank=False, connect=Connection):
+                             reuse_idle_bank=False, passive_m26=False, connect=Connection):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY,
                                                          DeviceNetworks('127.0.0.0/8'), connect=connect)
         cipher = CIPHER.encode() if mode == 'tcp_rc4' else b''
@@ -1833,6 +1842,16 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertEqual(await receive(module_reader, len(card)),
                                      card[:4] + ID.to_bytes(4, 'little') + card[8:])
                     self.assertEqual(await receive(bank_reader, len(keepalive)), keepalive)
+                if passive_m26:
+                    self.assertFalse(route.ghsfvt_long)
+                    self.assertTrue(route.trace.headers_only)
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 15,
+                                   bytes.fromhex('80f2000000'), destination=bank_id)
+                    await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 15,
+                                   bytes.fromhex('6c26'), destination=ID)
+                    self.assertEqual([x['code'] for x in list(route.trace.items)[-2:]],
+                                     ['80 F2 00 00 00', '6C 26'])
+                    self.assertIsNone(route.pending_get_response)
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 16, b'\xa0\xa4\x00\x00\x02', destination=bank_id)
                 with Connection(self.settings) as db:
                     db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '30 seconds' WHERE job_id=?",
@@ -1870,6 +1889,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                     if sys.platform == 'linux':
                         self.assertTrue(any(event['reason'] == 'bank_card_tcp_acked' for event in events))
                     closed = client.get(binding_path).json()
+                    timeout = closed['last_bank_timeout']
+                    self.assertEqual(timeout['reason'], 'bank_slot_response_timeout')
+                    self.assertEqual(client.get('/api/v1/lines/' + line['id']).json()['last_bank_timeout'], timeout)
+                    if sys.platform == 'linux':
+                        self.assertEqual(timeout['delivery'], 'bank_card_tcp_acked')
                     self.assertTrue(closed['can_restart_assignment'])
                     self.assertFalse(closed['can_manage_assignment'])
                     self.assertEqual(client.get('/api/v1/jobs/' + assignment['job_id']).json()['status'], 'unknown')

@@ -151,9 +151,17 @@ radio_request = [
 for shape in radio_request:
     shape['additionalProperties'] = False
 schemas['RadioRequest'] = {'oneOf': radio_request}
+radio_cause = {
+    'cause_type': {'type': 'integer', 'enum': [0, 1], 'description': '0 for MM, 1 for manufacturer-specific.'},
+    'reject_cause': {'type': 'integer', 'minimum': 0, 'maximum': 255},
+}
+schemas['RegistrationReject'] = request({
+    'source': {'const': 'CREG'}, 'stat': {'const': 3}, 'observed_at': string(format='date-time'), **radio_cause,
+}, ('source', 'stat', 'observed_at'))
 schemas['RadioObservation'] = request({
     'mode': {'type': 'string', 'enum': ['auto', 'manual', 'deregistered', 'fallback', 'unknown']},
     'value': radio_value, 'registration': {'type': 'integer', 'minimum': 0},
+    **radio_cause,
     'operator_name': {'type': ['string', 'null'], 'maxLength': 64},
     'channels': {'type': 'array', 'maxItems': 1024, 'items': radio_channel},
     'locked': {'type': 'boolean'},
@@ -176,6 +184,7 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     'available': {'type': 'boolean', 'description': 'The line can read the modem settings.'},
     'reason': {'type': ['string', 'null']},
     'binding_id': string(), 'binding_generation': {'type': 'integer', 'minimum': 1},
+    'registration_reject': {'anyOf': [{'$ref': '#/components/schemas/RegistrationReject'}, {'type': 'null'}]},
     'gateway_report': {'anyOf': [request({
         'registration': {'type': 'string', 'enum': ['registered', 'not_registered']},
         'observed_at': string(format='date-time'), 'operator_name': {'type': ['string', 'null']},
@@ -226,6 +235,10 @@ line_status_description = (
     'The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from '
     'the latest authenticated SMS keepalive. If the assigned SIM has no matching report from the current card exchange, '
     'gsm_state is awaiting_sim_report and radio fields and last_seen are null. '
+    'A fresh CREG status 3 for the confirmed assignment sets gsm_state to denied. '
+    'registration_reject supplies the source, time and optional numeric cause for visible assignments. '
+    'Administrators see last_bank_timeout for 15 minutes after a timeout on the assigned slot. '
+    'It includes at, reason and a nullable TCP delivery event from the same endpoint. '
     'remote_sim_path describes the current assignment for users who can see it. '
     'gateway_sim_state shows the current Remote SIM TCP connection state or the freshness of the last UDP registration. '
     'gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time.'
@@ -234,7 +247,8 @@ for line_path in ('/api/v1/lines', '/api/v1/lines/{id}'):
     line_read = paths[line_path]['get']
     line_read['description'] = (line_read['description'] + ' ' + line_status_description).strip()
 operation('get','/api/v1/lines/{id}/network','Current network observations',
-          description='gateway_report gives the GSM state and report time from the SMS keepalive. '
+          description='gateway_report gives the GSM state and SMS keepalive time. A fresh explicit registration '
+          'denial in the CS domain has its own registration_reject with the CREG observation time. '
           'A fresh gateway report can supply CS status registered with roaming unknown. '
           'A pending SIM assignment has gsm_state awaiting_sim_report and a null report time.')
 operation('get','/api/v1/lines/{id}/network/history','Network observation history',params=[

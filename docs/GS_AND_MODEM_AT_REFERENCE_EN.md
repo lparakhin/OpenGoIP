@@ -115,6 +115,10 @@ Sign in as an administrator over HTTPS. In **GoIP lines**, open a line that uses
 
 When the line is available, **Radio selection** reads the operator mode and GSM registration (`AT+COPS?` and `AT+CREG?`). It then reads the BCCH setting (`AT+GTBCCH?`). These queries preserve the selected network and channel. If a radio job is in progress, the portal waits for it to finish.
 
+**Registration denied** means the modem reported a current `+CREG` status of 3 for this assignment. The portal shows the observation time and the cause when the modem supplies one. A command error, a GSM logout or an unanswered card request alone cannot establish a network denial. After an operator query returns an error, the scheduled registration query can still provide this status.
+
+**Last SIM Bank timeout** shows administrators the most recent interruption on the assigned slot for 15 minutes. An outstanding TCP acknowledgment means the listener could not verify delivery before closure. Acknowledgment only confirms TCP delivery. Check the current SIM path for subsequent recovery. **Refresh APDU** also refreshes the line status.
+
 If a read fails, the applicable control shows **Unknown** and stays disabled. Open the line again to read the setting. If the gateway confirms a new assignment while the line is open, the portal clears the previous search results and reads both settings again.
 
 - **Network operator.** Turn off **Automatic** to send `AT+COPS=?` and find visible operators. The search can take up to three minutes. Select an available operator to start registration. The result shows the circuit-switched registration state when the modem reports it.

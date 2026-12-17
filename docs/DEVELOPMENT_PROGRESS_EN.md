@@ -314,3 +314,7 @@ PCSC-04, PCSC-20, PCSC-T08, PCSC-T10. The broker and agent serialize access to e
 ## Automatic USSD menu detection
 
 USSD-01, USSD-02, USSD-04, UI-02. On G610 and M26 gateways, the portal offers a reply field when it detects menu choices or a prompt. A plain response ends the request. The 22 gateway tests passed with simulated devices. See [Stage 15](stage_reports/15_RESULT_EN.md#automatic-ussd-menu-detection) for the firmware evidence, verification commands and limits of text recognition.
+
+## Remote SIM interruptions and registration denial
+
+SIM-06, ATREF-004, ATREF-006, UI-02. LINE16 showed a successful card read followed by a gap. The slot logs showed two timeouts with an outstanding TCP acknowledgment. LINE16-1 showed a confirmed SIM on the other gateway. The portal separates slot timeouts from explicit CREG denials. The M26 trace can now identify T=0 headers and status words on supported physical routes. See the [stage report](stage_reports/15_RESULT_EN.md#remote-sim-interruptions-and-registration-denial) for evidence, commands and remaining hardware checks.

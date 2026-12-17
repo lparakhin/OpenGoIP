@@ -127,7 +127,8 @@ def hex_bytes(value):
 
 
 class Trace:
-    def __init__(self):
+    def __init__(self, *, headers_only=False):
+        self.headers_only = headers_only
         self.items = deque(maxlen=TRACE_LIMIT)
         self.updates = deque(maxlen=TRACE_LIMIT)
         self.dirty = False
@@ -219,6 +220,8 @@ class Trace:
         self.add('to_card', 'fragment', len(data))
 
     def track_command_data(self, data):
+        if self.headers_only:
+            return
         if self.instruction == 0xA4 and data[2:5] == b'\x00\x00\x02' and len(data) == 7:
             self.pending_select = data
         if self.phase == 'response' and self.selected is not None and self.selected >> 8 not in (0x3F, 0x7F):
@@ -230,12 +233,14 @@ class Trace:
         ins, p3 = data[1], data[4]
         if ins in READ and len(data) == 5:
             self.phase, self.width = 'read', p3 or 256
-        elif ins in WRITE and p3 and len(data) in (5, 5 + p3):
+        elif self.headers_only and data in (b'\x00\x20\x00\x01\x00', b'\x00\x2c\x00\x01\x00'):
+            self.phase = 'response'
+        elif (ins in WRITE or (self.headers_only and data[:4] == b'\x80\x10\x00\x00')) and p3 and len(data) in (5, 5 + p3):
             self.phase, self.width = ('write_header' if len(data) == 5 else 'response'), p3
         else:
             return False
         self.instruction = ins
-        self.show_response = self.select_result_pending and ins == 0xC0
+        self.show_response = not self.headers_only and self.select_result_pending and ins == 0xC0
         self.select_result_pending = False
         return True
 

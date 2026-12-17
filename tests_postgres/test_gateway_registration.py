@@ -464,6 +464,45 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual([x['plmn'] for x in view['operations'][0]['observation']['operators']], ['00101', '310260'])
             self.assertNotIn('fixture-sms-key', admin.get(url).text)
 
+            # A failed COPS read has no registration semantics. CREG may
+            # independently report a network denial in that same job.
+            read_operator = {'target': 'operator', 'action': 'read'}
+            line_url = '/api/v1/lines/' + line
+            result = exercise(read_operator, [
+                (b'AT+COPS?', b'ERROR\r\n'), (b'AT+CREG?', b'+CREG: 3,3,,,,0,13\r\n'),
+            ])
+            self.assertEqual(result['status'], 'failed')
+            self.assertIn('AT+COPS?', result['reason'])
+            denied = admin.get(line_url).json()
+            self.assertEqual((denied['binding_state'], denied['gsm_state'], denied['registration_state']),
+                             ('bound', 'denied', 'denied'))
+            self.assertFalse(denied['dial_ready'] or denied['ussd_ready'])
+            view = admin.get(url).json()
+            self.assertFalse(view['bcch_manual_available'])
+            self.assertNotIn('_sms_epoch', str(view))
+            self.assertFalse(view['observed'])
+            reject = denied['registration_reject']
+            self.assertEqual(reject, dict(source='CREG', stat=3, cause_type=0, reject_cause=13,
+                                          observed_at=view['operations'][0]['observed_at']))
+            self.assertEqual(view['registration_reject'], reject)
+            network = admin.get(line_url + '/network').json()['domains']
+            self.assertEqual(network['CS']['registration_reject'], reject)
+            self.assertNotEqual(network['PS']['registration_state'], 'denied')
+            self.assertEqual(admin.get('/api/v1/bindings').json()['items'][0]['registration_reject'], reject)
+            self.assertEqual(admin.get('/api/v1/sims').json()['items'][0]['registration_reject'], reject)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp() WHERE line_id=?", (line,))
+            self.assertEqual(admin.get(line_url).json()['gsm_state'], 'registered')
+            self.assertIsNone(admin.get(url).json()['registration_reject'])
+            exercise(read_operator, [(b'AT+COPS?', b'ERROR\r\n'), (b'AT+CREG?', b'ERROR\r\n')])
+            self.assertNotIn('registration_reject', admin.get(line_url).json())
+            exercise(read_operator, [(b'AT+COPS?', b'+COPS: 0\r\n'), (b'AT+CREG?', b'+CREG: 2,3\r\n')])
+            self.assertEqual(admin.get(line_url).json()['gsm_state'], 'denied')
+            self.assertNotIn('reject_cause', admin.get(url).json()['registration_reject'])
+            with Connection(self.settings) as db:
+                db.execute("UPDATE line_radio_results SET observed_at=clock_timestamp()-interval '61 seconds'")
+            self.assertNotIn('registration_reject', admin.get(line_url).json())
+
             manual = {'target': 'operator', 'action': 'apply', 'mode': 'manual', 'value': '00101'}
             result = exercise(manual, [
                 (b'AT+COPS=1,2,"00101"', b''), (b'AT+COPS=3,2', b''),

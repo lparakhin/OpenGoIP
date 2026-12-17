@@ -44,15 +44,15 @@ Object.assign(captions,{signal:'RSSI',cell_info:'Cell ID and LAC',packet_attache
 Object.assign(statusNames,{not_configured:'Not configured',waiting_registration:'Awaiting registration',
   recent_registration:'Recent registration',registration_expired:'Registration expired',disabled:'Disabled',
   starting:'Starting',stopping:'Stopping'});
-Object.assign(captions,{smsc:'Service centre',sender_timestamp:'Reported send time'});
-Object.assign(statusNames,{submitted:'Submitted',received:'Received',responded:'Responded',waiting:'Awaiting reply',
+Object.assign(captions,{smsc:'Service centre',sender_timestamp:'Reported send time',last_bank_timeout:'Last SIM Bank timeout'});
+Object.assign(statusNames,{denied:'Registration denied',submitted:'Submitted',received:'Received',responded:'Responded',waiting:'Awaiting reply',
   notification:'Network notification',gateway_reported:'Delivery report received',awaiting_sim_report:'Waiting for SIM report'});
 const smsBenchProfile='ghsfvt-68-2-sms-bench';
 const dialBenchProfile='ghsfvt-68-2-dial-bench';
 const m26BenchProfile='ghsfvt-68-9-m26-bench';
 const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','sim_alias','binding_state','gateway_sim_state','last_seen'];
 const lineFields=['device_id','ordinal','gsm_state','signal','serving_operator','last_seen','cell_info','packet_attached',
-  'sim_id','binding_state','remote_sim_path','gateway_sim_state','gateway_sim_wire_id','gateway_sim_seen_at',
+  'sim_id','binding_state','remote_sim_path','last_bank_timeout','gateway_sim_state','gateway_sim_wire_id','gateway_sim_seen_at',
   'bank_sim_status','bank_sim_seen_at','bank_card_updated_at','bank_card_source',
   'reported_imei','imei_report_source','imei_reported_at','ussd_ready','wire_id','id'];
 const lineLabels={gsm_state:'Cellular registration',last_seen:'Last GSM report',sim_alias:'Assigned SIM',sim_id:'Assigned SIM'};
@@ -70,7 +70,7 @@ function requestKey(){return [...crypto.getRandomValues(new Uint8Array(16))].map
 async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...(['POST','PATCH','DELETE'].includes(options.method)?{'Idempotency-Key':requestKey()}:{}),...(options.headers||{})}});const body=await res.json();if(!res.ok){if(res.status===401&&path!=='login')showLogin();throw Object.assign(Error(body.error||'Server error'),{status:res.status});}return body;}
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6500);}
 function date(value){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(value));}catch{return value;}}
-function badge(value){let cls=['online','sent','delivered','running','active','present','registered','bound','recent_registration'].includes(value)?'good':['starting','stopping','waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation','awaiting_sim_report'].includes(value)?'warn':['failed','offline','not_registered','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
+function badge(value){let cls=['online','sent','delivered','running','active','present','registered','bound','recent_registration'].includes(value)?'good':['starting','stopping','waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation','awaiting_sim_report'].includes(value)?'warn':['failed','offline','not_registered','denied','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
 function route(){const key=location.hash.slice(1).split('?')[0];return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
 function editable(collection){return me&&me.role!=='viewer'&&(!['devices','sims','groups','configs','schedules','contacts','templates','webhooks','users'].includes(collection)||me.role==='admin');}
 function stopSummary(){closeSummary?.();closeSummary=null;closeRecords?.();closeRecords=null;$('#workspace').classList.remove('noc-mode','noc-wallboard-mode');}
@@ -127,7 +127,41 @@ const simPaths={assigned_card_reported:'Gateway reported the assigned SIM',
     relay_closed:'SIM path closed before gateway confirmation.'};
 const slotConnectionNames={not_configured:'Not configured',waiting_registration:'Waiting for registration',online:'Online',recent_udp:'Recent UDP registration',offline:'Offline'};
 const slotReportSources={remote_sim:'Remote SIM',radmin:'RADMIN status read'};
-function cell(key,value){
+// 3GPP TS 24.008 §10.5.3.6 MM causes. Type 1 is manufacturer-specific.
+function registrationDiagnostic(reject){
+  const meanings={2:'IMSI unknown in HLR',3:'Illegal MS',4:'IMSI unknown in VLR',5:'IMEI not accepted',6:'Illegal ME',
+    11:'PLMN not allowed',12:'Location area not allowed',13:'Roaming not allowed in this location area',
+    15:'No suitable cells in location area',17:'Network failure',20:'MAC failure',21:'Synchronization failure',
+    22:'Congestion',23:'GSM authentication unacceptable',25:'Not authorized for this CSG',
+    32:'Service option not supported',33:'Requested service option not subscribed',
+    34:'Service option temporarily out of order',38:'Call cannot be identified',
+    95:'Semantically incorrect message',96:'Invalid mandatory information',97:'Message type unknown or unsupported',
+    98:'Message type incompatible with protocol state',99:'Information element unknown or unsupported',
+    100:'Conditional information element error',101:'Message incompatible with protocol state',111:'Unspecified protocol error'};
+  const cause=reject.reject_cause;
+  const meaning=cause>=48&&cause<=63?'Retry upon entry into a new cell':meanings[cause];
+  const detail=Number.isInteger(cause)?[reject.cause_type===0?'MM cause '+cause:'Manufacturer cause '+cause,
+    reject.cause_type===0?meaning:null]:['No cause reported'];
+  return ['+CREG status 3',...detail,date(reject.observed_at)].filter(Boolean).join(' · ');
+}
+
+const bankTimeoutLabels={
+  bank_slot_idle_timeout:'SIM Bank slot stopped sending Remote SIM traffic',
+  bank_slot_response_timeout:'Selected SIM Bank slot stopped responding',
+  bank_slot_reset_timeout:'SIM Bank reset response timed out',
+  tcp_transport_timeout:'TCP connection timed out',
+  bank_reset_tcp_acked:'TCP acknowledged the reset request',
+  bank_reset_tcp_unacked:'TCP acknowledgment of the reset was pending at timeout',
+  bank_card_tcp_acked:'TCP acknowledged the card request',
+  bank_card_tcp_unacked:'TCP acknowledgment of the card request was pending at timeout'
+};
+
+function cell(key,value,record=null){
+  if(key==='last_bank_timeout')return esc([date(value.at),bankTimeoutLabels[value.reason],
+    bankTimeoutLabels[value.delivery]].filter(Boolean).join(' · '));
+  if((key==='gsm_state'||key==='registration_state')&&value==='denied'&&record?.registration_reject){
+    return badge(value)+'<small>'+esc(registrationDiagnostic(record.registration_reject))+'</small>';
+  }
   if(key==='imei_report_source')return ({sim:'Remote SIM',sms:'SMS Server'})[value]||'—';
   if(key==='registration')return Object.entries(value||{}).map(([service,time])=>esc(({radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM'})[service]||service)+' · '+(time?date(time):'Awaiting registration')).join('<br>')||'—';
   if(key==='desired_state'&&value==='bound')return 'Assign SIM';
@@ -432,10 +466,9 @@ async function connectionPage(spec,ticket){
   const option=(value,label,key)=>`<option value="${value}" ${query.get(key)===value?'selected':''}>${label}</option>`;
   const services={radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM',provision:'Auto-provision'};
   const results={accepted:'Accepted',rejected:'Rejected',closed:'Closed',pending:'Awaiting SIM path',observed:'Observed'};
-  const reasons={invalid_frame:'Invalid packet format',incomplete_frame:'Incomplete packet',
+  const reasons={...bankTimeoutLabels,invalid_frame:'Invalid packet format',incomplete_frame:'Incomplete packet',
     tcp_frame_timeout:'Timed out while reading a TCP frame',
     tcp_header_timeout:'Timed out while reading the TCP header',
-    tcp_transport_timeout:'TCP connection timed out',
     tcp_peer_reset:'Peer reset the TCP connection',
     unsupported_message:'Unsupported message',unknown_endpoint:'Wire ID not configured',
     transport_mismatch:'Transport mismatch',source_mismatch:'Source address mismatch',
@@ -450,13 +483,7 @@ async function connectionPage(spec,ticket){
     card_reset_in_progress:'Waiting for the SIM Bank response to the first reset',
     card_reset_repeat_relay:'Repeated reset from GoIP forwarded to SIM Bank',
     card_data_relay:'First SIM data forwarded to gateway',
-    bank_slot_response_timeout:'Selected SIM Bank slot stopped responding',
-    bank_slot_reset_timeout:'SIM Bank reset response timed out',
     bank_registration_timeout:'SIM Bank sent startup reports and the slot registration timed out',
-    bank_reset_tcp_acked:'SIM Bank TCP acknowledged the complete reset request',
-    bank_reset_tcp_unacked:'TCP acknowledgment of the complete reset was pending at timeout',
-    bank_card_tcp_acked:'SIM Bank TCP acknowledged the card request',
-    bank_card_tcp_unacked:'TCP acknowledgment of the card request was pending at timeout',
     bank_card_repeat_tcp_acked:'SIM Bank TCP acknowledged the latest repeated card request',
     bank_card_repeat_tcp_unacked:'TCP acknowledgment of the latest repeated card request was pending at timeout',
     bank_sim_change_report:'SIM Bank reported a card change',
@@ -469,7 +496,6 @@ async function connectionPage(spec,ticket){
     bank_binding_lost_sent:'Sent binding loss to GoIP',
     bank_unbound_sent:'Sent unbound state to GoIP after SIM Bank path loss',
     bank_slot_disconnected:'SIM Bank slot TCP session closed',
-    bank_slot_idle_timeout:'SIM Bank slot stopped sending Remote SIM traffic',
     bank_slot_frame_rejected:'SIM Bank slot TCP session closed after a rejected frame',
     bank_reset_response_relay:'SIM Bank reset response forwarded to gateway',
     bank_identity_refresh:'SIM Bank is reporting its card identifiers again',
@@ -500,7 +526,6 @@ async function connectionPage(spec,ticket){
     softsim_usim_gsm_sent:'SoftSIM answered GET RESPONSE for USIM authentication in GSM mode (00 88, P2 80).',
     softsim_aka_sent:'SoftSIM answered GET RESPONSE for USIM AKA (00 88, P2 81).',
     softsim_aka_sync_sent:'SoftSIM answered GET RESPONSE with the USIM resynchronization request.',
-    bank_slot_idle_timeout:'The server closed the idle SIM Bank TCP session',
     bank_startup_data_ignored:'SIM Bank sent card data before slot registration',
     bank_startup_data_observed:'SIM Bank sent card data before slot registration',
     tcp_registered_limit:'The listener is at its registered TCP connection limit',
@@ -555,8 +580,10 @@ function networkMark(state,domain,serving,homeOperator,asOf,gateway){
         '<span class="badge '+tone+'">'+esc(titles[state.registration_state])+'</span>';
     const roaming=state.registration_state==='registered'?'<span class="badge">Roaming unknown</span>':'';
     const gatewayTime=state.registration_observed_at||(showGateway?gateway.observed_at:null);
+    const detail=state.registration_reject?registrationDiagnostic(state.registration_reject):
+        gatewayTime?'Gateway report · '+date(gatewayTime):'';
     return '<div class="network-marks">'+registration+roaming+mark+policy+'</div>'+
-        (gatewayTime?'<small>Gateway report · '+esc(date(gatewayTime))+'</small>':'');
+        (detail?'<small>'+esc(detail)+'</small>':'');
 }
 
 async function networkPanel(ticket){
@@ -1130,9 +1157,11 @@ async function showNetworkDetail(id){
     const table=specs[route()].table;
     if(table!=='lines'&&table!=='sims')return;
     const body=$('#modal-content .modal-body');
+    const grid=body?.querySelector('[data-line-summary]');
+    const ticket=grid?.dataset.request;
     try{
         const result=await api(table+'/'+encodeURIComponent(id)+(table==='lines'?'/network':'/operator-resolution'));
-        if(!body?.isConnected||!$('#modal').open)return;
+        if(!body?.isConnected||!$('#modal').open||ticket!==grid?.dataset.request)return;
         const network=table==='lines'?result:result.network;
         const subscription=result.subscription;
         const details=['<h3>Network details</h3>'];
@@ -1145,7 +1174,7 @@ async function showNetworkDetail(id){
             if(network.provider_country)details.push('<p>SIM source country · '+esc(network.provider_country)+'</p>');
             let hasReport=false;
             for(const [domain,state] of Object.entries(network.domains)){
-                const gatewayVoice=domain==='CS'&&['registered','not_registered'].includes(network.gateway_report?.gsm_state);
+                const gatewayVoice=domain==='CS'&&['registered','not_registered','denied'].includes(network.gateway_report?.gsm_state);
                 if(!state.report&&!gatewayVoice)continue;
                 hasReport=true;
                 details.push('<p>'+esc(networkDomains[domain])+'</p>'+networkMark(state,domain,network.serving.plmn,
@@ -1156,6 +1185,7 @@ async function showNetworkDetail(id){
                 'Waiting for a network report for the assigned SIM.':'No network registration reports.')+'</p>');
             for(const report of network.diagnostics)details.push(networkRadio(report));
         }else details.push('<p>No observed line binding.</p>');
+        body.querySelector('.network-detail')?.remove();
         body.insertAdjacentHTML('beforeend','<section class="network-detail">'+details.join('')+'</section>');
     }catch(error){
         if(error.status!==404&&body?.isConnected)toast(error.message);
@@ -1199,7 +1229,7 @@ async function listPage(s,ticket=requestSerial){
     `<div class="table-wrap"><table><thead><tr>${selection?'<th><input type="checkbox" id="select-all" aria-label="Select all"></th>':''}
     ${columns.map(col=>`<th>${esc(col.title)}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${data.items.map((r,i)=>
     `<tr>${selection?`<td><input class="row-select" type="checkbox" value="${r.id}" aria-label="Select ${esc(r.name)}"></td>`:''}
-    ${columns.map(({name},index)=>`<td title="${esc(typeof r[name]==='string'?r[name]:'')}">${index===0?`<a class="name" data-detail="${r.id}">${cell(name,r[name])}</a>`:cell(name,r[name])}</td>`).join('')}
+    ${columns.map(({name},index)=>`<td title="${esc(typeof r[name]==='string'?r[name]:'')}">${index===0?`<a class="name" data-detail="${r.id}">${cell(name,r[name],r)}</a>`:cell(name,r[name],r)}</td>`).join('')}
     <td><div class="row-actions"><button data-detail="${r.id}">Open</button>${actions[i].map(action=>action.operation==='wire'?`<button data-wire="${r.id}">${action.label}</button>`:
     `<button data-op="${action.operation}" data-id="${r.id}">${action.label}</button>`).join('')}</div></td></tr>`).join('')}</tbody></table></div>`;
   const empty=`<div class="empty"><h3>${search?'No results':s.table==='sims'&&summaryEnabled?'No SIM cards discovered':'No records in this section'}</h3><p>${search?'Change the search query.':traffic?'Records appear after the server receives a message or saves a request.':s.table==='sims'&&summaryEnabled?'SIM cards appear when a SIM Bank reports their identifiers.':'Add an inventory record to get started.'}</p>
@@ -1818,7 +1848,8 @@ async function subscriptionPage(spec,ticket){
     const identity=cache.sims[sim.id]?entityName('sims',sim.id):sim.label;
     return `<tr><td><button data-subscription="sim" data-id="${esc(sim.id)}">${esc(identity)}</button></td>
       <td>${esc(subscriptionLabel(sim.source))}${sim.binding?`<small>${esc(entityName('lines',sim.binding.line_id))} · ${esc(statusNames[sim.binding.state]||sim.binding.state||'Unknown')}</small>`:''}</td>
-      <td>${subscriptionBadge(sim.network.registration_state)} ${roaming}<small>${sim.network.observed_at?date(sim.network.observed_at):''}</small></td>
+      <td>${subscriptionBadge(sim.network.registration_state)} ${roaming}<small>${sim.network.registration_reject?
+        esc(registrationDiagnostic(sim.network.registration_reject)):sim.network.observed_at?date(sim.network.observed_at):''}</small></td>
       <td>${subscriptionBadge(financial)} ${main?`<strong>${esc(main.amount)} ${esc(main.unit)}</strong>`:'—'}</td>
       <td>${subscriptionBadge(sim.activity.state)}</td><td>${subscriptionBadge(sim.overall)}</td></tr>`;
   }).join('');
@@ -2919,12 +2950,14 @@ function pendingRadio(data){
   return data?.operations.find(item=>pendingRadioPhases.includes(item.status));
 }
 
-function showRadioNetwork(card,gateway,observed){
+function showRadioNetwork(card,gateway,observed,reject){
   const output=card.querySelector('[data-radio-network]');
   if(!output)return;
   const newer=gateway&&(!observed||Date.parse(gateway.observed_at)>Date.parse(observed.observed_at));
-  const registration=registrationDescriptions[observed?.observation.registration];
-  const text=newer?['Gateway',gateway.registration==='registered'?'Registered':'Not registered',
+  // A saved setting can outlive its registration evidence.
+  const stat=observed?.observation.registration;
+  const registration=stat===3?'':registrationDescriptions[stat];
+  const text=reject?'Registration denied · '+registrationDiagnostic(reject):newer?['Gateway',gateway.registration==='registered'?'Registered':'Not registered',
     gateway.operator_name,date(gateway.observed_at)].filter(Boolean).join(' · '):registration||'';
   setRadioText(output,text);
   output.hidden=!text;
@@ -2957,7 +2990,9 @@ function showRadioState(section,state){
     const summary=[mode,current?.operator_name||current?.value,date(observed?.observed_at)].filter(value=>value!=null).join(' · ');
     const label=verified?summary:checking&&available?'':'Unknown';
     setRadioText(card.querySelector('[data-radio-observed]'),label);
-    showRadioNetwork(card,pending?.action==='apply'||!available?null:data.gateway_report,verified?observed:null);
+    const showNetwork=available&&pending?.action!=='apply';
+    showRadioNetwork(card,showNetwork?data.gateway_report:null,verified?observed:null,
+      showNetwork?data.registration_reject:null);
     const toggle=card.querySelector('[data-radio-auto]');
     toggle.checked=Boolean(verified&&!manual);
     toggle.indeterminate=!verified;
@@ -3033,8 +3068,12 @@ async function loadLineRadio(section){
       for(const target of Object.keys(radioTargets))state[target]={};
       state.reads=new Set(data.available?Object.keys(radioTargets):[]);
     }
+    const refresh=state.data&&(data.binding_id!==state.data.binding_id||data.binding_generation!==state.data.binding_generation||
+      data.registration_reject?.observed_at!==state.data.registration_reject?.observed_at||
+      data.gateway_report?.observed_at!==state.data.gateway_report?.observed_at||data.available!==state.data.available);
     state.data=data;
     state.loadError='';
+    if(refresh)void refreshLineStatus();
     const target=nextRadioRead(state);
     if(target)return submitLineRadio(section.querySelector(`[data-radio-target="${target}"]`),{action:'read'});
     showRadioState(section,state);
@@ -3110,19 +3149,53 @@ document.addEventListener('click',event=>{
   }
 });
 
+function detailFields(record,line){
+  const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
+    Object.keys(record).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment',
+      'assignment_eligible','saved_identifiers','registration_reject'].includes(key));
+  return fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
+}
+
+async function refreshLineStatus(){
+  const grid=$('#modal-content [data-line-summary]');
+  if(!grid)return;
+  const id=grid.dataset.lineSummary;
+  const ticket=String(Number(grid.dataset.request||0)+1);
+  grid.dataset.request=ticket;
+  try{
+    const record=await api('lines/'+encodeURIComponent(id),{cache:'no-store'});
+    if(!grid.isConnected||!$('#modal').open||ticket!==grid.dataset.request)return;
+    grid.innerHTML=detailFields(record,true);
+    const cards=$('#modal-content [data-line-cards]');
+    if(cards&&cards.dataset.lineCards!==(record.sim_id||'')){
+      cards.dataset.lineCards=record.sim_id||'';
+      cards.innerHTML=lineCardSections(record);
+      for(const pane of cards.querySelectorAll('[data-card-diagnostics]'))void showCardDiagnostics(pane);
+    }
+    await showNetworkDetail(id);
+  }catch(error){
+    if(grid.isConnected&&ticket===grid.dataset.request){
+      grid.textContent=error.message;
+      $('#modal-content .network-detail')?.remove();
+    }
+  }
+}
+
+function lineCardSections(record){
+  const atr=record.sim_id?cardDiagnosticsSection(record.sim_id):'';
+  return atr+(me.role==='viewer'?'':cardDiagnosticsSection(record.id,{apdu:true,simId:record.sim_id}));
+}
+
 function detail(id){
   const s=specs[route()],r=currentRows.find(x=>x.id===id);
   if(!r)return;
   const line=s.table==='lines'&&summaryEnabled;
-  const fields=line?lineFields.filter(key=>Object.hasOwn(r,key)&&(r[key]!=null||key==='last_seen')):
-    Object.keys(r).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment','assignment_eligible','saved_identifiers'].includes(key));
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
   const radio=line&&me.role==='admin'&&location.protocol==='https:';
   let diagnostics='';
   if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
   if(s.table==='lines'){
-    if(r.sim_id)diagnostics=cardDiagnosticsSection(r.sim_id);
-    if(me.role!=='viewer')diagnostics+=cardDiagnosticsSection(id,{apdu:true,simId:r.sim_id});
+    diagnostics=`<div data-line-cards="${esc(r.sim_id||'')}">${lineCardSections(r)}</div>`;
   }
   if(s.table==='bindings'){
     diagnostics=cardDiagnosticsSection(r.sim_id);
@@ -3130,7 +3203,7 @@ function detail(id){
       diagnostics+=cardDiagnosticsSection(r.line_id,{apdu:true,simId:r.sim_id});
     }
   }
-  modal(title,`${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid">${fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,r[key])}</p></div>`).join('')}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);
+  modal(title,`${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${line?`data-line-summary="${esc(id)}"`:''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);
   if(radio)void loadLineRadio($('#modal-content [data-line-radio]'));
 }
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
@@ -3200,7 +3273,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     showDialTest();return;
   }if(button.dataset.ussdRefresh){await showUssd(button.dataset.ussdRefresh);return;}
   if(button.hasAttribute('data-card-diagnostics-refresh')){
-    await showCardDiagnostics(button.closest('[data-card-diagnostics]'));return;
+    await Promise.all([showCardDiagnostics(button.closest('[data-card-diagnostics]')),refreshLineStatus()]);return;
   }
   if(button.dataset.callDetail){await showCall(button.dataset.callDetail);return;}
   if(button.dataset.callCancel){
@@ -3210,7 +3283,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
   if(button.dataset.detail){
     if(route()==='ussd'&&summaryEnabled&&me.role!=='viewer'){await showUssd(button.dataset.detail);return;}
     detail(button.dataset.detail);
-    await Promise.all([showNetworkDetail(button.dataset.detail),
+    await Promise.all([route()==='lines'&&summaryEnabled?refreshLineStatus():showNetworkDetail(button.dataset.detail),
       ...Array.from(document.querySelectorAll('#modal-content [data-card-diagnostics]'),showCardDiagnostics)]);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
 document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id==='pptp-password-source'||form.id.startsWith('subscription-')||form.id.startsWith('integration-'))return;

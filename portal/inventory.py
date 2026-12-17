@@ -260,6 +260,32 @@ def sim_identity(db, items):
             item['home_operator'] = reference.get('operator')
 
 
+def recent_bank_timeouts(db, user, binding_ids):
+    """Keep the previous slot interruption distinct from the current route."""
+    if user['role'] != 'admin' or not binding_ids:
+        return {}
+    events = db.execute(
+        "SELECT b.id,t.last_at,t.reason,ack.reason AS delivery FROM bindings b "
+        "JOIN sims s ON s.id=b.sim_id JOIN slots sl ON sl.id=s.slot_id "
+        "JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.ordinal AND c.role=1 "
+        "JOIN LATERAL (SELECT e.* FROM device_connections e WHERE e.device_id=sl.device_id "
+        "AND e.service='sim' AND e.native_role=1 AND e.endpoint=sl.ordinal AND e.wire_id=c.wire_id "
+        "AND e.result='closed' AND e.reason IN ('bank_slot_idle_timeout','bank_slot_reset_timeout',"
+        "'bank_slot_response_timeout','tcp_transport_timeout') "
+        "AND e.last_at>=GREATEST(b.created_at::timestamptz,clock_timestamp()-interval '15 minutes') "
+        "ORDER BY e.last_at DESC,e.id DESC LIMIT 1) t ON TRUE "
+        "LEFT JOIN LATERAL (SELECT a.reason FROM device_connections a WHERE a.device_id=t.device_id "
+        "AND a.service='sim' AND a.native_role=1 AND a.endpoint=t.endpoint AND a.wire_id=t.wire_id "
+        "AND a.transport=t.transport AND a.peer_ip=t.peer_ip AND a.peer_port=t.peer_port "
+        "AND a.last_at BETWEEN GREATEST(b.created_at::timestamptz,t.last_at-interval '1 second') AND t.last_at "
+        "AND a.result='observed' AND a.reason IN ('bank_card_tcp_acked','bank_card_tcp_unacked',"
+        "'bank_reset_tcp_acked','bank_reset_tcp_unacked') ORDER BY a.last_at DESC,a.id DESC LIMIT 1) ack ON TRUE "
+        "WHERE b.id=ANY(?) AND b.desired_state='bound'", (list(binding_ids),),
+    )
+    return {e['id']: {'at': e['last_at'].isoformat(), 'reason': e['reason'], 'delivery': e['delivery']}
+            for e in events}
+
+
 def inventory_status(db, user, collection, items):
     if not items:
         return
@@ -315,11 +341,18 @@ def inventory_status(db, user, collection, items):
                         binding_state=report.get('binding_state', 'unbound'),
                         registration_state=report.get('registration_state', 'unknown'),
                         serving_operator=report.get('serving_operator'))
+            if report.get('registration_reject'):
+                item['registration_reject'] = report['registration_reject']
     elif collection == 'bindings':
         reports = binding_reports(db, [item['line_id'] for item in items])
+        timeouts = recent_bank_timeouts(db, user, [item['id'] for item in items])
         for item in items:
             report = reports.get(item['line_id'], {})
             if report.get('binding_id') == item['id']:
+                if item['id'] in timeouts:
+                    item['last_bank_timeout'] = timeouts[item['id']]
+                if report['registration_reject']:
+                    item['registration_reject'] = report['registration_reject']
                 if report['bank_slot_id']:
                     item.update({key: report[key] for key in slot_fields})
                 for key in ('binding_state', 'observed_state', 'registration_state', 'gateway_observed_at',
@@ -346,6 +379,7 @@ def inventory_status(db, user, collection, items):
             (*params, [item['id'] for item in items]),
         )
         allowed = {binding['id'] for binding in permitted}
+        timeouts = recent_bank_timeouts(db, user, allowed)
         reports = binding_reports(db, [item['id'] for item in items])
         modems = {}
         if user['role'] != 'viewer':
@@ -377,12 +411,16 @@ def inventory_status(db, user, collection, items):
             item['dial_ready'] = report['binding_id'] in allowed and report['dial_ready']
             item['ussd_menu_supported'] = report['dial_admitted']
             if report['binding_id'] in allowed:
+                if report['binding_id'] in timeouts:
+                    item['last_bank_timeout'] = timeouts[report['binding_id']]
                 if report['bank_slot_id']:
                     item.update({key: report[key] for key in slot_fields})
                 item['sim_id'] = report['sim_id']
                 item['sim_alias'] = report['sim_alias']
                 item['binding_state'] = report['binding_state']
                 item['registration_state'] = report['registration_state']
+                if report['registration_reject']:
+                    item['registration_reject'] = report['registration_reject']
                 item['remote_sim_path'] = report['remote_sim_path']
             elif report['binding_id'] is None:
                 item['binding_state'] = 'unbound'

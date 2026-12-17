@@ -77,6 +77,7 @@ def binding_reports(db, line_ids):
     records = db.execute(
         'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
+        'radio.observed_at AS reject_at,radio.observation AS rejection,'
         'route.closed_at AS relay_closed,route.reset_at,route.atr_at,route.card_at,route.binding_id AS relay_binding,'
         f"COALESCE(attempt.phase='succeeded' OR ({INTERRUPTED_EXCHANGE}),FALSE) AS relay_can_resume,"
         'g.serving_operator,g.rssi,g.cell_info,g.packet_attached,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
@@ -128,7 +129,22 @@ def binding_reports(db, line_ids):
         'LEFT JOIN simbank_card_observations bank_inventory ON bank_inventory.slot_id=physical.id '
         'LEFT JOIN gateway_sim_observations g ON g.line_id=l.id '
         "LEFT JOIN gateway_credentials c ON c.generation=g.generation AND c.protocol='sms' "
-        'AND c.device_id=l.device_id AND c.line=l.ordinal WHERE l.id=ANY(?)',
+        'AND c.device_id=l.device_id AND c.line=l.ordinal '
+        # Check the latest operator result before testing for a denial. A new
+        # search, setting change or SIM reset must supersede old evidence.
+        'LEFT JOIN sms_lab_sessions sess ON sess.line_id=l.id AND sess.retired_at IS NULL '
+        'LEFT JOIN LATERAL ('
+        'SELECT r.observed_at,r.observation FROM jobs j JOIN job_plans p ON p.job_id=j.id '
+        'LEFT JOIN line_radio_results r ON r.job_id=j.id '
+        "WHERE j.target_id=l.id AND j.kind='radio.control' AND j.payload::jsonb->>'target'='operator' "
+        "AND j.payload::jsonb->>'action' IN ('read','apply') AND j.status IN ('succeeded','failed','unknown') "
+        'AND p.binding_id=b.id AND p.binding_generation=b.generation AND p.profile_id=d.profile_id '
+        'AND EXISTS (SELECT 1 FROM job_attempts a WHERE a.job_id=j.id '
+        'AND a.dispatch_started_at>=COALESCE(route.card_at,b.created_at::timestamptz)) '
+        'ORDER BY j._row_order DESC LIMIT 1) radio '
+        "ON radio.observation->>'registration'='3' AND radio.observation->>'_sms_epoch'=sess.epoch::text "
+        "AND radio.observed_at>clock_timestamp()-interval '60 seconds' "
+        "AND (g.registration<>'registered' OR radio.observed_at>g.observed_at) WHERE l.id=ANY(?)",
         (line_ids,),
     )
     values = {}
@@ -148,6 +164,13 @@ def binding_reports(db, line_ids):
         elif active and not requires_exchange and report['adapter_state'] == 'bound' and report['gateway_enabled'] and not fresh:
             observed = 'bound'
         registration = report['registration'] if active and matched else 'unknown'
+        reject = None
+        if active and matched and report['desired_state'] == 'bound' and report['reject_at']:
+            registration = 'denied'
+            reject = {'source': 'CREG', 'stat': 3, 'observed_at': report['reject_at'].isoformat()}
+            for key in ('cause_type', 'reject_cause'):
+                if key in report['rejection']:
+                    reject[key] = report['rejection'][key]
         report_matches_assignment = active and report['after_assignment'] and current_exchange and (
             report['matches'] and not report['mismatch']
         )
@@ -160,6 +183,7 @@ def binding_reports(db, line_ids):
             'generation': report['generation'], 'desired_state': report['desired_state'], 'observed_state': observed,
             'binding_state': binding_state(report, observed, fresh),
             'registration_state': registration,
+            'registration_reject': reject,
             'serving_operator': report['serving_operator'] if active and matched else None,
             'gateway_iccid': report['gateway_iccid'] if fresh else None,
             'gateway_imsi': report['gateway_imsi'] if fresh else None,
@@ -180,6 +204,7 @@ def binding_reports(db, line_ids):
             'gateway_observed_at': report['observed_at'].isoformat() if report['observed_at'] else None,
             'gateway_report_fresh': fresh,
             'line_gsm_state': ('awaiting_sim_report' if awaiting_sim and report['gateway_enabled'] else
+                               'denied' if reject else
                                report['registration'] if show_line_radio else
                                'observation_stale' if report['has_report'] and report['gateway_enabled'] else 'unknown'),
             'line_observed_at': report['observed_at'].isoformat() if report['has_report'] and not awaiting_sim else None,
