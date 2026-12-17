@@ -135,8 +135,12 @@ def plan_snapshot(db, job, *, mode='simulation'):
             if mode == 'sms_native':
                 if job['kind'] == 'call.dial' and profile_id not in sms_profiles.GHSFVT_IDS:
                     raise QueueError('The dial test requires a built-in GHSFVT GoIP-1 profile')
-                if job['kind'] == 'radio.control' and profile_id not in sms_profiles.G610_IDS:
-                    raise QueueError('Radio control requires the GHSFVT GoIP-1 with G610 profile')
+                if job['kind'] == 'radio.control':
+                    request = json.loads(job['payload'])
+                    if not isinstance(request, dict) or request.get('target') not in ('operator', 'bcch'):
+                        raise QueueError('Invalid radio target')
+                    if issue := sms_profiles.radio_profile_issue(profile_id, request['target']):
+                        raise QueueError(issue)
                 if not db.execute(
                     'SELECT 1 FROM devices d JOIN device_profiles p ON p.id=d.profile_id '
                     f'WHERE d.id=? AND {sms_profiles.ADMITTED}', (device_id,),

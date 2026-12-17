@@ -49,15 +49,36 @@ def bcch_registration_ready(db, line_id, report):
     return change is None or change['registration'] in ('1', '5')
 
 
+def operator_recovery(db, report, setting):
+    """Allow a manual search after a failed mode read with a separate CREG reply."""
+    if not setting or setting['request']['action'] != 'read' or setting['status'] not in ('failed', 'succeeded'):
+        return False
+    observation = setting['observation'] or {}
+    if (report['registration_state'] not in ('not_registered', 'denied') or
+            observation.get('mode') not in (None, 'unknown') or observation.get('registration') not in (0, 2, 3)):
+        return False
+    # A search can take longer than a keepalive interval. Require a current
+    # SIM report and the same modem session, even after a reset on this binding.
+    return db.execute(
+        'SELECT 1 FROM line_radio_results r JOIN job_plans p USING(job_id) '
+        'JOIN sms_lab_sessions s ON s.line_id=p.line_id AND s.retired_at IS NULL '
+        'LEFT JOIN native_sim_routes route ON route.binding_id=p.binding_id AND route.generation=p.binding_generation '
+        "WHERE r.job_id=? AND r.observation->>'_sms_epoch'=s.epoch::text "
+        'AND (route.card_at IS NULL OR EXISTS (SELECT 1 FROM job_attempts a WHERE a.job_id=r.job_id '
+        'AND a.dispatch_started_at>=route.card_at))', (setting['id'],),
+    ).fetchone() is not None
+
+
 def radio_issue(db, line_id, request):
     report = binding_reports(db, [line_id]).get(line_id, {})
     issue = sim_issue(report)
     if issue or request['action'] == 'read':
         return issue
-    # Allow a new read after a timeout, but do not change an unverified setting.
+    # A timeout or an unconfirmed change still requires a new read.
     setting = db.execute(
-        "SELECT j.status,r.observation->>'mode' AS mode,r.observation->>'locked' AS locked FROM jobs j "
+        "SELECT j.id,j.status,j.payload::jsonb AS request,r.observation FROM jobs j "
         "JOIN job_plans p ON p.job_id=j.id LEFT JOIN line_radio_results r ON r.job_id=j.id "
+        "JOIN lines l ON l.id=j.target_id JOIN devices d ON d.id=l.device_id AND d.profile_id=p.profile_id "
         "WHERE j.target_id=? AND j.kind='radio.control' AND j.payload::jsonb->>'target'=? "
         "AND p.binding_id=? AND p.binding_generation=? "
         "AND (j.payload::jsonb->>'action' IN ('read','apply') OR r.observation->>'locked'='true') "
@@ -65,11 +86,15 @@ def radio_issue(db, line_id, request):
         (line_id, request['target'], report['binding_id'], report['generation']),
     ).fetchone()
     # A scan can report a lock even if the previous BCCH read reported automatic mode.
-    locked = setting and setting['locked'] == 'true'
-    if setting and not locked and (setting['status'] != 'succeeded' or setting['mode'] in (None, 'unknown')):
+    observation = (setting or {}).get('observation') or {}
+    locked = observation.get('locked')
+    if (request['target'] == 'operator' and (request['action'] == 'scan' or request.get('mode') == 'manual')
+            and operator_recovery(db, report, setting)):
+        return None
+    if setting and not locked and (setting['status'] != 'succeeded' or observation.get('mode') in (None, 'unknown')):
         return 'Open the line again to read the modem setting.'
     if request['target'] == 'bcch' and not bcch_registration_ready(db, line_id, report):
-        if request.get('mode') != 'auto' or not (locked or (setting and setting['mode'] == 'manual')):
+        if request.get('mode') != 'auto' or not (locked or observation.get('mode') == 'manual'):
             return BCCH_REGISTRATION_REQUIRED
     return None
 
