@@ -4,6 +4,9 @@ from pathlib import Path
 import socket
 import ssl
 import subprocess
+import sys
+
+import psycopg
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
 
@@ -84,13 +87,28 @@ class PcscBrokerTests(SimFixture):
         server_tls = self.tls('server', server=True)
         errors = []
 
+        def trace_broker(frame, event, args):
+            if frame.f_code is not Broker.accept.__code__:
+                return None
+            if event == 'exception':
+                kind, error, _ = args
+                if isinstance(error, (OSError, EOFError, WireError, PcscError, psycopg.Error)):
+                    reason = getattr(error, 'reason', None) or getattr(error, 'sqlstate', None)
+                    outcome = error.outcome if isinstance(error, PcscError) else None
+                    print(f'\n::warning::PCSC broker line {frame.f_lineno} {kind.__name__} {reason} {outcome}', flush=True)
+            return trace_broker
+
         def listen():
             try:
                 connection, _ = listener.accept()
                 with connection:
                     connection.settimeout(4)
                     with server_tls.wrap_socket(connection, server_side=True) as stream:
-                        self.broker.accept(stream, interval=0.05)
+                        sys.settrace(trace_broker)
+                        try:
+                            self.broker.accept(stream, interval=0.05)
+                        finally:
+                            sys.settrace(None)
             except (OSError, WireError) as error:
                 errors.append(error)
 
@@ -102,8 +120,8 @@ class PcscBrokerTests(SimFixture):
         def run():
             try:
                 serve_agent(client, self.agent, agent, system)
-            except (OSError, EOFError, WireError):
-                pass
+            except (OSError, EOFError, WireError) as error:
+                print(f'\n::warning::PCSC agent {type(error).__name__} {getattr(error, "reason", None)}', flush=True)
 
         worker = Thread(target=run, daemon=True)
         worker.start()
