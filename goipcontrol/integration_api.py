@@ -6,7 +6,7 @@ import re
 from portal.resources import APIError, audit
 from goipcore.subscription import fields, string
 
-from . import channel_ingress as ingress, external_auth, integrations, network_store
+from . import channel_ingress as ingress, external_auth, integrations, network_store, telegram_sms
 
 ROOT = '/api/v1/'
 MANAGED = frozenset(('integration-principals', 'integration-tokens', 'integrations',
@@ -65,11 +65,11 @@ def read(db, settings, user, path):
         return {'items': [dated(item) for item in records]}
     if kind == 'integrations':
         if len(route) == 1:
-            return {'items': [integrations.public_channel(c) for c in db.execute(
+            return {'items': [integrations.public_channel(c, settings) for c in db.execute(
                 'SELECT * FROM integration_channels ORDER BY created_at DESC LIMIT 200')]}
         channel = integrations.channel_row(db, route[1])
         if len(route) == 2:
-            return integrations.public_channel(channel)
+            return integrations.public_channel(channel, settings)
         if route[2] == 'identities':
             records = db.execute('SELECT provider_actor,portal_actor,created_at,revoked_at FROM integration_identities '
                                  'WHERE channel_id=? ORDER BY created_at DESC LIMIT 200', (channel['id'],))
@@ -100,7 +100,7 @@ def change(db, settings, user, route, body):
         return integrations.replay(db, user, ident, now)
     if action == 'test':
         fields(body, ())
-        return integrations.test_delivery(db, user, ident, now)
+        return integrations.test_delivery(db, user, ident, now, settings)
     if action == 'revoke-identity':
         fields(body, ('provider_actor',))
         actor = string(body['provider_actor'], 254)
@@ -113,10 +113,36 @@ def change(db, settings, user, route, body):
     return integrations.save(db, user, body, ident, settings=settings)
 
 
+def telegram_lookup(db, settings, user, route, body):
+    """Keep passwords and lookup results out of idempotency records, including on repeat reads."""
+    reveal = route[2] == 'reveal-token'
+    with db.write_transaction():
+        account = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1', (user['id'],)).fetchone()
+        admin(account)
+        if not reveal and 'bot_token' in body:
+            fields(body, ('code', 'bot_token'))
+            token = telegram_sms.validate_token(body['bot_token'])
+        else:
+            fields(body, ('expected_revision',) if reveal else ('expected_revision', 'channel_id', 'code'))
+            ident = route[1] if reveal else string(body['channel_id'], 64)
+            channel = integrations.channel_row(db, ident)
+            if type(body['expected_revision']) is not int or body['expected_revision'] != channel['revision']:
+                raise APIError(409, 'The connection changed. Reopen it and try again.')
+            token = telegram_sms.saved_token(settings, channel)
+            if reveal:
+                audit(db, account, 'integration.telegram_token_revealed', ident)
+                return {'value': token}
+    # Do not keep the database write lock while contacting the Bot API.
+    return telegram_sms.find_chat(token, body['code'])
+
+
 def write(db, settings, user, path, method, body, idem):
     if not idem or len(idem) > 200:
         raise APIError(400, 'Required: Idempotency-Key')
     route = path.removeprefix(ROOT).split('/')
+    if (method == 'POST' and len(route) == 3 and route[0] == 'integrations'
+            and (route[2] == 'reveal-token' or route[1:] == ['telegram', 'find-chat'])):
+        return telegram_lookup(db, settings, user, route, body)
     scope = 'integration:' + method + ':' + path
     digest = network_store.fingerprint(body)
     with db.write_transaction():

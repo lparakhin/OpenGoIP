@@ -1508,3 +1508,17 @@ The supplied session started at 2026-12-15 21:00:31 UTC. An offline comparison o
 ### Remaining checks
 
 A live bot and a physical gateway were unavailable. Verify the destination with **Queue test** before enabling forwarding on the VPS. No previous chat copies are removed when an SMS is deleted. Delivery can repeat after manual replay. The feature preserves inbox records as received and does not infer a shared message from similar text.
+
+## Telegram recipient checks and token display
+
+* TG-01, TG-04. The [Telegram handler](../../goipcontrol/telegram_sms.py) checks the recipient ID against the numeric bot ID on save, test and delivery. A repeated bot ID in an existing connection triggers a warning. A user can send a portal-generated private command to the bot and select **Check Telegram**. The server calls [getUpdates](https://core.telegram.org/bots/api#getupdates) without an offset. It only returns a unique private chat ID when a recent command matches the code and the sender owns the chat. The lookup leaves forwarding and stored settings unchanged.
+* FWD-03, TG-04. The [administrator API](../../goipcontrol/integration_api.py) checks the connection type and revision before token display. The response bypasses idempotency storage and uses the portal's no-store policy. The audit entry contains the actor and connection ID. The [editor](../../portal/app.js) masks the saved token after 30 seconds or when the tab becomes hidden. The editor keeps revealed values separate from replacement credentials. The connection list and delivery history include setup guidance for failed tests.
+
+### Verification
+
+* `python3 tools/check_dev.py` passed 191 unit tests and 60 protocol tests. `npm ci`, `npm run check:portal`, `npm run test:ui` and `python3 tools/build_openapi.py --check` passed.
+* `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh` passed [12 tests](../../tests_postgres/test_telegram_sms.py). Cases include an old connection with the bot ID as its destination, token disclosure permissions, CSRF, revision changes, a wrong wrapping key, stale commands, conflicting matches, groups and webhook conflicts.
+* `GOIP_TEST_MODULE=test_foundation bash tools/test_postgres.sh --ui` passed seven tests and the portal DOM checks. `GOIP_TEST_MODULE=test_external_integrations bash tools/test_postgres.sh --browser` passed 11 tests and the [Chromium checks](../../tools/test_noc_browser.mjs) for the editor and saved credential.
+* `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh --browser` passed the 12 forwarding tests and the final Chromium run, including the test acknowledgment and private chat lookup on a 390-pixel viewport.
+
+The tests used synthetic bot credentials and simulated Telegram responses. Check a real private chat with **Queue test** before enabling SMS delivery. Use manual ID entry for a bot with a webhook, a separate update reader or more pending updates than the lookup can read.

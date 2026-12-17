@@ -34,7 +34,7 @@ def channel_owner_available(db,channel):
                       (channel['id'],)).fetchone() is not None
 
 
-def public_channel(channel):
+def public_channel(channel,settings=None):
     columns=('id','principal_id','group_id','name','provider','destination','key_id',
              'event_types','enabled','inbound_enabled','revision')
     result={key:channel[key] for key in columns}
@@ -43,6 +43,11 @@ def public_channel(channel):
         result['destination']={'host':host}
     if channel['telegram_token'] is not None:
         result['forward_sms']=True
+        if settings is not None:
+            try:
+                result['bot_id']=telegram_sms.saved_token(settings,channel).partition(':')[0]
+            except APIError:
+                result['token_unavailable']=True
     result['secret_configured']=bool(channel['secret_ref'] or channel['telegram_token'])
     result['inbound_configured']=bool(channel['inbound_ref'])
     return result
@@ -187,8 +192,10 @@ def authorized_event(db,channel,event):
     return any(events.matches_type(kind,event['event_type']) for kind in channel['event_types'])
 
 
-def test_delivery(db,user,ident,now):
+def test_delivery(db,user,ident,now,settings):
     channel=channel_row(db,ident)
+    if channel['telegram_token'] is not None:
+        telegram_sms.check_recipient(telegram_sms.saved_token(settings,channel),channel['destination'])
     if (not channel['enabled'] and channel['telegram_token'] is None) or not channel_owner_available(db,channel):
         raise APIError(403,'The destination is unavailable')
     pending=db.execute("SELECT COUNT(*) AS total FROM integration_deliveries WHERE channel_id=? "
@@ -327,7 +334,7 @@ class Worker:
             try:
                 channel['telegram_post']=telegram_sms.prepare(db,self.settings,channel,event,delivery['part_index'])
             except ValueError as exc:
-                reason='message_unavailable' if str(exc)=='message_unavailable' else 'secret_unavailable'
+                reason=str(exc) if str(exc) in ('message_unavailable','chat_is_bot') else 'secret_unavailable'
                 db.execute("UPDATE integration_deliveries SET status='suspended',last_code=? WHERE id=?",
                            (reason,delivery['id']))
                 return None

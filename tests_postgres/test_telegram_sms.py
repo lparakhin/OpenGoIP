@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 import json
+from time import time
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -219,3 +220,91 @@ class ForwardingTests(PostgresCase):
         self.assertEqual(self.worker.tick(), 0)
         self.bot.assert_not_called()
         self.assertEqual(self.delivery()['last_code'], 'secret_unavailable')
+
+    def test_explicit_reveal_is_admin_only_audited_uncached_and_revision_bound(self):
+        channel = self.create(False)
+        path = '/api/v1/integrations/' + channel['id']
+        reveal = path + '/reveal-token'
+        body = {'expected_revision': 1}
+        headers = {**self.csrf, 'Idempotency-Key': 'secret-read'}
+        self.assertNotIn(TOKEN, self.portal.get(path).text)
+        self.assertEqual(self.portal.get(path).json()['bot_id'], '123456')
+        self.assertEqual(self.portal.post(reveal, json=body, headers={'Idempotency-Key':'no-csrf'}).status_code, 403)
+        self.seed_user('operator', 'operator')
+        with self.client() as operator:
+            auth = {**self.login(operator, 'operator'), 'Idempotency-Key': 'operator-read'}
+            self.assertEqual(operator.post(reveal, json=body, headers=auth).status_code, 403)
+            self.assertEqual(operator.post('/api/v1/integrations/telegram/find-chat', json={}, headers=auth).status_code, 403)
+        result = self.portal.post(reveal, json=body, headers=headers)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.headers['cache-control'], 'no-store')
+        self.assertEqual(result.json()['value'], TOKEN)
+        self.write('integrations/' + channel['id'], {**body, 'bot_token': TOKEN + '2'}, 'PATCH')
+        self.assertEqual(self.portal.post(reveal, json=body, headers=headers).status_code, 409)
+        self.settings.integration_wrapping_key = SecretStr('e2' * 32)
+        self.assertEqual(self.portal.post(reveal, json={'expected_revision': 2}, headers=headers).status_code, 503)
+        self.assertNotIn(TOKEN, self.portal.get(path).text)
+        with Connection(self.settings) as db:
+            log = db.execute("SELECT actor FROM audit WHERE action='integration.telegram_token_revealed' "
+                             "AND entity_id=?", (channel['id'],)).fetchall()
+            self.assertEqual(log, [{'actor': 'admin'}])
+            for table in ('audit', 'idempotency'):
+                self.assertNotIn(TOKEN, str(db.execute(f'SELECT * FROM {table}').fetchall()))
+        self.bot.assert_not_called()
+
+    def test_bot_is_not_the_recipient_even_for_old_connections(self):
+        bad = {'chat_id': '123456'}
+        self.assertIn('bot ID', self.write('integrations', dict(provider='telegram', forward_sms=True,
+            bot_token=TOKEN, destination=bad, name='Inbox'), expected=422)['error'])
+        channel = self.create()
+        route = 'integrations/' + channel['id']
+        self.write(route, {'expected_revision': 1, 'destination': bad, 'confirm_full_sms': True}, 'PATCH', 422)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE integration_channels SET destination=?::jsonb WHERE id=?",
+                       (json.dumps(bad), channel['id']))
+        self.write(route + '/test', {}, expected=422)
+        self.receive()
+        self.assertEqual(self.worker.tick(), 0)
+        self.assertEqual(self.delivery()['last_code'], 'chat_is_bot')
+        self.bot.assert_not_called()
+        self.write(route, {'expected_revision': 1, 'enabled': False, 'destination': {'chat_id': '6789'}}, 'PATCH')
+        self.write(route + '/test', {})
+        self.assertEqual(self.worker.tick(), 1)
+        self.assertEqual(json.loads(self.bot.call_args.args[2])['chat_id'], '6789')
+
+    def test_lookup_matches_only_a_fresh_private_challenge_without_consuming_updates(self):
+        channel = self.create(False)
+        route = 'integrations/telegram/find-chat'
+        code = 'a1' * 12
+        body = {'channel_id': channel['id'], 'expected_revision': 1, 'code': code}
+        def private(ident):
+            return {'date': int(time()), 'text': '/start goip_' + code, 'chat': {'id': ident, 'type': 'private'},
+                    'from': {'id': ident, 'is_bot': False}}
+        def updates(*messages):
+            self.bot.return_value = (Result(200), json.dumps({'ok': True, 'result': [
+                {'message': message} for message in messages]}).encode())
+        other = [{**private(8), 'text': '/start'}, {**private(9), 'date': int(time())-310},
+                 {**private(10), 'chat': {'id': -10, 'type': 'group'}},
+                 {**private(11), 'from': {'id': 12, 'is_bot': False}}]
+        self.write(route, {**body, 'code': ''}, expected=422)
+        self.write(route, {**body, 'expected_revision': 2}, expected=409)
+        self.bot.assert_not_called()
+        updates(*other)
+        self.write(route, body, expected=409)
+        updates(private(123), private(124))
+        self.write(route, body, expected=409)
+        updates(private(123), *other, private(123))
+        for request in (body, {'bot_token': TOKEN, 'code': code}):
+            self.assertEqual(self.write(route, request), {'chat_id': '123'})
+            host, path, raw, _ = self.bot.call_args.args
+            self.assertEqual((host, path), ('api.telegram.org', f'/bot{TOKEN}/getUpdates'))
+            self.assertEqual(json.loads(raw), {'timeout': 0, 'limit': 100})
+        self.bot.return_value = (Result(409), b'{}')
+        self.assertIn('webhook', self.write(route, body, expected=409)['error'])
+        self.bot.return_value = (Result(401), b'{}')
+        self.write(route, body, expected=422)
+        self.bot.return_value = (Result(uncertain=True), b'')
+        self.write(route, body, expected=503)
+        saved = self.portal.get('/api/v1/integrations/' + channel['id']).json()
+        self.assertFalse(saved['enabled'])
+        self.assertEqual(saved['destination'], DESTINATION)
