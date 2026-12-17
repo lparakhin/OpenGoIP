@@ -11,6 +11,10 @@ from .jobs import active_attempt, change_status, close_attempt, snapshot_matches
 from .sms_lab import admitted_session
 
 
+PROFILE_REQUIRED = (
+    'Dial tests need a GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26). '
+    'Check the model and firmware in Hardware profile.'
+)
 ACK_SECONDS = 12
 # The firmware allows 30 seconds for call setup before the connected-call timer.
 SETUP_SECONDS = 30
@@ -26,7 +30,7 @@ def issue(db, line_id, plan=None):
     if report['registration_state'] != 'registered':
         return 'The assigned SIM must be registered before dialing.'
     if not report['dial_admitted']:
-        return 'Select the GoIP-1 dial test profile in Hardware profile.'
+        return PROFILE_REQUIRED
     return None
 
 

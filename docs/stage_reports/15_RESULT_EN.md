@@ -1522,3 +1522,13 @@ A live bot and a physical gateway were unavailable. Verify the destination with 
 * `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh --browser` passed the 12 forwarding tests and the final Chromium run, including the test acknowledgment and private chat lookup on a 390-pixel viewport.
 
 The tests used synthetic bot credentials and simulated Telegram responses. Check a real private chat with **Queue test** before enabling SMS delivery. Use manual ID entry for a bot with a webhook, a separate update reader or more pending updates than the lookup can read.
+
+## M26 dial test admission
+
+ACT-11, SMS-06, USSD-01, UI-02. The built-in profile for the G610 required firmware GHSFVT-1.1-68-2. The call API rejected the M26 before it could queue a job. The [GHSFVT-1.1-68-9 handler](../../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L802) parses the sequence number, credential, destination and duration. It can acknowledge a request before the call starts.
+
+[Migration 053](../../goipcontrol/migrations/053_ghsfvt_m26_messaging.sql) follows Telegram migration 052. It assigns the M26 profile to compatible one-line gateways with the exact firmware version. It keeps explicit profiles. A later identity report can supply a missing version. A conflicting firmware report blocks dispatch. Only G610 profiles can use radio control. Remote SIM continues to use its own admission checks.
+
+The [gateway tests](../../tests_postgres/test_gateway_registration.py) cover the upgrade from 052, the profile trigger, an HTTP 202 response, the idle check, DIAL, the gateway acknowledgment and rejection of radio control. The [Remote SIM tests](../../tests_postgres/test_remote_sim_registration.py) check the separate routing profile.
+
+Local checks passed with `python3 tools/check_dev.py` (191 application tests and 60 protocol tests), `python3 tools/build_openapi.py --check`, `npm ci`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` (18 tests). The fixtures used no real gateway. Hardware verification requires a registered line and a controlled receiving telephone.

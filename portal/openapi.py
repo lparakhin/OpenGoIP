@@ -760,7 +760,7 @@ operation('get', '/api/v1/calls', 'List native dial tests', read='list', params=
           description='Group scope applies. An acknowledgment confirms the gateway accepted the request.')
 operation('get', '/api/v1/calls/{id}', 'Get a native dial test')
 operation('post', '/api/v1/calls', 'Queue a native dial test', 'DialTest',
-          description='Requires a confirmed registered SIM and the GoIP-1 dial test profile. The gateway applies the duration.')
+          description='Requires a confirmed registered SIM and a built-in GoIP-1 profile for GHSFVT-1.1-68-2 or GHSFVT-1.1-68-9. The gateway applies the duration.')
 paths['/api/v1/calls']['post']['responses']['202'] = {
     'description': 'Queued the dial request',
     'content': {'application/json': {'schema': {'$ref': '#/components/schemas/ObjectResult'}}},

@@ -206,12 +206,12 @@ def create(db,user,kind,body):
             if not admit_job(db,extra['job_id']):
                 raise APIError(409,'Select a compatible SMS and USSD profile in Hardware profile for this gateway.')
     elif kind=='calls' and scoped:
-        from goipcontrol.native_call import create as create_call
+        from goipcontrol.native_call import PROFILE_REQUIRED, create as create_call
         from goipcontrol.sms_live import admit_job
         create_call(db,user,ident,body)
         extra['job_id']=job(db,user,'call.dial',ident,{})
         if not admit_job(db,extra['job_id']):
-            raise APIError(409,'Select the GoIP-1 dial test profile in Hardware profile.')
+            raise APIError(409,PROFILE_REQUIRED)
     elif kind=='remotes':
         device=foreign(db,body,'device_id','devices',user=user);db.execute('INSERT INTO remotes(id,device_id,status,created_at) VALUES(?,?,?,?)',(ident,device,'waiting_adapter',created));extra['job_id']=job(db,user,'remote.open',ident,{'device_id':device})
     elif kind=='configs':
