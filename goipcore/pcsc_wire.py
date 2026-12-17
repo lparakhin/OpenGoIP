@@ -2,8 +2,10 @@
 from dataclasses import dataclass, field
 import json
 import re
+import selectors
 import ssl
 import struct
+from threading import Lock
 from time import monotonic
 
 from .pcsc_session import Fence
@@ -82,6 +84,63 @@ class Frame:
     def reply(self, payload=b'', *, error=False):
         return Frame('ERROR' if error else 'OK', self.request, self.epoch, self.reader, self.card,
                      self.generation, self.token, payload=payload)
+
+
+# Poll a single descriptor. A persistent epoll registration can lose the
+# shutdown notification when the other thread closes the socket immediately.
+_SocketSelector = getattr(selectors, 'PollSelector', selectors.SelectSelector)
+
+
+class TlsStream:
+    """One reader and one serialized writer share a TLS session."""
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._timeout = stream.gettimeout() or 8
+        self._lock = Lock()
+        self._closed = False
+        stream.setblocking(False)
+
+    def _transfer(self, operation, argument, deadline):
+        while True:
+            # SSL_read and SSL_write share mutable OpenSSL state. Only hold the lock
+            # during a nonblocking call so a waiting reader cannot block a reply.
+            with self._lock:
+                if self._closed:
+                    raise OSError('PC/SC connection closed')
+                try:
+                    return operation(argument)
+                except ssl.SSLWantReadError:
+                    event = selectors.EVENT_READ
+                except ssl.SSLWantWriteError:
+                    event = selectors.EVENT_WRITE
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise TimeoutError('PC/SC TLS deadline expired')
+            with _SocketSelector() as selector:
+                try:
+                    selector.register(self._stream, event)
+                except ValueError as error:
+                    raise OSError('PC/SC connection closed') from error
+                if not selector.select(remaining):
+                    raise TimeoutError('PC/SC TLS deadline expired')
+
+    def recv(self, size):
+        return self._transfer(self._stream.recv, size, monotonic() + self._timeout)
+
+    def sendall(self, data):
+        deadline = monotonic() + self._timeout
+        pending = memoryview(data)
+        while pending:
+            sent = self._transfer(self._stream.send, pending, deadline)
+            if not sent:
+                raise OSError('PC/SC connection closed')
+            pending = pending[sent:]
+
+    def shutdown(self, how):
+        with self._lock:
+            self._closed = True
+            self._stream.shutdown(how)
 
 
 def read_frame(stream):

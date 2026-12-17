@@ -29,6 +29,23 @@ The mutual TLS fixture uses a CA with critical certificate signing key usage and
 
 `GOIP_TEST_MODULE=test_pcsc_integration bash tools/test_postgres.sh` passed four tests on Python 3.13. The `openssl verify -x509_strict` checks accepted both leaf certificates from the fixture.
 
+## Concurrent PC/SC traffic over TLS
+
+PCSC-04, PCSC-20, PCSC-T08, PCSC-T10. The broker reads results while it sends inventory requests. The agent reads requests while worker threads send results. The old write locks kept outgoing frames together, but a read and a write could enter the same OpenSSL session at the same time. A loopback stress check with a simulated reader reproduced connection loss during inventory requests.
+
+The [TLS stream](../../goipcore/pcsc_wire.py) serializes individual nonblocking TLS operations. It releases the lock before it waits for socket readiness. The [agent](../../goipcore/pcsc_agent.py) and [broker](../../goipcontrol/pcsc_service.py) keep their frame ordering, TLS 1.3, client certificate checks and existing deadlines. A short write continues with the remaining bytes. The transport does not issue another card command after an unknown result.
+
+| Local loopback check | Failed sessions before | Failed sessions after |
+|---|---:|---:|
+| 80 connections, 6 workers with 160 inventory requests each | 15 | 0 |
+| 60 connections, 1 worker with 200 inventory requests | 3 | 0 |
+
+These are local observations with a simulated reader. They do not measure failure rates on equipment. The [integration test](../../tests_postgres/test_pcsc_integration.py) sends concurrent inventory requests over one authenticated connection and verifies the reader epoch. [Stream tests](../../tests/test_pcsc_agent.py) cover a waiting reader, short writes, timeouts and shutdown.
+
+- `GOIP_TEST_MODULE=test_pcsc_integration bash tools/test_postgres.sh` passed five tests on Python 3.12 and 3.13.
+- `python3 tools/check_dev.py` passed 197 application tests and 60 protocol tests. `python3 tools/build_openapi.py --check` passed.
+- GitHub Actions uses [unittest annotations](../../tools/postgres_tests.py) to identify the failing test, exception type and source location. The [annotation test](../../tests/test_postgres_runner.py) checks that the result still fails and that the annotation omits fixture values and exception text.
+
 ## Remaining work
 
 Physical Windows and Linux contact readers require bench verification. The lab requires an explicit card association by the administrator after an insertion or reconnect. Physical identity matching, OS driver timing and reset behavior, modem-specific ATR/PPS and procedure handling, and end-to-end registration, SMS, and USSD remain open. The lab bridge admits direct-convention T=0 and short APDUs. Live GoIP dispatch, full portal agent management, and remote network latency acceptance remain pending. [Bench procedures](../PCSC_AGENT_LAB_EN.md) · [PC/SC requirements](../PCSC_SIM_SOURCE_REQUIREMENTS_EN.md)

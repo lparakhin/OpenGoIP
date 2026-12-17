@@ -300,8 +300,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 48155,
-      "sha256": "b7687453dba06017235eccc89269898cbbf04c512e3f4a64a29b011211fedb4c"
+      "bytes": 48642,
+      "sha256": "0c7f47ba32de001a5fb48bb02feefddcb7fcaaf366629969c8439c34279245c3"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -700,8 +700,8 @@
     },
     {
       "path": "docs/stage_reports/09_RESULT_EN.md",
-      "bytes": 5141,
-      "sha256": "c93f4150db4e3272cd06972d12267000a666cdf01e951b4ad3612e053554198d"
+      "bytes": 7184,
+      "sha256": "c6f9faa13615ca877a5ca828262cd66fbfde1beeb03b11d353988a52ad1b190c"
     },
     {
       "path": "docs/stage_reports/10_RESULT_EN.md",
@@ -1220,8 +1220,8 @@
     },
     {
       "path": "goipcontrol/pcsc_service.py",
-      "bytes": 13417,
-      "sha256": "5805532b8862a5067e3cd27bfe6c93edf0609e573f4323635d8ed00a26fbbe30"
+      "bytes": 13444,
+      "sha256": "a04852631c526973b78ce6c7a002d0678263837926c538835250138f70c80911"
     },
     {
       "path": "goipcontrol/pcsc_store.py",
@@ -1410,8 +1410,8 @@
     },
     {
       "path": "goipcore/pcsc_agent.py",
-      "bytes": 6122,
-      "sha256": "63942186b837cc74dae3ed370d70fc69d56b6e01beb2e3708d4bb4b45403e4a0"
+      "bytes": 6164,
+      "sha256": "620ee7bd6bf38b9ed112f1f0d133117f5ef9fbd3acfd837c7ee823a122eb8e46"
     },
     {
       "path": "goipcore/pcsc_bridge.py",
@@ -1425,8 +1425,8 @@
     },
     {
       "path": "goipcore/pcsc_wire.py",
-      "bytes": 4744,
-      "sha256": "368c9e85b3360b69605160145221a3100dbc6fdf5c4f9675670e2075b7c44265"
+      "bytes": 7004,
+      "sha256": "5fa8f92e42ed60bab02f805a6db39bca258c345e57f8f32b11a824cad894f23a"
     },
     {
       "path": "goipcore/pptp.py",
@@ -131210,13 +131210,18 @@
     },
     {
       "path": "tests/test_pcsc_agent.py",
-      "bytes": 9058,
-      "sha256": "08906bc5e25ca190ff9f0460df9d00e7f2a4bfd5aa5bf853527e20f1e95535ac"
+      "bytes": 10933,
+      "sha256": "14abaf0c3d717fb4237068928ab09fa5ecd456eb7ae96afc56a5fd68578d7bdf"
     },
     {
       "path": "tests/test_portal.py",
       "bytes": 10687,
       "sha256": "aded7d0a904d3a4acb73f64724fbaa48642310992db919ae3dfe168fa3cf8c33"
+    },
+    {
+      "path": "tests/test_postgres_runner.py",
+      "bytes": 1508,
+      "sha256": "b25f375d0125fd464212da7a8f889d1925dff9a4a15cddd82d0e4be54ed6fe47"
     },
     {
       "path": "tests/test_radmin.py",
@@ -131305,8 +131310,8 @@
     },
     {
       "path": "tests_postgres/test_pcsc_integration.py",
-      "bytes": 14752,
-      "sha256": "8008d73574a85804c88edc01597d68a0312492fed098f82762a690bead141b33"
+      "bytes": 14530,
+      "sha256": "2b1cd239c031db666a49a55ac668453510e69fb9b6dea9a3f101e42660426b57"
     },
     {
       "path": "tests_postgres/test_pptp.py",
