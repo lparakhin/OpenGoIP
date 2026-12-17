@@ -611,7 +611,7 @@ telegram_sms_fields = {
     'name': string(limit=100), 'provider': {'type':'string','enum':['telegram']},
     'forward_sms': {'type':'boolean','const':True,'description':'Forward new incoming SMS on every line to this chat.'},
     'destination': channel_fields['destination']['oneOf'][1],
-    'bot_token': string('Write-only Telegram Bot API token. Omit on edit to retain the stored token.',limit=128,writeOnly=True),
+    'bot_token': string('Telegram Bot API token. Omit on edit to retain the stored token. Only the administrator reveal action returns it.',limit=128,writeOnly=True),
     'enabled': {'type':'boolean','default':False},
     'confirm_full_sms': {'type':'boolean','description':'Required and true when enabling full SMS for this chat.'},
 }
@@ -647,6 +647,21 @@ for method, path, summary, spec in (
 ):
     operation(method,'/api/v1/'+path,summary,spec,description='HTTPS and portal sign-in are required.')
 paths['/api/v1/integration-commands/{id}/confirm']['post']['responses']['202']={'description':'SMS job accepted.'}
+telegram_revision = {'type':'integer','minimum':1}
+telegram_code = string('Private /start challenge without the goip_ prefix.',limit=24,pattern='^[a-f0-9]{24}$')
+for action, summary, spec, output in (
+    ('{id}/reveal-token','Show the saved Telegram SMS bot token',
+     request({'expected_revision':telegram_revision},('expected_revision',)), 'value'),
+    ('telegram/find-chat','Find the private chat that sent the matching /start command',
+     {'oneOf':[
+        request({'code':telegram_code,'bot_token':telegram_sms_fields['bot_token']},('code','bot_token')),
+        request({'code':telegram_code,'channel_id':string(limit=64),'expected_revision':telegram_revision},
+                ('code','channel_id','expected_revision'))]}, 'chat_id'),
+):
+    path='/api/v1/integrations/'+action
+    operation('post',path,summary,spec,description='HTTPS administrator session only. The server does not cache or replay these reads.')
+    paths[path]['post']['responses']['200']['content']['application/json']['schema']=request(
+        {output:string(limit=128 if output=='value' else 20)}, (output,))
 for provider, params, body in (
     ('telegram',['X-Telegram-Bot-Api-Secret-Token'],request({'update_id':{'type':'integer'}},('update_id',))),
     ('email',['X-GoIP-Timestamp','X-GoIP-Inbound-Signature'],request({

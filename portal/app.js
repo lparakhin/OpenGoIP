@@ -1464,6 +1464,16 @@ function field([name,type='text',required=false,value='']){if(name==='kind')valu
 function modal(title,body){$('#modal-content').innerHTML=`<div class="modal-head"><h2>${esc(title)}</h2><button class="quiet" data-close aria-label="Close">✕</button></div><div class="modal-body">${body}</div>`;$('#modal').showModal();}
 
 const integrationProviders={telegram:'Telegram',email:'Email',webhook:'HTTPS webhook'};
+const telegramDeliveryHints={
+  chat_is_bot:'Chat ID is the bot ID. Edit the connection and select Find my chat.',
+  provider_400:'Check the recipient Chat ID and Topic ID. For a private chat, send /start to the bot first.',
+  provider_401:'Telegram rejected the token. Check it with @BotFather.',
+  provider_403:'Check that the bot can send messages to this chat and that the server can reach Telegram.',
+  provider_404:'Check the bot token with @BotFather.',
+  provider_429:'Telegram limited the sending rate. The worker will retry automatically.',
+  secret_unavailable:'The server could not read the saved token. Check the integration key.',
+  provider_unconfirmed:'Check the chat before replaying. Telegram did not confirm delivery.',
+};
 const integrationEvents={
   'sms.received':'Incoming SMS (notification only)','sms.delivery_state.changed':'SMS delivery status','job.updated':'Job updates',
   'network.roaming.changed':'Roaming changes','network.roaming.policy_blocked':'Roaming policy blocks',
@@ -1494,8 +1504,11 @@ async function integrationsPage(spec,ticket){
     const destination=host||address||(chat_id?`Chat ${chat_id}${thread_id?` · Topic ${thread_id}`:''}`:'');
     const details=[integrationProviders[channel.provider],destination];
     if(administrative)details.push(channel.forward_sms?'Full SMS · All lines':entityName('groups',channel.group_id),channel.enabled?'Delivery enabled':'Delivery paused');
-    return `<div class="module-row integration-row"><div><strong>${esc(channel.name)}</strong><small>${esc(details.filter(Boolean).join(' · '))}</small></div>
-      <div class="integration-actions" data-provider="${esc(channel.provider)}">${pair}${adminControl}</div></div>`;
+    const warning=channel.token_unavailable?telegramDeliveryHints.secret_unavailable:
+      channel.bot_id&&channel.bot_id===chat_id?telegramDeliveryHints.chat_is_bot:'';
+    return `<div class="module-row integration-row"><div><strong>${esc(channel.name)}</strong><small>${esc(details.filter(Boolean).join(' · '))}</small>
+      ${warning?`<small class="error">${esc(warning)}</small>`:''}</div>
+      <div class="integration-actions" data-provider="${esc(channel.provider)}" ${channel.forward_sms?'data-forward-sms':''}>${pair}${adminControl}</div></div>`;
   });
   const replyDrafts=drafts.items.map(draft=>{
     const name=channels.items.find(channel=>channel.id===draft.channel_id)?.name||'SMS reply';
@@ -1504,8 +1517,10 @@ async function integrationsPage(spec,ticket){
     return `<div class="module-row"><div>${esc(name)}<small>${draft.job_id?'Job '+esc(draft.job_id):'Valid until '+date(draft.expires_at)+' MSK'}</small></div><div>${control}</div></div>`;
   });
   const notifications=deliveries?.items.map(delivery=>{
-    const destination=channels.items.find(channel=>channel.id===delivery.channel_id)?.name||'Connection';
-    return `<div class="module-row"><div>${esc(destination)}<small>${esc(delivery.status)} · ${delivery.attempts} attempts · ${date(delivery.created_at)} MSK</small></div>${action('delivery',delivery.id,'Details')}</div>`;
+    const channel=channels.items.find(item=>item.id===delivery.channel_id);
+    const hint=channel?.forward_sms&&telegramDeliveryHints[delivery.last_code];
+    return `<div class="module-row"><div>${esc(channel?.name||'Connection')}<small>${esc(delivery.status)} · ${delivery.attempts} attempts · ${date(delivery.created_at)} MSK</small>
+      ${hint?`<small>${esc(hint)}</small>`:''}</div>${action('delivery',delivery.id,'Details')}</div>`;
   });
   const add=administrative?`<div class="integration-actions">
     <button data-integration="forward-sms">Forward SMS to Telegram</button>
@@ -1520,16 +1535,26 @@ async function integrationsPage(spec,ticket){
 function telegramSmsEditor(channel=null){
   const destination=channel?.destination||{};
   modal('Forward SMS to Telegram',`<form id="integration-connection-form" data-id="${esc(channel?.id||'')}"
-    data-revision="${channel?.revision||0}" data-telegram-sms data-integration-sensitive autocomplete="off">
-    <p>Forward new incoming SMS from all lines, including lines without a group. Messages include the sender, gateway, line, receipt time and full text.</p>
+    data-revision="${channel?.revision||0}" data-telegram-sms data-integration-sensitive autocomplete="off"
+    data-bot-id="${esc(channel?.bot_id||'')}" data-was-enabled="${!!channel?.enabled}">
+    <p>Forward the full text of new incoming SMS from all lines, including lines without a group.</p>
     <label>Name<input name="name" maxlength="100" required value="${esc(channel?.name||'All incoming SMS')}"></label>
-    <label>Bot token<input type="password" name="bot_token" maxlength="128" autocomplete="new-password" ${channel?'':'required'}>
-      <small>${channel?'Leave blank to keep the encrypted token.':'Create a bot with @BotFather. Start the bot in your chat or add it to the group.'}</small></label>
+    ${credentialInput('bot_token','Bot token',128,{required:!channel,saved:channel?{protocol:'telegram',line:0}:null})}
+    <small class="muted">${channel?'Use the eye to view the saved token for 30 seconds. Leave blank to keep it.':'Create a bot with @BotFather and enter its token.'}</small>
     <div class="telegram-target">
-      <label>Chat ID<input name="chat_id" inputmode="text" maxlength="20" required pattern="-?[1-9][0-9]{0,18}" value="${esc(destination.chat_id||'')}"></label>
+      <label>Chat ID<input name="chat_id" inputmode="text" maxlength="20" required pattern="-?[1-9][0-9]{0,18}" aria-describedby="chat-help chat-warning" value="${esc(destination.chat_id||'')}"></label>
       <label>Topic ID (optional)<input name="thread_id" inputmode="numeric" maxlength="10" pattern="[1-9][0-9]{0,9}" value="${esc(destination.thread_id||'')}"></label>
     </div>
-    <p class="muted">Save with forwarding off and use Queue test to verify the chat. Deleting an SMS here will leave the Telegram copy in the chat.</p>
+    <small id="chat-help" class="muted">Use your personal Telegram ID or the group's numeric chat ID.</small>
+    <p id="chat-warning" class="error" role="status" hidden></p>
+    <details class="telegram-lookup">
+      <summary>Find my chat</summary>
+      <p>Send this command to your bot in a private chat. Then check Telegram here within five minutes. Use manual entry if the bot already has a webhook or another update reader.</p>
+      <div class="integration-actions"><code></code><button type="button" data-copy-command>Copy command</button>
+        <button type="button" data-check-chat>Check Telegram</button></div>
+      <p role="status"></p>
+    </details>
+    <p class="muted">Save with forwarding off and use Queue test to verify the chat. Telegram keeps its copy when you delete an SMS here.</p>
     <div class="integration-options">
       <label><input type="checkbox" name="enabled" ${channel?.enabled?'checked':''}>Enable forwarding</label>
       <label data-chat-confirm><input type="checkbox" name="confirm_full_sms">I authorize everyone in this chat to receive the full text of every incoming SMS, including verification codes.</label>
@@ -1537,7 +1562,59 @@ function telegramSmsEditor(channel=null){
     <p class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save connection</button></div>
   </form>`);
-  updateIntegrationForm($('#integration-connection-form'));
+  const form=$('#integration-connection-form');
+  setupTelegramLookup(form);
+  updateIntegrationForm(form);
+}
+
+function setupTelegramLookup(form){
+  const panel=form.querySelector('.telegram-lookup'),status=panel.querySelector('[role=status]');
+  const copy=panel.querySelector('[data-copy-command]'),check=panel.querySelector('[data-check-chat]');
+  const code=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
+  const command='/start goip_'+code;
+  panel.querySelector('code').textContent=command;
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(command);status.textContent='Command copied.';}
+    catch{status.textContent='Select and copy the command above.';}
+  };
+  check.onclick=async()=>{
+    const {bot_token,chat_id,thread_id,confirm_full_sms}=form.elements;
+    const token=bot_token.value.trim(),previous=chat_id.value,topic=thread_id.value;
+    if(!token&&!form.dataset.id){status.textContent='Enter the bot token first.';return;}
+    const source=token?{bot_token:token}:{channel_id:form.dataset.id,expected_revision:Number(form.dataset.revision)};
+    check.disabled=true;
+    status.textContent='Checking for your command…';
+    try{
+      const result=await api('integrations/telegram/find-chat',{method:'POST',cache:'no-store',body:JSON.stringify({...source,code})});
+      if(!form.isConnected||!$('#modal').open)return;
+      if(token!==bot_token.value.trim()||previous!==chat_id.value||topic!==thread_id.value){
+        status.textContent='The settings changed. Check again.';return;
+      }
+      chat_id.value=result.chat_id;thread_id.value='';confirm_full_sms.checked=false;
+      updateIntegrationForm(form);
+      status.textContent='Private Chat ID filled in. Save the connection and use Queue test.';
+    }catch(error){status.textContent=error.message;}
+    finally{check.disabled=false;}
+  };
+}
+
+async function watchTelegramTest(id,ticket){
+  const active=()=>ticket===requestSerial&&route()==='webhooks'&&me&&!$('#modal').open;
+  for(let check=0;check<10;check++){
+    await new Promise(resolve=>setTimeout(resolve,2000));
+    if(!active())return;
+    let delivery;
+    try{delivery=await api('integration-deliveries/'+encodeURIComponent(id));}
+    catch{return;}
+    if(!active())return;
+    if(['pending','dispatching'].includes(delivery.status))continue;
+    const message=delivery.status==='acknowledged'?'Telegram accepted the test. Check the destination chat.':
+      telegramDeliveryHints[delivery.last_code]||'Check Delivery history for the test result.';
+    toast(message);
+    await load();
+    return;
+  }
+  toast('The test is still queued. Check the telegram-forward service and Delivery history.');
 }
 
 function integrationConnectionEditor(channel=null){
@@ -1585,7 +1662,15 @@ function integrationConnectionEditor(channel=null){
 
 function updateIntegrationForm(form){
   if(form.hasAttribute('data-telegram-sms')){
-    const {enabled,confirm_full_sms}=form.elements;
+    const {enabled,confirm_full_sms,chat_id,bot_token}=form.elements;
+    const token=bot_token.value.trim();
+    const botId=token?token.split(':')[0]:form.dataset.botId;
+    const conflict=botId&&botId===chat_id.value;
+    const canPause=form.dataset.wasEnabled==='true'&&!enabled.checked&&!token&&chat_id.value===chat_id.defaultValue;
+    const warning=form.querySelector('#chat-warning');
+    warning.hidden=!conflict;
+    warning.textContent=conflict?'This ID belongs to the bot. Use Find my chat below or enter the recipient chat ID.':'';
+    chat_id.setCustomValidity(canPause?'':warning.textContent);
     confirm_full_sms.disabled=!enabled.checked;
     confirm_full_sms.required=enabled.checked;
     if(!enabled.checked)confirm_full_sms.checked=false;
@@ -1630,6 +1715,7 @@ function integrationConnectionBody(form, data){
 document.addEventListener('input',event=>{
   if(event.target.form?.hasAttribute('data-telegram-sms')&&['chat_id','thread_id','bot_token'].includes(event.target.name)){
     event.target.form.elements.confirm_full_sms.checked=false;
+    updateIntegrationForm(event.target.form);
   }
 });
 document.addEventListener('change',event=>{
@@ -1697,8 +1783,10 @@ document.addEventListener('click',async event=>{
       modal('Delivery history',`<p>Event ${esc(delivery.event_id)}</p><p>${esc(delivery.status)} · ${esc(delivery.last_code??'pending')}</p>
         ${attempts.length?`<ul>${attempts.join('')}</ul>`:''}${replay?`<div class="modal-actions"><button class="primary" data-integration="replay" data-id="${esc(id)}">Replay notification</button></div>`:''}`);
     }else if(action==='test'||action==='replay'){
-      await post(action==='test'?'integrations/'+id+'/test':'integration-deliveries/'+id+'/replay');
+      const telegramTest=action==='test'&&button.parentElement.hasAttribute('data-forward-sms');
+      const result=await post(action==='test'?'integrations/'+id+'/test':'integration-deliveries/'+id+'/replay');
       if($('#modal').open)$('#modal').close();await load();toast('Notification queued.');
+      if(telegramTest)void watchTelegramTest(result.id,requestSerial);
     }
   }catch(error){toast(error.message);}
   finally{button.disabled=false;}
@@ -2298,6 +2386,13 @@ function credentialInput(name,label,limit,{required=false,saved,pattern}={}){
     </button>
   </div>`;
 }
+let telegramMaskTimer;
+function maskTelegramToken(){
+  const button=$('[data-telegram-sms] [data-eye]');
+  if(button)maskCredential(button);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)maskTelegramToken();});
+window.addEventListener('pagehide',maskTelegramToken);
 function maskCredential(button){
   const field=button.closest('.credential-field');
   const input=field.querySelector('[data-credential]'), revealed=field.querySelector('[data-revealed]');
@@ -2312,20 +2407,23 @@ async function toggleCredential(button){
   if(input.disabled)return;
   const protocol=button.dataset.saved;
   const softsim=protocol==='softsim';
-  const id=softsim?form.dataset.id:form.dataset.gatewayId;
+  const telegram=form.hasAttribute('data-telegram-sms');
+  const id=softsim||telegram?form.dataset.id:form.dataset.gatewayId;
   if(!input.value&&protocol&&id){
     button.disabled=true;
     try{
       const line=Number(button.dataset.line);
       const credential=button.dataset.field;
-      const path=softsim?`software-sims/${encodeURIComponent(id)}/credentials/reveal`:
+      const path=telegram?`integrations/${encodeURIComponent(id)}/reveal-token`:
+        softsim?`software-sims/${encodeURIComponent(id)}/credentials/reveal`:
         `devices/${encodeURIComponent(id)}/registration/reveal`;
-      const body=softsim?{field:credential,expected_revision:Number(form.dataset.revision)}:{protocol,line,field:credential};
+      const revision=Number(form.dataset.revision);
+      const body=telegram?{expected_revision:revision}:softsim?{field:credential,expected_revision:revision}:{protocol,line,field:credential};
       const {value}=await api(path,{
         method:'POST',cache:'no-store',body:JSON.stringify(body),
       });
       if(!input.isConnected||form.hidden||!$('#modal').open||input.value||
-         (softsim&&form.querySelector('[type="submit"]').disabled)||field.closest('fieldset[disabled]'))return;
+         (telegram&&document.hidden)||((softsim||telegram)&&form.querySelector('[type="submit"]').disabled)||field.closest('fieldset[disabled]'))return;
       revealed.value=value;revealed.hidden=false;input.hidden=true;
     }finally{button.disabled=false;}
   }else{
@@ -2333,6 +2431,10 @@ async function toggleCredential(button){
   }
   button.setAttribute('aria-pressed','true');
   button.setAttribute('aria-label',button.getAttribute('aria-label').replace(/^Show /,'Hide '));
+  if(telegram){
+    clearTimeout(telegramMaskTimer);
+    telegramMaskTimer=setTimeout(maskTelegramToken,30000);
+  }
 }
 function setupService(name,label,on,body){
   return `<section class="device-setup-service">

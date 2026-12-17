@@ -40,7 +40,7 @@ Stage 13 added group-scoped Bearer tokens, signed webhook delivery, and a durabl
 
 On the HTTPS Integrations page, administrators create and edit Telegram, email, and webhook connections for a selected device group. A separately scheduled integration worker processes queued tests and notifications. [Integration guide](INTEGRATIONS_EN.md#notification-connections)
 
-Administrators can also [forward new incoming SMS from all lines to Telegram](INTEGRATIONS_EN.md#forward-all-incoming-sms-to-telegram). This separate connection requires approval for full SMS text. A dedicated worker sends queued tests and messages. PostgreSQL and Chromium tests used a simulated provider. A live bot test remains pending.
+Administrators can also [forward new incoming SMS from all lines to Telegram](INTEGRATIONS_EN.md#forward-all-incoming-sms-to-telegram). This separate connection requires approval for full SMS text. A dedicated worker sends queued tests and messages. Administrators can view the saved token, match a private chat with a short-lived command and check the test result in the portal. PostgreSQL and Chromium tests used a simulated provider. A live bot test remains pending.
 
 Stage 14 added a FastAPI and PostgreSQL Compose deployment, private backup bundles, a restore exercise, aggregate operational metrics, and a redacted HTTP access log. The NOC groups expired transport observations by site. The benchmark records results for 20 synthetic gateways, 50 lines, 30 days of history, and five users. The Remote SIM test uses a synthetic controller and provider. Production capacity and hardware admission remain pending. [Runbook](RUNBOOK_EN.md) · [Stage report](stage_reports/14_RESULT_EN.md)
 

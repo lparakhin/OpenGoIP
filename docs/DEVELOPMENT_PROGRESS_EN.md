@@ -294,3 +294,7 @@ SSIM-12, SSIM-13, SIM-06, SIM-07. The [portal](../portal/app.js) now marks comma
 ## Telegram forwarding for incoming SMS
 
 SMS-01, FWD-01 to FWD-07, TG-01, TG-02, TG-04, INT-T01. Administrators can [forward incoming SMS from all lines](INTEGRATIONS_EN.md#forward-all-incoming-sms-to-telegram) to approved Telegram chats and topics. [Gateway intake](../goipcontrol/native_sms.py) commits the SMS and delivery together. The [forwarder](../goipcontrol/telegram_sms.py) uses the existing delivery queue. Forwarding is off by default. `python3 tools/check_dev.py` and `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh` passed. The [stage report](stage_reports/15_RESULT_EN.md#telegram-forwarding-for-incoming-sms) records the Chromium and PostgreSQL checks. Live gateway and Telegram delivery remain unverified.
+
+## Telegram recipient checks and token display
+
+TG-01, TG-04, FWD-03. The [Telegram editor](../portal/app.js) flags a bot ID in the recipient field and can find a private chat with a fresh command. An administrator can [view the saved token](../goipcontrol/integration_api.py) for 30 seconds. `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh` passed 12 tests. The [stage report](stage_reports/15_RESULT_EN.md#telegram-recipient-checks-and-token-display) describes the simulated Telegram responses, browser checks and remaining live test.

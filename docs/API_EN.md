@@ -71,3 +71,8 @@ Version API to be matched by migration: do not add a field with other semantics 
 ## External integrations, requirements 0.4
 
 HTTPS service clients can use scoped Bearer tokens on supported routes. The runtime contract identifies those routes. The integration API also provides an event feed, signed delivery, delivery history, and command previews for verified Telegram and email replies. [Integration guide](INTEGRATIONS_EN.md) · [External API requirements](EXTERNAL_API_REQUIREMENTS_EN.md) · [Messaging and email requirements](MESSAGING_EMAIL_REQUIREMENTS_EN.md)
+
+[Telegram SMS forwarding](INTEGRATIONS_EN.md#forward-all-incoming-sms-to-telegram) has two administrator-only read operations. Use a portal session over HTTPS with CSRF and idempotency headers. Each request checks current permissions. Neither operation stores a response for replay.
+
+* `POST /api/v1/integrations/{id}/reveal-token` takes the current `expected_revision` and returns the saved bot token in `value`. Treat the response as a secret.
+* `POST /api/v1/integrations/telegram/find-chat` takes a random 24-digit lowercase hexadecimal `code` and either `bot_token` or both `channel_id` and `expected_revision`. It returns only the private `chat_id` that sent the matching `/start goip_<code>` within five minutes. It rejects missing and ambiguous matches.
