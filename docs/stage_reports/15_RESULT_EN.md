@@ -1610,3 +1610,24 @@ The [firmware matrix](../GS_AND_MODEM_AT_REFERENCE_EN.md#bcch-implementation-by-
 | `npm ci --no-fund --no-audit`, `npm run check:portal`, `npm run test:ui`, `uv run --locked python tools/build_openapi.py --check` | Dependency installation, portal checks, SQLite DOM checks and contract verification passed. |
 
 Live M26 AT replies, band support, scan duration, channel lock and registration on the selected network remain unverified. Confirm the modem setting and network registration separately.
+
+## Telegram MT SMS and fleet monitoring
+
+SMS-01, FWD-01 to FWD-03, FWD-07, TG-01, TG-02, TG-04, CMD-02, ALERT-01 and ALERT-02 apply to the dedicated administrator destination. See [settings and command formats](../INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts).
+
+[Native SMS](../../goipcontrol/native_sms.py) commits the inbox row and delivery together. [Telegram formatting](../../goipcontrol/telegram_sms.py) reads SMS text from the inbox and uses encrypted metadata from the same transaction. The new options show full identifiers in private and group destinations. [Inventory](../../goipcontrol/telegram_inventory.py) separates SIM confirmation, login, GSM registration, home and visited network. The [directory import](../../tools/sync_mcc_mnc.py) uses the [attributed JSON snapshot](../../THIRD_PARTY_NOTICES.md) as a display reference. It leaves network policy and roaming evidence unchanged.
+
+[Monitoring](../../goipcontrol/telegram_monitor.py) uses a persistent Bot API update offset and checks chat, topic, sender, update age and connection revision. Polling takes place outside database transactions. Commands are read-only. Alerts use the latest authenticated reports with a 30-second hold time. The [migration](../../goipcontrol/migrations/055_telegram_monitor.sql) keeps the existing forwarding format on upgrade. Restore disables delivery and clears monitoring state and encrypted snapshots.
+
+| Local checks | Results |
+|---|---|
+| `uv run --locked python tools/check_dev.py` | 208 application and 60 protocol tests passed. [Monitor tests](../../tests/test_telegram_monitor.py) cover parent outages, SIM registration, recovery, command scope, output length and E.212 ambiguity. |
+| `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh` | [22 tests](../../tests_postgres/test_telegram_sms.py) passed, including upgrade from 54, group and topic authorization, Bot API conflict, cursor persistence, duplicate updates, edits before dispatch, local SIM and slot outages. |
+| `GOIP_TEST_MODULE=<module> bash tools/test_postgres.sh` | Passed test_gateway_registration (26), test_simbank (5), test_external_integrations (11), test_foundation (7) and test_operations (3). |
+| `GOIP_TEST_MODULE=test_network_observations bash tools/test_postgres.sh --browser` | 6 tests and [Chromium checks](../../tools/test_noc_browser.mjs) passed, including live inbox refresh, group sender field and mobile consent controls. |
+| `GOIP_TEST_MODULE=test_inventory_jobs bash tools/test_postgres.sh --ui` | 7 tests and PostgreSQL DOM checks passed. |
+| `npm run check:portal`, `npm run test:ui`, `uv run --locked python tools/build_openapi.py --check` | Portal, SQLite DOM and API contract checks passed. |
+| `python3 tools/sync_mcc_mnc.py mcc-mnc-list.json --check` | Reproduced the CSV with 2,769 distinct named PLMNs. Nine source rows lacked a standard decimal MCC/MNC pair. |
+| `uv build --wheel`, `python3 tools/repository_manifest.py`, `python3 tools/repository_checks.py --verify-manifest` | Wheel includes the schema, worker code, portal, directory and license. Repository integrity checked. |
+
+Tests used simulated gateway packets, synthetic inventory and a mocked Telegram endpoint. The checks do not establish live operator data quality, Bot API delivery latency or device failure detection times on a production network.

@@ -322,3 +322,7 @@ SIM-06, ATREF-004, ATREF-006, UI-02. LINE16 showed a successful card read follow
 ## Operator selection before registration on M26
 
 ATREF-004, ATREF-005, ATREF-006, ATREF-007, UI-02. Schema 54 permits radio jobs on the built-in M26 profile. Turning off **Automatic** starts an operator scan with a confirmed SIM, regardless of registration. BCCH uses GTBCCH on G610 and QuecCell on M26. See the [firmware matrix](GS_AND_MODEM_AT_REFERENCE_EN.md#bcch-implementation-by-firmware) and [stage report](stage_reports/15_RESULT_EN.md#operator-selection-before-registration-on-m26) for evidence, commands and test results. M26 selection and lock confirmation still need a hardware test.
+
+## Telegram MT SMS and fleet monitoring
+
+SMS-01, FWD-01 to FWD-03, FWD-07, TG-01, TG-02, TG-04, CMD-02, ALERT-01, ALERT-02. [Schema 55](../goipcontrol/migrations/055_telegram_monitor.sql) preserves existing chat settings. [Telegram forwarding](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) can add receipt-time SIM and network details, read-only status commands and offline and recovery events. The first page of the live inbox checks for new records while idle. The [E.212 importer](../tools/sync_mcc_mnc.py) refreshes the packaged directory for display. [Stage 15 evidence](stage_reports/15_RESULT_EN.md#telegram-mt-sms-and-fleet-monitoring) covers the simulated Bot API, PostgreSQL, Chromium and offline suites. Live provider and equipment acceptance remain pending.

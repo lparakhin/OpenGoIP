@@ -632,6 +632,11 @@ telegram_sms_fields = {
     'destination': channel_fields['destination']['oneOf'][1],
     'bot_token': string('Telegram Bot API token. Omit on edit to retain the stored token. Only the administrator reveal action returns it.',limit=128,writeOnly=True),
     'enabled': {'type':'boolean','default':False},
+    'detailed_sms': {'type':'boolean','description':'Send MT SMS with SIM, network and line details.'},
+    'monitor_status': {'type':'boolean','description':'Read status requests from this recipient using getUpdates.'},
+    'status_user_id': string('Telegram user ID allowed to request status in a group.',limit=19),
+    'offline_alerts': {'type':'boolean','description':'Report outages and recovery.'},
+    'confirm_monitor': {'type':'boolean','description':'Required when enabling access to SIM and fleet data.'},
     'confirm_full_sms': {'type':'boolean','description':'Required and true when enabling full SMS for this chat.'},
 }
 telegram_sms_create = request(telegram_sms_fields, ('name','provider','forward_sms','destination','bot_token'))

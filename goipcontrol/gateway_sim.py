@@ -71,7 +71,7 @@ def record(db, credential, event, peer):
         )
 
 
-def binding_reports(db, line_ids):
+def binding_reports(db, line_ids, *, include_local_card=False):
     if not line_ids:
         return {}
     records = db.execute(
@@ -80,7 +80,7 @@ def binding_reports(db, line_ids):
         'radio.observed_at AS reject_at,radio.observation AS rejection,'
         'route.closed_at AS relay_closed,route.reset_at,route.atr_at,route.card_at,route.binding_id AS relay_binding,'
         f"COALESCE(attempt.phase='succeeded' OR ({INTERRUPTED_EXCHANGE}),FALSE) AS relay_can_resume,"
-        'g.serving_operator,g.rssi,g.cell_info,g.packet_attached,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
+        'g.serving_operator,g.rssi,g.cell_info,g.packet_attached,g.msisdn,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
         '(c.generation IS NOT NULL) AS has_report,s.label AS sim_alias,'
         's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,s.iccid,s.imsi,'
         '(s.group_id IS NOT DISTINCT FROM d.group_id) AS same_group,'
@@ -176,6 +176,7 @@ def binding_reports(db, line_ids):
         )
         awaiting_sim = report['desired_state'] == 'bound' and not report_matches_assignment
         show_line_radio = line_fresh and not awaiting_sim
+        show_card = fresh or (include_local_card and line_fresh and report['binding_id'] is None)
         bank_identity_current = report['bank_slot_connected'] and report['bank_slot_presence'] == 'present'
         values[report['line_id']] = {
             'device_id': report['device_id'], 'binding_id': report['binding_id'], 'sim_id': report['sim_id'],
@@ -185,8 +186,9 @@ def binding_reports(db, line_ids):
             'registration_state': registration,
             'registration_reject': reject,
             'serving_operator': report['serving_operator'] if active and matched else None,
-            'gateway_iccid': report['gateway_iccid'] if fresh else None,
-            'gateway_imsi': report['gateway_imsi'] if fresh else None,
+            'gateway_msisdn': report['msisdn'] if show_card else None,
+            'gateway_iccid': report['gateway_iccid'] if show_card else None,
+            'gateway_imsi': report['gateway_imsi'] if show_card else None,
             'gateway_report_phase': ('current_exchange' if current_exchange else 'before_exchange')
             if fresh and requires_exchange else None,
             'remote_sim_path': remote_sim_path(report, matched),

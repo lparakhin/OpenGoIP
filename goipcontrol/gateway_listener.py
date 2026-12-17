@@ -41,7 +41,7 @@ def sms_registration(settings, key, packet, source, port=None):
         if credential is not None and event.authenticated(registration.decrypt(key, credential)):
             with db.write_transaction():
                 if event.kind != 'req':
-                    if native_sms.receive(db, key, credential, event, (source, port)):
+                    if native_sms.receive(db, key, credential, event, (source, port), settings):
                         return sms_wire.acknowledge(event)
                 elif registration.record(db, credential['generation'], (source, port)):
                     gateway_sim.record(db, credential, event, (source, port))

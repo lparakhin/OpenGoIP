@@ -83,13 +83,19 @@ def main():
                 require_current_schema(db)
             print(json.dumps({'created': len(Scheduler(settings).tick())}))
         elif args.command == 'telegram-forward':
+            from threading import Thread
             from time import sleep
+
+            from . import telegram_monitor
 
             with Connection(settings) as db:
                 require_current_schema(db)
             worker = Worker(settings, forwarding_only=True)
-            while True:
+            monitor = Thread(target=telegram_monitor.run, args=(settings,), name='telegram-monitor', daemon=True)
+            monitor.start()
+            while monitor.is_alive():
                 sleep(1 if worker.tick() else 2)
+            raise RuntimeError("Telegram monitor stopped")
         elif args.command == 'integration-tick':
             with Connection(settings) as db:
                 require_current_schema(db)

@@ -25538,6 +25538,27 @@
                         "type": "boolean",
                         "default": false
                       },
+                      "detailed_sms": {
+                        "type": "boolean",
+                        "description": "Send MT SMS with SIM, network and line details."
+                      },
+                      "monitor_status": {
+                        "type": "boolean",
+                        "description": "Read status requests from this recipient using getUpdates."
+                      },
+                      "status_user_id": {
+                        "type": "string",
+                        "maxLength": 19,
+                        "description": "Telegram user ID allowed to request status in a group."
+                      },
+                      "offline_alerts": {
+                        "type": "boolean",
+                        "description": "Report outages and recovery."
+                      },
+                      "confirm_monitor": {
+                        "type": "boolean",
+                        "description": "Required when enabling access to SIM and fleet data."
+                      },
                       "confirm_full_sms": {
                         "type": "boolean",
                         "description": "Required and true when enabling full SMS for this chat."
@@ -25954,6 +25975,27 @@
                     "description": "Telegram Bot API token. Omit on edit to retain the stored token. Only the administrator reveal action returns it.",
                     "writeOnly": true,
                     "minLength": 1
+                  },
+                  "detailed_sms": {
+                    "type": "boolean",
+                    "description": "Send MT SMS with SIM, network and line details."
+                  },
+                  "monitor_status": {
+                    "type": "boolean",
+                    "description": "Read status requests from this recipient using getUpdates."
+                  },
+                  "status_user_id": {
+                    "type": "string",
+                    "maxLength": 19,
+                    "description": "Telegram user ID allowed to request status in a group."
+                  },
+                  "offline_alerts": {
+                    "type": "boolean",
+                    "description": "Report outages and recovery."
+                  },
+                  "confirm_monitor": {
+                    "type": "boolean",
+                    "description": "Required when enabling access to SIM and fleet data."
                   },
                   "confirm_full_sms": {
                     "type": "boolean",

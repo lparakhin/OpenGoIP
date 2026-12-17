@@ -36,11 +36,18 @@ def single(values):
     return next(iter(values)) if values and len(values) == 1 else None
 
 
-def home_reference(imsi):
+def home_plmn(imsi):
+    """Return a display hint only when one E.212 prefix length matches."""
+    if not re.fullmatch(r'[0-9]{6,15}', imsi or ''):
+        return None
+    networks = reference()[1]
+    return single({code for code in (imsi[:5], imsi[:6]) if code in networks})
+
+
+def home_reference(imsi, *, confirmed_plmn=None):
     if not re.fullmatch(r'[0-9]{6,15}', imsi or ''):
         return {}
     countries, networks = reference()
-    matches = {code: networks[code] for code in (imsi[:5], imsi[:6]) if code in networks}
-    plmn = single(matches)
+    plmn = confirmed_plmn or home_plmn(imsi)
     return {'country': single(countries.get(imsi[:3])),
-            'operator': single(matches[plmn]) if plmn else None}
+            'operator': single(networks.get(plmn))}

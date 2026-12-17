@@ -1,0 +1,244 @@
+"""Read-only Bot API requests and availability transitions for opted-in Telegram chats."""
+
+from datetime import timedelta
+import json
+import logging
+import re
+from time import monotonic, sleep
+
+import psycopg
+
+from portal.db import uid
+from portal.resources import APIError
+from . import integration_transport as transport, integrations, network_store, telegram_inventory as fleet, telegram_sms
+from .database import Connection
+
+
+CHECK_SECONDS = 10
+DEBOUNCE_SECONDS = 30
+COMMAND = re.compile(r'/(status|monitor|slot|line|help|start)(?:@([A-Za-z0-9_]{5,32}))?(?: (all|[A-Za-z0-9_.:-]{1,80}))?')
+HELP = ('OpenGoIP · Read-only monitor\n/status — SIM banks and GoIP gateways\n'
+        '/status all — all slots and lines\n/slot ID — one SIM slot\n/line ID — one GoIP channel')
+
+
+def enqueue_report(db, settings, channel, kind, text, now, source):
+    life = timedelta(minutes=5) if kind == 'status' else timedelta(hours=1)
+    event = db.execute(
+        'INSERT INTO integration_events(event_type,resource_type,resource_id,source_key,occurred_at,data) '
+        "VALUES(?,'integration',?,?,?,'{}') ON CONFLICT(source_key) DO NOTHING RETURNING seq",
+        ('telegram.' + kind, channel['id'], 'telegram:' + channel['id'] + ':' + source, now),
+    ).fetchone()
+    if event:
+        telegram_sms.snapshot(db, settings, event['seq'], text, now + life)
+        delivery = integrations.enqueue(db, channel, event['seq'], now)
+        db.execute('UPDATE integration_deliveries SET expires_at=? WHERE id=?', (now + life, delivery['id']))
+
+
+def observations(devices):
+    for d in devices:
+        kind = 'GoIP' if d['kind'] == 'gateway' else 'SIM Bank'
+        parent = 'device:' + d['id']
+        name = f"{kind} {d['wire']} · {fleet.field(d['name'])}"
+        yield parent, None, name, d['state']
+        for port in d['ports']:
+            if 'card' in port:
+                yield 'slot:' + port['id'], parent, name + ' · SIM Slot ' + port['wire'], port['card']
+                continue
+            label = name + ' · Channel ' + fleet.field(port['wire'])
+            yield 'line:' + port['id'], parent, label, port['login']
+            if port['sim_id']:
+                state = 'ONLINE' if port['confirmed'] and port['gsm'] == 'registered' else (
+                    'OFFLINE' if port['confirmed'] and port['gsm'] in ('not_registered', 'denied') else 'UNKNOWN')
+                yield ('sim:' + port['sim_id'] + ':' + port['id'], 'line:' + port['id'],
+                       label + ' · SIM ' + fleet.field(port['slot']) + ' · GSM', state)
+
+
+def transitions(previous, devices, now):
+    """Baseline silently. Suppress dependent alarms while a parent is unreachable."""
+    stamp = now.timestamp()
+    states, blocked, alerts = {}, set(), []
+    for key, parent, label, current in observations(devices):
+        before = previous.get(key)
+        if current == 'DISABLED':
+            blocked.add(key)
+            continue
+        if current != 'ONLINE' or parent in blocked:
+            blocked.add(key)
+        if parent in blocked or current == 'UNKNOWN':
+            if before:
+                states[key] = {k: v for k, v in before.items() if k != 'since'}
+            continue
+        if not before or before['state'] == current:
+            states[key] = {'state': current}
+            if before and before.get('incident'):
+                states[key]['incident'] = before['incident']
+            continue
+        since = before.get('since', stamp)
+        if stamp - since < DEBOUNCE_SECONDS:
+            states[key] = {**before, 'since': since}
+            continue
+        item = states[key] = {'state': current}
+        if current == 'OFFLINE':
+            incident = item['incident'] = uid()[:10]
+            alerts.append(f'OFFLINE · {label} · #{incident}')
+        elif before.get('incident'):
+            alerts.append(f"RECOVERED · {label} · #{before['incident']}")
+    return states, alerts
+
+
+def check_availability(settings, now=None):
+    with Connection(settings) as db, db.write_transaction():
+        now = now or network_store.clock(db)
+        db.execute('DELETE FROM telegram_snapshots WHERE expires_at<=?', (now,))
+        channels = db.execute(
+            'SELECT c.*,m.states FROM telegram_monitors m JOIN integration_channels c ON c.id=m.channel_id '
+            'WHERE c.enabled AND c.revision=m.revision AND m.next_check<=?', (now,),
+        ).fetchall()
+        if not channels or not settings.integration_wrapping_key:
+            return
+        devices = fleet.inventory(db, now, details=False)
+        for channel in channels:
+            states, alerts = transitions(channel['states'], devices, now)
+            if alerts:
+                text = 'OpenGoIP · ' + fleet.stamp(now) + '\n' + '\n'.join(alerts)
+                enqueue_report(db, settings, channel, 'availability', text, now, uid())
+            db.execute('UPDATE telegram_monitors SET states=?::jsonb,next_check=? WHERE channel_id=?',
+                       (network_store.encoded(states), now + timedelta(seconds=CHECK_SECONDS), channel['id']))
+
+
+def authorized_command(channel, message, now):
+    if not isinstance(message, dict) or not isinstance(message.get('text'), str):
+        return None
+    chat, sender = message.get('chat'), message.get('from')
+    if not isinstance(chat, dict) or not isinstance(sender, dict):
+        return None
+    dest, options = channel['destination'], channel['telegram_options']
+    when, thread = message.get('date'), message.get('message_thread_id')
+    if (type(when) is not int or when < int(channel['activated_at'].timestamp())
+            or not now.timestamp() - 180 <= when <= now.timestamp() + 30
+            or type(chat.get('id')) is not int or str(chat['id']) != dest['chat_id']
+            or type(sender.get('id')) is not int or str(sender['id']) != options['status_user_id']
+            or sender.get('is_bot') is not False or 'sender_chat' in message
+            or chat.get('type') not in (('group', 'supergroup') if chat['id'] < 0 else ('private',))
+            or any(key in message for key in ('forward_origin', 'forward_date', 'via_bot'))):
+        return None
+    if thread != (int(dest['thread_id']) if 'thread_id' in dest else None):
+        return None
+    match = COMMAND.fullmatch(message['text'].strip())
+    if not match:
+        return None
+    action, mention, target = match.groups()
+    if action in ('start', 'help') and target:
+        return None
+    return (action + (' ' + target if target else ''), mention)
+
+
+def claim(settings):
+    # Lease only the polling cursor. Claiming an idle bot need not serialize device writes.
+    with Connection(settings) as db, db.raw.transaction():
+        now = network_store.clock(db)
+        channel = db.execute(
+            'SELECT c.*,m.bot_id,m.next_update,m.last_update_at,m.activated_at,m.last_request FROM telegram_monitors m '
+            'JOIN integration_channels c ON c.id=m.channel_id AND c.revision=m.revision '
+            'WHERE c.enabled AND m.bot_id IS NOT NULL AND m.next_poll<=? ORDER BY m.next_poll '
+            'LIMIT 1 FOR UPDATE OF m SKIP LOCKED', (now,),
+        ).fetchone()
+        if not channel:
+            return None
+        channel['claimed_at'] = now
+        channel['lease'] = uid()
+        db.execute('UPDATE telegram_monitors SET poll_lease=?,next_poll=? WHERE channel_id=?',
+                   (channel['lease'], now + timedelta(seconds=40), channel['id']))
+        # Telegram may choose a new update ID after one week of inactivity.
+        if channel['last_update_at'] and now - channel['last_update_at'] > timedelta(days=6):
+            channel['next_update'] = None
+        return channel
+
+
+def bot_request(token, method, params):
+    result, body = transport.http_post('api.telegram.org', '/bot' + token + '/' + method, json.dumps(params).encode(),
+                                       {'Content-Type': 'application/json'}, read_body=True)
+    try:
+        payload = json.loads(body)
+        if result.code == 200 and payload.get('ok') is True:
+            return payload['result'], None, 0
+        if result.code == 429:
+            retry = transport.delay(payload.get('parameters', {}).get('retry_after'))
+            return None, 'rate_limit', retry or result.retry_after or 30
+    except (ValueError, KeyError, AttributeError, RecursionError):
+        pass
+    return None, {401: 'invalid_token', 404: 'invalid_token', 409: 'update_conflict'}.get(result.code, 'unavailable'), 60
+
+
+def poll(settings):
+    channel = claim(settings)
+    if not channel:
+        return False
+    params = {'timeout': 3, 'limit': 5, 'allowed_updates': ['message']}
+    if channel['next_update'] is not None:
+        params['offset'] = channel['next_update']
+    try:
+        token = telegram_sms.saved_token(settings, channel)
+        updates, error, delay = bot_request(token, 'getUpdates', params)
+    except APIError:
+        updates, error, delay = None, 'secret_unavailable', 60
+    if not error and (not isinstance(updates, list) or not all(
+        isinstance(u, dict) and type(u.get('update_id')) is int and 0 <= u['update_id'] < 2**63 - 1 for u in updates
+    )):
+        updates, error, delay = None, 'unavailable', 60
+    username = None
+    if updates and any((cmd := authorized_command(channel, u.get('message'), channel['claimed_at'])) and cmd[1]
+                       for u in updates):
+        info, error, delay = bot_request(token, 'getMe', {})
+        if isinstance(info, dict):
+            username = info.get('username') if isinstance(info.get('username'), str) else None
+    with Connection(settings) as db, db.write_transaction():
+        now = network_store.clock(db)
+        if not db.execute(
+            'SELECT 1 FROM telegram_monitors m JOIN integration_channels c ON c.id=m.channel_id '
+            'WHERE c.enabled AND c.revision=m.revision AND m.channel_id=? AND m.poll_lease=? AND m.revision=? '
+            'AND m.next_poll>?', (channel['id'], channel['lease'], channel['revision'], now),
+        ).fetchone():
+            return True
+        cursor, last = channel['next_update'], channel['last_request']
+        if not error:
+            for update in sorted(updates, key=lambda u: u['update_id']):
+                if cursor is not None and update['update_id'] < cursor:
+                    continue
+                request = authorized_command(channel, update.get('message'), now)
+                # Leave the next command in Telegram's queue until its rate window opens.
+                if request and last and now - last < timedelta(seconds=2):
+                    break
+                cursor = update['update_id'] + 1
+                if not request:
+                    continue
+                command, mention = request
+                if mention and mention.lower() != (username or '').lower():
+                    continue
+                if command in ('start', 'help', 'line', 'slot'):
+                    text = HELP
+                else:
+                    text = fleet.status(db, now, command)
+                enqueue_report(db, settings, channel, 'status', text, now, f"{channel['bot_id']}:update:{update['update_id']}")
+                last = now
+        db.execute('UPDATE telegram_monitors SET poll_lease=NULL,next_poll=?,next_update=?,last_request=?,'
+                   'last_update_at=CASE WHEN ? THEN ? ELSE last_update_at END WHERE channel_id=?',
+                   (now + timedelta(seconds=delay or 1), cursor, last, bool(updates and not error), now, channel['id']))
+        if channel['telegram_error'] != error:
+            db.execute('UPDATE integration_channels SET telegram_error=? WHERE id=?', (error, channel['id']))
+    return True
+
+
+def run(settings):
+    """Isolate long polling from SMS reception and outbound deliveries."""
+    next_check = 0
+    while True:
+        try:
+            if monotonic() >= next_check:
+                next_check = monotonic() + CHECK_SECONDS
+                check_availability(settings)
+            active = poll(settings)
+        except (psycopg.Error, APIError, ValueError, OSError):
+            logging.warning('Telegram monitor check failed')
+            active = False
+        sleep(1 if active else 2)

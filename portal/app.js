@@ -1192,8 +1192,26 @@ async function showNetworkDetail(id){
     }
 }
 
-let currentRows=[];
-async function listPage(s,ticket=requestSerial){
+let currentRows=[],inboxTimer;
+function watchInbox(spec,ticket,params,previous){
+  clearTimeout(inboxTimer);
+  const active=()=>ticket===requestSerial&&previous.items===currentRows&&me;
+  const ready=()=>!document.hidden&&!$('#modal').open&&!document.activeElement?.matches('input,textarea,select');
+  inboxTimer=setTimeout(async()=>{
+    if(!active())return;
+    if(ready()){
+      try{
+        const fresh=await api('messages?'+params);
+        if(active()&&ready()&&(fresh.total!==previous.total||fresh.items[0]?.id!==previous.items[0]?.id)){
+          await listPage(spec,ticket,fresh);
+          return;
+        }
+      }catch{/* Leave the last successful inbox visible during transient disconnects. */}
+    }
+    if(active())watchInbox(spec,ticket,params,previous);
+  },3000);
+}
+async function listPage(s,ticket=requestSerial,refreshed=null){
   const params=new URLSearchParams({q:search,offset,limit:50});
   if(s.filter){const [key,value]=s.filter.split('=');params.set(key,value);}
   const traffic=summaryEnabled&&['messages','ussd'].includes(s.table);
@@ -1208,7 +1226,7 @@ async function listPage(s,ticket=requestSerial){
       if(trafficQuery.get(name))params.set(name,trafficQuery.get(name));
     }
   }
-  const data=await api(s.table+'?'+params);
+  const data=refreshed||await api(s.table+'?'+params);
   if(summaryEnabled)await loadSummaryAssets();
   if(ticket!==requestSerial)return;
   closeRecords?.();closeRecords=null;currentRows=data.items;
@@ -1257,6 +1275,7 @@ async function listPage(s,ticket=requestSerial){
     closeRecords=window.GoIPSummary.mountRecords($('#records-table'),{columns,rows,selection,format,statuses:statusNames});
   }
   if(s.table==='lines')await networkPanel(ticket);
+  if(traffic&&s.table==='messages'&&!offset&&params.get('direction')!=='outgoing')watchInbox(s,ticket,params,data);
 }
 function trafficToolbar(spec,query){
   const direction=query.get('direction');
@@ -1498,6 +1517,10 @@ function modal(title,body){$('#modal-content').innerHTML=`<div class="modal-head
 
 const integrationProviders={telegram:'Telegram',email:'Email',webhook:'HTTPS webhook'};
 const telegramDeliveryHints={
+  update_conflict:'Status commands need a dedicated bot without a webhook or another update reader.',
+  invalid_token:'Telegram rejected the token. Check it with @BotFather.',
+  unavailable:'Cannot read Telegram commands. Check Bot API connectivity.',
+  rate_limit:'Telegram limited command polling. The worker will retry automatically.',
   chat_is_bot:'Chat ID is the bot ID. Edit the connection and select Find my chat.',
   provider_400:'Check the recipient Chat ID and Topic ID. For a private chat, send /start to the bot first.',
   provider_401:'Telegram rejected the token. Check it with @BotFather.',
@@ -1537,8 +1560,11 @@ async function integrationsPage(spec,ticket){
     const destination=host||address||(chat_id?`Chat ${chat_id}${thread_id?` · Topic ${thread_id}`:''}`:'');
     const details=[integrationProviders[channel.provider],destination];
     if(administrative)details.push(channel.forward_sms?'Full SMS · All lines':entityName('groups',channel.group_id),channel.enabled?'Delivery enabled':'Delivery paused');
+    if(channel.detailed_sms)details.push('MT SMS details');
+    if(channel.monitor_status)details.push('/status');
+    if(channel.offline_alerts)details.push('Offline alerts');
     const warning=channel.token_unavailable?telegramDeliveryHints.secret_unavailable:
-      channel.bot_id&&channel.bot_id===chat_id?telegramDeliveryHints.chat_is_bot:'';
+      channel.bot_id&&channel.bot_id===chat_id?telegramDeliveryHints.chat_is_bot:telegramDeliveryHints[channel.telegram_error];
     return `<div class="module-row integration-row"><div><strong>${esc(channel.name)}</strong><small>${esc(details.filter(Boolean).join(' · '))}</small>
       ${warning?`<small class="error">${esc(warning)}</small>`:''}</div>
       <div class="integration-actions" data-provider="${esc(channel.provider)}" ${channel.forward_sms?'data-forward-sms':''}>${pair}${adminControl}</div></div>`;
@@ -1588,9 +1614,19 @@ function telegramSmsEditor(channel=null){
       <p role="status"></p>
     </details>
     <p class="muted">Save with forwarding off and use Queue test to verify the chat. Telegram keeps its copy when you delete an SMS here.</p>
+    <fieldset class="integration-options telegram-monitor">
+      <legend>Message details and monitoring</legend>
+      <label><input type="checkbox" name="detailed_sms" ${!channel||channel.detailed_sms?'checked':''}>Include SIM and network details in MT SMS</label>
+      <label><input type="checkbox" name="monitor_status" ${channel?.monitor_status?'checked':''}>Allow read-only status commands</label>
+      <small data-status-help class="muted">Use a dedicated bot without a webhook. Send /status for IDs, /slot ID or /line ID for details, or /status all for the fleet. Only the configured chat and topic can request status.</small>
+      <label data-status-user>Telegram user ID allowed to request status<input name="status_user_id" inputmode="numeric" pattern="[1-9][0-9]{0,18}" maxlength="19" value="${esc(channel?.status_user_id||'')}"></label>
+      <label><input type="checkbox" name="offline_alerts" ${channel?.offline_alerts?'checked':''}>Send offline and recovery alerts</label>
+      <small class="muted">Alerts cover gateways, banks, channels and SIMs after a change lasts 30 seconds. Monitoring starts when forwarding is enabled.</small>
+    </fieldset>
     <div class="integration-options">
       <label><input type="checkbox" name="enabled" ${channel?.enabled?'checked':''}>Enable forwarding</label>
       <label data-chat-confirm><input type="checkbox" name="confirm_full_sms">I authorize everyone in this chat to receive the full text of every incoming SMS, including verification codes.</label>
+      <label data-monitor-confirm><input type="checkbox" name="confirm_monitor">I authorize this chat to receive the selected fleet data. SMS details and status reports show full SIM and device identifiers.</label>
     </div>
     <p class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save connection</button></div>
@@ -1623,7 +1659,7 @@ function setupTelegramLookup(form){
       if(token!==bot_token.value.trim()||previous!==chat_id.value||topic!==thread_id.value){
         status.textContent='The settings changed. Check again.';return;
       }
-      chat_id.value=result.chat_id;thread_id.value='';confirm_full_sms.checked=false;
+      chat_id.value=result.chat_id;thread_id.value='';confirm_full_sms.checked=false;form.elements.confirm_monitor.checked=false;
       updateIntegrationForm(form);
       status.textContent='Private Chat ID filled in. Save the connection and use Queue test.';
     }catch(error){status.textContent=error.message;}
@@ -1708,6 +1744,17 @@ function updateIntegrationForm(form){
     confirm_full_sms.required=enabled.checked;
     if(!enabled.checked)confirm_full_sms.checked=false;
     form.querySelector('[data-chat-confirm]').hidden=!enabled.checked;
+    const {detailed_sms,monitor_status,offline_alerts,status_user_id,confirm_monitor}=form.elements;
+    const group=monitor_status.checked&&chat_id.value.startsWith('-');
+    form.querySelector('[data-status-user]').hidden=!group;
+    form.querySelector('[data-status-help]').hidden=!monitor_status.checked;
+    status_user_id.disabled=!group;
+    status_user_id.required=group;
+    const consent=enabled.checked&&(detailed_sms.checked||monitor_status.checked||offline_alerts.checked);
+    form.querySelector('[data-monitor-confirm]').hidden=!consent;
+    confirm_monitor.disabled=!consent;
+    confirm_monitor.required=consent;
+    if(!consent)confirm_monitor.checked=false;
     return;
   }
   const {provider,inbound_enabled,inbound_ref}=form.elements;
@@ -1728,6 +1775,9 @@ function integrationConnectionBody(form, data){
     const token=data.get('bot_token').trim();
     return {name,provider:'telegram',forward_sms:true,destination:{chat_id,...(thread_id?{thread_id}:{})},
       enabled:data.has('enabled'),confirm_full_sms:data.has('confirm_full_sms'),
+      detailed_sms:data.has('detailed_sms'),monitor_status:data.has('monitor_status'),
+      offline_alerts:data.has('offline_alerts'),confirm_monitor:data.has('confirm_monitor'),
+      ...(data.has('status_user_id')?{status_user_id:data.get('status_user_id')}:{}),
       ...(token?{bot_token:token}:{}),...(form.dataset.id?{expected_revision:Number(form.dataset.revision)}:{})};
   }
   const body={provider,name,group_id,event_types:data.getAll('event_type'),
@@ -1746,8 +1796,10 @@ function integrationConnectionBody(form, data){
 }
 
 document.addEventListener('input',event=>{
-  if(event.target.form?.hasAttribute('data-telegram-sms')&&['chat_id','thread_id','bot_token'].includes(event.target.name)){
-    event.target.form.elements.confirm_full_sms.checked=false;
+  if(event.target.form?.hasAttribute('data-telegram-sms')&&
+     ['chat_id','thread_id','bot_token','status_user_id','detailed_sms','monitor_status','offline_alerts'].includes(event.target.name)){
+    if(['chat_id','thread_id','bot_token'].includes(event.target.name))event.target.form.elements.confirm_full_sms.checked=false;
+    event.target.form.elements.confirm_monitor.checked=false;
     updateIntegrationForm(event.target.form);
   }
 });

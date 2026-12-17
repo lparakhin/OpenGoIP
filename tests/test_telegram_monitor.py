@@ -1,0 +1,105 @@
+"""Synthetic fleet snapshots. No external Telegram traffic."""
+
+from datetime import datetime, timedelta, timezone
+from unittest import TestCase
+from unittest.mock import patch
+
+from goipcontrol import telegram_inventory as fleet, telegram_monitor as monitor, telegram_sms
+from goipcore.sim_identity import home_reference
+from tools.sync_mcc_mnc import merge
+
+
+NOW = datetime(2026, 12, 1, tzinfo=timezone.utc)
+
+
+class MonitorTests(TestCase):
+    def setUp(self):
+        self.slot = dict(id='s', wire='101', login='ONLINE', card='ONLINE')
+        self.bank = dict(kind='simbank', id='b', wire='1', name='North', state='ONLINE', ports=[self.slot])
+        self.line = dict(id='l', wire='2001', login='ONLINE', gsm='registered', sim_id='a', confirmed=True, slot='101')
+        self.gateway = dict(kind='gateway', id='g', wire='20', name='West', state='ONLINE', ports=[self.line])
+        self.states = {}
+
+    def check(self, seconds):
+        self.states, alarms = monitor.transitions(self.states, [self.bank, self.gateway], NOW + timedelta(seconds=seconds))
+        return alarms
+
+    def test_device_failure_suppresses_child_storm_and_short_flaps(self):
+        self.assertEqual(self.check(0), [])
+        self.slot['card'] = 'OFFLINE'
+        self.assertEqual(self.check(1), [])
+        self.slot['card'] = 'ONLINE'
+        self.assertEqual(self.check(24), [])
+        self.bank['state'] = self.gateway['state'] = self.line['login'] = self.slot['card'] = 'OFFLINE'
+        self.line['gsm'] = 'not_registered'
+        self.assertEqual(self.check(32), [])
+        self.assertEqual(self.check(61), [])
+        alerts = self.check(62)
+        self.assertEqual(len(alerts), 2)
+        self.assertIn('OFFLINE · SIM Bank 1', alerts[0])
+        self.assertIn('OFFLINE · GoIP 20', alerts[1])
+        self.assertEqual(self.check(140), [])
+        self.bank['state'] = self.gateway['state'] = self.line['login'] = self.slot['card'] = 'ONLINE'
+        self.line['gsm'] = 'registered'
+        self.assertEqual(self.check(150), [])
+        self.assertEqual(self.check(180), [x.replace('OFFLINE', 'RECOVERED') for x in alerts])
+
+    def test_individual_slot_and_confirmed_sim_lose_service(self):
+        self.check(0)
+        self.line.update(gsm='awaiting_sim_report', confirmed=False)
+        self.slot['card'] = 'UNKNOWN'
+        self.assertEqual(self.check(40) + self.check(90), [])
+        self.line.update(gsm='denied', confirmed=True)
+        self.slot['card'] = 'OFFLINE'
+        self.assertEqual(self.check(100), [])
+        alarms = self.check(130)
+        self.assertEqual(len(alarms), 2)
+        self.assertIn('SIM Slot 101', alarms[0])
+        self.assertIn('Channel 2001 · SIM 101 · GSM', alarms[1])
+        self.assertEqual(self.check(160), [])
+
+    def test_status_accepts_only_configured_human_and_topic(self):
+        c = dict(activated_at=NOW, destination={'chat_id': '-10', 'thread_id': '5'},
+                 telegram_options={'status_user_id': '100'})
+        msg = {'date': int(NOW.timestamp()), 'text': '/status@My_Bot all', 'message_thread_id': 5,
+               'chat': {'id': -10, 'type': 'supergroup'}, 'from': {'id': 100, 'is_bot': False}}
+        self.assertEqual(monitor.authorized_command(c, msg, NOW), ('status all', 'My_Bot'))
+        for change in ({'from': {'id': 100, 'is_bot': True}}, {'chat': {'id': -11, 'type': 'group'}},
+                       {'via_bot': {}}, {'sender_chat': {}}, {'forward_date': 1}, {'text': '/reboot'},
+                       {'text': '/status all\n/reboot'}, {'message_thread_id': None}):
+            self.assertIsNone(monitor.authorized_command(c, {**msg, **change}, NOW))
+        self.assertIsNone(monitor.authorized_command(c, msg, NOW + timedelta(minutes=4)))
+
+    def test_large_fleet_report_splits_at_record_boundaries(self):
+        blocks = [f'SIM Slot · {n}\n' + '📡' * 200 for n in range(99)]
+        parts = list(telegram_sms.monitor_chunks('\n\n'.join(blocks)))
+        self.assertGreater(len(parts), 1)
+        self.assertTrue(all(len(p.encode('utf-16-le')) < 8000 for p in parts))
+        self.assertEqual('\n\n'.join(p.strip() for p in parts), '\n\n'.join(blocks))
+
+
+class CatalogTests(TestCase):
+    def test_e212_width_status_and_fallback(self):
+        base = [{'mcc': '250', 'mnc': code, 'country': 'Russia', 'network': 'Legacy'} for code in ('01', '02', '03')]
+        def row(code, name, status='Operational'):
+            return dict(mcc='250', mnc=code, countryName='Russian Federation', brand=name,
+                        operator='Legal name', status=status)
+        rows = [row('01', 'Current'), row('01', 'Old', 'Unknown'), row('001', None), row('02', 'Closed', 'Not operational'),
+                row('?', 'Unknown'), row('10 - 30', 'Range'), row('50144', 'Private'), row('01', 'Current')]
+        self.assertEqual(list(merge(base, rows)), [('250', '001', 'Russia', 'Legal name'),
+                         ('250', '01', 'Russia', 'Current'), ('250', '02', 'Russia', ''), ('250', '03', 'Russia', 'Legacy')])
+        self.assertEqual(home_reference('270020123456789')['operator'], 'MTX Connect S.a.r.l.')
+        self.assertEqual(fleet.network('25002'), '250/02 MegaFon')
+        with patch('goipcore.sim_identity.reference', return_value=({}, {'25001': {'A'}, '250012': {'B'}})):
+            self.assertEqual(fleet.home('250012555555555'), '—')
+
+    def test_visited_network_does_not_inherit_the_home_network(self):
+        snap = {'serving': {'basis': 'unknown', 'plmn': None, 'operator': None}}
+        report = {'line_gsm_state': 'registered', 'line_operator': 'Example'}
+        self.assertEqual(fleet.serving(report, snap), 'Example')
+        report['line_operator'] = '250-01'
+        self.assertEqual(fleet.serving(report, snap), '250/01 MTS')
+        snap['serving']['plmn'] = '25002'
+        self.assertEqual(fleet.serving(report, snap), '—')
+        report['line_gsm_state'] = 'not_registered'
+        self.assertEqual(fleet.serving(report, snap), '—')

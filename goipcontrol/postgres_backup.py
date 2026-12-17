@@ -147,6 +147,9 @@ def pause_restored_access(db, version):
         db.execute('UPDATE device_setup SET token_id=NULL,last_download=NULL WHERE token_id IS NOT NULL')
     if version >= 44:
         db.execute('DELETE FROM pptp_tunnel_sources')
+    if version >= 55:
+        db.execute('DELETE FROM telegram_monitors')
+        db.execute('DELETE FROM telegram_snapshots')
 
 
 def restore(settings, directory):

@@ -66,7 +66,29 @@ The worker sends each part through the [Telegram Bot API](https://core.telegram.
 
 The native installer starts `opengoip@telegram-forward.service` and provisions `GOIP_INTEGRATION_WRAPPING_KEY` for installations without encrypted integration data. Back up `/etc/opengoip/platform.env` privately. Existing Compose deployments need the same key in the portal and `telegram-forward` services. For a new key, generate 32 random bytes with `openssl rand -hex 32`. Preserve the original key on upgrades. The server encrypts the bot token. Only an explicit administrator request to `POST /api/v1/integrations/{id}/reveal-token` with the current `expected_revision` returns the saved value. The audit entry records the administrator and connection ID. The response has `Cache-Control: no-store`. Permit outbound HTTPS to `api.telegram.org`.
 
-For API setup, use `POST /api/v1/integrations` with `provider` set to `telegram`, `forward_sms` set to `true`, a name, a `bot_token` and a `destination` with string `chat_id` and optional string `thread_id`. To enable via `PATCH /api/v1/integrations/{id}`, supply the current `expected_revision` and set both `enabled` and `confirm_full_sms` to `true`. This connection cannot accept inbound commands.
+For API setup, use `POST /api/v1/integrations` with `provider` set to `telegram`, `forward_sms` set to `true`, a name, a `bot_token` and a `destination` with string `chat_id` and optional string `thread_id`. To enable via `PATCH /api/v1/integrations/{id}`, supply the current `expected_revision` and set both `enabled` and `confirm_full_sms` to `true`. Only the read-only commands below are available on this connection.
+
+### MT SMS, status and offline alerts
+
+Schema 55 keeps existing chats on their original format. To extend a connection, go to **Integrations → Edit**. Select the features you need, check the destination, enable forwarding and confirm the scope. Everyone in the destination can read the replies, including full IMSI, ICCID and IMEI values where reported. Use a chat whose membership you control. The worker runs in `opengoip@telegram-forward.service`. It never uses a Telegram request to send an SMS or operate hardware.
+
+* **Include SIM and network details in MT SMS** adds the server receipt time with the Moscow GMT offset, SMSC, registered operator and MCC/MNC when known, sender, GoIP, channel, slot, MSISDN, IMSI, ICCID and SMS text. This option starts selected for new portal connections. A dash means no reliable value was available. SoftSIM has no physical slot. The encrypted metadata captures the assignment at receipt for up to 24 hours. Deleting the inbox row deletes the snapshot. The visible first page of Inbox and All messages checks for new messages every three seconds while idle.
+* **Allow read-only status commands** uses [getUpdates](https://core.telegram.org/bots/api#getupdates) on a dedicated bot. Complete **Find my chat** before you turn this on. Only one connection can read updates for that bot. An existing webhook or competing reader may trigger a conflict. The worker leaves external webhooks intact. Use a separate bot for the paired reply drafts below.
+* **Send offline and recovery alerts** watches authenticated connections, individual lines, slot availability and confirmed SIM registration. It works without command polling. The first observation establishes the baseline. A transition must persist for 30 seconds after detection. Dependent alerts are suppressed while a parent is down. Recovery carries the same incident ID. Unknown, stale and administratively disabled states do not start incidents. Hardware status is limited to reports the server receives.
+
+| Telegram command | Reply |
+|---|---|
+| `/status` or `/monitor` | Bank and gateway IDs, names, types and current line and slot states |
+| `/slot 101` | Slot connection, card, bound channel, GSM, identities and home operator |
+| `/line 9011301` | Channel login, GSM, operator, cell and LAC, CSQ, binding, identifiers and home operator |
+| `/status all` | Details for all slots and lines in numbered messages when needed |
+| `/start` or `/help` | Command list |
+
+Use the IDs in `/status`. Device and port numbers come from Remote SIM when configured. Other lines use the SMS or inventory ID. A local card can report its identity without a remote binding. The registered network comes from current radio observations. The [offline E.212 reference](../THIRD_PARTY_NOTICES.md) supplies display names and unambiguous home network hints. A carrier name alone cannot establish a serving PLMN or a roaming state.
+
+For a private chat, send commands from that Telegram account. For a group, enter the allowed person's numeric **Telegram user ID** separately from the negative chat ID. If configured, use the matching topic. In groups use `/status@YourBot` if needed. The worker ignores forwarded, anonymous, automated, stale and out-of-scope requests. It persists the update offset and queues each authorized reply once. Status replies expire after five minutes and alerts after one hour. Ask for a new report if the old one expires.
+
+The API fields are `detailed_sms`, `monitor_status`, `offline_alerts` and the group-only string `status_user_id`. Include `confirm_monitor: true` in addition to `confirm_full_sms: true` when saving an enabled connection with any of these features. A settings change starts a new monitoring baseline.
 
 ## Notification connections
 
