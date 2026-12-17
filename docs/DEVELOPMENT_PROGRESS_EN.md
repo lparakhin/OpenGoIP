@@ -321,4 +321,4 @@ SIM-06, ATREF-004, ATREF-006, UI-02. LINE16 showed a successful card read follow
 
 ## Operator selection before registration on M26
 
-ATREF-004, ATREF-006, ATREF-007, UI-02. Schema 54 permits operator selection on the built-in M26 profile. The portal offers **Search networks** before registration when the gateway confirms the assigned SIM. BCCH commands remain specific to the G610. The [stage report](stage_reports/15_RESULT_EN.md#operator-selection-before-registration-on-m26) lists firmware evidence and offline checks. Live M26 operator selection still needs a hardware test.
+ATREF-004, ATREF-005, ATREF-006, ATREF-007, UI-02. Schema 54 permits radio jobs on the built-in M26 profile. Turning off **Automatic** starts an operator scan with a confirmed SIM, regardless of registration. BCCH uses GTBCCH on G610 and QuecCell on M26. See the [firmware matrix](GS_AND_MODEM_AT_REFERENCE_EN.md#bcch-implementation-by-firmware) and [stage report](stage_reports/15_RESULT_EN.md#operator-selection-before-registration-on-m26) for evidence, commands and test results. M26 selection and lock confirmation still need a hardware test.

@@ -318,16 +318,6 @@ try {
   assert.ok(await automaticBcch.isChecked());
   assert.ok(!await bcchRadio.getByRole('list',{name:'Visible BCCH channels',exact:true}).isVisible());
 
-  const searchAgain=operatorRadio.getByRole('button',{name:'Search again',exact:true});
-  await searchAgain.click();
-  await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
-  assert.ok(!await operatorChoice.isVisible());
-  finishRadio({observation:{operators:[]}});
-  await operatorRadio.getByText('No operators found.',{exact:true}).waitFor();
-  await searchAgain.click();
-  await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
-  finishRadio({status:'unknown',reason:'The modem did not return a complete response in time.',observation:null});
-  await operatorRadio.getByText('The modem did not return a complete response in time.').waitFor();
   await automaticOperator.click();
   await operatorRadio.getByText('Restoring Automatic…').waitFor();
   assert.ok(!await automaticOperator.isChecked());
@@ -338,14 +328,27 @@ try {
   await operatorRadio.getByText('The modem now confirms the requested setting.').waitFor();
   await operatorRadio.getByText('Registered while roaming').waitFor();
   assert.ok(await automaticOperator.isChecked());
-  assert.ok(!await searchAgain.isVisible());
+  assert.equal(await lineDetails.locator('[data-line-radio]').getByRole('button',{name:/Search/}).count(),0);
   await capture('line-radio-automatic');
+  await automaticOperator.click();
+  await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
+  assert.ok(!await operatorChoice.isVisible());
+  finishRadio({observation:{operators:[]}});
+  await operatorRadio.getByText('No operators found.',{exact:true}).waitFor();
+  await automaticOperator.click();
+  assert.ok(await automaticOperator.isChecked());
+  await automaticOperator.click();
+  await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
+  finishRadio({status:'unknown',reason:'The modem did not return a complete response in time.',observation:null});
+  await operatorRadio.getByText('The modem did not return a complete response in time.').waitFor();
+  await automaticOperator.click();
+  assert.ok(await automaticOperator.isChecked());
   await automaticOperator.click();
   await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
   finishRadio();
   await operatorChoice.waitFor();
   await automaticOperator.click();
-  await searchAgain.waitFor({state:'hidden'});
+  await operatorRadio.locator('[data-radio-manual]').waitFor({state:'hidden'});
   assert.deepEqual(radioRequests,[
     {target:'operator',action:'read'},
     {target:'bcch',action:'read'},
@@ -354,10 +357,10 @@ try {
     {target:'bcch',action:'scan'},
     {target:'bcch',action:'apply',mode:'manual',value:115},
     {target:'bcch',action:'apply',mode:'auto'},
-    {target:'operator',action:'scan'},
-    {target:'operator',action:'scan'},
     {target:'operator',action:'apply',mode:'auto'},
     {target:'operator',action:'read'},
+    {target:'operator',action:'scan'},
+    {target:'operator',action:'scan'},
     {target:'operator',action:'scan'},
   ]);
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
@@ -409,7 +412,7 @@ try {
   radioState.operator_recovery=true;
   radioState.observed=radioState.observed.filter(item=>item.target!=='operator');
   radioState.registration_reject={source:'CREG',stat:3,observed_at:'2026-01-17T10:01:05Z',cause_type:0,reject_cause:13};
-  await operatorRadio.getByText('AT+COPS? returned a modem error.').waitFor();
+  await operatorRadio.getByText('Use the switch to search for operators. AT+COPS? returned a modem error.').waitFor();
   await operatorRadio.getByText(/Registration denied · \+CREG status 3 · MM cause 13 · Roaming not allowed/).waitFor();
   const summary=lineDetails.locator('[data-line-summary]');
   await summary.getByText('Registration denied',{exact:true}).waitFor();
@@ -417,16 +420,18 @@ try {
   await summary.getByText(/TCP acknowledgment of the card request was pending/).waitFor();
   await page.unroute(inventoryLine);
   await operatorRadio.getByText('Unknown',{exact:true}).waitFor();
-  assert.ok(await automaticOperator.isDisabled());
+  assert.ok(await automaticOperator.isEnabled());
   assert.ok(!await automaticOperator.isChecked());
   assert.equal(await operatorRadio.getByText(/New carrier/).count(),0);
-  const searchNetworks=operatorRadio.getByRole('button',{name:'Search networks',exact:true});
-  await searchNetworks.click();
+  assert.ok(await automaticOperator.evaluate(toggle=>toggle.indeterminate));
+  await automaticOperator.click();
   await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
   finishRadio();
   await operatorChoice.waitFor();
   assert.ok(await operatorChoice.isEnabled());
-  assert.ok(await automaticOperator.isDisabled());
+  assert.ok(await automaticOperator.isEnabled());
+  assert.equal(radioRequests.at(-1).action,'scan');
+  assert.ok(!await automaticOperator.isChecked());
   delete radioState.registration_reject;
   radioState.operator_recovery=false;
   const beforeRelease=radioRequests.length;
@@ -450,11 +455,15 @@ try {
   assert.deepEqual(radioRequests.slice(beforeRelease),[{target:'operator',action:'read'},{target:'bcch',action:'read'}]);
   // An M26 can search and select a network during LOGOUT. Never probe GTBCCH.
   const beforeM26=radioRequests.length;
-  Object.assign(radioState,{binding_id:'m26-assignment',bcch_supported:false,observed:[],operations:[],
+  Object.assign(radioState,{binding_id:'m26-assignment',bcch_supported:true,observed:[],operations:[],
     gateway_report:{observed_at:'2026-01-17T10:01:00Z',registration:'not_registered'}});
-  await bcchRadio.getByText('BCCH control is only available on the G610 profile.').waitFor();
+  await operatorRadio.getByText(/^Gateway · Not registered/).waitFor();
+  await bcchRadio.getByText(/^Automatic · /).waitFor();
   assert.ok(await automaticBcch.isDisabled());
-  await searchNetworks.click();
+  assert.ok(await automaticOperator.isEnabled());
+  assert.ok(await automaticOperator.isChecked());
+  assert.equal(await operatorRadio.getByRole('button',{name:/Search/}).count(),0);
+  await automaticOperator.click();
   await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
   finishRadio();
   await operatorChoice.waitFor();
@@ -468,7 +477,7 @@ try {
   finishRadio();
   await operatorRadio.getByText(/^Automatic · /).waitFor();
   assert.deepEqual(radioRequests.slice(beforeM26),[
-    {target:'operator',action:'read'},{target:'operator',action:'scan'},
+    {target:'operator',action:'read'},{target:'bcch',action:'read'},{target:'operator',action:'scan'},
     {target:'operator',action:'apply',mode:'manual',value:'00101'},
     {target:'operator',action:'apply',mode:'auto'},
   ]);

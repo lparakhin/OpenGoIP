@@ -313,7 +313,7 @@ class GatewayRegistrationTests(PostgresCase):
             worker.receive(b'DIAL ' + packet.split()[1] + b' ok', peer)
             self.assertEqual(admin.get('/api/v1/calls/' + call['id']).json()['status'], 'accepted')
             self.assertTrue(admin.get(f'/api/v1/lines/{line}/radio').json()['available'])
-            self.assertFalse(admin.get(f'/api/v1/lines/{line}/radio').json()['bcch_supported'])
+            self.assertTrue(admin.get(f'/api/v1/lines/{line}/radio').json()['bcch_supported'])
 
             with Connection(self.settings) as db:
                 device_identity.save(db, self.device, network_store.clock(db), {'firmware': 'Unknown-1'})
@@ -327,52 +327,63 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertIsNone(device['profile_id'])
             self.assertFalse(admin.get('/api/v1/lines/' + line).json()['dial_ready'])
 
+    def m26_radio(self, admin, target):
+        line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+        path = f'lines/{line}/radio'
+        url = '/api/v1/' + path
+
+        def exchange(request, steps, status='succeeded'):
+            job = write(path, {'target': target, **request}, expected=202)
+            [(packet, address)] = worker.poll()
+            verb, session, password = packet.split()
+            self.assertEqual((verb, password, address), (b'ATSTART', b'fixture-sms-key', peer))
+            [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            for count, (expected, output) in enumerate(steps, 1):
+                self.assertEqual(command.split()[2], expected)
+                event = (b'AT:' + session + b';count:' + str(count).encode() +
+                         b';id:fixture-line;password:fixture-sms-key;receive:write:' + expected + b'\r\n' + output)
+                [command] = worker.receive(event, peer)
+            self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            result = admin.get(url).json()
+            self.assertEqual((result['operations'][0]['id'], result['operations'][0]['status']), (job['job_id'], status))
+            return result
+
+        return line, peer, worker, write, exchange
+
     def test_m26_operator_selection_before_registration_never_sends_gtbcch(self):
         with self.client() as admin:
-            line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'operator')
             path = f'lines/{line}/radio'
             url = '/api/v1/' + path
-            for operation in ({'action': 'read'}, {'action': 'scan'}, {'action': 'apply', 'mode': 'auto'},
-                              {'action': 'apply', 'mode': 'manual', 'value': 115}):
-                reply = write(path, {'target': 'bcch', **operation}, expected=409)
-                self.assertIn('G610', reply['error'])
-            self.assertEqual(worker.poll(), [])
             logout = b'req:72;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGOUT;'
             self.assertIsNotNone(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32), logout, *peer))
             view = admin.get(url).json()
             self.assertTrue(view['available'])
-            self.assertFalse(view['bcch_supported'] or view['bcch_manual_available'])
+            self.assertTrue(view['bcch_supported'])
+            self.assertFalse(view['bcch_manual_available'])
             self.assertEqual(view['gateway_report']['registration'], 'not_registered')
 
-            def exchange(request, steps, status='succeeded'):
-                job = write(path, {'target': 'operator', **request}, expected=202)
-                [(packet, address)] = worker.poll()
-                verb, session, password = packet.split()
-                self.assertEqual((verb, password, address), (b'ATSTART', b'fixture-sms-key', peer))
-                [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
-                for count, (expected, output) in enumerate(steps, 1):
-                    self.assertEqual(command.split()[2], expected)
-                    event = (b'AT:' + session + b';count:' + str(count).encode() +
-                             b';id:fixture-line;password:fixture-sms-key;receive:write:' + expected + b'\r\n' + output)
-                    [command] = worker.receive(event, peer)
-                self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
-                worker.receive(b'STOP ' + session + b' OK', peer)
-                result = admin.get(url).json()
-                self.assertEqual((result['operations'][0]['id'], result['operations'][0]['status']), (job['job_id'], status))
-                return result
+            for operation in ({'action': 'scan'}, {'action': 'apply', 'mode': 'auto'},
+                              {'action': 'apply', 'mode': 'manual', 'value': 115}):
+                reply = write(path, {'target': 'bcch', **operation}, expected=409)
+                self.assertIn('registration', reply['error'])
+            self.assertEqual(worker.poll(), [])
 
             read = {'action': 'read'}
             scan = {'action': 'scan'}
             auto = {'action': 'apply', 'mode': 'auto'}
             view = exchange(read, [(b'AT+COPS?', b'+COPS: 0\r\nOK'), (b'AT+CREG?', b'+CREG: 0,0\r\nOK')])
             self.assertEqual(view['observed'][0]['observation']['mode'], 'auto')
+            view = exchange(read, [(b'AT+COPS?', b'+COPS: 0\r\nOK'), (b'AT+CREG?', b'ERROR')])
+            self.assertEqual(view['observed'][0]['observation']['mode'], 'auto')
+            self.assertNotIn('registration', view['observed'][0]['observation'])
             view = exchange(read, [(b'AT+COPS?', b'ERROR'), (b'AT+CREG?', b'ERROR')], 'failed')
             self.assertFalse(view['operator_recovery'])
             write(path, {'target': 'operator', **scan}, expected=409)
             view = exchange(read, [(b'AT+COPS?', b'ERROR'), (b'AT+CREG?', b'+CREG: 0,2\r\nOK')], 'failed')
             self.assertTrue(view['operator_recovery'])
             self.assertFalse(view['observed'])
-            write(path, {'target': 'operator', **auto}, expected=409)
             with Connection(self.settings) as db:
                 db.execute("UPDATE line_radio_results SET observation=observation-'_sms_epoch' WHERE job_id=?",
                            (view['operations'][0]['id'],))
@@ -392,12 +403,63 @@ class GatewayRegistrationTests(PostgresCase):
                                    (b'AT+CREG?', b'+CREG: 0,0\r\nOK')])
             self.assertEqual(view['observed'][0]['observation']['mode'], 'auto')
             self.assertFalse(admin.get('/api/v1/lines/' + line).json()['ussd_ready'])
-            # The worker must also reject a BCCH request that bypassed the HTTP check.
+            # The worker must also reject an unknown target that bypassed the HTTP check.
             queued = write(path, {'target': 'operator', **read}, expected=202)
             with Connection(self.settings) as db:
-                db.execute("UPDATE jobs SET payload=? WHERE id=?", ('{"action":"read","target":"bcch"}', queued['job_id']))
+                db.execute("UPDATE jobs SET payload=? WHERE id=?", ('{"action":"read","target":"unknown"}', queued['job_id']))
             self.assertEqual(worker.poll(), [])
             self.assertEqual(admin.get('/api/v1/jobs/' + queued['job_id']).json()['status'], 'failed')
+
+    def test_m26_queccell_scan_lock_verify_and_release(self):
+        with self.client() as admin:
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'bcch')
+            read = {'action': 'read'}
+            scan = {'action': 'scan'}
+            lock = {'action': 'apply', 'mode': 'manual', 'value': 22}
+            auto = {'action': 'apply', 'mode': 'auto'}
+            unlocked = (b'AT+QLOCKF?', b'+QLOCKF: 0\r\nOK')
+            locked = (b'AT+QLOCKF?', b'+QLOCKF: 1\r\nOK')
+            capabilities = (b'AT+QLOCKF=?', b'+QLOCKF: (0,1),(0-2),(0-1023)\r\nOK')
+            fixed = (b'AT+QLOCKF=1,2,22', b'OK')
+            serving = b'+QENG: 0,460,00,1877,872,9,52,-62,159,159,5,8,x,x,x,x,x,x,x\r\n'
+            neighbours = b'+QENG: 1,1,22,-73,49,115,115,460,0,1877,13,2,24,-77,15,98,98,460,0,1877,152\r\n'
+            view = exchange(read, [unlocked])
+            self.assertTrue(view['bcch_manual_available'])
+            view = exchange(scan, [unlocked, (b'AT+QENG?', b'+QENG: 1,1\r\n' + serving + neighbours + b'OK')])
+            self.assertEqual(view['operations'][0]['observation'], {'channels': [9, 22, 24], 'serving_channel': 9})
+            view = exchange(lock, [unlocked, capabilities, fixed, locked,
+                                   (b'AT+QENG?', serving.replace(b',9,', b',22,') + b'OK')])
+            self.assertEqual(view['observed'][0]['observation'], {'mode': 'manual', 'value': 22})
+            view = exchange(read, [locked])
+            self.assertEqual(view['observed'][0]['observation'], {'mode': 'manual', 'value': None})
+            view = exchange(scan, [locked], 'failed')
+            self.assertTrue(view['operations'][0]['observation']['locked'])
+            logout = b'req:72;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGOUT;'
+            gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32), logout, *peer)
+            write(f'lines/{line}/radio', {'target': 'bcch', **lock}, expected=409)
+            view = exchange(auto, [locked, (b'AT+QLOCKF=0', b'OK'), unlocked])
+            self.assertFalse(view['bcch_manual_available'])
+            self.assertEqual(view['observed'][0]['observation']['mode'], 'auto')
+
+    def test_m26_queccell_no_implicit_writes_or_false_confirmations(self):
+        with self.client() as admin:
+            _, _, _, _, exchange = self.m26_radio(admin, 'bcch')
+            read = {'action': 'read'}
+            lock = {'action': 'apply', 'mode': 'manual', 'value': 22}
+            unlocked = (b'AT+QLOCKF?', b'+QLOCKF: 0\r\nOK')
+            locked = (b'AT+QLOCKF?', b'+QLOCKF: 1\r\nOK')
+            exchange(read, [(b'AT+QLOCKF?', b'ERROR')], 'failed')
+            exchange(read, [unlocked])
+            exchange(lock, [unlocked, (b'AT+QLOCKF=?', b'ERROR')], 'failed')
+            exchange(read, [unlocked])
+            exchange(lock, [unlocked, (b'AT+QLOCKF=?', b'+QLOCKF: (0,1),(0,1),(30-100)\r\nOK')], 'failed')
+            exchange(read, [unlocked])
+            exchange(lock, [locked], 'failed')
+            exchange(read, [unlocked])
+            exchange({'action': 'apply', 'mode': 'auto'}, [unlocked])
+            exchange(lock, [unlocked, (b'AT+QLOCKF=?', b'+QLOCKF: (0,1),(0,1),(0-1024)\r\nOK'),
+                            (b'AT+QLOCKF=1,0,22', b'OK'), locked,
+                            (b'AT+QENG?', b'+QENG: 0,460,00,1877,872,9,52,-62\r\nOK')], 'unknown')
 
     def test_radio_requires_current_sim_at_request_and_transmission(self):
         with self.client() as admin:
@@ -572,7 +634,11 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp() WHERE line_id=?", (line,))
             self.assertEqual(admin.get(line_url).json()['gsm_state'], 'registered')
             self.assertIsNone(admin.get(url).json()['registration_reject'])
-            self.assertFalse(admin.get(url).json()['operator_recovery'])
+            self.assertTrue(admin.get(url).json()['operator_recovery'])
+            exercise(read_operator, [(b'AT+COPS?', b'ERROR\r\n'), (b'AT+CREG?', b'+CREG: 2,5\r\n')])
+            self.assertTrue(admin.get(url).json()['operator_recovery'])
+            self.assertEqual(exercise(scan, [(b'AT+COPS=?', b'+COPS: (1,"Other","O","00102")\r\n')])['status'],
+                             'succeeded')
             exercise(read_operator, [(b'AT+COPS?', b'ERROR\r\n'), (b'AT+CREG?', b'ERROR\r\n')])
             self.assertNotIn('registration_reject', admin.get(line_url).json())
             exercise(read_operator, [(b'AT+COPS?', b'+COPS: 0\r\n'), (b'AT+CREG?', b'+CREG: 2,3\r\n')])
