@@ -1563,3 +1563,30 @@ Local checks passed with `python3 tools/check_dev.py` (196 application and 60 pr
 | `GOIP_TEST_MODULE=test_external_integrations bash tools/test_postgres.sh` | 11 tests |
 
 Text recognition can miss unusual formats or mistake a list for a prompt. Verification with a live operator menu remains pending.
+
+## Remote SIM interruptions and registration denial
+
+SIM-06, ATREF-004, ATREF-006, UI-02. The operator supplied LINE16, LINE16-1 and two PostgreSQL extracts from 17 December 2026. Times below are Moscow time. The captures stay outside the repository.
+
+| Evidence | Interpretation |
+|---|---|
+| G610, LINE16 | The bank returned an ATR. The ICCID read completed with `90 00`. The last visible EF_PL read had no visible response. The operator job recorded a modem error without a CREG result. |
+| G610, SIM Bank events | One binding request at 12:53:04. The listener recorded `bank_card_tcp_unacked` and `bank_slot_idle_timeout` at 14:03:29 and 14:07:40. Each slot reconnection preceded a new modem start. At 14:08:16 the bank answered again. The gateway reported a matching IMSI at 14:08:25. The events cannot locate the missing TCP acknowledgment along the path. |
+| M26, LINE16-1 | The gateway confirmed a different physical card. The saved trace shows paired fragments with no recoverable command or status. A later exchange received a response at 14:08:05 and closed at 14:08:20. The assignment was released. The next gateway report came after closure. |
+
+The [firmware handler](../../research/firmware_analysis/results/g1_ata/annotated/00015f9c_FUN_00015f9c.c#L55) groups multiple registration states into LOGOUT. Neither sample contains an explicit registration denial.
+
+On an admitted G610 operator read, an error or missing setting from `AT+COPS?` leaves the setting unverified. The worker continues with the already scheduled `AT+CREG?` after a terminal response. A timeout still ends the operation. [3GPP TS 27.007 V16.10.0 §7.2](https://www.etsi.org/deliver/etsi_ts/127000_127099/127007/16.10.00_60/ts_127007v161000p.pdf) defines status 3 as denied. Only reporting mode 3 provides the optional cause fields. Type 0 uses [3GPP TS 24.008 V16.7.0 §10.5.3.6](https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/16.07.00_60/ts_124008v160700p.pdf). Type 1 keeps the manufacturer number. The listener never changes the reporting mode.
+
+The [line projection](../../goipcontrol/gateway_sim.py) checks the active SIM, generation, dispatch time, profile and SMS session. The latest operator read or apply must supply a denial less than 60 seconds old. A newer LOGIN takes priority. The voice result cannot establish packet registration or roaming. The [inventory](../../portal/inventory.py) separately shows administrators the last timeout on the assigned bank slot within 15 minutes. A TCP acknowledgment marker must match the endpoint and peer within one second before closure. It indicates transport delivery only.
+
+The [relay](../../goipcontrol/native_sim_relay.py) can decode T=0 headers and status words after a valid ATR on one-line GHSFVT-1.1-68-9 long physical routes. The LINE16-1 ATR passes the parser with protocols 0 and 15. Ambiguous framing stops decoding until reset. This path retains no APDU bodies or file updates and does not enable G610 transport retries, session reuse or radio control. Hardware checks remain pending.
+
+| Verification | Result |
+|---|---|
+| `uv run --locked python tools/check_dev.py` | 199 application and 60 protocol tests passed. Includes [CREG parsing](../../tests/test_radio_wire.py), redaction and ambiguous T=0 framing. |
+| `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh --browser` | 22 tests and Chromium passed. Cases include a failed operator query with a separate denial, missing cause, expiry, later LOGIN, independent packet status and the line dialog. |
+| `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh --ui` | 35 tests and the PostgreSQL DOM check passed. Includes simulated slot loss, recovery and M26 forwarding. |
+| `GOIP_TEST_MODULE=test_network_observations bash tools/test_postgres.sh` | 6 passed. |
+| `GOIP_TEST_MODULE=test_subscription_activity bash tools/test_postgres.sh` | 14 passed. |
+| `npm ci --no-fund --no-audit`, `npm run check:portal`, `npm run test:ui`, `uv run --locked python tools/build_openapi.py --check` | Dependency installation, portal checks, SQLite DOM checks and contract verification passed. |

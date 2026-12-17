@@ -73,7 +73,7 @@ def read(db, settings, user, line_id):
         "SELECT id,status,reason,request,created_at,observed_at,observation FROM ("
         "SELECT DISTINCT ON (j.payload::jsonb->>'target',j.payload::jsonb->>'action') "
         "j.id,j.status,j.reason,j.payload::jsonb AS request,j.created_at,j._row_order,"
-        'r.observed_at, r.observation FROM jobs j JOIN job_plans p ON p.job_id=j.id '
+        "r.observed_at, r.observation-'_sms_epoch' AS observation FROM jobs j JOIN job_plans p ON p.job_id=j.id "
         'LEFT JOIN line_radio_results r ON r.job_id=j.id '
         "WHERE j.target_id=? AND j.kind='radio.control' AND p.binding_id=? AND p.binding_generation=? "
         "ORDER BY j.payload::jsonb->>'target',j.payload::jsonb->>'action',j._row_order DESC"
@@ -98,7 +98,8 @@ def read(db, settings, user, line_id):
                    'operator_name': report['line_operator'] if report['line_gsm_state'] == 'registered' else None}
     return {'available': True, 'reason': None, 'operations': history, 'observed': observed,
             'binding_id': report['binding_id'], 'binding_generation': report['generation'],
-            'gateway_report': gateway, 'bcch_manual_available': bcch_registration_ready(db, line_id, report)}
+            'gateway_report': gateway, 'registration_reject': report['registration_reject'],
+            'bcch_manual_available': bcch_registration_ready(db, line_id, report)}
 
 
 def write(db, settings, user, line_id, body, idem):

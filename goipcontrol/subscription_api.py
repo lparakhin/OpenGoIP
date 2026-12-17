@@ -136,11 +136,13 @@ def summary_value(db, user, sim, now):
     native = binding_reports(db, [line['id']]).get(line['id']) if line else None
     if native and native['binding_id'] == bound['id']:
         bound = {**bound, 'observed_state': native['observed_state'], 'state': native['binding_state']}
-        if native['registration_state'] in ('registered', 'not_registered'):
+        if native['registration_state'] in ('registered', 'not_registered', 'denied'):
             if not network or network['freshness'] != 'fresh' or network['registration_state'] == 'unknown':
                 network = {**(network or {}), 'registration_state': native['registration_state'],
                            'freshness': 'fresh', 'roaming_state': 'unknown',
                            'observed_at': native['gateway_observed_at'], 'gateway_id': line['device_id']}
+                if reject := native['registration_reject']:
+                    network.update(registration_reject=reject, observed_at=reject['observed_at'])
         elif native['binding_state'] == 'different_sim':
             network = None
     balance_value = balance.projection(db, sim, now)

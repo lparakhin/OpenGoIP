@@ -397,9 +397,24 @@ try {
   assert.ok(await automaticOperator.isChecked());
   assert.deepEqual(radioRequests.slice(beforeReopen+4),[{target:'operator',action:'apply',mode:'auto'}]);
   // A failed read must not leave the earlier Automatic setting or carrier on screen.
-  radioState.operations.unshift({id:'failed-read',status:'unknown',request:{target:'operator',action:'read'},
-    reason:'The modem did not complete AT+COPS? in time.',observation:null});
-  await operatorRadio.getByText('The modem did not complete AT+COPS? in time.').waitFor();
+  const inventoryLine=/\/api\/v1\/lines\/[^/]+$/;
+  await page.route(inventoryLine,async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),gsm_state:'denied',
+      registration_reject:radioState.registration_reject,last_bank_timeout:{at:'2026-01-17T10:00:00Z',
+        reason:'bank_slot_idle_timeout',delivery:'bank_card_tcp_unacked'}}});
+  });
+  radioState.operations.unshift({id:'failed-read',status:'failed',request:{target:'operator',action:'read'},
+    reason:'AT+COPS? returned a modem error.',observation:{registration:3}});
+  radioState.registration_reject={source:'CREG',stat:3,observed_at:'2026-01-17T10:01:05Z',cause_type:0,reject_cause:13};
+  await operatorRadio.getByText('AT+COPS? returned a modem error.').waitFor();
+  await operatorRadio.getByText(/Registration denied · \+CREG status 3 · MM cause 13 · Roaming not allowed/).waitFor();
+  const summary=lineDetails.locator('[data-line-summary]');
+  await summary.getByText('Registration denied',{exact:true}).waitFor();
+  await summary.getByText(/MM cause 13 · Roaming not allowed/).waitFor();
+  await summary.getByText(/TCP acknowledgment of the card request was pending/).waitFor();
+  await page.unroute(inventoryLine);
+  delete radioState.registration_reject;
   await operatorRadio.getByText('Unknown',{exact:true}).waitFor();
   assert.ok(await automaticOperator.isDisabled());
   assert.ok(!await automaticOperator.isChecked());
@@ -409,6 +424,8 @@ try {
   radioState.reason='Radio control requires an assigned SIM.';
   radioState.bcch_manual_available=true;
   await lineDetails.getByText(radioState.reason).waitFor();
+  assert.equal(await operatorRadio.getByText(/Registration denied/).count(),0);
+  await summary.getByText('Registration denied',{exact:true}).waitFor({state:'detached'});
   assert.ok(await automaticOperator.isDisabled());
   assert.ok(await automaticBcch.isDisabled());
   assert.equal(radioRequests.length,beforeRelease);

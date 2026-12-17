@@ -12,6 +12,29 @@ from tools.sim_startup_capture import summarize
 
 
 class CardTransportTests(unittest.TestCase):
+    def test_passive_t0_trace_excludes_card_data_and_stops_on_ambiguous_frames(self):
+        trace = Trace(headers_only=True)
+        trace.atr(bytes.fromhex('3b80800f0f'), decode_t0=True)
+        for command, response in (
+            ('ff00ff', '00ff'), ('8010000002abcd', '9000'), ('0020000100', '63c3'), ('002c000100', '63ca'),
+            ('a0a40000026f20', '9f0f'), ('a0c000000f', 'c0000000096f200400ff4400010000009000'),
+            ('a0d6000009' + 'bc' * 9, '9000'), ('a088000010' + 'ef' * 16, '9f0c'),
+            ('a0c000000c', 'c0' + 'de' * 12 + '9000'), ('80f2000000', '6c26'),
+        ):
+            trace.command(bytes.fromhex(command))
+            trace.response(bytes.fromhex(response))
+        self.assertEqual(trace.phase, 'ready')
+        self.assertEqual([x['code'] for x in list(trace.items)[-2:]], ['80 F2 00 00 00', '6C 26'])
+        self.assertFalse(trace.updates)
+        self.assertFalse(any('wire_hex' in x for x in trace.items if x['kind'] not in ('atr', 'pps')))
+        trace.command(b'\x00')
+        trace.command(bytes.fromhex('80f2000000'))
+        self.assertEqual(trace.items[-1]['kind'], 'fragment')
+        trace.reset()
+        trace.atr(bytes.fromhex('3b800181'), decode_t0=True)
+        trace.command(bytes.fromhex('80f2000000'))
+        self.assertEqual(trace.items[-1]['kind'], 'fragment')
+
     def test_atr_interface_historical_and_check_byte(self):
         for value, protocols in (('3b00', {0}), ('3b021122', {0}), ('3b1011', {0}), ('3b800181', {1})):
             with self.subTest(value=value):

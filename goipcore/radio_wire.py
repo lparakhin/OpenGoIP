@@ -16,6 +16,7 @@ OPERATOR = re.compile(
 )
 COPS = re.compile(r'\+COPS:\s*([0-4])(?:\s*,\s*([0-2])\s*,\s*"([^"]*)"(?:\s*,\s*[0-9]+)?)?\s*')
 CHANNEL = re.compile(r'(?:\+BCCH(?:[13])?|\+GTBCCH):\s*([0-9]{1,4})(?=\s*(?:,|$))')
+CREG = re.compile(r'\+CREG:\s*([0-3])\s*,\s*([0-9]|1[01])(?:\s*,(.*))?')
 
 
 def valid_channel(value):
@@ -102,6 +103,20 @@ def scans_bcch(lines):
     return {'channels': sorted(channels), 'locked': False}
 
 
+def registration(line):
+    """TS 27.007 §7.2 read response. The first field is the reporting mode."""
+    match = CREG.fullmatch(line)
+    if not match:
+        return None
+    result = {'registration': int(match[2])}
+    # LAC, CI and AcT may be empty. Never interpret them as a reject cause.
+    fields = [value.strip() for value in (match[3] or '').split(',')]
+    if (match[1] == '3' and match[2] == '3' and len(fields) == 5 and
+            fields[3] in ('0', '1') and re.fullmatch(r'[0-9]{1,3}', fields[4]) and int(fields[4]) <= 255):
+        result.update(cause_type=int(fields[3]), reject_cause=int(fields[4]))
+    return result
+
+
 def observe(command, lines):
     if command == 'AT+COPS=?':
         return scans_operators(lines)
@@ -119,8 +134,8 @@ def observe(command, lines):
                 channel = int(match[1])
                 if valid_channel(channel):
                     return {'mode': 'manual', 'value': channel}
-        if command == 'AT+CREG?' and (match := re.match(r'\+CREG:\s*[0-5]\s*,\s*([0-9]+)(?:\s*,|$)', line)):
-            return {'registration': int(match[1])}
+        if command == 'AT+CREG?' and (result := registration(line)):
+            return result
     if command in ('AT+COPS?', 'AT+GTBCCH?', 'AT+CREG?'):
         return None
     return {}

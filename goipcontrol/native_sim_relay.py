@@ -434,7 +434,7 @@ class NativeRelay:
         route = self.routes.get(session.connection_id)
         if route:
             if (session is route.line and session.writer.is_closing() and route.bank is not None
-                    and route.card_started and route.bank_data and route.trace.phase == 'ready'
+                    and route.ghsfvt_long and route.card_started and route.bank_data and route.trace.phase == 'ready'
                     and not route.bank_card_pending and not route.peer_pending and route.pending_atr is None
                     and route.reset_task is None and route.bank.bank_update is None and not route.revoked):
                 # The last APDU ended before GoIP disconnected. A fresh reset can
@@ -638,6 +638,9 @@ class NativeRelay:
                 continue
             ghsfvt_long = bank is not None and pair['firmware'] == jobs.GHSFVT_BENCH_FIRMWARE and pair['data_format'] == 'long'
             route = Route(pair['id'], pair['generation'], line, bank, ghsfvt_long=ghsfvt_long)
+            if (bank is not None and pair['capacity'] == 1 and pair['firmware'] == 'GHSFVT-1.1-68-9'
+                    and pair['data_format'] == 'long'):
+                route.trace = card_diagnostics.Trace(headers_only=True)
             if not self.valid_pair(pair, route):
                 continue
             plan = await asyncio.to_thread(self.plan, route)
@@ -918,7 +921,8 @@ class NativeRelay:
         response_kind = None
         if frame.command == 0:
             if session is route.line:
-                repeated_pps = route.trace.phase == 'pps' and frame.payload == native_softsim.DEFAULT_T0_PPS
+                repeated_pps = (route.ghsfvt_long and route.trace.phase == 'pps' and
+                                frame.payload == native_softsim.DEFAULT_T0_PPS)
                 route.trace.command(frame.payload)
                 route.bank_card_pending = True
                 if repeated_pps:
@@ -928,7 +932,7 @@ class NativeRelay:
                     route.bank_card_repeat_end = None
                 route.pending_get_response = None
                 route.get_response_repeat_after = None
-                if route.trace.phase == 'read' and frame.payload[:4] == b'\xa0\xc0\x00\x00':
+                if route.ghsfvt_long and route.trace.phase == 'read' and frame.payload[:4] == b'\xa0\xc0\x00\x00':
                     route.pending_get_response = frame.payload
                     route.get_response_sequence = frame.sequence
                     if route.trace.show_response:
@@ -936,6 +940,10 @@ class NativeRelay:
             else:
                 route.get_response_repeat_after = None
                 response_kind = route.trace.response(frame.payload)
+                # The M26 trace is passive. Preserve its original opaque
+                # relay accounting even when a T=0 procedure is recognizable.
+                if not route.ghsfvt_long:
+                    response_kind = 'fragment'
                 if route.trace.phase != 'read':
                     if (response_kind == 'status' and route.pending_get_response is not None
                             and route.trace.show_response):
@@ -1032,7 +1040,7 @@ class NativeRelay:
         route.bank_data = True
         route.bank_reset_since = None
         route.bank_reset_end = None
-        route.trace.atr(frame.payload, decode_t0=route.ghsfvt_long)
+        route.trace.atr(frame.payload, decode_t0=route.ghsfvt_long or route.trace.headers_only)
         at = datetime.now(timezone.utc)
         route.startup = PhysicalStartup(route.startup.reset_at, at, atr)
         if not route.peer_pending:

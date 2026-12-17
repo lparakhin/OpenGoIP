@@ -210,6 +210,11 @@ def add_gateway_report(snapshot, gateway):
     state, observed_at = gateway['line_gsm_state'], gateway['line_observed_at']
     snapshot['gateway_report'] = {'gsm_state': state, 'observed_at': observed_at}
     voice = snapshot['domains']['CS']
+    if state == 'denied' and voice['registration_state'] == 'unknown':
+        reject = gateway['registration_reject']
+        voice.update(registration_state=state, report_freshness=voice['freshness'], freshness='fresh',
+                     registration_source='CREG', registration_reject=reject,
+                     registration_observed_at=reject['observed_at'])
     # LOGIN and LOGOUT supply CS status. The firmware does not send the CREG roaming value.
     if voice['registration_state'] == 'unknown' and state in ('registered', 'not_registered'):
         voice.update(registration_state=state, report_freshness=voice['freshness'], freshness='fresh',
