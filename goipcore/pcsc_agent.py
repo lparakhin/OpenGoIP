@@ -9,7 +9,7 @@ from time import sleep
 
 from .pcsc import PcscError, SystemPcsc
 from .pcsc_session import Agent, ReaderRule
-from .pcsc_wire import ALPN, OUTCOMES, FENCED, Frame, WireError, context, encode_json, ident, read_frame
+from .pcsc_wire import ALPN, OUTCOMES, FENCED, Frame, TlsStream, WireError, context, encode_json, ident, read_frame
 
 
 def handle(agent, frame, *, replay_only=False):
@@ -42,6 +42,7 @@ def serve_agent(stream, agent, agent_id, system, *, workers=8):
     registration = read_frame(stream)
     if (registration.kind, registration.request, registration.reader, registration.payload) != ('OK', 1, '', b'') or not registration.epoch:
         raise WireError('PC/SC registration rejected')
+    stream = TlsStream(stream)
     agent.set_connection(registration.epoch)
     write = Lock()
     capacity = BoundedSemaphore(workers)

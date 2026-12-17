@@ -118,3 +118,11 @@ R: bounded per-line queue; persistent native attempts; save-before-ACK events; b
 ## 9. Acceptance
 
 Offline tests check the exact byte builders, MSG length at Unicode, ERROR variants, terminal msg with `;`/LF, negative seq and separation enqueue ACK from result. They do not measure modem sending or DLR. test bench shall examine baseline of each of the four firmware: registration/auth/port change; inbound basic/extended; outbound/password/no-password/wait/error; multipart/Unicode; lost ACK and native duplicate; DLR correlation; USSD/exit/unsolicited; ATSTART/GETCMD/final/STOP; network metadata with modem manual. confirmed Missing captured trace marked as pending evidence, not as an incompleteness of already recovered literal grammar.
+
+## Repeated parts in RECEIVE
+
+GoIP can send a complete text and then report the same segment again with a marker such as `[SMS1 missed]`. The server first checks the normal datagram replay key. For a new authenticated RECEIVE with numbered markers, it checks up to 20 incoming messages from the last five minutes. The line, sender, SIM ID, service centre and sender timestamp must match. Two absent values compare equal.
+
+The server checks whether the complete text would require several segments. It models 153 or 152 GSM septets and 67 or 66 UTF-16 code units per segment for the two common concatenation headers. A GSM escape or a surrogate pair stays together. The server replaces each specified segment with the firmware marker and compares the entire result. It allows omitted outer spaces at a marker. At least 16 characters must remain after trimming the visible text for this length check.
+
+On a match, the server records `sms_parts_repeated` in Device connections and acknowledges the datagram. It does not create another inbox row or a forwarding event. This is a conservative heuristic. Separate messages can share an identical segment, especially when sender timestamps or SIM IDs are unavailable. Other segment layouts and short fragments can still produce separate inbox rows. The server does not combine incomplete text without a concatenation reference.

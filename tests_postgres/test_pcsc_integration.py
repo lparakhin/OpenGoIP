@@ -14,7 +14,7 @@ from goipcore.pcsc import PcscError, ReaderState
 from goipcore.pcsc_agent import serve_agent
 from goipcore.pcsc_bridge import GoIPSimBridge
 from goipcore.pcsc_session import Agent, ReaderRule
-from goipcore.pcsc_wire import WireError, context
+from goipcore.pcsc_wire import WireError, context, decode_json
 
 from test_foundation import PostgresCase
 from test_sim_control import SimFixture
@@ -224,6 +224,24 @@ class PcscBrokerTests(SimFixture):
         self.broker.queue_job(release['job_id'])
         self.assertEqual(self.broker.release(self.broker.claim(release['job_id'])), 'simulated')
         self.assertEqual(self.http.get(f"/api/v1/bindings/{binding['id']}").json()['desired_state'], 'released')
+
+    def test_concurrent_inventory_requests_on_one_tls_connection(self):
+        stop, _ = self.attach()
+        epoch = self.identify(1)
+        peer = self.broker._peers['lab-agent']
+
+        def poll():
+            for _ in range(32):
+                data = decode_json(peer.call('INVENTORY', 2000))
+                self.assertEqual(data, [{'id': 'one', 'card_epoch': epoch, 'state': 'present'}])
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            tasks = [pool.submit(poll) for _ in range(4)]
+            for task in tasks:
+                task.result(timeout=10)
+        self.assertEqual(self.node()['connection_epoch'], 1)
+        self.assertFalse(self.driver.sent)
+        stop()
 
     def test_tls_loss_while_driver_has_accepted_the_command(self):
         stop, _ = self.attach()

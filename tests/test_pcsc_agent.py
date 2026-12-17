@@ -1,13 +1,16 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+import socket
+import ssl
 import struct
 from threading import Event
 from time import monotonic, sleep
 import unittest
+from unittest.mock import Mock, patch
 
 from goipcore.pcsc import CardInfo, PcscError, ReaderState, SystemPcsc
 from goipcore.pcsc_session import Agent, Fence, ReaderRule
-from goipcore.pcsc_wire import Frame, WireError, read_frame
+from goipcore.pcsc_wire import Frame, TlsStream, WireError, read_frame
 
 
 class MockDriver:
@@ -178,6 +181,49 @@ class PcscAgentTests(unittest.TestCase):
         self.assertEqual(self.driver.sent, [('Reader 1', data)])
         with self.assertRaisesRegex(PcscError, 'busy_external'):
             SystemPcsc.check(-2146435061)
+
+
+class TlsStreamTests(unittest.TestCase):
+    def test_waiting_reader_allows_writer_and_handles_short_writes(self):
+        local, peer = socket.socketpair()
+        with local, peer:
+            local.settimeout(2)
+            peer.settimeout(2)
+            waiting = Event()
+
+            def recv(size):
+                try:
+                    return local.recv(size)
+                except BlockingIOError:
+                    waiting.set()
+                    raise ssl.SSLWantReadError() from None
+
+            transport = Mock(wraps=local)
+            transport.recv.side_effect = recv
+            transport.send.side_effect = lambda data: local.send(data[:1])
+            stream = TlsStream(transport)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                reply = pool.submit(stream.recv, 1)
+                self.assertTrue(waiting.wait(2))
+                stream.sendall(b'abc')
+                self.assertEqual(b''.join(peer.recv(1) for _ in range(3)), b'abc')
+                peer.sendall(b'd')
+                self.assertEqual(reply.result(timeout=2), b'd')
+
+    def test_timeout_and_shutdown_do_not_replay_a_write(self):
+        transport = Mock()
+        transport.gettimeout.return_value = 1
+        transport.send.side_effect = ssl.SSLWantWriteError()
+        stream = TlsStream(transport)
+        with patch('goipcore.pcsc_wire._SocketSelector') as selector:
+            selector.return_value.__enter__.return_value.select.return_value = []
+            with self.assertRaises(TimeoutError):
+                stream.sendall(b'one')
+        stream.shutdown(socket.SHUT_RDWR)
+        with self.assertRaises(OSError):
+            stream.sendall(b'two')
+        transport.send.assert_called_once()
+        transport.shutdown.assert_called_once_with(socket.SHUT_RDWR)
 
 
 class FrameTests(unittest.TestCase):

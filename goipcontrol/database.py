@@ -71,6 +71,7 @@ MIGRATIONS = (
     Migration(50, '050_softsim_dual_application.sql'),
     Migration(51, '051_softsim_sqn_indexes.sql'),
     Migration(52, '052_telegram_sms.sql'),
+    Migration(53, '053_ghsfvt_m26_messaging.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

@@ -134,8 +134,8 @@ def plan_snapshot(db, job, *, mode='simulation'):
                 raise QueueError('The execution profile does not admit this operation')
             if mode == 'sms_native':
                 if job['kind'] == 'call.dial' and profile_id not in sms_profiles.GHSFVT_IDS:
-                    raise QueueError('Select the GoIP-1 dial test profile')
-                if job['kind'] == 'radio.control' and profile_id not in sms_profiles.GHSFVT_IDS:
+                    raise QueueError('The dial test requires a built-in GHSFVT GoIP-1 profile')
+                if job['kind'] == 'radio.control' and profile_id not in sms_profiles.G610_IDS:
                     raise QueueError('Radio control requires the GHSFVT GoIP-1 with G610 profile')
                 if not db.execute(
                     'SELECT 1 FROM devices d JOIN device_profiles p ON p.id=d.profile_id '
