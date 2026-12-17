@@ -4,9 +4,6 @@ from pathlib import Path
 import socket
 import ssl
 import subprocess
-import sys
-
-import psycopg
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
 
@@ -17,7 +14,7 @@ from goipcore.pcsc import PcscError, ReaderState
 from goipcore.pcsc_agent import serve_agent
 from goipcore.pcsc_bridge import GoIPSimBridge
 from goipcore.pcsc_session import Agent, ReaderRule
-from goipcore.pcsc_wire import WireError, context
+from goipcore.pcsc_wire import WireError, context, decode_json
 
 from test_foundation import PostgresCase
 from test_sim_control import SimFixture
@@ -87,28 +84,13 @@ class PcscBrokerTests(SimFixture):
         server_tls = self.tls('server', server=True)
         errors = []
 
-        def trace_broker(frame, event, args):
-            if frame.f_code is not Broker.accept.__code__:
-                return None
-            if event == 'exception':
-                kind, error, _ = args
-                if isinstance(error, (OSError, EOFError, WireError, PcscError, psycopg.Error)):
-                    reason = getattr(error, 'reason', None) or getattr(error, 'sqlstate', None)
-                    outcome = error.outcome if isinstance(error, PcscError) else None
-                    print(f'\n::warning::PCSC broker line {frame.f_lineno} {kind.__name__} {reason} {outcome}', flush=True)
-            return trace_broker
-
         def listen():
             try:
                 connection, _ = listener.accept()
                 with connection:
                     connection.settimeout(4)
                     with server_tls.wrap_socket(connection, server_side=True) as stream:
-                        sys.settrace(trace_broker)
-                        try:
-                            self.broker.accept(stream, interval=0.05)
-                        finally:
-                            sys.settrace(None)
+                        self.broker.accept(stream, interval=0.05)
             except (OSError, WireError) as error:
                 errors.append(error)
 
@@ -120,8 +102,8 @@ class PcscBrokerTests(SimFixture):
         def run():
             try:
                 serve_agent(client, self.agent, agent, system)
-            except (OSError, EOFError, WireError) as error:
-                print(f'\n::warning::PCSC agent {type(error).__name__} {getattr(error, "reason", None)}', flush=True)
+            except (OSError, EOFError, WireError):
+                pass
 
         worker = Thread(target=run, daemon=True)
         worker.start()
@@ -242,6 +224,24 @@ class PcscBrokerTests(SimFixture):
         self.broker.queue_job(release['job_id'])
         self.assertEqual(self.broker.release(self.broker.claim(release['job_id'])), 'simulated')
         self.assertEqual(self.http.get(f"/api/v1/bindings/{binding['id']}").json()['desired_state'], 'released')
+
+    def test_concurrent_inventory_requests_on_one_tls_connection(self):
+        stop, _ = self.attach()
+        epoch = self.identify(1)
+        peer = self.broker._peers['lab-agent']
+
+        def poll():
+            for _ in range(32):
+                data = decode_json(peer.call('INVENTORY', 2000))
+                self.assertEqual(data, [{'id': 'one', 'card_epoch': epoch, 'state': 'present'}])
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            tasks = [pool.submit(poll) for _ in range(4)]
+            for task in tasks:
+                task.result(timeout=10)
+        self.assertEqual(self.node()['connection_epoch'], 1)
+        self.assertFalse(self.driver.sent)
+        stop()
 
     def test_tls_loss_while_driver_has_accepted_the_command(self):
         stop, _ = self.attach()

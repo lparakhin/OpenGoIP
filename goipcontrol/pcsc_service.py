@@ -13,7 +13,7 @@ import psycopg
 
 from goipcore.card_transport import response_apdu, short_apdu
 from goipcore.pcsc import PcscError, CardInfo
-from goipcore.pcsc_wire import ALPN, OUTCOMES, Frame, WireError, context, decode_json, ident, read_frame
+from goipcore.pcsc_wire import ALPN, OUTCOMES, Frame, TlsStream, WireError, context, decode_json, ident, read_frame
 from portal.resources import APIError
 
 from .jobs import JobQueue, QueueError
@@ -26,7 +26,7 @@ LOGGER = logging.getLogger(__name__)
 
 class Peer:
     def __init__(self, stream, epoch):
-        self.stream = stream
+        self.stream = TlsStream(stream)
         self.epoch = epoch
         self.closed = Event()
         self._lock = Lock()
@@ -130,7 +130,7 @@ class Broker:
                 if previous:
                     previous.close()
                 self._peers[agent] = peer
-            stream.sendall(Frame('OK', 1, epoch).encode())
+            peer.stream.sendall(Frame('OK', 1, epoch).encode())
             Thread(target=peer.receive, daemon=True).start()
             while True:
                 inventory = decode_json(peer.call('INVENTORY', 2000))
