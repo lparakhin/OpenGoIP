@@ -330,3 +330,7 @@ SMS-01, FWD-01 to FWD-03, FWD-07, TG-01, TG-02, TG-04, CMD-02, ALERT-01, ALERT-0
 ## Card identifiers in Telegram summaries
 
 TG-02, CMD-02. The [Telegram summary](../goipcontrol/telegram_inventory.py) now includes the full ICCID and IMSI on each identified slot and line in `/status` and `/monitor`. A matching card in the same slot and group can supply a missing identifier. [Stage 15 checks](stage_reports/15_RESULT_EN.md#card-identifiers-in-telegram-summaries) cover a 32-slot bank, partial reports and SIM replacement. The schema remains at 55. Live verification remains pending.
+
+## Physical Multi-IMSI detection and SIM Toolkit review
+
+SIM-04, SIM-07, SIM-09, TG-02, CMD-02, UI-02. [Schema 56](../goipcontrol/migrations/056_physical_sim_imsis.sql) records reported ICCID and IMSI pairs. The SIM and slot lists, Telegram summaries and details use the same evidence. [The status guide](PHYSICAL_SIM_TOOLKIT_EN.md) describes the detection limits and the four firmware images. See the [Stage 15 checks](stage_reports/15_RESULT_EN.md#physical-multi-imsi-detection-and-sim-toolkit-review) for coverage. A live profile change and menu selection remain unverified.

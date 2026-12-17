@@ -34,7 +34,7 @@ const specs={
  users:{title:'Users',desc:'User accounts and access roles.',table:'users',create:'Add user',icon:'user',cols:['username','role','enabled','created_at']},
  audit:{title:'Audit log',desc:'User operation history that cannot be changed through the API.',table:'audit',icon:'file',cols:['created_at','actor','action','entity_id']}
 };
-const captions={gateway_report_phase:'Gateway report timing',bank_iccid:'ICCID reported by SIM Bank',bank_imsi:'IMSI reported by SIM Bank',bank_card_reported_at:'Last SIM Bank card report',transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Card presence',power:'Power',observed_at:'Last read',identified:'Card identifiers read',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',binding_state:'Binding status',registration_state:'Cellular registration',gateway_observed_at:'Last gateway report',registration:'Service registrations',last_seen:'Last seen',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
+const captions={multi_imsi:'Card type',observed_imsis:'Observed IMSIs (most recent first)',gateway_report_phase:'Gateway report timing',bank_iccid:'ICCID reported by SIM Bank',bank_imsi:'IMSI reported by SIM Bank',bank_card_reported_at:'Last SIM Bank card report',transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Card presence',power:'Power',observed_at:'Last read',identified:'Card identifiers read',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',binding_state:'Binding status',registration_state:'Cellular registration',gateway_observed_at:'Last gateway report',registration:'Service registrations',last_seen:'Last seen',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
 Object.assign(captions,{observed_at:'Card data updated',remote_sim_status:'Remote SIM connection',remote_sim_seen_at:'Last Remote SIM check-in',observation_source:'Report source'});
 Object.assign(captions,{assignment_available:'Can queue assignment',bank_sim_status:'SIM Bank slot connection',
   bank_sim_seen_at:'Last SIM Bank slot check-in',bank_card_updated_at:'Card data updated',bank_card_source:'Card report source',
@@ -157,6 +157,8 @@ const bankTimeoutLabels={
 };
 
 function cell(key,value,record=null){
+  if(key==='observed_imsis')return value.map(esc).join('<br>');
+  if(key==='multi_imsi')return '<span class="badge">Multi-IMSI</span>';
   if(key==='last_bank_timeout')return esc([date(value.at),bankTimeoutLabels[value.reason],
     bankTimeoutLabels[value.delivery]].filter(Boolean).join(' · '));
   if((key==='gsm_state'||key==='registration_state')&&value==='denied'&&record?.registration_reject){
@@ -1269,6 +1271,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       return ref?entityName(ref,value):value==null||value===''?'—':String(value);
     };
     const rows=data.items.map((record,i)=>({id:record.id,name:record.name,values:columns.map(col=>
+      col.name==='imsi'&&record.multi_imsi?(record.imsi||'—')+' · Multi-IMSI ('+record.observed_imsis.length+')':
       selection&&col.name==='transport_state'?deviceConnection(record):
       selection&&record['reported_'+col.name]?record['reported_'+col.name]:
       col.name==='desired_state'&&record.desired_state==='bound'?'assignment_requested':record[col.name]),actions:actions[i]}));

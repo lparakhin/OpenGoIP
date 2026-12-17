@@ -976,10 +976,13 @@ try {
     await page.getByRole('columnheader',{name,exact:true}).waitFor();
   }
   const simRow=page.getByRole('row').filter({hasText:'8912345678901234560'});
-  for(const value of ['250010123456780','Russia','MTS','+12025550101','Fixture gateway · line 1','Confirmed']){
+  for(const value of ['250010123456780 · Multi-IMSI (2)','Russia','MTS','+12025550101','Fixture gateway · line 1','Confirmed']){
     await simRow.getByText(value,{exact:true}).waitFor();
   }
   await simRow.getByRole('button',{name:'Open',exact:true}).click();
+  await page.locator('#modal').getByText('Multi-IMSI',{exact:true}).waitFor();
+  await page.locator('#modal').getByText('Observed IMSIs (most recent first)').waitFor();
+  await page.locator('#modal').getByText(/250010123456780\s*270020123456789/).waitFor();
   await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
   await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
   const pending=await page.evaluate(async()=>{

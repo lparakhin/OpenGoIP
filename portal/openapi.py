@@ -292,6 +292,9 @@ schemas['SIMBankSlotState'] = request({
     'source_epoch': {'type': 'integer', 'minimum': 1}, 'observed_at': {'type': ['string', 'null'], 'format': 'date-time'},
     'iccid': {'type': ['string', 'null']}, 'imsi': {'type': ['string', 'null']}, 'phone': {'type': ['string', 'null']},
     'observation_source': {'enum': ['remote_sim', 'radmin', None]},
+    'multi_imsi': {'const': True, 'description': 'Multiple IMSIs observed for the same physical card.'},
+    'observed_imsis': {'type': 'array', 'minItems': 2, 'uniqueItems': True,
+                       'items': string(pattern='^[0-9]{6,15}$'), 'description': 'Most recent observation first.'},
     'saved_identifiers': {'type': 'array', 'items': {'enum': ['iccid', 'imsi', 'phone']}},
     'remote_sim_seen_at': {'type': ['string', 'null'], 'format': 'date-time'},
     'remote_sim_status': {'enum': ['not_configured', 'waiting_registration', 'online', 'recent_udp', 'offline']},
@@ -803,6 +806,11 @@ for path in ('/api/v1/sims', '/api/v1/sims/{id}'):
         'A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline.'
     )
 paths['/api/v1/sims']['get']['description'] += ' The list includes the home network and visible gateway assignment.'
+for path in ('/api/v1/sims', '/api/v1/sims/{id}', '/api/v1/slots', '/api/v1/slots/{id}', '/api/v1/slots/{id}/card'):
+    paths[path]['get']['description'] += (
+        ' For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more '
+        'distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access.'
+    )
 for path in ('/api/v1/lines', '/api/v1/lines/{id}'):
     paths[path]['get']['description'] += (
         ' assignment_available is true only when no assignment reserves this line. '
