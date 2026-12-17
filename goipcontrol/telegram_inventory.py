@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from goipcore.sim_identity import home_plmn, reference, single
 
-from . import gateway_sim, network_store
+from . import gateway_sim, network_store, simbank_observations
 
 
 def stamp(at):
@@ -165,13 +165,21 @@ def inventory(db, now, *, details=True):
     slots = db.execute(
         'SELECT sl.id,sl.device_id,sl.ordinal,c.wire_id,c.last_seen,c.transport,'
         'n.connection_id IS NOT NULL AS connected,o.presence,o.power,o.iccid,o.imsi,'
+        's.iccid AS saved_iccid,s.imsi AS saved_imsi,'
         "(n.observed_at=o.observed_at AND n.presence='unknown') AS power_or_card_lost "
-        'FROM slots sl LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.ordinal AND c.role=1 '
+        'FROM slots sl JOIN devices d ON d.id=sl.device_id '
+        'LEFT JOIN sims s ON s.slot_id=sl.id AND s.group_id IS NOT DISTINCT FROM d.group_id '
+        'LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.ordinal AND c.role=1 '
         'LEFT JOIN simbank_native_slots n ON n.slot_id=sl.id AND n.generation=c.generation '
         'LEFT JOIN simbank_card_observations o ON o.slot_id=sl.id ORDER BY sl.ordinal'
     )
     for slot in slots:
         device = devices[slot['device_id']]
+        # A slot can hold a different card after reconnect. Require a matching ID before filling gaps.
+        if slot['presence'] == 'present' and simbank_observations.matches_card(
+                slot, slot['saved_iccid'], slot['saved_imsi']):
+            slot['iccid'] = slot['iccid'] or slot['saved_iccid']
+            slot['imsi'] = slot['imsi'] or slot['saved_imsi']
         slot['wire'] = str(slot['wire_id'] or f"{device['wire']}-{slot['ordinal']}")
         online = (slot['connected'] if slot['transport'] in ('tcp', 'tcp_rc4') else
                   slot['last_seen'] and now - slot['last_seen'] < timedelta(seconds=120))
@@ -230,6 +238,15 @@ def port_details(device, port):
     return '\n'.join(header)
 
 
+def port_summary(lookup, port):
+    state = 'SIM ' + port['card'] if lookup == 'slot' else 'GSM ' + gsm(port)
+    row = f"/{lookup} {field(port['wire'])} · {port['login']} · {state}"
+    # Keep both identifiers on the port row when Telegram splits a large bank across messages.
+    if port['iccid'] or port['imsi'] or port.get('card') == 'ONLINE' or port.get('confirmed'):
+        row += f" · ICCID: {field(port['iccid'])} · IMSI: {field(port['imsi'])}"
+    return row
+
+
 def status(db, now, command):
     action, _, target = command.partition(' ')
     summary = action in ('status', 'monitor') and not target
@@ -245,8 +262,7 @@ def status(db, now, command):
                 model = device['model'] or ('SMB' if kind == 'simbank' else 'GoIPx') + str(device['capacity'])
                 text = [f"{name} ID: {device['wire']} · {device['state']}",
                         f"{name} Name: {field(device['name'])} · Type: {field(model)}"]
-                text.extend(f"/{lookup} {field(port['wire'])} · {port['login']} · " +
-                            ('SIM ' + port['card'] if kind == 'simbank' else 'GSM ' + gsm(port)) for port in ports)
+                text.extend(port_summary(lookup, port) for port in ports)
                 blocks.append('\n'.join(text))
             elif action in (lookup, 'status', 'monitor'):
                 for port in device['ports']:

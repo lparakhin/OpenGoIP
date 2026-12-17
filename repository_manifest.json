@@ -300,8 +300,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 50985,
-      "sha256": "e1989c8d7c3a1b5a2f170b776c114b170badb4f060ae5550c7b6f32532d83651"
+      "bytes": 51488,
+      "sha256": "cc10b2a6751ef7a75f991f59a74cc46b7198fe984991fd9beab3d7287fd9ebee"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -385,8 +385,8 @@
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
-      "bytes": 19879,
-      "sha256": "910c1ceb7d83ed0fcdcc136a3dab1938dfdc33d8d5521dd35e35d4a3ae5c2861"
+      "bytes": 20220,
+      "sha256": "85e3391f394778f25634e28713963884a4d0257b4a2cd039851c2bf216dd9abd"
     },
     {
       "path": "docs/INVENTORY_AND_JOBS_EN.md",
@@ -735,8 +735,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 260509,
-      "sha256": "2f7d316cc52ab687bce0707b458f624cfefde0d22b8874f2033ac61e7ad19f90"
+      "bytes": 261950,
+      "sha256": "941c08b3d6717d22149627ba854831da8bdbfdd9c4de0c6bbabd1f0d5f39a243"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1365,8 +1365,8 @@
     },
     {
       "path": "goipcontrol/telegram_inventory.py",
-      "bytes": 13012,
-      "sha256": "3515f1fd173dbeee00f33f581f82a03d36a33f73ff0f74e8cff4cdb06b547b67"
+      "bytes": 13949,
+      "sha256": "6c18dfc4c41c3c7605b0e00c813714de1c4df7c19284a3c724db983de919e8fc"
     },
     {
       "path": "goipcontrol/telegram_monitor.py",
@@ -131285,8 +131285,8 @@
     },
     {
       "path": "tests/test_telegram_monitor.py",
-      "bytes": 5955,
-      "sha256": "dbacfb5b1e2fbd47a4e66e345c01318e37707c6272b1da9de73bc687c1c10738"
+      "bytes": 7827,
+      "sha256": "261c3aeaf0bfaca5512d6e0e7bbe5c3afa6934a82a57e5cfe2bfaac790ee8bd3"
     },
     {
       "path": "tests/test_telemetry_roaming.py",
@@ -131395,8 +131395,8 @@
     },
     {
       "path": "tests_postgres/test_telegram_sms.py",
-      "bytes": 30845,
-      "sha256": "131b5f43e7322c9d7b72f5937888ed74f99e367713953cc62368362c6d5a374d"
+      "bytes": 32712,
+      "sha256": "0140c2537cbce8c8814553c91774937c1f1c2c71621dc5ee9c8cf0c1158ab016"
     },
     {
       "path": "tools/audit_compatibility.py",
