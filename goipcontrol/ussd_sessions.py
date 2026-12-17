@@ -1,6 +1,39 @@
 """Operator access to native USSD transcripts and queued menu actions."""
 
+import re
+
 from portal.resources import APIError, audit, row, text
+
+
+# GHSFVT sends the text without the +CUSD mode. Only use these hints to
+# offer a reply field. Never extract or send a command from this text.
+_OPTION = re.compile(r'(?<!\S)([0-9]{1,2}|[*#])[ \t]*([>)]|[.:\-–—](?!\d))[ \t]*(?=\S)')
+_PLAIN_OPTION = re.compile(
+    r'^[ \t]*([0-9*#])[ \t]+(?=[^\W\d_])'
+    r'(?!(?:[kmgt]b|[кмгт]б|sms|смс|min(?:utes?)?|мин(?:ут[аы]?)?|руб|usd|eur|дн|days?)\b)',
+    re.MULTILINE | re.IGNORECASE,
+)
+_PROMPT = re.compile(
+    r'\b(?:выберите|выбери|введите|укажите|нажмите|ответьте|choose|select|enter|press)\b'
+    r'|\b(?:отправьте|пришлите|send|reply)\s+(?:[0-9*#]|номер\b|цифру\b|код\b|yes\b|no\b)'
+    r'|\breply with\b', re.IGNORECASE,
+)
+_NAVIGATION = re.compile(r'(?:назад|выход|далее|ещ[её]|главное меню|back|exit|next|more|cancel)\b', re.IGNORECASE)
+
+
+def menu_prompt(text):
+    """Recognize common numbered menus and requests for user input."""
+    if _PROMPT.search(text):
+        return True
+    choices = set()
+    for pattern in (_OPTION, _PLAIN_OPTION):
+        for match in pattern.finditer(text):
+            choices.add(match[1])
+            if len(choices) >= 2 or _NAVIGATION.match(text, match.end()):
+                return True
+            if pattern is _OPTION and match[2] in ('>', ')'):
+                return True
+    return False
 
 
 def transcript(db, user, request_id):
@@ -12,7 +45,7 @@ def transcript(db, user, request_id):
         'ORDER BY _row_order DESC LIMIT 1', (request_id,),
     ).fetchone()
     steps = []
-    can_act = False
+    window = None
     if job:
         steps = db.execute(
             'SELECT native_id,phase,command,operation,sent_at::text,replied_at::text,'
@@ -20,17 +53,19 @@ def transcript(db, user, request_id):
             'WHERE job_id=? ORDER BY native_id', (job['id'],),
         ).fetchall()
         if request['status'] == 'interactive' and (job['actor_id'] == user['id'] or user['role'] == 'admin'):
-            can_act = db.execute(
-                'SELECT 1 FROM sms_lab_runs r JOIN job_attempts a ON a.id=r.attempt_id '
+            window = db.execute(
+                'SELECT ceil(extract(epoch FROM least(r.deadline,a.lease_until)-clock_timestamp()))::int AS seconds '
+                'FROM sms_lab_runs r JOIN job_attempts a ON a.id=r.attempt_id '
                 "WHERE r.job_id=? AND r.state='active' AND r.deadline>clock_timestamp() "
                 "AND a.phase='dispatching' AND a.lease_until>clock_timestamp()", (job['id'],),
-            ).fetchone() is not None
+            ).fetchone()
         del job['actor_id']
     if steps and steps[0]['operation'] == 'request' and steps[0]['command'] is None:
         steps[0]['command'] = request['command']
-    can_act = bool(can_act and steps
+    can_act = bool(window and window['seconds'] > 0 and steps
                    and steps[-1]['phase'] == 'interactive' and steps[-1]['queued_action'] is None)
-    return {'request': request, 'job': job, 'steps': steps, 'can_act': can_act}
+    return {'request': request, 'job': job, 'steps': steps, 'can_act': can_act,
+            'reply_seconds': window['seconds'] if can_act else None}
 
 
 def queue_action(db, user, request, body):

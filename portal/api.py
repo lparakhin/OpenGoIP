@@ -174,9 +174,10 @@ def create(db,user,kind,body):
     elif kind=='ussd':
         line=foreign(db,body,'line_id','lines',user=user);command=text(body,'command',required=True,limit=512)
         if '\n' in command or '\r' in command:raise APIError(422,'Invalid USSD-command')
+        payload = {'session_id': ident}
         interactive = body.get('interactive', False)
         if type(interactive) is not bool or (interactive and not scoped):
-            raise APIError(422, 'Select whether to keep the USSD menu open')
+            raise APIError(422, 'Invalid USSD menu setting')
         synthetic = False
         if scoped:
             from goipcontrol.gateway_sim import ussd_issue
@@ -189,6 +190,9 @@ def create(db,user,kind,body):
             known = profile and profile['id'] in GHSFVT_IDS
             if known:
                 validate_ussd(command)
+                # Bearer clients cannot reply. Keep explicit portal API overrides.
+                if 'interactive' not in body and 'token_id' not in user:
+                    payload['auto_menu'] = True
             elif interactive:
                 raise APIError(409, 'This gateway profile does not support USSD menus')
             binding=db.execute("SELECT sim_id FROM bindings WHERE line_id=? AND desired_state<>'released'",(line,)).fetchone()
@@ -198,7 +202,8 @@ def create(db,user,kind,body):
                 raise APIError(409,issue)
         busy=db.execute("SELECT id FROM ussd WHERE line_id=? AND status IN ('waiting_adapter','waiting','interactive')",(line,)).fetchone()
         if busy:raise APIError(409,'The line already has a USSD-job')
-        db.execute('INSERT INTO ussd(id,line_id,command,status,created_at) VALUES(?,?,?,?,?)',(ident,line,command,'waiting_adapter',created));extra['job_id']=job(db,user,'ussd.start',ident,{'session_id':ident})
+        db.execute('INSERT INTO ussd(id,line_id,command,status,created_at) VALUES(?,?,?,?,?)',(ident,line,command,'waiting_adapter',created))
+        extra['job_id']=job(db,user,'ussd.start',ident,payload)
         if interactive:
             db.execute('UPDATE ussd SET interactive=TRUE WHERE id=?',(ident,))
         if scoped and not synthetic:

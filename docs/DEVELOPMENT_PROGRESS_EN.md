@@ -310,3 +310,7 @@ SMS-01, FWD-01, TG-02, UI-02. OpenGoIP preserves each new gateway report, includ
 ## PC/SC TLS concurrency and PostgreSQL test diagnostics
 
 PCSC-04, PCSC-20, PCSC-T08, PCSC-T10. The broker and agent serialize access to each TLS session and release the lock while waiting for I/O. All five PostgreSQL PC/SC tests passed on Python 3.12 and 3.13. The GitHub Actions test runner reports the test and source location without exception text. See [Stage 09](stage_reports/09_RESULT_EN.md#concurrent-pcsc-traffic-over-tls) for the loopback stress results and hardware limits.
+
+## Automatic USSD menu detection
+
+USSD-01, USSD-02, USSD-04, UI-02. On G610 and M26 gateways, the portal offers a reply field when it detects menu choices or a prompt. A plain response ends the request. The 22 gateway tests passed with simulated devices. See [Stage 15](stage_reports/15_RESULT_EN.md#automatic-ussd-menu-detection) for the firmware evidence, verification commands and limits of text recognition.

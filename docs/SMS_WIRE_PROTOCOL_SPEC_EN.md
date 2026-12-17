@@ -82,6 +82,8 @@ S: report_ussd00038894 disassembles +CUSD and DCS; The identified branch convert
 
 R: one active USSD session by line; GSM call/AT/SMS access coordinated modem arbiter. Timeout → unknown/expired, not proof of no charge. Do not repeat the default financial USSD. Operator catalog specifies command template/response parser to home PLMN, serving PLMN, MVNO evidence and versions; command is not reliably determined by one IMSI prefix. Store provenance and confidence, allow override. Balance search uses read-only approved commands, not brute force USSD. This policy does not add native wire messages.
 
+The built-in GHSFVT profiles use the text of each correlated portal reply to decide whether to offer a 45-second reply window. This is a local estimate. The [gateway sends only the request ID and text](../research/firmware_analysis/results/g1_ata/annotated/0002d1e4_FUN_0002d1e4.c#L206). A detected prompt cannot establish that the modem still has a session. Only an authorized operator action can send a menu response from the portal. The separate balance workflow uses its configured policy.
+
 ## 6. AT bridge: request, lease, asynchronous output
 
 The order of argument GS ATCMD: **command token before key ** is critical.

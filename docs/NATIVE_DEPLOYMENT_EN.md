@@ -175,7 +175,9 @@ Before you send a USSD request, check that **SIM bindings** shows **Confirmed** 
 
 Open **USSD → New request** to see the current lines. Select the line to see why **Queue request** is unavailable. If a registered line needs a profile, an administrator can open **Hardware profile** from this form. After you save the profile, reopen **New request** to refresh the line status.
 
-Select **Keep session open for menu replies** when the network is expected to return a menu. OpenGoIP saves each command, reply, and timestamp. Use **Send reply** for a menu option or **End session** to close the USSD session. The reply window is 45 seconds. The SMS Server reply contains text only. Use the network prompt to determine whether it asks for a response.
+Enter the USSD command and select **Queue request**. On the built-in G610 and M26 profiles, OpenGoIP checks each reply for menu options and common Russian or English input prompts. For a recognized menu, enter an option and select **Send reply**, or select **End session**. The reply window lasts up to 45 seconds. A final message releases the line immediately. The transcript keeps the commands, replies and timestamps.
+
+The gateway sends only the reply text. An unusual menu can go undetected, and a numbered information message can look like a menu. Check the prompt before you send a reply. OpenGoIP never selects a menu option for you in this form.
 
 For balance queries, configure a versioned operator profile with the verified one-step USSD code and the response labels and currency. Set the refresh interval only when the profile is ready for scheduled requests. The gateway must report a registered SIM, and OpenGoIP needs current evidence of the serving network and its roaming state before a query can run. [Balance profiles](SIM_OVERVIEW_BALANCE_ACTIVITY_REQUIREMENTS_EN.md)
 
