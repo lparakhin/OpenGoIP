@@ -593,7 +593,7 @@ class GatewayRegistrationTests(PostgresCase):
             device = admin.get('/api/v1/devices/' + self.device).json()
             self.assertEqual(device['profile_id'], GHSFVT_DIAL_BENCH)
             self.assertTrue(admin.get('/api/v1/lines/' + line).json()['ussd_menu_supported'])
-            body = {'line_id': line, 'command': '*111#', 'interactive': True}
+            body = {'line_id': line, 'command': '*111#'}
             write('ussd', {**body, 'command': '1"2'}, expected=422)
             initial = write('ussd', body, expected=202)
             path = 'ussd/' + initial['id']
@@ -610,6 +610,7 @@ class GatewayRegistrationTests(PostgresCase):
             worker.receive(f'USSD {first} {menu}'.encode(), peer)
             transcript = admin.get('/api/v1/' + path + '/transcript').json()
             self.assertTrue(transcript['can_act'])
+            self.assertTrue(0 < transcript['reply_seconds'] <= 45)
             self.assertEqual(transcript['steps'][0]['response'], menu)
             write('ussd', body, expected=409)
             action = {'action': 'reply', 'step_id': first, 'command': '1'}
@@ -621,7 +622,9 @@ class GatewayRegistrationTests(PostgresCase):
             worker.receive(f'USSD {first} Delayed reply'.encode(), peer)
             worker.receive(f'USSD {second} Balance:61,10r'.encode(), (peer[0], peer[1] + 1))
             self.assertEqual(admin.get('/api/v1/' + path).json()['status'], 'waiting')
-            worker.receive(f'USSD {second} Balance:61,10r'.encode(), peer)
+            submenu = 'Balance:61,10r\n0>Назад'
+            worker.receive(f'USSD {second} {submenu}'.encode(), peer)
+            self.assertTrue(admin.get('/api/v1/' + path + '/transcript').json()['can_act'])
             write(path + '/actions', {'action': 'close', 'step_id': first}, expected=409)
             write(path + '/actions', {'action': 'close', 'step_id': second}, expected=202)
             close = poll(b'USSDEXIT')
@@ -630,7 +633,7 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertFalse(view['can_act'])
             self.assertEqual(view['request']['status'], 'closed')
             self.assertEqual([(step['command'], step['operation'], step['response']) for step in view['steps']],
-                             [('*111#', 'request', menu), ('1', 'request', 'Balance:61,10r'), (None, 'close', None)])
+                             [('*111#', 'request', menu), ('1', 'request', submenu), (None, 'close', None)])
             self.assertTrue(all(step['sent_at'] and step['replied_at'] for step in view['steps']))
             self.assertEqual(view['steps'][-1]['reply_kind'], 'USSDEXIT')
 
@@ -643,6 +646,49 @@ class GatewayRegistrationTests(PostgresCase):
             done = admin.get('/api/v1/ussd/' + later['id'] + '/transcript').json()
             self.assertEqual((done['request']['status'], done['steps'][0]['response']), ('responded', menu))
             self.assertFalse(done['can_act'])
+            self.assertIsNone(done['reply_seconds'])
+
+    def test_m26_ussd_detects_menu_then_finishes_on_plain_reply(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+            body = {'line_id': line, 'command': '*100#'}
+            path = 'ussd/' + write('ussd', body, expected=202)['id']
+
+            def receive(command, text):
+                [(packet, address)] = worker.poll()
+                verb, step, key, value = packet.split()
+                self.assertEqual((verb, value, address), (b'USSD', command, peer))
+                self.assertEqual(worker.receive(b'USSD ' + step + b' ' + text.encode(), peer), ())
+                self.assertEqual(worker.poll(), [])
+                return int(step)
+
+            first = receive(b'*100#', '1. Balance\n2. Tariff')
+            view = admin.get('/api/v1/' + path + '/transcript').json()
+            self.assertTrue(view['can_act'])
+            write(path + '/actions', {'action': 'reply', 'step_id': first, 'command': '1'}, expected=202)
+            final = 'Баланс: 1.25 руб.\nДо 01.05.2027 12:30'
+            second = receive(b'1', final)
+            view = admin.get('/api/v1/' + path + '/transcript').json()
+            self.assertEqual(view['request']['status'], 'responded')
+            self.assertEqual(view['request']['response'], final)
+            self.assertFalse(view['can_act'])
+            write(path + '/actions', {'action': 'reply', 'step_id': second, 'command': '2'}, expected=409)
+
+            # The same code can return a final result on the first step.
+            next_id = write('ussd', body, expected=202)['id']
+            receive(b'*100#', final)
+            self.assertEqual(admin.get('/api/v1/ussd/' + next_id).json()['status'], 'responded')
+
+    def test_ussd_explicit_api_overrides_still_apply(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, None)
+            body = {'line_id': line, 'command': '*111#'}
+            for override, text in [(False, '1>Balance\n2>Tariff'), (True, 'Custom prompt')]:
+                result = write('ussd', {**body, 'interactive': override}, expected=202)
+                [(packet, _)] = worker.poll()
+                worker.receive(b'USSD ' + packet.split()[1] + b' ' + text.encode(), peer)
+                view = admin.get('/api/v1/ussd/' + result['id'] + '/transcript').json()
+                self.assertEqual(view['can_act'], override)
 
     def test_native_balance_uses_a_correlated_ussd_reply_and_keeps_unknown_roaming_deferred(self):
         with self.client() as admin:

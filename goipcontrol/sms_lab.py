@@ -12,6 +12,7 @@ from .database import Connection
 from .external_auth import dispatch_allowed
 from .integration_events import add_inbound_event
 from .jobs import Lease, QueueError, active_attempt, change_status, close_attempt, snapshot_matches, start_attempt
+from .ussd_sessions import menu_prompt
 
 
 SMS_LAB = 'sms_lab'
@@ -349,10 +350,13 @@ def ussd_reply(db, run, reply, admission):
         return ()
     if phase == 'waiting' and reply.kind == 'USSD':
         marker = admission.profile.menu_prefix
-        native_menu = admission.mode == SMS_NATIVE and db.execute(
-            'SELECT u.interactive FROM ussd u JOIN jobs j ON j.target_id=u.id WHERE j.id=?',
-            (lease.job_id,),
-        ).fetchone()['interactive']
+        native_menu = False
+        if admission.mode == SMS_NATIVE:
+            policy = db.execute(
+                "SELECT u.interactive, j.payload::jsonb->'auto_menu' AS auto_menu "
+                'FROM ussd u JOIN jobs j ON j.target_id=u.id WHERE j.id=?', (lease.job_id,),
+            ).fetchone()
+            native_menu = policy['interactive'] or (policy['auto_menu'] is True and menu_prompt(reply.text))
         interactive = native_menu or (marker is not None and reply.text.startswith(marker))
         db.execute('UPDATE sms_lab_ussd_steps SET phase=?,response=? WHERE native_id=?',
                    ('interactive' if interactive else 'answered', reply.text, reply.request_id))

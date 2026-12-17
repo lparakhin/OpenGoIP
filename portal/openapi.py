@@ -735,9 +735,11 @@ for name in ('devices','bindings'):
 
 gateway_registration_route = '/api/v1/devices/{id}/registration'
 operation('get', '/api/v1/ussd/{id}/transcript', 'Read the USSD request and session transcript',
-          description='Operator or administrator access. Read commands, replies, and timestamps for all recorded steps.')
+          description='Operator or administrator access. Read commands, replies, and timestamps for all recorded steps. '
+          'When can_act is true, reply_seconds gives the remaining reply time in seconds, rounded up.')
 schemas['USSDCreate']['properties']['interactive'] = {
-    'type': 'boolean', 'default': False, 'description': 'Keep the portal reply window open on supported firmware.',
+    'type': 'boolean', 'description': 'Portal sessions only. Omit for automatic menu detection on supported gateways. '
+    'Set true to offer a reply after every text result or false for a single response.',
 }
 operation('post', '/api/v1/ussd/{id}/actions', 'Reply to or close the current USSD step',
           request({'action': {'type': 'string', 'enum': ['reply','close']}, 'step_id': {'type': 'integer'},
@@ -748,7 +750,8 @@ paths['/api/v1/ussd/{id}/actions']['post']['responses']['202'] = {
 }
 paths['/api/v1/ussd']['post']['description'] = (
     'A native request requires admitted gateway firmware and current cellular registration for the assigned SIM on the '
-    'selected line. Choose interactive mode for operator menu replies.'
+    'selected line. The portal detects menu options and input prompts in each supported gateway response. '
+    'The operator chooses whether to send a reply.'
 )
 schemas['DialTest'] = request({
     'line_id': refid(),

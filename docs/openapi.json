@@ -5129,7 +5129,7 @@
       },
       "post": {
         "summary": "Create ussd",
-        "description": "A native request requires admitted gateway firmware and current cellular registration for the assigned SIM on the selected line. Choose interactive mode for operator menu replies.",
+        "description": "A native request requires admitted gateway firmware and current cellular registration for the assigned SIM on the selected line. The portal detects menu options and input prompts in each supported gateway response. The operator chooses whether to send a reply.",
         "responses": {
           "200": {
             "description": "Success",
@@ -29255,7 +29255,7 @@
     "/api/v1/ussd/{id}/transcript": {
       "get": {
         "summary": "Read the USSD request and session transcript",
-        "description": "Operator or administrator access. Read commands, replies, and timestamps for all recorded steps.",
+        "description": "Operator or administrator access. Read commands, replies, and timestamps for all recorded steps. When can_act is true, reply_seconds gives the remaining reply time in seconds, rounded up.",
         "responses": {
           "200": {
             "description": "Success",
@@ -32620,8 +32620,7 @@
           },
           "interactive": {
             "type": "boolean",
-            "default": false,
-            "description": "Keep the portal reply window open on supported firmware."
+            "description": "Portal sessions only. Omit for automatic menu detection on supported gateways. Set true to offer a reply after every text result or false for a single response."
           }
         },
         "required": [

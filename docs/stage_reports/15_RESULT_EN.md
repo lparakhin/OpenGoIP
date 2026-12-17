@@ -1542,3 +1542,24 @@ The [receiver](../../goipcontrol/native_sms.py) saves each new gateway report as
 The [gateway tests](../../tests_postgres/test_gateway_registration.py) cover repeated complete texts, repeated segments, unchanged source metadata, whitespace and Unicode. The [Telegram test](../../tests_postgres/test_telegram_sms.py) sends one complete report and two new reports with the same repeated segment. It also retransmits one UDP packet. The mock Bot API must receive exactly three deliveries. This test failed with the filter in place.
 
 Local checks passed with `python3 tools/check_dev.py` (194 application tests and 60 protocol tests), `python3 tools/build_openapi.py --check`, `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh --ui` (20 tests and the portal DOM check) and `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh` (13 tests). No live gateway or Telegram account was used.
+
+## Automatic USSD menu detection
+
+USSD-01, USSD-02, USSD-04, UI-02. The [GHSFVT handler](../../research/firmware_analysis/results/g1_ata/annotated/0002d1e4_FUN_0002d1e4.c#L62) reads the modem's `+CUSD` mode. Its [UDP response](../../research/firmware_analysis/results/g1_ata/annotated/0002d1e4_FUN_0002d1e4.c#L206) contains only the request ID and text. Previously, the portal user had to choose whether to keep a reply window open before seeing the response. The M26 regression test reproduced the missing reply field when the user omitted that setting.
+
+The [portal](../../portal/app.js) submits the line and command. The [worker](../../goipcontrol/sms_lab.py) checks each correlated response against [menu and input patterns](../../goipcontrol/ussd_sessions.py) for the built-in G610 and M26 profiles. Each recognized prompt allows an authorized user to reply or end the session for up to 45 seconds. The portal refreshes the transcript at expiry. A final response releases the line immediately. The text stays intact. The detector never queues a reply.
+
+The session API still accepts the explicit `interactive` overrides. True keeps the reply window open after each text response. False requests a single result. Bearer requests remain single-step. Configured balance jobs retain their separate parser and dispatch rules. No schema or gateway change is required.
+
+The [unit tests](../../tests/test_ussd_menu.py) cover numbered choices, navigation, input prompts, amounts, dates and allowances. The [gateway tests](../../tests_postgres/test_gateway_registration.py) cover repeated steps, stale responses, menu closure, timeout, immediate reuse of the line and explicit overrides. A Chromium run exposed a conflict between the hardware profile and request forms. A dedicated form attribute now identifies the USSD request.
+
+Local checks passed with `python3 tools/check_dev.py` (196 application and 60 protocol tests), `python3 tools/build_openapi.py --check`, `npm ci`, `npm run check:portal` and `npm run test:ui`. The following PostgreSQL checks passed.
+
+| Command | Result |
+|---|---|
+| `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh --browser` | 22 tests. Chromium verified profile setup, automatic prompt display, a manual reply, a final result and expiry without a reply. |
+| `GOIP_TEST_MODULE=test_sms_worker bash tools/test_postgres.sh --ui` | 8 tests and the portal DOM check |
+| `GOIP_TEST_MODULE=test_subscription_activity bash tools/test_postgres.sh` | 14 tests |
+| `GOIP_TEST_MODULE=test_external_integrations bash tools/test_postgres.sh` | 11 tests |
+
+Text recognition can miss unusual formats or mistake a list for a prompt. Verification with a live operator menu remains pending.

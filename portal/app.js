@@ -1323,15 +1323,16 @@ async function showCall(id){
       <button data-call-cancel="${esc(id)}">Request hangup</button></div>`:''}`);
 }
 
-async function showUssd(id){
-  const {request,job,steps,can_act:canAct}=await api('ussd/'+encodeURIComponent(id)+'/transcript');
+async function showUssd(id,expectedHead){
+  const {request,job,steps,can_act:canAct,reply_seconds:replySeconds}=await api('ussd/'+encodeURIComponent(id)+'/transcript');
+  if(expectedHead&&(!$('#modal').open||$('#modal-content').firstElementChild!==expectedHead))return;
   if(request.status==='notification'){
     modal('USSD notification',`<p>${esc(entityName('lines',request.line_id))} · ${date(request.created_at)}</p>
       <pre class="detail-text">${esc(request.response||'')}</pre>`);
     return;
   }
   const current=steps.at(-1);
-  const state=request.status==='interactive'?'Reply window open':null;
+  const state=canAct?'Reply window open':null;
   modal('USSD session',`<p>${esc(entityName('lines',request.line_id))} · ${date(request.created_at)} · ${state||badge(job?.status||request.status)}</p>
     <dl class="operation-details"><dt>Command</dt><dd><code>${esc(request.command)}</code></dd>
       <dt>Worker status</dt><dd>${esc(job?.reason||'—')}</dd></dl>
@@ -1350,11 +1351,12 @@ async function showUssd(id){
         <button type="submit" value="close" formnovalidate>End session</button>
         <button type="submit" class="primary" value="reply">Send reply</button></div></form>`:
       `<div class="modal-actions"><button type="button" data-ussd-refresh="${esc(id)}">Refresh</button></div>`}`);
-  if(['waiting_adapter','waiting'].includes(request.status)||(request.status==='interactive'&&current?.queued_action)){
+  const waiting=['waiting_adapter','waiting'].includes(request.status)||(request.status==='interactive'&&current?.queued_action);
+  if(waiting||(canAct&&replySeconds>0)){
     const head=$('#modal-content').firstElementChild;
     setTimeout(()=>{
-      if($('#modal').open&&$('#modal-content').firstElementChild===head)void showUssd(id).catch(error=>toast(error.message));
-    },1500);
+      if($('#modal').open&&$('#modal-content').firstElementChild===head)void showUssd(id,head).catch(error=>toast(error.message));
+    },waiting?1500:replySeconds*1000+600);
   }
 }
 function deviceConnection(record){
@@ -2604,6 +2606,7 @@ function createForm(){
   </form>`);
   if(communications&&table==='ussd'){
     const form=$('#entity-form');
+    form.setAttribute('data-ussd-request','');
     form.elements.line_id.addEventListener('change',()=>updateUssdForm(form));
     updateUssdForm(form);
   }
@@ -2618,8 +2621,7 @@ function communicationFields(table){
   const service=table==='messages'?`<label>Recipient<input type="tel" name="recipient" pattern="[+]?[0-9]{3,20}" inputmode="tel" required></label>
     <label>Message<textarea name="text" rows="8" maxlength="3000" required></textarea></label>
     <output class="field-hint" data-message-length>0 / 3000 bytes</output>`:
-    '<label>USSD command<input name="command" maxlength="512" placeholder="*123#" required></label>'+
-    '<label data-ussd-menu hidden><input type="checkbox" name="interactive"> Keep session open for menu replies</label>';
+    '<label>USSD command<input name="command" maxlength="512" placeholder="*123#" required></label>';
   return selector+service+(table==='ussd'?'<p class="field-hint" data-ussd-hint></p><div data-ussd-setup></div>':
     '<p class="field-hint">The request stays in the queue until a compatible adapter accepts it.</p>');
 }
@@ -2627,8 +2629,6 @@ function communicationFields(table){
 function updateUssdForm(form){
   const line=cache.lines?.[form.elements.line_id.value];
   const needsProfile=line?.binding_state==='bound'&&line.registration_state==='registered'&&!line.ussd_ready;
-  form.querySelector('[data-ussd-menu]').hidden=!line?.ussd_menu_supported;
-  form.elements.interactive.disabled=!line?.ussd_menu_supported;
   let hint='';
   if(!line)hint=form.elements.line_id.options.length>1?'Select a gateway line.':'No gateway lines are available.';
   else if(line.binding_state!=='bound')hint='Waiting for the gateway to confirm the assigned SIM.';
@@ -3259,10 +3259,8 @@ if(form.id==='traffic-filters'){
 }if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.hasAttribute('data-dial-form')){
       await api('calls',{method:'POST',body:JSON.stringify({...data,duration_seconds:Number(data.duration_seconds)})});
       $('#modal').close();await load();toast('Dial request queued.');return;
-    }if(form.elements.interactive&&route()==='ussd'){
-      const {id}=await api('ussd',{method:'POST',body:JSON.stringify({
-        ...data,interactive:!form.elements.interactive.disabled&&form.elements.interactive.checked
-      })});
+    }if(form.hasAttribute('data-ussd-request')){
+      const {id}=await api('ussd',{method:'POST',body:JSON.stringify(data)});
       await load();await showUssd(id);return;
     }if(form.dataset.hardwareProfile||form.dataset.newNativeProfile){
       const id=form.dataset.hardwareProfile||form.dataset.newNativeProfile;

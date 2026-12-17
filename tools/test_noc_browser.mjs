@@ -1044,19 +1044,22 @@ try {
   await page.getByRole('button',{name:/New request/}).first().click();
   await ussdLines.selectOption(ussdLineId);
   assert.ok(await form.getByRole('button',{name:'Queue request'}).isEnabled());
-  await form.getByRole('checkbox',{name:'Keep session open for menu replies'}).check();
+  assert.equal(await form.locator('input[type="checkbox"]').count(),0);
   await form.getByLabel('USSD command').fill('*111#');
   const menu='МТС Сервис\n1>Счет\n2>Тарифы';
-  const mockRequest={line_id:ussdLineId,command:'*111#',status:'interactive',created_at:new Date().toISOString()};
-  let menuReply;
+  const mockRequest={line_id:ussdLineId,command:'*111#',created_at:new Date().toISOString()};
+  let menuReply,checks=0;
   await page.route('**/api/v1/ussd',async route=>{
-    assert.equal(route.request().postDataJSON().interactive,true);
+    assert.deepEqual(route.request().postDataJSON(),{line_id:ussdLineId,command:'*111#'});
     await route.fulfill({status:202,json:{id:'fixture-menu'}});
   });
   await page.route('**/api/v1/ussd/fixture-menu/transcript',async route=>{
-    await route.fulfill({json:{request:mockRequest,job:{status:'dispatching'},can_act:!menuReply,
-      steps:[{native_id:1,phase:'interactive',command:'*111#',operation:'request',response:menu,
-        queued_action:menuReply?'reply':null}]}});
+    const status=checks++===0?'waiting':menuReply?'responded':'interactive';
+    const steps=[{native_id:1,phase:menuReply?'answered':status,command:'*111#',operation:'request',
+      response:status==='waiting'?null:menu}];
+    if(menuReply)steps.push({native_id:2,phase:'answered',command:'1',operation:'request',response:'Balance: 61.10'});
+    await route.fulfill({json:{request:{...mockRequest,status},job:{status:menuReply?'succeeded':'dispatching'},
+      can_act:status==='interactive',reply_seconds:status==='interactive'?45:null,steps}});
   });
   await page.route('**/api/v1/ussd/fixture-menu/actions',async route=>{
     menuReply=route.request().postDataJSON();
@@ -1064,10 +1067,31 @@ try {
   });
   await form.getByRole('button',{name:'Queue request'}).click();
   await page.locator('#ussd-menu-form').getByLabel('Menu response').fill('1');
+  assert.equal(menuReply,undefined);
   assert.match(await page.locator('.session-transcript').innerText(),/МТС Сервис/);
   await page.locator('#ussd-menu-form').getByRole('button',{name:'Send reply'}).click();
-  await page.locator('#ussd-menu-form').waitFor({state:'detached'});
+  await page.getByText('Balance: 61.10',{exact:true}).waitFor();
+  assert.equal(await page.locator('#ussd-menu-form').count(),0);
   assert.deepEqual(menuReply,{action:'reply',step_id:1,command:'1'});
+  await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
+  // An unanswered menu expires without a manual refresh or another network command.
+  await page.unroute('**/api/v1/ussd/fixture-menu/transcript');
+  let expired=false;
+  await page.route('**/api/v1/ussd/fixture-menu/transcript',async route=>{
+    await route.fulfill({json:{request:{...mockRequest,status:expired?'responded':'interactive'},
+      job:{status:expired?'succeeded':'dispatching'},can_act:!expired,reply_seconds:expired?null:1,
+      steps:[{native_id:3,phase:expired?'answered':'interactive',command:'*111#',operation:'request',response:menu}]}});
+    expired=true;
+  });
+  menuReply=undefined;
+  await page.getByRole('button',{name:/New request/}).first().click();
+  await ussdLines.selectOption(ussdLineId);
+  await form.getByLabel('USSD command').fill('*111#');
+  await form.getByRole('button',{name:'Queue request'}).click();
+  await page.locator('#ussd-menu-form').waitFor();
+  await page.locator('#ussd-menu-form').waitFor({state:'detached',timeout:7000});
+  assert.equal(menuReply,undefined);
+  assert.match(await page.locator('.session-transcript').innerText(),/МТС Сервис/);
   await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
   await page.unroute(lineLookup);
   await page.goto(new URL('#sim-summary',fixture.url).href);
