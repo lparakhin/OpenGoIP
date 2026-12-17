@@ -257,13 +257,21 @@ def ussd_exit(request_id: int, key: bytes) -> bytes:
     return b'USSDEXIT ' + number(request_id) + b' ' + token(key)
 
 
+def _gsm_widths(text: str) -> list[int]:
+    return [2 if char in GSM_EXTENSION else 1 for char in text]
+
+
+def _utf16_widths(text: str) -> list[int]:
+    return [len(char.encode('utf-16-be')) // 2 for char in text]
+
+
 def sms_widths(text: str, profile: Profile) -> tuple[list[int], bool]:
     if not text or '\0' in text:
         raise ValueError('Invalid SMS text')
     gsm = all(char in GSM_BASIC or char in GSM_EXTENSION for char in text)
     if not gsm and not profile.allow_utf16 and any(ord(char) > 0xFFFF for char in text):
         raise ValueError('The profile requires UCS-2 text')
-    widths = [(2 if char in GSM_EXTENSION else 1) if gsm else len(char.encode('utf-16-be')) // 2 for char in text]
+    widths = _gsm_widths(text) if gsm else _utf16_widths(text)
     return widths, gsm
 
 
@@ -285,6 +293,13 @@ def segments(text: str, profile: Profile) -> tuple[str, ...]:
         return (text,)
     if not profile.allow_independent_parts:
         raise ValueError('The profile has no verified multipart method')
+    parts = _split_by_width(text, widths, split_limit)
+    for part in parts:
+        encode_text(part, profile)
+    return parts
+
+
+def _split_by_width(text: str, widths: list[int], split_limit: int) -> tuple[str, ...]:
     parts, start, used = [], 0, 0
     for index, width in enumerate(widths):
         if used + width > split_limit:
@@ -292,6 +307,48 @@ def segments(text: str, profile: Profile) -> tuple[str, ...]:
             start, used = index, 0
         used += width
     parts.append(text[start:])
-    for part in parts:
-        encode_text(part, profile)
     return tuple(parts)
+
+
+# The GoIP sends the assembly in RECEIVE without the UDH or the concatenation reference.
+# research/firmware_analysis/results/g1_ata/annotated/0002b944_FUN_0002b944.c
+_MISSED_PART = re.compile(r'\[SMS([1-9][0-9]{0,2}) missed\]')
+
+
+def missing_parts(text: str) -> frozenset[int]:
+    return frozenset(int(n) for n in _MISSED_PART.findall(text))
+
+
+def repeats_assembled_parts(text: str, earlier: str, missing: frozenset[int]) -> bool:
+    """Compare the exact numbered gaps with possible 8-bit and 16-bit UDH layouts."""
+    if not missing or not earlier or '\0' in earlier or _MISSED_PART.search(earlier):
+        return False
+
+    # A gateway can also receive GSM-compatible text encoded as UCS-2.
+    layouts = [(_utf16_widths(earlier), 70, (67, 66))]
+    if all(c in GSM_BASIC or c in GSM_EXTENSION for c in earlier):
+        layouts.append((_gsm_widths(earlier), 160, (153, 152)))
+    for widths, single, limits in layouts:
+        if sum(widths) <= single:
+            continue
+        for limit in limits:
+            parts = _split_by_width(earlier, widths, limit)
+            if max(missing) > len(parts):
+                continue
+            # Keep short or empty fragments. A common ending is weak evidence of a repeat.
+            visible = ''.join(p for n, p in enumerate(parts, 1) if n not in missing)
+            if len(visible.strip()) < 16:
+                continue
+            expected = ''.join(f' [SMS{n} missed] ' if n in missing else p
+                               for n, p in enumerate(parts, 1))
+            # The export can omit the outer spaces around a marker. Keep all SMS text exact.
+            if 1 in missing:
+                expected = expected.removeprefix(' ')
+            if len(parts) in missing:
+                expected = expected.removesuffix(' ')
+            candidate = text.removeprefix(' ') if 1 in missing else text
+            if len(parts) in missing:
+                candidate = candidate.removesuffix(' ')
+            if candidate == expected:
+                return True
+    return False
