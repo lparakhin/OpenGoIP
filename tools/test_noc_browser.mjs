@@ -226,7 +226,7 @@ try {
   await liveLine.getByRole('cell',{name:'17',exact:true}).waitFor();
   const radioPath=/\/api\/v1\/lines\/[^/]+\/radio$/;
   const radioState={available:true,reason:null,binding_id:'fixture-assignment',binding_generation:1,
-    bcch_manual_available:false,operations:[],gateway_report:null,
+    bcch_supported:true,bcch_manual_available:false,operator_recovery:false,operations:[],gateway_report:null,
     observed:[{target:'operator',observed_at:'2025-01-08T01:00:00Z',observation:{mode:'manual',operator_name:'Old carrier'}}]};
   const radioRequests=[];
   let pendingRadio, nextOperatorRead={mode:'auto',operator_name:'Current carrier',registration:2};
@@ -406,6 +406,8 @@ try {
   });
   radioState.operations.unshift({id:'failed-read',status:'failed',request:{target:'operator',action:'read'},
     reason:'AT+COPS? returned a modem error.',observation:{registration:3}});
+  radioState.operator_recovery=true;
+  radioState.observed=radioState.observed.filter(item=>item.target!=='operator');
   radioState.registration_reject={source:'CREG',stat:3,observed_at:'2026-01-17T10:01:05Z',cause_type:0,reject_cause:13};
   await operatorRadio.getByText('AT+COPS? returned a modem error.').waitFor();
   await operatorRadio.getByText(/Registration denied · \+CREG status 3 · MM cause 13 · Roaming not allowed/).waitFor();
@@ -414,11 +416,19 @@ try {
   await summary.getByText(/MM cause 13 · Roaming not allowed/).waitFor();
   await summary.getByText(/TCP acknowledgment of the card request was pending/).waitFor();
   await page.unroute(inventoryLine);
-  delete radioState.registration_reject;
   await operatorRadio.getByText('Unknown',{exact:true}).waitFor();
   assert.ok(await automaticOperator.isDisabled());
   assert.ok(!await automaticOperator.isChecked());
   assert.equal(await operatorRadio.getByText(/New carrier/).count(),0);
+  const searchNetworks=operatorRadio.getByRole('button',{name:'Search networks',exact:true});
+  await searchNetworks.click();
+  await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
+  finishRadio();
+  await operatorChoice.waitFor();
+  assert.ok(await operatorChoice.isEnabled());
+  assert.ok(await automaticOperator.isDisabled());
+  delete radioState.registration_reject;
+  radioState.operator_recovery=false;
   const beforeRelease=radioRequests.length;
   radioState.available=false;
   radioState.reason='Radio control requires an assigned SIM.';
@@ -438,6 +448,30 @@ try {
   assert.ok(await automaticOperator.isEnabled());
   assert.ok(await automaticBcch.isDisabled());
   assert.deepEqual(radioRequests.slice(beforeRelease),[{target:'operator',action:'read'},{target:'bcch',action:'read'}]);
+  // An M26 can search and select a network during LOGOUT. Never probe GTBCCH.
+  const beforeM26=radioRequests.length;
+  Object.assign(radioState,{binding_id:'m26-assignment',bcch_supported:false,observed:[],operations:[],
+    gateway_report:{observed_at:'2026-01-17T10:01:00Z',registration:'not_registered'}});
+  await bcchRadio.getByText('BCCH control is only available on the G610 profile.').waitFor();
+  assert.ok(await automaticBcch.isDisabled());
+  await searchNetworks.click();
+  await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
+  finishRadio();
+  await operatorChoice.waitFor();
+  await capture('m26-before-registration');
+  await operatorChoice.click();
+  await operatorRadio.getByText('Registering on network 00101…').waitFor();
+  finishRadio();
+  await operatorRadio.getByText(/^Manual · 00101/).waitFor();
+  await automaticOperator.click();
+  await operatorRadio.getByText('Restoring Automatic…').waitFor();
+  finishRadio();
+  await operatorRadio.getByText(/^Automatic · /).waitFor();
+  assert.deepEqual(radioRequests.slice(beforeM26),[
+    {target:'operator',action:'read'},{target:'operator',action:'scan'},
+    {target:'operator',action:'apply',mode:'manual',value:'00101'},
+    {target:'operator',action:'apply',mode:'auto'},
+  ]);
   await page.unroute(radioPath);
   const apdu = lineDetails.locator('.card-diagnostics').filter({has:page.getByRole('heading',{name:'APDU exchange'})});
   await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();

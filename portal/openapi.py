@@ -176,8 +176,9 @@ operation('get', radio_path, 'Inspect GoIP-1 line radio controls',
           description='Requires an HTTPS administrator session. Returns radio jobs, modem settings and the GSM '
                       'report for the current confirmed SIM assignment. This request sends no commands to the modem.')
 operation('post', radio_path, 'Queue a GoIP-1 radio operation', 'RadioRequest',
-          description='Requires an HTTPS administrator session and the matching GHSFVT GoIP-1 with G610 profile. '
+          description='Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26. '
                       'The gateway must confirm the assigned SIM in a current SMS Server report. '
+                      'Operator selection can start before registration. Only the G610 supports BCCH commands here. '
                       'BCCH scans and manual locks also require GSM registration. If registration stops, '
                       'you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.')
 paths[radio_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
@@ -189,6 +190,9 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
         'registration': {'type': 'string', 'enum': ['registered', 'not_registered']},
         'observed_at': string(format='date-time'), 'operator_name': {'type': ['string', 'null']},
     }, ('registration', 'observed_at')), {'type': 'null'}]},
+    'operator_recovery': {'type': 'boolean', 'description': 'A manual network search and selection are available '
+                          'even though the modem did not report its selection mode.'},
+    'bcch_supported': {'type': 'boolean', 'description': 'The current line profile permits BCCH commands.'},
     'bcch_manual_available': {'type': 'boolean', 'description': 'The line can scan or select BCCH channels.'},
     'operations': {'type': 'array', 'items': request({
         'id': string(), 'status': string(), 'reason': string(),
@@ -199,7 +203,7 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     'observed': {'type': 'array', 'items': request({
         'target': radio_target, 'observed_at': string(format='date-time'), 'observation': radio_observation,
     }, ('target', 'observed_at', 'observation'))},
-}, ('available', 'bcch_manual_available', 'gateway_report', 'operations', 'observed'))
+}, ('available', 'operator_recovery', 'bcch_supported', 'bcch_manual_available', 'gateway_report', 'operations', 'observed'))
 paths[radio_path]['post']['responses']['202'] = {
     'description': 'The radio request was queued for the native listener.',
     'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},

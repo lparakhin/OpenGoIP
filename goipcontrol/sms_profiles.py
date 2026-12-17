@@ -8,10 +8,8 @@ from portal.resources import APIError
 
 GHSFVT_SMS_BENCH = 'ghsfvt-68-2-sms-bench'
 GHSFVT_DIAL_BENCH = 'ghsfvt-68-2-dial-bench'
-# The same 68-9 SMS Server handlers serve the M26 branch. Radio control is G610 only.
 GHSFVT_M26_BENCH = 'ghsfvt-68-9-m26-bench'
 G610_IDS = (GHSFVT_SMS_BENCH, GHSFVT_DIAL_BENCH)
-G610_ID_SQL = "p.id IN ('" + "','".join(G610_IDS) + "')"
 GHSFVT_IDS = (*G610_IDS, GHSFVT_M26_BENCH)
 GHSFVT_ID_SQL = "p.id IN ('" + "','".join(GHSFVT_IDS) + "')"
 DEFAULT_PROFILE = sms_wire.Profile('native-sms-utf8')
@@ -29,6 +27,16 @@ ADMITTED = (
     "AND NOT EXISTS (SELECT 1 FROM device_identity_reports i WHERE i.device_id=d.id "
     "AND i.firmware<>'' AND i.firmware<>d.firmware)))"
 )
+
+
+def radio_profile_issue(profile_id, target):
+    if profile_id not in GHSFVT_IDS:
+        return 'Operator selection requires a GHSFVT GoIP-1 profile for G610 or M26.'
+    if target == 'operator':
+        return None
+    if target == 'bcch' and profile_id in G610_IDS:
+        return None
+    return 'BCCH control requires the G610 profile.'
 
 
 def wire_profile(profile_id):

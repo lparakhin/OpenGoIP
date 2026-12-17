@@ -296,7 +296,7 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(worker.poll(), [])
             self.assertEqual(admin.get('/api/v1/calls/' + lost['id']).json()['status'], 'unknown')
 
-    def test_m26_firmware_selects_dial_profile_without_radio_control(self):
+    def test_m26_firmware_selects_dial_and_operator_profile(self):
         with self.client() as admin:
             line, peer, worker, write = self.native_bench(admin, None, model='GoIP-1', firmware='GHSFVT-1.1-68-9')
             device = admin.get('/api/v1/devices/' + self.device).json()
@@ -312,11 +312,13 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertTrue(packet.startswith(b'DIAL '))
             worker.receive(b'DIAL ' + packet.split()[1] + b' ok', peer)
             self.assertEqual(admin.get('/api/v1/calls/' + call['id']).json()['status'], 'accepted')
-            write('lines/' + line + '/radio', {'target': 'operator', 'action': 'scan'}, expected=409)
+            self.assertTrue(admin.get(f'/api/v1/lines/{line}/radio').json()['available'])
+            self.assertFalse(admin.get(f'/api/v1/lines/{line}/radio').json()['bcch_supported'])
 
             with Connection(self.settings) as db:
                 device_identity.save(db, self.device, network_store.clock(db), {'firmware': 'Unknown-1'})
             self.assertFalse(admin.get('/api/v1/lines/' + line).json()['dial_ready'])
+            write('lines/' + line + '/radio', {'target': 'operator', 'action': 'scan'}, expected=409)
             write('calls', {'line_id': line, 'destination': '+79150000000', 'duration_seconds': 5}, expected=409)
             self.assertEqual(worker.poll(), [])
 
@@ -324,6 +326,78 @@ class GatewayRegistrationTests(PostgresCase):
             device = admin.get('/api/v1/devices/' + self.device).json()
             self.assertIsNone(device['profile_id'])
             self.assertFalse(admin.get('/api/v1/lines/' + line).json()['dial_ready'])
+
+    def test_m26_operator_selection_before_registration_never_sends_gtbcch(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+            path = f'lines/{line}/radio'
+            url = '/api/v1/' + path
+            for operation in ({'action': 'read'}, {'action': 'scan'}, {'action': 'apply', 'mode': 'auto'},
+                              {'action': 'apply', 'mode': 'manual', 'value': 115}):
+                reply = write(path, {'target': 'bcch', **operation}, expected=409)
+                self.assertIn('G610', reply['error'])
+            self.assertEqual(worker.poll(), [])
+            logout = b'req:72;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGOUT;'
+            self.assertIsNotNone(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32), logout, *peer))
+            view = admin.get(url).json()
+            self.assertTrue(view['available'])
+            self.assertFalse(view['bcch_supported'] or view['bcch_manual_available'])
+            self.assertEqual(view['gateway_report']['registration'], 'not_registered')
+
+            def exchange(request, steps, status='succeeded'):
+                job = write(path, {'target': 'operator', **request}, expected=202)
+                [(packet, address)] = worker.poll()
+                verb, session, password = packet.split()
+                self.assertEqual((verb, password, address), (b'ATSTART', b'fixture-sms-key', peer))
+                [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                for count, (expected, output) in enumerate(steps, 1):
+                    self.assertEqual(command.split()[2], expected)
+                    event = (b'AT:' + session + b';count:' + str(count).encode() +
+                             b';id:fixture-line;password:fixture-sms-key;receive:write:' + expected + b'\r\n' + output)
+                    [command] = worker.receive(event, peer)
+                self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
+                worker.receive(b'STOP ' + session + b' OK', peer)
+                result = admin.get(url).json()
+                self.assertEqual((result['operations'][0]['id'], result['operations'][0]['status']), (job['job_id'], status))
+                return result
+
+            read = {'action': 'read'}
+            scan = {'action': 'scan'}
+            auto = {'action': 'apply', 'mode': 'auto'}
+            view = exchange(read, [(b'AT+COPS?', b'+COPS: 0\r\nOK'), (b'AT+CREG?', b'+CREG: 0,0\r\nOK')])
+            self.assertEqual(view['observed'][0]['observation']['mode'], 'auto')
+            view = exchange(read, [(b'AT+COPS?', b'ERROR'), (b'AT+CREG?', b'ERROR')], 'failed')
+            self.assertFalse(view['operator_recovery'])
+            write(path, {'target': 'operator', **scan}, expected=409)
+            view = exchange(read, [(b'AT+COPS?', b'ERROR'), (b'AT+CREG?', b'+CREG: 0,2\r\nOK')], 'failed')
+            self.assertTrue(view['operator_recovery'])
+            self.assertFalse(view['observed'])
+            write(path, {'target': 'operator', **auto}, expected=409)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE line_radio_results SET observation=observation-'_sms_epoch' WHERE job_id=?",
+                           (view['operations'][0]['id'],))
+            self.assertFalse(admin.get(url).json()['operator_recovery'])
+            write(path, {'target': 'operator', **scan}, expected=409)
+            exchange(read, [(b'AT+COPS?', b'ERROR'), (b'AT+CREG?', b'+CREG: 0,0\r\nOK')], 'failed')
+            view = exchange(scan, [(b'AT+COPS=?', b'+COPS: (1,"Available","A","00101"),,(0-4),(0-2)\r\nOK')])
+            self.assertEqual(view['operations'][0]['observation']['operators'][0]['plmn'], '00101')
+            view = exchange({'action': 'apply', 'mode': 'manual', 'value': '00101'}, [
+                (b'AT+COPS=1,2,"00101"', b'OK'), (b'AT+COPS=3,2', b'OK'),
+                (b'AT+COPS?', b'+COPS: 1,2,"00101"\r\nOK'), (b'AT+COPS=3,0', b'OK'),
+                (b'AT+CREG?', b'+CREG: 0,2\r\nOK'),
+            ])
+            self.assertFalse(view['operator_recovery'])
+            self.assertEqual(view['observed'][0]['observation']['mode'], 'manual')
+            view = exchange(auto, [(b'AT+COPS=0', b'OK'), (b'AT+COPS?', b'+COPS: 0\r\nOK'),
+                                   (b'AT+CREG?', b'+CREG: 0,0\r\nOK')])
+            self.assertEqual(view['observed'][0]['observation']['mode'], 'auto')
+            self.assertFalse(admin.get('/api/v1/lines/' + line).json()['ussd_ready'])
+            # The worker must also reject a BCCH request that bypassed the HTTP check.
+            queued = write(path, {'target': 'operator', **read}, expected=202)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE jobs SET payload=? WHERE id=?", ('{"action":"read","target":"bcch"}', queued['job_id']))
+            self.assertEqual(worker.poll(), [])
+            self.assertEqual(admin.get('/api/v1/jobs/' + queued['job_id']).json()['status'], 'failed')
 
     def test_radio_requires_current_sim_at_request_and_transmission(self):
         with self.client() as admin:
@@ -485,6 +559,10 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(reject, dict(source='CREG', stat=3, cause_type=0, reject_cause=13,
                                           observed_at=view['operations'][0]['observed_at']))
             self.assertEqual(view['registration_reject'], reject)
+            self.assertTrue(view['operator_recovery'])
+            self.assertTrue(view['bcch_supported'])
+            self.assertEqual(exercise(scan, [(b'AT+COPS=?', b'+COPS: (1,"Other","O","00102")\r\n')])['status'],
+                             'succeeded')
             network = admin.get(line_url + '/network').json()['domains']
             self.assertEqual(network['CS']['registration_reject'], reject)
             self.assertNotEqual(network['PS']['registration_state'], 'denied')
@@ -494,6 +572,7 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp() WHERE line_id=?", (line,))
             self.assertEqual(admin.get(line_url).json()['gsm_state'], 'registered')
             self.assertIsNone(admin.get(url).json()['registration_reject'])
+            self.assertFalse(admin.get(url).json()['operator_recovery'])
             exercise(read_operator, [(b'AT+COPS?', b'ERROR\r\n'), (b'AT+CREG?', b'ERROR\r\n')])
             self.assertNotIn('registration_reject', admin.get(line_url).json())
             exercise(read_operator, [(b'AT+COPS?', b'+COPS: 0\r\n'), (b'AT+CREG?', b'+CREG: 2,3\r\n')])
@@ -1127,6 +1206,19 @@ class GatewayRegistrationTests(PostgresCase):
 
 
 class M26ProfileUpgradeTests(PostgresCase):
+    def test_upgrade_53_adds_only_m26_radio_capability(self):
+        migrate(self.settings, target=53)
+
+        def capabilities():
+            with Connection(self.settings) as db:
+                return {row['id']: row['capabilities'] for row in db.execute('SELECT id,capabilities FROM device_profiles')}
+
+        expected = capabilities()
+        self.assertNotIn('radio.control', expected[GHSFVT_M26_BENCH])
+        expected[GHSFVT_M26_BENCH].append('radio.control')
+        migrate(self.settings)
+        self.assertEqual(capabilities(), expected)
+
     def test_existing_gateway_selection_preserves_other_profiles_and_telegram(self):
         migrate(self.settings, target=52)
         firmware = 'GHSFVT-1.1-68-9'

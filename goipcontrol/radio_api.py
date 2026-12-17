@@ -11,7 +11,7 @@ from portal.resources import APIError, row
 from . import sms_profiles
 from .gateway_sim import binding_reports
 from .jobs import QueueError, queue_in_transaction
-from .native_radio import bcch_registration_ready, radio_issue, sim_issue
+from .native_radio import bcch_registration_ready, operator_recovery, radio_issue, sim_issue
 from .network_store import fingerprint
 
 
@@ -41,41 +41,44 @@ def validate(body):
     return body
 
 
-def unavailable(db, settings, line_id):
+def radio_endpoint(db, settings, line_id, target):
     if settings.gateway_wrapping_key is None:
-        return 'Configure the native SMS Server.'
+        return None, 'Configure the native SMS Server.'
     endpoint = db.execute(
-        'SELECT c.wire_id, (c.peer_port IS NOT NULL AND '
+        'SELECT p.id AS profile_id, (c.peer_port IS NOT NULL AND '
         "c.last_seen>clock_timestamp()-interval '60 seconds') AS online FROM lines l "
         'JOIN devices d ON d.id=l.device_id JOIN device_profiles p ON p.id=d.profile_id '
         "LEFT JOIN gateway_credentials c ON c.device_id=d.id AND c.line=l.ordinal AND c.protocol='sms' "
-        f"WHERE l.id=? AND d.enabled=1 AND {sms_profiles.ADMITTED} AND {sms_profiles.G610_ID_SQL} "
+        f"WHERE l.id=? AND d.enabled=1 AND {sms_profiles.ADMITTED} "
         "AND jsonb_exists(p.capabilities,'radio.control')", (line_id,),
     ).fetchone()
-    if endpoint is None:
-        return 'Radio control requires the GHSFVT GoIP-1 with G610 profile.'
+    profile_id = endpoint['profile_id'] if endpoint else None
+    if issue := sms_profiles.radio_profile_issue(profile_id, target):
+        return None, issue
     if not endpoint['online']:
-        return 'Waiting for the line to register with the SMS Server.'
-    return None
+        return None, 'Waiting for the line to register with the SMS Server.'
+    return profile_id, None
 
 
 def read(db, settings, user, line_id):
     require_admin(user)
     row(db, 'lines', line_id, user)
-    reason = unavailable(db, settings, line_id)
+    profile_id, reason = radio_endpoint(db, settings, line_id, 'operator')
     report = binding_reports(db, [line_id]).get(line_id, {}) if reason is None else {}
     reason = reason or sim_issue(report)
     if reason:
         return {'available': False, 'reason': reason, 'operations': [], 'observed': [],
-                'gateway_report': None, 'bcch_manual_available': False}
-    scope = (line_id, report['binding_id'], report['generation'])
+                'gateway_report': None, 'bcch_supported': False, 'bcch_manual_available': False,
+                'operator_recovery': False}
+    bcch_supported = sms_profiles.radio_profile_issue(profile_id, 'bcch') is None
+    scope = (line_id, report['binding_id'], report['generation'], profile_id)
     history = db.execute(
         "SELECT id,status,reason,request,created_at,observed_at,observation FROM ("
         "SELECT DISTINCT ON (j.payload::jsonb->>'target',j.payload::jsonb->>'action') "
         "j.id,j.status,j.reason,j.payload::jsonb AS request,j.created_at,j._row_order,"
         "r.observed_at, r.observation-'_sms_epoch' AS observation FROM jobs j JOIN job_plans p ON p.job_id=j.id "
         'LEFT JOIN line_radio_results r ON r.job_id=j.id '
-        "WHERE j.target_id=? AND j.kind='radio.control' AND p.binding_id=? AND p.binding_generation=? "
+        "WHERE j.target_id=? AND j.kind='radio.control' AND p.binding_id=? AND p.binding_generation=? AND p.profile_id=? "
         "ORDER BY j.payload::jsonb->>'target',j.payload::jsonb->>'action',j._row_order DESC"
         ') latest ORDER BY _row_order DESC',
         scope,
@@ -99,7 +102,9 @@ def read(db, settings, user, line_id):
     return {'available': True, 'reason': None, 'operations': history, 'observed': observed,
             'binding_id': report['binding_id'], 'binding_generation': report['generation'],
             'gateway_report': gateway, 'registration_reject': report['registration_reject'],
-            'bcch_manual_available': bcch_registration_ready(db, line_id, report)}
+            'operator_recovery': operator_recovery(db, report, settings_by_target.get('operator')),
+            'bcch_supported': bcch_supported,
+            'bcch_manual_available': bcch_supported and bcch_registration_ready(db, line_id, report)}
 
 
 def write(db, settings, user, line_id, body, idem):
@@ -120,7 +125,8 @@ def write(db, settings, user, line_id, body, idem):
             if saved['fingerprint'] != mark:
                 raise APIError(409, 'Idempotency-Key was used with different content')
             return json.loads(saved['response'])
-        if reason := unavailable(db, settings, line_id):
+        _, reason = radio_endpoint(db, settings, line_id, validated['target'])
+        if reason:
             raise APIError(409, reason)
         if reason := radio_issue(db, line_id, validated):
             raise APIError(409, reason)

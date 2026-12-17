@@ -318,3 +318,7 @@ USSD-01, USSD-02, USSD-04, UI-02. On G610 and M26 gateways, the portal offers a 
 ## Remote SIM interruptions and registration denial
 
 SIM-06, ATREF-004, ATREF-006, UI-02. LINE16 showed a successful card read followed by a gap. The slot logs showed two timeouts with an outstanding TCP acknowledgment. LINE16-1 showed a confirmed SIM on the other gateway. The portal separates slot timeouts from explicit CREG denials. The M26 trace can now identify T=0 headers and status words on supported physical routes. See the [stage report](stage_reports/15_RESULT_EN.md#remote-sim-interruptions-and-registration-denial) for evidence, commands and remaining hardware checks.
+
+## Operator selection before registration on M26
+
+ATREF-004, ATREF-006, ATREF-007, UI-02. Schema 54 permits operator selection on the built-in M26 profile. The portal offers **Search networks** before registration when the gateway confirms the assigned SIM. BCCH commands remain specific to the G610. The [stage report](stage_reports/15_RESULT_EN.md#operator-selection-before-registration-on-m26) lists firmware evidence and offline checks. Live M26 operator selection still needs a hardware test.

@@ -1590,3 +1590,21 @@ The [relay](../../goipcontrol/native_sim_relay.py) can decode T=0 headers and st
 | `GOIP_TEST_MODULE=test_network_observations bash tools/test_postgres.sh` | 6 passed. |
 | `GOIP_TEST_MODULE=test_subscription_activity bash tools/test_postgres.sh` | 14 passed. |
 | `npm ci --no-fund --no-audit`, `npm run check:portal`, `npm run test:ui`, `uv run --locked python tools/build_openapi.py --check` | Dependency installation, portal checks, SQLite DOM checks and contract verification passed. |
+
+## Operator selection before registration on M26
+
+ATREF-004, ATREF-006, ATREF-007, UI-02. The line screenshot showed the G610 profile requirement on the M26. The API and job planner both restricted all radio operations to G610 profiles. [Migration 054](../../goipcontrol/migrations/054_m26_operator_selection.sql) adds radio jobs to the built-in one-line GHSFVT-1.1-68-9 M26 profile. The API and job planner check the target. The worker checks the plan again before dispatch. Only G610 profiles can use GTBCCH, including the initial read.
+
+The 68-9 [AT bridge](../../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L831) accepts a session and passes a command to the modem. The firmware contains [operator queries](../../research/firmware_analysis/results/g1_ata/annotated/00027a90_FUN_00027a90.c#L52) and [automatic and manual selection](../../research/firmware_analysis/results/g1_ata/annotated/00015f9c_FUN_00015f9c.c#L104). See 3GPP TS 27.007 V16.10.0, clauses 7.2 and 7.3, for CREG and COPS.
+
+The operator controls require an authenticated SMS Server endpoint and current confirmation of the assigned SIM. **Search networks** sends a scan only on user request. If the modem omits the selection mode but answers the registration query with status 0, 2 or 3, a line without registration can still offer manual selection. The result must belong to the same assignment, card exchange and SMS Server session. The switch stays **Unknown**. A timeout or an unconfirmed change still requires a new read. No request changes USSD admission or selects a network automatically.
+
+| Offline check | Result |
+|---|---|
+| `uv run --locked python tools/check_dev.py` | 199 application and 60 protocol tests passed. |
+| `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` | 24 tests passed. Coverage includes the schema 53 upgrade, negative profile checks, M26 selection during LOGOUT, recovery after a failed COPS read, return to automatic selection, G610 denial and BCCH restrictions. |
+| `GOIP_TEST_MODULE=test_network_observations bash tools/test_postgres.sh --browser` | 6 tests and the Chromium suite passed. The portal sent only operator requests on the simulated M26. |
+| `GOIP_TEST_MODULE=test_inventory_jobs bash tools/test_postgres.sh --ui` and `GOIP_TEST_MODULE=test_foundation bash tools/test_postgres.sh` | 7 inventory tests, the PostgreSQL DOM checks and 7 foundation tests passed. |
+| `npm ci --no-fund --no-audit`, `npm run check:portal`, `npm run test:ui`, `uv run --locked python tools/build_openapi.py --check` | Dependency installation, portal checks, SQLite DOM checks and contract verification passed. |
+
+Live M26 AT replies, scan duration and registration on the selected network remain unverified. Confirm the modem setting and network registration separately.

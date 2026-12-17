@@ -16,7 +16,7 @@ Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage
 
 The portal checks each G610 and M26 USSD reply for menu options and input prompts. The user chooses each reply. A gateway response has no modem session indicator, so detection depends on the text. [USSD menu detection](stage_reports/15_RESULT_EN.md#automatic-ussd-menu-detection)
 
-Schema 48 adds radio jobs to the admitted GoIP-1 bench profiles. The gateway must confirm the assigned SIM in a current SMS Server report. The line view reads the operator and BCCH settings for that assignment. If a read fails, the applicable control shows **Unknown**. Operator selection can start before GSM registration. A BCCH scan or manual lock requires current GSM registration. [Radio settings](GS_AND_MODEM_AT_REFERENCE_EN.md#goip-1-radio-settings) · [Stage report](stage_reports/15_RESULT_EN.md#goip-1-line-radio-selection)
+Schema 54 extends the operator selection jobs from schema 48 to the GHSFVT-1.1-68-9 M26 profile. The G610 and M26 can search for an operator before registration after the gateway confirms the assigned SIM. Only the G610 profile permits BCCH commands. A BCCH scan or manual lock requires current GSM registration. [Radio settings](GS_AND_MODEM_AT_REFERENCE_EN.md#goip-1-radio-settings) · [Stage report](stage_reports/15_RESULT_EN.md#operator-selection-before-registration-on-m26)
 
 Stage 05 added the RADMIN duplex codec, scoped PostgreSQL leases, and isolated reverse-web handling for synthetic devices. Stage 15 connects this path to the native TCP listener. [Lab guide](RADMIN_LAB_EN.md) · [Stage report](stage_reports/15_RESULT_EN.md)
 
@@ -138,7 +138,7 @@ SoftSIM can start a new card session after the gateway reconnects during read-on
 
 The [SoftSIM APDU log](SOFTSIM_LAB_EN.md#inspect-the-apdu-sequence-for-a-card-session) can filter commands with errors and sequences that need review. The line trace also shows protocol notes. The text export keeps all retained rows, session command numbers and notes. [Stage report](stage_reports/15_RESULT_EN.md#softsim-apdu-protocol-notes)
 
-The line status shows an explicit registration denial and any reported cause for a current G610 CREG result. Administrators can check recent SIM Bank timeouts separately. The M26 physical card trace supports passive T=0 diagnostics on long frames. [Stage report](stage_reports/15_RESULT_EN.md#remote-sim-interruptions-and-registration-denial)
+The line status shows an explicit registration denial and any reported cause for a current G610 or M26 CREG result. Administrators can check recent SIM Bank timeouts separately. The M26 physical card trace supports passive T=0 diagnostics on long frames. [Stage report](stage_reports/15_RESULT_EN.md#remote-sim-interruptions-and-registration-denial)
 
 The listener can close a silent physical slot during a card exchange and wait for a new connection. The USSD form shows the current line and the reason it cannot send. The TCP and UDP checks use simulated equipment. [Stage report](stage_reports/15_RESULT_EN.md#silent-sim-bank-slot-and-ussd-line-selection)
 

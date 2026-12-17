@@ -1,4 +1,4 @@
-"""Typed GoIP-1 radio controls and Fibocom G610 result parsing."""
+"""GoIP-1 operator selection and Fibocom G610 BCCH controls."""
 
 import re
 
