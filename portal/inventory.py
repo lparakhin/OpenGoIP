@@ -202,10 +202,12 @@ def bank_slot_observations(db, user, slot_ids):
     if not slot_ids:
         return {}
     from goipcontrol.native_simbank import ASSIGNMENT_AVAILABILITY, slot_connection_status, slot_report_source
+    from goipcontrol.physical_sim import detected
 
     rows = db.execute(
         "SELECT s.id AS slot_id,COALESCE(o.presence,'unknown') AS presence,COALESCE(o.power,'unknown') AS power,"
         "COALESCE(o.iccid,NULLIF(c.iccid,'')) AS iccid,COALESCE(o.imsi,NULLIF(c.imsi,'')) AS imsi,"
+        "physical.id AS physical_id,"
         "COALESCE(NULLIF(c.phone,''),o.msisdn) AS phone,o.observed_at,"
         f'{slot_report_source("o", "ns")} AS observation_source,'
         "ARRAY_REMOVE(ARRAY[CASE WHEN o.iccid IS NULL AND c.iccid<>'' THEN 'iccid' END,"
@@ -220,6 +222,8 @@ def bank_slot_observations(db, user, slot_ids):
         'LEFT JOIN simbank_card_observations o ON o.slot_id=s.id '
         'LEFT JOIN simbank_native_slots ns ON ns.slot_id=s.id '
         'LEFT JOIN remote_sim_credentials r ON r.device_id=s.device_id AND r.ordinal=s.ordinal AND r.role=1 '
+        'LEFT JOIN sims physical ON physical.slot_id=s.id AND physical.group_id IS NOT DISTINCT FROM d.group_id '
+        "AND o.presence='present' AND o.iccid=physical.iccid "
         'LEFT JOIN sims c ON c.slot_id=s.id AND c.group_id IS NOT DISTINCT FROM d.group_id '
         "AND o.presence='present' AND (o.iccid=c.iccid OR o.imsi=c.imsi) "
         "AND NOT COALESCE(o.iccid<>NULLIF(c.iccid,''),FALSE) AND NOT COALESCE(o.imsi<>NULLIF(c.imsi,''),FALSE) "
@@ -227,9 +231,13 @@ def bank_slot_observations(db, user, slot_ids):
         'WHERE s.id=ANY(?) AND d.enabled=1 '
         'AND (o.slot_id IS NOT NULL OR r.generation IS NOT NULL OR a.slot_id IS NOT NULL)', (slot_ids, slot_ids),
     )
+    rows = rows.fetchall()
+    histories = detected(db, [r['physical_id'] for r in rows if r['physical_id']]) if user['role'] != 'viewer' else {}
     values = {}
     for item in rows:
         slot_id = item.pop('slot_id')
+        if imsis := histories.get(item.pop('physical_id')):
+            item.update(multi_imsi=True, observed_imsis=imsis)
         for key in ('observed_at', 'remote_sim_seen_at'):
             if item[key] is not None:
                 item[key] = item[key].isoformat()
@@ -314,8 +322,11 @@ def inventory_status(db, user, collection, items):
     slot_fields = ('bank_sim_status', 'bank_sim_seen_at', 'bank_card_updated_at', 'bank_card_source')
     if collection == 'sims':
         from goipcontrol.native_simbank import bank_assignment_states
+        from goipcontrol.physical_sim import detected
 
-        bank_cards = bank_assignment_states(db, [item['id'] for item in items])
+        sim_ids = [item['id'] for item in items]
+        histories = detected(db, sim_ids) if user['role'] != 'viewer' else {}
+        bank_cards = bank_assignment_states(db, sim_ids)
         bank_slots = bank_slot_observations(db, user, [item['slot_id'] for item in items if item.get('slot_id')])
         profiles = {profile['sim_id'] for profile in db.execute(
             'SELECT sim_id FROM softsim_profiles WHERE sim_id=ANY(?)', ([item['id'] for item in items],),
@@ -330,6 +341,8 @@ def inventory_status(db, user, collection, items):
         by_sim = {item['sim_id']: item['line_id'] for item in assignments}
         reports = binding_reports(db, [line_id for line_id in by_sim.values() if line_id])
         for item in items:
+            if imsis := histories.get(item['id']):
+                item.update(multi_imsi=True, observed_imsis=imsis)
             if slot := bank_slots.get(item.get('slot_id')):
                 item.update(bank_sim_status=slot['remote_sim_status'], bank_sim_seen_at=slot['remote_sim_seen_at'],
                             bank_card_updated_at=slot['observed_at'], bank_card_source=slot['observation_source'])

@@ -72,6 +72,10 @@ def remember_startup_identity(identities, frame):
         if value and newer_sequence(frame.sequence, previous):
             if old and old != value:
                 identities.pop('atr', None)
+                other = 'iccid' if name == 'imsi' else 'imsi'
+                if other in identities:
+                    # Preserve its sequence fence across A1, just as on an established connection.
+                    identities[other] = None, identities[other][1]
             identities[name] = value, frame.sequence
 
 

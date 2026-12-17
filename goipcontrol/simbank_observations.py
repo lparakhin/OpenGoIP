@@ -6,6 +6,8 @@ from xml.etree import ElementTree
 from goipcore.sim_identity import ICCID, IMSI, MSISDN, identity
 from portal.db import now, uid
 
+from . import physical_sim
+
 
 SLOT_COUNT = 32
 STATUS_PATH = '/default/en_US/sim_status.xml'
@@ -71,7 +73,7 @@ def store(db, device_id, generation, observed_at, observations):
             'SELECT id,?,?,?,?,?,?,? FROM slots WHERE device_id=? AND ordinal=? '
             'ON CONFLICT (slot_id) DO UPDATE SET radmin_generation=EXCLUDED.radmin_generation, '
             'presence=EXCLUDED.presence,power=EXCLUDED.power,iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,msisdn=EXCLUDED.msisdn,'
-            'observed_at=EXCLUDED.observed_at WHERE simbank_observations.observed_at<=EXCLUDED.observed_at '
+            'observed_at=EXCLUDED.observed_at WHERE simbank_observations.observed_at<EXCLUDED.observed_at '
             'RETURNING slot_id',
             (generation, card.presence, card.power, card.iccid, card.imsi, card.msisdn, observed_at, device_id, card.ordinal),
         ).fetchone()
@@ -108,33 +110,58 @@ def reconcile_card(db, slot_id):
     resident = db.execute(
         'SELECT id,group_id,iccid,imsi,auto_discovered FROM sims WHERE slot_id=?', (slot_id,),
     ).fetchone()
-    if resident and (resident['group_id'] != group_id or not matches_card(resident, iccid, imsi)):
-        if not resident['auto_discovered'] or resident['group_id'] != group_id:
+    if resident and resident['group_id'] != group_id:
+        return
+    if resident and resident['iccid'] and not iccid and not matches_card(resident, iccid, imsi):
+        # A76 can precede A77. Until the ICCID arrives, the mismatched IMSI
+        # blocks assignment and relay. Do not invent a second inventory card.
+        return
+    if resident and not matches_card(resident, iccid, imsi) and resident['iccid'] != iccid:
+        if not resident['auto_discovered']:
             return
         detach_card(db, slot_id)
         resident = None
     if resident is None:
         candidates = db.execute(
-            'SELECT c.id,c.slot_id,c.iccid,c.imsi FROM sims c LEFT JOIN sim_sources p ON p.id=c.source_id '
+            'SELECT c.id,c.slot_id,c.iccid,c.imsi,c.auto_discovered FROM sims c LEFT JOIN sim_sources p ON p.id=c.source_id '
             "WHERE c.group_id IS NOT DISTINCT FROM ? AND (p.kind='dbl_sim_bank' OR c.source_id IS NULL) "
+            'AND NOT EXISTS (SELECT 1 FROM softsim_profiles soft WHERE soft.sim_id=c.id) '
             "AND ((c.iccid<>'' AND c.iccid=?) OR (c.imsi<>'' AND c.imsi=?))",
             (group_id, iccid, imsi),
         ).fetchall()
-        matching = [candidate for candidate in candidates if matches_card(candidate, iccid, imsi)]
+        matching = [candidate for candidate in candidates if iccid and candidate['iccid'] == iccid]
+        if not matching:
+            matching = [candidate for candidate in candidates if matches_card(candidate, iccid, imsi)]
         if len(matching) > 1 or (matching and matching[0]['slot_id'] is not None):
             return
         if not matching:
+            if not iccid and physical_sim.awaiting_iccid(db, slot_id, group_id):
+                return
+            sim_id = uid()
             db.execute(
                 'INSERT INTO sims (id,label,iccid,imsi,phone,group_id,slot_id,source_id,auto_discovered,created_at) '
                 'VALUES (?,?,?,?,?,?,?,?,TRUE,?)',
-                (uid(), 'SIM ' + (iccid or imsi)[-6:], iccid or '', imsi or '', observation['msisdn'] or '',
+                (sim_id, 'SIM ' + (iccid or imsi)[-6:], iccid or '', imsi or '', observation['msisdn'] or '',
                  group_id, slot_id,
                  observation['device_id'], now()),
             )
+            physical_sim.remember(db, sim_id, iccid, imsi, observation['observed_at'], 'bank', slot_id=slot_id)
             return
         resident = matching[0]
+    if not matches_card(resident, iccid, imsi):
+        # Only a complete report with the same ICCID can reach this branch.
+        # Keep manual identifiers and active assignment expectations pinned.
+        saved = physical_sim.remember(db, resident['id'], iccid, imsi, observation['observed_at'], 'bank', slot_id=slot_id)
+        if saved and resident['auto_discovered']:
+            db.execute(
+                'UPDATE sims SET slot_id=?,source_id=?,imsi=? WHERE id=? AND iccid=? '
+                "AND NOT EXISTS (SELECT 1 FROM bindings WHERE sim_id=sims.id AND desired_state<>'released')",
+                (slot_id, observation['device_id'], imsi, resident['id'], iccid),
+            )
+        return
     db.execute(
         "UPDATE sims SET slot_id=?,source_id=?,iccid=COALESCE(NULLIF(iccid,''),?),"
         "imsi=COALESCE(NULLIF(imsi,''),?),phone=COALESCE(NULLIF(phone,''),?) WHERE id=?",
         (slot_id, observation['device_id'], iccid or '', imsi or '', observation['msisdn'] or '', resident['id']),
     )
+    physical_sim.remember(db, resident['id'], iccid, imsi, observation['observed_at'], 'bank', slot_id=slot_id)

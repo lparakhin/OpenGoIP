@@ -86,6 +86,8 @@ Schema 55 keeps existing chats on their original format. To extend a connection,
 
 Use the IDs in `/status`. Device and port numbers come from Remote SIM when configured. Other lines use the SMS or inventory ID. A local card can report its identity without a remote binding. Each slot or line keeps its identifiers on the same row, even in a multipart reply. If a bank reports one identifier, OpenGoIP can supply the other from a matching inventory card in that slot. A dash indicates a missing value. A pending assignment alone does not establish which SIM the gateway sees.
 
+For a [physical Multi-IMSI card](PHYSICAL_SIM_TOOLKIT_EN.md), the summary shows the number of distinct observed IMSIs. Use `/slot ID` or the confirmed `/line ID` for the list in order of last observation. These commands do not change the active IMSI.
+
 The registered network comes from current radio observations. The [offline E.212 reference](../THIRD_PARTY_NOTICES.md) supplies display names and unambiguous home network hints. A carrier name alone cannot establish a serving PLMN or a roaming state.
 
 For a private chat, send commands from that Telegram account. For a group, enter the allowed person's numeric **Telegram user ID** separately from the negative chat ID. If configured, use the matching topic. In groups use `/status@YourBot` if needed. The worker ignores forwarded, anonymous, automated, stale and out-of-scope requests. It persists the update offset and queues each authorized reply once. Status replies expire after five minutes and alerts after one hour. Ask for a new report if the old one expires.

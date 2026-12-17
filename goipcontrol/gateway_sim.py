@@ -5,7 +5,7 @@ from .simbank_observations import matches_card
 from .native_sim_relay import INTERRUPTED_EXCHANGE, observe_gateway
 from .native_simbank import slot_connection_status, slot_report_source
 from .device_identity import save_imei
-from . import jobs, sms_profiles
+from . import jobs, physical_sim, sms_profiles
 
 
 LIVE_REPORT = (
@@ -44,7 +44,7 @@ def record(db, credential, event, peer):
         'OR gateway_sim_observations.peer_port IS DISTINCT FROM EXCLUDED.peer_port '
         "OR gateway_sim_observations.observed_at<=clock_timestamp()-interval '60 seconds' "
         'OR mod(EXCLUDED.sequence-gateway_sim_observations.sequence+4294967296,4294967296) BETWEEN 1 AND 2147483647 '
-        'RETURNING line_id',
+        'RETURNING line_id,observed_at',
         (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state, rssi, cell_info, packet_attached,
          credential['device_id'], credential['line']),
     ).fetchone()
@@ -54,6 +54,7 @@ def record(db, credential, event, peer):
     if not (iccid or imsi):
         return
     observe_gateway(db, saved['line_id'], iccid, imsi)
+    physical_sim.gateway_report(db, saved, iccid, imsi)
     matches = db.execute(
         'SELECT s.id,s.iccid,s.imsi FROM sims s JOIN devices d ON d.id=? '
         "WHERE s.group_id IS NOT DISTINCT FROM d.group_id AND "

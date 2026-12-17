@@ -360,14 +360,15 @@ class RemoteSimRegistrationTests(PostgresCase):
             else:
                 admit_profile()
 
-            def gateway_report(sequence, reported_imsi, status):
+            def gateway_report(sequence, reported_imsi, status, *, reported_iccid=None):
                 with Connection(self.settings) as db, db.write_transaction():
                     credential = db.execute('SELECT * FROM gateway_credentials WHERE device_id=?',
                                             (self.gateway,)).fetchone()
                     peer = ('127.0.0.1', 1234)
                     gateway_registration.record(db, credential['generation'], peer)
                     gateway_sim.record(db, credential, SimpleNamespace(
-                        sequence=sequence, metadata={'imsi': reported_imsi, 'gsm_status': status, 'signal': '17',
+                        sequence=sequence, metadata={'imsi': reported_imsi, 'iccid': reported_iccid,
+                                                     'gsm_status': status, 'signal': '17',
                                                      'pro': 'Fixture network', 'CELLINFO': 'LAC:01B3,CELL ID:52FA',
                                                      'CGATT': 'Y'}), peer)
 
@@ -1212,7 +1213,9 @@ class RemoteSimRegistrationTests(PostgresCase):
             procedure = await send_bank(0, 28, b'\xa4')
             self.assertEqual(await receive(33), procedure.relay(ID))
             self.assertFalse(relay.routes[relay.sessions[wire.BANK, bank_id].connection_id].card_response)
-            gateway_report(21, imsi, 'LOGIN')
+            gateway_report(21, '250020123456701', 'LOGIN', reported_iccid=card['iccid'])
+            self.assertNotIn('observed_imsis', admin.get('/api/v1/sims/' + card['id']).json())
+            gateway_report(22, imsi, 'LOGIN')
             async with asyncio.timeout(3):
                 while True:
                     binding = admin.get(path).json()
@@ -1324,11 +1327,13 @@ class RemoteSimRegistrationTests(PostgresCase):
             async with asyncio.timeout(3):
                 while admin.get(path).json()['remote_sim_path'] != 'relay_confirming':
                     await asyncio.sleep(0.02)
-            gateway_report(22, '270020000000001', 'LOGIN')
+            gateway_report(23, '250020123456702', 'LOGIN', reported_iccid=card['iccid'])
+            self.assertEqual(admin.get('/api/v1/sims/' + card['id']).json()['observed_imsis'],
+                             ['250020123456702', imsi])
             self.assertEqual(admin.get(path).json()['observed_state'], 'different_sim')
             self.assertEqual(admin.get(line_path + '/network').json()['gateway_report'],
                              {'gsm_state': 'awaiting_sim_report', 'observed_at': None})
-            gateway_report(23, imsi, 'LOGIN')
+            gateway_report(24, imsi, 'LOGIN')
             binding = admin.get(path).json()
             self.assertEqual((binding['observed_state'], binding['registration_state'], binding['bank_sim_wire_id']),
                              ('bound', 'registered', 101))

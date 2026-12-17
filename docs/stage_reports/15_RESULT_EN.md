@@ -1644,3 +1644,18 @@ TG-02 and CMD-02. [Telegram inventory](../../goipcontrol/telegram_inventory.py) 
 | `python3 tools/repository_manifest.py`, `python3 tools/repository_checks.py --verify-manifest` | Delivery manifest regenerated and checked. |
 
 A synthetic bank with 11 identified cards across 32 slots and two gateways fit in one message. With all 32 cards identified the same fixture used two parts. No live bot or hardware traffic was sent.
+
+## Physical Multi-IMSI detection and SIM Toolkit review
+
+SIM-04, SIM-07, SIM-09, TG-02, CMD-02, UI-02. See the [identity evidence rules](../PHYSICAL_SIM_TOOLKIT_EN.md), [inventory implementation](../../goipcontrol/physical_sim.py) and [bank reconciliation](../../goipcontrol/simbank_observations.py). The display history does not authorize an assignment or a registration. SoftSIM profiles do not supply physical card evidence.
+
+| Local checks | Coverage |
+|---|---|
+| `GOIP_TEST_MODULE=test_physical_sim bash tools/test_postgres.sh` | [Nine tests](../../tests_postgres/test_physical_sim.py) cover migration from 55, incomplete and reordered reports, replacement, power loss, identity changes, ambiguous ICCIDs, permissions and Telegram display. |
+| `GOIP_TEST_MODULE=test_remote_sim_registration bash tools/test_postgres.sh` | 35 tests passed. The [SoftSIM to bank test](../../tests_postgres/test_remote_sim_registration.py) also ran separately with two live fixture sockets. It excludes a report before card exchange. It records an alternate IMSI after exchange and still requires the expected card for confirmation. |
+| `bash tools/test_postgres.sh` with `GOIP_TEST_MODULE` set to `test_foundation`, `test_simbank`, `test_native_remote_web`, `test_gateway_registration` and `test_telegram_sms` in separate runs | 7, 5, 4, 26 and 23 tests passed. The Bot API used a test double. |
+| `npm ci --no-fund --no-audit`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_MODULE=test_inventory_jobs bash tools/test_postgres.sh --ui`, `GOIP_TEST_MODULE=test_network_observations bash tools/test_postgres.sh --browser` | 7 inventory and 6 network tests passed. DOM and Chromium checks include the [physical card list and detail](../../tools/test_noc_browser.mjs). |
+| `uv run --locked python tools/check_dev.py`, `uv run --locked python tools/build_openapi.py --check` | 210 application tests, 60 protocol tests, JavaScript syntax and the API contract passed. |
+| `python3 tools/repository_manifest.py`, `python3 tools/repository_checks.py --verify-manifest` | Delivery manifest regenerated and checked. |
+
+The [static firmware review](../PHYSICAL_SIM_TOOLKIT_EN.md#sim-toolkit-evidence) covers GHSFVT 68-9, GST1610, GS and SMBT32. The 68-2 image was unavailable. The GST initialization path includes a conditional STK disable request. No complete menu interface was identified. A physical card with a known menu is still required for hardware acceptance. No commands were sent to equipment.
