@@ -131305,8 +131305,8 @@
     },
     {
       "path": "tests_postgres/test_pcsc_integration.py",
-      "bytes": 13812,
-      "sha256": "eaa32694dad33c23f6d40eb8ffba42bf8ea9ff8939c18634240c3df427429a7a"
+      "bytes": 14752,
+      "sha256": "8008d73574a85804c88edc01597d68a0312492fed098f82762a690bead141b33"
     },
     {
       "path": "tests_postgres/test_pptp.py",
@@ -131414,6 +131414,11 @@
       "sha256": "619a8f8f3c7c553d059ece783a873b78d75292e9843567585ccfafddf591005b"
     },
     {
+      "path": "tools/postgres_tests.py",
+      "bytes": 1693,
+      "sha256": "e85107f29162d33eefea490353ab9f9d7e26c60f6c26766f5e148d504f2d6b62"
+    },
+    {
       "path": "tools/protocol_reference_v0_12/extract_bank_table.py",
       "bytes": 1077,
       "sha256": "e0128d86fc855701021203dc838b0ee2ce86f9f1b1be0c61c357c4be7dec230f"
@@ -131515,8 +131520,8 @@
     },
     {
       "path": "tools/test_postgres.sh",
-      "bytes": 1905,
-      "sha256": "0de36742c0f0b144570cdc11d4b6d8af26160430ba6cfe5f20a7fafff883ceb7"
+      "bytes": 2004,
+      "sha256": "19a2119ab1b686a6d343006f4dd90ea27780925cb908a13b1595ec25fb86a37b"
     },
     {
       "path": "tools/test_postgres_restore.sh",
