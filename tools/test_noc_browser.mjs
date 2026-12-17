@@ -581,6 +581,12 @@ try {
   await page.goto(new URL('#messages',fixture.url).href);
   await page.getByRole('link',{name:'Inbox',exact:true}).click();
   await page.waitForURL(/direction=incoming/);
+  await page.locator('.operation-tabs a[aria-current="page"]').filter({hasText:'Inbox'}).waitFor();
+  await page.route(/\/api\/v1\/messages\?.*direction=incoming/,route=>route.fulfill({json:{
+    total:1,items:[{id:'mt-refresh',direction:'incoming',status:'received',sender:'Bench',text:'Incoming refresh fixture',
+      created_at:new Date().toISOString()}],
+  }}),{times:1});
+  await page.getByText('Incoming refresh fixture',{exact:true}).first().waitFor({timeout:10000});
   await page.getByRole('button',{name:/Compose SMS$/}).first().click();
   await form.getByLabel('Message',{exact:true}).fill('Fixture SMS');
   await form.getByText('11 / 3000 bytes',{exact:true}).waitFor();
@@ -654,6 +660,12 @@ try {
   assert.equal(await connectionForm.evaluate(form=>form.checkValidity()),false);
   await connectionForm.getByLabel('Chat ID').fill('-123456');
   await connectionForm.getByLabel('Topic ID (optional)').fill('23');
+  await connectionForm.getByLabel('Allow read-only status commands').check();
+  const commandUser=connectionForm.getByLabel('Telegram user ID allowed to request status');
+  assert.equal(await commandUser.isVisible(),true);
+  assert.equal(await connectionForm.evaluate(form=>form.checkValidity()),false);
+  await commandUser.fill('78910');
+  await connectionForm.getByLabel('Allow read-only status commands').uncheck();
   assert.equal(await connectionForm.getByLabel('Enable forwarding').isChecked(),false);
   await connectionForm.getByRole('button',{name:'Save connection'}).click();
   const smsChannel=page.locator('.integration-row').filter({hasText:'All incoming SMS'});
@@ -698,10 +710,16 @@ try {
   await connectionForm.getByLabel('Enable forwarding').check();
   assert.equal(await connectionForm.evaluate(form=>form.checkValidity()),false);
   await connectionForm.getByLabel(/I authorize everyone/).check();
+  await connectionForm.getByLabel('Allow read-only status commands').check();
+  await connectionForm.getByLabel('Send offline and recovery alerts').check();
+  assert.equal(await connectionForm.locator('[name=status_user_id]').isVisible(),false);
+  assert.equal(await connectionForm.evaluate(form=>form.checkValidity()),false);
+  await connectionForm.getByLabel(/I authorize this chat/).check();
   await checkViewport(390,768);
   await capture('telegram-sms-forwarding');
   await connectionForm.getByRole('button',{name:'Save connection'}).click();
   await smsChannel.getByText(/Full SMS · All lines · Delivery enabled/).waitFor();
+  await smsChannel.getByText(/MT SMS details · \/status · Offline alerts/).waitFor();
   assert.equal(await page.getByText('123456:browser_fixture_only').count(),0);
   await page.setViewportSize({width:1366,height:768});
 

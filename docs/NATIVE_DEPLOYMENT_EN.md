@@ -283,6 +283,8 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
    Schema 52 adds [Telegram SMS forwarding](INTEGRATIONS_EN.md#forward-all-incoming-sms-to-telegram). When no Telegram tokens or reply drafts exist, the installer adds a missing `GOIP_INTEGRATION_WRAPPING_KEY` to `/etc/opengoip/platform.env`. Back up this file privately. If the installer reports a missing key for existing data, restore the original key before using the integrations.
 
+   Schema 55 adds [Telegram status and alerts](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts). Existing connections keep their previous delivery settings. Enable options in **Integrations → Edit**. Check `systemctl is-active opengoip@telegram-forward.service`. Command polling only needs outbound HTTPS to `api.telegram.org`.
+
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
 
    A pending physical assignment can start when the devices are connected and the slot reports the assigned card. After a GoIP reconnect following a completed T=0 exchange, the relay can reuse the current bank session and waits for a new A50 and valid ATR. If the APDU outcome is uncertain, the relay waits for a fresh bank session. Each eligible reconnect can start another exchange on the same assignment. For a closed physical exchange with an unknown outcome, **Retry** can save a new assignment of the same SIM and line. **Show history** includes the closed assignment.

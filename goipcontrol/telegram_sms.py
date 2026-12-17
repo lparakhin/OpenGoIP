@@ -14,7 +14,7 @@ from goipcore.subscription import fields, integer, string
 from portal.db import uid
 from portal.resources import APIError, audit
 
-from . import integration_transport as transport, network_store
+from . import integration_transport as transport, network_store, telegram_inventory
 
 
 def cipher(settings):
@@ -87,10 +87,30 @@ def find_chat(token, code):
     return {'chat_id': str(ids.pop())}
 
 
+OPTIONS = ('detailed_sms', 'monitor_status', 'offline_alerts')
+
+
+def configure(body, previous, destination, enabled):
+    old = previous.get('telegram_options', {})
+    options = {key: body.get(key, old.get(key, False)) for key in OPTIONS}
+    if not all(type(v) is bool for v in options.values()):
+        raise ValueError('Select valid Telegram options.')
+    private = not destination['chat_id'].startswith('-')
+    if enabled and any(options.values()) and body.get('confirm_monitor') is not True:
+        raise ValueError('Confirm access to SIM and fleet data for this chat.')
+    if options['monitor_status']:
+        actor = destination['chat_id'] if private else body.get('status_user_id', old.get('status_user_id'))
+        if not isinstance(actor, str) or not re.fullmatch('[1-9][0-9]{0,18}', actor):
+            raise ValueError('Enter the Telegram user ID allowed to request status in this group.')
+        options['status_user_id'] = actor
+    return options
+
+
 def save(db, settings, user, body, old):
-    """These channels have no group, service identity or inbound command access."""
+    """Never grant access to the general inbound command or reply interface."""
     required = ('expected_revision',) if old else ('provider', 'forward_sms', 'name', 'destination', 'bot_token')
-    fields(body, required, ('provider', 'forward_sms', 'name', 'destination', 'bot_token', 'enabled', 'confirm_full_sms'))
+    fields(body, required, ('provider', 'forward_sms', 'name', 'destination', 'bot_token', 'enabled', 'confirm_full_sms',
+                            'confirm_monitor', 'status_user_id', *OPTIONS))
     if body.get('forward_sms', True) is not True or body.get('provider', 'telegram') != 'telegram':
         raise ValueError('SMS forwarding requires a dedicated Telegram connection.')
     if old and integer(body['expected_revision'], 1, 2**31 - 2) != old['revision']:
@@ -106,6 +126,7 @@ def save(db, settings, user, body, old):
         raise ValueError('Select whether to forward incoming SMS.')
     if enabled and body.get('confirm_full_sms') is not True:
         raise ValueError('Confirm that all members of this chat may receive full SMS text from every line.')
+    token = None
     if 'bot_token' in body:
         token = validate_token(body['bot_token'])
         check_recipient(token, destination)
@@ -114,7 +135,9 @@ def save(db, settings, user, body, old):
     else:
         sealed = old['telegram_token']
         if enabled or destination != old['destination']:
-            check_recipient(saved_token(settings, old), destination)
+            token = saved_token(settings, old)
+            check_recipient(token, destination)
+    options = configure(body, previous, destination, enabled)
     values = (name, network_store.encoded(destination), sealed, enabled, ident)
     if old:
         db.execute('UPDATE integration_channels SET name=?,destination=?::jsonb,telegram_token=?,'
@@ -125,6 +148,22 @@ def save(db, settings, user, body, old):
         db.execute('INSERT INTO integration_channels(name,destination,telegram_token,enabled,id,provider,'
                    "secret_ref,key_id,event_types) VALUES(?,?::jsonb,?,?,?,'telegram','','default',ARRAY['sms.received'])",
                    values)
+    db.execute('UPDATE integration_channels SET telegram_options=?::jsonb,telegram_error=NULL WHERE id=?',
+               (network_store.encoded(options), ident))
+    db.execute('DELETE FROM telegram_monitors WHERE channel_id=?', (ident,))
+    if enabled and (options['monitor_status'] or options['offline_alerts']):
+        bot = token.partition(':')[0]
+        if options['monitor_status'] and db.execute(
+            'SELECT 1 FROM telegram_monitors m JOIN integration_channels c ON c.id=m.channel_id '
+            'WHERE m.bot_id=? AND c.enabled', (bot,),
+        ).fetchone():
+            raise APIError(409, 'Another connection already reads commands for this bot.')
+        if options['monitor_status']:
+            db.execute('UPDATE telegram_monitors SET bot_id=NULL WHERE bot_id=? AND channel_id IN '
+                       '(SELECT id FROM integration_channels WHERE NOT enabled)', (bot,))
+        db.execute('INSERT INTO telegram_monitors(channel_id,revision,bot_id,next_check) '
+                   'SELECT id,revision,?,CASE WHEN ? THEN clock_timestamp() END FROM integration_channels WHERE id=?',
+                   (bot if options['monitor_status'] else None, options['offline_alerts'], ident))
     audit(db, user, 'integration.telegram_sms_saved', ident)
     return ident
 
@@ -157,6 +196,42 @@ def label(value):
     return ' '.join((value or '').split())[:100]
 
 
+def snapshot(db, settings, seq, value, expires, message_id=None):
+    nonce = token_bytes(12)
+    sealed = nonce + cipher(settings).encrypt(nonce, network_store.encoded(value).encode(), f'telegram:{seq}'.encode())
+    db.execute('INSERT INTO telegram_snapshots(event_seq,message_id,sealed,expires_at) VALUES(?,?,?,?)',
+               (seq, message_id, sealed, expires))
+
+
+def read_snapshot(db, settings, event):
+    row = db.execute('SELECT sealed FROM telegram_snapshots WHERE event_seq=? AND expires_at>clock_timestamp()',
+                     (event['seq'],)).fetchone()
+    if not row:
+        raise ValueError('message_unavailable')
+    data = row['sealed']
+    try:
+        return json.loads(cipher(settings).decrypt(data[:12], data[12:], f"telegram:{event['seq']}".encode()))
+    except (InvalidTag, APIError) as exc:
+        raise ValueError('secret_unavailable') from exc
+
+
+def monitor_chunks(text):
+    """Keep normal records together and split very large device lists at line boundaries."""
+    chunk = ''
+    for block in text.split('\n\n'):
+        if chunk and len((chunk + '\n\n' + block).encode('utf-16-le')) > BODY_UNITS * 2:
+            yield chunk
+            chunk = ''
+        for line in block.splitlines():
+            if chunk and len((chunk + '\n' + line).encode('utf-16-le')) > BODY_UNITS * 2:
+                yield chunk
+                chunk = ''
+            chunk = (chunk + '\n' if chunk else '') + line
+        chunk += '\n'
+    if chunk.strip():
+        yield chunk.rstrip()
+
+
 def prepare(db, settings, channel, event, index):
     try:
         token = saved_token(settings, channel)
@@ -166,8 +241,14 @@ def prepare(db, settings, channel, event, index):
         raise ValueError('chat_is_bot')
     if event['event_type'] == 'integration.test':
         return Post(token, 'OpenGoIP · Telegram SMS forwarding test\nThis chat can receive notifications.')
+    if event['event_type'] in ('telegram.status', 'telegram.availability'):
+        chunks = list(monitor_chunks(read_snapshot(db, settings, event)))
+        if index >= len(chunks):
+            raise ValueError('message_unavailable')
+        prefix = f"OpenGoIP · {event['id'][:8]} · {index + 1}/{len(chunks)}\n" if len(chunks) > 1 else ''
+        return Post(token, prefix + chunks[index], index + 1 < len(chunks))
     message = db.execute(
-        'SELECT m.sender,m.text,d.name,l.ordinal,s.label AS sim FROM messages m '
+        'SELECT m.sender,m.text,m.smsc,d.name,l.ordinal,s.label AS sim FROM messages m '
         'JOIN lines l ON l.id=m.line_id JOIN devices d ON d.id=l.device_id LEFT JOIN sims s ON s.id=m.sim_id '
         "WHERE m.id=? AND m.direction='incoming' AND m.line_id=? AND m.sim_id IS NOT DISTINCT FROM ?",
         (event['resource_id'], event['line_id'], event['sim_id']),
@@ -181,6 +262,12 @@ def prepare(db, settings, channel, event, index):
     title = f'Incoming SMS · {reference}'
     if len(chunks) > 1:
         title += f' · {index + 1}/{len(chunks)}'
+    options = channel['telegram_options']
+    if options.get('detailed_sms'):
+        row = read_snapshot(db, settings, event)
+        lines = telegram_inventory.sms_header(row, message, event['occurred_at'])
+        header = '\n'.join([title.replace('Incoming SMS', 'MT SMS'), *lines])
+        return Post(token, header + '\n\n' + chunks[index], index + 1 < len(chunks))
     received = event['occurred_at'].astimezone(ZoneInfo('Europe/Moscow'))
     header = [title, f"From {label(message['sender'])}", f"{label(message['name'])} · Line {message['ordinal']}"]
     if message['sim']:

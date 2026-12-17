@@ -43,6 +43,8 @@ def public_channel(channel,settings=None):
         result['destination']={'host':host}
     if channel['telegram_token'] is not None:
         result['forward_sms']=True
+        result.update(channel['telegram_options'])
+        result['telegram_error']=channel['telegram_error']
         if settings is not None:
             try:
                 result['bot_id']=telegram_sms.saved_token(settings,channel).partition(':')[0]
@@ -159,15 +161,19 @@ def enqueue(db,channel,event_seq,now,replay_of=None):
                       (ident,channel['id'],event_seq,channel['revision'],now+DELIVERY_WINDOW,replay_of,now)).fetchone()
 
 
-def queue_sms(db, message_id, line_id, sim_id, now):
+def queue_sms(db, settings, message_id, line_id, sim_id, report, now):
     """Called in the same transaction as the authenticated, deduplicated RECEIVE."""
-    channels = db.execute('SELECT id,revision FROM integration_channels '
+    channels = db.execute('SELECT id,revision,telegram_options FROM integration_channels '
                           'WHERE enabled AND telegram_token IS NOT NULL').fetchall()
     if not channels:
         return
     event = db.execute('INSERT INTO integration_events(event_type,resource_type,resource_id,line_id,sim_id,'
                        "source_key,occurred_at,data) VALUES('sms.received','message',?,?,?,?,?,'{}'::jsonb) "
                        'RETURNING seq', (message_id, line_id, sim_id, 'message:' + message_id, now)).fetchone()
+    if any(c['telegram_options'].get('detailed_sms') for c in channels) and settings.integration_wrapping_key:
+        from .telegram_inventory import receipt
+        row = receipt(db, line_id, sim_id, report, now)
+        telegram_sms.snapshot(db, settings, event['seq'], row, now + DELIVERY_WINDOW, message_id)
     for channel in channels:
         enqueue(db, channel, event['seq'], now)
 
@@ -185,6 +191,10 @@ def event_in_scope(db,channel,event):
 
 
 def authorized_event(db,channel,event):
+    if event and event['event_type'] in ('telegram.status', 'telegram.availability'):
+        option = 'monitor_status' if event['event_type'] == 'telegram.status' else 'offline_alerts'
+        return (channel['telegram_token'] is not None and channel['telegram_options'].get(option)
+                and event['resource_type'] == 'integration' and event['resource_id'] == channel['id'])
     if not event_in_scope(db,channel,event):
         return False
     if event['event_type']=='integration.test':
@@ -216,6 +226,8 @@ def replay(db,user,ident,now):
         raise APIError(404,'Delivery not found')
     channel=channel_row(db,old['channel_id'])
     event=db.execute('SELECT * FROM integration_events WHERE seq=?',(old['event_seq'],)).fetchone()
+    if event['event_type'].startswith('telegram.'):
+        raise APIError(409, 'Use /status to request a current report.')
     if (channel['telegram_token'] is not None and channel['revision']!=old['revision']
             or not channel['enabled'] or not authorized_event(db,channel,event)):
         raise APIError(403,'The destination is unavailable to this event')

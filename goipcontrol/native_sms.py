@@ -7,7 +7,7 @@ from portal.db import uid
 from . import device_connections, gateway_sim, integrations
 
 
-def receive(db, key, credential, event, peer):
+def receive(db, key, credential, event, peer, settings):
     line = db.execute(
         'SELECT l.id,c.device_id,c.line,(c.peer_ip=?::inet AND c.peer_port=?) AS current_peer '
         'FROM gateway_credentials c JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line '
@@ -28,9 +28,9 @@ def receive(db, key, credential, event, peer):
     if not saved.rowcount:
         return True
     if event.kind == 'RECEIVE':
-        sim = None
+        sim = report = None
         if line['current_peer']:
-            report = gateway_sim.binding_reports(db, [line['id']])[line['id']]
+            report = gateway_sim.binding_reports(db, [line['id']], include_local_card=True)[line['id']]
             if report['observed_state'] == 'bound' and report['gateway_report_fresh']:
                 sim = report['sim_id']
         saved_message = db.execute(
@@ -39,7 +39,7 @@ def receive(db, key, credential, event, peer):
             (uid(), line['id'], sim, event.metadata['srcnum'], event.text,
              event.metadata.get('smscnum'), event.metadata.get('senttime')),
         ).fetchone()
-        integrations.queue_sms(db, saved_message['id'], line['id'], sim, saved_message['received'])
+        integrations.queue_sms(db, settings, saved_message['id'], line['id'], sim, report, saved_message['received'])
     else:
         db.execute(
             "INSERT INTO ussd (id,line_id,command,response,status,created_at) VALUES (?,?,'',?,'notification',clock_timestamp()::text)",

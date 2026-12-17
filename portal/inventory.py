@@ -249,14 +249,14 @@ def sim_identity(db, items):
 
     catalog = network_store.registry(db)
     for item in items:
-        reference = home_reference(item['imsi'])
         resolved = network_store.subscription(db, {**item, 'sim_id': item['id']}, catalog)
+        reference = home_reference(item['imsi'], confirmed_plmn=resolved['home_plmn'])
         network = next((entry for entry in catalog['data']['networks']
                         if entry['plmn'] == resolved['home_plmn']), {})
         brand = resolved['brand'] or {}
         item['home_country'] = network.get('country') or reference.get('country')
         item['home_operator'] = item['operator'] or brand.get('brand') or resolved['home_operator']
-        if not item['home_operator'] and resolved['home_basis'] not in ('ambiguous', 'explicit_length'):
+        if not item['home_operator'] and resolved['home_basis'] != 'ambiguous':
             item['home_operator'] = reference.get('operator')
 
 

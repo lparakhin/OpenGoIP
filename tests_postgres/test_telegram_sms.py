@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import gateway_listener, integration_transport, network_store
+from goipcontrol import gateway_listener, integration_transport, network_store, telegram_monitor
 from goipcontrol.database import Connection, migrate
 from goipcontrol.integrations import Worker
 from goipcontrol.integration_transport import Result
@@ -328,3 +328,192 @@ class ForwardingTests(PostgresCase):
         saved = self.portal.get('/api/v1/integrations/' + channel['id']).json()
         self.assertFalse(saved['enabled'])
         self.assertEqual(saved['destination'], DESTINATION)
+
+    def register_sim(self):
+        sim = self.write('sims', {'label': 'Bench', 'imsi': '250010123456789'})['id']
+        with Connection(self.settings) as db:
+            line = db.execute('SELECT id FROM lines WHERE ordinal=1').fetchone()['id']
+        self.write('bindings', {'sim_id': sim, 'line_id': line}, expected=202)
+        packet = (b'req:12;id:line1;pass:fixture-sms-key;imsi:250010123456789;iccid:8912345678901234567;'
+                  b'num:+12025550101;gsm_status:LOGIN;signal:17;pro:25002;CELLINFO:LAC:01B3,CELL ID:52FA;'
+                  b'imei:490154203237518;')
+        self.assertTrue(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
+                                                         packet, '127.0.0.1', 1234))
+
+    def test_mt_sms_uses_receipt_metadata_even_if_the_assignment_changes(self):
+        self.create(detailed_sms=True, confirm_monitor=True)
+        self.register_sim()
+        packet = (b'RECEIVE:43;id:line1;password:fixture-sms-key;srcnum:9333;'
+                  b'smscnum:+12025550100;senttime:26-12-01-08-14-44;msg:Plain <text> & details')
+        for _ in range(2):
+            self.assertEqual(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
+                                                               packet, '127.0.0.1', 1234), b'RECEIVE 43 OK')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET name='Replacement'")
+            db.execute("UPDATE sims SET phone='+12025550102'")
+            db.execute("UPDATE gateway_sim_observations SET serving_operator='25001'")
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 1)
+            row = db.execute('SELECT sealed,data FROM telegram_snapshots JOIN integration_events ON seq=event_seq').fetchone()
+            self.assertEqual(row['data'], {})
+            self.assertNotIn(b'250010123456789', row['sealed'])
+        self.assertTrue(self.worker.tick())
+        text = json.loads(self.bot.call_args.args[2])['text']
+        for field in ('MT SMS', 'GMT +03:00', 'SMSC Number: +12025550100', 'Source Number: 9333',
+                      '250/02', 'Receive GoIP: West', 'GoIP Channel: line1', 'MSISDN: +12025550101',
+                      'IMSI: 250010123456789', 'ICCID: 8912345678901234567', 'Plain <text> & details'):
+            self.assertIn(field, text)
+        self.assertFalse(self.worker.tick())
+
+    def poll_updates(self, *messages):
+        with Connection(self.settings) as db:
+            db.execute('UPDATE telegram_monitors SET next_poll=clock_timestamp(),last_request=NULL')
+        updates = [{'message': msg, 'update_id': i} for i, msg in enumerate(messages, 100)]
+        self.bot.return_value = (Result(200), json.dumps({'ok': True, 'result': updates}).encode())
+        self.assertTrue(telegram_monitor.poll(self.settings))
+        self.bot.return_value = ACK
+
+    def test_status_group_scope_replay_and_identifiers(self):
+        self.create(monitor_status=True, status_user_id='456', confirm_monitor=True)
+        self.register_sim()
+        msg = {'date': int(time()), 'text': '/line line1', 'message_thread_id': 13,
+               'chat': {'id': -12345, 'type': 'supergroup'}, 'from': {'id': 456, 'is_bot': False}}
+        batch = [dict(msg, message_thread_id=12), dict(msg, forward_origin={}),
+                 {**msg, 'from': {'id': 457, 'is_bot': False}}, dict(msg, date=1), msg]
+        self.poll_updates(*batch)
+        self.assertTrue(self.worker.tick())
+        post = json.loads(self.bot.call_args.args[2])
+        self.assertEqual(post['message_thread_id'], 13)
+        for field in ('Line ID: line1', 'GSM Status: ONLINE', '250/02', '250/01', '490154203237518',
+                      '250010123456789', '8912345678901234567', 'Signal (CSQ): 17', '01B3'):
+            self.assertIn(field, post['text'])
+        self.poll_updates(*batch)
+        self.assertEqual(json.loads(self.bot.call_args.args[2])['offset'], 105)
+        self.assertFalse(self.worker.tick())
+
+    def test_private_status_and_edit_during_delivery(self):
+        channel = self.create(monitor_status=True, confirm_monitor=True, destination={'chat_id': '456'})
+        self.write('devices', {'name': 'SMB', 'kind': 'simbank', 'capacity': 2})
+        msg = {'date': int(time()), 'text': '/status', 'chat': {'id': 456, 'type': 'private'},
+               'from': {'id': 456, 'is_bot': False}}
+        self.poll_updates(msg)
+        self.assertTrue(self.worker.tick())
+        text = json.loads(self.bot.call_args.args[2])['text']
+        for field in ('SIM Bank List', 'Bank Name: SMB', 'GoIP List', 'GoIP Name: West', '/line line1', '/slot '):
+            self.assertIn(field, text)
+        self.poll_updates(msg, dict(msg, text='/status all'))
+        self.write('integrations/' + channel['id'], {'expected_revision': 1, 'enabled': False}, 'PATCH')
+        self.assertFalse(self.worker.tick())
+        self.assertFalse(telegram_monitor.poll(self.settings))
+
+    def test_monitor_requires_consent_and_one_reader(self):
+        body = dict(provider='telegram', forward_sms=True, name='Fleet', bot_token=TOKEN,
+                    enabled=True, confirm_full_sms=True, destination=DESTINATION, monitor_status=True)
+        self.write('integrations', body, expected=422)
+        body['confirm_monitor'] = True
+        self.write('integrations', body, expected=422)
+        body['status_user_id'] = '456'
+        channel = self.write('integrations', body)
+        self.write('integrations', body, expected=409)
+        self.bot.return_value = Result(409), b'{}'
+        self.assertTrue(telegram_monitor.poll(self.settings))
+        details = self.portal.get('/api/v1/integrations/' + channel['id']).json()
+        self.assertEqual(details['telegram_error'], 'update_conflict')
+        self.assertFalse(self.worker.tick())
+
+    def test_debounced_alert_and_recovery(self):
+        self.create(offline_alerts=True, confirm_monitor=True)
+        with Connection(self.settings) as db:
+            now = network_store.clock(db)
+            db.execute("UPDATE gateway_credentials SET last_seen=? WHERE protocol='sms'", (now,))
+        telegram_monitor.check_availability(self.settings, now)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_credentials SET last_seen=? WHERE line=2", (now + timedelta(seconds=90),))
+        for seconds in (61, 80, 95, 106):
+            telegram_monitor.check_availability(self.settings, now + timedelta(seconds=seconds))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_credentials SET last_seen=?", (now + timedelta(seconds=115),))
+        for seconds in (117, 149):
+            telegram_monitor.check_availability(self.settings, now + timedelta(seconds=seconds))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE integration_deliveries SET next_at=clock_timestamp()")
+        for state in ('OFFLINE', 'RECOVERED'):
+            self.assertTrue(self.worker.tick())
+            text = json.loads(self.bot.call_args.args[2])['text']
+            self.assertIn(state, text)
+            self.assertIn('Channel line1', text)
+        self.assertFalse(self.worker.tick())
+        self.assertFalse(telegram_monitor.poll(self.settings))
+
+    def test_native_bank_slot_loses_card_while_still_connected(self):
+        self.create(offline_alerts=True, monitor_status=True, confirm_monitor=True, destination={'chat_id': '456'})
+        self.write('devices', {'name': 'SMB Test', 'kind': 'simbank', 'capacity': 1})
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO remote_sim_credentials(device_id,ordinal,role,base_id,wire_id,source_ip,transport,"
+                       "data_format,generation,nonce,ciphertext,last_seen) "
+                       "SELECT device_id,1,1,1,101,'127.0.0.1','tcp','','fixture',?,'',clock_timestamp() FROM slots",
+                       (bytes(12),))
+            db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi,iccid)"
+                       " SELECT id,'fixture','127.0.0.1','connected','present','on','270020123456789','8912345678901234567'"
+                       " FROM slots")
+            now = network_store.clock(db)
+        self.poll_updates({'date': int(time()), 'text': '/slot 101', 'chat': {'id': 456, 'type': 'private'},
+                           'from': {'id': 456, 'is_bot': False}})
+        self.assertTrue(self.worker.tick())
+        text = json.loads(self.bot.call_args.args[2])['text']
+        for field in ('Slot ID: 101', 'Line Status: ONLINE · SIM: ONLINE', '270/02 MTX Connect', '270020123456789'):
+            self.assertIn(field, text)
+        telegram_monitor.check_availability(self.settings, now)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE simbank_native_slots SET presence='unknown',power='unknown',imsi=NULL,iccid=NULL")
+        for seconds in (11, 42):
+            telegram_monitor.check_availability(self.settings, now + timedelta(seconds=seconds))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=43)))
+        self.assertIn('OFFLINE · SIM Bank 1 · SMB Test · SIM Slot 101', json.loads(self.bot.call_args.args[2])['text'])
+
+    def test_local_card_details_and_unverified_peer(self):
+        self.create(detailed_sms=True, confirm_monitor=True)
+        packet = (b'req:12;id:line1;pass:fixture-sms-key;imsi:250010123456789;iccid:8912345678901234567;'
+                  b'num:+12025550101;gsm_status:LOGIN;signal:17;pro:25002;')
+        self.assertTrue(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
+                                                         packet, '127.0.0.1', 1234))
+        self.receive()
+        self.assertTrue(self.worker.tick())
+        self.assertIn('IMSI: 250010123456789', json.loads(self.bot.call_args.args[2])['text'])
+        self.assertTrue(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
+                         b'RECEIVE:48;id:line1;password:fixture-sms-key;srcnum:M;msg:from another port',
+                         '127.0.0.1', 5678))
+        self.assertTrue(self.worker.tick())
+        self.assertIn('IMSI: —', json.loads(self.bot.call_args.args[2])['text'])
+
+    def test_addressed_command_and_second_update_in_one_batch(self):
+        self.create(monitor_status=True, confirm_monitor=True, destination={'chat_id': '456'})
+        msg = {'date': int(time()), 'text': '/status@My_Bot', 'chat': {'id': 456, 'type': 'private'},
+               'from': {'id': 456, 'is_bot': False}}
+        batch = [{'update_id': 1, 'message': dict(msg, text='/help@AnotherBot')}, {'update_id': 2, 'message': msg},
+                 {'update_id': 3, 'message': dict(msg, text='/help')}]
+        def ok(result):
+            return Result(200), json.dumps({'ok': True, 'result': result}).encode()
+        self.bot.side_effect = [ok(batch), ok({'username': 'my_bot'}), ACK, ok(batch[-1:]), ACK]
+        telegram_monitor.poll(self.settings)
+        self.assertTrue(self.worker.tick())
+        self.assertIn('GoIP List', json.loads(self.bot.call_args.args[2])['text'])
+        with Connection(self.settings) as db:
+            db.execute("UPDATE telegram_monitors SET next_poll=clock_timestamp(),last_request=NULL")
+        telegram_monitor.poll(self.settings)
+        self.assertEqual(json.loads(self.bot.call_args.args[2])['offset'], 3)
+        self.assertTrue(self.worker.tick())
+        self.assertIn('Read-only monitor', json.loads(self.bot.call_args.args[2])['text'])
+
+
+class MonitorUpgradeTests(PostgresCase):
+    def test_existing_forwarder_does_not_start_polling_or_share_new_fields(self):
+        migrate(self.settings, target=54)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO integration_channels(id,provider,name,destination,telegram_token,secret_ref,key_id,"
+                       "enabled,event_types) VALUES('legacy','telegram','West','{}',?,'','default',true,ARRAY['sms.received'])",
+                       (bytes(64),))
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            settings = db.execute("SELECT enabled,telegram_options FROM integration_channels WHERE id='legacy'").fetchone()
+            self.assertEqual(settings, {'enabled': True, 'telegram_options': {}})
+            self.assertIsNone(db.execute('SELECT 1 FROM telegram_monitors').fetchone())
