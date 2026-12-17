@@ -298,3 +298,7 @@ SMS-01, FWD-01 to FWD-07, TG-01, TG-02, TG-04, INT-T01. Administrators can [forw
 ## Telegram recipient checks and token display
 
 TG-01, TG-04, FWD-03. The [Telegram editor](../portal/app.js) flags a bot ID in the recipient field and can find a private chat with a fresh command. An administrator can [view the saved token](../goipcontrol/integration_api.py) for 30 seconds. `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh` passed 12 tests. The [stage report](stage_reports/15_RESULT_EN.md#telegram-recipient-checks-and-token-display) describes the simulated Telegram responses, browser checks and remaining live test.
+
+## Repeated SMS parts
+
+SMS-01, FWD-01, TG-02, UI-02. The native receiver acknowledges a recognized repeated part without another inbox row or Telegram delivery. The codec and PostgreSQL fixtures passed. RECEIVE lacks the radio reference, so the receiver keeps uncertain partial messages separate. See [Stage 15](stage_reports/15_RESULT_EN.md#repeated-parts-of-an-incoming-sms).

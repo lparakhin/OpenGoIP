@@ -1522,3 +1522,11 @@ A live bot and a physical gateway were unavailable. Verify the destination with 
 * `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh --browser` passed the 12 forwarding tests and the final Chromium run, including the test acknowledgment and private chat lookup on a 390-pixel viewport.
 
 The tests used synthetic bot credentials and simulated Telegram responses. Check a real private chat with **Queue test** before enabling SMS delivery. Use manual ID entry for a bot with a webhook, a separate update reader or more pending updates than the lookup can read.
+
+## Repeated parts of an incoming SMS
+
+SMS-01, FWD-01, TG-02, UI-02. The reported first delivery was complete. A later delivery contained a missed-part marker and the original text from offset 153. The [GoIP-1 assembly routine](../../research/firmware_analysis/results/g1_ata/annotated/0002b944_FUN_0002b944.c#L56) emits a numbered placeholder for each absent part. The [GS assembly code](../../research/firmware_analysis/results/gs_ata/annotated/000374fc_save_long_sms.c) also tracks missing parts. The SMS Server receives no radio concatenation reference.
+
+The [receiver](../../goipcontrol/native_sms.py) checks for an exact match before it inserts an inbox row and queues Telegram deliveries. See the [matching limits](../SMS_WIRE_PROTOCOL_SPEC_EN.md#repeated-parts-in-receive). Short fragments, invalid numbers and changed endings stay in the inbox. The [codec tests](../../tests/test_sms_wire.py) cover GSM extension characters, Unicode and numbered gaps. The [gateway tests](../../tests_postgres/test_gateway_registration.py) check the SIM, sender, service centre and time window. The [Telegram tests](../../tests_postgres/test_telegram_sms.py) verify one delivery and separate handling on another line.
+
+Local checks passed with `python3 tools/check_dev.py` (194 application tests and 60 protocol tests), `python3 tools/build_openapi.py --check`, `npm ci`, `npm run check:portal` and `npm run test:ui`. The PostgreSQL suites passed with `GOIP_TEST_MODULE=test_gateway_registration bash tools/test_postgres.sh` (18 tests) and `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh` (13 tests). The fixtures used a mock Bot API. A live network repeat and the reason for the second gateway report remain unverified.

@@ -61,6 +61,25 @@ class ForwardingTests(PostgresCase):
         data = self.portal.get('/api/v1/integration-deliveries').json()
         return data['items'][0]
 
+    def test_repeated_part_is_acknowledged_without_a_second_forward(self):
+        self.create()
+        tail = 'part two of a long text message'
+        complete = 'a' * 153 + tail
+        repeat = ' [SMS1 missed] ' + tail
+        self.receive(1, body=complete)
+        self.receive(2, body=repeat)
+        self.receive(2, body=repeat)
+        self.assertEqual(self.worker.tick(), 1)
+        self.assertEqual(self.worker.tick(), 0)
+        self.bot.assert_called_once()
+        self.assertTrue(json.loads(self.bot.call_args.args[2])['text'].endswith(complete))
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 1)
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM integration_deliveries').fetchone()['n'], 1)
+        self.receive(3, line=2, body=repeat)
+        self.assertEqual(self.worker.tick(), 1)
+        self.assertTrue(json.loads(self.bot.call_args.args[2])['text'].endswith(repeat))
+
     def test_receive_saved_once_for_every_line_only_after_enable(self):
         self.receive(1)
         channel = self.create(False)
