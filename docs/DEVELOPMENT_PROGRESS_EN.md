@@ -302,3 +302,7 @@ TG-01, TG-04, FWD-03. The [Telegram editor](../portal/app.js) flags a bot ID in 
 ## M26 dial test admission
 
 ACT-11, SMS-06, USSD-01, UI-02. Migration 053 adds the one-line M26 profile for GHSFVT-1.1-68-9. All 18 PostgreSQL gateway tests passed, including upgrade, admission and the simulated DIAL acknowledgment. A call to a receiving telephone remains unverified. See [Stage 15](stage_reports/15_RESULT_EN.md#m26-dial-test-admission).
+
+## Repeated SMS parts
+
+SMS-01, FWD-01, TG-02, UI-02. The native receiver acknowledges a recognized repeated part without another inbox row or Telegram delivery. The codec and PostgreSQL fixtures passed. RECEIVE lacks the radio reference, so the receiver keeps uncertain partial messages separate. See [Stage 15](stage_reports/15_RESULT_EN.md#repeated-parts-of-an-incoming-sms).
