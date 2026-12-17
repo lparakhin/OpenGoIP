@@ -29699,7 +29699,7 @@
       },
       "post": {
         "summary": "Queue a native dial test",
-        "description": "Requires a confirmed registered SIM and the GoIP-1 dial test profile. The gateway applies the duration.",
+        "description": "Requires a confirmed registered SIM and a built-in GoIP-1 profile for GHSFVT-1.1-68-2 or GHSFVT-1.1-68-9. The gateway applies the duration.",
         "responses": {
           "200": {
             "description": "Success",
