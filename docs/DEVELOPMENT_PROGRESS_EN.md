@@ -326,3 +326,7 @@ ATREF-004, ATREF-005, ATREF-006, ATREF-007, UI-02. Schema 54 permits radio jobs 
 ## Telegram MT SMS and fleet monitoring
 
 SMS-01, FWD-01 to FWD-03, FWD-07, TG-01, TG-02, TG-04, CMD-02, ALERT-01, ALERT-02. [Schema 55](../goipcontrol/migrations/055_telegram_monitor.sql) preserves existing chat settings. [Telegram forwarding](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) can add receipt-time SIM and network details, read-only status commands and offline and recovery events. The first page of the live inbox checks for new records while idle. The [E.212 importer](../tools/sync_mcc_mnc.py) refreshes the packaged directory for display. [Stage 15 evidence](stage_reports/15_RESULT_EN.md#telegram-mt-sms-and-fleet-monitoring) covers the simulated Bot API, PostgreSQL, Chromium and offline suites. Live provider and equipment acceptance remain pending.
+
+## Card identifiers in Telegram summaries
+
+TG-02, CMD-02. The [Telegram summary](../goipcontrol/telegram_inventory.py) now includes the full ICCID and IMSI on each identified slot and line in `/status` and `/monitor`. A matching card in the same slot and group can supply a missing identifier. [Stage 15 checks](stage_reports/15_RESULT_EN.md#card-identifiers-in-telegram-summaries) cover a 32-slot bank, partial reports and SIM replacement. The schema remains at 55. Live verification remains pending.

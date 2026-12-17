@@ -1631,3 +1631,16 @@ SMS-01, FWD-01 to FWD-03, FWD-07, TG-01, TG-02, TG-04, CMD-02, ALERT-01 and ALER
 | `uv build --wheel`, `python3 tools/repository_manifest.py`, `python3 tools/repository_checks.py --verify-manifest` | Wheel includes the schema, worker code, portal, directory and license. Repository integrity checked. |
 
 Tests used simulated gateway packets, synthetic inventory and a mocked Telegram endpoint. The checks do not establish live operator data quality, Bot API delivery latency or device failure detection times on a production network.
+
+## Card identifiers in Telegram summaries
+
+TG-02 and CMD-02. [Telegram inventory](../../goipcontrol/telegram_inventory.py) keeps the full ICCID and IMSI with each identified slot and gateway line. A bank report must identify the card before the worker can fill a missing value from the slot inventory. A pending binding does not establish the identity of the card on the gateway.
+
+| Local checks | Results |
+|---|---|
+| `uv run --locked python tools/check_dev.py` | 210 application and 60 protocol tests passed. [Summary tests](../../tests/test_telegram_monitor.py) cover both command names and keep each card row together across multiple Telegram messages. |
+| `GOIP_TEST_MODULE=test_telegram_sms bash tools/test_postgres.sh` | [23 tests](../../tests_postgres/test_telegram_sms.py) passed with PostgreSQL and a simulated Bot API. Coverage includes matching and conflicting identifiers in either field, missing data and a confirmed gateway card. |
+| `npm ci --no-fund --no-audit`, `npm run test:ui`, `uv run --locked python tools/build_openapi.py --check` | DOM and API contract checks passed. |
+| `python3 tools/repository_manifest.py`, `python3 tools/repository_checks.py --verify-manifest` | Delivery manifest regenerated and checked. |
+
+A synthetic bank with 11 identified cards across 32 slots and two gateways fit in one message. With all 32 cards identified the same fixture used two parts. No live bot or hardware traffic was sent.

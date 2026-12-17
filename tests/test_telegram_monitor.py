@@ -70,6 +70,31 @@ class MonitorTests(TestCase):
             self.assertIsNone(monitor.authorized_command(c, {**msg, **change}, NOW))
         self.assertIsNone(monitor.authorized_command(c, msg, NOW + timedelta(minutes=4)))
 
+    def test_summary_keeps_full_identifiers_with_each_slot_across_telegram_parts(self):
+        slots = [dict(wire=str(100 + n), login='ONLINE', card='ONLINE',
+                      iccid=f'89123456789012345678{n:02d}', imsi=f'2500101234567{n:02d}') for n in range(1, 33)]
+        bank = dict(self.bank, ports=slots, model='SMBT-32', capacity=32)
+        line = dict(self.line, iccid='8901234567890123456', imsi='001010123456789')
+        gateway = dict(self.gateway, ports=[line], model='GoIP', capacity=1)
+        with patch.object(fleet, 'inventory', return_value=[bank, gateway]):
+            summary = fleet.status(None, NOW, 'status')
+            self.assertEqual(fleet.status(None, NOW, 'monitor'), summary)
+        parts = list(telegram_sms.monitor_chunks(summary))
+        self.assertGreater(len(parts), 1)
+        self.assertTrue(all(len(p.encode('utf-16-le')) < 8000 for p in parts))
+        rows = [row for part in parts for row in part.splitlines() if row.startswith('/slot ')]
+        self.assertEqual(rows, [f"/slot {s['wire']} · ONLINE · SIM ONLINE · ICCID: {s['iccid']} · IMSI: {s['imsi']}"
+                                for s in slots])
+        self.assertIn('/line 2001 · ONLINE · GSM ONLINE · ICCID: 8901234567890123456 · IMSI: 001010123456789', summary)
+
+    def test_summary_missing_and_partial_identity(self):
+        slot = dict(self.slot, iccid=None, imsi='001010123456789')
+        self.assertIn('ICCID: — · IMSI: 001010123456789', fleet.port_summary('slot', slot))
+        slot.update(imsi=None, login='UNKNOWN', card='UNKNOWN')
+        self.assertEqual(fleet.port_summary('slot', slot), '/slot 101 · UNKNOWN · SIM UNKNOWN')
+        line = dict(self.line, confirmed=False, gsm='awaiting_sim_report', iccid=None, imsi=None)
+        self.assertEqual(fleet.port_summary('line', line), '/line 2001 · ONLINE · GSM WAITING FOR SIM')
+
     def test_large_fleet_report_splits_at_record_boundaries(self):
         blocks = [f'SIM Slot · {n}\n' + '📡' * 200 for n in range(99)]
         parts = list(telegram_sms.monitor_chunks('\n\n'.join(blocks)))

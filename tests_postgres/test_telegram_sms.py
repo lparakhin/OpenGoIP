@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import gateway_listener, integration_transport, network_store, telegram_monitor
+from goipcontrol import gateway_listener, integration_transport, network_store, simbank_observations, telegram_monitor
 from goipcontrol.database import Connection, migrate
 from goipcontrol.integrations import Worker
 from goipcontrol.integration_transport import Result
@@ -392,6 +392,7 @@ class ForwardingTests(PostgresCase):
 
     def test_private_status_and_edit_during_delivery(self):
         channel = self.create(monitor_status=True, confirm_monitor=True, destination={'chat_id': '456'})
+        self.register_sim()
         self.write('devices', {'name': 'SMB', 'kind': 'simbank', 'capacity': 2})
         msg = {'date': int(time()), 'text': '/status', 'chat': {'id': 456, 'type': 'private'},
                'from': {'id': 456, 'is_bot': False}}
@@ -400,6 +401,7 @@ class ForwardingTests(PostgresCase):
         text = json.loads(self.bot.call_args.args[2])['text']
         for field in ('SIM Bank List', 'Bank Name: SMB', 'GoIP List', 'GoIP Name: West', '/line line1', '/slot '):
             self.assertIn(field, text)
+        self.assertIn('/line line1 · ONLINE · GSM ONLINE · ICCID: 8912345678901234567 · IMSI: 250010123456789', text)
         self.poll_updates(msg, dict(msg, text='/status all'))
         self.write('integrations/' + channel['id'], {'expected_revision': 1, 'enabled': False}, 'PATCH')
         self.assertFalse(self.worker.tick())
@@ -444,8 +446,7 @@ class ForwardingTests(PostgresCase):
         self.assertFalse(self.worker.tick())
         self.assertFalse(telegram_monitor.poll(self.settings))
 
-    def test_native_bank_slot_loses_card_while_still_connected(self):
-        self.create(offline_alerts=True, monitor_status=True, confirm_monitor=True, destination={'chat_id': '456'})
+    def create_bank_slot(self):
         self.write('devices', {'name': 'SMB Test', 'kind': 'simbank', 'capacity': 1})
         with Connection(self.settings) as db:
             db.execute("INSERT INTO remote_sim_credentials(device_id,ordinal,role,base_id,wire_id,source_ip,transport,"
@@ -455,6 +456,38 @@ class ForwardingTests(PostgresCase):
             db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi,iccid)"
                        " SELECT id,'fixture','127.0.0.1','connected','present','on','270020123456789','8912345678901234567'"
                        " FROM slots")
+            return db.execute('SELECT id FROM slots').fetchone()['id']
+
+    def test_bank_summary_fills_missing_identity_only_for_a_matching_card(self):
+        self.create(monitor_status=True, confirm_monitor=True, destination={'chat_id': '456'})
+        slot_id = self.create_bank_slot()
+        with Connection(self.settings) as db:
+            simbank_observations.reconcile_card(db, slot_id)
+        message = {'date': int(time()), 'text': '/status', 'chat': {'id': 456, 'type': 'private'},
+                   'from': {'id': 456, 'is_bot': False}}
+        iccid, imsi = '8912345678901234567', '270020123456789'
+        updates = []
+        for reported, expected in (
+            ((None, imsi), (iccid, imsi)),
+            ((iccid, None), (iccid, imsi)),
+            ((None, '250010123456789'), ('—', '250010123456789')),
+            (('8912345678901234568', None), ('8912345678901234568', '—')),
+            ((None, None), ('—', '—')),
+        ):
+            with self.subTest(reported=reported):
+                with Connection(self.settings) as db:
+                    db.execute('UPDATE simbank_native_slots SET iccid=?,imsi=?', reported)
+                updates.append(dict(message, text='/monitor' if len(updates) % 2 else '/status'))
+                self.poll_updates(*updates)
+                self.assertTrue(self.worker.tick())
+                text = json.loads(self.bot.call_args.args[2])['text']
+                self.assertIn(f'/slot 101 · ONLINE · SIM ONLINE · ICCID: {expected[0]} · IMSI: {expected[1]}',
+                              text.splitlines())
+
+    def test_native_bank_slot_loses_card_while_still_connected(self):
+        self.create(offline_alerts=True, monitor_status=True, confirm_monitor=True, destination={'chat_id': '456'})
+        self.create_bank_slot()
+        with Connection(self.settings) as db:
             now = network_store.clock(db)
         self.poll_updates({'date': int(time()), 'text': '/slot 101', 'chat': {'id': 456, 'type': 'private'},
                            'from': {'id': 456, 'is_bot': False}})
