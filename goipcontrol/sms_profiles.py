@@ -31,12 +31,10 @@ ADMITTED = (
 
 def radio_profile_issue(profile_id, target):
     if profile_id not in GHSFVT_IDS:
-        return 'Operator selection requires a GHSFVT GoIP-1 profile for G610 or M26.'
-    if target == 'operator':
-        return None
-    if target == 'bcch' and profile_id in G610_IDS:
-        return None
-    return 'BCCH control requires the G610 profile.'
+        return 'Radio control requires a GHSFVT GoIP-1 profile for G610 or M26.'
+    if target not in ('operator', 'bcch'):
+        return 'Unsupported radio target.'
+    return None
 
 
 def wire_profile(profile_id):

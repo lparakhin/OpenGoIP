@@ -9,6 +9,7 @@ from time import monotonic
 
 from goipcore import radio_wire
 
+from . import sms_profiles
 from .external_auth import dispatch_allowed
 from .gateway_sim import binding_reports
 from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
@@ -19,6 +20,7 @@ KEEPALIVE_SECONDS = 5
 SESSION_SECONDS = 270
 OUTPUT_WINDOW = 128
 MAX_LINES = 128
+SETTING_QUERIES = ('AT+COPS?', 'AT+CREG?', 'AT+GTBCCH?', 'AT+QLOCKF?', 'AT+QENG?', 'AT+QLOCKF=?')
 BCCH_REGISTRATION_REQUIRED = 'BCCH selection requires a current GSM registration report.'
 
 
@@ -50,12 +52,11 @@ def bcch_registration_ready(db, line_id, report):
 
 
 def operator_recovery(db, report, setting):
-    """Allow a manual search after a failed mode read with a separate CREG reply."""
+    """A CREG reply proves modem contact regardless of registration status."""
     if not setting or setting['request']['action'] != 'read' or setting['status'] not in ('failed', 'succeeded'):
         return False
     observation = setting['observation'] or {}
-    if (report['registration_state'] not in ('not_registered', 'denied') or
-            observation.get('mode') not in (None, 'unknown') or observation.get('registration') not in (0, 2, 3)):
+    if observation.get('mode') not in (None, 'unknown') or 'registration' not in observation:
         return False
     # A search can take longer than a keepalive interval. Require a current
     # SIM report and the same modem session, even after a reset on this binding.
@@ -88,8 +89,7 @@ def radio_issue(db, line_id, request):
     # A scan can report a lock even if the previous BCCH read reported automatic mode.
     observation = (setting or {}).get('observation') or {}
     locked = observation.get('locked')
-    if (request['target'] == 'operator' and (request['action'] == 'scan' or request.get('mode') == 'manual')
-            and operator_recovery(db, report, setting)):
+    if request['target'] == 'operator' and operator_recovery(db, report, setting):
         return None
     if setting and not locked and (setting['status'] != 'succeeded' or observation.get('mode') in (None, 'unknown')):
         return 'Open the line again to read the modem setting.'
@@ -127,6 +127,7 @@ class Run:
     observation: dict = field(default_factory=dict)
     registration_at: datetime | None = None
     format_changed: bool = False
+    change_accepted: bool = False
     outcome: tuple | None = None
 
     def packet(self, verb, command=None):
@@ -143,8 +144,8 @@ class NativeRadio:
 
     def begin(self, db, lease, admission, session_key, peer):
         record = db.execute(
-            "SELECT payload,created_at::timestamptz+interval '60 seconds'>clock_timestamp() AS fresh "
-            'FROM jobs WHERE id=?', (lease.job_id,),
+            "SELECT j.payload,p.profile_id,j.created_at::timestamptz+interval '60 seconds'>clock_timestamp() AS fresh "
+            'FROM jobs j JOIN job_plans p ON p.job_id=j.id WHERE j.id=?', (lease.job_id,),
         ).fetchone()
         session = admitted_session(db, admission, session_key)
         if not record['fresh'] or session is None or len(admission.key) > 64:
@@ -161,8 +162,9 @@ class NativeRadio:
         db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '285 seconds' WHERE id=?",
                    (lease.attempt_id,))
         now = monotonic()
+        commands = radio_wire.commands(request, queccell=record['profile_id'] == sms_profiles.GHSFVT_M26_BENCH)
         run = Run(lease.job_id, lease.attempt_id, admission, session_key, peer, session['epoch'], new_id(db),
-                  request, deque(radio_wire.commands(request)), now + SESSION_SECONDS,
+                  request, deque(commands), now + SESSION_SECONDS,
                   now + 12, now + KEEPALIVE_SECONDS)
         self.runs[run.session_id] = run
         return (run.packet(b'ATSTART'),)
@@ -217,7 +219,7 @@ class NativeRadio:
             return 'The modem output has missing packets.'
         if run.command == 'AT+COPS=0':
             return 'The modem did not confirm automatic operator selection in time.'
-        if run.command in ('AT+COPS?', 'AT+CREG?', 'AT+GTBCCH?'):
+        if run.command in SETTING_QUERIES:
             return f'The modem did not complete {run.command} in time.'
         return 'The modem did not return a complete response in time.'
 
@@ -242,10 +244,10 @@ class NativeRadio:
                 return self.close(run, 'unknown', 'The modem did not confirm the requested setting.')
             reason = 'The modem confirmed the requested setting.' if request['action'] == 'apply' else 'The modem reported its current setting.'
             return self.close(run, 'succeeded', reason)
-        # A gateway report can change during ATSTART or between BCCH unlock and lock.
-        if run.phase == 'starting' or run.remaining[0].startswith('AT+GTBCCH=1,'):
+        # Recheck the SIM and registration after probes, immediately before changing a lock.
+        if run.phase == 'starting' or run.remaining[0].startswith(('AT+GTBCCH=1,', 'AT+QLOCKF=1,', 'AT+QLOCKF=0')):
             if issue := radio_issue(db, run.admission.line_id, run.request):
-                return self.close(run, 'failed' if run.phase == 'starting' else 'unknown', issue)
+                return self.close(run, 'unknown' if run.change_accepted else 'failed', issue)
         run.phase = 'command'
         run.command = run.remaining.popleft()
         run.command_id = new_id(db)
@@ -313,8 +315,29 @@ class NativeRadio:
             return self.step(db, run)
         if run.outcome:
             return self.close(run, *run.outcome)
-        modified = run.request['action'] == 'apply' and run.command != radio_wire.commands(run.request)[0]
-        return self.fail(db, run, 'unknown' if modified else 'failed', reason)
+        if run.request['action'] == 'read' and run.command == 'AT+CREG?' and run.observation.get('mode') in (
+                'auto', 'manual', 'fallback', 'deregistered'):
+            return self.close(run, 'succeeded', 'Operator selection mode read. Registration status unavailable.')
+        return self.fail(db, run, 'unknown' if run.change_accepted else 'failed', reason)
+
+    def queccell_probe(self, db, run):
+        if run.command == 'AT+QLOCKF=?':
+            command = radio_wire.queccell_lock(run.lines, run.request['value'])
+            if not command:
+                return self.close(run, 'failed', 'The modem did not confirm an unambiguous band and channel for this lock.')
+            run.remaining.appendleft(command)
+        else:
+            setting = radio_wire.observe(run.command, run.lines)
+            if setting is None:
+                return self.close(run, 'failed', 'The modem did not report the BCCH lock state.')
+            if run.request.get('mode') == 'auto':
+                if setting['mode'] == 'auto':
+                    run.observation.update(setting)
+                    run.remaining.clear()
+            elif setting['mode'] == 'manual':
+                run.observation.update(locked=True, channels=[])
+                return self.close(run, 'failed', 'BCCH is locked. Choose Auto before scanning or changing channels.')
+        return self.step(db, run)
 
     def output(self, db, run, count, payload):
         if count < run.next_count:
@@ -337,22 +360,34 @@ class NativeRadio:
                         return self.fail(db, run, 'unknown', 'The modem response exceeded the output limit.')
                     run.lines.append(line)
                 elif kind == 'error':
-                    query = run.command if run.command in ('AT+COPS?', 'AT+CREG?', 'AT+GTBCCH?') else 'The radio command'
+                    query = run.command if run.command in SETTING_QUERIES else 'The radio command'
                     return self.read_failure(db, run, f'{query} returned a modem error.')
                 else:
-                    if run.command == 'AT+COPS=3,0':
-                        run.format_changed = False
-                    result = radio_wire.observe(run.command, run.lines)
-                    if result is None:
-                        if run.request['action'] == 'read' and run.command == 'AT+COPS?':
-                            return self.read_failure(db, run, 'The modem returned no recognized operator setting.')
-                        return self.fail(db, run, 'unknown', 'The modem returned no recognized radio result.')
-                    if 'registration' in result:
-                        run.registration_at = db.execute('SELECT clock_timestamp() AS at').fetchone()['at']
-                        result['_sms_epoch'] = run.epoch
-                    run.observation.update(result)
-                    return self.step(db, run)
+                    return self.command_ok(db, run)
         return ()
+
+    def command_ok(self, db, run):
+        if run.command == 'AT+COPS=3,0':
+            run.format_changed = False
+        if run.command in ('AT+QLOCKF?', 'AT+QLOCKF=?') and run.remaining and not run.change_accepted:
+            return self.queccell_probe(db, run)
+        if run.command.startswith(('AT+COPS=0', 'AT+COPS=1,', 'AT+GTBCCH=0', 'AT+QLOCKF=0', 'AT+QLOCKF=1,')):
+            run.change_accepted = True
+        result = radio_wire.observe(run.command, run.lines)
+        if result is None:
+            if run.request['action'] == 'read' and run.command == 'AT+COPS?':
+                return self.read_failure(db, run, 'The modem returned no recognized operator setting.')
+            if run.command == 'AT+CREG?':
+                return self.read_failure(db, run, 'The modem returned no recognized registration status.')
+            return self.fail(db, run, 'unknown', 'The modem returned no recognized radio result.')
+        if run.command == 'AT+QENG?' and run.request['action'] == 'apply':
+            # QLOCKF? is only a flag. Confirm the requested channel independently.
+            result = {'value': result['serving_channel']}
+        if 'registration' in result:
+            run.registration_at = db.execute('SELECT clock_timestamp() AS at').fetchone()['at']
+            result['_sms_epoch'] = run.epoch
+        run.observation.update(result)
+        return self.step(db, run)
 
     def tick(self, db, *, recover):
         if recover:

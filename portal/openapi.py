@@ -164,6 +164,7 @@ schemas['RadioObservation'] = request({
     **radio_cause,
     'operator_name': {'type': ['string', 'null'], 'maxLength': 64},
     'channels': {'type': 'array', 'maxItems': 1024, 'items': radio_channel},
+    'serving_channel': radio_channel,
     'locked': {'type': 'boolean'},
     'operators': {'type': 'array', 'maxItems': 64, 'items': request({
         'plmn': plmn_field, 'name': string(limit=64), 'availability': {'type': 'integer', 'minimum': 0, 'maximum': 3},
@@ -178,7 +179,7 @@ operation('get', radio_path, 'Inspect GoIP-1 line radio controls',
 operation('post', radio_path, 'Queue a GoIP-1 radio operation', 'RadioRequest',
           description='Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26. '
                       'The gateway must confirm the assigned SIM in a current SMS Server report. '
-                      'Operator selection can start before registration. Only the G610 supports BCCH commands here. '
+                      'Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26. '
                       'BCCH scans and manual locks also require GSM registration. If registration stops, '
                       'you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.')
 paths[radio_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
@@ -190,7 +191,7 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
         'registration': {'type': 'string', 'enum': ['registered', 'not_registered']},
         'observed_at': string(format='date-time'), 'operator_name': {'type': ['string', 'null']},
     }, ('registration', 'observed_at')), {'type': 'null'}]},
-    'operator_recovery': {'type': 'boolean', 'description': 'A manual network search and selection are available '
+    'operator_recovery': {'type': 'boolean', 'description': 'Operator selection is available '
                           'even though the modem did not report its selection mode.'},
     'bcch_supported': {'type': 'boolean', 'description': 'The current line profile permits BCCH commands.'},
     'bcch_manual_available': {'type': 'boolean', 'description': 'The line can scan or select BCCH channels.'},

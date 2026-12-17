@@ -1,8 +1,8 @@
-"""GoIP-1 operator selection and Fibocom G610 BCCH controls."""
+"""GoIP-1 operator selection and profile-specific GSM BCCH controls."""
 
 import re
 
-from . import sms_wire
+from . import sms_wire, telemetry
 
 
 AT_EVENT = re.compile(
@@ -33,9 +33,19 @@ def packet(verb, ident, key, command=None):
     return b' '.join((*tokens, secret))
 
 
-def commands(request):
+def commands(request, *, queccell=False):
     """Build only the commands for the validated portal operation."""
     target, action = request['target'], request['action']
+    if target == 'bcch' and queccell:
+        # Never clear a lock to discover cells. Check the actual module before a write.
+        if action == 'read':
+            return ('AT+QLOCKF?',)
+        if action == 'scan':
+            return ('AT+QLOCKF?', 'AT+QENG?')
+        if request['mode'] == 'auto':
+            return ('AT+QLOCKF?', 'AT+QLOCKF=0', 'AT+QLOCKF?')
+        # Insert the lock command only after parsing the test response.
+        return ('AT+QLOCKF?', 'AT+QLOCKF=?', 'AT+QLOCKF?', 'AT+QENG?')
     if action == 'scan':
         return ('AT+COPS=?',) if target == 'operator' else ('AT+GTBCCH=?',)
     if action == 'read':
@@ -54,6 +64,7 @@ def commands(request):
 def read_lines(command, payload):
     """Keep only lines associated with the selected radio command."""
     prefixes = {'AT+COPS=?': ('+COPS:', '('), 'AT+COPS?': ('+COPS:',), 'AT+CREG?': ('+CREG:',),
+                'AT+QLOCKF?': ('+QLOCKF:',), 'AT+QLOCKF=?': ('+QLOCKF:',), 'AT+QENG?': ('+QENG:',),
                 'AT+GTBCCH=?': ('+BCCH:', '+BCCH1:', '+GTBCCH:', '+BCCH '),
                 'AT+GTBCCH?': ('+BCCH:', '+BCCH1:', '+BCCH3:', '+GTBCCH:', '+BCCH ')}
     for data in payload.decode('utf-8', errors='replace').splitlines():
@@ -103,6 +114,73 @@ def scans_bcch(lines):
     return {'channels': sorted(channels), 'locked': False}
 
 
+def queccell_lock(lines, channel):
+    """Match the module's advertised ranges before choosing the band parameter."""
+    if len(lines) != 1 or not valid_channel(channel):
+        return None
+    match = re.fullmatch(r'\+QLOCKF:\s*\(([^()]*)\)\s*,\s*\(([^()]*)\)\s*,\s*\(([^()]*)\)', lines[0])
+    if not match:
+        return None
+    supported = []
+    for group in match.groups():
+        values = set()
+        for item in group.split(','):
+            interval = re.fullmatch(r'\s*([0-9]{1,4})(?:\s*-\s*([0-9]{1,4}))?\s*', item)
+            if not interval:
+                return None
+            low, high = int(interval[1]), int(interval[2] or interval[1])
+            if not low <= high <= 1024:
+                return None
+            values.update(range(low, high + 1))
+        supported.append(values)
+    modes, bands, channels = supported
+    if not {0, 1} <= modes or channel not in channels:
+        return None
+    # GoIP 68-9 uses 2. QuecCell v1.1 documents 0/1 only. Do not guess
+    # between DCS and PCS for overlapping ARFCNs.
+    if 2 in bands:
+        band = 2
+    elif 512 <= channel <= 810:
+        if bands not in ({0}, {1}):
+            return None
+        band = next(iter(bands))
+    elif 0 in bands:
+        band = 0
+    else:
+        return None
+    return f'AT+QLOCKF=1,{band},{channel}'
+
+
+def queccell_channels(lines):
+    """QuecCell v1.1 §2.1.2. Only the serving cell and GSM neighbour records carry BCCH."""
+    serving = None
+    channels = set()
+    for line in lines:
+        fields = [item.strip() for item in line.partition(':')[2].split(',')]
+        if len(fields) == 2 or fields[0] == '2':
+            continue  # mode/dump header or cell allocation list
+        if fields[0] == '0':
+            try:
+                channel = telemetry.modem_observation(line, telemetry.QUECCELL, 'urc').values['arfcn']
+            except ValueError:
+                return None
+            if not valid_channel(channel) or serving is not None and serving != channel:
+                return None
+            serving = channel
+            channels.add(channel)
+        elif fields[0] == '1' and (len(fields) - 1) % 10 == 0:
+            for index in range(1, len(fields), 10):
+                number, arfcn, dbm = fields[index:index + 3]
+                if (number in ('1', '2', '3', '4', '5', '6') and re.fullmatch(r'[0-9]{1,4}', arfcn)
+                        and re.fullmatch(r'-?[0-9]{1,3}', dbm) and valid_channel(int(arfcn))):
+                    channels.add(int(arfcn))
+        else:
+            return None
+    if serving is None:
+        return None
+    return {'channels': sorted(channels), 'serving_channel': serving}
+
+
 def registration(line):
     """TS 27.007 §7.2 read response. The first field is the reporting mode."""
     match = CREG.fullmatch(line)
@@ -118,6 +196,12 @@ def registration(line):
 
 
 def observe(command, lines):
+    if command == 'AT+QENG?':
+        return queccell_channels(lines)
+    if command == 'AT+QLOCKF?':
+        if len(lines) == 1 and (match := re.fullmatch(r'\+QLOCKF:\s*([01])', lines[0])):
+            return {'mode': 'manual' if match[1] == '1' else 'auto', 'value': None}
+        return None
     if command == 'AT+COPS=?':
         return scans_operators(lines)
     if command == 'AT+GTBCCH=?':

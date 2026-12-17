@@ -21,3 +21,35 @@ class RegistrationTests(unittest.TestCase):
     def test_other_domains_unsolicited_and_errors_do_not_report_a_voice_denial(self):
         for line in ('+CREG: 3', '+CGREG: 2,3', '+CEREG: 2,3', '+CREG: 2,30', '+CREG: 5,3', 'ERROR', '+CME ERROR: 32'):
             self.assertIsNone(radio_wire.observe('AT+CREG?', [line]))
+
+
+class QuecCellTests(unittest.TestCase):
+    def test_only_serving_and_neighbour_arfcn_are_channels(self):
+        lines = ['+QENG: 1,1', '+QENG: 0,460,00,1877,872,9,52,-62,159,159,5,8,x,x,x,x,x,x,x',
+                 '+QENG: 1,1,22,-73,49,115,115,460,0,1877,13,2,24,-77,15,98,98,460,0,1877,152',
+                 '+QENG: 1,3,22,-73,49,115,115,460,0,1877,13,4,x,x,x,x,x,x,x,x,x',
+                 '+QENG: 2,33,66,99']
+        self.assertEqual(radio_wire.observe('AT+QENG?', lines), {'channels': [9, 22, 24], 'serving_channel': 9})
+        for invalid in (['+QENG: 1,1'], ['+QENG: "servingcell","NOCONN","LTE","FDD",460,00,1E,3,21'],
+                        ['+QENG: 0,460,00,1877,872,1024,52,-62'], lines[:2] + ['+QENG: 1,1,22,-73']):
+            self.assertIsNone(radio_wire.observe('AT+QENG?', invalid))
+
+    def test_lock_flag_does_not_identify_a_channel(self):
+        for value, mode in (('0', 'auto'), ('1', 'manual')):
+            self.assertEqual(radio_wire.observe('AT+QLOCKF?', ['+QLOCKF: ' + value]), {'mode': mode, 'value': None})
+        for lines in ([], ['+QLOCKF: 1,22'], ['+QLOCKF: 2'], ['+QLOCKF: 0', '+QLOCKF: 1']):
+            self.assertIsNone(radio_wire.observe('AT+QLOCKF?', lines))
+
+    def test_lock_capabilities_and_overlapping_pcs_channels(self):
+        def lock(bands, channel):
+            return radio_wire.queccell_lock([f'+QLOCKF: (0,1), ({bands}), (0-124,512-885,975-1023)'], channel)
+
+        self.assertEqual(lock('0-2', 512), 'AT+QLOCKF=1,2,512')
+        self.assertEqual(lock('0,1', 811), 'AT+QLOCKF=1,0,811')
+        self.assertEqual(lock('1', 810), 'AT+QLOCKF=1,1,810')
+        self.assertEqual(lock('0', 512), 'AT+QLOCKF=1,0,512')
+        for bands, channel in (('0,1', 512), ('0,1', 810), ('1', 22), ('0,2', 130), ('0-2', True), ('0', 1024)):
+            self.assertIsNone(lock(bands, channel))
+        for line in ('+QLOCKF: 1', '+QLOCKF: (1),(0-2),(0-1024)', '+QLOCKF: (0-1),(0),(55-22)',
+                     '+QLOCKF: (0,1),(0),(0-1023) AT+OTHER'):
+            self.assertIsNone(radio_wire.queccell_lock([line], 22))

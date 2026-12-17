@@ -104,31 +104,53 @@ The guidelines are provided by direct reference. Their text has not been reprint
 
 ## GoIP-1 radio settings
 
-Sign in as an administrator over HTTPS. In **GoIP lines**, open a one-line GoIP-1 with a G610 on GHSFVT-1.1-68-2 or an M26 on GHSFVT-1.1-68-9. Both profiles support operator selection. Only the G610 profile permits BCCH commands. The gateway must confirm the assigned SIM in a current SMS Server report. The report must be less than 60 seconds old.
+Sign in as an administrator over HTTPS. In **GoIP lines**, open a one-line GoIP-1 with a G610 on GHSFVT-1.1-68-2 or an M26 on GHSFVT-1.1-68-9. Both profiles support operator selection and GSM BCCH control. The gateway must confirm the assigned SIM in a current SMS Server report. The report must be less than 60 seconds old.
 
-| Line condition | Network operator | BCCH channel on G610 |
+| Line condition | Network operator | BCCH channel |
 |---|---|---|
 | No assignment, release in progress, missing confirmation, or different SIM | Unavailable | Unavailable |
 | Confirmed SIM without GSM registration | Automatic or manual selection | Release an existing lock only |
 | Confirmed SIM with GSM registration | Automatic or manual selection | Automatic or manual selection |
 | Gateway offline or incompatible profile | Unavailable | Unavailable |
 
-When the line is available, **Radio selection** reads the operator mode and GSM registration (`AT+COPS?` and `AT+CREG?`). On the G610, it then reads the BCCH setting (`AT+GTBCCH?`). These queries preserve the selected network and channel. If a radio job is in progress, the portal waits for it to finish.
+When the line is available, **Radio selection** reads the operator mode and GSM registration (`AT+COPS?` and `AT+CREG?`). It then reads the BCCH lock state with `AT+GTBCCH?` on G610 or `AT+QLOCKF?` on M26. These queries preserve the selected network and channel. If a radio job is in progress, the portal waits for it to finish.
 
 **Registration denied** means the modem reported a current `+CREG` status of 3 for this assignment. The portal shows the observation time and the cause when the modem supplies one. A command error, a GSM logout or an unanswered card request alone cannot establish a network denial. After an operator query returns an error, the scheduled registration query can still provide this status.
 
 **Last SIM Bank timeout** shows administrators the most recent interruption on the assigned slot for 15 minutes. An outstanding TCP acknowledgment means the listener could not verify delivery before closure. Acknowledgment only confirms TCP delivery. Check the current SIM path for subsequent recovery. **Refresh APDU** also refreshes the line status.
 
-If the modem does not report its selection mode, the switch shows **Unknown** and stays disabled. You can still select **Search networks** if the modem reports no registration, a search or a denial and the line has no current registration. A timeout or an unconfirmed change requires another reading. When the gateway confirms a new assignment, the portal clears the previous search results and reads the supported settings again.
+**Network operator**
 
-- **Network operator.** On an unregistered line, select **Search networks**. You can also turn off **Automatic** to send `AT+COPS=?` and find visible operators. The search can take up to three minutes. Select an available operator to start registration. The result shows the circuit-switched registration state when the modem reports it.
-- **BCCH channel.** After the gateway reports GSM registration, turn off **Automatic** to send `AT+GTBCCH=?` and find visible channels. Select a channel to lock it. If the modem reports an active lock, turn on **Automatic** to release the lock. Turn it off again to start a new search.
+- Turn off **Automatic** to search for visible operators (`AT+COPS=?`). The search can take up to three minutes. The switch works before registration, during a network search, after a denial and while registered. Select an available operator to request registration. The portal disables entries that the modem marks as forbidden.
+- If the mode is **Unknown** but the modem answered `AT+CREG?` in this session, the first switch action starts the same search. The portal clears the list when the SIM assignment changes.
+- Turn **Automatic** back on to close the list. If the modem is already in automatic mode, closing the list sends no command. Otherwise, this requests automatic selection with `AT+COPS=0`. Turn **Automatic** off again to repeat the search.
 
-Use **Search again** to repeat a scan. If you opened a list in automatic mode and did not select an item, turn on **Automatic** to close the list. If the modem has a manual setting, turning on **Automatic** sends `AT+COPS=0` for the network or `AT+GTBCCH=0` for the channel. The BCCH control can release a lock after loss of GSM registration.
+**BCCH channel**
 
-The switch shows the confirmed mode after a change. The modem can stay on the same operator in automatic mode. Check GSM registration separately. A newer **Gateway** report updates the registration status while the line is open. If the outcome of a change is unknown, the open line requests one more reading. It does not repeat the selection command.
+- After the gateway reports GSM registration, turn off **Automatic** to read visible GSM channels. G610 uses `AT+GTBCCH=?`. M26 uses `AT+QLOCKF?` and `AT+QENG?`. A search preserves an existing lock.
+- Select a channel to lock it. On M26, the worker checks the supported bands and frequencies before it sends a lock command. Confirmation requires both an active lock and the requested serving channel. The lock flag alone gives no channel number.
+- Turn on **Automatic** to release an existing lock, even if registration has stopped. G610 uses `AT+GTBCCH=0`. M26 uses `AT+QLOCKF=0`.
+
+The switch shows the confirmed mode after a change. The modem can stay on the same operator in automatic mode. Check GSM registration separately. A newer **Gateway** report updates the registration status while the line is open. If a change fails or its outcome is unknown, the open line requests one more reading. It does not repeat the selection command.
 
 These controls change the running modem state. The GoIP firmware can apply its saved profile again after a restart. Manual selection and changes to BCCH can interrupt registration. The job reports the modem readback and its timestamp. [G610 guide, section 8.1](../research/web/Fibocom_G600_G610_AT_ADD.html#p121) · [GoIP-1 UDP dispatcher](../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L831)
+
+### BCCH implementation by firmware
+
+The repository contains three gateway packages and one SIM bank package. The table separates the firmware command paths from the profiles that OpenGoIP can use. Identification strings alone do not establish radio control support.
+
+| Package | Module selection and command path | OpenGoIP support |
+|---|---|---|
+| GHSFVT-1.1-68-9 | The [GoIP-1 module selector](../research/firmware_analysis/results/g1_ata/annotated/0002c1c8_FUN_0002c1c8.c#L43) sets the M35 flag for M26 and M25 too. It selects [QENG or GTBCCH for queries](../research/firmware_analysis/results/g1_ata/annotated/0000da08_FUN_0000da08.c#L12) and [QLOCKF or GTBCCH for changes](../research/firmware_analysis/results/g1_ata/annotated/0000dae0_FUN_0000dae0.c#L14). G610, G610-Q20 and H330 have separate identification flags. | One-line M26 profile on 68-9. The existing G610 profiles use GTBCCH on 68-2. The 68-2 package is absent from this set. |
+| GST1610-1.01-70-18 | The [module selector](../research/firmware_analysis/results/gst_ata/annotated/0003e540_FUN_0003e540.c#L67) groups M35, M26, M25 and EC25 for the [query](../research/firmware_analysis/results/gst_ata/annotated/0000d800_FUN_0000d800.c#L12) and [lock](../research/firmware_analysis/results/gst_ata/annotated/0000d5fc_FUN_0000d5fc.c#L19) branches. H330, G610 and MC8618 have other flags. The [modem parser](../research/firmware_analysis/results/gst_ata/annotated/0001dbec_FUN_0001dbec.c#L164) also recognizes H330S and EC20 variants. | No admitted radio profile. EC25 can use LTE QENG syntax and the [status column can show VoLTE](FIRMWARE_FINDINGS_EN.md). A shared flag does not establish GSM lock support. |
+| GS-4.01-102 | [Channel creation](../research/firmware_analysis/results/gs_ata/annotated/00037c78_create_channels.c#L45) recognizes H330, G610-Q20, G610, M35 and MC8618. The [M35 parser](../research/firmware_analysis/results/gs_ata/annotated/00014430_basest_parse_m35.c#L39) reads GSM neighbours. The [lock handler](../research/firmware_analysis/results/gs_ata/annotated/00014f80_bst_setting.c#L15) branches between QLOCKF and GTBCCH. | No admitted radio profile. No explicit M26 mapping in this selector. |
+| SMBT32-1.01-4-10 | The SIM bank serves cards to gateways. | The gateway modem controls BCCH. |
+
+The [GoIP-1](../research/firmware_analysis/results/g1_ata/annotated/000176e8_FUN_000176e8.c#L137), GST and [GS](../research/firmware_analysis/results/gs_ata/annotated/0001fc88_parse_tty_info.c#L140) identity parsers also handle legacy responses such as MTK and Model 237 (ME200). The GoIP-1 parser recognizes GTM900 and SIMCOM strings. The generic GTBCCH branch alone cannot verify the syntax for these devices, H330 variants or MC8618. Before adding a profile, verify the command bridge, line addressing and modem responses for the exact build.
+
+The native list functions on [GoIP-1](../research/firmware_analysis/results/g1_ata/annotated/0000c514_FUN_0000c514.c#L10), [GST](../research/firmware_analysis/results/gst_ata/annotated/0000d924_FUN_0000d924.c#L12) and [GS](../research/firmware_analysis/results/gs_ata/annotated/000139b0_basest_list_get2.c) can release locks before a scan. OpenGoIP omits this step. [GoIP-1 initialization](../research/firmware_analysis/results/g1_ata/annotated/00027a90_FUN_00027a90.c#L79) sets `AT+QENG=1,1`. The portal only queries the module.
+
+[QuecCell V1.1](../research/modems/documents/Quectel_GSM_QuecCell_V1_1.pdf) sections 2.1.2, 2.1.3 and 3.3 describe the serving record, groups of ten neighbour fields and the lock status. The GoIP-1 firmware sends `AT+QLOCKF=1,2,<arfcn>`. The manual documents band selectors 0 and 1. OpenGoIP uses 2 only if `AT+QLOCKF=?` advertises it. With 0 and 1 both available, ARFCN 512 through 810 can refer to DCS 1800 or PCS 1900. Without an unambiguous selector the worker stops before it writes. Live M26 RSIM responses still need verification.
 
 ## 6. What to ask for to close the documentation gaps
 

@@ -16,7 +16,7 @@ Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage
 
 The portal checks each G610 and M26 USSD reply for menu options and input prompts. The user chooses each reply. A gateway response has no modem session indicator, so detection depends on the text. [USSD menu detection](stage_reports/15_RESULT_EN.md#automatic-ussd-menu-detection)
 
-Schema 54 extends the operator selection jobs from schema 48 to the GHSFVT-1.1-68-9 M26 profile. The G610 and M26 can search for an operator before registration after the gateway confirms the assigned SIM. Only the G610 profile permits BCCH commands. A BCCH scan or manual lock requires current GSM registration. [Radio settings](GS_AND_MODEM_AT_REFERENCE_EN.md#goip-1-radio-settings) · [Stage report](stage_reports/15_RESULT_EN.md#operator-selection-before-registration-on-m26)
+Schema 54 extends the operator selection jobs from schema 48 to the GHSFVT-1.1-68-9 M26 profile. The G610 and M26 can search for an operator before registration after the gateway confirms the assigned SIM. Turning off **Automatic** starts a search. G610 uses GTBCCH and M26 uses QuecCell for BCCH. A BCCH scan or manual lock requires current GSM registration. [Radio settings](GS_AND_MODEM_AT_REFERENCE_EN.md#goip-1-radio-settings) · [Stage report](stage_reports/15_RESULT_EN.md#operator-selection-before-registration-on-m26)
 
 Stage 05 added the RADMIN duplex codec, scoped PostgreSQL leases, and isolated reverse-web handling for synthetic devices. Stage 15 connects this path to the native TCP listener. [Lab guide](RADMIN_LAB_EN.md) · [Stage report](stage_reports/15_RESULT_EN.md)
 
