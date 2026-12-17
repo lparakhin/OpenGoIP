@@ -61,24 +61,25 @@ class ForwardingTests(PostgresCase):
         data = self.portal.get('/api/v1/integration-deliveries').json()
         return data['items'][0]
 
-    def test_repeated_part_is_acknowledged_without_a_second_forward(self):
+    def test_forward_each_gateway_report_including_repeated_sms_parts(self):
         self.create()
         tail = 'part two of a long text message'
-        complete = 'a' * 153 + tail
-        repeat = ' [SMS1 missed] ' + tail
-        self.receive(1, body=complete)
-        self.receive(2, body=repeat)
-        self.receive(2, body=repeat)
-        self.assertEqual(self.worker.tick(), 1)
+        full = 'a' * 153 + tail
+        part = ' [SMS1 missed] ' + tail
+        self.receive(1, body=full)
+        self.receive(2, body=part)
+        self.receive(2, body=part)  # UDP retry of the same report
+        self.receive(3, body=part)  # New gateway report with identical text
+        for _ in range(3):
+            self.assertEqual(self.worker.tick(), 1)
         self.assertEqual(self.worker.tick(), 0)
-        self.bot.assert_called_once()
-        self.assertTrue(json.loads(self.bot.call_args.args[2])['text'].endswith(complete))
+        forwarded = [json.loads(call.args[2])['text'] for call in self.bot.call_args_list]
+        self.assertEqual(len(forwarded), 3)
+        self.assertEqual(sum(text.endswith(full) for text in forwarded), 1)
+        self.assertEqual(sum(text.endswith(part) for text in forwarded), 2)
         with Connection(self.settings) as db:
-            self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 1)
-            self.assertEqual(db.execute('SELECT count(*) AS n FROM integration_deliveries').fetchone()['n'], 1)
-        self.receive(3, line=2, body=repeat)
-        self.assertEqual(self.worker.tick(), 1)
-        self.assertTrue(json.loads(self.bot.call_args.args[2])['text'].endswith(repeat))
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 3)
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM integration_deliveries').fetchone()['n'], 3)
 
     def test_receive_saved_once_for_every_line_only_after_enable(self):
         self.receive(1)

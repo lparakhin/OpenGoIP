@@ -712,63 +712,42 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertEqual(db.execute("SELECT peer_port FROM gateway_credentials WHERE protocol='sms'").fetchone()['peer_port'],
                                  1678)
 
-    def test_repeated_parts_of_a_saved_long_sms_do_not_create_a_message(self):
+    def test_inbox_preserves_each_gateway_report_including_repeated_parts(self):
         with self.client() as admin:
             headers = self.login(admin)
             self.configure(admin, headers, 'sms', 'fixture-sms-key')
             key = bytes.fromhex('a1' * 32)
-
-            def receive(sequence, sender, text):
-                packet = (f'RECEIVE:{sequence};id:fixture-line;password:fixture-sms-key;'
-                          f'srcnum:{sender};msg:{text}').encode()
-                return gateway_listener.sms_registration(self.settings, key, packet, '127.0.0.1', 1679)
-
             tail = 'ation using the link in the message'
             complete = 'x' * 153 + tail
-            repeated = ' [SMS1 missed] ' + tail
-            self.assertEqual(receive(30, 'MTS', complete), b'RECEIVE 30 OK')
-            self.assertEqual(receive(31, 'MTS', repeated), b'RECEIVE 31 OK')
-            self.assertEqual(receive(32, 'Other', repeated), b'RECEIVE 32 OK')
-            self.assertEqual(receive(33, 'MTS', ' [SMS1 missed] a different last part'), b'RECEIVE 33 OK')
-            inbox = admin.get('/api/v1/messages?direction=incoming').json()['items']
-            self.assertCountEqual([(item['sender'], item['text']) for item in inbox], [
-                ('MTS', complete), ('Other', repeated), ('MTS', ' [SMS1 missed] a different last part'),
-            ])
-            with Connection(self.settings) as db:
-                self.assertEqual(db.execute("SELECT count FROM device_connections WHERE reason='sms_parts_repeated'")
-                                 .fetchone()['count'], 1)
-
-    def test_repeated_parts_must_have_the_same_sim_time_and_source(self):
-        with self.client() as admin:
-            _, peer, _, write = self.native_bench(admin, GHSFVT_DIAL_BENCH)
-            other = write('sims', {'label': 'Other SIM', 'imsi': '250010123456788'}, expected=200)['id']
-            key = bytes.fromhex('a1' * 32)
-            tail = 'this is the unchanged last part'
-
-            def receive(seq, body, sent='one', centre='A'):
+            part = ' [SMS1 missed] ' + tail
+            texts = [complete, part, part, complete, complete[:153] + ' [SMS2 missed] ']
+            for seq, text in enumerate(texts, 30):
                 packet = (f'RECEIVE:{seq};id:fixture-line;password:fixture-sms-key;'
-                          f'srcnum:Example;senttime:{sent};smscnum:{centre};msg:{body}').encode()
+                          f'srcnum:MTS;msg:{text}').encode()
+                self.assertEqual(gateway_listener.sms_registration(self.settings, key, packet, '127.0.0.1', 1679),
+                                 f'RECEIVE {seq} OK'.encode())
+            inbox = admin.get('/api/v1/messages?direction=incoming').json()['items']
+            self.assertCountEqual([row['text'] for row in inbox], texts)
+            self.assertEqual(len({row['id'] for row in inbox}), len(texts))
+
+    def test_repeated_segments_preserve_the_same_sim_sender_and_timestamp(self):
+        with self.client() as admin:
+            _, peer, _, _ = self.native_bench(admin, GHSFVT_DIAL_BENCH)
+            key = bytes.fromhex('a1' * 32)
+            tail = 'Часть сообщения; msg:текст\nбез изменений '
+            texts = ['Я' * 67 + tail, '[SMS1 missed] ' + tail, '[SMS1 missed] ' + tail]
+            for seq, text in enumerate(texts, 10):
+                packet = (f'RECEIVE:{seq};id:fixture-line;password:fixture-sms-key;srcnum:Example;'
+                          f'smscnum:+12025550100;senttime:26-12-01-08-14-44;msg:{text}').encode()
                 self.assertEqual(gateway_listener.sms_registration(self.settings, key, packet, *peer),
                                  f'RECEIVE {seq} OK'.encode())
-
-            receive(10, 'a' * 153 + tail)
-            repeat = '[SMS1 missed] ' + tail
-            receive(11, repeat)
-            receive(12, repeat, sent='two')
-            receive(13, repeat, centre='B')
             with Connection(self.settings) as db:
-                self.assertEqual(db.execute('SELECT count(*) AS n FROM messages WHERE sim_id IS NOT NULL')
-                                 .fetchone()['n'], 3)
-                db.execute("UPDATE messages SET sim_id=? WHERE sender_timestamp='one'", (other,))
-            receive(14, repeat)
-            with Connection(self.settings) as db:
-                self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 4)
-            receive(15, 'b' * 153 + tail)
-            with Connection(self.settings) as db:
-                db.execute("UPDATE messages SET created_at=(clock_timestamp()-interval '6 minutes')::text")
-            receive(16, repeat)
-            with Connection(self.settings) as db:
-                self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 6)
+                rows = list(db.execute("SELECT text,sender,smsc,sender_timestamp,sim_id FROM messages "
+                                       "WHERE direction='incoming' ORDER BY _row_order"))
+            self.assertEqual([row['text'] for row in rows], texts)
+            self.assertIsNotNone(rows[0]['sim_id'])
+            self.assertEqual({(row['sender'], row['smsc'], row['sender_timestamp'], row['sim_id']) for row in rows},
+                             {('Example', '+12025550100', '26-12-01-08-14-44', rows[0]['sim_id'])})
 
     def exercise_gateway_communications(self, *, bench):
         with self.client() as admin:
