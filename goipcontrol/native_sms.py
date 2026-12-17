@@ -2,9 +2,26 @@
 
 import hmac
 
+from goipcore import sms_wire
 from portal.db import uid
 
 from . import device_connections, gateway_sim, integrations
+
+
+def repeated_parts(db, line_id, sim_id, event):
+    """Match only recent messages from the same source and SIM context."""
+    missing = sms_wire.missing_parts(event.text)
+    if not missing:
+        return False
+    earlier = db.execute(
+        "SELECT text FROM messages WHERE direction='incoming' AND line_id=? AND sender=? "
+        "AND sim_id IS NOT DISTINCT FROM ? AND smsc IS NOT DISTINCT FROM ? "
+        "AND sender_timestamp IS NOT DISTINCT FROM ? "
+        "AND created_at::timestamptz > clock_timestamp() - interval '5 minutes' "
+        "ORDER BY _row_order DESC LIMIT 20",
+        (line_id, event.metadata['srcnum'], sim_id, event.metadata.get('smscnum'), event.metadata.get('senttime')),
+    )
+    return any(sms_wire.repeats_assembled_parts(event.text, row['text'], missing) for row in earlier)
 
 
 def receive(db, key, credential, event, peer):
@@ -33,6 +50,10 @@ def receive(db, key, credential, event, peer):
             report = gateway_sim.binding_reports(db, [line['id']])[line['id']]
             if report['observed_state'] == 'bound' and report['gateway_report_fresh']:
                 sim = report['sim_id']
+        if repeated_parts(db, line['id'], sim, event):
+            device_connections.write(db, 'sms', 'udp', 'observed', peer, line['device_id'], line['line'],
+                                     reason='sms_parts_repeated')
+            return True
         saved_message = db.execute(
             'INSERT INTO messages (id,direction,line_id,sim_id,sender,text,smsc,sender_timestamp,status,created_at) '
             "VALUES (?,'incoming',?,?,?,?,?,?,'received',clock_timestamp()::text) RETURNING id,created_at::timestamptz AS received",

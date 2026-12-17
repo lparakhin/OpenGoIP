@@ -24,14 +24,19 @@ address="$(docker port "$container" 5432/tcp)"
 export GOIP_TEST_DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@${address}/goip_test"
 unset POSTGRES_PASSWORD
 
+runner=unittest
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+    runner=tools.postgres_tests
+fi
+
 if [[ "${1:-}" == --capacity ]]; then
     PYTHONDONTWRITEBYTECODE=1 uv run --locked python -m tools.benchmark_dist08 "${@:2}"
 elif [[ "${1:-}" == --wan ]]; then
     PYTHONPATH="tests_postgres${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1 uv run --locked python -m tools.benchmark_remote_sim "${@:2}"
 elif [[ -n "${GOIP_TEST_MODULE:-}" ]]; then
-    PYTHONPATH="tests_postgres${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1 uv run --locked python -m unittest -v "$GOIP_TEST_MODULE"
+    PYTHONPATH="tests_postgres${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1 uv run --locked python -m "$runner" -v "$GOIP_TEST_MODULE"
 else
-    PYTHONDONTWRITEBYTECODE=1 uv run --locked python -m unittest discover -s tests_postgres -v
+    PYTHONDONTWRITEBYTECODE=1 uv run --locked python -m "$runner" discover -s tests_postgres -v
 fi
 if [[ "${1:-}" == --ui || "${1:-}" == --browser ]]; then
     export GOIP_TEST_BACKEND=postgres

@@ -9,7 +9,7 @@ from goipcontrol import device_identity, gateway_listener, network_store
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.sms_live import NativeSms
-from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH, GHSFVT_SMS_BENCH
+from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH, GHSFVT_SMS_BENCH
 from goipcore.remote import RC4
 from goipcore.telemetry import EC25, modem_observation
 from portal.api import dispatch
@@ -221,7 +221,7 @@ class GatewayRegistrationTests(PostgresCase):
     def test_goip1_bench_profile_uses_modem_result_deadlines_and_native_multipart(self):
         self.exercise_gateway_communications(bench=True)
 
-    def native_bench(self, admin, profile):
+    def native_bench(self, admin, profile, *, model=None, firmware='GHSFVT-1.1-68-2'):
         headers = self.login(admin)
         self.configure(admin, headers, 'sms', 'fixture-sms-key')
 
@@ -232,7 +232,7 @@ class GatewayRegistrationTests(PostgresCase):
             return reply.json()
 
         write('devices/' + self.device, {
-            'model': 'GoIP-1 with G610' if profile else 'GoIP', 'firmware': 'GHSFVT-1.1-68-2', 'profile_id': profile,
+            'model': model or ('GoIP-1 with G610' if profile else 'GoIP'), 'firmware': firmware, 'profile_id': profile,
         }, expected=200, method='PATCH')
         line = admin.get('/api/v1/lines').json()['items'][0]['id']
         sim = write('sims', {'label': 'Native test SIM', 'imsi': '250010123456789'}, expected=200)['id']
@@ -295,6 +295,35 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute("UPDATE calls SET reply_until=clock_timestamp() WHERE id=?", (lost['id'],))
             self.assertEqual(worker.poll(), [])
             self.assertEqual(admin.get('/api/v1/calls/' + lost['id']).json()['status'], 'unknown')
+
+    def test_m26_firmware_selects_dial_profile_without_radio_control(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, None, model='GoIP-1', firmware='GHSFVT-1.1-68-9')
+            device = admin.get('/api/v1/devices/' + self.device).json()
+            self.assertEqual((device['model'], device['profile_id']), ('GoIP-1 with M26', GHSFVT_M26_BENCH))
+            report = admin.get('/api/v1/lines/' + line).json()
+            self.assertTrue(report['dial_ready'])
+            self.assertTrue(report['ussd_ready'])
+            call = write('calls', {'line_id': line, 'destination': '+79150000000', 'duration_seconds': 5}, expected=202)
+            [(packet, address)] = worker.poll()
+            verb, seq, key = packet.split()
+            self.assertEqual((verb, key, address), (b'get_gsm_state', b'fixture-sms-key', peer))
+            [packet] = worker.receive(b'get_gsm_state ' + seq + b' IDLE', peer)
+            self.assertTrue(packet.startswith(b'DIAL '))
+            worker.receive(b'DIAL ' + packet.split()[1] + b' ok', peer)
+            self.assertEqual(admin.get('/api/v1/calls/' + call['id']).json()['status'], 'accepted')
+            write('lines/' + line + '/radio', {'target': 'operator', 'action': 'scan'}, expected=409)
+
+            with Connection(self.settings) as db:
+                device_identity.save(db, self.device, network_store.clock(db), {'firmware': 'Unknown-1'})
+            self.assertFalse(admin.get('/api/v1/lines/' + line).json()['dial_ready'])
+            write('calls', {'line_id': line, 'destination': '+79150000000', 'duration_seconds': 5}, expected=409)
+            self.assertEqual(worker.poll(), [])
+
+            write('devices/' + self.device, {'model': 'GoIP-1 with G610'}, expected=200, method='PATCH')
+            device = admin.get('/api/v1/devices/' + self.device).json()
+            self.assertIsNone(device['profile_id'])
+            self.assertFalse(admin.get('/api/v1/lines/' + line).json()['dial_ready'])
 
     def test_radio_requires_current_sim_at_request_and_transmission(self):
         with self.client() as admin:
@@ -683,6 +712,64 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertEqual(db.execute("SELECT peer_port FROM gateway_credentials WHERE protocol='sms'").fetchone()['peer_port'],
                                  1678)
 
+    def test_repeated_parts_of_a_saved_long_sms_do_not_create_a_message(self):
+        with self.client() as admin:
+            headers = self.login(admin)
+            self.configure(admin, headers, 'sms', 'fixture-sms-key')
+            key = bytes.fromhex('a1' * 32)
+
+            def receive(sequence, sender, text):
+                packet = (f'RECEIVE:{sequence};id:fixture-line;password:fixture-sms-key;'
+                          f'srcnum:{sender};msg:{text}').encode()
+                return gateway_listener.sms_registration(self.settings, key, packet, '127.0.0.1', 1679)
+
+            tail = 'ation using the link in the message'
+            complete = 'x' * 153 + tail
+            repeated = ' [SMS1 missed] ' + tail
+            self.assertEqual(receive(30, 'MTS', complete), b'RECEIVE 30 OK')
+            self.assertEqual(receive(31, 'MTS', repeated), b'RECEIVE 31 OK')
+            self.assertEqual(receive(32, 'Other', repeated), b'RECEIVE 32 OK')
+            self.assertEqual(receive(33, 'MTS', ' [SMS1 missed] a different last part'), b'RECEIVE 33 OK')
+            inbox = admin.get('/api/v1/messages?direction=incoming').json()['items']
+            self.assertCountEqual([(item['sender'], item['text']) for item in inbox], [
+                ('MTS', complete), ('Other', repeated), ('MTS', ' [SMS1 missed] a different last part'),
+            ])
+            with Connection(self.settings) as db:
+                self.assertEqual(db.execute("SELECT count FROM device_connections WHERE reason='sms_parts_repeated'")
+                                 .fetchone()['count'], 1)
+
+    def test_repeated_parts_must_have_the_same_sim_time_and_source(self):
+        with self.client() as admin:
+            _, peer, _, write = self.native_bench(admin, GHSFVT_DIAL_BENCH)
+            other = write('sims', {'label': 'Other SIM', 'imsi': '250010123456788'}, expected=200)['id']
+            key = bytes.fromhex('a1' * 32)
+            tail = 'this is the unchanged last part'
+
+            def receive(seq, body, sent='one', centre='A'):
+                packet = (f'RECEIVE:{seq};id:fixture-line;password:fixture-sms-key;'
+                          f'srcnum:Example;senttime:{sent};smscnum:{centre};msg:{body}').encode()
+                self.assertEqual(gateway_listener.sms_registration(self.settings, key, packet, *peer),
+                                 f'RECEIVE {seq} OK'.encode())
+
+            receive(10, 'a' * 153 + tail)
+            repeat = '[SMS1 missed] ' + tail
+            receive(11, repeat)
+            receive(12, repeat, sent='two')
+            receive(13, repeat, centre='B')
+            with Connection(self.settings) as db:
+                self.assertEqual(db.execute('SELECT count(*) AS n FROM messages WHERE sim_id IS NOT NULL')
+                                 .fetchone()['n'], 3)
+                db.execute("UPDATE messages SET sim_id=? WHERE sender_timestamp='one'", (other,))
+            receive(14, repeat)
+            with Connection(self.settings) as db:
+                self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 4)
+            receive(15, 'b' * 153 + tail)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE messages SET created_at=(clock_timestamp()-interval '6 minutes')::text")
+            receive(16, repeat)
+            with Connection(self.settings) as db:
+                self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 6)
+
     def exercise_gateway_communications(self, *, bench):
         with self.client() as admin:
             headers = self.login(admin)
@@ -973,3 +1060,38 @@ class GatewayRegistrationTests(PostgresCase):
             finally:
                 writer.close()
                 await writer.wait_closed()
+
+
+class M26ProfileUpgradeTests(PostgresCase):
+    def test_existing_gateway_selection_preserves_other_profiles_and_telegram(self):
+        migrate(self.settings, target=52)
+        firmware = 'GHSFVT-1.1-68-9'
+        cases = [
+            ('m26', 'GoIP', firmware, 1, None),
+            ('explicit', 'GoIP', firmware, 1, GHSFVT_SMS_BENCH),
+            ('different', 'GoIP-1 with G610', firmware, 1, None),
+            ('multi', 'GoIP', firmware, 4, None),
+            ('unknown', 'M26', '', 1, None),
+            ('g610', 'GoIP', 'GHSFVT-1.1-68-2', 1, None),
+        ]
+        with Connection(self.settings) as db:
+            for name, model, version, capacity, profile in cases:
+                db.execute("INSERT INTO devices(id,name,kind,model,firmware,capacity,profile_id,created_at) "
+                           "VALUES(?,?,'gateway',?,?,?,?,clock_timestamp()::text)",
+                           (name, name, model, version, capacity, profile))
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            profiles = {r['id']: (r['model'], r['profile_id']) for r in db.execute(
+                'SELECT id,model,profile_id FROM devices')}
+            self.assertEqual(profiles, {
+                'm26': ('GoIP-1 with M26', GHSFVT_M26_BENCH),
+                'explicit': ('GoIP', GHSFVT_SMS_BENCH),
+                'different': ('GoIP-1 with G610', None),
+                'multi': ('GoIP', None),
+                'unknown': ('M26', None),
+                'g610': ('GoIP-1 with G610', GHSFVT_DIAL_BENCH),
+            })
+            db.execute("SELECT telegram_token FROM integration_channels LIMIT 0")
+            device_identity.save(db, 'unknown', network_store.clock(db), {'firmware': firmware})
+            self.assertEqual(db.execute("SELECT profile_id FROM devices WHERE id='unknown'").fetchone()['profile_id'],
+                             GHSFVT_M26_BENCH)

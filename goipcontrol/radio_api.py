@@ -49,7 +49,7 @@ def unavailable(db, settings, line_id):
         "c.last_seen>clock_timestamp()-interval '60 seconds') AS online FROM lines l "
         'JOIN devices d ON d.id=l.device_id JOIN device_profiles p ON p.id=d.profile_id '
         "LEFT JOIN gateway_credentials c ON c.device_id=d.id AND c.line=l.ordinal AND c.protocol='sms' "
-        f"WHERE l.id=? AND d.enabled=1 AND {sms_profiles.ADMITTED} AND {sms_profiles.GHSFVT_ID_SQL} "
+        f"WHERE l.id=? AND d.enabled=1 AND {sms_profiles.ADMITTED} AND {sms_profiles.G610_ID_SQL} "
         "AND jsonb_exists(p.capabilities,'radio.control')", (line_id,),
     ).fetchone()
     if endpoint is None:

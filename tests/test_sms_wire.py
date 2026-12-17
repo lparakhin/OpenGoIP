@@ -68,3 +68,42 @@ class SmsWireTests(unittest.TestCase):
         self.assertTrue(wire.gateway_concatenates('x' * 71, gateway))
         with self.assertRaises(ValueError):
             wire.segments('x' * 1501, gateway)
+
+
+class FirmwareAssemblyTests(unittest.TestCase):
+    def repeated(self, partial, complete):
+        return wire.repeats_assembled_parts(partial, complete, wire.missing_parts(partial))
+
+    def test_exact_segment_boundaries(self):
+        tail = 'ation using the link in the message'
+        for first in ('a' * 153, 'a' * 152, 'a' * 151 + '^', 'Я' * 67, 'Я' * 66,
+                      'a' * 67, 'Я' * 65 + '🙂'):
+            with self.subTest(length=len(first)):
+                self.assertTrue(self.repeated(' [SMS1 missed] ' + tail, first + tail))
+                self.assertTrue(self.repeated('[SMS1 missed] ' + tail, first + tail))
+                self.assertTrue(self.repeated(first + ' [SMS2 missed] ', first + tail))
+        # Neither an escape nor a surrogate pair can straddle the boundary.
+        for first, last in [('a' * 152, '^' + tail), ('Я' * 66, '🙂' + tail)]:
+            self.assertTrue(self.repeated('[SMS1 missed] ' + last, first + last))
+
+    def test_numbered_gaps_have_to_match(self):
+        part = 'b' * 153
+        text = 'a' * 153 + part + 'c' * 45
+        self.assertTrue(self.repeated(' [SMS1 missed] ' + part + ' [SMS3 missed] ', text))
+        self.assertTrue(self.repeated(' [SMS1 missed]  [SMS2 missed] ' + 'c' * 45, text))
+        for partial in (' [SMS3 missed] ' + part + ' [SMS1 missed] ',
+                        ' [SMS2 missed] ' + part + ' [SMS2 missed] ',
+                        '[SMS1 missed] ' + 'c' * 45, '[SMS9 missed] ' + 'c' * 45):
+            self.assertFalse(self.repeated(partial, text))
+
+    def test_preserve_short_new_and_uncertain_messages(self):
+        tail = 'a common ending in several messages'
+        text = 'x' * 153 + tail
+        for partial in (text, '[SMS1 missed] new text', '[SMS1 missed] ' + tail[1:],
+                        '[SMS1 missed] ' + tail + ' (2)', '[SMS0 missed] ' + tail,
+                        ' [SMS1 missed]  [SMS2 missed] ', 'x' * 28 + ' [SMS2 missed] '):
+            self.assertFalse(self.repeated(partial, text))
+        for earlier in ('code 1', 'a' * 153 + '1', 'a' * 153 + '[SMS1 missed] 1'):
+            self.assertFalse(self.repeated('[SMS1 missed] 1', earlier))
+        self.assertFalse(self.repeated('[SMS1 missed] ' + tail, '[SMS1 missed] ' + tail))
+        self.assertFalse(self.repeated('[SMS1 missed] ' + tail, 'x' * 149 + tail))

@@ -49,6 +49,7 @@ Object.assign(statusNames,{submitted:'Submitted',received:'Received',responded:'
   notification:'Network notification',gateway_reported:'Delivery report received',awaiting_sim_report:'Waiting for SIM report'});
 const smsBenchProfile='ghsfvt-68-2-sms-bench';
 const dialBenchProfile='ghsfvt-68-2-dial-bench';
+const m26BenchProfile='ghsfvt-68-9-m26-bench';
 const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','sim_alias','binding_state','gateway_sim_state','last_seen'];
 const lineFields=['device_id','ordinal','gsm_state','signal','serving_operator','last_seen','cell_info','packet_attached',
   'sim_id','binding_state','remote_sim_path','gateway_sim_state','gateway_sim_wire_id','gateway_sim_seen_at',
@@ -506,7 +507,7 @@ async function connectionPage(spec,ticket){
     radmin_registration_invalid:'RADMIN credentials or registration format did not match',
     sms_registration_invalid:'SMS Server credentials or registration format did not match',
     sms_event_invalid:'SMS Server credentials or inbound event format did not match',
-    sms_received:'Incoming SMS saved',ussd_notification:'USSD notification saved'};
+    sms_received:'Incoming SMS saved',sms_parts_repeated:'Repeated SMS parts of a saved message ignored',ussd_notification:'USSD notification saved'};
   const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
     <form class="toolbar" id="connection-filters">
@@ -1298,7 +1299,7 @@ function showDialTest(){
     const registered=line?.binding_state==='bound'&&line.registration_state==='registered';
     form.querySelector('[data-dial-hint]').textContent=!line?'Select a gateway line.':
       !registered?'The line needs a confirmed SIM and current cellular registration.':
-      !line.dial_ready?'Select the GoIP-1 dial test profile in Hardware profile.':
+      !line.dial_ready?'Dial tests need a GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26). Check the model and firmware in Hardware profile.':
       'The gateway applies the duration. Its reply confirms that it accepted the dial request.';
     form.querySelector('[data-dial-setup]').innerHTML=registered&&!line.dial_ready&&me.role==='admin'?
       `<button type="button" data-hardware-settings="${esc(line.device_id)}">Hardware profile</button>`:'';
@@ -2526,7 +2527,7 @@ function deviceSetupRequest(form,data){
 }
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
-  const builtInProfiles=[smsBenchProfile,dialBenchProfile,'enrolled-remote-sim-tcp','ghsfvt-68-2-softsim-bench'];
+  const builtInProfiles=[smsBenchProfile,dialBenchProfile,m26BenchProfile,'enrolled-remote-sim-tcp','ghsfvt-68-2-softsim-bench'];
   const options=profiles.items.filter(item=>item.device_kind===device.kind&&
     !builtInProfiles.includes(item.id)).map(item=>
     `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.evidence_kind)}</option>`
@@ -2537,7 +2538,8 @@ async function showHardwareProfile(id){
       <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256"></label>
       <label>Profile<select name="profile_id"><option value="">Automatic</option>${options}</select></label>
       ${device.kind==='gateway'?'<p class="field-hint">OpenGoIP selects supported commands for known firmware. Select a tested profile for other firmware.</p>':''}
-      ${[smsBenchProfile,dialBenchProfile].includes(device.profile_id)?'<p>Available on this firmware: SMS, USSD menus, and dial tests.</p>':''}
+      ${[smsBenchProfile,dialBenchProfile,m26BenchProfile].includes(device.profile_id)?'<p>Available on this firmware: SMS, USSD menus, and dial tests.</p>':''}
+      ${device.kind==='gateway'&&!device.profile_id?'<p class="field-hint">Built-in dial tests: model GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26).</p>':''}
     </div>
     <p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Close</button>
