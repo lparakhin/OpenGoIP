@@ -121,8 +121,6 @@ Offline tests check the exact byte builders, MSG length at Unicode, ERROR varian
 
 ## Repeated parts in RECEIVE
 
-GoIP can send a complete text and then report the same segment again with a marker such as `[SMS1 missed]`. The server first checks the normal datagram replay key. For a new authenticated RECEIVE with numbered markers, it checks up to 20 incoming messages from the last five minutes. The line, sender, SIM ID, service centre and sender timestamp must match. Two absent values compare equal.
+GoIP can deliver the complete text and later send a separate report that repeats a segment. Preserve the full `msg` field of each new authenticated report, including markers such as `[SMS1 missed]`, spaces and line breaks. The gateway controls assembly. OpenGoIP saves each report separately even when the text, SIM, sender, service centre and sender timestamp are identical.
 
-The server checks whether the complete text would require several segments. It models 153 or 152 GSM septets and 67 or 66 UTF-16 code units per segment for the two common concatenation headers. A GSM escape or a surrogate pair stays together. The server replaces each specified segment with the firmware marker and compares the entire result. It allows omitted outer spaces at a marker. At least 16 characters must remain after trimming the visible text for this length check.
-
-On a match, the server records `sms_parts_repeated` in Device connections and acknowledges the datagram. It does not create another inbox row or a forwarding event. This is a conservative heuristic. Separate messages can share an identical segment, especially when sender timestamps or SIM IDs are unavailable. Other segment layouts and short fragments can still produce separate inbox rows. The server does not combine incomplete text without a concatenation reference.
+The existing UDP acknowledgment rule still applies. Within the ten-minute replay window, a retransmission with the same credential generation, sequence number and event fingerprint receives another acknowledgment without another inbox row or forwarding event. A new sequence number or a different fingerprint identifies a separate report.
