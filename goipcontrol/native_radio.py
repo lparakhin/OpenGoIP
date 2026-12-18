@@ -270,11 +270,16 @@ class NativeRadio:
                 if count:
                     return self.close(run, 'succeeded', f'The modem reported {count} {noun}{"s" if count != 1 else ""}.')
                 return self.close(run, 'succeeded', f'The modem reported no {noun}s.')
-            if request['action'] == 'apply' and (
-                result.get('mode') != request['mode'] or
-                (request['mode'] == 'manual' and result.get('value') != request['value'])
-            ):
-                return self.close(run, 'unknown', 'The modem did not confirm the requested setting.')
+            if request['action'] == 'apply':
+                modes = (request['mode'],)
+                if request['target'] == 'operator' and request['mode'] == 'manual':
+                    modes = ('manual', 'fallback')
+                    if result.get('mode') == 'auto':
+                        return self.close(run, 'failed', 'The modem returned to automatic operator selection.')
+                if result.get('mode') not in modes or (
+                    request['mode'] == 'manual' and result.get('value') != request['value']
+                ):
+                    return self.close(run, 'unknown', 'The modem did not confirm the requested setting.')
             reason = 'The modem confirmed the requested setting.' if request['action'] == 'apply' else 'The modem reported its current setting.'
             return self.close(run, 'succeeded', reason)
         # Recheck the SIM and registration after probes, immediately before changing a lock.
@@ -286,9 +291,12 @@ class NativeRadio:
         run.command_id = new_id(db)
         run.echo = False
         run.lines.clear()
-        if run.command == 'AT+COPS=3,2':
+        if run.command.startswith('AT+COPS=4,'):
+            # Commit the cleanup marker before the worker sends the selection packet.
+            db.execute('UPDATE gateway_credentials SET operator_format_generation=generation WHERE generation=?',
+                       (run.admission.native_generation,))
             run.format_changed = True
-        timeout = (180 if run.command == 'AT+COPS=?' else 100 if run.command.startswith(('AT+COPS=1,', 'AT+COPS=0'))
+        timeout = (180 if run.command == 'AT+COPS=?' else 100 if run.command.startswith(('AT+COPS=4,', 'AT+COPS=0'))
                    else 30)
         if isinstance(run.toolkit, g610_probe.Probe):
             timeout = 8
@@ -408,10 +416,12 @@ class NativeRadio:
 
     def command_ok(self, db, run):
         if run.command == 'AT+COPS=3,0':
+            db.execute('UPDATE gateway_credentials SET operator_format_generation=NULL WHERE generation=?',
+                       (run.admission.native_generation,))
             run.format_changed = False
         if run.command in ('AT+QLOCKF?', 'AT+QLOCKF=?') and run.remaining and not run.change_accepted:
             return self.queccell_probe(db, run)
-        if run.command.startswith(('AT+COPS=0', 'AT+COPS=1,', 'AT+GTBCCH=0', 'AT+QLOCKF=0', 'AT+QLOCKF=1,')):
+        if run.command.startswith(('AT+COPS=0', 'AT+COPS=4,', 'AT+GTBCCH=0', 'AT+QLOCKF=0', 'AT+QLOCKF=1,')):
             run.change_accepted = True
         result = radio_wire.observe(run.command, run.lines)
         if result is None:
@@ -420,6 +430,13 @@ class NativeRadio:
             if run.command == 'AT+CREG?':
                 return self.read_failure(db, run, 'The modem returned no recognized registration status.')
             return self.fail(db, run, 'unknown', 'The modem returned no recognized radio result.')
+        if run.command == 'AT+COPS?' and not run.format_changed and db.execute(
+            'SELECT 1 FROM gateway_credentials WHERE generation=? AND operator_format_generation=generation',
+            (run.admission.native_generation,),
+        ).fetchone():
+            # A prior AT session ended before it could restore the operator name.
+            # Finish only this pending format change. Never resend the PLMN request.
+            run.remaining.appendleft('AT+COPS=3,0')
         if run.command == 'AT+QENG?' and run.request['action'] == 'apply':
             # QLOCKF? is only a flag. Confirm the requested channel independently.
             result = {'value': result['serving_channel']}

@@ -14,6 +14,7 @@ cert_name=opengoip-ip
 webroot=/var/www/opengoip-acme
 tls_mode=acme
 with_pptp=false
+device_network=
 backup=
 keys=
 
@@ -54,9 +55,13 @@ while (( $# )); do
     case "$1" in
         --local-cert) tls_mode=local; shift ;;
         --with-pptp) with_pptp=true; shift ;;
+        --device-network)
+            [[ $# -ge 2 && -n ${2//[[:space:]]/} ]] || fail 'Specify the device source networks.'
+            device_network=$2
+            shift 2 ;;
         --restore) [[ $# -ge 2 ]] || fail 'Specify a backup directory.'; backup=$2; shift 2 ;;
         --keys-from) [[ $# -ge 2 ]] || fail 'Specify the previous portal environment file.'; keys=$2; shift 2 ;;
-        --help) printf '%s\n' 'Usage: install-native.sh [--local-cert] [--with-pptp] [--restore BACKUP --keys-from PORTAL_ENV]'; exit ;;
+        --help) printf '%s\n' 'Usage: install-native.sh [--device-network CIDR,...] [--local-cert] [--with-pptp] [--restore BACKUP --keys-from PORTAL_ENV]'; exit ;;
         *) fail "Unknown option: $1" ;;
     esac
 done
@@ -72,6 +77,16 @@ exec 9>"$config/install.lock"
 flock -n 9 || fail 'An OpenGoIP installation is already running.'
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+
+# Validate the intended policy before package changes, migrations or service stops.
+if [[ ! $device_network && -f $env_file ]]; then
+    device_network=$(sed -n 's/^GOIP_DEVICE_NETWORK=//p' "$env_file" | tail -n 1)
+fi
+networks=$(python3 -I "$source_dir/goipcontrol/device_networks.py" "$device_network" "$with_pptp") ||
+    fail 'Check --device-network. For PPTP only, specify --device-network 10.243.84.0/24.'
+if [[ $networks == '0.0.0.0/0' ]]; then
+    printf '%s\n' 'Warning: all IPv4 sources can reach the device listeners.' >&2
+fi
 
 printf '%s\n' 'Install PostgreSQL, Nginx, and system tools.'
 export DEBIAN_FRONTEND=noninteractive
@@ -142,6 +157,12 @@ else
     else
         printf '\nGOIP_SERVER_IPV4=%s\n' "$server_ip" >> "$env_file"
     fi
+fi
+
+if grep -q '^GOIP_DEVICE_NETWORK=' "$env_file"; then
+    sed -i "s|^GOIP_DEVICE_NETWORK=.*|GOIP_DEVICE_NETWORK=$networks|" "$env_file"
+else
+    printf '\nGOIP_DEVICE_NETWORK=%s\n' "$networks" >> "$env_file"
 fi
 
 if [[ ! -x $prefix/tools/bin/uv ]]; then

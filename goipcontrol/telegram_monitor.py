@@ -87,23 +87,36 @@ def transitions(previous, devices, now):
 
 
 def check_availability(settings, now=None):
-    with Connection(settings) as db, db.write_transaction():
+    with Connection(settings) as db:
         now = now or network_store.clock(db)
         db.execute('DELETE FROM telegram_snapshots WHERE expires_at<=?', (now,))
-        channels = db.execute(
-            'SELECT c.*,m.states FROM telegram_monitors m JOIN integration_channels c ON c.id=m.channel_id '
-            'WHERE c.enabled AND c.revision=m.revision AND m.next_check<=?', (now,),
-        ).fetchall()
-        if not channels or not settings.integration_wrapping_key:
+        db.execute('DELETE FROM telegram_chat_lookups WHERE expires_at<=?', (now,))
+        if not settings.integration_wrapping_key:
             return
-        devices = fleet.inventory(db, now, details=False)
+        with db.raw.transaction():
+            db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
+            channels = db.execute(
+                'SELECT c.*,m.states,m.next_check FROM telegram_monitors m JOIN integration_channels c ON c.id=m.channel_id '
+                'WHERE c.enabled AND c.revision=m.revision AND m.next_check<=?', (now,),
+            ).fetchall()
+            if not channels:
+                return
+            devices = fleet.inventory(db, now, details=False)
+            stamp = fleet.stamp(db, now)
         for channel in channels:
             states, alerts = transitions(channel['states'], devices, now)
-            if alerts:
-                text = 'OpenGoIP · ' + fleet.stamp(now) + '\n' + '\n'.join(alerts)
-                enqueue_report(db, settings, channel, 'availability', text, now, uid())
-            db.execute('UPDATE telegram_monitors SET states=?::jsonb,next_check=? WHERE channel_id=?',
-                       (network_store.encoded(states), now + timedelta(seconds=CHECK_SECONDS), channel['id']))
+            encoded = network_store.encoded(states)
+            with db.write_transaction():
+                # Discard this sample if another monitor or a configuration edit won the race.
+                changed = db.execute(
+                    'UPDATE telegram_monitors m SET states=?::jsonb,next_check=? FROM integration_channels c '
+                    'WHERE m.channel_id=? AND m.revision=? AND m.next_check=? '
+                    'AND c.id=m.channel_id AND c.enabled AND c.revision=m.revision',
+                    (encoded, now + timedelta(seconds=CHECK_SECONDS), channel['id'], channel['revision'], channel['next_check']),
+                )
+                if changed.rowcount and alerts:
+                    text = 'OpenGoIP · ' + stamp + '\n' + '\n'.join(alerts)
+                    enqueue_report(db, settings, channel, 'availability', text, now, uid())
 
 
 def authorized_command(channel, message, now):
@@ -192,19 +205,18 @@ def poll(settings):
         info, error, delay = bot_request(token, 'getMe', {})
         if isinstance(info, dict):
             username = info.get('username') if isinstance(info.get('username'), str) else None
-    with Connection(settings) as db, db.write_transaction():
+    report, lookups = None, []
+    with Connection(settings) as db, db.raw.transaction():
+        db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
         now = network_store.clock(db)
-        if not db.execute(
-            'SELECT 1 FROM telegram_monitors m JOIN integration_channels c ON c.id=m.channel_id '
-            'WHERE c.enabled AND c.revision=m.revision AND m.channel_id=? AND m.poll_lease=? AND m.revision=? '
-            'AND m.next_poll>?', (channel['id'], channel['lease'], channel['revision'], now),
-        ).fetchone():
-            return True
         cursor, last = channel['next_update'], channel['last_request']
         if not error:
             for update in sorted(updates, key=lambda u: u['update_id']):
                 if cursor is not None and update['update_id'] < cursor:
                     continue
+                if found := telegram_sms.private_challenge(update.get('message'), now.timestamp()):
+                    code, ident, at = found
+                    lookups.append((channel['id'], telegram_sms.lookup_key(token, code), ident, at + 300))
                 request = authorized_command(channel, update.get('message'), now)
                 # Leave the next command in Telegram's queue until its rate window opens.
                 if request and last and now - last < timedelta(seconds=2):
@@ -219,8 +231,22 @@ def poll(settings):
                     text = HELP
                 else:
                     text = fleet.status(db, now, command)
-                enqueue_report(db, settings, channel, 'status', text, now, f"{channel['bot_id']}:update:{update['update_id']}")
+                report = text, f"{channel['bot_id']}:update:{update['update_id']}"
                 last = now
+    with Connection(settings) as db, db.write_transaction():
+        now = network_store.clock(db)
+        if not db.execute(
+            'SELECT 1 FROM telegram_monitors m JOIN integration_channels c ON c.id=m.channel_id '
+            'WHERE c.enabled AND c.revision=m.revision AND m.channel_id=? AND m.poll_lease=? AND m.revision=? '
+            'AND m.next_poll>? FOR UPDATE OF m', (channel['id'], channel['lease'], channel['revision'], now),
+        ).fetchone():
+            return True
+        for lookup in lookups:
+            db.execute('INSERT INTO telegram_chat_lookups(channel_id,challenge,chat_id,expires_at) '
+                       'VALUES(?,?,?,to_timestamp(?)) ON CONFLICT(channel_id,challenge,chat_id) DO UPDATE '
+                       'SET expires_at=greatest(telegram_chat_lookups.expires_at,excluded.expires_at)', lookup)
+        if report:
+            enqueue_report(db, settings, channel, 'status', report[0], now, report[1])
         db.execute('UPDATE telegram_monitors SET poll_lease=NULL,next_poll=?,next_update=?,last_request=?,'
                    'last_update_at=CASE WHEN ? THEN ? ELSE last_update_at END WHERE channel_id=?',
                    (now + timedelta(seconds=delay or 1), cursor, last, bool(updates and not error), now, channel['id']))

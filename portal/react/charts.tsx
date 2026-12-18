@@ -7,7 +7,7 @@ import land from 'world-atlas/land-110m.json';
 import type { Inspect, Point, Site, Snapshot } from './types';
 import { label, time } from './types';
 
-const series = [['submitted','Submitted'],['received','Received'],['failed','Failed attempts']] as const;
+const series = [['submitted','Submitted'],['received','Received'],['failed','Failed or unknown attempts']] as const;
 const mapProjection=geoEquirectangular().scale(71).translate([250,124]).precision(0.6);
 const mapPath=geoPath(mapProjection);
 const geometry=land as unknown as Topology<{land:GeometryCollection}>;
