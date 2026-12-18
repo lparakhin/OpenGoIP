@@ -22,6 +22,8 @@ The [PDP worker](stage_reports/15_RESULT_EN.md#pdp-recovery-after-a-goip-output-
 
 On eligible G610 and M26 lines, [automatic IPv4 activation](stage_reports/15_RESULT_EN.md#gprs-attachment-before-automatic-ipv4-activation) can request GPRS attachment once per registration. It verifies the packet service before it changes a PDP context. The portal distinguishes a modem error from an invalid reply. Live verification remains open.
 
+The [M26 PDP check](stage_reports/15_RESULT_EN.md#m26-pdp-reports-and-edit-options) preserves confirmed states and addresses if the final query for supported types fails. It can recover one pair of plain context errors on a registered and attached modem. The portal shows separate times for the automatic check and the modem report. Hardware verification remains open.
+
 Schema 62 adds an administrator warning for [SMS queue failures](INTEGRATIONS_EN.md#integration-history). The installer detects an existing PPTP socket before it validates device networks. The SMS Server reports unreadable credentials in **Device connections**.
 
 The native SMS Server uses schema 61 to [check roaming](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines) once per continuous registration on idle G610 and M26 lines. See the [stage report](stage_reports/15_RESULT_EN.md#one-roaming-check-per-registration) for coverage and limits.

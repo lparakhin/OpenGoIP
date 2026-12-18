@@ -3,12 +3,14 @@
 
 def settings(db, line, report):
     row = db.execute(
-        'SELECT enabled,roaming,started_at::text AS started_at,COALESCE(lease_until>clock_timestamp(),FALSE) AS busy,'
+        'SELECT enabled,roaming,started_at,COALESCE(lease_until>clock_timestamp(),FALSE) AS busy,'
         'CASE WHEN lease_until<=clock_timestamp() THEN '
         "'The automatic PDP session expired. Refresh packet data.' ELSE reason END AS reason "
         'FROM line_pdp_defaults WHERE line_id=? AND binding_id=? AND binding_generation=?',
         (line, report['binding_id'], report['generation']),
     ).fetchone()
+    if row and row['started_at']:
+        row['started_at'] = row['started_at'].isoformat()
     return row or dict(enabled=True, roaming=False, busy=False, started_at=None, reason=None)
 
 

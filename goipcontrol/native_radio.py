@@ -167,6 +167,7 @@ class NativeRadio:
         if automatic:
             request = {'target': 'pdp', 'action': 'read'}
             pdp = packet_data.Exchange(request, automatic=True, roaming=roaming,
+                                       m26=profile == sms_profiles.GHSFVT_M26_BENCH,
                                        detached=report['line_packet_attached'] is False)
             run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
                       request, pdp.commands, now + SESSION_SECONDS, now + 12, now + KEEPALIVE_SECONDS, pdp=pdp)
@@ -217,7 +218,7 @@ class NativeRadio:
             if request['action'] == 'apply':
                 previous = db.execute('SELECT observation FROM line_radio_results WHERE job_id=?',
                                       (request['snapshot'],)).fetchone()['observation']
-            pdp = packet_data.Exchange(request, previous)
+            pdp = packet_data.Exchange(request, previous, m26=record['profile_id'] == sms_profiles.GHSFVT_M26_BENCH)
             commands = pdp.commands
         else:
             commands = radio_wire.commands(request, queccell=record['profile_id'] == sms_profiles.GHSFVT_M26_BENCH)
@@ -295,15 +296,13 @@ class NativeRadio:
         run.deadline = monotonic() + 4
         return (run.packet(b'ATSTOP'),)
 
-    def interrupt_pdp(self, run, received=None):
-        """Do not interpret data beyond a gap, even if it ends in OK."""
+    def interrupt_pdp(self, run, received=None, *, problem=None):
+        """Do not interpret incomplete or ambiguous output, even if it ends in OK."""
         pdp = run.pdp
-        detail = pdp.interruption(run.command, run.next_count, received)
-        if run.command.startswith(packet_data.ADDRESS_QUERY):
-            # The state is already verified. Only the optional IP is missing.
-            outcome = pdp.address_timeout(run.command)
-            if received is not None:
-                pdp.report['transport_note'] = (pdp.report.get('transport_note', '') + ' ' + detail).strip()
+        detail = pdp.interruption(run.command, run.next_count, received, problem=problem)
+        if pdp.optional_probe(run.command) or run.command.startswith(packet_data.ADDRESS_QUERY):
+            # Stop on a gap. It cannot invalidate earlier, complete replies.
+            outcome = pdp.incomplete_optional(run.command, detail, timeout=received is None and problem is None)
             run.observation = {**pdp.report, '_sms_epoch': run.epoch}
             return self.close(run, *outcome)
         # A new AT session needs a positive STOP acknowledgement. Never
@@ -524,19 +523,27 @@ class NativeRadio:
                 try:
                     fragment, run.pdp_tail = radio_wire.pdp_fragment(run.command, run.pdp_tail, fragment)
                 except ValueError:
-                    return self.fail(db, run, 'unknown', 'The PDP response exceeded the line limit.')
-            for kind, line in radio_wire.read_lines(run.command, fragment):
+                    return self.interrupt_pdp(run, problem='line length limit exceeded')
+            for kind, line in radio_wire.read_lines(run.command, fragment, pdp=run.pdp is not None):
                 if kind == 'echo':
                     run.echo = True
                 elif not run.echo:
                     continue
+                elif kind == 'other_command':
+                    # The gateway also emits write: records for its own
+                    # commands. Their final results cannot confirm ours.
+                    return self.interrupt_pdp(run, problem='another gateway command preceded the final result')
                 elif kind == 'data':
                     if len(run.lines) >= MAX_LINES:
+                        if run.pdp:
+                            return self.interrupt_pdp(run, problem='response line count limit exceeded')
                         return self.fail(db, run, 'unknown', 'The modem response exceeded the output limit.')
                     run.lines.append(line)
                 elif run.pdp:
                     outcome = run.pdp.reply(run.command, run.lines, line if kind == 'error' else None)
                     if outcome:
+                        if run.pdp.retry_context_read():
+                            run.pdp_interruption = 'AT+CGDCONT? and AT+CGACT? both returned ERROR.'
                         run.observation = {**run.pdp.report, '_sms_epoch': run.epoch}
                         return self.close(run, *outcome)
                     return self.step(db, run)

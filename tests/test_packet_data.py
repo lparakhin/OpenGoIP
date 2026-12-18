@@ -50,6 +50,97 @@ class PacketDataTests(unittest.TestCase):
     define = [('AT+CGDCONT=1,"IP",""', [])]
     address = [('AT+CGPADDR=1', ['+CGPADDR: 1,10.0.0.1'])]
 
+    def test_pdp_final_results_and_foreign_commands_do_not_expose_values(self):
+        fragment, tail = radio_wire.pdp_fragment(pdp.DEFINITIONS, b'', b'+CME ERROR: ')
+        self.assertFalse(fragment)
+        fragment, tail = radio_wire.pdp_fragment(pdp.DEFINITIONS, tail, b'107')
+        self.assertFalse(tail)
+        self.assertEqual(list(radio_wire.read_lines(pdp.DEFINITIONS, fragment, pdp=True)), [('error', '+CME ERROR: 107')])
+        for data, result in [(b'ERROR', 'ERROR'), (b'NO CARRIER', 'NO CARRIER'),
+                             (b'+CMS ERROR: 304', '+CMS ERROR: 304'),
+                             (b'+CME ERROR: private data', '+CME ERROR')]:
+            self.assertEqual(list(radio_wire.read_lines(pdp.DEFINITIONS, data, pdp=True)), [('error', result)])
+        payload, tail = radio_wire.pdp_fragment(pdp.DEFINITIONS, b'', b'write:AT+OTHER=secret')
+        self.assertFalse(tail)
+        self.assertEqual(list(radio_wire.read_lines(pdp.DEFINITIONS, payload, pdp=True)), [('other_command', '')])
+
+    def test_m26_existing_ipv4_and_empty_list_have_different_requirements(self):
+        steps = self.visited + self.off + self.visited + self.activate + self.on + self.address
+        _, result = self.exchange(steps, m26=True, automatic=True, roaming=True)
+        self.assertEqual(result[0], 'succeeded')
+        _, result = self.exchange(self.visited, m26=True, automatic=True)
+        self.assertIn('roaming is off', result[1])
+        prefix = self.home + self.empty * 2
+        _, result = self.exchange(prefix + [(pdp.CAPABILITIES, [], 'ERROR')], automatic=True, m26=True)
+        self.assertEqual(result[0], 'failed')
+        _, result = self.exchange(prefix + self.caps + self.home + self.define + self.off
+                                  + self.home + self.activate + self.on + self.address, automatic=True, m26=True)
+        self.assertEqual(result[0], 'succeeded')
+
+    def test_m26_transitional_packet_service_is_checked_once_and_diagnosed(self):
+        transition = [self.home[0], (pdp.REGISTRATION, ['+CGREG: 2,2'])]
+        _, result = self.exchange(transition + self.home + self.on, automatic=True, m26=True)
+        self.assertEqual(result[0], 'succeeded')
+        _, result = self.exchange(transition * 2, automatic=True, m26=True)
+        self.assertIn('CGREG 2, CGATT 1', result[1])
+        self.assertNotIn('denied', result[1])
+        _, result = self.exchange([self.home[0], (pdp.REGISTRATION, [], 'ERROR')], automatic=True, m26=True)
+        self.assertIn('CGREG unknown, CGATT 1', result[1])
+        self.assertIn('AT+CGREG? (ERROR)', result[1])
+        _, result = self.exchange([self.home[0], (pdp.REGISTRATION, ['+CGREG: 3,3,,,,,0,14'])],
+                                  automatic=True, m26=True)
+        self.assertIn('denied', result[1])
+        self.assertIn('Cause 14', result[1])
+
+    def test_m26_retry_is_limited_to_two_plain_context_errors(self):
+        command = {'target': 'pdp', 'action': 'read'}
+        for error, lines, retry in [('ERROR', [], True), ('NO CARRIER', [], False),
+                                    ('ERROR', ['+CGDCONT: 1,"IP",""'], False),
+                                    ('+CME ERROR: 4', [], False), ('+CMS ERROR', [], False)]:
+            query = pdp.Exchange(command, automatic=True, m26=True)
+            pair = [(pdp.DEFINITIONS, lines, error), (pdp.STATES, [], 'ERROR')]
+            self.assertEqual(self.feed(query, self.home + pair)[0], 'unknown')
+            self.assertEqual(query.retry_context_read(), retry)
+            if retry:
+                fresh = query.recovery('Two errors.')
+                self.assertEqual(self.feed(fresh, self.home + pair)[0], 'unknown')
+                self.assertFalse(fresh.retry_context_read())
+                self.assertFalse(fresh.commands)
+        change = pdp.Exchange(command, automatic=True, m26=True)
+        errors = [(pdp.DEFINITIONS, [], 'ERROR'), (pdp.STATES, [], 'ERROR')]
+        self.feed(change, self.home + self.off + self.home + self.activate + errors)
+        self.assertTrue(change.retry_context_read())
+        verify = change.recovery('Two errors.')
+        self.assertEqual(self.feed(verify, self.home[::-1] + self.off * 2)[0], 'unknown')
+        self.assertFalse(verify.commands)
+
+    def test_m26_optional_type_error_preserves_address_and_blocks_apn_edit(self):
+        report, result = self.exchange(self.visited[::-1] + self.on + self.address +
+                                       [(pdp.CAPABILITIES, [], '+CME ERROR: 4')], m26=True)
+        self.assertEqual(result[0], 'succeeded')
+        self.assertEqual(report['contexts'][0]['addresses'], ['10.0.0.1'])
+        self.assertTrue(report['contexts_complete'])
+        self.assertFalse(report['supported'])
+        self.assertIsNone(pdp.change_issue(dict(mode='deactivate', cid=1), report))
+        self.assertTrue(pdp.change_issue(dict(mode='configure', cid=2, pdp_type='IP'), report))
+
+    def test_m26_recheck_revalidates_roaming_and_stops_after_an_attach(self):
+        pair = [(pdp.DEFINITIONS, [], 'ERROR'), (pdp.STATES, [], 'ERROR')]
+        for prefix in ([], self.detached + self.attach):
+            change = pdp.Exchange({'target': 'pdp', 'action': 'read'}, automatic=True, m26=True)
+            self.assertEqual(self.feed(change, prefix + self.home + pair)[0], 'unknown')
+            self.assertTrue(change.retry_context_read())
+            fresh = change.recovery('Two errors.')
+            if prefix:
+                status, reason = self.feed(fresh, self.home[::-1] + self.off)
+                self.assertEqual(status, 'unknown')
+                self.assertIn('No PDP activation was sent', reason)
+            else:
+                status, reason = self.feed(fresh, self.visited)
+                self.assertEqual(status, 'failed')
+                self.assertIn('roaming is off', reason)
+            self.assertFalse(fresh.commands)
+
     def test_lost_apn_reply_requires_matching_definition_and_hides_arguments(self):
         read = self.home[::-1] + self.caps
         previous, _ = self.exchange(read + self.off)

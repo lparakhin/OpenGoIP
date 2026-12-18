@@ -70,7 +70,7 @@ function icon(type='grid'){const paths={grid:'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H
 function requestKey(){return [...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...(['POST','PATCH','DELETE'].includes(options.method)?{'Idempotency-Key':requestKey()}:{}),...(options.headers||{})}});const body=await res.json();if(!res.ok){if(res.status===401&&path!=='login')showLogin();throw Object.assign(Error(body.error||'Server error'),{status:res.status});}return body;}
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6500);}
-function date(value){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(value));}catch{return value;}}
+function date(value,seconds=false){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:seconds===true?'2-digit':undefined,timeZone:'Europe/Moscow'}).format(new Date(value));}catch{return value;}}
 function badge(value){let cls=['online','sent','delivered','running','active','present','registered','registered_home','registered_roaming','bound','recent_registration'].includes(value)?'good':['starting','stopping','waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation','awaiting_sim_report'].includes(value)?'warn':['failed','offline','not_registered','denied','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
 function route(){const key=location.hash.slice(1).split('?')[0];return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
 function editable(collection){return me&&me.role!=='viewer'&&(!['devices','sims','groups','configs','schedules','contacts','templates','webhooks','users'].includes(collection)||me.role==='admin');}
@@ -3110,7 +3110,9 @@ function pdpResults(report,editable){
     ${attached===false&&stat===0?'<p role="status">No packet registration. Check that GPRS Registration is enabled in the GoIP SIM settings.</p>':''}
     ${report.transport_note?`<p class="muted" role="status">${esc(report.transport_note)}</p>`:''}
     ${warnings.length?`<p role="alert">Unavailable modem data · ${esc(warnings.join(', '))}</p>`:''}
-    ${contexts.some(item=>item.active)?'<p class="muted">Deactivate a context before you edit its APN.</p>':''}
+    ${!report.contexts_complete?'<p role="status">Incomplete PDP report. Select Refresh before you change a context.</p>':
+      !Object.keys(supported).length?'<p class="muted">APN editing is unavailable. Select Refresh to read the supported PDP types.</p>':
+      contexts.some(item=>item.active)?'<p class="muted">Deactivate a context before you edit its APN.</p>':''}
     ${contexts.map(item=>{
       const {cid,active,apn,pdp_type:type,addresses,address_note,definition_addresses}=item;
       const fallback=active&&!addresses.length&&definition_addresses?.length;
@@ -3156,7 +3158,7 @@ function showPacketData(section,state,busy){
     roaming.checked=policy.roaming;
     enabled.disabled=Boolean(busy)||state.reads.size>0;
     roaming.disabled=enabled.disabled||!policy.enabled;
-    let status=policy.reason?'Last automatic check · '+policy.reason:'';
+    let status=policy.reason?['Last automatic check',policy.started_at&&date(policy.started_at,true),policy.reason].filter(Boolean).join(' · '):'';
     if(policy.enabled&&!policy.started_at&&!policy.busy){
       const gateway=data.gateway_report;
       if(gateway?.registration==='not_registered')status='Waiting for GSM registration.';
@@ -3168,11 +3170,12 @@ function showPacketData(section,state,busy){
   }
   card.querySelector('[data-pdp-refresh]').disabled=!available||Boolean(busy)||state.reads.size>0;
   const progress=({activate:'Activating PDP…',deactivate:'Deactivating PDP…',configure:'Saving APN…'})[pending?.mode];
+  const result=[latest?.observed_at&&'Modem · '+date(latest.observed_at,true),
+    latest?.status!=='succeeded'&&latest?.reason].filter(Boolean).join(' · ');
   message.classList.toggle('line-radio-searching',Boolean(pending||waiting));
   setRadioText(message,loadError||data?.reason||pdp.error||progress||
     (pending?.action==='automatic'?'Checking automatic IPv4 activation…':pending?.action==='defaults'?'Saving preferences…':'')||
-    (pending||waiting?'Reading packet data…':latest?.status==='succeeded'&&latest.observation?
-      'Modem · '+date(latest.observed_at):latest?.reason||'Refresh to read the current settings.'));
+    (pending||waiting?'Reading packet data…':result||'Refresh to read the current settings.'));
   // Keep the last confirmed switch position during a change. Never show an optimistic result.
   if(available&&pending?.action==='apply'&&pdp.rendered){
     for(const input of output.querySelectorAll('input,button,select'))input.disabled=true;

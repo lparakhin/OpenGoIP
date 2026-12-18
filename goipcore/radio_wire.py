@@ -68,7 +68,7 @@ def pdp_fragment(command, tail, payload):
     """Reassemble consecutive AT output fragments within one PDP command."""
     # Some gateways send one line per datagram without a trailing CR/LF.
     # A new record or final result then terminates the previous data line.
-    if tail and tail not in (b'AT', b'write:AT') and (payload.startswith((b'+', b'write:')) or
+    if tail and tail not in (b'AT', b'write:AT', b'GETCMD:AT') and (payload.startswith((b'+', b'write:', b'GETCMD:')) or
                  payload.split(b'\r', 1)[0].split(b'\n', 1)[0].strip() in (b'OK', b'ERROR', b'NO CARRIER')):
         tail += b'\r\n'
     data = tail + payload
@@ -76,16 +76,19 @@ def pdp_fragment(command, tail, payload):
     last = data[boundary:].strip()
     # GETCMD is a separate queue receipt. Do not join it to the modem echo
     # or consider it proof that the modem executed the command.
-    if (not last or last in (b'OK', b'ERROR', b'NO CARRIER', command.encode(),
-                             b'write:' + command.encode(), b'GETCMD:' + command.encode())
-            or last.startswith((b'+CME ERROR:', b'+CMS ERROR:'))):
+    token = command.encode()
+    write = b'write:' + token
+    extended = last.startswith((b'+CME ERROR:', b'+CMS ERROR:'))
+    if (not last or last in (b'OK', b'ERROR', b'NO CARRIER', token, write, b'GETCMD:' + token)
+            or (extended and last.partition(b':')[2].strip())
+            or (last.startswith(b'write:AT') and not write.startswith(last))):
         return data, b''
     if len(data) - boundary > 2048:
         raise ValueError('PDP line too long')
     return data[:boundary], data[boundary:]
 
 
-def read_lines(command, payload):
+def read_lines(command, payload, *, pdp=False):
     """Keep only lines associated with the selected radio command."""
     prefixes = {'AT+COPS=?': ('+COPS:', '('), 'AT+COPS?': ('+COPS:',), 'AT+CREG?': ('+CREG:',),
                 'AT+QLOCKF?': ('+QLOCKF:',), 'AT+QLOCKF=?': ('+QLOCKF:',), 'AT+QENG?': ('+QENG:',),
@@ -100,9 +103,17 @@ def read_lines(command, payload):
         elif line == 'OK':
             yield 'ok', ''
         elif line in ('ERROR', 'NO CARRIER') or line.startswith(('+CME ERROR:', '+CMS ERROR:')):
-            yield 'error', line if re.fullmatch(r'\+CME ERROR:\s*[0-9]{1,5}', line) else ''
+            if pdp:
+                # Only expose fixed result names and numeric codes. Extended
+                # error text can include arbitrary modem output.
+                code = re.fullmatch(r'(\+CM[ES] ERROR):\s*([0-9]{1,5})', line)
+                yield 'error', f'{code[1]}: {code[2]}' if code else line.partition(':')[0]
+            else:
+                yield 'error', line if re.fullmatch(r'\+CME ERROR:\s*[0-9]{1,5}', line) else ''
         elif line in (command, 'write:' + command):
             yield 'echo', ''
+        elif pdp and line.startswith('write:AT'):
+            yield 'other_command', ''
 
 
 def scans_operators(lines):
