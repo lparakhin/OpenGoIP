@@ -13432,6 +13432,529 @@
         }
       }
     },
+    "/api/v1/vowifi-lines": {
+      "get": {
+        "summary": "List virtual lines, free SIMs and IMS workers",
+        "description": "HTTPS administrators only. Does not contact cards or networks.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": ""
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "description": ""
+                          },
+                          "generation": {
+                            "type": "integer"
+                          },
+                          "sim_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+                          },
+                          "kind": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+                          },
+                          "state": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": ""
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "available": {
+                            "type": "boolean"
+                          },
+                          "worker": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": []
+                      }
+                    },
+                    "cards": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": ""
+                          },
+                          "label": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": ""
+                          },
+                          "kind": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": ""
+                          }
+                        },
+                        "required": []
+                      }
+                    },
+                    "workers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": ""
+                      }
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "cards",
+                    "workers"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": []
+      },
+      "post": {
+        "summary": "Manage a VoWiFi line or request IMS registration",
+        "description": "HTTPS administrators only. Assignment reserves a SIM. Only register queues an IMS session. Disconnect stops the local tunnel. Refresh the list to check the operator result.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "minLength": 1
+                    },
+                    "action": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "action"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "create"
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "assign"
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "sim_id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "id",
+                      "generation",
+                      "sim_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "release"
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "id",
+                      "generation"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "register"
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "id",
+                      "generation"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "disconnect"
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "id",
+                      "generation"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "delete"
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "id",
+                      "generation"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/lines/{id}/radio": {
       "get": {
         "summary": "Inspect GoIP-1 line radio controls",

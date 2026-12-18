@@ -139,6 +139,14 @@ class Agent:
     def valid(self, reader, fence):
         return reader.owner == fence and self.connection == fence.connection and self.clock() < reader.deadline
 
+    def renew(self, fence, budget):
+        self.poll()
+        with self._state:
+            reader = self.readers.get(fence.reader)
+            if not reader or not self.valid(reader, fence) or not reader.ready or not 1 <= budget <= 60000:
+                raise PcscError('stale')
+            reader.deadline = self.clock() + budget / 1000
+
     def release(self, fence):
         with self._state:
             reader = self.readers.get(fence.reader)

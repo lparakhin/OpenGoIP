@@ -1,0 +1,171 @@
+"""Administrative virtual lines. An assignment never initiates IMS registration."""
+
+import json
+
+from portal.db import uid
+from portal.inventory import require_admin
+from portal.resources import APIError, audit
+
+from .binding_management import require_available_sim
+from .network_store import fingerprint
+
+ROOT = '/api/v1/vowifi-lines'
+KINDS = ('software_sim', 'pcsc_reader', 'dbl_sim_bank')
+ACTIONS = {'create': {'name'}, 'assign': {'sim_id'}, 'release': set(), 'register': set(),
+           'disconnect': set(), 'delete': set()}
+CARD = """
+SELECT s.id,s.label,s.imsi,s.iccid,s.source_id,s.slot_id,s.enabled,s.auto_discovered,
+       COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL THEN 'dbl_sim_bank' END) AS kind,
+       COALESCE(src.enabled,1)=1 AND s.enabled=1 AND
+       CASE WHEN src.kind='software_sim' THEN COALESCE(p.enabled,FALSE) ELSE TRUE END AS available,
+       p.revision,p.credential_version,p.mnc_length,p.smsc,
+       c.wire_id,n.connection_id,n.generation AS slot_generation,
+       a.id AS agent,a.connection_epoch,r.id AS reader,r.card_epoch
+FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id
+LEFT JOIN softsim_profiles p ON p.sim_id=s.id AND p.source_id=src.id
+LEFT JOIN slots sl ON sl.id=s.slot_id
+LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.ordinal AND c.role=1
+LEFT JOIN simbank_native_slots n ON n.slot_id=sl.id AND n.generation=c.generation
+  AND n.presence='present' AND n.power='on'
+LEFT JOIN pcsc_readers r ON r.source_id=src.id AND r.sim_id=s.id AND r.state='present'
+LEFT JOIN pcsc_agents a ON a.id=r.agent_id AND a.connected AND NOT a.revoked AND a.group_id=src.group_id
+  AND a.last_seen>clock_timestamp()-interval '12 seconds'
+"""
+
+
+def ready_workers(db):
+    return {r['kind'] for r in db.execute('SELECT kind FROM vowifi_workers WHERE available_until>clock_timestamp()')}
+
+
+def read(db, user):
+    require_admin(user)
+    workers = ready_workers(db)
+    cards = {r['id']: r for r in db.execute(CARD + ' ORDER BY s.label,s.id')}
+    busy = {r['sim_id'] for r in db.execute("SELECT sim_id FROM bindings WHERE desired_state<>'released'")}
+    lines = []
+    for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,'
+                           "(lease_until<=clock_timestamp() OR (state='queued' AND updated_at<clock_timestamp()-"
+                           "interval '60 seconds')) AS expired FROM vowifi_lines ORDER BY name,id"):
+        card = cards.get(line['sim_id'], {})
+        busy.add(line['sim_id'])
+        if line.pop('expired'):
+            # expire() fences the old worker before it evaluates the next mutation.
+            line['generation'] += 1
+            line.update(state='unknown', reason='Worker heartbeat expired. Check the operator session.')
+        kind = card.get('kind')
+        lines.append(dict(line, updated_at=line['updated_at'].isoformat(), label=card.get('label'),
+                          kind=kind, worker=kind in workers, available=bool(card.get('available'))))
+    choices = [{'id': c['id'], 'label': c['label'], 'kind': c['kind']} for c in cards.values()
+               if c['available'] and c['kind'] in KINDS and c['id'] not in busy]
+    return {'items': lines, 'cards': choices, 'workers': sorted(workers)}
+
+
+def select_card(db, ident):
+    card = db.execute(CARD + ' WHERE s.id=? FOR UPDATE OF s', (ident,)).fetchone()
+    if not card or not card['available'] or card['kind'] not in KINDS:
+        raise APIError(409, 'Select an enabled SoftSIM, SIM Bank card or PC/SC card.')
+    require_available_sim(db, card)
+    if db.execute("SELECT 1 FROM bindings WHERE sim_id=? AND desired_state<>'released'", (ident,)).fetchone():
+        raise APIError(409, 'Release the GoIP assignment first.')
+    for table in ('pcsc_leases', 'simbank_card_leases', 'softsim_sessions'):
+        if db.execute(f'SELECT 1 FROM {table} WHERE sim_id=? AND ended_at IS NULL AND expires_at>clock_timestamp()',
+                      (ident,)).fetchone():
+            raise APIError(409, 'The SIM still has a card session.')
+    return card
+
+
+def expire(db):
+    db.execute("UPDATE vowifi_lines SET state='unknown',reason='Session interrupted. Check before you register again.',"
+               "owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),generation=generation+1 "
+               "WHERE lease_until<=clock_timestamp() OR (state='queued' AND updated_at<clock_timestamp()-interval '60 seconds')")
+
+
+def change(db, body):
+    action = body['action']
+    if action == 'create':
+        name = body['name'].strip()
+        if not name or len(name) > 64 or not name.isprintable():
+            raise APIError(422, 'Enter a line name with up to 64 characters.')
+        ident = uid()
+        if not db.execute('INSERT INTO vowifi_lines(id,name) VALUES(?,?) ON CONFLICT DO NOTHING',
+                          (ident, name)).rowcount:
+            raise APIError(409, 'This line name is in use.')
+        return ident
+
+    ident = body['id']
+    line = db.execute('SELECT * FROM vowifi_lines WHERE id=? FOR UPDATE', (ident,)).fetchone()
+    if not line:
+        raise APIError(404, 'VoWiFi line not found.')
+    if body['generation'] != line['generation']:
+        raise APIError(409, 'The line changed. Refresh the list.')
+    sim = line['sim_id']
+    state = 'idle'
+    snapshot = None
+    if action == 'disconnect':
+        if line['owner']:
+            state = 'stopping'
+        elif line['state'] != 'queued':
+            raise APIError(409, 'No active session.')
+    elif line['owner'] or line['state'] == 'queued':
+        raise APIError(409, 'Stop the session first.')
+    elif action == 'delete':
+        if sim:
+            raise APIError(409, 'Release the SIM first.')
+        db.execute('DELETE FROM vowifi_lines WHERE id=?', (ident,))
+        return ident
+    elif action == 'assign':
+        if sim:
+            raise APIError(409, 'Release the current SIM first.')
+        sim = body['sim_id']
+        select_card(db, sim)
+    elif not sim:
+        raise APIError(409, 'Assign a SIM first.')
+    elif action == 'release':
+        sim = None
+    elif action == 'register':
+        card = db.execute(CARD + ' WHERE s.id=?', (sim,)).fetchone()
+        if not card['available'] or card['kind'] not in ready_workers(db):
+            raise APIError(409, 'Check the SIM and the VoWiFi worker.')
+        if not (card['imsi'] or card['iccid']):
+            raise APIError(409, 'Identify the SIM before registration.')
+        if card['kind'] == 'pcsc_reader' and not card['agent']:
+            raise APIError(409, 'Identify the current PC/SC card on the connected agent first.')
+        if card['kind'] == 'dbl_sim_bank' and not card['connection_id']:
+            raise APIError(409, 'Connect the assigned bank slot first.')
+        snapshot = fingerprint(card)
+        state = 'queued'
+    db.execute('UPDATE vowifi_lines SET sim_id=?,state=?,generation=generation+1,reason=NULL,'
+               'card_snapshot=?,updated_at=clock_timestamp() WHERE id=?', (sim, state, snapshot, ident))
+    return ident
+
+
+def write(db, user, body, idem):
+    require_admin(user)
+    if not idem or len(idem) > 200:
+        raise APIError(400, 'Required: Idempotency-Key')
+    action = body.get('action')
+    if not isinstance(action, str) or action not in ACTIONS:
+        raise APIError(422, 'Invalid VoWiFi operation.')
+    keys = ACTIONS[action] | ({'id', 'generation'} if action != 'create' else set())
+    if set(body) != keys | {'action'} or any(not isinstance(body[k], str) for k in keys - {'generation'}) or (
+            'generation' in keys and type(body['generation']) is not int):
+        raise APIError(422, 'Invalid VoWiFi fields.')
+    key = (user['id'], 'POST' + ROOT, idem)
+    mark = fingerprint(body)
+    with db.write_transaction():
+        actor = db.execute("SELECT id,username FROM users WHERE id=? AND enabled=1 AND role='admin'",
+                           (user['id'],)).fetchone()
+        if not actor:
+            raise APIError(403, 'Administrator permissions are required.')
+        saved = db.execute('SELECT fingerprint,response FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
+                           key).fetchone()
+        if saved:
+            if mark != saved['fingerprint']:
+                raise APIError(409, 'Idempotency-Key was used with different content.')
+            return json.loads(saved['response'])
+        expire(db)
+        ident = change(db, body)
+        audit(db, actor, 'vowifi.' + action, ident)
+        result = {'id': ident, 'action': action}
+        db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)', (*key, mark, json.dumps(result)))
+        return result

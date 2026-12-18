@@ -169,6 +169,34 @@ class PcscBrokerTests(SimFixture):
         self.assertFalse(self.node()['connected'])
         self.assertTrue(self.driver.cancelled)
 
+    def test_vowifi_reader_lease_and_replacement(self):
+        from goipcontrol import vowifi_worker as ims
+        from goipcontrol.vowifi_cards import Reader, Interrupted
+
+        self.attach()
+        first = self.identify(1)
+        path = 'vowifi-lines'
+        ident = self.post(path, {'action': 'create', 'name': 'Reader line'})['id']
+        self.post(path, {'action': 'assign', 'sim_id': self.pcsc_sim, 'id': ident, 'generation': 1})
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sims SET imsi='001010123456789' WHERE id=?", (self.pcsc_sim,))
+            ims.claim(db, ['pcsc_reader'])
+            self.post(path, {'action': 'register', 'id': ident, 'generation': 2})
+            line = ims.claim(db, ['pcsc_reader'])
+        reader = Reader(self.settings, line, self.broker)
+        self.assertEqual(reader.reset(), self.driver.info_value.atr)
+        reader.renew()
+        self.driver.answers = b'\x61\x10'
+        select = bytes.fromhex('00a40004023f0000')
+        self.assertEqual(reader.transmit(select), self.driver.answers)
+        self.assertEqual(self.driver.sent, [('Reader 1', select[:-1])])
+        self.driver.states['Reader 1'] = ReaderState(True, True, 13)
+        wait_until(lambda: self.reader()['card_epoch'] > first)
+        with self.assertRaises(PcscError):
+            reader.renew()
+        with self.assertRaises(Interrupted):
+            ims.checkpoint(self.settings, line, 'card')
+
     def test_binding_t0_exchange_unknown_and_reconnect(self):
         stop, _ = self.attach()
         self.identify(1)

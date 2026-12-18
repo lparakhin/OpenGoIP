@@ -122,6 +122,7 @@ class Session:
     notify_unbound: bool = False
     bank_update: asyncio.Event | None = field(default=None, repr=False)
     bank_requires_registration: bool = False
+    vowifi: object | None = field(default=None, repr=False)
     idle_binding: tuple[str, int] | None = None
     discovery_task: asyncio.Task | None = field(default=None, repr=False)
 
@@ -337,7 +338,7 @@ class NativeRelay:
             session.last_received_at = now
             route = self.routes.get(session.connection_id)
             if route is None:
-                if session.discovery_task is None:
+                if session.discovery_task is None and session.vowifi is None:
                     session.discovery_task = asyncio.create_task(self.discover_after_keepalive(session))
             elif session is route.bank and route.bank_wait_since is not None:
                 route.bank_wait_since = now
@@ -626,9 +627,13 @@ class NativeRelay:
         ) and (slot_matches(pair) or (identity_refresh and not (pair['bank_iccid'] or pair['bank_imsi']))))
 
     async def attach(self, session, command):
+        if session.vowifi is not None:
+            return False
         for pair in await asyncio.to_thread(self.candidates, session):
             line = self.sessions.get((wire.MODULE, pair['line_wire']))
             bank = self.sessions.get((wire.BANK, pair['bank_wire'])) if 'bank_wire' in pair else None
+            if bank and bank.vowifi is not None:
+                continue
             if not line or line.writer.is_closing() or ('bank_wire' in pair and (not bank or bank.writer.is_closing())):
                 continue
             # A quiet TCP socket can outlive the peer. Use fresh slot traffic
@@ -696,6 +701,8 @@ class NativeRelay:
         return False
 
     def expects_bank_atr(self, session):
+        if session and session.vowifi is not None:
+            return session.vowifi.resetting
         route = self.routes.get(session.connection_id) if session else None
         return route is None or (route.bank is session and not route.bank_data)
 
@@ -712,6 +719,9 @@ class NativeRelay:
         return None
 
     async def handle(self, session, frame, peer):
+        if session.role == wire.BANK and session.vowifi is not None and session.vowifi.receive(frame):
+            session.last_received_at = monotonic()
+            return
         route = self.physical_route(session)
         if route and frame.command in wire.RELAY_COMMANDS:
             await self.handle_physical(route, session, frame, peer)

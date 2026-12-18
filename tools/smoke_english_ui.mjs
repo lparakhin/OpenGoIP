@@ -105,7 +105,7 @@ try {
   assert.equal(document.querySelector('#login-error').textContent, 'Invalid username or password');
   form.elements.password.value = fixture.password;
   form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 25 : 20), 'navigation');
+  await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 26 : 20), 'navigation');
   const authOperations = window.describeCardExchange([
     {kind:'command',code:'A0 88 00 00 10'}, {kind:'status',code:'9F 0C'},
     {kind:'command',code:'00 88 00 80 11'}, {kind:'status',code:'61 0E'},

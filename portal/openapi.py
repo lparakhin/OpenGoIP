@@ -248,6 +248,34 @@ paths[toolkit_path]['post']['responses']['202'] = {
     'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},
 }
 
+wifi = '/api/v1/vowifi-lines'
+wifi_ops = []
+for action in ('create', 'assign', 'release', 'register', 'disconnect', 'delete'):
+    args = {'action': {'const': action}}
+    if action == 'create':
+        args['name'] = string(limit=64)
+    else:
+        args.update(id=string(), generation={'type': 'integer', 'minimum': 1})
+    if action == 'assign':
+        args['sim_id'] = string()
+    wifi_ops.append({**request(args, tuple(args)), 'additionalProperties': False})
+operation('get', wifi, 'List virtual lines, free SIMs and IMS workers',
+          description='HTTPS administrators only. Does not contact cards or networks.')
+operation('post', wifi, 'Manage a VoWiFi line or request IMS registration', {'oneOf': wifi_ops},
+          description='HTTPS administrators only. Assignment reserves a SIM. Only register queues an IMS session. '
+                      'Disconnect stops the local tunnel. Refresh the list to check the operator result.')
+wifi_card = {'id': string(), 'label': string(), 'kind': string()}
+wifi_line = {'id': string(), 'name': string(limit=64), 'generation': {'type': 'integer'},
+             'sim_id': refid(), 'kind': refid(), 'label': refid(), 'state': string(),
+             'reason': {'type': ['string', 'null']}, 'updated_at': {'type': 'string', 'format': 'date-time'},
+             'available': {'type': 'boolean'}, 'worker': {'type': 'boolean'}}
+paths[wifi]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'items': {'type': 'array', 'items': request(wifi_line)},
+    'cards': {'type': 'array', 'items': request(wifi_card)},
+    'workers': {'type': 'array', 'items': string()}}, ('items', 'cards', 'workers'))
+paths[wifi]['post']['responses']['200']['content']['application/json']['schema'] = request(
+    {'id': string(), 'action': string()}, ('id', 'action'))
+
 radio_path = '/api/v1/lines/{id}/radio'
 operation('get', radio_path, 'Inspect GoIP-1 line radio controls',
           description='Requires an HTTPS administrator session. Returns radio jobs, modem settings and the GSM '

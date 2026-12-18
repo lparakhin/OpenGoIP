@@ -16,9 +16,9 @@ MAX_FRAME = 8192
 LENGTH = struct.Struct('!I')
 HEADER = struct.Struct('!BBQQQQQIB')
 KINDS = ('HELLO', 'DESCRIBE', 'INVENTORY', 'WATCH', 'RESERVE', 'OPEN', 'RESET', 'EXCHANGE', 'CLOSE',
-         'RELEASE', 'HEARTBEAT', 'REVOKE', 'OK', 'ERROR')
+         'RELEASE', 'HEARTBEAT', 'REVOKE', 'OK', 'ERROR', 'RENEW')
 IDENTIFIER = re.compile(r'[A-Za-z0-9_-]{1,64}')
-FENCED = ('RESERVE', 'OPEN', 'RESET', 'EXCHANGE', 'CLOSE', 'RELEASE', 'REVOKE')
+FENCED = ('RESERVE', 'OPEN', 'RESET', 'EXCHANGE', 'CLOSE', 'RELEASE', 'REVOKE', 'RENEW')
 OUTCOMES = ('unknown', 'busy', 'busy_external', 'cancelled', 'absent', 'unavailable', 'unsupported',
             'card_changed', 'timeout', 'stale', 'invalid', 'service_offline', 'driver_error')
 

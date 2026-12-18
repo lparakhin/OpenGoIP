@@ -214,6 +214,9 @@ def edit(db, user, vault, profile, body):
 
 def change(db, user, vault, sim, operation, body):
     profile = profile_row(db, user, sim)
+    if operation in ('edit', 'remove', 'credentials') and db.execute(
+            'SELECT 1 FROM vowifi_lines WHERE sim_id=?', (sim,)).fetchone():
+        raise APIError(409, 'Release the VoWiFi assignment first.')
     expected = integer(body, 'expected_revision', None, 1, 2**31 - 1)
     if profile['revision'] != expected:
         raise APIError(409, 'The SoftSIM profile revision changed')

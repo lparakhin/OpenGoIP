@@ -1,0 +1,28 @@
+[Unit]
+Description=OpenGoIP VoWiFi registration for software SIMs
+After=network-online.target opengoip-migrate.service
+Requires=opengoip-migrate.service
+PartOf=opengoip.target
+ConditionPathExists=/opt/opengoip/vowifi/client.jar
+
+[Service]
+Type=exec
+User=opengoip
+Group=opengoip
+EnvironmentFile=/etc/opengoip/platform.env
+ExecStart=/opt/opengoip/current/bin/python -I -m goipcontrol.vowifi_worker
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LimitCORE=0
+UMask=0077
+
+[Install]
+WantedBy=opengoip.target

@@ -21,7 +21,7 @@ from portal.openapi import contract
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
 from . import card_diagnostics, channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
 from . import device_connections, device_setup, gateway_registration, network_api, remote_lease, softsim_api, subscription_api
-from . import operations, pptp_api, radio_api, toolkit_api
+from . import operations, pptp_api, radio_api, toolkit_api, vowifi
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
@@ -187,6 +187,13 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
                 raise APIError(403, 'PPTP management requires an HTTPS administrator session')
             return response(pptp_api.dispatch(db, settings, user, method, path, body,
                                               request.headers.get('idempotency-key')))
+        if path == vowifi.ROOT:
+            tls(request)
+            if method == 'GET':
+                return response(vowifi.read(db, user))
+            if method == 'POST':
+                return response(vowifi.write(db, user, body, request.headers.get('idempotency-key')))
+            raise APIError(405, 'Use GET or POST for VoWiFi lines.')
         if integration_api.handles(path):
             tls(request)
             auth.current_user(user)
