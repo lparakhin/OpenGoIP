@@ -130,7 +130,7 @@ def write(db, settings, user, line_id, body, idem):
             raise APIError(409, reason)
         if reason := radio_issue(db, line_id, validated):
             raise APIError(409, reason)
-        if db.execute("SELECT id FROM jobs WHERE target_id=? AND kind='radio.control' AND status=ANY(?)",
+        if db.execute("SELECT id FROM jobs WHERE target_id=? AND kind IN ('radio.control','toolkit.session') AND status=ANY(?)",
                       (line_id, list(PENDING))).fetchone():
             raise APIError(409, 'A radio operation is already pending on this line.')
         ident = job(db, actor, 'radio.control', line_id, validated)

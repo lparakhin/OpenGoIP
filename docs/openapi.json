@@ -12934,6 +12934,441 @@
         }
       }
     },
+    "/api/v1/lines/{id}/toolkit": {
+      "get": {
+        "summary": "Inspect the current physical SIM menu",
+        "description": "HTTPS administrators only. Reads decoded card observations without contacting the modem. Only the administrator who opened the active session can see the one-use prompt.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "epoch": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": ""
+                    },
+                    "event": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "menu": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": ""
+                            },
+                            "number": {
+                              "type": "integer"
+                            },
+                            "tag": {
+                              "type": "integer"
+                            },
+                            "type": {
+                              "type": "integer",
+                              "enum": [
+                                36,
+                                37
+                              ]
+                            },
+                            "qualifier": {
+                              "type": "integer"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 255
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "maxLength": 256,
+                                    "description": ""
+                                  }
+                                },
+                                "required": [
+                                  "id"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "items"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "pending_type": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "imsi": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "imsis": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": ""
+                      }
+                    },
+                    "status": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": ""
+                    },
+                    "state": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": ""
+                    },
+                    "enabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "prompt": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": ""
+                    },
+                    "expires": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "available"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Request or answer a SIM Toolkit menu",
+        "description": "HTTPS administrators only. Read starts an M26 session. Select uses the item ID supplied by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. A selection may change the IMSI or activate a paid service.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The listener will process the toolkit action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job_id": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "minLength": 1
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": ""
+                    }
+                  },
+                  "required": [
+                    "job_id"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolkitRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/lines/{id}/radio": {
       "get": {
         "summary": "Inspect GoIP-1 line radio controls",
@@ -33179,7 +33614,7 @@
           },
           "capabilities": {
             "type": "array",
-            "maxItems": 10,
+            "maxItems": 11,
             "items": {
               "type": "string",
               "enum": [
@@ -33192,7 +33627,8 @@
                 "device.config_backup",
                 "activity.call",
                 "call.dial",
-                "radio.control"
+                "radio.control",
+                "toolkit.session"
               ]
             }
           }
@@ -33663,6 +34099,107 @@
           }
         },
         "required": []
+      },
+      "ToolkitRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "",
+                "enum": [
+                  "read"
+                ],
+                "minLength": 1
+              },
+              "epoch": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "action",
+              "epoch"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "",
+                "enum": [
+                  "select"
+                ],
+                "minLength": 1
+              },
+              "epoch": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "",
+                "minLength": 1
+              },
+              "prompt": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "",
+                "minLength": 1
+              },
+              "item": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 255
+              }
+            },
+            "required": [
+              "action",
+              "epoch",
+              "prompt",
+              "item"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "",
+                "enum": [
+                  "close",
+                  "cancel",
+                  "back"
+                ],
+                "minLength": 1
+              },
+              "epoch": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "",
+                "minLength": 1
+              },
+              "prompt": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "action",
+              "epoch",
+              "prompt"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "RoamingPolicy": {
         "type": "object",

@@ -9,7 +9,7 @@ from time import monotonic
 
 from goipcore import radio_wire
 
-from . import sms_profiles
+from . import native_toolkit, sms_profiles
 from .external_auth import dispatch_allowed
 from .gateway_sim import binding_reports
 from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
@@ -129,6 +129,7 @@ class Run:
     format_changed: bool = False
     change_accepted: bool = False
     outcome: tuple | None = None
+    toolkit: native_toolkit.Session | None = None
 
     def packet(self, verb, command=None):
         ident = self.command_id if verb == b'ATCMD' else self.session_id
@@ -144,7 +145,7 @@ class NativeRadio:
 
     def begin(self, db, lease, admission, session_key, peer):
         record = db.execute(
-            "SELECT j.payload,p.profile_id,j.created_at::timestamptz+interval '60 seconds'>clock_timestamp() AS fresh "
+            "SELECT j.kind,j.payload,p.profile_id,j.created_at::timestamptz+interval '60 seconds'>clock_timestamp() AS fresh "
             'FROM jobs j JOIN job_plans p ON p.job_id=j.id WHERE j.id=?', (lease.job_id,),
         ).fetchone()
         session = admitted_session(db, admission, session_key)
@@ -153,7 +154,12 @@ class NativeRadio:
             change_status(db, lease.job_id, 'failed', 'A fresh SMS Server session with a valid radio password is required.')
             return ()
         request = json.loads(record['payload'])
-        if issue := radio_issue(db, admission.line_id, request):
+        toolkit = record['kind'] == 'toolkit.session'
+        if toolkit and not native_toolkit.current(db, admission.line_id, request):
+            issue = 'The physical SIM session changed.'
+        else:
+            issue = radio_issue(db, admission.line_id, request)
+        if issue:
             close_attempt(db, lease.attempt_id, 'failed', require_lease=True)
             change_status(db, lease.job_id, 'failed', issue)
             return ()
@@ -162,10 +168,13 @@ class NativeRadio:
         db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '285 seconds' WHERE id=?",
                    (lease.attempt_id,))
         now = monotonic()
-        commands = radio_wire.commands(request, queccell=record['profile_id'] == sms_profiles.GHSFVT_M26_BENCH)
+        commands = (('AT+QSTK?', 'AT+QSTKMM?') if toolkit else
+                    radio_wire.commands(request, queccell=record['profile_id'] == sms_profiles.GHSFVT_M26_BENCH))
         run = Run(lease.job_id, lease.attempt_id, admission, session_key, peer, session['epoch'], new_id(db),
                   request, deque(commands), now + SESSION_SECONDS,
                   now + 12, now + KEEPALIVE_SECONDS)
+        if toolkit:
+            run.toolkit = native_toolkit.Session()
         self.runs[run.session_id] = run
         return (run.packet(b'ATSTART'),)
 
@@ -181,6 +190,9 @@ class NativeRadio:
         ).fetchone()
         if not current:
             return False
+        if run.toolkit and (not native_toolkit.current(db, run.admission.line_id, run.request)
+                            or radio_issue(db, run.admission.line_id, run.request)):
+            return False
         session = admitted_session(db, run.admission, run.session_key)
         return (session is not None and session['epoch'] == run.epoch and
                 snapshot_matches(db, run.job_id) and dispatch_allowed(db, run.job_id))
@@ -190,6 +202,9 @@ class NativeRadio:
         attempt = db.execute('SELECT phase FROM job_attempts WHERE id=?', (run.attempt_id,)).fetchone()
         if not attempt or attempt['phase'] != 'dispatching':
             return ()
+        if run.toolkit:
+            db.execute("UPDATE line_toolkit_sessions SET prompt=NULL,menu=NULL,action=NULL,state='closed' WHERE job_id=?",
+                       (run.job_id,))
         if run.observation:
             db.execute('INSERT INTO line_radio_results(job_id,observation,observed_at) '
                        'VALUES(?,?::jsonb,COALESCE(?,clock_timestamp()))',
@@ -217,6 +232,10 @@ class NativeRadio:
             return 'The gateway did not confirm the AT session in time.'
         if run.pending:
             return 'The modem output has missing packets.'
+        if run.phase == 'prompt':
+            return 'The SIM menu expired.'
+        if run.phase == 'waiting':
+            return 'No further SIM request was confirmed. Check the current IMSI before selecting again.'
         if run.command == 'AT+COPS=0':
             return 'The modem did not confirm automatic operator selection in time.'
         if run.command in SETTING_QUERIES:
@@ -302,7 +321,7 @@ class NativeRadio:
             return self.step(db, run)
         if verb == b'ERROR' and status == b'PasswordError' and run.phase != 'closing':
             return self.finalize(db, run, 'failed', 'The gateway rejected the SMS Server password.')
-        if verb == b'ATALIVE' and status == b'Not_Start' and run.phase == 'command':
+        if verb == b'ATALIVE' and status == b'Not_Start' and run.phase in ('command', 'prompt', 'waiting'):
             return self.finalize(db, run, 'unknown', 'The gateway closed the AT session before the result.')
         return ()
 
@@ -348,6 +367,11 @@ class NativeRadio:
         while run.next_count in run.pending:
             fragment = run.pending.pop(run.next_count)
             run.next_count += 1
+            if run.toolkit:
+                packets = run.toolkit.output(self, db, run, fragment)
+                if packets:
+                    return packets
+                continue
             if run.phase != 'command':
                 continue
             for kind, line in radio_wire.read_lines(run.command, fragment):
@@ -392,7 +416,7 @@ class NativeRadio:
     def tick(self, db, *, recover):
         if recover:
             expired = db.execute(
-                "SELECT id FROM jobs WHERE kind='radio.control' AND status='queued' "
+                "SELECT id FROM jobs WHERE kind IN ('radio.control','toolkit.session') AND status='queued' "
                 "AND created_at::timestamptz<=clock_timestamp()-interval '60 seconds'"
             ).fetchall()
             for job in expired:
@@ -400,16 +424,23 @@ class NativeRadio:
         outgoing = []
         now = monotonic()
         for run in tuple(self.runs.values()):
-            if now < run.deadline and (run.phase != 'command' or now < run.keepalive):
+            interactive = run.phase in ('waiting', 'prompt')
+            if now < run.deadline and not interactive and (run.phase != 'command' or now < run.keepalive):
                 continue
             if not self.still_admitted(db, run):
                 self.finalize(db, run, 'unknown', 'The SMS Server session or job authorization changed.')
             elif now >= run.deadline and run.phase == 'closing':
                 self.finalize(db, run, *run.outcome)
             elif now >= run.deadline:
-                packets = self.fail(db, run, 'unknown', self.timeout_reason(run))
+                packets = (run.toolkit.close(self, db, run, 'unknown', self.timeout_reason(run))
+                           if run.toolkit else self.fail(db, run, 'unknown', self.timeout_reason(run)))
                 outgoing.extend((packet, run.peer) for packet in packets)
             else:
+                if interactive:
+                    packets = run.toolkit.tick(self, db, run)
+                    if packets or now < run.keepalive:
+                        outgoing.extend((packet, run.peer) for packet in packets)
+                        continue
                 run.keepalive = now + KEEPALIVE_SECONDS
                 outgoing.append((run.packet(b'ATALIVE'), run.peer))
         return outgoing

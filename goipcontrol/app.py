@@ -21,7 +21,7 @@ from portal.openapi import contract
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
 from . import card_diagnostics, channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
 from . import device_connections, device_setup, gateway_registration, network_api, remote_lease, softsim_api, subscription_api
-from . import operations, pptp_api, radio_api
+from . import operations, pptp_api, radio_api, toolkit_api
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
@@ -228,6 +228,15 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             content = user['role'] == 'admin' and request.scope['scheme'] == 'https'
             return response(card_diagnostics.line_trace(db, user, match[1], sim_id=query.get('sim_id'),
                                                         updates_dir=settings.card_diagnostics_dir if content else None))
+        if match := toolkit_api.ROUTE.fullmatch(path):
+            if request.scope['scheme'] != 'https' or wallboard is not None:
+                raise APIError(403, 'SIM Toolkit requires an HTTPS administrator session')
+            if method == 'GET':
+                return response(toolkit_api.read(db, settings, user, match[1]))
+            if method == 'POST':
+                return integration_response(toolkit_api.write(db, settings, user, match[1], body,
+                                                              request.headers.get('idempotency-key')), request_id)
+            raise APIError(405, 'Use GET or POST for SIM Toolkit')
         if match := radio_api.ROUTE.fullmatch(path):
             if request.scope['scheme'] != 'https' or wallboard is not None:
                 raise APIError(403, 'Radio control requires an HTTPS administrator session')

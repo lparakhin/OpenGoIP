@@ -13,6 +13,7 @@ from portal.resources import APIError, row
 
 from . import card_files, card_updates
 from .simbank_observations import matches_card
+from .toolkit_trace import ToolkitTrace
 
 
 TRACE_LIMIT = card_updates.TRACE_LIMIT
@@ -177,12 +178,14 @@ class TraceSnapshot(NamedTuple):
     items: tuple
     startup: tuple
     profile: dict | None
+    toolkit: dict | None
 
 
 class Trace:
     def __init__(self, *, headers_only=False):
         self.headers_only = headers_only
         self.profile = ProfileDownload()
+        self.toolkit = ToolkitTrace()
         self.items = deque(maxlen=TRACE_LIMIT)
         self.updates = deque(maxlen=TRACE_LIMIT)
         self.dirty = False
@@ -222,6 +225,7 @@ class Trace:
 
     def reset(self, *, local=False):
         self.profile = ProfileDownload()
+        self.toolkit = ToolkitTrace()
         self.phase = 'opaque'
         self.pending_select = None
         self.selected = self.selected_size = self.pending_write = None
@@ -250,6 +254,7 @@ class Trace:
             self.phase = 'startup'
 
     def command(self, data):
+        self.toolkit.command(data)
         self.profile.command(data, boundary=self.phase in ('startup', 'ready'))
         if self.phase in ('startup', 'pps') and data == DEFAULT_PPS:
             self.phase = 'pps'
@@ -301,7 +306,12 @@ class Trace:
         return True
 
     def response(self, data):
+        previous = self.profile.accepted
         self.profile.response(data)
+        if self.profile.accepted is not previous:
+            self.toolkit.start(data[-2:])
+        else:
+            self.toolkit.response(data)
         if self.phase == 'pps' and data == DEFAULT_PPS[1:]:
             self.phase = 'ready'
             self.add('from_card', 'pps', len(data), wire_data=data)
@@ -392,18 +402,18 @@ class Trace:
                 self.add('from_card', 'fragment', len(reply))
 
     def snapshot(self):
-        return TraceSnapshot(tuple(self.items), tuple(self.softsim_startup), self.profile.accepted)
+        return TraceSnapshot(tuple(self.items), tuple(self.softsim_startup), self.profile.accepted, self.toolkit.state)
 
-    def persist(self, db, route, *, snapshot=None):
-        items, startup, profile = self.snapshot() if snapshot is None else snapshot
+    def persist(self, db, route, *, snapshot=None, reset_at=None):
+        items, startup, profile, toolkit = self.snapshot() if snapshot is None else snapshot
         db.execute(
-            'UPDATE native_sim_routes SET apdu_trace=?::jsonb, softsim_startup_trace=?::jsonb, terminal_profile=?::jsonb '
-            'WHERE binding_id=? AND generation=? '
-            'AND line_session=? AND bank_session IS NOT DISTINCT FROM ? AND closed_at IS NULL',
+            'UPDATE native_sim_routes SET apdu_trace=?::jsonb,softsim_startup_trace=?::jsonb,'
+            'terminal_profile=?::jsonb,toolkit=?::jsonb WHERE binding_id=? AND generation=? '
+            'AND line_session=? AND bank_session IS NOT DISTINCT FROM ? AND closed_at IS NULL '
+            'AND (?::timestamptz IS NULL OR reset_at=?)',
             (json.dumps(items), json.dumps(startup), json.dumps(profile) if profile else None,
-             route.binding_id, route.generation,
-             route.line.connection_id,
-             route.bank.connection_id if route.bank else None),
+             json.dumps(toolkit) if toolkit else None, route.binding_id, route.generation,
+             route.line.connection_id, route.bank.connection_id if route.bank else None, reset_at, reset_at),
         )
 
 

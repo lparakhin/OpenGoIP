@@ -91,7 +91,7 @@ def plan_snapshot(db, job, *, mode='simulation'):
     actor = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1', (job['actor_id'],)).fetchone()
     if actor is None or actor['role'] not in ('admin', 'operator'):
         raise QueueError('The job actor no longer has permission')
-    if job['kind'] == 'radio.control' and (actor['role'] != 'admin' or mode != 'sms_native'):
+    if job['kind'] in ('radio.control', 'toolkit.session') and (actor['role'] != 'admin' or mode != 'sms_native'):
         raise QueueError('Radio control requires an administrator and the native SMS Server')
     target = JOB_TARGETS.get(job['kind'])
     if target is None:
@@ -135,6 +135,8 @@ def plan_snapshot(db, job, *, mode='simulation'):
             if mode == 'sms_native':
                 if job['kind'] == 'call.dial' and profile_id not in sms_profiles.GHSFVT_IDS:
                     raise QueueError('The dial test requires a built-in GHSFVT GoIP-1 profile')
+                if job['kind'] == 'toolkit.session' and profile_id != sms_profiles.GHSFVT_M26_BENCH:
+                    raise QueueError('SIM Toolkit control requires the M26 profile')
                 if job['kind'] == 'radio.control':
                     request = json.loads(job['payload'])
                     if not isinstance(request, dict) or request.get('target') not in ('operator', 'bcch'):
@@ -285,7 +287,7 @@ def queue_in_transaction(db, job_id, mode):
     if job['kind'] == 'call.dial' and mode != 'sms_native':
         raise QueueError('The dial test requires the native SMS Server listener')
     allowed = {
-        'sms_lab': ('sms.send', 'ussd.start'), 'sms_native': ('sms.send', 'ussd.start', 'call.dial', 'radio.control'),
+        'sms_lab': ('sms.send', 'ussd.start'), 'sms_native': ('sms.send', 'ussd.start', 'call.dial', 'radio.control', 'toolkit.session'),
         'activity_call_lab': ('activity.call',),
         **dict.fromkeys(('sim_lab', 'pcsc_lab', 'softsim_lab', 'sim_native'), SIM_NATIVE_OPERATIONS),
     }

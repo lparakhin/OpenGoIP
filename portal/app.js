@@ -3272,9 +3272,101 @@ async function refreshLineStatus(){
   }
 }
 
+function toolkitView(data){
+  const menu=data.menu;
+  const pending=menu?.type===0x24;
+  const live=Boolean(data.prompt&&data.available&&Date.parse(data.expires)>Date.now());
+  const canRead=data.available&&!data.state;
+  const activity={reading:'Reading modem settings…',queued:'Choice queued…',waiting:'Waiting for the SIM…',
+    closing:'Closing session…',menu:live?'Choose a menu item':'Waiting for the session owner or a new menu.'};
+  const evidence={removed:'The card removed its menu.',incomplete:'Incomplete SIM exchange. Waiting for a new profile.',
+    fetch:'Waiting for the terminal response.',response:'The last SIM request has ended.'};
+  const status=data.state&&data.available?activity[data.state]:data.reason;
+  const actions=live?(pending?'<button type="button" data-stk="back">Back</button><button type="button" data-stk="cancel">Cancel request</button>':
+    '<button type="button" data-stk="close">Close session</button>'):'';
+  const list=menu?`<div class="stk-menu"><div class="stk-title"><strong>${esc(menu.title||'SIM menu')}</strong>
+    ${badge(pending?'Select item':'Main menu')}</div>
+    ${menu.items.map(item=>`<button type="button" data-stk="select" data-item="${esc(item.id)}" ${live&&item.label?'':'disabled'}><span>${esc(item.id)}</span> <bdi>${esc(item.label||'Unnamed item')}</bdi></button>`).join('')}</div>`:
+    `<p class="muted">${esc(evidence[data.event]||'No confirmed menu from the current card.')}</p>`;
+  return `<div class="stk-actions"><button type="button" data-stk="refresh">Refresh</button>
+    ${canRead?'<button type="button" class="primary" data-stk="read">Read menu</button>':''}${actions}</div>
+    ${data.epoch?`<p>SIM Bank IMSI <code>${esc(data.imsi||'—')}</code></p>`:''}
+    ${data.imsis?.length?`<p>Multi-IMSI · Previously reported <br>${data.imsis.filter(value=>value!==data.imsi).map(value=>`<code>${esc(value)}</code>`).join(' · ')}</p>`:''}
+    ${data.epoch?list:''}
+    ${data.at?`<small>Card exchange · ${esc(date(data.at))}</small>`:''}
+    <p role="status">${esc(status||'')}</p>
+    ${live?'<p class="field-hint">Only the SIM can switch profiles. A choice can activate a paid service or change the IMSI. Check the SIM Bank report after a change.</p>':''}`;
+}
+
+const toolkitPanels=new WeakMap();
+async function loadToolkit(section,body=null){
+  const state=toolkitPanels.get(section)||{ticket:0};
+  toolkitPanels.set(section,state);
+  if(state.sending)return;
+  clearTimeout(state.timer);
+  const ticket=++state.ticket;
+  const content=section.querySelector('[data-stk-content]');
+  const path='lines/'+encodeURIComponent(section.dataset.toolkit)+'/toolkit';
+  const active=()=>ticket===state.ticket&&section.isConnected&&section.open&&$('#modal').open;
+  let delay=4000;
+  try{
+    if(body){
+      state.sending=true;
+      for(const button of content.querySelectorAll('button'))button.disabled=true;
+      await api(path,{method:'POST',body:JSON.stringify(body)});
+    }
+    const data=await api(path,{cache:'no-store'});
+    if(!active())return;
+    if(data.state)delay=1000;
+    const view=toolkitView(data);
+    if(body||view!==state.view)content.innerHTML=view;
+    state.view=view;
+    state.data=data;
+  }catch(error){
+    if(!active())return;
+    state.view=state.data=null;
+    content.innerHTML=`<p role="alert">${esc(error.message)}</p><button type="button" data-stk="refresh">Refresh</button>`;
+  }finally{
+    state.sending=false;
+    if(active())state.timer=setTimeout(()=>{if(active())void loadToolkit(section);},delay);
+  }
+}
+document.addEventListener('toggle',event=>{
+  const section=event.target;
+  if(!section.matches?.('details[data-toolkit]'))return;
+  if(section.open)void loadToolkit(section);
+  else{
+    const state=toolkitPanels.get(section);
+    if(state){
+      clearTimeout(state.timer);
+      state.view=state.data=null;
+      section.querySelector('[data-stk-content]').textContent='Reading card observations…';
+    }
+  }
+},true);
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-stk]');
+  if(!button||button.disabled)return;
+  const section=button.closest('[data-toolkit]');
+  const action=button.dataset.stk;
+  if(action==='refresh')return void loadToolkit(section);
+  const data=toolkitPanels.get(section)?.data;
+  if(!data)return;
+  const body={action,epoch:data.epoch};
+  if(action!=='read')body.prompt=data.prompt;
+  if(action==='select'){
+    body.item=Number(button.dataset.item);
+    const item=data.menu.items.find(i=>i.id===body.item);
+    if(!item||!window.confirm(`Select “${item.label}” on this SIM? This can change the IMSI or activate a paid service.`))return;
+  }
+  void loadToolkit(section,body);
+});
+
 function lineCardSections(record){
   const atr=record.sim_id?cardDiagnosticsSection(record.sim_id):'';
-  return atr+(me.role==='viewer'?'':cardDiagnosticsSection(record.id,{apdu:true,simId:record.sim_id}));
+  const toolkit=summaryEnabled&&me.role==='admin'&&location.protocol==='https:'?
+    `<details class="line-toolkit" data-toolkit="${esc(record.id)}"><summary>SIM Toolkit</summary><div data-stk-content>Reading card observations…</div></details>`:'';
+  return atr+toolkit+(me.role==='viewer'?'':cardDiagnosticsSection(record.id,{apdu:true,simId:record.sim_id}));
 }
 
 function detail(id){
