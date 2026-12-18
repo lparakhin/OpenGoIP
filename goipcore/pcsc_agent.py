@@ -22,6 +22,9 @@ def handle(agent, frame, *, replay_only=False):
     if frame.kind == 'RESERVE':
         agent.reserve(frame.fence(), frame.budget)
         return b''
+    if frame.kind == 'RENEW' and not frame.payload:
+        agent.renew(frame.fence(), frame.budget)
+        return b''
     if frame.kind in ('CLOSE', 'RELEASE', 'REVOKE'):
         agent.release(frame.fence())
         return b''

@@ -299,6 +299,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest='action', required=True)
     listen = commands.add_parser('serve')
+    listen.add_argument('--vowifi', action='store_true', help='Enable IMS for identified readers on this broker')
     for field in ('ca', 'certificate', 'key'):
         listen.add_argument(f'--{field}', required=True)
     listen.add_argument('--host', default='127.0.0.1')
@@ -321,7 +322,11 @@ def main():
         if args.action == 'serve':
             tls = context(server=True, ca=args.ca, certificate=args.certificate, key=args.key)
             with socket.create_server((args.host, args.port)) as listener:
-                serve(listener, tls, Broker(settings), capacity=32)
+                broker = Broker(settings)
+                if args.vowifi:
+                    from . import vowifi_worker
+                    Thread(target=vowifi_worker.serve, args=(settings, broker), daemon=True).start()
+                serve(listener, tls, broker, capacity=32)
         elif args.action == 'enroll':
             fingerprint = sha256(ssl.PEM_cert_to_DER_cert(args.certificate.read_text())).hexdigest()
             store.enroll(args.agent, args.group, fingerprint)

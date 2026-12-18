@@ -220,6 +220,20 @@ try {
   await page.getByRole('button',{name:'Apply filters',exact:true}).click();
   await page.getByText('No connection events',{exact:true}).waitFor();
 
+  await page.setViewportSize({width:1366,height:768});
+  await page.locator('#nav a[href="#vowifi"]').click();
+  await page.locator('[data-wifi="create"]').click();
+  await page.getByLabel('Line name').fill('Wi-Fi test line');
+  await page.locator('#wifi-form button.primary').click();
+  await page.getByText('Wi-Fi test line',{exact:true}).waitFor();
+  await page.locator('[data-wifi="assign"]').click();
+  await page.locator('#wifi-form').waitFor();
+  await page.keyboard.press('Escape');
+  await capture('vowifi');
+  await page.locator('[data-wifi="delete"]').click();
+  await page.locator('#wifi-form button.primary').click();
+  await page.getByText('No VoWiFi lines',{exact:true}).waitFor();
+  await checkViewport(390,680);
   await page.goto(new URL('#lines',fixture.url).href);
   const carrierRow=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture carrier'});
   // The fixture sends a single heartbeat. Keep using the same line after its carrier expires.

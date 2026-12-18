@@ -15,6 +15,8 @@ NO_ACTIVE_LINE_WORK = (
 
 
 def require_available_sim(db, sim):
+    if db.execute('SELECT 1 FROM vowifi_lines WHERE sim_id=?', (sim['id'],)).fetchone():
+        raise APIError(409, 'Release the VoWiFi assignment first.')
     if not sim['enabled']:
         raise APIError(409, 'SIM disabled')
     bank_card = bank_assignment_states(db, [sim['id']]).get(sim['id'])

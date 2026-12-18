@@ -84,6 +84,9 @@ def temp_line(db, policy, kind, user):
 
 
 def attach(db, run, sim, policy, user, now):
+    if db.execute('SELECT 1 FROM vowifi_lines WHERE sim_id=?', (sim['id'],)).fetchone():
+        state(db, run, 'deferred_busy', 'vowifi_owns_source', now)
+        return
     pending = db.execute('SELECT run_id FROM activity_attachments WHERE sim_id=? AND ended_at IS NULL', (sim['id'],)).fetchone()
     if pending:
         state(db, run, 'deferred_busy', 'another_activity_owns_source', now)

@@ -13,6 +13,7 @@ const specs={
  banks:{title:'SIM Bank',desc:'Remote SIM banks and physical slots.',table:'devices',filter:'kind=simbank',create:'Add SIM Bank',icon:'device',cols:['name','serial','firmware','model','capacity','transport_state','peer_ip']},
  connections:{title:'Device connections',desc:'Registration results and source IP addresses observed by the listeners.',icon:'lines'},
  lines:{title:'GoIP lines',desc:'GSM status, SIM assignments, and Remote SIM registration for each gateway line.',table:'lines',icon:'lines',cols:['device_id','ordinal','wire_id','gsm_state','signal']},
+ vowifi:{title:'VoWiFi lines',desc:'Reserve SIMs and manage IMS registration over Wi-Fi.',icon:'lines'},
  slots:{title:'SIM Bank slots',desc:'Cards marked available for assignment appear in the Assign SIM list.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
  sims:{title:'SIM cards',desc:'SIM identifiers, operators, phone numbers, and history.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','home_country','home_operator','phone','slot_id','line_id','binding_state','registration_state','enabled']},
  'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
@@ -71,8 +72,8 @@ function requestKey(){return [...crypto.getRandomValues(new Uint8Array(16))].map
 async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...(['POST','PATCH','DELETE'].includes(options.method)?{'Idempotency-Key':requestKey()}:{}),...(options.headers||{})}});const body=await res.json();if(!res.ok){if(res.status===401&&path!=='login')showLogin();throw Object.assign(Error(body.error||'Server error'),{status:res.status});}return body;}
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6500);}
 function date(value,seconds=false){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:seconds===true?'2-digit':undefined,timeZone:'Europe/Moscow'}).format(new Date(value));}catch{return value;}}
-function badge(value){let cls=['online','sent','delivered','running','active','present','registered','registered_home','registered_roaming','bound','recent_registration'].includes(value)?'good':['starting','stopping','waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation','awaiting_sim_report'].includes(value)?'warn':['failed','offline','not_registered','denied','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
-function route(){const key=location.hash.slice(1).split('?')[0];return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
+function badge(value,label){let cls=['online','sent','delivered','running','active','present','registered','registered_home','registered_roaming','bound','recent_registration'].includes(value)?'good':['starting','stopping','waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation','awaiting_sim_report'].includes(value)?'warn':['failed','offline','not_registered','denied','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(label||statusNames[value]||value||'—')}</span>`;}
+function route(){const key=location.hash.slice(1).split('?')[0];if(key==='vowifi'&&(!summaryEnabled||me?.role!=='admin'))return 'dashboard';return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
 function editable(collection){return me&&me.role!=='viewer'&&(!['devices','sims','groups','configs','schedules','contacts','templates','webhooks','users'].includes(collection)||me.role==='admin');}
 function stopSummary(){closeSummary?.();closeSummary=null;closeRecords?.();closeRecords=null;$('#workspace').classList.remove('noc-mode','noc-wallboard-mode');}
 function showLogin(){stopSummary();document.body.classList.remove('ops-active');requestSerial++;$('#content').replaceChildren();if($('#modal').open)$('#modal').close();$('#workspace').hidden=true;$('#login').hidden=false;me=null;csrf='';cache={};softsimTemplates=[];softsimRows=[];currentRows=[];summaryEnabled=false;specs.dashboard.title=oldSummaryTitle;}
@@ -88,7 +89,7 @@ function loadSummaryAssets(){
   });
   return summaryAssets;
 }
-function navigation(){const groups=[['',['dashboard']],['DEVICES',['gateways','banks','lines','slots','sims','sim-summary','softsim','bindings','groups','connections']],['OPERATIONS',['messages','ussd','calls','remotes','configs','schedules','contacts','templates','jobs']],['PLATFORM',['server','pptp','webhooks','users','audit']]];$('#nav').innerHTML=groups.map(([label,items])=>(label?`<div class="nav-section">${label}</div>`:'')+items.filter(k=>(!['users','pptp'].includes(k)||me.role==='admin')&&(k!=='pptp'||summaryEnabled)&&(k!=='connections'||(summaryEnabled&&me.role==='admin'))&&(k!=='calls'||summaryEnabled)&&(!['softsim','sim-summary'].includes(k)||softsimTemplates.length)).map(k=>`<a href="#${k}" class="${route()===k?'active':''}">${icon(specs[k].icon)}${specs[k].title}</a>`).join('')).join('');$('#current-user').textContent=me.username+' · '+({admin:'Administrator',operator:'Operator',viewer:'Viewer'}[me.role]);}
+function navigation(){const groups=[['',['dashboard']],['DEVICES',['gateways','banks','lines','vowifi','slots','sims','sim-summary','softsim','bindings','groups','connections']],['OPERATIONS',['messages','ussd','calls','remotes','configs','schedules','contacts','templates','jobs']],['PLATFORM',['server','pptp','webhooks','users','audit']]];$('#nav').innerHTML=groups.map(([label,items])=>(label?`<div class="nav-section">${label}</div>`:'')+items.filter(k=>(!['users','pptp'].includes(k)||me.role==='admin')&&(k!=='pptp'||summaryEnabled)&&(!['connections','vowifi'].includes(k)||(summaryEnabled&&me.role==='admin'))&&(k!=='calls'||summaryEnabled)&&(!['softsim','sim-summary'].includes(k)||softsimTemplates.length)).map(k=>`<a href="#${k}" class="${route()===k?'active':''}">${icon(specs[k].icon)}${specs[k].title}</a>`).join('')).join('');$('#current-user').textContent=me.username+' · '+({admin:'Administrator',operator:'Operator',viewer:'Viewer'}[me.role]);}
 async function loadFeatures(){
   try { softsimTemplates=(await api('virtual-card-templates')).items;summaryEnabled=true;specs.dashboard.title='Summary'; }
   catch(error){ if(error.status===401)throw error; softsimTemplates=[];summaryEnabled=false; }
@@ -208,6 +209,7 @@ async function load(){
       if(ticket===requestSerial)$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
       return;
     }
+    if(key==='vowifi'){await wifiPage(s,ticket);return;}
     if(key==='pptp'){
       await pptpPage(s,ticket);
       if(ticket===requestSerial)$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
@@ -1629,6 +1631,97 @@ const integrationEvents={
   'network.roaming.changed':'Roaming changes','network.roaming.policy_blocked':'Roaming policy blocks',
   'balance.*':'Balance events','sim.activity.*':'SIM activity',
 };
+
+const wifiSources={software_sim:'SoftSIM',pcsc_reader:'PC/SC',dbl_sim_bank:'SIM Bank'};
+const wifiStates={idle:'Idle',card:'Reading the SIM',ike:'Connecting to the ePDG',aka:'Authenticating the tunnel',
+  registering:'Registering with IMS',registered:'Registered',queued:'Queued',stopping:'Disconnecting',
+  failed:'Failed',unknown:'Unknown'};
+async function wifiPage(spec,ticket){
+  const head=pageHead(spec);
+  if(location.protocol!=='https:'){
+    $('#content').innerHTML=head+'<div class="notice">Open the portal over HTTPS to manage VoWiFi.</div>';
+    return;
+  }
+  let timer,stopped=false,pending=false;
+  closeRecords=()=>{stopped=true;clearTimeout(timer);};
+  async function refresh(){
+    if(stopped)return;
+    if(document.hidden||pending||$('#modal').open){timer=setTimeout(poll,3000);return;}
+    const data=await api('vowifi-lines');
+    if(stopped||ticket!==requestSerial)return;
+    if($('#modal').open){timer=setTimeout(poll,3000);return;}
+    const button=(action,label,primary=false,disabled=false)=>`<button data-wifi="${action}" class="${primary?'primary':''}" ${disabled?'disabled':''}>${label}</button>`;
+    const rows=data.items.map((line,index)=>{
+      const busy=!['idle','failed','unknown'].includes(line.state);
+      const controls=busy?button('disconnect','Disconnect',false,line.state==='stopping'):
+        line.sim_id?button('register','Register',true,!line.worker||!line.available)+button('release','Release SIM'):
+          button('assign','Assign SIM',true)+button('delete','Delete');
+      const info=!line.sim_id?'Assign a SIM to start.':!line.available?'Check the SIM source.':
+        !line.worker?'Start the VoWiFi worker for this source.':'';
+      const stage=busy&&!['queued','stopping','registered'].includes(line.state)?'starting':line.state;
+      return `<tr data-index="${index}"><td><strong>${esc(line.name)}</strong></td>
+        <td>${esc(line.label||'Unassigned')}<br><small class="muted">${esc(wifiSources[line.kind]||'')}</small></td>
+        <td>${badge(stage,wifiStates[line.state])}
+          <br><small class="muted">${esc(line.reason||info)}</small></td><td>${date(line.updated_at,true)}</td>
+        <td><div class="head-actions">${controls}</div></td></tr>`;
+    }).join('');
+    $('#content').innerHTML=head+`<section class="panel"><div class="panel-title"><h2>IMS registration</h2>
+      ${button('create','＋ Add line',true)}</div>
+      <div class="module-row"><span class="muted">${data.workers.length?'Worker online · '+data.workers.map(k=>esc(wifiSources[k])).join(' · '):
+        'No VoWiFi worker is online. You can create lines and reserve SIMs.'}</span></div>
+      ${rows?`<div class="table-wrap"><table><thead><tr><th>Line</th><th>SIM</th><th>IMS status</th>
+        <th>Updated</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:
+        '<div class="empty"><h3>No VoWiFi lines</h3><p>Add a virtual line to use a SoftSIM, a SIM Bank slot or a PC/SC reader.</p></div>'}
+      </section>`;
+    $('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
+    for(const control of document.querySelectorAll('[data-wifi]'))control.onclick=()=>{
+      const action=control.dataset.wifi;
+      const line=data.items[control.closest('tr')?.dataset.index];
+      const titles={create:'Add VoWiFi line',assign:'Assign SIM',release:'Release SIM',delete:'Delete line',
+        register:'Register with IMS',disconnect:'Disconnect'};
+      const hints={assign:'The selected SIM stays reserved until you release it. Registration starts separately.',
+        register:'Only use a subscription authorized for Wi-Fi Calling. This can change where calls and messages arrive. This page supports registration only.',
+        disconnect:'This closes the local IPsec tunnel. The operator registration can remain until it expires.',
+        release:'This makes the SIM available to other lines.',delete:'This removes the empty virtual line.'};
+      modal(titles[action],`<form id="wifi-form">
+        ${line?`<p><strong>${esc(line.name)}</strong> ${esc(line.label||'')}</p>`:''}
+        ${action==='create'?'<label>Line name<input name="name" required maxlength="64" autofocus></label>':''}
+        ${action==='assign'?data.cards.length?`<label>Available SIM<select name="sim_id" required>
+          <option value="">Select a SIM</option>${data.cards.map(c=>`<option value="${esc(c.id)}">${esc(wifiSources[c.kind])} · ${esc(c.label)}</option>`).join('')}</select></label>`:
+          '<p>No free SIMs. Enable a card or release an assignment first.</p>':''}
+        ${hints[action]?`<p class="muted">${hints[action]}</p>`:''}
+        <p class="error" role="alert"></p><div class="modal-actions"><button type="button" data-close>Cancel</button>
+        <button class="primary" ${action==='assign'&&!data.cards.length?'disabled':''}>${titles[action]}</button></div></form>`);
+      const form=$('#wifi-form');
+      form.onsubmit=async event=>{
+        event.preventDefault();event.stopPropagation();
+        if(pending||stopped)return;
+        pending=true;
+        const submit=form.querySelector('button.primary');
+        submit.disabled=true;
+        const body={action,...Object.fromEntries(new FormData(form))};
+        if(line)Object.assign(body,{id:line.id,generation:line.generation});
+        try{
+          await api('vowifi-lines',{method:'POST',body:JSON.stringify(body)});
+          if(form.isConnected)$('#modal').close();
+          if(!stopped)await load();
+        }catch(error){form.querySelector('.error').textContent=error.message;submit.disabled=false;}
+        finally{pending=false;}
+      };
+    };
+    timer=setTimeout(poll,5000);
+  }
+  async function poll(){
+    try{await refresh();}
+    catch(error){
+      if(stopped)return;
+      $('#content').innerHTML=head+`<div class="notice">${esc(error.message)}</div>`;
+      timer=setTimeout(poll,10000);
+    }
+  }
+  await refresh();
+}
+
 
 async function integrationsPage(spec,ticket){
   const head=pageHead({...spec,create:null,desc:'Service connections, notification delivery, and SMS reply drafts.'});

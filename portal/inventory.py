@@ -217,6 +217,7 @@ def bank_slot_observations(db, user, slot_ids):
         f'{slot_connection_status("r", "ns")} AS remote_sim_status,'
         "CASE WHEN a.slot_id IS NOT NULL OR o.presence='present' THEN COALESCE(a.assignment_available,FALSE) "
         "AND NOT EXISTS (SELECT 1 FROM bindings b WHERE b.sim_id=a.id AND b.desired_state<>'released') "
+        "AND NOT EXISTS (SELECT 1 FROM vowifi_lines v WHERE v.sim_id=a.id) "
         "END AS assignment_available "
         'FROM slots s JOIN devices d ON d.id=s.device_id '
         'LEFT JOIN simbank_card_observations o ON o.slot_id=s.id '
@@ -335,8 +336,9 @@ def inventory_status(db, user, collection, items):
         # A hidden gateway still reserves the SIM. Return its line ID only within the operator's scope.
         assignments = db.execute(
             f"SELECT sim_id,CASE WHEN ({scope}) THEN line_id END AS line_id FROM bindings "
-            "WHERE desired_state<>'released' AND sim_id=ANY(?)",
-            (*params, [item['id'] for item in items]),
+            "WHERE desired_state<>'released' AND sim_id=ANY(?) "
+            "UNION ALL SELECT sim_id,NULL FROM vowifi_lines WHERE sim_id=ANY(?)",
+            (*params, sim_ids, sim_ids),
         )
         by_sim = {item['sim_id']: item['line_id'] for item in assignments}
         reports = binding_reports(db, [line_id for line_id in by_sim.values() if line_id])

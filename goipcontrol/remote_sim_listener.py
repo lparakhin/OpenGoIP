@@ -9,6 +9,7 @@ from functools import partial
 from ipaddress import IPv4Address
 import hmac
 import logging
+from pathlib import Path
 import socket
 import struct
 
@@ -647,7 +648,7 @@ class SimConnections:
                         rejections = 0
                         continue
                     elif (frame is not None and frame.command in wire.RELAY_COMMANDS
-                          and self.relay.physical_route(relay_session)):
+                          and (self.relay.physical_route(relay_session) or relay_session.vowifi is not None)):
                         result = replace(admitted, reply=None, frame=frame)
                     else:
                         if frame is not None and frame.command in (11, 93, *wire.BANK_TEXT_LENGTHS):
@@ -808,6 +809,9 @@ async def listen(settings, host, network):
             await server.start_serving()
         LOG.info('Remote SIM device registration listeners are active')
         async with asyncio.TaskGroup() as tasks:
+            from . import vowifi_bank
+            slots = Path('/opt/opengoip/vowifi/slots.json')
+            tasks.create_task(vowifi_bank.watch(settings, connections.relay, slots, LOG))
             tasks.create_task(connections.relay.maintenance())
             for listener in datagrams:
                 tasks.create_task(listener.run())

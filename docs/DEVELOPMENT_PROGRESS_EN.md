@@ -1,5 +1,13 @@
 # Development progress
 
+## VoWiFi lines and IMS registration
+
+The operator request extends SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. Schema 64 adds virtual lines, a single SIM owner across GoIP and VoWiFi, and an explicit registration request. The worker checks SoftSIM, SMBT32 or PC/SC identity and stops on a change of ownership. See [installation and limits](VOWIFI_EN.md) and [implementation and test evidence](stage_reports/15_RESULT_EN.md#vowifi-lines-and-ims-registration).
+
+`python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check`, the PostgreSQL tests, `npm run test:ui` and `npm run test:browser` passed locally. The separate Java client read a synthetic profile in a container without network access. The test stopped before IKE. Physical card, operator registration and renewal tests remain open.
+
+## Stage history
+
 The development repository supports FastAPI with PostgreSQL and the legacy stdlib/SQLite entry point. Production deployment and hardware admission remain pending.
 
 | Stages | Status |
