@@ -1817,3 +1817,21 @@ The [line panel](../../portal/app.js) distinguishes an address in the current de
 * `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration test_foundation` passed all 54 tests on PostgreSQL 17.
 
 Live verification is pending. With the context already active, use **Refresh** on each line. Check the IP field and any diagnostic for that context. This verification does not require an APN change or a new activation.
+
+## Telegram recovery before incoming SMS
+
+ALERT-01 to ALERT-03, FWD-01, TG-01. A field report showed an MT SMS with a registered network at 09:23:18 and a GSM recovery at 09:23:39 in the same chat. The previous monitor waited 30 seconds for both transitions. SMS forwarding ran independently of the monitor.
+
+The [monitor](../../goipcontrol/telegram_monitor.py) retains the 30-second delay for outages. It closes each open incident on the first confirmed online observation. The initial observation remains silent. The [SMS receiver](../../goipcontrol/native_sms.py) can use a [fresh gateway report](../../goipcontrol/telegram_inventory.py) to close incidents on the same gateway, line and confirmed SIM before it queues the SMS. This check uses stored observations. It sends no AT commands. If the gateway has not yet confirmed registration, the SMS can still arrive first.
+
+The monitor checks the saved state and schedule before it commits a sample. An older fleet sample cannot reopen an incident that the receiver just closed. A database savepoint isolates alert errors from message storage and forwarding. The [delivery worker](../../goipcontrol/integrations.py) uses the event sequence to order deliveries with the same due time. It allows only one active send per Telegram connection and preserves the earlier event after a rate limit. Schema 62 remains current.
+
+### Verification
+
+* The [transition tests](../../tests_postgres/test_telegram_monitor.py) cover short outages, parent suppression, a pending recovery from an earlier release and incident IDs.
+* The [receipt tests](../../tests_postgres/test_telegram_sms.py) simulate gateway login, logout, recovery, a concurrent monitor check and duplicate UDP reports. They also cover stale reports, another SIM, a failed alert insert, simultaneous workers and a Telegram rate limit.
+* `PYTHONPATH=tests_postgres python -m unittest -v test_telegram_monitor test_telegram_sms test_external_integrations test_foundation` passed all 65 tests on PostgreSQL 17. An additional simulation with a physical slot label produced **RECOVERED** followed by **MT SMS**. When one of two chats failed to queue an alert, the other chat kept its recovery and both received the SMS.
+* `python3 tools/check_dev.py` passed 228 application and 60 protocol tests. `python3 tools/build_openapi.py --check`, `npm ci`, `npm run check:portal` and `npm run test:ui` passed. The DOM tests used both database backends.
+* `npm run test:browser` passed in Chromium. The [browser test](../../tools/test_noc_browser.mjs) checks the timing instructions in the forwarding form.
+
+Live verification is pending. For a known incident, compare the ID on **OFFLINE** and **RECOVERED** and the order of the next SMS in the same chat. The tests used simulated gateways and Telegram responses.

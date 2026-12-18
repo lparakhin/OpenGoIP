@@ -5,7 +5,7 @@ import logging
 
 from portal.db import uid
 
-from . import device_connections, gateway_sim, integrations
+from . import device_connections, gateway_sim, integrations, telegram_monitor
 
 
 LOG = logging.getLogger(__name__)
@@ -43,6 +43,13 @@ def receive(db, key, credential, event, peer, settings):
             (uid(), line['id'], sim, event.metadata['srcnum'], event.text,
              event.metadata.get('smscnum'), event.metadata.get('senttime')),
         ).fetchone()
+        # Queue any confirmed recovery first. A monitor failure must not block SMS forwarding.
+        if report and settings.integration_wrapping_key:
+            try:
+                with db.raw.transaction():
+                    telegram_monitor.recover_before_sms(db, settings, line['id'], report, saved_message['received'])
+            except Exception as exc:
+                LOG.warning('Cannot queue Telegram recovery before SMS (%s)', type(exc).__name__)
         # A failed outbox insert must not roll back the message or its deduplication key.
         try:
             with db.raw.transaction():

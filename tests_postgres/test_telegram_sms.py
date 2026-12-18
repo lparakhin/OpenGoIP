@@ -572,6 +572,124 @@ class ForwardingTests(PostgresCase):
         self.assertEqual(details['telegram_error'], 'update_conflict')
         self.assertFalse(self.worker.tick())
 
+    def report_gsm(self, seq, status, imsi='250010123456789'):
+        packet = (f'req:{seq};id:line1;pass:fixture-sms-key;imsi:{imsi};'
+                  f'gsm_status:{status};signal:17;pro:25002;').encode()
+        self.assertTrue(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
+                                                         packet, '127.0.0.1', 1234))
+
+    def open_gsm_incident(self):
+        self.create(offline_alerts=True, detailed_sms=True, confirm_monitor=True)
+        self.register_sim()
+        with Connection(self.settings) as db:
+            now = network_store.clock(db)
+            db.execute('UPDATE telegram_monitors SET next_check=?', (now - timedelta(seconds=48),))
+        telegram_monitor.check_availability(self.settings, now - timedelta(seconds=48))
+        self.report_gsm(13, 'LOGOUT')
+        telegram_monitor.check_availability(self.settings, now - timedelta(seconds=36))
+        self.assertFalse(self.worker.tick())
+        telegram_monitor.check_availability(self.settings, now - timedelta(seconds=4))
+        self.assertTrue(self.worker.tick())
+        offline = json.loads(self.bot.call_args.args[2])['text'].splitlines()[1]
+        self.assertIn('OFFLINE · GoIP', offline)
+        self.assertIn('Channel line1 · SIM Bench · GSM', offline)
+        self.bot.reset_mock()
+        return now, offline.replace('OFFLINE', 'RECOVERED')
+
+    def test_confirmed_gsm_recovery_precedes_sms_and_invalidates_concurrent_sample(self):
+        now, recovery = self.open_gsm_incident()
+        self.report_gsm(14, 'LOGIN')
+        original = telegram_monitor.transitions
+        def receive_during_sample(*args):
+            sample = original(*args)
+            with patch.object(telegram_monitor, 'transitions', original):
+                self.receive(body='Welcome')
+                self.receive(body='Welcome')  # Gateway retry
+            return sample
+        with patch.object(telegram_monitor, 'transitions', side_effect=receive_during_sample):
+            telegram_monitor.check_availability(self.settings, now + timedelta(seconds=8))
+        telegram_monitor.check_availability(self.settings, now + timedelta(seconds=40))
+        with Connection(self.settings) as db:
+            rows = db.execute('SELECT e.event_type,d.next_at FROM integration_deliveries d '
+                              "JOIN integration_events e ON d.event_seq=e.seq WHERE d.status='pending' ORDER BY e.seq").fetchall()
+            self.assertEqual([r['event_type'] for r in rows], ['telegram.availability', 'sms.received'])
+            self.assertEqual(rows[0]['next_at'], rows[1]['next_at'])
+        self.bot.assert_not_called()
+        self.assertTrue(self.worker.tick())
+        self.assertIn(recovery, json.loads(self.bot.call_args.args[2])['text'])
+        self.assertTrue(self.worker.tick())
+        text = json.loads(self.bot.call_args.args[2])['text']
+        self.assertTrue(text.startswith('MT SMS') and text.endswith('Welcome'))
+        self.assertFalse(self.worker.tick())
+
+    def test_sms_does_not_confirm_registration_or_recover_another_sim(self):
+        now, recovery = self.open_gsm_incident()
+        self.receive(1)
+        self.report_gsm(14, 'LOGIN', imsi='250010000000000')
+        self.receive(2)
+        self.report_gsm(15, 'LOGIN')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp()-interval '61 seconds'")
+        self.receive(3)
+        for _ in range(3):
+            self.assertTrue(self.worker.tick())
+            self.assertIn('MT SMS', json.loads(self.bot.call_args.args[2])['text'])
+        self.assertFalse(self.worker.tick())
+        self.report_gsm(16, 'LOGIN')
+        telegram_monitor.check_availability(self.settings, now + timedelta(seconds=8))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=9)))
+        self.assertIn(recovery, json.loads(self.bot.call_args.args[2])['text'])
+        self.assertFalse(self.worker.tick())
+
+    def test_recovery_error_preserves_sms_and_next_monitor_check(self):
+        now, recovery = self.open_gsm_incident()
+        self.report_gsm(14, 'LOGIN')
+        with patch.object(telegram_monitor, 'enqueue_report', side_effect=lambda db, *_: db.execute('SELECT 1/0')):
+            with self.assertLogs('goipcontrol.telegram_monitor', level='WARNING'):
+                self.receive()
+        self.assertTrue(self.worker.tick())
+        self.assertIn('MT SMS', json.loads(self.bot.call_args.args[2])['text'])
+        telegram_monitor.check_availability(self.settings, now + timedelta(seconds=8))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=9)))
+        self.assertIn(recovery, json.loads(self.bot.call_args.args[2])['text'])
+
+    def test_line_recovery_is_scoped_and_keeps_priority_after_rate_limit(self):
+        self.create(offline_alerts=True, confirm_monitor=True)
+        self.create(destination={'chat_id': '456'})
+        self.register_sim()
+        with Connection(self.settings) as db:
+            line = db.execute('SELECT id FROM lines WHERE ordinal=1').fetchone()['id']
+            other = db.execute('SELECT id FROM lines WHERE ordinal=2').fetchone()['id']
+            states = {'line:' + line: {'state': 'OFFLINE', 'incident': 'first'},
+                      'line:' + other: {'state': 'OFFLINE', 'incident': 'second'}}
+            db.execute('UPDATE telegram_monitors SET states=?::jsonb', (json.dumps(states),))
+        self.receive()
+        with Connection(self.settings) as db:
+            states = db.execute('SELECT states FROM telegram_monitors').fetchone()['states']
+            self.assertEqual(states['line:' + line], {'state': 'ONLINE'})
+            self.assertEqual(states['line:' + other]['incident'], 'second')
+            now = network_store.clock(db)
+        # While one worker is sending the recovery, another can only send to the other chat.
+        def rate_limit(*args, **kwargs):
+            self.bot.side_effect = None
+            self.assertTrue(self.worker.tick(now))
+            self.assertFalse(self.worker.tick(now))
+            return Result(429, 10), b''
+        self.bot.side_effect = rate_limit
+        self.assertTrue(self.worker.tick(now))
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=9)))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=11)))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=12)))
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=13)))
+        first, other_chat, retry, sms = [json.loads(c.args[2]) for c in self.bot.call_args_list]
+        self.assertIn('RECOVERED · GoIP', first['text'])
+        self.assertIn('Channel line1 · #first', first['text'])
+        self.assertEqual(first, retry)
+        self.assertEqual(str(other_chat['chat_id']), '456')
+        self.assertIn('Incoming SMS', other_chat['text'])
+        self.assertIn('Incoming SMS', sms['text'])
+        self.assertEqual(sms['chat_id'], first['chat_id'])
+
     def test_debounced_alert_and_recovery(self):
         self.create(offline_alerts=True, confirm_monitor=True)
         with Connection(self.settings) as db:

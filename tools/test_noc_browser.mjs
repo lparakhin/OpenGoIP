@@ -826,6 +826,7 @@ try {
   assert.equal(await page.getByText(/fixture-path|GOIP_INTEGRATION_SECRET_BROWSER_FIXTURE/).count(),0);
   await capture('integrations');
   await page.getByRole('button',{name:'Forward SMS to Telegram'}).click();
+  await connectionForm.getByText(/30 seconds offline.+first confirmed online status/).waitFor();
   const botToken=connectionForm.getByLabel('Bot token',{exact:true});
   await botToken.fill('123456:browser_fixture_only');
   await connectionForm.getByRole('button',{name:'Show Bot token'}).click();
