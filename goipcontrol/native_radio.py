@@ -166,7 +166,8 @@ class NativeRadio:
         now = monotonic()
         if automatic:
             request = {'target': 'pdp', 'action': 'read'}
-            pdp = packet_data.Exchange(request, automatic=True, roaming=roaming)
+            pdp = packet_data.Exchange(request, automatic=True, roaming=roaming,
+                                       detached=report['line_packet_attached'] is False)
             run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
                       request, pdp.commands, now + SESSION_SECONDS, now + 12, now + KEEPALIVE_SECONDS, pdp=pdp)
             pdp_defaults.reserve(db, run, profile, report)
@@ -410,6 +411,8 @@ class NativeRadio:
             timeout = 8
         if run.command.startswith('AT+CGACT='):
             timeout = 160
+        if run.command == packet_data.ATTACH_GPRS:
+            timeout = 90
         run.deadline = min(run.end, monotonic() + timeout)
         return (run.packet(b'ATCMD', run.command),)
 

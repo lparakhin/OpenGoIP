@@ -265,7 +265,7 @@ try {
     bcch_supported:true,bcch_manual_available:false,operator_recovery:false,operations:[],gateway_report:null,
     observed:[{target:'operator',observed_at:'2025-01-08T01:00:00Z',observation:{mode:'manual',operator_name:'Old carrier'}}]};
   const radioRequests=[];
-  let pdpApn='initial', packetDenied=false;
+  let pdpApn='initial', packetDenied=false, packetDetached=false;
   let pendingRadio, nextOperatorRead={mode:'auto',operator_name:'Current carrier',registration:2};
   function observeRadio(result){
     if(result.observation?.mode)radioState.observed=[
@@ -306,8 +306,15 @@ try {
     ]}:{channels:[113,115],locked:false}):request.action==='read'?
       (operator?nextOperatorRead:{mode:'auto'}):
       {mode:request.mode,value:request.value??null,...(operator?{registration:2}:{})};
+    if(request.target==='pdp'&&packetDetached)Object.assign(observation,{
+      packet_registration:0,attached:false,contexts_complete:false,contexts:[],
+      warnings:['AT+CGDCONT? (modem error)','AT+CGACT? (invalid reply)'],
+    });
     const completed={id,status:'succeeded',reason:'The modem returned the radio result.',
       request,created_at:at,observed_at:at,observation};
+    if(request.target==='pdp'&&packetDetached)Object.assign(completed,{
+      status:'failed',reason:'The modem did not report all PDP settings.',
+    });
     const deferred=request.action==='scan'||(operator&&request.action==='apply')||radioRequests.length===1||
       request.mode==='activate';
     radioState.operations=[deferred?
@@ -651,6 +658,17 @@ try {
   await pdp.getByText('GMM cause 14 · GPRS services not allowed on this network').waitFor();
   await pdp.getByText('Detached',{exact:true}).waitFor();
   assert.equal(radioRequests.filter(x=>x.target==='pdp'&&x.action==='read').length,2);
+  assert.equal(await pdp.getByText(/No packet registration/).count(),0);
+  packetDenied=false;
+  packetDetached=true;
+  await pdp.getByRole('button',{name:'Refresh',exact:true}).click();
+  await pdp.getByText(/No packet registration.*GPRS Registration/).waitFor();
+  await pdp.getByText(/CGDCONT\? \(modem error\).*CGACT\? \(invalid reply\)/).waitFor();
+  assert.equal(await pdp.getByText(/Deactivate a context/).count(),0);
+  assert.equal(await pdp.getByText(/Registration denied/).count(),0);
+  assert.equal(await pdp.locator('[data-pdp-toggle],[data-pdp-save]').count(),0);
+  await pdp.scrollIntoViewIfNeeded();
+  await capture('pdp-detached');
   await pdp.getByText('Packet data / GPRS',{exact:true}).click();
   await page.unroute(radioPath);
   const apdu = lineDetails.locator('.card-diagnostics').filter({has:page.getByRole('heading',{name:'APDU exchange'})});

@@ -685,6 +685,58 @@ class GatewayRegistrationTests(PostgresCase):
                             self.assertIn('incomplete response', result['reason'])
                     self.assertFalse(worker.radio.runs)
 
+    def test_pdp_m26_detached_roaming_requires_opt_in_and_attaches_only_once(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+            path = f'lines/{line}/radio'
+            with Connection(self.settings) as db:
+                db.execute('UPDATE gateway_sim_observations SET packet_attached=FALSE WHERE line_id=?', (line,))
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe)
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            view = admin.get('/api/v1/' + path).json()
+            body = dict(target='pdp', action='defaults', enabled=True, roaming=True,
+                        binding_id=view['binding_id'], binding_generation=view['binding_generation'])
+            write(path, body, expected=200)
+            attached = [(b'AT+CGATT?', b'+CGATT: 1\r\nOK'), (b'AT+CGREG?', b'+CGREG: 0,5\r\nOK')]
+            definitions = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\n'
+                            b'+CGDCONT: 2,"IP","two"\r\n+CGDCONT: 3,"IP","three"\r\nOK')]
+            states = b'\r\n+CGACT: 2,0\r\n+CGACT: 3,0\r\nOK'
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CGATT?', b'+CGATT: 0\r\nOK'), (b'AT+CGREG?', b'+CGREG: 0,0\r\nOK'),
+                (b'AT+CGATT=1', b'OK'),
+            ] + attached + [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')] + definitions +
+                [(b'AT+CGACT?', b'+CGACT: 1,0' + states)] + attached + [(b'AT+CGACT=1,1', b'OK')] +
+                definitions + [(b'AT+CGACT?', b'+CGACT: 1,1' + states),
+                               (b'AT+CGPADDR=1', b'+CGPADDR: 1,"10.0.0.1"\r\nOK')])
+            policy = admin.get('/api/v1/' + path).json()['pdp_defaults']
+            self.assertIn('confirmed active', policy['reason'])
+            self.assertFalse(policy['busy'])
+            # The stale detached heartbeat cannot trigger another attach, even after restart.
+            other = NativeSms(self.settings, worker.key)
+            other.check_at = 0
+            self.assertEqual(other.poll(), [])
+
+    def test_pdp_detached_home_reports_attach_failure_and_never_tries_again(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.native_bench(admin, None)
+            with Connection(self.settings) as db:
+                db.execute('UPDATE gateway_sim_observations SET packet_attached=FALSE WHERE line_id=?', (line,))
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CGATT?', b'+CGATT: 0\r\nOK'), (b'AT+CGREG?', b'+CGREG: 0,0\r\nOK'),
+                (b'AT+CGATT=1', b'+CME ERROR: 107'),
+            ])
+            policy = admin.get(f'/api/v1/lines/{line}/radio').json()['pdp_defaults']
+            self.assertIn('GPRS services not allowed', policy['reason'])
+            self.assertFalse(policy['busy'])
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+
     def test_pdp_roaming_requires_assignment_opt_in_and_aborts_on_sim_change(self):
         with self.client() as admin:
             line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')

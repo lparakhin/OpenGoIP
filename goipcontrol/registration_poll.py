@@ -27,7 +27,7 @@ def due(db, admissions):
     entries = db.execute(
         'SELECT * FROM (SELECT a.*,'
         '(r.epoch IS DISTINCT FROM s.epoch OR r.started_at<g.registration_since OR n.card_at>r.started_at) AS creg_due,'
-        '(b.id IS NOT NULL AND g.packet_attached IS NOT FALSE AND COALESCE(v.enabled,TRUE) AND '
+        '(b.id IS NOT NULL AND COALESCE(v.enabled,TRUE) AND '
         '(v.started_at IS NULL OR v.epoch<>s.epoch OR v.started_at<g.registration_since OR n.card_at>v.started_at)) '
         'AS pdp_due,COALESCE(v.roaming,FALSE) AS allow_roaming, r.started_at AS checked_at '
         f'FROM ({idle}) a JOIN gateway_sim_observations g ON g.line_id=a.line_id AND a.generation=g.generation '

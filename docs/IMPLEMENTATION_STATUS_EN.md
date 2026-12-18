@@ -20,6 +20,8 @@ Administrators can use [Packet data / GPRS](GS_AND_MODEM_AT_REFERENCE_EN.md#pack
 
 The [PDP worker](stage_reports/15_RESULT_EN.md#pdp-recovery-after-a-goip-output-gap) can request one fresh report after an incomplete AT response. It never repeats a change after a lost reply. The line panel shows which command lost data. This change uses schema 63.
 
+On eligible G610 and M26 lines, [automatic IPv4 activation](stage_reports/15_RESULT_EN.md#gprs-attachment-before-automatic-ipv4-activation) can request GPRS attachment once per registration. It verifies the packet service before it changes a PDP context. The portal distinguishes a modem error from an invalid reply. Live verification remains open.
+
 Schema 62 adds an administrator warning for [SMS queue failures](INTEGRATIONS_EN.md#integration-history). The installer detects an existing PPTP socket before it validates device networks. The SMS Server reports unreadable credentials in **Device connections**.
 
 The native SMS Server uses schema 61 to [check roaming](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines) once per continuous registration on idle G610 and M26 lines. See the [stage report](stage_reports/15_RESULT_EN.md#one-roaming-check-per-registration) for coverage and limits.
