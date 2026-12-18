@@ -513,6 +513,13 @@ class NativeRadio:
                 self.finalize(db, run, 'unknown', 'The SMS Server session or job authorization changed.')
             elif now >= run.deadline and run.phase == 'closing':
                 self.finalize(db, run, *run.outcome)
+            elif (now >= run.deadline and run.phase == 'command' and run.pdp
+                  and run.command.startswith(packet_data.ADDRESS_QUERY)):
+                # CGACT? has already completed. Preserve its result even if the
+                # optional address query receives no reply.
+                outcome = run.pdp.address_timeout(run.command)
+                run.observation = {**run.pdp.report, '_sms_epoch': run.epoch}
+                outgoing.extend((packet, run.peer) for packet in self.close(run, *outcome))
             elif now >= run.deadline:
                 packets = (run.toolkit.close(self, db, run, 'unknown', self.timeout_reason(run))
                            if run.toolkit else self.fail(db, run, 'unknown', self.timeout_reason(run)))

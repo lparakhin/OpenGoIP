@@ -166,7 +166,11 @@ The portal requests one report when you expand the section. **Refresh** requests
 | GPRS attach | `AT+CGATT?` | 1 means attached to the packet service. 0 means detached. |
 | Context ID, PDP type, APN | `AT+CGDCONT?` | Each context has its own definition. `AT+CGDCONT=?` gives the IDs and types available for edits. |
 | Context switch | `AT+CGACT?` | 1 means active. 0 means inactive. An unknown state disables the switch. |
-| IP address | `AT+CGPADDR` | Only active contexts show addresses. The portal omits unspecified addresses such as `0.0.0.0`. |
+| IP address | `AT+CGPADDR=<cid>` | The worker queries each active IP context by ID. The portal omits unspecified addresses such as `0.0.0.0`. |
+
+If context 1 is active, the worker sends `AT+CGPADDR=1`. A response must include the same ID. If this command fails, **Active** still records the result of `AT+CGACT?`. **Configured IP · CGDCONT** identifies an address in the context definition for this report. The assigned address remains unconfirmed. **Not reported** means that neither query supplied a usable address.
+
+Use **Refresh** to check an active context without changing it. The [Fibocom G600 manual](../research/modems/documents/Fibocom_G600_AT_manual.pdf), section 14.2.8, shows an unquoted address. The [Quectel M35 manual](../research/modems/documents/Quectel_M35_AT_V1_0.pdf), section 10.7, shows a quoted address. Both examples specify a context ID.
 
 1. Select **Edit APN and PDP type** on an inactive context. To create a context, select **Add PDP context** and an unused ID from the modem list.
 2. Select IPv4, IPv6 or IPv4v6 from the types the modem reports. Enter an APN or leave the field empty to request the network default. Select **Save APN**. This sends `AT+CGDCONT=<cid>,"<type>","<apn>"`. The GoIP command limit is 64 ASCII bytes including the command and quotes.

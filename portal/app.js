@@ -3104,7 +3104,10 @@ function pdpResults(report,editable){
     ${warnings.length?`<p role="alert">Unavailable modem data · ${esc(warnings.join(', '))}</p>`:''}
     <p class="muted">Activation can incur operator charges. Deactivate a context before you edit its APN.</p>
     ${contexts.map(item=>{
-      const {cid,active,apn,pdp_type:type,addresses}=item;
+      const {cid,active,apn,pdp_type:type,addresses,address_note,definition_addresses}=item;
+      const fallback=active&&!addresses.length&&definition_addresses?.length;
+      const ip=fallback?definition_addresses.join(' · '):addresses.join(' · ')||
+        (active===false?'Inactive':active?'Not reported':'Unknown');
       const types=supported[cid]||[];
       const canSwitch=editable&&active!=null&&Object.hasOwn(pdpNames,type);
       return `<div class="pdp-context">
@@ -3116,7 +3119,8 @@ function pdpResults(report,editable){
         </div>
         <div class="pdp-summary">
           <div><small>APN</small><span>${apn==null?'Unknown':esc(apn||'Network default')}</span></div>
-          <div><small>IP address</small><span>${esc(addresses.join(' · ')||(active===false?'Inactive':'Unavailable'))}</span></div>
+          <div><small>${fallback?'Configured IP · CGDCONT':'IP address'}</small><span>${esc(ip)}</span>
+            ${active&&address_note?`<small>${esc(address_note)}</small>`:''}</div>
         </div>
         ${editable&&active===false&&types.length?pdpEditor(item,types):''}
       </div>`;

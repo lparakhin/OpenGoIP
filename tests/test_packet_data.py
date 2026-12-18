@@ -34,16 +34,74 @@ class PacketDataTests(unittest.TestCase):
         self.assertEqual(pdp.capabilities(['(1-2,4),"IP",,,(0),(0,1)', '(2),("IPV6","IPV4V6"),,,(0)']),
                          {'1': ['IP'], '2': ['IP', 'IPV6', 'IPV4V6'], '4': ['IP']})
         self.assertEqual(pdp.addresses('0.0.0.0,"::"'), [])
+        self.assertEqual(pdp.addresses('010.002.003.009'), ['10.2.3.9'])
         self.assertEqual(pdp.addresses('"10.20.30.40","2001:db8::1"'), ['10.20.30.40', '2001:db8::1'])
         self.assertEqual(pdp.addresses('32.1.13.184.0.0.0.0.0.0.0.0.0.0.0.1'), ['2001:db8::1'])
         self.assertEqual(pdp.rows(pdp.DEFINITIONS, ['1,"IP","example.net","1.2.3.4",0,0']),
-                         {1: {'apn': 'example.net', 'pdp_type': 'IP'}})
+                         {1: {'apn': 'example.net', 'pdp_type': 'IP', 'definition_addresses': ['1.2.3.4']}})
         with self.assertRaises(ValueError):
             pdp.addresses('10.0.0.1,malformed')
         with self.assertRaises(ValueError):
             pdp.rows(pdp.STATES, ['1,0', '1,1'])
         with self.assertRaises(ValueError):
             pdp.rows(pdp.DEFINITIONS, ['1,"IP","one"', '1,"IP","two"'])
+
+    def active_contexts(self, active=(1,)):
+        exchange = pdp.Exchange({'target': 'pdp', 'action': 'read'})
+        for command, lines in [
+            (pdp.REGISTRATION, ['+CGREG: 2,5']), (pdp.ATTACH, ['+CGATT: 1']),
+            (pdp.CAPABILITIES, ['+CGDCONT: (1-3),"IP",,,(0),(0)']),
+            (pdp.DEFINITIONS, ['+CGDCONT: 1,"IP","","0.0.0.0",0,0',
+                               '+CGDCONT: 2,"IP","old","10.1.1.2",0,0',
+                               '+CGDCONT: 3,"IP","","bad",0,0']),
+            (pdp.STATES, [f'+CGACT: {cid},{int(cid in active)}' for cid in (3, 2, 1)]),
+        ]:
+            self.assertEqual(exchange.commands.popleft(), command)
+            self.assertIsNone(exchange.reply(command, lines))
+        return exchange
+
+    def test_only_active_cid_is_queried_and_inactive_addresses_are_hidden(self):
+        exchange = self.active_contexts()
+        command = exchange.commands.popleft()
+        self.assertEqual(command, 'AT+CGPADDR=1')
+        lines = list(radio_wire.read_lines(command, b'write:AT+CGPADDR=1\r\n+CGREG: 5\r\n'
+                                                   b'+CGPADDR: 1,"10.2.3.4"\r\nOK'))
+        self.assertEqual(lines, [('echo', ''), ('data', '+CGPADDR: 1,"10.2.3.4"'), ('ok', '')])
+        self.assertEqual(exchange.reply(command, [lines[1][1]])[0], 'succeeded')
+        self.assertFalse(exchange.commands)
+        first, second, third = exchange.report['contexts']
+        self.assertEqual(first['addresses'], ['10.2.3.4'])
+        self.assertFalse(second['active'] or third['active'])
+        self.assertNotIn('definition_addresses', second)
+        self.assertNotIn('10.1.1.2', str(exchange.report))
+        self.assertNotIn('bad', str(exchange.report))
+
+    def test_multiple_active_contexts_are_independent(self):
+        exchange = self.active_contexts((1, 2, 3))
+        self.assertEqual(list(exchange.commands), [f'AT+CGPADDR={cid}' for cid in (1, 2, 3)])
+        self.assertIsNone(exchange.reply(exchange.commands.popleft(), ['+CGPADDR: 1,10.2.3.4']))
+        self.assertIsNone(exchange.reply(exchange.commands.popleft(), [], '+CME ERROR: 4'))
+        self.assertEqual(exchange.reply(exchange.commands.popleft(), ['+CGPADDR: 003,10.2.3.6'])[0], 'succeeded')
+        first, second, third = exchange.report['contexts']
+        self.assertEqual(first['addresses'], ['10.2.3.4'])
+        self.assertEqual(second['addresses'], [])
+        self.assertEqual(second['definition_addresses'], ['10.1.1.2'])
+        self.assertIn('CME 4', second['address_note'])
+        self.assertEqual(third['addresses'], ['10.2.3.6'])
+        self.assertFalse(exchange.report['warnings'])
+
+    def test_wrong_cid_empty_and_invalid_replies_never_supply_an_address(self):
+        for replies in ([], ['1'], ['1,""'], ['1,0.0.0.0'], ['1,not-an-ip'], ['2,"10.9.9.9"'],
+                        ['1,10.2.3.4', '1,10.2.3.5']):
+            with self.subTest(replies=replies):
+                exchange = self.active_contexts()
+                lines = ['+CGPADDR: ' + value for value in replies]
+                self.assertEqual(exchange.reply(exchange.commands.popleft(), lines)[0], 'succeeded')
+                item = exchange.report['contexts'][0]
+                self.assertTrue(item['active'])
+                self.assertFalse(item['addresses'])
+                self.assertNotIn('definition_addresses', item)
+                self.assertIn('address_note', item)
 
     def test_partial_status_and_unsupported_queries(self):
         exchange = pdp.Exchange(dict(target='pdp', action='read'))
