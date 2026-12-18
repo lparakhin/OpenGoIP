@@ -1,6 +1,6 @@
 # Network observations and roaming
 
-Use PostgreSQL schema version 6 and the FastAPI entry point. See the [PostgreSQL development guide](POSTGRESQL_DEVELOPMENT_EN.md) for migration and startup commands.
+Use the current PostgreSQL schema and the FastAPI entry point. See the [PostgreSQL development guide](POSTGRESQL_DEVELOPMENT_EN.md) for migration and startup commands.
 
 ## Collect observations
 
@@ -42,11 +42,15 @@ A fresh GoIP SMS keepalive can supply voice (CS) registration. The GHSFVT firmwa
 
 ### Check roaming in GoIP lines
 
-Open the line as an administrator to read the operator on an admitted M26 or G610. The existing radio operation reads `AT+CREG?`. Status 5 confirms roaming. Status 1 confirms home registration. Close the line to refresh both tables. Reading the tables does not send a command to the modem.
+The native SMS Server checks voice registration even when the portal is closed. Schema 61 enables the checks on admitted GHSFVT GoIP-1 profiles for G610 (68-2) and M26 (68-9). The gateway must have an authenticated SMS session and report GSM registration. For an assigned SIM, its identity must match the current assignment and card exchange. For a local SIM, the gateway must report an IMSI or ICCID.
+
+The worker checks for eligible lines every four seconds. It starts up to eight checks per pass, with the oldest checks first. On an idle line the worker reads `AT+CREG?` about every 40 seconds. Status 5 confirms roaming. Status 1 confirms home registration. A recent operator read also supplies this result. Queued work, active calls and other operations on the gateway take priority. The check cannot change the network or lock a channel.
 
 **Serving operator** shows **R** for voice roaming. **Network observations** shows **Registered while roaming**, **R** and the observation time for **Voice (CS)**. The network filter can select another domain without changing the voice indicator in the line table.
 
-The portal checks the assignment, card exchange, modem profile, SMS session and gateway registration. The operator result is current for 60 seconds. A new `LOGIN` does not extend this interval. If the last valid result indicated roaming, a muted **R** identifies the earlier observation. Select **Refresh** to update the snapshot. A logout, replacement session or change of SIM invalidates the operator result.
+While **GoIP lines** is visible and the dialog is closed, both tables refresh every 10 seconds. Changing a filter or refreshing the portal does not send a modem command. The registration result is current for 60 seconds. A timeout or another `LOGIN` cannot extend this interval. A muted **R** identifies a previous observation. A logout, change of operator, replacement session or change of SIM invalidates the result.
+
+The automatic check retains one normalized result per line for display. It does not create operator jobs, change activity permissions or add events to the network history.
 
 The API provides current line data, observation history, SIM operator resolution, network summary, CSV, and a scoped event feed. The event feed carries a preview with the SIM alias and network evidence. It omits IMSI and ICCID. The application creates a roaming change event when fresh confirmed states change. It records a policy alert when a new observation first blocks a confirmed roaming state. External delivery remains a later stage.
 

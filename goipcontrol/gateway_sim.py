@@ -32,12 +32,19 @@ def record(db, credential, event, peer):
     packet_attached = {'Y': True, 'N': False, '1': True, '0': False}.get(fields.get('CGATT'))
     saved = db.execute(
         'INSERT INTO gateway_sim_observations (line_id,generation,peer_ip,peer_port,sequence,'
-        'iccid,imsi,msisdn,serving_operator,registration,rssi,cell_info,packet_attached) '
-        'SELECT l.id,?,?,?,?,?,?,?,?,?,?,?,? FROM lines l WHERE l.device_id=? AND l.ordinal=? '
+        'iccid,imsi,msisdn,serving_operator,registration,rssi,cell_info,packet_attached,registration_since) '
+        'SELECT l.id,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp() FROM lines l WHERE l.device_id=? AND l.ordinal=? '
         'ON CONFLICT (line_id) DO UPDATE SET generation=EXCLUDED.generation,peer_ip=EXCLUDED.peer_ip,'
         'peer_port=EXCLUDED.peer_port,sequence=EXCLUDED.sequence,iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,'
         'msisdn=EXCLUDED.msisdn,serving_operator=EXCLUDED.serving_operator,registration=EXCLUDED.registration,'
         'rssi=EXCLUDED.rssi,cell_info=EXCLUDED.cell_info,packet_attached=EXCLUDED.packet_attached,'
+        'registration_since=CASE WHEN (gateway_sim_observations.generation,gateway_sim_observations.peer_ip,'
+        'gateway_sim_observations.peer_port,gateway_sim_observations.registration,gateway_sim_observations.imsi,'
+        'gateway_sim_observations.iccid,gateway_sim_observations.serving_operator) IS DISTINCT FROM '
+        '(EXCLUDED.generation,EXCLUDED.peer_ip,EXCLUDED.peer_port,EXCLUDED.registration,EXCLUDED.imsi,'
+        'EXCLUDED.iccid,EXCLUDED.serving_operator) '
+        "OR gateway_sim_observations.observed_at<=clock_timestamp()-interval '60 seconds' "
+        'THEN EXCLUDED.registration_since ELSE gateway_sim_observations.registration_since END,'
         'observed_at=EXCLUDED.observed_at '
         'WHERE gateway_sim_observations.generation<>EXCLUDED.generation '
         'OR gateway_sim_observations.peer_ip IS DISTINCT FROM EXCLUDED.peer_ip '
@@ -133,19 +140,27 @@ def binding_reports(db, line_ids, *, include_local_card=False):
         'LEFT JOIN gateway_sim_observations g ON g.line_id=l.id '
         "LEFT JOIN gateway_credentials c ON c.generation=g.generation AND c.protocol='sms' "
         'AND c.device_id=l.device_id AND c.line=l.ordinal '
-        # Select the last completed operator read or change before checking its
-        # CREG result. A failed read or a new SIM exchange supersedes old evidence.
+        # A later operator change or failed manual read supersedes a background
+        # response, even when the manual operation returned no CREG result.
         'LEFT JOIN sms_lab_sessions sess ON sess.line_id=l.id AND sess.retired_at IS NULL '
         'LEFT JOIN LATERAL ('
-        'SELECT r.observed_at,r.observation FROM jobs j JOIN job_plans p ON p.job_id=j.id '
+        'SELECT r.observed_at,r.observation,a.dispatch_started_at FROM jobs j JOIN job_plans p ON p.job_id=j.id '
+        'JOIN job_attempts a ON a.job_id=j.id '
         'LEFT JOIN line_radio_results r ON r.job_id=j.id '
         "WHERE j.target_id=l.id AND j.kind='radio.control' AND j.payload::jsonb->>'target'='operator' "
         "AND j.payload::jsonb->>'action' IN ('read','apply') AND j.status IN ('succeeded','failed','unknown') "
         'AND p.binding_id=b.id AND p.binding_generation=b.generation AND p.profile_id=d.profile_id '
-        'AND EXISTS (SELECT 1 FROM job_attempts a WHERE a.job_id=j.id '
-        'AND a.dispatch_started_at>=COALESCE(route.card_at,b.created_at::timestamptz)) '
-        'ORDER BY j._row_order DESC LIMIT 1) radio '
-        "ON radio.observation->>'_sms_epoch'=sess.epoch::text WHERE l.id=ANY(?)",
+        'AND a.dispatch_started_at>=COALESCE(route.card_at,b.created_at::timestamptz) '
+        'ORDER BY j._row_order DESC LIMIT 1) manual ON TRUE '
+        'LEFT JOIN line_registration_checks probe ON probe.line_id=l.id AND probe.epoch=sess.epoch '
+        'AND probe.profile_id=d.profile_id AND probe.binding_id IS NOT DISTINCT FROM b.id '
+        'AND probe.binding_generation IS NOT DISTINCT FROM b.generation '
+        'AND (route.card_at IS NULL OR probe.observed_at>=route.card_at) '
+        'AND (manual.dispatch_started_at IS NULL OR probe.observed_at>manual.dispatch_started_at) '
+        'LEFT JOIN LATERAL (SELECT COALESCE(probe.observed_at,manual.observed_at) AS observed_at,'
+        'COALESCE(probe.observation,manual.observation) AS observation) radio '
+        "ON radio.observation->>'_sms_epoch'=sess.epoch::text "
+        'AND (g.registration_since IS NULL OR radio.observed_at>=g.registration_since) WHERE l.id=ANY(?)',
         (line_ids,),
     )
     values = {}
@@ -167,7 +182,8 @@ def binding_reports(db, line_ids, *, include_local_card=False):
         registration = report['registration'] if active and matched else 'unknown'
         reject = None
         creg = None
-        stat = (report['radio_result'] or {}).get('registration') if report['desired_state'] == 'bound' else None
+        local = report['binding_id'] is None and line_fresh and bool(report['gateway_imsi'] or report['gateway_iccid'])
+        stat = (report['radio_result'] or {}).get('registration') if report['desired_state'] == 'bound' or local else None
         if (active and matched and stat == 3 and report['creg_fresh'] and
                 (registration != 'registered' or report['creg_at'] > report['observed_at'])):
             registration = 'denied'
@@ -175,7 +191,7 @@ def binding_reports(db, line_ids, *, include_local_card=False):
             for key in ('cause_type', 'reject_cause'):
                 if key in report['radio_result']:
                     reject[key] = report['radio_result'][key]
-        elif registration == 'registered' and stat in (1, 5):
+        elif stat in (1, 5) and (registration == 'registered' or (local and report['registration'] == 'registered')):
             # LOGIN corroborates registration, but cannot renew the CREG timestamp.
             creg = {'stat': stat, 'observed_at': report['creg_at'], 'epoch': report['radio_epoch'],
                     'profile': report['profile_id'], 'fresh': report['creg_fresh'] and report['network_fresh']}

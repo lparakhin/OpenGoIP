@@ -46,5 +46,7 @@ function Records({columns,rows,selection,format,statuses}:Props) {
 export function mountRecords(target:HTMLElement,props:Props) {
   const root=createRoot(target);
   root.render(<Records {...props}/>);
-  return ()=>root.unmount();
+  return Object.assign(()=>root.unmount(), {
+    update:(rows:RecordRow[])=>root.render(<Records {...props} rows={rows}/>),
+  });
 }

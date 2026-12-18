@@ -9,7 +9,7 @@ from time import monotonic
 
 from goipcore import g610_toolkit, radio_wire
 
-from . import g610_probe, native_toolkit, sms_profiles
+from . import g610_probe, native_toolkit, registration_poll, sms_profiles
 from .external_auth import dispatch_allowed
 from .gateway_sim import binding_reports
 from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
@@ -105,8 +105,8 @@ def new_id(db):
 
 @dataclass
 class Run:
-    job_id: str
-    attempt_id: str
+    job_id: str | None
+    attempt_id: str | None
     admission: Admission = field(repr=False)
     session_key: str = field(repr=False)
     peer: tuple[str, int]
@@ -142,6 +142,18 @@ class NativeRadio:
     def __init__(self):
         # All methods that touch runs use the native worker write transaction.
         self.runs = {}
+
+    def check_registration(self, db, admission, session_key, peer, profile, report):
+        session = admitted_session(db, admission, session_key)
+        if not session or len(admission.key) > 64:
+            return None
+        now = monotonic()
+        # A background run has no administrator job. Its only command is fixed.
+        run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
+                  {'action': 'read'}, deque(['AT+CREG?']), now + 10, now + 5, now + KEEPALIVE_SECONDS)
+        registration_poll.reserve(db, run, profile, report)
+        self.runs[run.session_id] = run
+        return run.packet(b'ATSTART')
 
     def begin(self, db, lease, admission, session_key, peer):
         record = db.execute(
@@ -190,6 +202,8 @@ class NativeRadio:
 
     @staticmethod
     def still_admitted(db, run):
+        if run.job_id is None:
+            return registration_poll.current(db, run)
         current = db.execute(
             'SELECT 1 FROM gateway_credentials c JOIN job_attempts a ON a.id=? '
             "WHERE c.generation=? AND c.protocol='sms' AND c.peer_ip=?::inet AND c.peer_port=? "
@@ -209,6 +223,9 @@ class NativeRadio:
 
     def finalize(self, db, run, outcome, reason):
         self.runs.pop(run.session_id, None)
+        if run.job_id is None:
+            registration_poll.finish(db, run, outcome == 'succeeded' and run.registration_at is not None)
+            return ()
         attempt = db.execute('SELECT phase FROM job_attempts WHERE id=?', (run.attempt_id,)).fetchone()
         if not attempt or attempt['phase'] != 'dispatching':
             return ()
@@ -283,7 +300,8 @@ class NativeRadio:
             reason = 'The modem confirmed the requested setting.' if request['action'] == 'apply' else 'The modem reported its current setting.'
             return self.close(run, 'succeeded', reason)
         # Recheck the SIM and registration after probes, immediately before changing a lock.
-        if run.phase == 'starting' or run.remaining[0].startswith(('AT+GTBCCH=1,', 'AT+QLOCKF=1,', 'AT+QLOCKF=0')):
+        if run.job_id is not None and (run.phase == 'starting' or
+                run.remaining[0].startswith(('AT+GTBCCH=1,', 'AT+QLOCKF=1,', 'AT+QLOCKF=0'))):
             if issue := radio_issue(db, run.admission.line_id, run.request):
                 return self.close(run, 'unknown' if run.change_accepted else 'failed', issue)
         run.phase = 'command'

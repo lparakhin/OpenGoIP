@@ -356,3 +356,7 @@ The [stage report](stage_reports/15_RESULT_EN.md#relay-sms-and-integration-revie
 ## Voice roaming in GoIP lines
 
 ROAM-01 to ROAM-05, UI-02. The portal uses the result of an existing operator read for the same SIM and SMS session. The serving operator and the voice registration table distinguish current roaming from an earlier observation. [Display rules](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines) · [Checks and limits](stage_reports/15_RESULT_EN.md#voice-roaming-in-goip-lines)
+
+## Automatic voice registration checks
+
+ROAM-01 to ROAM-05, UI-02. [Schema 61](../goipcontrol/migrations/061_registration_checks.sql) stores the latest automatic registration result and a short lease for each line. The [SMS Server](../goipcontrol/sms_live.py) reads CREG on idle G610 and M26 lines without a browser session. The [portal](../portal/app.js) refreshes both tables and keeps pending filter edits. The [stage report](stage_reports/15_RESULT_EN.md#automatic-voice-registration-checks) lists the migration, PostgreSQL and Chromium tests. Verification on installed gateways remains open.

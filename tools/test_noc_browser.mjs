@@ -233,6 +233,28 @@ try {
   await page.locator('#network-panel').getByText(/^Last observed roaming · /).waitFor();
   await checkViewport(1920,1080);
   await capture('line-roaming');
+  // Both lists must follow a background CREG result without opening a line.
+  const draftFilter=page.locator('#network-filters input[name="home_plmn"]');
+  await draftFilter.fill('00101');
+  await page.route('**/api/v1/lines?*',async route=>{
+    const response=await route.fetch();
+    const body=await response.json();
+    const item=body.items.find(row=>row.serving_operator==='Fixture carrier');
+    Object.assign(item,{roaming_state:'roaming',roaming_badge:'current',roaming_source:'CREG'});
+    await route.fulfill({response,json:body});
+  },{times:1});
+  await page.route('**/api/v1/network/summary?*',async route=>{
+    const response=await route.fetch();
+    const body=await response.json();
+    const item=body.items.find(row=>row.registration_state==='registered');
+    Object.assign(item,{registration_state:'registered_roaming',roaming_state:'roaming',roaming_badge:'current'});
+    await route.fulfill({response,json:body});
+  },{times:1});
+  await liveLine.getByText('Registered while roaming',{exact:true}).waitFor({timeout:20000});
+  await page.locator('#network-panel .network-r[aria-label="Roaming"]').nth(1).waitFor({timeout:10000});
+  assert.equal(await draftFilter.inputValue(),'00101');
+  assert.ok(await draftFilter.evaluate(input=>input===document.activeElement));
+  await draftFilter.fill('');
   await checkViewport(390,680);
   const radioPath=/\/api\/v1\/lines\/[^/]+\/radio$/;
   const radioState={available:true,reason:null,binding_id:'fixture-assignment',binding_generation:1,
