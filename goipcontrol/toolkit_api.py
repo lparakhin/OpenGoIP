@@ -24,11 +24,14 @@ def context(db, settings, actor, line_id):
     row(db, 'lines', line_id, actor)
     card = toolkit_store.current(db, line_id)
     if not card:
-        return None, 'Waiting for an active physical SIM Bank connection.'
+        return None, None, 'Waiting for an active physical SIM Bank connection.'
     row(db, 'sims', card['sim_id'], actor)
     profile, issue = radio_endpoint(db, settings, line_id, 'operator')
-    if not issue and profile != sms_profiles.GHSFVT_M26_BENCH:
-        issue = 'Observation only. This modem has no verified menu command set.'
+    if profile in sms_profiles.G610_IDS:
+        if 'toolkit.probe' not in row(db, 'device_profiles', profile)['capabilities']:
+            issue = 'The device profile does not permit the SIM Toolkit check.'
+        elif card['toolkit'].get('busy') or card['toolkit'].get('pending'):
+            issue = 'Waiting for the modem to finish the SIM request.'
     if not issue and db.execute("SELECT id FROM jobs WHERE target_id=? AND kind='radio.control' "
                                 "AND status=ANY(?)", (line_id, list(PENDING))).fetchone():
         issue = 'Waiting for the modem to finish the radio operation.'
@@ -36,12 +39,12 @@ def context(db, settings, actor, line_id):
         issue = 'Waiting for the SIM Bank to confirm the assigned card.'
     if not issue:
         issue = sim_issue(binding_reports(db, [line_id]).get(line_id, {}))
-    return card, issue
+    return card, profile, issue
 
 
 def read(db, settings, actor, line_id):
-    card, issue = context(db, settings, actor, line_id)
-    result = {'available': not issue, 'reason': issue}
+    card, profile, issue = context(db, settings, actor, line_id)
+    result = {'available': not issue and profile == sms_profiles.GHSFVT_M26_BENCH, 'reason': issue}
     if not card:
         return result
     state = card['toolkit']
@@ -51,11 +54,19 @@ def read(db, settings, actor, line_id):
                   pending_type=pending['type'] if pending else None,
                   imsi=card['slot_imsi'], imsis=physical_sim.detected(db, [card['sim_id']]).get(card['sim_id'], []))
     session = toolkit_store.session(db, line_id, card['epoch'])
+    if profile in sms_profiles.G610_IDS:
+        if session and session['kind'] != 'toolkit.probe':
+            session = None
+        result['probe'] = {'ready': not issue and not (session and session['status'] in PENDING)}
+        if session and session['probe']:
+            result['probe'].update(session['probe'])
+    elif session and session['kind'] == 'toolkit.probe':
+        session = None
     if session:
         result.update(status=session['status'], reason=issue or session['reason'], enabled=session['enabled'])
         if session['status'] in PENDING:
             result['state'] = session['state']
-            if (not issue and session['actor_id'] == actor['id'] and session['fresh'] and not session['action']
+            if (result['available'] and session['actor_id'] == actor['id'] and session['fresh'] and not session['action']
                     and session['status'] == 'dispatching' and session['prompt']
                     and toolkit_store.verified(card, session['menu'], session['revision'])):
                 result.update(prompt=session['prompt'], expires=session['until_at'].isoformat())
@@ -69,10 +80,11 @@ def write(db, settings, user, line_id, body, idem):
     if not idem or len(idem) > 200:
         raise APIError(400, 'Required: Idempotency-Key')
     action = body.get('action')
-    if action not in ('read', 'select', 'back', 'cancel', 'close'):
+    probe = action in ('probe', 'recheck')
+    if not probe and action not in ('read', 'select', 'back', 'cancel', 'close'):
         raise APIError(422, 'Invalid toolkit action.')
     keys = {'action', 'epoch'}
-    if action != 'read':
+    if not probe and action != 'read':
         keys.add('prompt')
     if action == 'select':
         keys.add('item')
@@ -85,7 +97,7 @@ def write(db, settings, user, line_id, body, idem):
                            (user['id'],)).fetchone()
         if not actor:
             raise APIError(403, 'Administrator permissions are required.')
-        card, issue = context(db, settings, actor, line_id)
+        card, profile, issue = context(db, settings, actor, line_id)
         saved = db.execute('SELECT fingerprint,response FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
                            (actor['id'], scope, idem)).fetchone()
         if saved:
@@ -94,18 +106,25 @@ def write(db, settings, user, line_id, body, idem):
             return json.loads(saved['response'])
         if issue or card['epoch'] != body['epoch']:
             raise APIError(409, issue or 'The SIM session changed. Refresh the line.')
-        if action == 'read':
-            if db.execute("SELECT id FROM jobs WHERE target_id=? AND kind IN ('radio.control','toolkit.session') "
-                          "AND status=ANY(?)", (line_id, list(PENDING))).fetchone():
+        if probe != (profile in sms_profiles.G610_IDS):
+            raise APIError(409, 'This SIM Toolkit operation is unavailable on the current modem.')
+        if probe or action == 'read':
+            if action == 'probe':
+                previous = toolkit_store.session(db, line_id, card['epoch'])
+                if previous and previous['kind'] == 'toolkit.probe':
+                    raise APIError(409, 'This SIM session already has a check. Refresh the result.')
+            if db.execute("SELECT id FROM jobs WHERE target_id=? AND kind=ANY(?) AND status=ANY(?)",
+                          (line_id, list(sms_profiles.AT_JOBS), list(PENDING))).fetchone():
                 raise APIError(409, 'Another AT operation is using this line. Try again when it finishes.')
-            ident = job(db, actor, 'toolkit.session', line_id, {'action': 'read', 'epoch': card['epoch']})
+            kind = 'toolkit.probe' if probe else 'toolkit.session'
+            ident = job(db, actor, kind, line_id, {'action': 'probe' if probe else 'read', 'epoch': card['epoch']})
             try:
                 queue_in_transaction(db, ident, 'sms_native')
             except QueueError as error:
                 raise APIError(409, str(error)) from error
             db.execute("INSERT INTO line_toolkit_sessions(line_id,job_id,epoch,state) VALUES(?,?,?,'reading') "
                        "ON CONFLICT(line_id) DO UPDATE SET job_id=excluded.job_id,epoch=excluded.epoch,"
-                       "state='reading',prompt=NULL,revision=NULL,menu=NULL,action=NULL,enabled=NULL,until_at=NULL",
+                       "state='reading',prompt=NULL,revision=NULL,menu=NULL,action=NULL,enabled=NULL,until_at=NULL,probe=NULL",
                        (line_id, ident, card['epoch']))
         else:
             session = toolkit_store.session(db, line_id, card['epoch'])

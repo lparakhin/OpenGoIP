@@ -11,6 +11,7 @@ GHSFVT_DIAL_BENCH = 'ghsfvt-68-2-dial-bench'
 GHSFVT_M26_BENCH = 'ghsfvt-68-9-m26-bench'
 G610_IDS = (GHSFVT_SMS_BENCH, GHSFVT_DIAL_BENCH)
 GHSFVT_IDS = (*G610_IDS, GHSFVT_M26_BENCH)
+AT_JOBS = ('radio.control', 'toolkit.session', 'toolkit.probe')
 GHSFVT_ID_SQL = "p.id IN ('" + "','".join(GHSFVT_IDS) + "')"
 DEFAULT_PROFILE = sms_wire.Profile('native-sms-utf8')
 GHSFVT_PROFILE = sms_wire.Profile(

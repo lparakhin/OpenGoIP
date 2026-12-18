@@ -12,6 +12,7 @@ JOB_TARGETS = {
     'call.dial': 'calls',
     'radio.control': 'lines',
     'toolkit.session': 'lines',
+    'toolkit.probe': 'lines',
 }
 
 GROUP_FIELDS = {

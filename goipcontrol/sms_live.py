@@ -170,7 +170,7 @@ class NativeSms:
             endpoint = self.endpoint(db, entry)
             if endpoint:
                 ledger, key, peer = endpoint
-                if plan['kind'] in ('radio.control', 'toolkit.session'):
+                if plan['kind'] in sms_profiles.AT_JOBS:
                     with db.write_transaction():
                         outgoing.extend((packet, peer) for packet in
                                         self.radio.begin(db, lease, ledger.admission, key, peer))

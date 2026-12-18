@@ -178,18 +178,29 @@ toolkit_menu = request({'title': string(), 'number': {'type': 'integer'}, 'tag':
                         'type': {'type': 'integer', 'enum': [36, 37]}, 'qualifier': {'type': 'integer'},
                         'items': {'type': 'array', 'items': toolkit_item}}, ('type', 'items'))
 schemas['ToolkitRequest'] = {'oneOf': []}
-for actions, extra in [(['read'], {}), (['select'], {'prompt': string(), 'item': toolkit_item['properties']['id']}),
+for actions, extra in [(['read', 'probe', 'recheck'], {}), (['select'], {'prompt': string(), 'item': toolkit_item['properties']['id']}),
                        (['close', 'cancel', 'back'], {'prompt': string()})]:
     fields = {'action': string(enum=actions), 'epoch': string(), **extra}
     schemas['ToolkitRequest']['oneOf'].append({**request(fields, fields), 'additionalProperties': False})
 operation('get', toolkit_path, 'Inspect the current physical SIM menu',
           description='HTTPS administrators only. Reads decoded card observations without contacting the modem. '
                       'Only the administrator who opened the active session can see the one-use prompt.')
-operation('post', toolkit_path, 'Request or answer a SIM Toolkit menu', 'ToolkitRequest',
-          description='HTTPS administrators only. Read starts an M26 session. Select uses the item ID supplied '
+operation('post', toolkit_path, 'Check STK support or use a SIM Toolkit menu', 'ToolkitRequest',
+          description='HTTPS administrators only. Probe checks a G610 once per physical SIM session. '
+                      'Recheck requests a new read-only check. Neither action enables menu control. '
+                      'Read starts an M26 session. Select uses the item ID supplied '
                       'by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. '
                       'A selection may change the IMSI or activate a paid service.')
+toolkit_check = request({
+    'command': string(), 'status': string(enum=['reported', 'accepted', 'error', 'unknown']),
+    'value': string('Normalized reply. Empty if no value was available.'),
+}, ('command', 'status'))
 paths[toolkit_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'probe': request({
+        'ready': {'type': 'boolean', 'description': 'The G610 can accept a read-only check.'},
+        'verdict': string(enum=['advertised', 'partial', 'unknown']),
+        'checks': {'type': 'array', 'items': toolkit_check}, 'checked_at': string(format='date-time'),
+    }, ('ready',)),
     'available': {'type': 'boolean'}, 'reason': {'type': ['string', 'null']}, 'epoch': string(),
     'event': {'type': ['string', 'null']}, 'at': {'type': ['string', 'null'], 'format': 'date-time'},
     'menu': {'anyOf': [toolkit_menu, {'type': 'null'}]}, 'pending_type': {'type': ['integer', 'null']},

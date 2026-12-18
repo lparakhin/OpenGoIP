@@ -12946,6 +12946,69 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "probe": {
+                      "type": "object",
+                      "properties": {
+                        "ready": {
+                          "type": "boolean",
+                          "description": "The G610 can accept a read-only check."
+                        },
+                        "verdict": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "description": "",
+                          "enum": [
+                            "advertised",
+                            "partial",
+                            "unknown"
+                          ]
+                        },
+                        "checks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "command": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": "",
+                                "minLength": 1
+                              },
+                              "status": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": "",
+                                "enum": [
+                                  "reported",
+                                  "accepted",
+                                  "error",
+                                  "unknown"
+                                ],
+                                "minLength": 1
+                              },
+                              "value": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": "Normalized reply. Empty if no value was available."
+                              }
+                            },
+                            "required": [
+                              "command",
+                              "status"
+                            ]
+                          }
+                        },
+                        "checked_at": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "description": "",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "ready"
+                      ]
+                    },
                     "available": {
                       "type": "boolean"
                     },
@@ -13194,8 +13257,8 @@
         ]
       },
       "post": {
-        "summary": "Request or answer a SIM Toolkit menu",
-        "description": "HTTPS administrators only. Read starts an M26 session. Select uses the item ID supplied by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. A selection may change the IMSI or activate a paid service.",
+        "summary": "Check STK support or use a SIM Toolkit menu",
+        "description": "HTTPS administrators only. Probe checks a G610 once per physical SIM session. Recheck requests a new read-only check. Neither action enables menu control. Read starts an M26 session. Select uses the item ID supplied by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. A selection may change the IMSI or activate a paid service.",
         "responses": {
           "200": {
             "description": "Success",
@@ -33614,7 +33677,7 @@
           },
           "capabilities": {
             "type": "array",
-            "maxItems": 11,
+            "maxItems": 12,
             "items": {
               "type": "string",
               "enum": [
@@ -33628,7 +33691,8 @@
                 "activity.call",
                 "call.dial",
                 "radio.control",
-                "toolkit.session"
+                "toolkit.session",
+                "toolkit.probe"
               ]
             }
           }
@@ -34110,7 +34174,9 @@
                 "maxLength": 256,
                 "description": "",
                 "enum": [
-                  "read"
+                  "read",
+                  "probe",
+                  "recheck"
                 ],
                 "minLength": 1
               },

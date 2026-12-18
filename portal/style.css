@@ -70,6 +70,10 @@
 .line-toolkit [data-stk-content]{padding:0 14px 8px}
 .stk-actions,.stk-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .stk-title{justify-content:space-between;margin-bottom:4px}
+.stk-probe{padding:12px;border:1px solid var(--line);border-radius:8px;margin:12px 0}
+.stk-probe dl{display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);gap:8px 16px}
+.stk-probe dd{margin:0;white-space:pre-line}
+.stk-probe dt,.stk-probe small{color:var(--muted)}
 .stk-menu{display:grid;gap:6px;margin:12px 0}
 .stk-menu button{display:flex;align-items:baseline;text-align:left;gap:10px;white-space:normal}
 .stk-menu button span{font-variant-numeric:tabular-nums;color:var(--teal);min-width:2ch}

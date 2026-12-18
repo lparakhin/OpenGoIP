@@ -521,6 +521,110 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute("UPDATE bindings SET desired_state='released' WHERE id=?", (binding,))
             blocked('assigned SIM')
 
+    def test_g610_toolkit_checks_once_per_card_and_never_opens_a_prompt(self):
+        with self.client() as admin, self.client() as viewer:
+            line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            path = f'lines/{line}/toolkit'
+            url = '/api/v1/' + path
+            request = {'action': 'probe', 'epoch': 'a' * 64}
+            self.login(viewer, 'viewer')
+            self.assertEqual(viewer.get(url).status_code, 403)
+            write(path, request, expected=409)
+            card = dict(epoch=request['epoch'], sim_id=admin.get('/api/v1/sims').json()['items'][0]['id'],
+                        slot_imsi='250010123456789', toolkit={}, matches=True)
+            with patch('goipcontrol.toolkit_store.current', return_value=card):
+                self.assertEqual(admin.get(url).json()['probe'], {'ready': True})
+                self.assertEqual(worker.poll(), [])
+                write(path, dict(request, command='AT+CFUN=6'), expected=422)
+                write(path, dict(request, action='read'), expected=409)
+                write(path, dict(request, action='select', prompt='fake', item=7), expected=409)
+                write(path, dict(request, epoch='old'), expected=409)
+                card['toolkit']['busy'] = True
+                self.assertFalse(admin.get(url).json()['probe']['ready'])
+                write(path, request, expected=409)
+                card['toolkit'].clear()
+                job_id = write(path, request, expected=202, idem='probe')['job_id']
+                self.assertEqual(write(path, request, expected=202, idem='probe')['job_id'], job_id)
+                self.assertFalse(admin.get(url).json()['probe']['ready'])
+                write(path, dict(request, action='recheck'), expected=409)
+                write(f'lines/{line}/radio', {'target': 'operator', 'action': 'read'}, expected=409)
+                [(packet, address)] = worker.poll()
+                verb, session, password = packet.split()
+                self.assertEqual((verb, password, address), (b'ATSTART', b'fixture-sms-key', peer))
+                [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                checks = [
+                    (b'AT+CGMR', b'+CGMR: "G610_V0C.58.0D_T1B"'),
+                    (b'AT+CFUN?', b'+CFUN: 1,0'),
+                    (b'AT+CFUN=?', b'+CFUN: (0,1,4,6,7,8,15)'),
+                    (b'AT+STKPRO=?', b'+STKPRO=01,05,33,36,37,40'),
+                    (b'AT+STKTR=?', b'+STKTR: 01,05,36,37,38'),
+                    (b'AT+STKENV=?', b''),
+                    (b'AT+STKPROF?', b'+STKPROF=2,"1F7F"'),
+                ]
+                def event(counter, content):
+                    return b'AT:' + session + b';count:' + str(counter).encode() + (
+                        b';id:fixture-line;password:fixture-sms-key;receive:' + content)
+
+                for index, (at, result) in enumerate(checks):
+                    self.assertEqual(command.split()[2], at)
+                    echo = event(index * 2 + 1, b'OK\r\nwrite:' + at)
+                    data = event(index * 2 + 2, b'+CMTI: "private",7\r\n' + result + b'\r\nOK')
+                    self.assertEqual(worker.receive(data, peer), ())
+                    [command] = worker.receive(echo, peer)
+                    self.assertEqual(worker.receive(echo, peer), ())
+                self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
+                worker.receive(b'STOP ' + session + b' OK', peer)
+                result = admin.get(url).json()
+                self.assertFalse(result['available'])
+                self.assertNotIn('prompt', result)
+                self.assertEqual(result['status'], 'succeeded')
+                probe = result['probe']
+                self.assertEqual(probe['verdict'], 'advertised')
+                self.assertTrue(probe['checked_at'])
+                self.assertEqual([x['value'] for x in probe['checks']],
+                                 ['G610_V0C.58.0D_T1B', '1,0', '0,1,4,6,7,8,15', '1,5,33,36,37,40',
+                                  '1,5,36,37,38', '', '2'])
+                self.assertNotIn('private', str(result))
+                self.assertNotIn('1F7F', str(result))
+                write(path, request, expected=409)
+                self.assertEqual(worker.poll(), [])
+                write(path, dict(request, action='recheck'), expected=202)
+                [(packet, _)] = worker.poll()
+                session = packet.split()[1]
+                card['epoch'] = 'b' * 64
+                self.assertEqual(worker.receive(b'ATSTART ' + session + b' OK', peer), ())
+                self.assertEqual(admin.get(url).json()['probe'], {'ready': True})
+
+    def test_g610_toolkit_errors_and_timeout_do_not_enable_control_or_retry(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, GHSFVT_DIAL_BENCH)
+            path = f'lines/{line}/toolkit'
+            url = '/api/v1/' + path
+            request = {'action': 'probe', 'epoch': 'a' * 64}
+            card = dict(epoch=request['epoch'], sim_id=admin.get('/api/v1/sims').json()['items'][0]['id'],
+                        slot_imsi='250010123456789', toolkit={}, matches=True)
+            with patch('goipcontrol.toolkit_store.current', return_value=card):
+                write(path, request, expected=202)
+                [(packet, _)] = worker.poll()
+                session = packet.split()[1]
+                [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                for count in range(1, 5):
+                    [command] = worker.receive(b'AT:' + session + b';count:' + str(count).encode() +
+                                               b';id:fixture-line;password:fixture-sms-key;receive:write:' +
+                                               command.split()[2] + b'\r\n+CME ERROR: 4', peer)
+                self.assertEqual(command.split()[2], b'AT+STKTR=?')
+                worker.radio.runs[int(session)].deadline = 0
+                self.assertEqual(worker.poll(), [(b'ATSTOP ' + session + b' fixture-sms-key', peer)])
+                worker.receive(b'STOP ' + session + b' OK', peer)
+                result = admin.get(url).json()
+                self.assertIn('AT+STKTR=?', result['reason'])
+                self.assertEqual(result['status'], 'unknown')
+                self.assertEqual(result['probe']['verdict'], 'unknown')
+                self.assertEqual([x['status'] for x in result['probe']['checks']], ['error'] * 4)
+                self.assertEqual(result['probe']['checks'][-1]['value'], 'CME error 4')
+                write(path, request, expected=409)
+                self.assertEqual(worker.poll(), [])
+
     def test_m26_toolkit_session_uses_current_menu_and_one_shot_item_ids(self):
         from goipcore.toolkit import proactive
 
@@ -540,6 +644,8 @@ class GatewayRegistrationTests(PostgresCase):
                         slot_imsi='250010123456789', toolkit=state, matches=True)
             with patch('goipcontrol.toolkit_store.current', return_value=card):
                 self.assertTrue(admin.get(url).json()['available'])
+                self.assertNotIn('probe', admin.get(url).json())
+                write(path, dict(read, action='probe'), expected=409)
                 write(path, dict(read, command='AT'), expected=422)
                 write(path, read, expected=202)
                 write(path, read, expected=409)
@@ -1377,7 +1483,7 @@ class GatewayRegistrationTests(PostgresCase):
 
 
 class M26ProfileUpgradeTests(PostgresCase):
-    def test_upgrade_53_adds_only_m26_radio_and_toolkit_capabilities(self):
+    def test_upgrade_53_scopes_radio_and_toolkit_capabilities_to_each_profile(self):
         migrate(self.settings, target=53)
 
         def capabilities():
@@ -1387,6 +1493,10 @@ class M26ProfileUpgradeTests(PostgresCase):
         expected = capabilities()
         self.assertNotIn('radio.control', expected[GHSFVT_M26_BENCH])
         expected[GHSFVT_M26_BENCH].extend(['radio.control', 'toolkit.session'])
+        migrate(self.settings, target=58)
+        self.assertEqual(capabilities(), expected)
+        for profile in (GHSFVT_SMS_BENCH, GHSFVT_DIAL_BENCH):
+            expected[profile].append('toolkit.probe')
         migrate(self.settings)
         self.assertEqual(capabilities(), expected)
 
