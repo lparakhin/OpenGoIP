@@ -1746,3 +1746,17 @@ The [binding report](../../goipcontrol/gateway_sim.py) checks the operator resul
 | `npm ci`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser` | TypeScript and bundle checks passed. DOM checks passed on SQLite and PostgreSQL. [Chromium](../../tools/test_noc_browser.mjs) verified the operator marker and both registration tables with simulated reports. |
 
 No commands were sent to equipment. Check the two tables after a live operator read on each installed modem. The database remains at schema 60.
+
+## Automatic voice registration checks
+
+ROAM-01 to ROAM-05, UI-02. A GHSFVT LOGIN packet does not distinguish home service from roaming. The [SMS Server](../../goipcontrol/sms_live.py) now checks registered lines even when the portal is closed. The [scheduler](../../goipcontrol/registration_poll.py) selects idle G610 and M26 endpoints with a current SIM report. The [radio worker](../../goipcontrol/native_radio.py) uses the existing authenticated AT session and the [TS 27.007 §7.2 parser](../../goipcore/radio_wire.py). The only background modem command is `AT+CREG?`.
+
+[Migration 061](../../goipcontrol/migrations/061_registration_checks.sql) adds a short lease and one normalized result per line. The [job queue](../../goipcontrol/jobs.py) checks this lease before it assigns the gateway. The [binding report](../../goipcontrol/gateway_sim.py) checks the session, profile, SIM assignment and time of the last registration change. A late reply cannot replace a result from a new session. See the [display rules and timing](../NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines).
+
+| Local check | Result |
+|---|---|
+| `python3 tools/check_dev.py` and `python3 tools/build_openapi.py --check` | 219 application tests and 60 protocol tests passed. The contract still has 155 paths and 203 operations. |
+| PostgreSQL 17, `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration test_network_observations test_dashboard test_inventory_jobs test_foundation` and focused gateway tests | 69 distinct tests passed across runs. The [gateway tests](../../tests_postgres/test_gateway_registration.py) cover an upgrade from schema 60, two gateways, local and assigned cards, timeouts, home and roaming service, manual operations, logout, card changes and expired leases. |
+| `npm ci`, `npm run build:portal`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` | TypeScript and bundle checks passed. DOM checks passed on SQLite and PostgreSQL. [Chromium](../../tools/test_noc_browser.mjs) showed a change in both tables with the line dialog closed. The pending filter value and input focus remained intact. |
+
+The tests used synthetic devices. On installed G610 and M26 gateways, verify the first CREG result with the portal closed. Then check the refresh interval and operation priority during live traffic. Hardware acceptance remains pending.

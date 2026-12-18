@@ -62,7 +62,8 @@ def confirmed_context(context, sim):
 
 def line_roaming(db, gateways, allowed):
     """Use the voice projection for visible assignments, independent of the panel filters."""
-    ids = [key for key, gateway in gateways.items() if gateway['binding_id'] in allowed]
+    ids = [key for key, gateway in gateways.items() if gateway['binding_id'] in allowed or
+           (gateway['binding_id'] is None and gateway['line_creg'])]
     if not ids:
         return {}
     contexts = {}

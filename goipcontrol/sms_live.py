@@ -4,12 +4,14 @@ import asyncio
 import logging
 from time import monotonic
 
+from cryptography.exceptions import InvalidTag
+
 from goipcore import sms_wire as wire
 from portal.db import uid
 from portal.resources import APIError
 
 from . import gateway_registration as registration
-from . import native_call, sms_profiles
+from . import native_call, registration_poll, sms_profiles
 from .database import Connection
 from .jobs import JobQueue, QueueError, change_status, close_attempt, queue_in_transaction
 from .native_radio import NativeRadio
@@ -53,6 +55,7 @@ class NativeSms:
         self.queue = JobQueue(settings)
         self.worker = 'native-sms-' + uid()
         self.recover_at = 0
+        self.check_at = monotonic() + registration_poll.SCAN_SECONDS
         self.radio = NativeRadio()
 
     def endpoint(self, db, entry, *, create=False):
@@ -122,6 +125,25 @@ class NativeSms:
         ledger, key, _ = endpoint
         return ledger.receive(key, payload)
 
+    def check_registration(self, db):
+        outgoing = []
+        for entry, report in registration_poll.due(db, ADMISSIONS):
+            try:
+                endpoint = self.endpoint(db, entry)
+            except (InvalidTag, ValueError):
+                # A damaged credential must not block other lines or the job queue.
+                LOG.warning('Cannot open a gateway credential for registration polling')
+                continue
+            if not endpoint:
+                continue
+            ledger, key, peer = endpoint
+            packet = self.radio.check_registration(db, ledger.admission, key, peer, entry['profile_id'], report)
+            if packet:
+                outgoing.append((packet, peer))
+            if len(outgoing) >= registration_poll.BATCH_SIZE:
+                break
+        return outgoing
+
     def poll(self):
         now = monotonic()
         recover = now >= self.recover_at
@@ -140,6 +162,10 @@ class NativeSms:
                         "AND u.status IN ('waiting_adapter','waiting','interactive') "
                         "AND j.status IN ('unknown','failed','cancelled')"
                     )
+            if now >= self.check_at:
+                self.check_at = now + registration_poll.SCAN_SECONDS
+                with db.write_transaction():
+                    outgoing.extend(self.check_registration(db))
             due = db.execute(
                 'SELECT r.job_id,r.attempt_id,a.worker_id,a.fence,p.line_id,'
                 '(r.deadline<=clock_timestamp()) AS expired FROM sms_lab_runs r '

@@ -343,6 +343,8 @@ class JobQueue:
                 f"WHERE jobs.status='queued' AND plan.execution_mode=? {restriction} "
                 "AND NOT EXISTS (SELECT 1 FROM job_attempts a WHERE a.device_id=plan.device_id "
                 "AND a.phase IN ('claimed','dispatching')) "
+                'AND NOT EXISTS (SELECT 1 FROM line_registration_checks r JOIN lines l ON l.id=r.line_id '
+                'WHERE l.device_id=plan.device_id AND r.lease_until>clock_timestamp()) '
                 'AND NOT EXISTS (SELECT 1 FROM activity_calls c JOIN lines l ON l.id=c.line_id WHERE c.closed_at IS NULL '
                 'AND (c.line_id=plan.line_id OR (plan.line_id IS NULL AND l.device_id=plan.device_id))) '
                 'AND NOT EXISTS (SELECT 1 FROM calls c JOIN lines l ON l.id=c.line_id '

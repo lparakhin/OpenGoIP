@@ -16,6 +16,8 @@ Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage
 
 The portal checks each G610 and M26 USSD reply for menu options and input prompts. The user chooses each reply. A gateway response has no modem session indicator, so detection depends on the text. [USSD menu detection](stage_reports/15_RESULT_EN.md#automatic-ussd-menu-detection)
 
+Schema 61 adds [automatic roaming checks](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines) to the native SMS Server. The worker reads voice registration on idle G610 and M26 lines while the portal is closed. See the [stage report](stage_reports/15_RESULT_EN.md#automatic-voice-registration-checks) for coverage and limits.
+
 Schema 60 requires [device source networks](NATIVE_DEPLOYMENT_EN.md#device-source-networks) for public listeners. It protects incoming SMS from [Telegram processing errors](INTEGRATIONS_EN.md#integration-history) and adds integration history cleanup. Manual network selection permits automatic fallback. See the [stage report](stage_reports/15_RESULT_EN.md#relay-sms-and-integration-review) for test coverage.
 
 Schema 59 adds a [read-only G610 STK check](PHYSICAL_SIM_TOOLKIT_EN.md#check-stk-support-on-a-g610). The first check starts when an administrator opens **SIM Toolkit** on a ready G610 line. The portal keeps the result for this physical SIM session. G610 menu selection remains unavailable.
@@ -152,7 +154,7 @@ The [SoftSIM APDU log](SOFTSIM_LAB_EN.md#inspect-the-apdu-sequence-for-a-card-se
 
 The line status shows an explicit registration denial and any reported cause for a current G610 or M26 CREG result. Administrators can check recent SIM Bank timeouts separately. The M26 physical card trace supports passive T=0 diagnostics on long frames. [Stage report](stage_reports/15_RESULT_EN.md#remote-sim-interruptions-and-registration-denial)
 
-[GoIP lines](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines) shows **R** beside the serving operator. The line details, voice registration table, CSV and Summary use the same current CREG evidence. This change uses schema 60. [Stage report](stage_reports/15_RESULT_EN.md#voice-roaming-in-goip-lines)
+[GoIP lines](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines) shows **R** beside the serving operator. The line details, voice registration table, CSV and Summary use the same current CREG evidence. [Stage report](stage_reports/15_RESULT_EN.md#voice-roaming-in-goip-lines)
 
 The listener can close a silent physical slot during a card exchange and wait for a new connection. The USSD form shows the current line and the reason it cannot send. The TCP and UDP checks use simulated equipment. [Stage report](stage_reports/15_RESULT_EN.md#silent-sim-bank-slot-and-ussd-line-selection)
 

@@ -426,8 +426,8 @@ def inventory_status(db, user, collection, items):
             item['ussd_ready'] = report['binding_id'] in allowed and report['ussd_ready']
             item['dial_ready'] = report['binding_id'] in allowed and report['dial_ready']
             item['ussd_menu_supported'] = report['dial_admitted']
+            item.update(roaming.get(item['id'], {}))
             if report['binding_id'] in allowed:
-                item.update(roaming.get(item['id'], {}))
                 if report['binding_id'] in timeouts:
                     item['last_bank_timeout'] = timeouts[report['binding_id']]
                 if report['bank_slot_id']:

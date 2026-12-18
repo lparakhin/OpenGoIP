@@ -611,18 +611,18 @@ function networkMark(state,domain,serving,homeOperator,asOf,gateway){
         (detail?'<small>'+esc(detail)+'</small>':'');
 }
 
-async function networkPanel(ticket){
+async function networkPanel(ticket,background=false){
     const attempt=++networkRequest;
     const params = new URLSearchParams(Object.entries(networkFilters).filter(([,value])=>value));
     try{
-        const [data,sites]=await Promise.all([api('network/summary?limit=100&'+params),api('sites?limit=500')]);
+        const [data,sites]=await Promise.all([api('network/summary?limit=100&'+params),background?null:api('sites?limit=500')]);
         if(ticket!==requestSerial||attempt!==networkRequest||route()!=='lines')return;
         const choices=(name,label,options)=>'<label>'+esc(label)+'<select name="'+name+'">'+
             options.map(([id,text])=>'<option value="'+esc(id)+'" '+(networkFilters[name]===id?'selected':'')+'>'+
                 esc(text)+'</option>').join('')+'</select></label>';
         const plmn=(name,label)=>'<label>'+label+'<input name="'+name+'" value="'+esc(networkFilters[name])+
             '" inputmode="numeric" pattern="[0-9]{5,6}"></label>';
-        const form='<form id="network-filters" class="network-filters">'+
+        const form=background?'':'<form id="network-filters" class="network-filters">'+
             choices('domain','Network service',Object.entries(networkDomains))+
             choices('roaming','Roaming state',[['','All'],['home','Home'],['roaming','Roaming'],['unknown','Unknown'],['conflict','Conflict']])+
             choices('site_id','Site',[['','All sites'],...sites.items.map(site=>[site.id,site.name])])+
@@ -641,9 +641,16 @@ async function networkPanel(ticket){
                 '<th>Home network code</th><th>Serving network code</th><th>Registration</th></tr></thead><tbody>'+rows+
                 '</tbody></table></div>':'<div class="empty">No matching lines.</div>');
         const previous=$('#network-panel');
-        if(previous)previous.replaceWith(section);else $('#content').append(section);
+        if(background){
+            // Keep the live form, including focus and any unapplied filter edits.
+            if(!previous||!previous.querySelector('#network-filters'))return;
+            previous.querySelector('.panel-title small').textContent=section.querySelector('small').textContent;
+            const left=previous.lastElementChild.scrollLeft;
+            previous.lastElementChild.replaceWith(section.lastElementChild);
+            previous.lastElementChild.scrollLeft=left;
+        }else if(previous)previous.replaceWith(section);else $('#content').append(section);
     }catch(error){
-        if(error.status!==404&&ticket===requestSerial&&attempt===networkRequest)toast(error.message);
+        if(!background&&error.status!==404&&ticket===requestSerial&&attempt===networkRequest)toast(error.message);
     }
 }
 
@@ -1243,7 +1250,35 @@ async function showNetworkDetail(id){
     }
 }
 
-let currentRows=[],inboxTimer;
+let currentRows=[],inboxTimer,lineTimer;
+function watchLines(ticket,params,previous,renderRows){
+  clearTimeout(lineTimer);
+  const active=()=>ticket===requestSerial&&previous.items===currentRows&&me&&route()==='lines';
+  const visible=()=>!document.hidden&&!$('#modal').open;
+  lineTimer=setTimeout(async()=>{
+    if(!active())return;
+    if(visible()){
+      try{
+        const fresh=await api('lines?'+params,{cache:'no-store'});
+        if(!active())return;
+        if(visible()){
+          if(fresh.total!==previous.total||!!fresh.items.length!==!!previous.items.length){
+            if(!document.activeElement?.matches('input,textarea,select')){
+              await listPage(specs.lines,ticket,fresh);
+              return;
+            }
+          }else if(fresh.items.length){
+            closeRecords.update(renderRows(fresh.items));
+            currentRows=fresh.items;
+            previous=fresh;
+          }
+          await networkPanel(ticket,!!$('#network-filters'));
+        }
+      }catch{/* Keep the last snapshot on a transient connection error. */}
+    }
+    if(active())watchLines(ticket,params,previous,renderRows);
+  },10000);
+}
 function watchInbox(spec,ticket,params,previous){
   clearTimeout(inboxTimer);
   const active=()=>ticket===requestSerial&&previous.items===currentRows&&me;
@@ -1293,7 +1328,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
   const readCards=slotBanks.length===1?
     `<button data-op="read-sim-bank" data-id="${esc(slotBanks[0].id)}">Read SIM cards</button>`:'';
   const columns=names.map(name=>({name,title:(s.table==='lines'&&lineLabels[name])||labels[name]||captions[name]||name}));
-  const actions=data.items.map(record=>recordActions(s,record));
+  const actions=summaryEnabled?[]:data.items.map(record=>recordActions(s,record));
   const table=summaryEnabled?'<div id="records-table" class="table-wrap"></div>':
     `<div class="table-wrap"><table><thead><tr>${selection?'<th><input type="checkbox" id="select-all" aria-label="Select all"></th>':''}
     ${columns.map(col=>`<th>${esc(col.title)}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${data.items.map((r,i)=>
@@ -1319,15 +1354,19 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[name];
       return ref?entityName(ref,value):value==null||value===''?'—':String(value);
     };
-    const rows=data.items.map((record,i)=>({id:record.id,name:record.name,roaming:roamingIndicator(record),values:columns.map(col=>
+    const renderRows=items=>items.map(record=>({id:record.id,name:record.name,roaming:roamingIndicator(record),values:columns.map(col=>
       col.name==='gsm_state'?lineRegistration(record):
       col.name==='imsi'&&record.multi_imsi?(record.imsi||'—')+' · Multi-IMSI ('+record.observed_imsis.length+')':
       selection&&col.name==='transport_state'?deviceConnection(record):
       selection&&record['reported_'+col.name]?record['reported_'+col.name]:
-      col.name==='desired_state'&&record.desired_state==='bound'?'assignment_requested':record[col.name]),actions:actions[i]}));
-    closeRecords=window.GoIPSummary.mountRecords($('#records-table'),{columns,rows,selection,format,statuses:statusNames});
+      col.name==='desired_state'&&record.desired_state==='bound'?'assignment_requested':record[col.name]),actions:recordActions(s,record)}));
+    closeRecords=window.GoIPSummary.mountRecords($('#records-table'),{columns,rows:renderRows(data.items),selection,format,statuses:statusNames});
+    if(s.table==='lines')watchLines(ticket,params,data,renderRows);
   }
-  if(s.table==='lines')await networkPanel(ticket);
+  if(s.table==='lines'){
+    if(summaryEnabled&&!data.items.length)watchLines(ticket,params,data,null);
+    await networkPanel(ticket);
+  }
   if(traffic&&s.table==='messages'&&!offset&&params.get('direction')!=='outgoing')watchInbox(s,ticket,params,data);
 }
 function trafficToolbar(spec,query){
