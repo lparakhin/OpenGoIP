@@ -179,7 +179,13 @@ schemas['RadioObservation'] = request({
     'warnings': {'type': 'array', 'items': string()},
     'contexts': {'type': 'array', 'items': request({
         'cid': pdp_cid, 'pdp_type': {'type': ['string', 'null']}, 'apn': {'type': ['string', 'null']},
-        'active': {'type': ['boolean', 'null']}, 'addresses': {'type': 'array', 'items': string()},
+        'active': {'type': ['boolean', 'null']},
+        'addresses': {'type': 'array', 'items': string(),
+                      'description': 'Addresses from CGPADDR for this active context ID.'},
+        'definition_addresses': {'type': 'array', 'items': string(),
+                                 'description': 'Configured address from CGDCONT when CGPADDR gives no address. '
+                                                'This value does not confirm the assigned IP.'},
+        'address_note': string('Result of an unsuccessful or empty address query for this context.'),
     }, ('cid', 'addresses'))},
     'mode': {'type': 'string', 'enum': ['auto', 'manual', 'deregistered', 'fallback', 'unknown']},
     'value': radio_value, 'registration': {'type': 'integer', 'minimum': 0},

@@ -414,7 +414,7 @@ class GatewayRegistrationTests(PostgresCase):
             write(path, edit, expected=409)
             switch = dict(target='pdp', action='apply', cid=2, snapshot=changed['id'], mode='activate')
             result = exchange(switch, capabilities + off + [(b'AT+CGACT=1,2', b'OK')] + registration + on
-                              + [(b'AT+CGPADDR', b'+CGPADDR: 2,"10.0.0.1"\r\nOK')])['operations'][0]
+                              + [(b'AT+CGPADDR=2', b'+CGPADDR: 2,"10.0.0.1"\r\nOK')])['operations'][0]
             self.assertEqual(result['observation']['contexts'][0]['addresses'], ['10.0.0.1'])
             write(path, dict(edit, snapshot=result['id']), expected=409)
             inactive = exchange(dict(switch, snapshot=result['id'], mode='deactivate'), capabilities + on
@@ -423,6 +423,47 @@ class GatewayRegistrationTests(PostgresCase):
             mismatch = exchange(dict(switch, snapshot=inactive['id']), capabilities + off
                                 + [(b'AT+CGACT=1,2', b'OK')] + registration + off, 'unknown')['operations'][0]
             write(path, dict(switch, snapshot=mismatch['id']), expected=409)
+
+    def test_pdp_g610_address_query_is_optional_and_scoped(self):
+        steps = [(b'AT+CGREG?', b'+CGREG: 002,001,2648,988b\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                 (b'AT+CGDCONT=?', b'+CGDCONT: (1-2),("IP"),,,(0),(0,1)\r\nOK'),
+                 (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","","10.12.34.56",0,0\r\nOK'),
+                 (b'AT+CGACT?', b'+CGACT: 1,1\r\nOK')]
+        with self.client() as admin:
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'pdp', 'GHSFVT-1.1-68-2')
+            for reply, expected in ((b'+CGPADDR: 1,10.22.33.44\r\nOK', ['10.22.33.44']),
+                                    (b'+CME ERROR: 4', [])):
+                view = exchange({'action': 'read'}, steps + [(b'AT+CGPADDR=1', reply)])
+                report = view['operations'][0]['observation']
+                self.assertEqual(report['warnings'], [])
+                item, = report['contexts']
+                self.assertTrue(item['active'])
+                self.assertEqual(item['addresses'], expected)
+                if expected:
+                    self.assertNotIn('definition_addresses', item)
+                else:
+                    self.assertEqual(item['definition_addresses'], ['10.12.34.56'])
+                    self.assertIn('CME 4', item['address_note'])
+
+            # A timeout on the optional last command must not hide the CGACT result.
+            path = f'lines/{line}/radio'
+            write(path, {'target': 'pdp', 'action': 'read'}, expected=202)
+            [(packet, _)] = worker.poll()
+            session = packet.split()[1]
+            [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            for count, (expected, output) in enumerate(steps, 1):
+                self.assertEqual(command.split()[2], expected)
+                [command] = worker.receive(b'AT:' + session + b';count:' + str(count).encode() +
+                    b';id:fixture-line;password:fixture-sms-key;receive:write:' + expected + b'\r\n' + output, peer)
+            self.assertEqual(command.split()[2], b'AT+CGPADDR=1')
+            worker.radio.runs[int(session)].deadline -= 40
+            self.assertEqual(worker.poll(), [(b'ATSTOP ' + session + b' fixture-sms-key', peer)])
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            result = admin.get('/api/v1/' + path).json()['operations'][0]
+            self.assertEqual(result['status'], 'succeeded')
+            item, = result['observation']['contexts']
+            self.assertTrue(item['active'])
+            self.assertIn('timed out', item['address_note'])
 
     def test_pdp_g610_session_and_reject(self):
         registration = [(b'AT+CGREG?', b'+CGREG: 002,001,2648,988b\r\nOK'), (b'AT+CGATT?', b'+CGATT: 0\r\nOK')]

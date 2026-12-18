@@ -70,9 +70,11 @@ def read_lines(command, payload):
                 'AT+QLOCKF?': ('+QLOCKF:',), 'AT+QLOCKF=?': ('+QLOCKF:',), 'AT+QENG?': ('+QENG:',),
                 'AT+GTBCCH=?': ('+BCCH:', '+BCCH1:', '+GTBCCH:', '+BCCH '),
                 'AT+GTBCCH?': ('+BCCH:', '+BCCH1:', '+BCCH3:', '+GTBCCH:', '+BCCH ')}
+    expected = (('+CGPADDR:',) if command.startswith(packet_data.ADDRESS_QUERY)
+                else prefixes.get(command, packet_data.PREFIXES.get(command, ())))
     for data in payload.decode('utf-8', errors='replace').splitlines():
         line = data.strip()
-        if line.startswith(prefixes.get(command, packet_data.PREFIXES.get(command, ()))):
+        if line.startswith(expected):
             yield 'data', line
         elif line == 'OK':
             yield 'ok', ''

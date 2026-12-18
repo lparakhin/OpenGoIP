@@ -1797,3 +1797,23 @@ The [radio endpoint](../../goipcontrol/radio_api.py) and [native worker](../../g
 * `npm ci`, `npm run check:portal`, `npm run test:ui` on both backends and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) uses simulated radio replies. It checks a single read, an APN draft during history updates, verified switch positions, the address and GMM cause 14. `python3 tools/build_openapi.py --check` passed.
 
 Hardware acceptance remains open. On each authorized bench, check the reported context ranges, APN persistence, activation time, addresses, deactivation and the result of an unsupported command. Check operator charges before activation. No live modem, network or VPS was used.
+
+## Read the IP address for each active PDP context
+
+ATREF-002, ATREF-004, ATREF-006, ATREF-007, UI-02. The LINE21 field reports from release `146c99a9` show context 1 active on both profiles. The M26 reported packet roaming and the G610 reported home registration. Both reported attachment. The address query without a context ID failed on both. Only the G610 report contains a specific error, `+CME ERROR: 4` (operation not supported). These reports do not establish Internet connectivity.
+
+The [packet exchange](../../goipcore/packet_data.py) now sends `AT+CGPADDR=<cid>` for each active IP context after the state check. See [the command references](../GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) and 3GPP TS 27.007 sections 9.2 and 10.1.14. The [wire parser](../../goipcore/radio_wire.py) accepts the corresponding response prefix. The exchange checks the ID and keeps address errors local to the context. The [worker](../../goipcontrol/native_radio.py) closes the AT session on an address timeout and retains the completed state check. This change adds no attach, activation or detach commands.
+
+The [line panel](../../portal/app.js) distinguishes an address in the current definition from an address confirmed by the query. The [API contract](../openapi.json) documents both fields. No database migration is required.
+
+### Verification
+
+* A synthetic comparison reproduced both warning labels with the old exchange. The new exchange accepted a quoted and an unquoted address for ID 1. The input used the visible line states and simulated modem replies.
+* In 24 simulated activation and deactivation cases, each request sent only one change command. An address error did not hide a rejected change.
+* `npm run test:browser` passed in Chromium. The [browser test](../../tools/test_noc_browser.mjs) shows a confirmed address and a configured address on the same line.
+* `python3 tools/check_dev.py` passed 228 application and 60 protocol tests. The [PDP tests](../../tests/test_packet_data.py) cover multiple IDs, empty addresses, invalid responses and replies for a different ID.
+* `python3 tools/build_openapi.py --check`, `npm ci`, `npm run check:portal` and `npm run test:ui` passed. The DOM checks covered SQLite and PostgreSQL.
+* `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration.GatewayRegistrationTests -k pdp` passed all three [PDP gateway tests](../../tests_postgres/test_gateway_registration.py) on PostgreSQL 17. These include the unsupported query, a timeout and readback after activation.
+* `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration test_foundation` passed all 54 tests on PostgreSQL 17.
+
+Live verification is pending. With the context already active, use **Refresh** on each line. Check the IP field and any diagnostic for that context. This verification does not require an APN change or a new activation.

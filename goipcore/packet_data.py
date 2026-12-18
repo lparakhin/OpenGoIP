@@ -13,9 +13,9 @@ ATTACH = 'AT+CGATT?'
 CAPABILITIES = 'AT+CGDCONT=?'
 DEFINITIONS = 'AT+CGDCONT?'
 STATES = 'AT+CGACT?'
-ADDRESSES = 'AT+CGPADDR'
+ADDRESS_QUERY = 'AT+CGPADDR='
 PREFIXES = {cmd: (cmd[2:].rstrip('=?') + ':',)
-            for cmd in (REGISTRATION, ATTACH, CAPABILITIES, DEFINITIONS, STATES, ADDRESSES)}
+            for cmd in (REGISTRATION, ATTACH, CAPABILITIES, DEFINITIONS, STATES)}
 # TS 27.007 section 9.2. These are command errors, independent of CGREG status.
 PDP_ERRORS = {
     30: 'No network service', 31: 'Network timeout', 107: 'GPRS services not allowed',
@@ -117,15 +117,18 @@ def capabilities(values):
 def addresses(value):
     result = []
     for raw in value.split(','):
-        text = raw.strip().strip('"')
+        text = raw.strip()
+        if len(text) >= 2 and text[0] == text[-1] == '"':
+            text = text[1:-1]
         if not text:
             continue
         if not re.fullmatch('[0-9a-fA-F.:]+', text):
             raise ValueError
-        if text.count('.') == 15:
+        # Some modules pad decimal octets with zeros. Never interpret them as octal.
+        if ':' not in text and text.count('.') in (3, 15):
             text = bytes(number(part) for part in text.split('.'))
         address = ipaddress.ip_address(text)
-        if not address.is_unspecified:
+        if not address.is_unspecified and str(address) != '255.255.255.255':
             result.append(str(address))
     return result
 
@@ -138,14 +141,24 @@ def rows(command, values):
         if cid in result:
             raise ValueError
         if command == DEFINITIONS:
-            match = re.fullmatch(r'\s*"([a-zA-Z0-9-]{1,16})"\s*(?:,\s*(?:"([^"]{0,100})")?\s*(?:,.*)?)?', rest)
+            match = re.fullmatch(r'\s*"([a-zA-Z0-9-]{1,16})"\s*(?:,\s*(?:"([^"]{0,100})")?\s*'
+                                 r'(?:,([^,]*)(?:,.*)?)?)?', rest)
             if not match or (match[2] and not APN.fullmatch(match[2])):
                 raise ValueError
             result[cid] = {'pdp_type': match[1].upper(), 'apn': match[2] or ''}
+            # A configured address is not proof of an assignment. A bad optional
+            # field must not invalidate the APN or a verified state change.
+            if match[3]:
+                try:
+                    configured = addresses(match[3])
+                except ValueError:
+                    configured = []
+                if configured:
+                    result[cid]['definition_addresses'] = configured
         elif command == STATES:
             result[cid] = bool(number(rest.strip(), 0, 1))
         else:
-            result[cid] = addresses(rest)
+            raise ValueError
     return result
 
 
@@ -194,13 +207,48 @@ class Exchange:
     def contexts(self):
         definitions = self.results.get(DEFINITIONS, {})
         states = self.results.get(STATES, {})
-        ips = self.results.get(ADDRESSES, {})
         self.report['contexts_complete'] = DEFINITIONS in self.results and STATES in self.results
-        self.report['contexts'] = [
-            {'cid': cid, 'active': states.get(cid), 'addresses': ips.get(cid, []) if states.get(cid) else [],
-             **definitions.get(cid, {'apn': None, 'pdp_type': None})}
-            for cid in sorted(definitions.keys() | states.keys())
-        ]
+        self.report['contexts'] = []
+        for cid in sorted(definitions.keys() | states.keys()):
+            item = {'cid': cid, 'active': states.get(cid), 'addresses': [],
+                    **definitions.get(cid, {'apn': None, 'pdp_type': None})}
+            self.report['contexts'].append(item)
+            if not self.preflight and item['active'] and item['pdp_type'] in TYPES:
+                # Both GoIP-1 profiles can reject the command without a CID.
+                self.commands.append(f'{ADDRESS_QUERY}{cid}')
+            else:
+                item.pop('definition_addresses', None)
+
+    def address_reply(self, command, lines, error):
+        cid = number(command.removeprefix(ADDRESS_QUERY), 1)
+        item = context(self.report, cid)
+        if error is not None:
+            code = re.fullmatch(r'\+CME ERROR:\s*([0-9]{1,5})', error)
+            item['address_note'] = 'The modem rejected the IP address query.'
+            if code:
+                item['address_note'] = ('IP address query unsupported (CME 4).' if int(code[1]) == 4
+                                        else f'IP address query failed (CME {int(code[1])}).')
+            return
+        try:
+            line, = lines
+            ident, _, value = line.partition(':')[2].strip().partition(',')
+            if number(ident.strip(), 1) != cid:
+                raise ValueError
+            item['addresses'] = addresses(value)
+        except ValueError:
+            item['address_note'] = 'No valid IP address reply for this context.'
+            return
+        if item['addresses']:
+            item.pop('definition_addresses', None)
+        else:
+            item['address_note'] = 'The modem reported no IP address for this context.'
+
+    def address_timeout(self, command):
+        # Stop the AT session on timeout. A late reply cannot confirm another CID.
+        item = context(self.report, number(command.removeprefix(ADDRESS_QUERY), 1))
+        item['address_note'] = 'The IP address query timed out.'
+        self.commands.clear()
+        return self.finish()
 
     def prepare(self):
         cid = self.request['cid']
@@ -234,6 +282,9 @@ class Exchange:
         return 'unknown', 'The modem did not confirm the change. Refresh packet data.'
 
     def reply(self, command, lines, error=None):
+        if command.startswith(ADDRESS_QUERY):
+            self.address_reply(command, lines, error)
+            return None if self.commands else self.finish()
         if command == self.write:
             if error is not None:
                 code = re.fullmatch(r'\+CME ERROR:\s*([0-9]{1,5})', error)
@@ -254,8 +305,7 @@ class Exchange:
             self.report['warnings'].append(command + (f' ({error})' if error else ''))
         if self.commands:
             return None
-        if command == STATES and not self.preflight and any(self.results.get(STATES, {}).values()):
-            self.commands.append(ADDRESSES)
-            return None
         self.contexts()
-        return self.prepare() if self.preflight else self.finish()
+        if self.preflight:
+            return self.prepare()
+        return None if self.commands else self.finish()

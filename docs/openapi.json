@@ -34234,7 +34234,22 @@
                     "type": "string",
                     "maxLength": 256,
                     "description": ""
-                  }
+                  },
+                  "description": "Addresses from CGPADDR for this active context ID."
+                },
+                "definition_addresses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "description": ""
+                  },
+                  "description": "Configured address from CGDCONT when CGPADDR gives no address. This value does not confirm the assigned IP."
+                },
+                "address_note": {
+                  "type": "string",
+                  "maxLength": 256,
+                  "description": "Result of an unsuccessful or empty address query for this context."
                 }
               },
               "required": [

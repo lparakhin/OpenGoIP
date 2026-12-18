@@ -288,7 +288,9 @@ try {
       packet_registration:5,attached:true,contexts_complete:true,warnings:[],supported:{1:['IP'],2:['IP','IPV6']},
       ...(packetDenied?{packet_registration:3,attached:false,cause_type:0,reject_cause:14}:{}),
       contexts:[{cid:1,pdp_type:'IP',apn:pdpApn,active:request.mode==='activate',
-        addresses:request.mode==='activate'?['10.0.0.4']:[]}],
+        addresses:request.mode==='activate'?['10.0.0.4']:[]},
+        ...(request.mode==='activate'?[{cid:2,pdp_type:'IP',apn:'',active:true,addresses:[],
+          definition_addresses:['10.20.30.40'],address_note:'IP address query unsupported (CME 4).'}]:[])],
     }:request.action==='scan'?(operator?{operators:[
       {name:'Fixture operator',plmn:'00101',availability:1,access_technologies:[0]},
       {name:'Forbidden operator',plmn:'00102',availability:3,access_technologies:[0]},
@@ -613,6 +615,12 @@ try {
   assert.ok(!await pdpSwitch.isChecked()&&await pdpSwitch.isDisabled());
   finishRadio();
   await pdp.getByText('10.0.0.4',{exact:true}).waitFor();
+  const second=pdp.locator('.pdp-context').filter({hasText:'Context 2'});
+  await second.getByText('Configured IP · CGDCONT',{exact:true}).waitFor();
+  await second.getByText('10.20.30.40',{exact:true}).waitFor();
+  await second.getByText('IP address query unsupported (CME 4).',{exact:true}).waitFor();
+  assert.ok(await second.getByRole('switch').isChecked());
+  assert.equal(await pdp.getByText(/Unavailable modem data/).count(),0);
   assert.ok(await pdpSwitch.isChecked());
   assert.equal(await pdp.locator('.pdp-context [data-pdp-save]').count(),0);
   await pdp.scrollIntoViewIfNeeded();
