@@ -366,3 +366,7 @@ ROAM-01 to ROAM-05, UI-02. [Schema 61](../goipcontrol/migrations/061_registratio
 ROAM-01 to ROAM-05, UI-02, SMS-01, FWD-01, TG-02, ATREF-006. The [worker](../goipcontrol/registration_poll.py) now checks an idle line once per registration. The [installer](../deploy/install-native.sh) includes the existing PPTP pool. The portal identifies unreadable SMS credentials and shows [queue failures](../goipcontrol/migrations/062_sms_forward_failure.sql) separately from receipt. The settings page describes daily cleanup and the Telegram time zone.
 
 `python3 tools/check_dev.py` and the [PostgreSQL gateway tests](../tests_postgres/test_gateway_registration.py) verified the network policy and simulated registration changes. The [stage report](stage_reports/15_RESULT_EN.md#one-roaming-check-per-registration) lists the other checks and the G610 and M26 hardware tests that remain open.
+
+ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, UI-02. The [packet controls](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) read PS registration, attach status and addresses on demand. Administrators can edit inactive APNs and switch one context at a time on G610 and M26 lines. The worker verifies changes before it reports success. Schema 62 remains current.
+
+`python3 tools/check_dev.py`, the [PostgreSQL gateway tests](../tests_postgres/test_gateway_registration.py), `npm run test:ui` and `npm run test:browser` passed. See the [stage report](stage_reports/15_RESULT_EN.md#packet-data-on-g610-and-m26) for simulated modem evidence and pending hardware checks.

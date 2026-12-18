@@ -3,7 +3,7 @@
 import json
 import re
 
-from goipcore import radio_wire
+from goipcore import packet_data, radio_wire
 from portal.api import job
 from portal.inventory import require_admin
 from portal.resources import APIError, row
@@ -11,7 +11,7 @@ from portal.resources import APIError, row
 from . import sms_profiles
 from .gateway_sim import binding_reports
 from .jobs import QueueError, queue_in_transaction
-from .native_radio import bcch_registration_ready, operator_recovery, radio_issue, sim_issue
+from .native_radio import bcch_registration_ready, current_session, operator_recovery, radio_issue, sim_issue
 from .network_store import fingerprint
 
 
@@ -21,8 +21,12 @@ PENDING = ('queued', 'claimed', 'dispatching')
 
 def validate(body):
     target, action = body.get('target'), body.get('action')
+    if target == 'pdp':
+        if issue := packet_data.validate(body):
+            raise APIError(422, issue)
+        return body
     if target not in ('operator', 'bcch') or action not in ('scan', 'read', 'apply'):
-        raise APIError(422, 'Select an operator or BCCH operation.')
+        raise APIError(422, 'Select an operator, BCCH or packet data operation.')
     keys = {'target', 'action'}
     if action == 'apply':
         mode = body.get('mode')
@@ -83,6 +87,12 @@ def read(db, settings, user, line_id):
         ') latest ORDER BY _row_order DESC',
         scope,
     ).fetchall()
+    # Do not expose an older APN or switch state after a reset or a new operation.
+    latest = next((item for item in history if item['request']['target'] == 'pdp'), None)
+    if latest:
+        history = [item for item in history if item['request']['target'] != 'pdp' or item is latest]
+        if latest['observation'] and not current_session(db, latest['id']):
+            history.remove(latest)
     # A failed read supersedes the last successful setting. Keep its reason in the history.
     settings_by_target = {}
     for record in history:

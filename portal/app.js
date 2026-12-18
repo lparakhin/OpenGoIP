@@ -3051,8 +3051,163 @@ function lineRadioPanel(id){
           <ul class="line-radio-results" data-radio-choices aria-label="${target==='operator'?'Visible operators':'Visible BCCH channels'}" hidden></ul>
         </div>
       </fieldset>`).join('')}</div>
+    <details class="line-toolkit" data-pdp>
+      <summary>Packet data / GPRS</summary>
+      <div class="pdp-content">
+        <div class="stk-title">
+          <div role="status" data-pdp-status></div>
+          <button type="button" data-pdp-refresh disabled>Refresh</button>
+        </div>
+        <div data-pdp-results></div>
+      </div>
+    </details>
   </section>`;
 }
+
+const pdpNames={IP:'IPv4',IPV6:'IPv6',IPV4V6:'IPv4v6'};
+// TS 24.008 GMM causes. Only the packet registration reply can supply these.
+const gmmCauses={2:'IMSI unknown in HLR',3:'Illegal MS',6:'Illegal ME',7:'GPRS services not allowed',
+  8:'GPRS and non-GPRS services not allowed',9:'The network could not identify the SIM',10:'Implicitly detached',
+  11:'PLMN not allowed',12:'Location area not allowed',13:'Roaming not allowed in this location area',
+  14:'GPRS services not allowed on this network',15:'No suitable cells in this location area',
+  17:'Network failure',20:'MAC failure',21:'Synchronization failure',22:'Congestion'};
+
+function pdpEditor(item,types,free=[]){
+  const choice=free.length?`<label>Context ID<select data-pdp-cid>${free.map(id=>`<option>${esc(id)}</option>`).join('')}</select></label>`:'';
+  return `<details class="pdp-edit" data-cid="${item.cid}">
+    <summary>${free.length?'Add PDP context':'Edit APN and PDP type'}</summary>
+    <div>${choice}<label>PDP type<select data-pdp-type>${pdpOptions(types,item.pdp_type)}</select></label>
+      <label>APN<input type="text" data-pdp-apn autocomplete="off" spellcheck="false" autocapitalize="none"
+        placeholder="Network default" value="${esc(item.apn||'')}"></label>
+      <button type="button" data-pdp-save>Save APN</button>
+    </div>
+    <p class="muted">Leave the APN empty to request the network default. Saving keeps this context inactive.</p>
+  </details>`;
+}
+
+function pdpOptions(types,current){
+  return types.map(type=>`<option value="${esc(type)}" ${current===type?'selected':''}>${esc(pdpNames[type])}</option>`).join('');
+}
+
+function pdpResults(report,editable){
+  const {packet_registration:stat,attached,contexts,supported,warnings}=report;
+  const registration=({0:'Not registered',1:'Registered · Home',2:'Searching',3:'Registration denied',
+    5:'Registered · Roaming (R)',8:'Emergency only'})[stat]||'Unknown';
+  const cause=stat===3&&report.reject_cause!=null?
+    [report.cause_type===0?'GMM cause '+report.reject_cause:'Manufacturer cause '+report.reject_cause,
+      report.cause_type===0?gmmCauses[report.reject_cause]:null].filter(Boolean).join(' · '):'';
+  const free=Object.keys(supported).filter(id=>!contexts.some(item=>item.cid===Number(id)));
+  return `<div class="pdp-summary">
+    <div><small>GPRS login</small><strong>${registration}</strong>${cause?`<div>${esc(cause)}</div>`:''}</div>
+    <div><small>GPRS attach</small><strong>${attached==null?'Unknown':attached?'Attached':'Detached'}</strong></div>
+    </div>
+    ${warnings.length?`<p role="alert">Unavailable modem data · ${esc(warnings.join(', '))}</p>`:''}
+    <p class="muted">Activation can incur operator charges. Deactivate a context before you edit its APN.</p>
+    ${contexts.map(item=>{
+      const {cid,active,apn,pdp_type:type,addresses}=item;
+      const types=supported[cid]||[];
+      const canSwitch=editable&&active!=null&&Object.hasOwn(pdpNames,type);
+      return `<div class="pdp-context">
+        <div class="stk-title"><strong>Context ${cid} · ${esc(pdpNames[type]||type||'Unknown type')}</strong>
+          <label class="line-radio-switch">${active==null?'Unknown':active?'Active':'Inactive'}
+            <input type="checkbox" role="switch" aria-label="PDP context ${cid}" data-pdp-toggle="${cid}"
+              ${active?'checked':''} ${active==null?'data-unknown':''} ${canSwitch?'data-switchable':'disabled'}><span aria-hidden="true"></span>
+          </label>
+        </div>
+        <div class="pdp-summary">
+          <div><small>APN</small><span>${apn==null?'Unknown':esc(apn||'Network default')}</span></div>
+          <div><small>IP address</small><span>${esc(addresses.join(' · ')||(active===false?'Inactive':'Unavailable'))}</span></div>
+        </div>
+        ${editable&&active===false&&types.length?pdpEditor(item,types):''}
+      </div>`;
+    }).join('')||(report.contexts_complete?'<p>No PDP contexts defined.</p>':'')}
+    ${editable&&free.length?pdpEditor({cid:free[0]},supported[free[0]],free):''}`;
+}
+
+function showPacketData(section,state,busy){
+  const card=section.querySelector('[data-pdp]');
+  if(!card.open)return;
+  const {pdp,data,loadError}=state;
+  const latest=data?.operations.find(item=>item.request.target==='pdp');
+  const pending=busy?.target==='pdp'?busy:null;
+  const waiting=state.reads.has('pdp');
+  const available=data?.available&&!loadError;
+  const output=card.querySelector('[data-pdp-results]');
+  const message=card.querySelector('[data-pdp-status]');
+  card.querySelector('[data-pdp-refresh]').disabled=!available||Boolean(busy)||state.reads.size>0;
+  const progress=({activate:'Activating PDP…',deactivate:'Deactivating PDP…',configure:'Saving APN…'})[pending?.mode];
+  message.classList.toggle('line-radio-searching',Boolean(pending||waiting));
+  setRadioText(message,loadError||data?.reason||pdp.error||progress||
+    (pending||waiting?'Reading packet data…':latest?.status==='succeeded'&&latest.observation?
+      'Modem · '+date(latest.observed_at):latest?.reason||'Refresh to read the current settings.'));
+  // Keep the last confirmed switch position during a change. Never show an optimistic result.
+  if(available&&pending?.action==='apply'&&pdp.rendered){
+    for(const input of output.querySelectorAll('input,button,select'))input.disabled=true;
+    delete pdp.rendered;
+    return;
+  }
+  if(pending?.action==='apply'&&available)return;
+  const report=available&&!pdp.error&&!waiting&&!pending&&latest?.observation;
+  const key=report?latest.id:null;
+  if(key!==pdp.rendered){
+    output.innerHTML=report?pdpResults(report,latest.status==='succeeded'):'';
+    pdp.rendered=key;
+    for(const input of output.querySelectorAll('[data-unknown]'))input.indeterminate=true;
+  }
+  output.inert=Boolean(busy)||state.reads.size>0;
+}
+
+document.addEventListener('toggle',event=>{
+  const card=event.target;
+  if(card.matches?.('.pdp-context .pdp-edit')){
+    // An unsaved APN must not look like the APN that the switch will activate.
+    const toggle=card.closest('.pdp-context').querySelector('[data-switchable]');
+    if(toggle)toggle.disabled=card.open;
+    return;
+  }
+  if(!card.matches?.('details[data-pdp]'))return;
+  const section=card.closest('[data-line-radio]');
+  const state=radioPanels.get(section);
+  if(!state)return;
+  if(!card.open){
+    state.reads.delete('pdp');
+    state.pdp={};
+    card.querySelector('[data-pdp-results]').replaceChildren();
+    return;
+  }
+  state.pdp.onOpen=true;
+  state.reads.add('pdp');
+  if(!state.sending)void loadLineRadio(section);
+},true);
+
+function pdpControl(event){
+  const input=event.target;
+  const card=input.closest('[data-pdp]');
+  if(!card||input.disabled)return;
+  const state=radioPanels.get(card.closest('[data-line-radio]'));
+  const snapshot=state.pdp.rendered;
+  const editor=input.closest('.pdp-edit');
+  if(event.type==='click'&&input.matches('[data-pdp-refresh]')){
+    void submitLineRadio(card,{action:'read'});
+  }else if(event.type==='change'&&input.matches('[data-pdp-toggle]')){
+    const mode=input.checked?'activate':'deactivate';
+    input.checked=!input.checked;
+    void submitLineRadio(card,{action:'apply',mode,cid:Number(input.dataset.pdpToggle),snapshot});
+  }else if(editor&&event.type==='change'&&input.matches('[data-pdp-cid]')){
+    editor.dataset.cid=input.value;
+    const current=state.data.operations.find(item=>item.id===snapshot);
+    editor.querySelector('[data-pdp-type]').innerHTML=pdpOptions(current.observation.supported[input.value]);
+  }else if(editor&&event.type==='click'&&input.matches('[data-pdp-save]')){
+    const cid=Number(editor.dataset.cid),pdp_type=editor.querySelector('[data-pdp-type]').value;
+    const field=editor.querySelector('[data-pdp-apn]'),apn=field.value;
+    field.setCustomValidity(apn&&!/^[a-zA-Z0-9]+(?:-+[a-zA-Z0-9]+|\.[a-zA-Z0-9]+)*$/.test(apn)?
+      'Use letters, digits and internal hyphens. Separate labels with dots.':
+      `AT+CGDCONT=${cid},"${pdp_type}","${apn}"`.length>64?'This APN is too long for the gateway.':'');
+    if(field.reportValidity())void submitLineRadio(card,{action:'apply',mode:'configure',snapshot,cid,pdp_type,apn});
+  }
+}
+document.addEventListener('click',pdpControl);
+document.addEventListener('change',pdpControl);
 
 function setRadioText(element,value){
   if(element.textContent!==value)element.textContent=value;
@@ -3183,6 +3338,7 @@ function showRadioState(section,state){
     output.classList.toggle('line-radio-searching',Boolean(pending&&result));
     setRadioText(output,result);
   }
+  showPacketData(section,state,busy);
 }
 
 // The gateway has one AT session per line. Consume each read once and wait for the job
@@ -3207,7 +3363,7 @@ function nextRadioRead(state){
 }
 
 async function loadLineRadio(section){
-  if(!radioPanels.has(section))radioPanels.set(section,{operator:{},bcch:{},ticket:0,reads:new Set(Object.keys(radioTargets))});
+  if(!radioPanels.has(section))radioPanels.set(section,{operator:{},bcch:{},pdp:{},ticket:0,reads:new Set(Object.keys(radioTargets))});
   const state=radioPanels.get(section);
   clearTimeout(state.timer);
   const ticket=++state.ticket;
@@ -3221,6 +3377,8 @@ async function loadLineRadio(section){
       for(const target of Object.keys(radioTargets))state[target]={};
       state.reads=new Set(data.available?Object.keys(radioTargets):[]);
       if(data.bcch_supported===false)state.reads.delete('bcch');
+      state.pdp={onOpen:state.pdp.onOpen};
+      if(data.available&&state.pdp.onOpen)state.reads.add('pdp');
     }
     const refresh=state.data&&(data.binding_id!==state.data.binding_id||data.binding_generation!==state.data.binding_generation||
       data.gateway_report?.creg_stat!==state.data.gateway_report?.creg_stat||
@@ -3229,9 +3387,10 @@ async function loadLineRadio(section){
       data.gateway_report?.observed_at!==state.data.gateway_report?.observed_at||data.available!==state.data.available);
     state.data=data;
     state.loadError='';
+    if(pendingRadio(data)?.request.target==='pdp')state.pdp.onOpen=false;
     if(refresh)void refreshLineStatus();
     const target=nextRadioRead(state);
-    if(target)return submitLineRadio(section.querySelector(`[data-radio-target="${target}"]`),{action:'read'});
+    if(target)return submitLineRadio(section.querySelector(target==='pdp'?'[data-pdp]':`[data-radio-target="${target}"]`),{action:'read'});
     showRadioState(section,state);
     if(pendingRadio(data))delay=1500;
   }catch(error){
@@ -3247,12 +3406,13 @@ async function loadLineRadio(section){
 async function submitLineRadio(card,request){
   const section=card.closest('[data-line-radio]');
   const state=radioPanels.get(section);
-  const target=card.dataset.radioTarget;
+  const target=card.hasAttribute('data-pdp')?'pdp':card.dataset.radioTarget;
   const panel=state[target];
   if(state.sending||pendingRadio(state.data)||!state.data?.available||state.loadError)return;
   if(target==='bcch'&&state.data.bcch_supported===false)return;
+  if(target==='pdp')panel.onOpen=false;
   if(request.action==='read')state.reads.delete(target);
-  else if(card.disabled||card.querySelector('[data-radio-auto]').disabled)return;
+  else if(target!=='pdp'&&(card.disabled||card.querySelector('[data-radio-auto]').disabled))return;
   else delete panel.unconfirmed;
   if(request.mode==='auto'&&panel.manual){
     // Leaving an uncommitted search must not force a new network registration.
@@ -3277,13 +3437,13 @@ async function submitLineRadio(card,request){
     const response=await api('lines/'+encodeURIComponent(section.dataset.lineRadio)+'/radio',
       {method:'POST',body:JSON.stringify(state.sending)});
     if(request.action==='scan')panel.scanId=response.job_id;
-    if(request.action==='apply'){
+    if(request.action==='apply'&&target!=='pdp'){
       panel.changeId=response.job_id;
       delete panel.manual;
     }
   }catch(error){
     panel.error=error.message;
-    if(request.action!=='read')state.reads.add(target);
+    if(request.action!=='read'&&target!=='pdp')state.reads.add(target);
   }finally{
     delete state.sending;
     if(section.isConnected&&$('#modal').open)await loadLineRadio(section);

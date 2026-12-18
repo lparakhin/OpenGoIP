@@ -69,6 +69,20 @@
 .line-toolkit{margin:18px 0;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
 .line-toolkit summary{padding:14px;font-weight:600;cursor:pointer}
 .line-toolkit [data-stk-content]{padding:0 14px 8px}
+.line-toolkit[data-pdp]{padding-top:0;font-size:14px;color:var(--ink)}
+.pdp-content{padding:0 14px 14px}
+.pdp-content [data-pdp-status],.pdp-content small{color:var(--muted);font-size:13px}
+.pdp-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px 16px}
+.pdp-summary small{display:block;margin-bottom:2px}
+.pdp-context{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px}
+.pdp-context .line-radio-switch{padding:5px 8px;font-size:13px}
+.pdp-content p{margin:8px 0 0;font-size:13px}
+.pdp-content .pdp-edit{padding-top:0}
+.pdp-content .pdp-edit summary{padding:10px 0 0;color:var(--teal);font-size:14px}
+.pdp-edit>div{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:8px}
+.pdp-edit label{flex:1 1 105px;min-width:0}
+.pdp-edit label:last-of-type{flex:3 1 180px}
+.pdp-edit :is(input,select){width:100%;margin-top:4px}
 .stk-actions,.stk-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .stk-title{justify-content:space-between;margin-bottom:4px}
 .stk-probe{padding:12px;border:1px solid var(--line);border-radius:8px;margin:12px 0}
