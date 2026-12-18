@@ -265,7 +265,7 @@ try {
     bcch_supported:true,bcch_manual_available:false,operator_recovery:false,operations:[],gateway_report:null,
     observed:[{target:'operator',observed_at:'2025-01-08T01:00:00Z',observation:{mode:'manual',operator_name:'Old carrier'}}]};
   const radioRequests=[];
-  let pdpApn='initial', packetDenied=false, packetDetached=false;
+  let pdpApn='initial', packetDenied=false, packetDetached=false, missingPdpTypes=false;
   let pendingRadio, nextOperatorRead={mode:'auto',operator_name:'Current carrier',registration:2};
   function observeRadio(result){
     if(result.observation?.mode)radioState.observed=[
@@ -309,6 +309,9 @@ try {
     if(request.target==='pdp'&&packetDetached)Object.assign(observation,{
       packet_registration:0,attached:false,contexts_complete:false,contexts:[],
       warnings:['AT+CGDCONT? (modem error)','AT+CGACT? (invalid reply)'],
+    });
+    if(request.target==='pdp'&&missingPdpTypes)Object.assign(observation,{
+      supported:{},transport_note:'PDP read · AT+CGDCONT=? · missing packets (expected 15, received 16).',
     });
     const completed={id,status:'succeeded',reason:'The modem returned the radio result.',
       request,created_at:at,observed_at:at,observation};
@@ -664,11 +667,26 @@ try {
   await pdp.getByRole('button',{name:'Refresh',exact:true}).click();
   await pdp.getByText(/No packet registration.*GPRS Registration/).waitFor();
   await pdp.getByText(/CGDCONT\? \(modem error\).*CGACT\? \(invalid reply\)/).waitFor();
+  await pdp.getByText(/Incomplete PDP report/).waitFor();
   assert.equal(await pdp.getByText(/Deactivate a context/).count(),0);
   assert.equal(await pdp.getByText(/Registration denied/).count(),0);
   assert.equal(await pdp.locator('[data-pdp-toggle],[data-pdp-save]').count(),0);
   await pdp.scrollIntoViewIfNeeded();
   await capture('pdp-detached');
+  packetDetached=false;
+  missingPdpTypes=true;
+  Object.assign(radioState.pdp_defaults,{enabled:true,roaming:true,started_at:'2026-01-17T10:00:00Z',
+    reason:'Packet service unconfirmed (CGREG 2, CGATT 1).'});
+  await pdp.getByRole('button',{name:'Refresh',exact:true}).click();
+  await pdp.getByText(/Last automatic check · 17\/01, 13:00:00 · Packet service unconfirmed/).waitFor();
+  await pdp.locator('[data-pdp-status]').filter({hasText:/Modem · 17\/01, 13:00:\d\d/}).waitFor();
+  await pdp.getByText(/expected 15, received 16/).waitFor();
+  await pdp.getByText(/APN editing is unavailable/).waitFor();
+  await pdp.getByText('Attached',{exact:true}).waitFor();
+  assert.ok(await pdpSwitch.isEnabled()&&!await pdpSwitch.isChecked());
+  assert.equal(await pdp.locator('[data-pdp-save]').count(),0);
+  await pdp.scrollIntoViewIfNeeded();
+  await capture('pdp-m26-probe');
   await pdp.getByText('Packet data / GPRS',{exact:true}).click();
   await page.unroute(radioPath);
   const apdu = lineDetails.locator('.card-diagnostics').filter({has:page.getByRole('heading',{name:'APDU exchange'})});

@@ -180,13 +180,15 @@ def registration(values):
 class Exchange:
     """Verify packet service and context changes without repeating a write."""
 
-    def __init__(self, request, previous=None, *, automatic=False, roaming=False, detached=False):
+    def __init__(self, request, previous=None, *, automatic=False, roaming=False, detached=False, m26=False):
         if issue := validate(request):
             raise ValueError(issue)
         self.request = request
         self.previous = previous
         self.automatic = automatic
         self.roaming = roaming
+        self.m26 = m26
+        self.context_errors = set()
         self.recheck = None
         self.created = False
         self.activating = False
@@ -194,10 +196,12 @@ class Exchange:
         self.commands = deque(() if self.preflight or automatic else (REGISTRATION, ATTACH))
         # A detached modem can reject the context queries. Check the current
         # state directly before any attempt to attach it.
-        self.check_attach_first = automatic and detached
+        self.check_attach_first = automatic and (detached or m26)
         self.attach_rechecked = False
-        self.commands.extend((ATTACH, REGISTRATION) if self.check_attach_first
-                             else (CAPABILITIES, DEFINITIONS, STATES))
+        if self.check_attach_first:
+            self.commands.extend((ATTACH, REGISTRATION))
+        else:
+            self.read_contexts()
         self.report = {'supported': {}, 'warnings': []}
         self.results = {}
         self.write = None
@@ -205,22 +209,41 @@ class Exchange:
         self.verify = None
         self.recovered = False
 
+    def read_contexts(self):
+        # On M26 the test command can lose packets. Only an APN edit
+        # requires the type list up front. A state query needs no such list.
+        if not self.m26 or self.request.get('mode') == 'configure':
+            self.commands.append(CAPABILITIES)
+        self.commands.extend((DEFINITIONS, STATES))
+
+    def optional_probe(self, command):
+        return (command == CAPABILITIES and self.m26 and not self.preflight
+                and not self.automatic and self.report.get('contexts_complete', False))
+
+    def retry_context_read(self):
+        # Never turn invalid data, a specific rejection, or a partial list
+        # into permission to define a new context.
+        return (self.m26 and not self.recovered and not self.rejection
+                and self.context_errors == {DEFINITIONS, STATES}
+                and self.report.get('attached') is True
+                and self.report.get('packet_registration') in (1, 5))
+
     def recovery(self, reason):
         """Start with an empty report. Once a write was issued, only read back."""
         if self.write:
-            fresh = Exchange({'target': 'pdp', 'action': 'read'}, roaming=self.roaming)
+            fresh = Exchange({'target': 'pdp', 'action': 'read'}, roaming=self.roaming, m26=self.m26)
             fresh.verify = self
             fresh.rejection = self.rejection
         else:
             # A preflight interruption cannot authorize a change. Check the
             # original snapshot and the modem again, including roaming policy.
             fresh = Exchange(self.request, self.previous, automatic=self.automatic, roaming=self.roaming,
-                             detached=self.check_attach_first)
+                             detached=self.check_attach_first, m26=self.m26)
         fresh.recovered = True
         fresh.report['transport_note'] = reason + ' Requested a new session to check the settings.'
         return fresh
 
-    def interruption(self, command, expected, received):
+    def interruption(self, command, expected, received, *, problem=None):
         # Never put command arguments (notably an APN) or raw output in the log.
         name = command if command in PREFIXES else command.partition('=')[0]
         if self.verify:
@@ -229,8 +252,9 @@ class Exchange:
             stage = 'change' if command == self.write else 'verification'
         else:
             stage = 'preflight' if self.preflight or self.automatic else 'read'
-        problem = (f'missing packets (expected {expected}, received {received})'
-                   if received is not None else 'incomplete response')
+        if not problem:
+            problem = (f'missing packets (expected {expected}, received {received})'
+                       if received is not None else 'incomplete response')
         return f'PDP {stage} · {name} · {problem}.'
 
     def parse(self, command, lines):
@@ -310,15 +334,23 @@ class Exchange:
         if stat not in (1, 5) or attached is not True:
             # An OK can precede the updated CGREG state. Confirm a transitional
             # result once without another write or a periodic modem poll.
-            if (self.write == ATTACH_GPRS and self.check_attach_first and not self.attach_rechecked
-                    and attached is not None and stat in (0, 1, 2, 5)):
+            after_attach = (self.write == ATTACH_GPRS and self.check_attach_first
+                            and attached is not None and stat in (0, 1, 2, 5))
+            if not self.attach_rechecked and (after_attach or (self.m26 and attached is True and stat in (0, 2))):
                 self.attach_rechecked = True
                 self.check_service()
                 return None
-            return 'failed', 'Packet registration and GPRS attach were not confirmed. Check GPRS Registration on the GoIP.'
+            login = 'unknown' if stat is None else stat
+            attach = 'unknown' if attached is None else int(attached)
+            detail = f'Packet service unconfirmed (CGREG {login}, CGATT {attach}).'
+            if self.report['warnings']:
+                detail += ' ' + ', '.join(self.report['warnings'])
+            if stat == 0 and attached is False:
+                detail += ' Check GPRS Registration on the GoIP.'
+            return 'failed', detail
         if self.check_attach_first:
             self.check_attach_first = False
-            self.commands.extend((CAPABILITIES, DEFINITIONS, STATES))
+            self.read_contexts()
             return None
         # The context was checked just before this pair of queries.
         item = context(self.report, 1)
@@ -351,12 +383,18 @@ class Exchange:
             return 'unknown', 'The modem did not confirm the new IPv4 context.'
         if any(c['active'] for c in self.report['contexts']):
             return 'succeeded', 'An active PDP context was left unchanged.'
-        if self.report['warnings'] or 'IP' not in self.report['supported'].get('1', []):
-            return 'failed', 'The modem did not confirm IPv4 support for context 1.'
         if item and item['pdp_type'] != 'IP':
             return 'failed', 'Context 1 has a different PDP type.'
         if not item and self.report['contexts']:
             return 'failed', 'No supported default IPv4 context. Check the context settings.'
+        # A current M26 definition already identifies the type. Creation
+        # still needs two complete empty reads and explicit support for CID 1.
+        if self.m26 and not item and command != CAPABILITIES:
+            self.commands.append(CAPABILITIES)
+            return None
+        ipv4 = (self.m26 and item is not None) or 'IP' in self.report['supported'].get('1', [])
+        if self.report['warnings'] or not ipv4:
+            return 'failed', 'The modem did not confirm IPv4 support for context 1.'
         self.check_service()
         return None
 
@@ -384,10 +422,13 @@ class Exchange:
         else:
             item['address_note'] = 'The modem reported no IP address for this context.'
 
-    def address_timeout(self, command):
-        # Stop the AT session on timeout. A late reply cannot confirm another CID.
-        item = context(self.report, number(command.removeprefix(ADDRESS_QUERY), 1))
-        item['address_note'] = 'The IP address query timed out.'
+    def incomplete_optional(self, command, detail, *, timeout):
+        # A late reply cannot confirm another CID or supply edit options.
+        if command.startswith(ADDRESS_QUERY):
+            item = context(self.report, number(command.removeprefix(ADDRESS_QUERY), 1))
+            item['address_note'] = ('The IP address query timed out.' if timeout
+                                    else 'The IP address reply was incomplete.')
+        self.report['transport_note'] = (self.report.get('transport_note', '') + ' ' + detail).strip()
         self.commands.clear()
         return self.finish()
 
@@ -448,7 +489,10 @@ class Exchange:
             self.address_reply(command, lines, error)
             return None if self.commands else self.finish()
         if command == self.write:
-            if error is not None:
+            # Quectel can end a deactivation with NO CARRIER. Only a
+            # matching inactive context in the readback confirms success.
+            deactivated = self.m26 and command.startswith('AT+CGACT=0,') and error == 'NO CARRIER'
+            if error is not None and not deactivated:
                 code = re.fullmatch(r'\+CME ERROR:\s*([0-9]{1,5})', error)
                 self.rejection = ('The modem rejected the GPRS attach request.' if command == ATTACH_GPRS
                                   else 'The modem rejected the PDP command.')
@@ -457,6 +501,8 @@ class Exchange:
                     self.rejection += f' +CME ERROR {number}.'
                     if number in PDP_ERRORS:
                         self.rejection += f' {PDP_ERRORS[number]}.'
+                elif error:
+                    self.rejection += f' {error}.'
             self.results.clear()
             self.recheck = None
             if command == ATTACH_GPRS:
@@ -465,6 +511,7 @@ class Exchange:
                 # The last gateway heartbeat can still say detached. Use fresh
                 # modem results, then re-read the APN and active contexts.
                 self.check_attach_first = True
+                self.attach_rechecked = False
                 self.check_service()
                 return None
             if not self.automatic:
@@ -473,11 +520,15 @@ class Exchange:
             return None
         if error is not None:
             self.report['warnings'].append(f"{command} ({error or 'modem error'})")
+            if command in (DEFINITIONS, STATES) and error == 'ERROR' and not lines:
+                self.context_errors.add(command)
         else:
             try:
                 self.parse(command, lines)
             except ValueError:
                 self.report['warnings'].append(f'{command} (invalid reply)')
+        if self.optional_probe(command):
+            return self.finish()
         if self.commands or self.confirm_list():
             return None
         self.contexts()
@@ -485,4 +536,8 @@ class Exchange:
             return self.default_ipv4(command)
         if self.preflight:
             return self.prepare()
+        if (self.m26 and self.report['contexts_complete'] and not self.report['supported']
+                and not self.verify and not self.rejection):
+            # Query edit options last, after all active addresses.
+            self.commands.append(CAPABILITIES)
         return None if self.commands else self.finish()

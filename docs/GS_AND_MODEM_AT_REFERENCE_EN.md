@@ -170,6 +170,8 @@ If the modem confirms that it is detached, the server can send `AT+CGATT=1` once
 
 After an attach request, the server verifies attachment and packet registration. If the status is still changing after `OK`, it can read the pair once more. A lost reply permits only a new read. Before an automatic PDP change, the modem must confirm attachment and packet registration. Both voice and packet registration must show home service unless you allow roaming.
 
+On M26 the automatic check starts with `AT+CGATT?` and `AT+CGREG?` even if the gateway reports attachment. If the modem reports attachment with registration status 0 or 2, the server checks this pair once more. If the packet service remains unconfirmed, **Last automatic check** shows the values or identifies an unavailable reply. Compare the start time of this check with the time of the **Modem** report. They can describe different attempts.
+
 If **GPRS login** shows **Not registered** and **GPRS attach** shows **Detached**, check **Configurations → SIM → GPRS Registration** on the GoIP. On the reviewed GoIP-1 firmware, **Disable** can detach the modem at startup. OpenGoIP does not change this gateway setting. **Registration denied** requires an explicit registration status of 3. A missing context report does not establish a denial or an empty list.
 
 The server leaves any active context alone. It uses context 1 only when the modem supports IPv4. It preserves the configured APN. If two complete reads show no contexts, it defines context 1 with the network default APN and verifies the definition before activation. A different PDP type or a list containing only other context IDs requires manual selection. Check **Last automatic check** for the result. If activation fails, check the APN and use **Refresh** before making a manual change.
@@ -185,6 +187,10 @@ The server leaves any active context alone. It uses context 1 only when the mode
 | IP address | `AT+CGPADDR=<cid>` | The worker queries each active IP context by ID. The portal omits unspecified addresses such as `0.0.0.0`. |
 
 If context 1 is active, the worker sends `AT+CGPADDR=1`. A response must include the same ID. If this command fails, **Active** still records the result of `AT+CGACT?`. **Configured IP · CGDCONT** identifies an address in the context definition for this report. The assigned address remains unconfirmed. **Not reported** means that neither query supplied a usable address.
+
+On M26 the worker reads the current definitions, states and addresses before it requests the list of supported types. If `AT+CGDCONT=?` loses a packet, you can still see the confirmed contexts and switch an existing IP context. Select **Refresh** to get the types for an APN edit. The worker must confirm support before it creates or edits a definition.
+
+If `AT+CGDCONT?` and `AT+CGACT?` both return only `ERROR` on an attached, registered M26, the worker can request one new session. It shares the same recovery limit as an incomplete response. After a change it can only read the settings. An **Incomplete PDP report** does not establish that the list is empty. The portal disables changes until the modem returns a complete report.
 
 Use **Refresh** to check an active context without changing it. The [Fibocom G600 manual](../research/modems/documents/Fibocom_G600_AT_manual.pdf), section 14.2.8, shows an unquoted address. The [Quectel M35 manual](../research/modems/documents/Quectel_M35_AT_V1_0.pdf), section 10.7, shows a quoted address. Both examples specify a context ID.
 
