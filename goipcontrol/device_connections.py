@@ -85,3 +85,41 @@ def prune(settings):
     with Connection(settings) as db:
         db.execute("DELETE FROM device_connections WHERE last_at < clock_timestamp() - interval '7 days'")
         db.execute("DELETE FROM native_sms_receive WHERE received_at < clock_timestamp() - interval '7 days'")
+        prune_integrations(db)
+
+
+def prune_integrations(db, batch_size=500):
+    """Expire complete event families in short transactions, including replay attempts."""
+    if batch_size < 1:
+        raise ValueError('The retention batch size must be positive.')
+    cutoff = db.execute(
+        "SELECT clock_timestamp() - value::int * interval '1 day' AS cutoff FROM settings WHERE key='retention_days'"
+    ).fetchone()['cutoff']
+    while True:
+        # Share the lock with fanout, replay and claim. Release it between batches.
+        with db.write_transaction():
+            events = db.execute(
+                """SELECT e.seq FROM integration_events e
+                   WHERE e.recorded_at < ? AND e.occurred_at < ?
+                   AND NOT EXISTS (
+                       SELECT FROM integration_deliveries d WHERE d.event_seq=e.seq AND
+                       (d.status IN ('pending','retrying','dispatching') OR d.created_at>=?
+                        OR EXISTS (SELECT FROM integration_delivery_attempts a WHERE a.delivery_id=d.id
+                                   AND coalesce(a.finished_at,a.started_at)>=?)))
+                   AND NOT EXISTS (
+                       SELECT FROM integration_reply_routes r WHERE r.event_seq=e.seq AND
+                       (r.expires_at>clock_timestamp() OR EXISTS (SELECT FROM integration_commands c WHERE c.reply_id=r.id)))
+                   AND NOT EXISTS (SELECT FROM telegram_snapshots s WHERE s.event_seq=e.seq AND s.expires_at>clock_timestamp())
+                   ORDER BY e.recorded_at,e.seq LIMIT ?""",
+                (cutoff, cutoff, cutoff, cutoff, batch_size),
+            ).fetchall()
+            if not events:
+                return
+            ids = [row['seq'] for row in events]
+            db.execute('DELETE FROM integration_delivery_attempts a USING integration_deliveries d '
+                       'WHERE a.delivery_id=d.id AND d.event_seq=ANY(?)', (ids,))
+            db.execute('DELETE FROM integration_deliveries WHERE event_seq=ANY(?)', (ids,))
+            db.execute('DELETE FROM integration_reply_routes WHERE event_seq=ANY(?)', (ids,))
+            db.execute('DELETE FROM integration_events WHERE seq=ANY(?)', (ids,))
+        if len(ids) < batch_size:
+            return

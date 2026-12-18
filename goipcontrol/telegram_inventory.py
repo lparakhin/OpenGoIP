@@ -9,8 +9,9 @@ from goipcore.sim_identity import home_plmn, reference, single
 from . import gateway_sim, network_store, physical_sim, simbank_observations
 
 
-def stamp(at):
-    local = at.astimezone(ZoneInfo('Europe/Moscow'))
+def stamp(db, at):
+    zone = db.execute("SELECT value FROM settings WHERE key='timezone'").fetchone()['value']
+    local = at.astimezone(ZoneInfo(zone))
     offset = local.strftime('%z')
     return f'{local:%Y-%m-%d %H:%M:%S} (GMT {offset[:3]}:{offset[3:]})'
 
@@ -82,9 +83,9 @@ def receipt(db, line, sim, report, now):
     return row
 
 
-def sms_header(row, message, at):
+def sms_header(db, row, message, at):
     return [
-        f'Receive Time: {stamp(at)}',
+        f'Receive Time: {stamp(db, at)}',
         f"SMSC Number: {field(message['smsc'], 32)}",
         f"Registered network (MCC/MNC): {field(row.get('network'))}",
         f"Source Number: {field(message['sender'], 64)}",
@@ -261,7 +262,7 @@ def status(db, now, command):
     action, _, target = command.partition(' ')
     summary = action in ('status', 'monitor') and not target
     devices = inventory(db, now, details=not summary)
-    blocks = ['OpenGoIP · ' + stamp(now)]
+    blocks = ['OpenGoIP · ' + stamp(db, now)]
     for kind, heading, name, lookup in (('simbank', 'SIM Bank', 'Bank', 'slot'), ('gateway', 'GoIP', 'GoIP', 'line')):
         group = [d for d in devices if d['kind'] == kind]
         if summary:

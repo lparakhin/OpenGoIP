@@ -52,10 +52,11 @@ def commands(request, *, queccell=False):
         return ('AT+COPS?', 'AT+CREG?') if target == 'operator' else ('AT+GTBCCH?',)
     manual = request['mode'] == 'manual'
     if target == 'operator':
-        select = f'AT+COPS=1,2,"{request["value"]}"' if manual else 'AT+COPS=0'
         if manual:
-            return (select, 'AT+COPS=3,2', 'AT+COPS?', 'AT+COPS=3,0', 'AT+CREG?')
-        return (select, 'AT+COPS?', 'AT+CREG?')
+            # TS 27.007 §7.3. Mode 4 lets the modem return to automatic selection.
+            # The selection already specifies numeric format. Verify the PLMN before restoring names.
+            return (f'AT+COPS=4,2,"{request["value"]}"', 'AT+COPS?', 'AT+COPS=3,0', 'AT+CREG?')
+        return ('AT+COPS=0', 'AT+COPS?', 'AT+CREG?')
     if manual:
         return ('AT+GTBCCH=0', f'AT+GTBCCH=1,{request["value"]}', 'AT+GTBCCH?')
     return ('AT+GTBCCH=0', 'AT+GTBCCH?')

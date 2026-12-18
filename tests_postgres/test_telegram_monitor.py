@@ -76,7 +76,7 @@ class MonitorTests(TestCase):
         bank = dict(self.bank, ports=slots, model='SMBT-32', capacity=32)
         line = dict(self.line, iccid='8901234567890123456', imsi='001010123456789')
         gateway = dict(self.gateway, ports=[line], model='GoIP', capacity=1)
-        with patch.object(fleet, 'inventory', return_value=[bank, gateway]):
+        with patch.object(fleet, 'inventory', return_value=[bank, gateway]), patch.object(fleet, 'stamp', return_value='UTC'):
             summary = fleet.status(None, NOW, 'status')
             self.assertEqual(fleet.status(None, NOW, 'monitor'), summary)
         parts = list(telegram_sms.monitor_chunks(summary))

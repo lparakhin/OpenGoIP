@@ -21,11 +21,11 @@ Run these steps as root on the VPS. Use an unused directory at `/srv/opengoip`.
 
 2. Allow the required ports in the VPS provider firewall if it is enabled. Use the [port table](#ports-and-certificates).
 
-3. Run the installer from the checkout.
+3. Run the installer from the checkout. Replace the example address with the source IPv4 address of your devices. For devices behind NAT, use the public address of the router. For tunnel connections, see [Device source networks](#device-source-networks).
 
    ```bash
    cd /srv/opengoip &&
-   bash deploy/install-native.sh
+   bash deploy/install-native.sh --device-network 192.0.2.10/32
    ```
 
 4. Create the administrator in the new database. Enter the password at the prompt.
@@ -37,6 +37,21 @@ Run these steps as root on the VPS. Use an unused directory at `/srv/opengoip`.
 5. Follow [Verify the installation](#verify-the-installation). Open the HTTPS URL from the installer and sign in.
 
 The installer sets up PostgreSQL, systemd services, and Nginx directly on the VPS. The portal listens on loopback. Devices connect to the native sockets on the public IPv4 interface. The installer starts the services at boot.
+
+## Device source networks
+
+SMS Server, RADMIN, Remote SIM and Auto-provision check the source address before they process a device request. Specify one or more IPv4 addresses or CIDR networks. Use commas to separate entries. Keep the provider firewall and device credentials in effect.
+
+| Device path | Installer option |
+|---|---|
+| Direct or NAT | `--device-network 192.0.2.10/32,198.51.100.0/28` with your actual source addresses |
+| Existing OpenGoIP PPTP tunnel only | `--device-network 10.243.84.0/24` |
+| Direct and existing PPTP tunnel | `--device-network 192.0.2.10/32,10.243.84.0/24` with the actual direct source |
+| Add PPTP to an installation with saved sources | `--with-pptp` adds the tunnel pool to the list |
+
+The installer checks the list before package changes, migrations or service stops. It stores the list as `GOIP_DEVICE_NETWORK` in `/etc/opengoip/platform.env`. A new `--device-network` replaces that list. An explicit `--with-pptp` adds the tunnel pool even if you supply a new list. If the pool is the only entry, direct setup and RADMIN connections from outside the tunnel cannot reach the application. Include the direct source during initial device setup if necessary.
+
+For Compose, set `GOIP_DEVICE_NETWORK` in the Compose environment before you enable a device listener. For a standalone listener, `--allow-network` takes precedence over that variable. Only IPv4 loopback has a default (`127.0.0.0/8`). The value `0.0.0.0/0` permits every IPv4 source. Avoid this setting on Internet interfaces.
 
 ## Ports and certificates
 
@@ -120,7 +135,7 @@ On an upgrade from `7b3b87f2`, the native installer replaces its earlier tagged 
 3. For manual setup, copy the server address from **Device setup** and use it in the firmware. Match the ID, credential, and protocol for each service. To let the device download its configuration, select **Device & Auto-provision**, enter the serial number, enable Auto-provision, and use **Copy Provision Server URL** after you save the settings.
 4. Open **Device connections**. Filter by device, service, or result. The log shows the source IPv4 address and port seen by the listener. For devices behind NAT, these are the public endpoint values. A Remote SIM rejection can also show its cause, reported wire ID, and message number. Use **All devices** to see these attempts.
 
-The listener groups repeated events by minute. Registration rejects are sampled. The log contains connection metadata and omits packet contents, credentials, SMS text, and provisioning tokens. A daily timer removes events older than seven days.
+The listener groups repeated events by minute. Registration rejects are sampled. The log contains connection metadata and omits packet contents, credentials, SMS text, and provisioning tokens. A daily timer removes connection events older than seven days. The same timer applies the server [retention policy](INTEGRATIONS_EN.md#integration-history) to integration events and deliveries.
 
 ## Open the device web interface
 
@@ -262,7 +277,7 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
    git rev-parse --short HEAD
    ```
 
-4. Run the installer with the existing certificate mode.
+4. Run the installer with the existing certificate mode. On the first upgrade to schema 60, supply [the device source networks](#device-source-networks) if `platform.env` has no `GOIP_DEVICE_NETWORK`. Check the **Device connections** log for the source addresses of all gateways and SIM banks. Subsequent upgrades reuse the saved list.
 
    ```bash
    cd /srv/opengoip &&
@@ -333,6 +348,7 @@ The service checks confirm that the portal and the listeners are ready. Use **De
 
    ```bash
    sudo bash deploy/install-native.sh \
+     --device-network 192.0.2.10/32 \
      --restore /path/to/verified-backup \
      --keys-from /srv/opengoip/data/ops/portal.env
    ```

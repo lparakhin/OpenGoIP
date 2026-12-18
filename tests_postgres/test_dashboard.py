@@ -167,6 +167,23 @@ class DashboardTests(NetworkFixture):
             self.assertEqual(self.metric(history,'sms_submitted')['value'],1)
         asyncio.run(exercise())
 
+    def test_sms_error_buckets_include_unknown_attempts(self):
+        async def exercise():
+            worker = OfflineSmsWorker(self.settings, self.admission, 'noc')
+            await self.register(worker)
+            for phase in ('failed', 'unknown'):
+                sent = self.post('messages', {'line_id': self.line['id'], 'recipient': '+12025550123', 'text': 'test'}, status=202)
+                await worker.queue_job(sent['job_id'])
+                lease = await worker.claim(sent['job_id'])
+                await worker.begin(lease, 'peer-1')
+                with Connection(self.settings) as db:
+                    db.execute('UPDATE job_attempts SET phase=?,finished_at=clock_timestamp() WHERE job_id=?', (phase, sent['job_id']))
+                    db.execute('UPDATE jobs SET status=? WHERE id=?', (phase, sent['job_id']))
+                summary = self.read(ROOT+'summary', period='15m')
+                self.assertEqual(summary['sms']['failed'], 1 if phase == 'failed' else 2)
+                self.assertEqual(sum(r['failed'] or 0 for r in summary['series']), summary['sms']['failed'])
+        asyncio.run(exercise())
+
     def test_incident_actions_use_the_scoped_current_line(self):
         async def denied():
             worker=OfflineSmsWorker(self.settings,self.admission,'noc-denied')

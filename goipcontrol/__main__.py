@@ -13,6 +13,7 @@ from portal.db import add_user, uid
 
 from .activity import Scheduler
 from .database import Connection, SchemaError, migrate, require_current_schema
+from .device_networks import listener_networks
 from .device_setup import PORT as PROVISION_PORT
 from .jobs import JobQueue, QueueError
 from .integrations import Worker
@@ -35,14 +36,15 @@ def main():
     commands.add_parser('subscription-tick', help='Plan due balance and activity jobs without transmitting')
     commands.add_parser('telegram-forward', help='Deliver incoming SMS to administrator-approved Telegram chats')
     commands.add_parser('integration-tick', help='Send one due notification to a configured destination')
-    commands.add_parser('prune-device-connections', help='Remove device connection events older than seven days')
+    commands.add_parser('prune-device-connections', help='Prune connection logs and integration history')
     commands.add_parser('sync-pptp-accounts', help='Update native PPTP accounts from device inventory')
     server = commands.add_parser('serve', help='Run the ASGI portal with redacted access logs')
     server.add_argument('--host', default='127.0.0.1')
     server.add_argument('--port', type=int, default=8080)
     listener = commands.add_parser('gateway-listen', help='Accept native gateway registration')
     listener.add_argument('--host')
-    source_help = 'Comma-separated list of admitted source IPv4 addresses or CIDR networks'
+    source_help = ('Comma-separated list of admitted source IPv4 addresses or CIDR networks. '
+                   'Defaults to GOIP_DEVICE_NETWORK.')
     listener.add_argument('--allow-network', help=source_help)
     listener.add_argument('--sms-port', type=int, default=44444)
     listener.add_argument('--radmin-port', type=int, default=1920)
@@ -63,7 +65,8 @@ def main():
         settings = Settings(_secrets_dir=os.environ.get('GOIP_SECRETS_DIR'))
         if args.command in ('gateway-listen', 'remote-sim-listen', 'provision-listen'):
             args.host = args.host or settings.server_ipv4 or '127.0.0.1'
-            args.allow_network = args.allow_network or ('0.0.0.0/0' if settings.server_ipv4 else '127.0.0.0/8')
+            args.allow_network = listener_networks(
+                args.host, args.allow_network or os.environ.get('GOIP_DEVICE_NETWORK'))
         if args.command == 'migrate':
             migrate(settings)
             print('Database migrations are current.')
