@@ -1732,3 +1732,17 @@ PR 10 overlaps the existing ten-byte CPHS short name in DF.GSM. The eight-byte U
 | `bash -n deploy/install-native.sh`, `docker compose config --no-env-resolution --quiet` | The three device overlays rejected an absent source list and accepted a direct and tunnel network list. |
 
 No live SMS, Telegram requests, modem commands or VPS upgrades were run. Check the source list on the deployment host and verify manual fallback on each admitted modem before hardware acceptance.
+
+## Voice roaming in GoIP lines
+
+ROAM-01 to ROAM-05, UI-02. The GHSFVT gateway sends the same LOGIN for home and roaming registration. The line dialog had a separate operator result. The tables did not use this result to distinguish the two states.
+
+The [binding report](../../goipcontrol/gateway_sim.py) checks the operator result against the current assignment, SIM exchange, modem profile and SMS session. The [voice projection](../../goipcontrol/network_store.py) uses CREG status 5 for roaming and status 1 for home registration. A gateway heartbeat cannot renew the 60-second observation. The [portal](../../portal/app.js) updates both tables when the line dialog closes. A muted R identifies a previous observation. See the [display rules](../NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines). This change does not add modem commands or change the activity dispatch policy.
+
+| Local check | Result |
+|---|---|
+| `python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check` | 219 application tests and 60 protocol tests passed. The contract has 155 paths and 203 operations. |
+| PostgreSQL 17, `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration test_network_observations test_dashboard test_inventory_jobs test_foundation` | 62 distinct tests passed across runs. The portal asset check saw a script change during the first run. All 14 checks in the repeat run passed with the final script. The [gateway tests](../../tests_postgres/test_gateway_registration.py) and [observation tests](../../tests_postgres/test_network_observations.py) cover expiry, a new SIM or session, a failed read, conflicting evidence and permission scope. |
+| `npm ci`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser` | TypeScript and bundle checks passed. DOM checks passed on SQLite and PostgreSQL. [Chromium](../../tools/test_noc_browser.mjs) verified the operator marker and both registration tables with simulated reports. |
+
+No commands were sent to equipment. Check the two tables after a live operator read on each installed modem. The database remains at schema 60.

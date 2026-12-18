@@ -387,6 +387,8 @@ def inventory_status(db, user, collection, items):
             item['can_manage_assignment'] = item['id'] in controls
             item['can_restart_assignment'] = item['id'] in restarts
     elif collection == 'lines':
+        from goipcontrol import network_store
+
         permitted = db.execute(
             f"SELECT id FROM bindings WHERE ({scope}) AND desired_state='bound' AND line_id=ANY(?)",
             (*params, [item['id'] for item in items]),
@@ -394,6 +396,7 @@ def inventory_status(db, user, collection, items):
         allowed = {binding['id'] for binding in permitted}
         timeouts = recent_bank_timeouts(db, user, allowed)
         reports = binding_reports(db, [item['id'] for item in items])
+        roaming = network_store.line_roaming(db, reports, allowed)
         modems = {}
         if user['role'] != 'viewer':
             modems = {item['line_id']: item for item in db.execute(
@@ -424,6 +427,7 @@ def inventory_status(db, user, collection, items):
             item['dial_ready'] = report['binding_id'] in allowed and report['dial_ready']
             item['ussd_menu_supported'] = report['dial_admitted']
             if report['binding_id'] in allowed:
+                item.update(roaming.get(item['id'], {}))
                 if report['binding_id'] in timeouts:
                     item['last_bank_timeout'] = timeouts[report['binding_id']]
                 if report['bank_slot_id']:

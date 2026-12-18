@@ -5,7 +5,7 @@ import hashlib
 import json
 
 from goipcore.roaming import policy_verdict, project_registration, resolve_operators
-from goipcore.telemetry import DOMAINS
+from goipcore.telemetry import DOMAINS, REGISTRATION
 
 
 EMPTY_CATALOG = {'networks': [], 'complete_mcc': [], 'mvno_rules': []}
@@ -52,6 +52,45 @@ def line_contexts(db, line_ids):
 
 def line_context(db, line_id):
     return line_contexts(db, [line_id]).get(line_id)
+
+
+def confirmed_context(context, sim):
+    """Resolve the visible SIM for display without changing the observation history stamp."""
+    return {**context, 'sim_id': sim['id'], 'sim_alias': sim['label'], 'sim_group': sim['group_id'],
+            'imsi': sim['imsi'], 'iccid': sim['iccid']}
+
+
+def line_roaming(db, gateways, allowed):
+    """Use the voice projection for visible assignments, independent of the panel filters."""
+    ids = [key for key, gateway in gateways.items() if gateway['binding_id'] in allowed]
+    if not ids:
+        return {}
+    contexts = {}
+    missing = {}
+    for key, ctx in line_contexts(db, ids).items():
+        gateway = gateways[key]
+        if ctx['binding_id'] != gateway['binding_id'] or ctx['binding_generation'] != gateway['generation']:
+            continue
+        contexts[key] = ctx
+        if not ctx['sim_id'] and gateway['observed_state'] == 'bound':
+            missing[gateway['sim_id']] = key
+    if missing:
+        for sim in db.execute('SELECT id,label,group_id,iccid,imsi FROM sims WHERE id=ANY(?)', (list(missing),)):
+            key = missing[sim['id']]
+            contexts[key] = confirmed_context(contexts[key], sim)
+    result = {}
+    for key, network in snapshots(db, contexts, clock(db), registry(db), gateways=gateways).items():
+        voice = network['domains']['CS']
+        fields = {'roaming_state': voice['roaming_state'], 'roaming_badge': voice['roaming_badge']}
+        if not gateways[key]['line_operator'] and voice['registration_state'] in ('registered_home', 'registered_roaming'):
+            fields['serving_operator'] = network['serving']['operator'] or network['serving']['plmn']
+        if voice['roaming_badge']:
+            report = voice['report']
+            fields.update(roaming_observed_at=report['observed_at'] or report['received_at'],
+                          roaming_source=report['source'], serving_plmn=network['serving']['plmn'],
+                          home_operator=network['subscription']['home_operator'])
+        result[key] = fields
+    return result
 
 
 def registry(db):
@@ -129,17 +168,17 @@ def serving_details(reports, epoch, now, online, catalog):
             'basis': 'reported', 'report': public_report(candidates[0])}
 
 
-def snapshot(db, context, now, catalog=None):
+def snapshot(db, context, now, catalog=None, *, gateway=None):
     catalog = registry(db) if catalog is None else catalog
     current = db.execute('SELECT epoch,network_valid_until FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL',
                          (context['line_id'],)).fetchone()
     reports = latest_reports(db, context)
     operators = subscription(db, context, catalog)
     policy = effective_policy(db, context)
-    return projection(context, now, catalog, current, reports, operators, policy)
+    return projection(context, now, catalog, current, reports, operators, policy, gateway)
 
 
-def snapshots(db, contexts, now, catalog):
+def snapshots(db, contexts, now, catalog, *, gateways=None):
     if not contexts:
         return {}
     line_ids = list(contexts)
@@ -167,14 +206,27 @@ def snapshots(db, contexts, now, catalog):
         observed = evidence.get((context['sim_id'],identity_stamp(context)),{})
         operators = subscription_operators(context, observed, catalog, lengths)
         policy = policies.get((context['sim_id'],None)) or policies.get((None,context['sim_group']),default_policy)
-        projected[line_id] = projection(context,now,catalog,current.get(line_id),history[line_id],operators,policy)
+        gateway = gateways.get(line_id) if gateways else None
+        projected[line_id] = projection(context,now,catalog,current.get(line_id),history[line_id],operators,policy,gateway)
     return projected
 
 
-def projection(context, now, catalog, current, reports, operators, policy):
+def projection(context, now, catalog, current, reports, operators, policy, gateway=None):
     epoch = current['epoch'] if current else None
     online = bool(context['enabled'] and current and current['network_valid_until'] and current['network_valid_until'] > now)
     serving = serving_details(reports, epoch, now, online, catalog)
+    # Only scoped display callers supply a gateway. An operator read is not a
+    # ledger entry and must not authorize activity or emit a roaming event.
+    creg = gateway.get('line_creg') if gateway else None
+    if (creg and creg['epoch'] == epoch and creg['profile'] == context['profile_id'] and
+            gateway['binding_id'] == context['binding_id'] and gateway['generation'] == context['binding_generation']):
+        at = creg['observed_at']
+        radio = {
+            'id': None, 'kind': 'registration', 'domain': 'CS', 'source': 'CREG', 'profile': creg['profile'],
+            'epoch': epoch, 'binding_generation': gateway['generation'], 'observed_at': at, 'received_at': at,
+            'valid_until': at + timedelta(seconds=60), 'normalized': {'registration': REGISTRATION[creg['stat']]},
+        }
+        reports = sorted([*reports, radio], key=lambda r: r['observed_at'] or r['received_at'], reverse=True)
     domains = {}
     for domain in DOMAINS:
         matches = [report for report in reports if report['kind'] == 'registration' and report['domain'] == domain]
@@ -200,10 +252,13 @@ def projection(context, now, catalog, current, reports, operators, policy):
     compared = None if not home or not serving['plmn'] else serving['plmn'] not in (
         home, *operators['equivalent_home_plmns'],
     )
-    return {'line_id': context['line_id'], 'ordinal': context['ordinal'], 'gateway': context['gateway'],
+    result = {'line_id': context['line_id'], 'ordinal': context['ordinal'], 'gateway': context['gateway'],
             'sim_id': context['sim_id'], 'sim_alias': context['sim_alias'], 'catalog_revision': catalog['revision'],
             **locations, 'subscription': operators, 'serving': serving, 'plmn_mismatch': compared,
             'domains': domains, 'diagnostics': diagnostics, 'as_of': now.isoformat()}
+    if gateway:
+        add_gateway_report(result, gateway)
+    return result
 
 
 def add_gateway_report(snapshot, gateway):
@@ -220,8 +275,8 @@ def add_gateway_report(snapshot, gateway):
         voice.update(registration_state=state, report_freshness=voice['freshness'], freshness='fresh',
                      registration_source='gateway_report',
                      registration_observed_at=observed_at, roaming_basis='gateway_registration_without_roaming')
-        if not snapshot['serving']['operator']:
-            snapshot['serving']['operator'] = gateway['line_operator']
+    if not snapshot['serving']['operator'] and state == 'registered':
+        snapshot['serving']['operator'] = gateway['line_operator']
 
 
 def emit(db, observation_id, snapshot_value, domain, kind, before=None):

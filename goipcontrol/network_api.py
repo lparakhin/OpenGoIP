@@ -181,18 +181,15 @@ def sim_visible(db, user, sim_id):
 
 
 def scoped_snapshot(db, user, context, now, catalog, gateway=None):
-    if not sim_visible(db,user,context['sim_id']):
+    sim_id = context['sim_id'] or (gateway or {}).get('sim_id')
+    if not sim_visible(db, user, sim_id):
         context = {**context, 'stamp':'hidden','sim_id':None,'sim_alias':None,'sim_group':None,
                    'imsi':None,'iccid':None,'provider_country':None}
-    snapshot = store.snapshot(db,context,now,catalog)
-    if gateway:
-        store.add_gateway_report(snapshot, gateway)
-        if (snapshot['sim_id'] is None and gateway['desired_state'] == 'bound' and
-                gateway['observed_state'] == 'bound' and sim_visible(db, user, gateway['sim_id'])):
-            sim = row(db, 'sims', gateway['sim_id'], user)
-            snapshot.update(sim_id=sim['id'], sim_alias=sim['label'],
-                            subscription=store.subscription(db, {**sim, 'sim_id': sim['id']}, catalog))
-    return snapshot
+        gateway = {'line_gsm_state': 'unknown', 'line_observed_at': None}
+    elif (gateway and context['sim_id'] is None and gateway['desired_state'] == 'bound' and
+          gateway['observed_state'] == 'bound'):
+        context = store.confirmed_context(context, row(db, 'sims', gateway['sim_id'], user))
+    return store.snapshot(db,context,now,catalog,gateway=gateway)
 
 
 def summary(db, user, query, now, catalog):

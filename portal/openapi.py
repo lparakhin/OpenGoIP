@@ -230,6 +230,8 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     'registration_reject': {'anyOf': [{'$ref': '#/components/schemas/RegistrationReject'}, {'type': 'null'}]},
     'gateway_report': {'anyOf': [request({
         'registration': {'type': 'string', 'enum': ['registered', 'not_registered']},
+        'creg_stat': {'type': 'integer', 'enum': [1, 5],
+                      'description': 'Current CREG confirmation of home (1) or roaming (5) registration.'},
         'observed_at': string(format='date-time'), 'operator_name': {'type': ['string', 'null']},
     }, ('registration', 'observed_at')), {'type': 'null'}]},
     'operator_recovery': {'type': 'boolean', 'description': 'Operator selection is available '
@@ -283,6 +285,9 @@ line_status_description = (
     'gsm_state is awaiting_sim_report and radio fields and last_seen are null. '
     'A fresh CREG status 3 for the confirmed assignment sets gsm_state to denied. '
     'registration_reject supplies the source, time and optional numeric cause for visible assignments. '
+    'For a visible assignment, roaming_state gives the voice registration evidence (home, roaming, unknown or conflict). '
+    'roaming_badge is current, stale or null. A badge includes roaming_source, roaming_observed_at, '
+    'and the nullable serving_plmn and home_operator. The operator name does not contain the badge. '
     'Administrators see last_bank_timeout for 15 minutes after a timeout on the assigned slot. '
     'It includes at, reason and a nullable TCP delivery event from the same endpoint. '
     'remote_sim_path describes the current assignment for users who can see it. '
@@ -295,7 +300,8 @@ for line_path in ('/api/v1/lines', '/api/v1/lines/{id}'):
 operation('get','/api/v1/lines/{id}/network','Current network observations',
           description='gateway_report gives the GSM state and SMS keepalive time. A fresh explicit registration '
           'denial in the CS domain has its own registration_reject with the CREG observation time. '
-          'A fresh gateway report can supply CS status registered with roaming unknown. '
+          'A matching operator read with CREG status 1 or 5 gives CS home or roaming for 60 seconds. '
+          'A gateway report alone supplies registration with roaming unknown. '
           'A pending SIM assignment has gsm_state awaiting_sim_report and a null report time.')
 operation('get','/api/v1/lines/{id}/network/history','Network observation history',params=[
     {'name':'before','in':'query','schema':cursor_field},
@@ -308,7 +314,8 @@ operation('get','/api/v1/network/operator-registry','Inspect the operator regist
 operation('post','/api/v1/network/operator-registry','Publish an operator registry revision','OperatorRegistry',
           description='Admin only. Supply sources and identify any complete MCC coverage explicitly.')
 operation('get','/api/v1/network/summary','Summarize one registration domain',
-          description='Counts are for the filtered lines. Each gateway_report gives the GSM state and SMS keepalive time.',
+          description='Counts are for the filtered lines. Each gateway_report gives the GSM state and SMS keepalive time. '
+          'The CS domain includes current CREG results for the same SIM and session. A stale badge does not count as roaming.',
           params=network_filters + [{'name':name,'in':'query','schema':cursor_field} for name in ('limit','offset')])
 operation('get','/api/v1/network/export','Export the scoped network summary as CSV',params=network_filters)
 paths['/api/v1/network/export']['get']['responses']['200']['content'] = {'text/csv':{'schema':{'type':'string'}}}

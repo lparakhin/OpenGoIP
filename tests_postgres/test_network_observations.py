@@ -101,6 +101,8 @@ class NetworkObservationTests(NetworkFixture):
             self.assertFalse(detail['plmn_mismatch'])
             self.assertEqual(detail['domains']['CS']['roaming_state'],'home')
             self.assertIsNone(detail['domains']['CS']['roaming_badge'])
+            item = self.read('/api/v1/lines')['items'][0]
+            self.assertEqual((item['roaming_state'], item['roaming_badge']), ('home', None))
             for domain in ('PS','EPS'):
                 self.assertEqual(detail['domains'][domain]['roaming_badge'],'current')
                 self.assertTrue(detail['domains'][domain]['policy']['activity_allowed'])
@@ -134,6 +136,7 @@ class NetworkObservationTests(NetworkFixture):
             await self.observe(worker,ticket,'+CREG: 1,1',tick+timedelta(seconds=2))
             state=self.read(self.detail)['domains']['CS']
             self.assertEqual((state['roaming_badge'],state['registration_state']),('current','registered_roaming'))
+            self.assertEqual(self.read('/api/v1/lines')['items'][0]['roaming_badge'], 'current')
             self.assertFalse(state['policy']['activity_allowed'])
             self.assertTrue(state['policy']['alert'])
             notices=self.read('/api/v1/network/events')['items']
@@ -147,6 +150,8 @@ class NetworkObservationTests(NetworkFixture):
             await self.observe(worker,ticket,'+CREG: 1',tick+timedelta(seconds=4),form='urc')
             domain=self.read(self.detail)['domains']['CS']
             self.assertEqual(domain['roaming_state'],'conflict')
+            item = self.read('/api/v1/lines')['items'][0]
+            self.assertEqual((item['roaming_state'], item['roaming_badge']), ('conflict', None))
             self.assertEqual({r['source'] for r in domain['conflicts']},{'CREG_query','CREG_urc'})
             self.assertIsNone(domain['roaming_badge'])
             self.assertEqual(len(self.read('/api/v1/network/events')['items']),2)
@@ -181,6 +186,7 @@ class NetworkObservationTests(NetworkFixture):
             self.assertIsNone(await self.observe(worker,old,'+CREG: 1,5'))
             view=self.read(self.detail)
             self.assertEqual(view['sim_id'],replacement)
+            self.assertIsNone(self.read('/api/v1/lines')['items'][0]['roaming_badge'])
             self.assertEqual(view['domains']['CS']['roaming_state'],'unknown')
             self.assertFalse(any(v['values'].get('cell') for v in view['diagnostics']))
         asyncio.run(exercise())

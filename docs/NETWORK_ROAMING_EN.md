@@ -38,7 +38,15 @@ Open **Lines** to see counts and rows for one registration domain. Apply site, r
 
 The configured gateway site, SIM source country, home PLMN, and serving PLMN remain separate. A numeric PLMN difference is a diagnostic. It does not set the roaming badge.
 
-A fresh GoIP SMS keepalive can supply voice (CS) registration. The GHSFVT firmware sends `LOGIN` for the home and roaming states. **GoIP lines** and **Summary** show **Registered** and **Roaming unknown** for this report. A current, profile-specific modem report can supply **Home** or **Roaming**. [GHSFVT keepalive builder](../research/firmware_analysis/results/g1_ata/annotated/00039e7c_FUN_00039e7c.c#L23-L89) · [GHSFVT CREG handler](../research/firmware_analysis/results/g1_ata/annotated/00015f9c_FUN_00015f9c.c#L23-L57)
+A fresh GoIP SMS keepalive can supply voice (CS) registration. The GHSFVT firmware sends `LOGIN` for both home and roaming registration. With only this evidence, **Network observations** shows **Registered** and **Roaming unknown**. [GHSFVT keepalive builder](../research/firmware_analysis/results/g1_ata/annotated/00039e7c_FUN_00039e7c.c#L23-L89) · [GHSFVT CREG handler](../research/firmware_analysis/results/g1_ata/annotated/00015f9c_FUN_00015f9c.c#L23-L57)
+
+### Check roaming in GoIP lines
+
+Open the line as an administrator to read the operator on an admitted M26 or G610. The existing radio operation reads `AT+CREG?`. Status 5 confirms roaming. Status 1 confirms home registration. Close the line to refresh both tables. Reading the tables does not send a command to the modem.
+
+**Serving operator** shows **R** for voice roaming. **Network observations** shows **Registered while roaming**, **R** and the observation time for **Voice (CS)**. The network filter can select another domain without changing the voice indicator in the line table.
+
+The portal checks the assignment, card exchange, modem profile, SMS session and gateway registration. The operator result is current for 60 seconds. A new `LOGIN` does not extend this interval. If the last valid result indicated roaming, a muted **R** identifies the earlier observation. Select **Refresh** to update the snapshot. A logout, replacement session or change of SIM invalidates the operator result.
 
 The API provides current line data, observation history, SIM operator resolution, network summary, CSV, and a scoped event feed. The event feed carries a preview with the SIM alias and network evidence. It omits IMSI and ICCID. The application creates a roaming change event when fresh confirmed states change. It records a policy alert when a new observation first blocks a confirmed roaming state. External delivery remains a later stage.
 
