@@ -3272,6 +3272,38 @@ async function refreshLineStatus(){
   }
 }
 
+function toolkitCheckValue({command,status,value}){
+  if(status==='error')return value||'Modem error';
+  if(status==='accepted')return 'Test accepted';
+  if(status!=='reported')return 'No clear reply';
+  if(command==='AT+STKPROF?')return value+' bytes';
+  if(command==='AT+CFUN?'){
+    const [mode,stk]=value.split(',');
+    const states={0:'inactive',6:'enabled',7:'disabled',8:'FETCH disabled'};
+    return 'Mode '+mode+(stk?' · STK '+(states[stk]||stk):'');
+  }
+  if(command==='AT+STKPRO=?'||command==='AT+STKTR=?'){
+    const codes=value.split(',');
+    return ['37','36'].map((code,index)=>(codes.includes(code)?'✓ ':'– ')+code+
+      (index?' Select item':' Set up menu')).join('\n');
+  }
+  return value;
+}
+
+function toolkitProbeView(data){
+  const probe=data.probe;
+  if(!probe)return '';
+  const titles={advertised:'Menu commands reported',partial:'Partial STK results',unknown:'STK support unconfirmed'};
+  const title=data.state?'Checking STK support…':titles[probe.verdict]||(data.status?'Check incomplete':'Waiting to check STK support');
+  const results=(probe.checks||[]).map(check=>
+    `<dt><code>${esc(check.command)}</code></dt><dd>${esc(toolkitCheckValue(check))}</dd>`).join('');
+  return `<div class="stk-probe"><div class="stk-title"><strong>G610 · ${esc(title)}</strong>
+    ${probe.ready&&!data.state?'<button type="button" data-stk="recheck">Check again</button>':''}</div>
+    ${results?`<dl>${results}</dl>`:''}
+    ${probe.checked_at?`<small>Checked ${esc(date(probe.checked_at))}</small>`:''}
+    <p class="field-hint">Read-only check. The modem settings stay the same. Menu selection is unavailable on G610.</p></div>`;
+}
+
 function toolkitView(data){
   const menu=data.menu;
   const pending=menu?.type===0x24;
@@ -3281,7 +3313,7 @@ function toolkitView(data){
     closing:'Closing session…',menu:live?'Choose a menu item':'Waiting for the session owner or a new menu.'};
   const evidence={removed:'The card removed its menu.',incomplete:'Incomplete SIM exchange. Waiting for a new profile.',
     fetch:'Waiting for the terminal response.',response:'The last SIM request has ended.'};
-  const status=data.state&&data.available?activity[data.state]:data.reason;
+  const status=data.state&&data.available?activity[data.state]:(data.probe&&data.state?'':data.reason);
   const actions=live?(pending?'<button type="button" data-stk="back">Back</button><button type="button" data-stk="cancel">Cancel request</button>':
     '<button type="button" data-stk="close">Close session</button>'):'';
   const list=menu?`<div class="stk-menu"><div class="stk-title"><strong>${esc(menu.title||'SIM menu')}</strong>
@@ -3292,6 +3324,7 @@ function toolkitView(data){
     ${canRead?'<button type="button" class="primary" data-stk="read">Read menu</button>':''}${actions}</div>
     ${data.epoch?`<p>SIM Bank IMSI <code>${esc(data.imsi||'—')}</code></p>`:''}
     ${data.imsis?.length?`<p>Multi-IMSI · Previously reported <br>${data.imsis.filter(value=>value!==data.imsi).map(value=>`<code>${esc(value)}</code>`).join(' · ')}</p>`:''}
+    ${toolkitProbeView(data)}
     ${data.epoch?list:''}
     ${data.at?`<small>Card exchange · ${esc(date(data.at))}</small>`:''}
     <p role="status">${esc(status||'')}</p>
@@ -3315,9 +3348,21 @@ async function loadToolkit(section,body=null){
       for(const button of content.querySelectorAll('button'))button.disabled=true;
       await api(path,{method:'POST',body:JSON.stringify(body)});
     }
-    const data=await api(path,{cache:'no-store'});
+    let data=await api(path,{cache:'no-store'});
     if(!active())return;
-    if(data.state)delay=1000;
+    // A GET is passive. Only an open administrator panel can queue the initial check.
+    const radio=radioPanels.get($('#modal-content [data-line-radio]'));
+    const readingRadio=radio&&!radio.loadError&&(radio.sending||radio.reads.size||pendingRadio(radio.data));
+    if(!body&&!readingRadio&&data.probe?.ready&&data.epoch&&!data.status&&state.attempted!==data.epoch){
+      state.attempted=data.epoch;
+      state.sending=true;
+      content.textContent='Checking G610 SIM Toolkit support…';
+      await api(path,{method:'POST',body:JSON.stringify({action:'probe',epoch:data.epoch})});
+      if(!active())return;
+      data=await api(path,{cache:'no-store'});
+      if(!active())return;
+    }
+    if(data.state||(data.probe&&!data.status))delay=1000;
     const view=toolkitView(data);
     if(body||view!==state.view)content.innerHTML=view;
     state.view=view;
@@ -3353,7 +3398,7 @@ document.addEventListener('click',event=>{
   const data=toolkitPanels.get(section)?.data;
   if(!data)return;
   const body={action,epoch:data.epoch};
-  if(action!=='read')body.prompt=data.prompt;
+  if(action!=='read'&&action!=='recheck')body.prompt=data.prompt;
   if(action==='select'){
     body.item=Number(button.dataset.item);
     const item=data.menu.items.find(i=>i.id===body.item);

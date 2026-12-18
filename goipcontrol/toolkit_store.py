@@ -25,7 +25,7 @@ def current(db, line_id):
 
 def session(db, line_id, epoch):
     return db.execute(
-        'SELECT t.*,j.status,j.reason,j.actor_id,t.until_at>clock_timestamp() AS fresh '
+        'SELECT t.*,j.kind,j.status,j.reason,j.actor_id,t.until_at>clock_timestamp() AS fresh '
         'FROM line_toolkit_sessions t JOIN jobs j ON j.id=t.job_id WHERE t.line_id=? AND t.epoch=?',
         (line_id, epoch),
     ).fetchone()

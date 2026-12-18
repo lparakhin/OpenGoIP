@@ -7,9 +7,9 @@ import hmac
 import json
 from time import monotonic
 
-from goipcore import radio_wire
+from goipcore import g610_toolkit, radio_wire
 
-from . import native_toolkit, sms_profiles
+from . import g610_probe, native_toolkit, sms_profiles
 from .external_auth import dispatch_allowed
 from .gateway_sim import binding_reports
 from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
@@ -73,7 +73,7 @@ def operator_recovery(db, report, setting):
 def radio_issue(db, line_id, request):
     report = binding_reports(db, [line_id]).get(line_id, {})
     issue = sim_issue(report)
-    if issue or request['action'] == 'read':
+    if issue or request['action'] in ('read', 'probe'):
         return issue
     # A timeout or an unconfirmed change still requires a new read.
     setting = db.execute(
@@ -129,7 +129,7 @@ class Run:
     format_changed: bool = False
     change_accepted: bool = False
     outcome: tuple | None = None
-    toolkit: native_toolkit.Session | None = None
+    toolkit: native_toolkit.Session | g610_probe.Probe | None = None
 
     def packet(self, verb, command=None):
         ident = self.command_id if verb == b'ATCMD' else self.session_id
@@ -154,9 +154,13 @@ class NativeRadio:
             change_status(db, lease.job_id, 'failed', 'A fresh SMS Server session with a valid radio password is required.')
             return ()
         request = json.loads(record['payload'])
-        toolkit = record['kind'] == 'toolkit.session'
-        if toolkit and not native_toolkit.current(db, admission.line_id, request):
-            issue = 'The physical SIM session changed.'
+        probe = record['kind'] == 'toolkit.probe'
+        menu = record['kind'] == 'toolkit.session'
+        if (probe and (record['profile_id'] not in sms_profiles.G610_IDS or request.get('action') != 'probe')
+                or menu and (record['profile_id'] != sms_profiles.GHSFVT_M26_BENCH or request.get('action') != 'read')):
+            issue = 'The SIM Toolkit request does not match the device profile.'
+        elif (menu or probe) and not native_toolkit.current(db, admission.line_id, request):
+            issue = 'The physical SIM session changed or the modem is handling a SIM request.'
         else:
             issue = radio_issue(db, admission.line_id, request)
         if issue:
@@ -168,12 +172,18 @@ class NativeRadio:
         db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '285 seconds' WHERE id=?",
                    (lease.attempt_id,))
         now = monotonic()
-        commands = (('AT+QSTK?', 'AT+QSTKMM?') if toolkit else
-                    radio_wire.commands(request, queccell=record['profile_id'] == sms_profiles.GHSFVT_M26_BENCH))
+        if probe:
+            commands = g610_toolkit.COMMANDS
+        elif menu:
+            commands = ('AT+QSTK?', 'AT+QSTKMM?')
+        else:
+            commands = radio_wire.commands(request, queccell=record['profile_id'] == sms_profiles.GHSFVT_M26_BENCH)
         run = Run(lease.job_id, lease.attempt_id, admission, session_key, peer, session['epoch'], new_id(db),
                   request, deque(commands), now + SESSION_SECONDS,
                   now + 12, now + KEEPALIVE_SECONDS)
-        if toolkit:
+        if probe:
+            run.toolkit = g610_probe.Probe()
+        elif menu:
             run.toolkit = native_toolkit.Session()
         self.runs[run.session_id] = run
         return (run.packet(b'ATSTART'),)
@@ -202,7 +212,11 @@ class NativeRadio:
         attempt = db.execute('SELECT phase FROM job_attempts WHERE id=?', (run.attempt_id,)).fetchone()
         if not attempt or attempt['phase'] != 'dispatching':
             return ()
-        if run.toolkit:
+        if isinstance(run.toolkit, g610_probe.Probe):
+            db.execute("UPDATE line_toolkit_sessions SET state='closed',probe=?::jsonb || "
+                       "jsonb_build_object('checked_at',clock_timestamp()) WHERE job_id=?",
+                       (json.dumps(run.toolkit.report()), run.job_id))
+        elif run.toolkit:
             db.execute("UPDATE line_toolkit_sessions SET prompt=NULL,menu=NULL,action=NULL,state='closed' WHERE job_id=?",
                        (run.job_id,))
         if run.observation:
@@ -238,7 +252,7 @@ class NativeRadio:
             return 'No further SIM request was confirmed. Check the current IMSI before selecting again.'
         if run.command == 'AT+COPS=0':
             return 'The modem did not confirm automatic operator selection in time.'
-        if run.command in SETTING_QUERIES:
+        if run.command in SETTING_QUERIES or run.command in g610_toolkit.COMMANDS:
             return f'The modem did not complete {run.command} in time.'
         return 'The modem did not return a complete response in time.'
 
@@ -276,6 +290,8 @@ class NativeRadio:
             run.format_changed = True
         timeout = (180 if run.command == 'AT+COPS=?' else 100 if run.command.startswith(('AT+COPS=1,', 'AT+COPS=0'))
                    else 30)
+        if isinstance(run.toolkit, g610_probe.Probe):
+            timeout = 8
         run.deadline = min(run.end, monotonic() + timeout)
         return (run.packet(b'ATCMD', run.command),)
 
@@ -416,8 +432,9 @@ class NativeRadio:
     def tick(self, db, *, recover):
         if recover:
             expired = db.execute(
-                "SELECT id FROM jobs WHERE kind IN ('radio.control','toolkit.session') AND status='queued' "
-                "AND created_at::timestamptz<=clock_timestamp()-interval '60 seconds'"
+                "SELECT id FROM jobs WHERE kind=ANY(?) AND status='queued' "
+                "AND created_at::timestamptz<=clock_timestamp()-interval '60 seconds'",
+                (list(sms_profiles.AT_JOBS),),
             ).fetchall()
             for job in expired:
                 change_status(db, job['id'], 'failed', 'The radio request expired before transmission.')

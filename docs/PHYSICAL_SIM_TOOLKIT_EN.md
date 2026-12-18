@@ -94,9 +94,31 @@ ETSI TS 102 223 §§6.4.8, 6.4.9, 6.8 and 7.2 specify SET UP MENU, SELECT ITEM, 
 Sign in as an administrator over HTTPS. Open **GoIP lines**, open a line and expand **SIM Toolkit**. **Refresh** reads server observations. The panel shows the current SIM Bank report and previously reported IMSIs for that ICCID. These numbers are history. The card supplies the selectable entries.
 
 * On a physical SIM Bank route, the [observer](../goipcontrol/toolkit_trace.py) follows an accepted terminal profile and a complete T=0 exchange. It displays the installed main menu after a successful terminal response. A pending SELECT ITEM takes precedence. The [decoder](../goipcore/toolkit.py) supports the GSM default alphabet, extensions and UCS2 alpha identifiers. Schema 58 starts empty. Wait for the next normal initialization if the card sent its menu before the upgrade.
-* G610 supports observation only. On the GHSFVT 68-9 M26 profile, **Read menu** starts an exclusive SMS Server AT session after the bank and gateway confirm the assigned SIM. It queries `AT+QSTK?`, checks `AT+QSTKAUTORSP?` when external handling is active and reads `AT+QSTKMM?`. The service leaves the terminal profile and modem settings unchanged. The cache must match the installed menu for the current card. Local handling, automatic responses, incomplete data and unsupported commands leave the panel read-only.
+* The G610 panel [checks the modem interface](#check-stk-support-on-a-g610) and shows the observed SIM menu. Menu selection stays off.
+* On the GHSFVT 68-9 M26 profile, **Read menu** starts an exclusive SMS Server AT session after the bank and gateway confirm the assigned SIM. It queries `AT+QSTK?`, checks `AT+QSTKAUTORSP?` when external handling is active and reads `AT+QSTKMM?`. The service leaves the terminal profile and modem settings unchanged. The cache must match the installed menu for the current card. Local handling, automatic responses, incomplete data and unsupported commands leave the panel read-only.
 * Choose a named entry and confirm it. **A choice can activate a paid service or change the IMSI.** Main menu entries use `AT+STKENV`. A temporary list needs a matching `+STKPCI` event and a fresh FETCH. Select an entry, use **Back** or **Cancel request** to send one `AT+STKTR`. **Close session** releases the main menu without selecting an entry. The main prompt expires after at most 60 seconds and a temporary prompt after at most 20 seconds. The complete AT session lasts at most 270 seconds.
 * Each choice belongs to the administrator who opened the menu. The server verifies the binding, reset, two Remote SIM connections, SMS Server session and item ID again before sending. A reset, removed menu, automatic reply or expired prompt invalidates pending choices. The service never retries a choice automatically. It does not answer requests for text, PINs, calls or SMS.
 * For a Multi-IMSI card, use the profile options supplied by that card. Check the newly reported IMSI in **SIM Bank slots** and the assignment in **GoIP lines**. The portal leaves the expected binding identity unchanged. A change can interrupt the line. An AT acknowledgement or session end alone cannot confirm a profile switch.
 
 The [line API](openapi.json) uses GET for observation and POST for explicit operations at `/api/v1/lines/{id}/toolkit`. Store the returned epoch with a read request. Use the latest one-use prompt and the numeric item ID for selection. Use a distinct idempotency key for each new action. The service accepts no raw APDU, AT string or arbitrary IMSI.
+
+## Check STK support on a G610
+
+Sign in as an administrator over HTTPS. In **GoIP lines**, open a G610 line and expand **SIM Toolkit**. Keep the panel open until it shows a result. The first check starts automatically when the line is ready. This requires a GHSFVT 68-2 G610 profile, a current SMS Server connection and a physical SIM Bank card that the bank and gateway have confirmed. The check waits for radio reads and pending SIM requests. Cellular registration is optional.
+
+The portal requests one check per physical SIM session. **Refresh** reads the latest result. Use **Check again** to request a new check, for example after a timeout. A card reset, new connection or changed assignment invalidates the previous result. Closing the panel stops polling. An existing job can finish after the panel closes.
+
+| Query | What the panel shows |
+|---|---|
+| `AT+CGMR` | G610 software revision, if the format is recognized. |
+| `AT+CFUN?` | Current function mode. The second field gives the STK mode if the modem supplies it. |
+| `AT+CFUN=?` | Function modes that the modem lists. Mode 6 in this list only indicates an option. |
+| `AT+STKPRO=?`, `AT+STKTR=?` | Whether the modem lists SET UP MENU (decimal 37) and SELECT ITEM (decimal 36) for each command. |
+| `AT+STKENV=?` | Test result. The family manual specifies OK. If the modem supplies an explicit list, check for Menu Selection (decimal 211). |
+| `AT+STKPROF?` | Number of bytes in the modem profile. The separate **Terminal profile** section shows the observed exchange with the SIM. |
+
+**Menu commands reported** requires both menu codes in both lists and a successful envelope test. **Partial STK results** means that the modem answered some STK queries. **STK support unconfirmed** means that the check found no conclusive STK reply. An inactive interface can cause a modem error. A timeout ends the check and preserves earlier observations. A reply to a test cannot establish that the SIM has a menu or that the gateway forwards unsolicited events.
+
+The [Fibocom G600/G610 AT addendum, chapter 4](../research/web/Fibocom_G600_G610_AT_ADD.html#p89) describes these commands for the G600. The [function mode table](../research/modems/documents/Fibocom_G600_AT_manual.pdf#page=170) describes the optional STK mode field. Verify the responses on the installed G610 build. The check leaves the modem mode and terminal profile unchanged. It cannot select a menu item or send a terminal response.
+
+The portal sends a separate POST with `action=probe` and the current epoch. A repeat check uses `action=recheck`. The GET response keeps `available=false` for G610 menu control. The separate `probe` object shows readiness and the latest check for this session. The service stores normalized results only.

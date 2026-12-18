@@ -370,6 +370,14 @@ try {
     if(route.request().method()==='GET')return route.fulfill({json:stk});
     const body=route.request().postDataJSON();
     toolkitRequests.push(body);
+    if(body.action==='probe'||body.action==='recheck'){
+      stk.status='succeeded';
+      stk.reason='The modem lists the menu commands. Menu control remains off.';
+      stk.probe={ready:true,verdict:'advertised',checked_at:new Date().toISOString(),checks:[
+        ['AT+CGMR','G610_V0C.58.0D_T1B'],['AT+CFUN?','1,0'],['AT+CFUN=?','0,1,4,6,7,8,15'],
+        ['AT+STKPRO=?','1,5,36,37'],['AT+STKTR=?','36,37'],['AT+STKENV=?',''],['AT+STKPROF?','17'],
+      ].map(([command,value])=>({command,value,status:value?'reported':'accepted'}))};
+    }
     if(body.action==='read')Object.assign(stk,{state:'menu',prompt:'main',expires:new Date(Date.now()+60000).toISOString()});
     if(body.action==='select')Object.assign(stk,{prompt:'submenu',menu:{type:36,title:'Choose',items:[{id:9,label:'Travel'}]}});
     if(body.action==='cancel')Object.assign(stk,{prompt:null,state:null,menu:null,reason:'Session ended.'});
@@ -395,6 +403,28 @@ try {
   await toolkit.getByText('Session ended.').waitFor();
   assert.deepEqual(toolkitRequests,[{action:'read',epoch:'fixture'},
     {action:'select',epoch:'fixture',prompt:'main',item:7},{action:'cancel',epoch:'fixture',prompt:'submenu'}]);
+  await toolkit.locator('summary').click();
+  Object.assign(stk,{available:false,epoch:'g610',reason:'Waiting for the modem.',probe:{ready:false},
+    menu:{type:37,title:'Profiles',items:[{id:7,label:'Switch <profile>'}]}});
+  await toolkit.locator('summary').click();
+  await toolkit.getByText('Waiting for the modem.').waitFor();
+  assert.equal(toolkitRequests.length,3);
+  stk.probe.ready=true;
+  const reported=toolkit.getByText('G610 · Menu commands reported');
+  await reported.waitFor();
+  await toolkit.getByText('Mode 1 · STK inactive').waitFor();
+  assert.ok(await choice.isDisabled());
+  assert.equal(await toolkit.getByRole('button',{name:'Read menu'}).count(),0);
+  await toolkit.locator('.stk-probe').scrollIntoViewIfNeeded();
+  await capture('g610-stk-probe');
+  await toolkit.locator('summary').click();
+  await toolkit.locator('summary').click();
+  await reported.waitFor();
+  assert.deepEqual(toolkitRequests.slice(3),[{action:'probe',epoch:'g610'}]);
+  await toolkit.getByRole('button',{name:'Check again'}).click();
+  await toolkit.getByRole('button',{name:'Check again'}).waitFor();
+  await page.waitForFunction(()=>!document.querySelector('[data-stk="recheck"]').disabled);
+  assert.deepEqual(toolkitRequests.slice(4),[{action:'recheck',epoch:'g610'}]);
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
   const beforeReopen=radioRequests.length;
   radioState.available=false;

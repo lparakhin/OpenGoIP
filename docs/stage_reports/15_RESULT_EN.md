@@ -1690,3 +1690,20 @@ The [passive observer](../../goipcontrol/toolkit_trace.py) follows FETCH and TER
 | `npm ci`, `npm run check:portal`, `npm run test:ui` on both backends and `npm run test:browser` | The [Chromium fixture](../../tools/test_noc_browser.mjs) shows the menu on a narrow screen, escapes card text, dismisses a choice, confirms item 7 and cancels a temporary selection. |
 
 Live tests remain pending. A representative physical card must supply a menu. Confirm event delivery, the automatic response setting and the subsequent bank identity report on the installed modem build. G610 has no admitted control interface. No commands were sent to equipment.
+
+## G610 SIM Toolkit check
+
+SIM-04, SIM-07, SIM-09, UI-02. [Schema 59](../../goipcontrol/migrations/059_g610_toolkit_probe.sql) admits `toolkit.probe` on the two built-in GHSFVT 68-2 G610 profiles. It keeps `toolkit.session` exclusive to M26. See the [operator procedure](../PHYSICAL_SIM_TOOLKIT_EN.md#check-stk-support-on-a-g610) for the seven queries and result labels.
+
+The [Fibocom AT addendum](../../research/web/Fibocom_G600_G610_AT_ADD.html#p89) describes the two menu command numbers, the STKENV test and the STKPROF read. Its STK chapter refers to G600. The [G610 data sheet](../../research/modems/documents/Fibocom_G610_Datasheet.pdf#page=2) lists STK. These sources justify a check on the installed build. They do not prove active control.
+
+The [HTTPS administrator panel](../../portal/app.js) waits for radio reads and requests one check per physical SIM session. GET has no device effects. The [API](../../goipcontrol/toolkit_api.py) serializes requests, checks the epoch and excludes other AT operations. The native worker verifies the actor, profile, endpoint and card before transmission. The [probe](../../goipcontrol/g610_probe.py) requires a command echo and processes ordered output. It advances after an explicit error and stops on a timeout. The [decoder](../../goipcore/g610_toolkit.py) retains normalized results. No query sets the function mode, changes the terminal profile or answers a SIM request.
+
+| Check | Result |
+|---|---|
+| `python3 tools/check_dev.py` | 223 application tests and 60 protocol tests passed. The [G610 vectors](../../tests/test_g610_toolkit.py) include extra indications, malformed lists, ambiguous replies and profile length checks. |
+| `python3 tools/build_openapi.py --check` | The published contract matches 155 paths and 203 operations. |
+| `npm ci`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser` | The portal checks passed on SQLite and PostgreSQL. The [Chromium test](../../tools/test_noc_browser.mjs) verified the initial wait, one automatic request, reuse after reopening, manual recheck and disabled menu choices. |
+| PostgreSQL 17 with `PYTHONPATH=tests_postgres python -m unittest` | All 39 targeted tests passed. These included `test_foundation`, `test_gateway_registration`, the physical binding exchange and the M26 long-frame relay. The [gateway tests](../../tests_postgres/test_gateway_registration.py) cover migration from schema 58, both G610 profiles, M26 isolation, job exclusion, duplicate requests, reordered output, timeouts and stale card sessions. |
+
+An earlier portal check compared the script URL from before an edit with the new file. The clean run above used one build throughout. No hardware commands were sent. Check the actual AT responses on G610_V0C.58.0D_T1B before implementing active menu control.

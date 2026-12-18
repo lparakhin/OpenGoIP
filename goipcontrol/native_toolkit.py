@@ -1,4 +1,4 @@
-"""M26 menu interaction within one exclusive, authenticated SMS Server AT session."""
+"""Physical SIM checks and M26 menu interaction within one exclusive, authenticated SMS Server AT session."""
 
 from dataclasses import dataclass
 import json
@@ -13,9 +13,11 @@ from . import toolkit_store
 
 def current(db, line_id, request):
     card = toolkit_store.current(db, line_id)
-    if card and card['matches'] and request == {'action': 'read', 'epoch': card['epoch']}:
-        return card
-    return None
+    if not card or not card['matches']:
+        return None
+    if request == {'action': 'probe', 'epoch': card['epoch']}:
+        return None if card['toolkit'].get('busy') or card['toolkit'].get('pending') else card
+    return card if request == {'action': 'read', 'epoch': card['epoch']} else None
 
 
 @dataclass

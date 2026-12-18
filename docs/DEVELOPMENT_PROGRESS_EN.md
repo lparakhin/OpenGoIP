@@ -342,3 +342,7 @@ SIM-04, SIM-07, SIM-09, UI-02. [Schema 57](../goipcontrol/migrations/057_termina
 ## Physical SIM Toolkit menus
 
 SIM-04, SIM-07, SIM-09, UI-02. [Schema 58](../goipcontrol/migrations/058_sim_toolkit.sql) records the current menu and one active prompt per line. [GoIP lines](PHYSICAL_SIM_TOOLKIT_EN.md#use-sim-toolkit-in-goip-lines) shows physical SIM menus and reported IMSIs. M26 has a restricted AT session for operator-confirmed choices. The [stage report](stage_reports/15_RESULT_EN.md#physical-sim-toolkit-menus) covers the parser, authenticated worker and UI tests. G610 remains observation only. Physical menu navigation and a change of subscription need bench testing.
+
+## G610 SIM Toolkit check
+
+SIM-04, SIM-07, SIM-09, UI-02. [Schema 59](../goipcontrol/migrations/059_g610_toolkit_probe.sql) permits read-only STK checks on both GHSFVT 68-2 G610 profiles. [GoIP lines](PHYSICAL_SIM_TOOLKIT_EN.md#check-stk-support-on-a-g610) requests one check per physical SIM session and shows the results. The [stage report](stage_reports/15_RESULT_EN.md#g610-sim-toolkit-check) explains the test limits. Delivery of STK events and active menu control on G610 still need bench verification.
