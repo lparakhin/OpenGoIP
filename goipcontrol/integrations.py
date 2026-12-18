@@ -340,11 +340,15 @@ class Worker:
                    "WHERE expires_at<=? AND status IN ('pending','retrying')"+scope,(now,))
         if not self.forwarding_only:
             fanout(db,now)
+        # A recovery and its SMS have the same timestamp. Use event order instead
+        # of random delivery IDs, and serialize concurrent sends to each Telegram channel.
         delivery=db.execute(
             "SELECT d.* FROM integration_deliveries d WHERE d.status IN ('pending','retrying') AND d.next_at<=? "
             "AND NOT EXISTS (SELECT 1 FROM integration_deliveries wait JOIN integration_channels c ON c.id=wait.channel_id "
-            "WHERE wait.channel_id=d.channel_id AND c.telegram_token IS NOT NULL AND wait.status='retrying' "
-            "AND wait.last_code='provider_429' AND wait.next_at>?)" + scope + " ORDER BY d.next_at,d.id LIMIT 1",
+            "WHERE wait.channel_id=d.channel_id AND c.telegram_token IS NOT NULL AND (wait.status='dispatching' "
+            "OR (wait.status='retrying' AND wait.last_code='provider_429' "
+            "AND (wait.next_at>? OR wait.event_seq<d.event_seq))))" + scope +
+            " ORDER BY d.next_at,d.event_seq,d.id LIMIT 1",
             (now, now),
         ).fetchone()
         if not delivery:

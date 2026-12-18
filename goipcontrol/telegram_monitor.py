@@ -15,7 +15,7 @@ from .database import Connection
 
 
 CHECK_SECONDS = 10
-DEBOUNCE_SECONDS = 30
+OFFLINE_SECONDS = 30
 COMMAND = re.compile(r'/(status|monitor|slot|line|help|start)(?:@([A-Za-z0-9_]{5,32}))?(?: (all|[A-Za-z0-9_.:-]{1,80}))?')
 HELP = ('OpenGoIP · Read-only monitor\n/status — SIM banks and GoIP gateways\n'
         '/status all — all slots and lines\n/slot ID — one SIM slot\n/line ID — one GoIP channel')
@@ -74,7 +74,7 @@ def transitions(previous, devices, now):
                 states[key]['incident'] = before['incident']
             continue
         since = before.get('since', stamp)
-        if stamp - since < DEBOUNCE_SECONDS:
+        if current == 'OFFLINE' and stamp - since < OFFLINE_SECONDS:
             states[key] = {**before, 'since': since}
             continue
         item = states[key] = {'state': current}
@@ -84,6 +84,55 @@ def transitions(previous, devices, now):
         elif before.get('incident'):
             alerts.append(f"RECOVERED · {label} · #{before['incident']}")
     return states, alerts
+
+
+def save_sample(db, settings, channel, states, alerts, now, stamp, next_check):
+    # A receipt can close an incident between the fleet snapshot and this write,
+    # without changing the next scheduled check. Discard a superseded sample.
+    changed = db.execute(
+        'UPDATE telegram_monitors m SET states=?::jsonb,next_check=? FROM integration_channels c '
+        'WHERE m.channel_id=? AND m.revision=? AND m.next_check=? AND m.states=?::jsonb '
+        'AND c.id=m.channel_id AND c.enabled AND c.revision=m.revision',
+        (network_store.encoded(states), next_check, channel['id'], channel['revision'], channel['next_check'],
+         network_store.encoded(channel['states'])),
+    )
+    if changed.rowcount and alerts:
+        text = 'OpenGoIP · ' + stamp + '\n' + '\n'.join(alerts)
+        enqueue_report(db, settings, channel, 'availability', text, now, uid())
+
+
+def recover_before_sms(db, settings, line_id, report, now):
+    """Use the current peer's existing registration evidence, never the SMS body."""
+    device_id = report['device_id']
+    keys = ['device:' + device_id, 'line:' + line_id]
+    sim_id = None
+    if (report['gateway_report_fresh'] and report['observed_state'] == 'bound'
+            and report['desired_state'] == 'bound' and report['line_gsm_state'] == 'registered'):
+        sim_id = report['sim_id']
+        keys.append(f'sim:{sim_id}:{line_id}')
+    channels = db.execute(
+        'SELECT c.id,c.revision,m.states,m.next_check FROM telegram_monitors m '
+        'JOIN integration_channels c ON c.id=m.channel_id AND c.revision=m.revision '
+        'WHERE c.enabled AND m.next_check IS NOT NULL AND c.telegram_token IS NOT NULL '
+        "AND c.telegram_options->>'offline_alerts'='true' AND EXISTS (SELECT 1 FROM unnest(?::text[]) k "
+        "WHERE m.states->k->>'state'='OFFLINE' OR m.states->k->>'since' IS NOT NULL)", (keys,),
+    ).fetchall()
+    if not channels:
+        return
+    # Check only the receiving line. Never scan the fleet inside the SMS write transaction.
+    gateway = fleet.receiving_gateway(db, line_id, report, sim_id, now)
+    if not gateway:
+        return
+    stamp = fleet.stamp(db, now)
+    for channel in channels:
+        try:
+            with db.raw.transaction():
+                changes, alerts = transitions(channel['states'], [gateway], now)
+                save_sample(db, settings, channel, channel['states'] | changes, alerts, now, stamp, channel['next_check'])
+        except Exception as exc:
+            # Keep the incident open for the regular monitor. Other chats can still recover.
+            logging.getLogger(__name__).warning('Cannot queue recovery for Telegram channel %s (%s)',
+                                                channel['id'], type(exc).__name__)
 
 
 def check_availability(settings, now=None):
@@ -105,18 +154,8 @@ def check_availability(settings, now=None):
             stamp = fleet.stamp(db, now)
         for channel in channels:
             states, alerts = transitions(channel['states'], devices, now)
-            encoded = network_store.encoded(states)
             with db.write_transaction():
-                # Discard this sample if another monitor or a configuration edit won the race.
-                changed = db.execute(
-                    'UPDATE telegram_monitors m SET states=?::jsonb,next_check=? FROM integration_channels c '
-                    'WHERE m.channel_id=? AND m.revision=? AND m.next_check=? '
-                    'AND c.id=m.channel_id AND c.enabled AND c.revision=m.revision',
-                    (encoded, now + timedelta(seconds=CHECK_SECONDS), channel['id'], channel['revision'], channel['next_check']),
-                )
-                if changed.rowcount and alerts:
-                    text = 'OpenGoIP · ' + stamp + '\n' + '\n'.join(alerts)
-                    enqueue_report(db, settings, channel, 'availability', text, now, uid())
+                save_sample(db, settings, channel, states, alerts, now, stamp, now + timedelta(seconds=CHECK_SECONDS))
 
 
 def authorized_command(channel, message, now):

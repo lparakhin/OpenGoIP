@@ -102,6 +102,30 @@ def availability(seen, live):
     return 'ONLINE' if live else 'OFFLINE' if seen else 'UNKNOWN'
 
 
+def receiving_gateway(db, line_id, report, sim_id, now):
+    """Project one online path from a fresh SMS login and its verified SIM report."""
+    row = db.execute(
+        'SELECT d.id,d.name,(SELECT min(base_id) FROM remote_sim_credentials WHERE device_id=d.id) AS base,'
+        'c.wire_id,src.kind AS source,sl.ordinal AS slot_ordinal,'
+        '(SELECT min(base_id) FROM remote_sim_credentials WHERE device_id=sl.device_id) AS bank_base,'
+        'sl.device_id AS bank_id FROM lines l JOIN devices d ON d.id=l.device_id '
+        "JOIN gateway_credentials c ON c.device_id=d.id AND c.line=l.ordinal AND c.protocol='sms' "
+        'LEFT JOIN sims s ON s.id=? LEFT JOIN sim_sources src ON src.id=s.source_id '
+        'LEFT JOIN slots sl ON sl.id=s.slot_id '
+        'WHERE l.id=? AND d.id=? AND d.enabled=1 AND c.last_seen>?',
+        (sim_id, line_id, report['device_id'], now - timedelta(seconds=60)),
+    ).fetchone()
+    if not row:
+        return None
+    slot = 'SoftSIM' if row['source'] == 'software_sim' else report['sim_alias']
+    if row['bank_id']:
+        slot = report['bank_sim_wire_id'] or f"{row['bank_base'] or row['bank_id']}-{row['slot_ordinal']}"
+    port = dict(id=line_id, wire=report['gateway_sim_wire_id'] or row['wire_id'], login='ONLINE',
+                sim_id=sim_id, confirmed=bool(sim_id), gsm=report['line_gsm_state'], slot=slot)
+    return dict(id=row['id'], name=row['name'], wire=row['base'] or row['id'],
+                kind='gateway', state='ONLINE', ports=[port])
+
+
 def inventory(db, now, *, details=True):
     """Use inventory IDs, native Remote SIM connections and authenticated SMS reports."""
     devices = {}
